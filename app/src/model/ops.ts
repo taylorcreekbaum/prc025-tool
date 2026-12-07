@@ -1,0 +1,458 @@
+// Project operations. Every function is pure: it takes a project and returns
+// a new one (sharing what did not change), so the store can keep whole
+// projects as undo steps and React can compare by reference.
+import type { Component, Edge, Node, PortRef, Project, ProtectionElement } from "../engine/bindings";
+import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH, catalogEntry, type ComponentType } from "./catalog";
+import {
+  findPowerWireAt,
+  indexNodes,
+  isBus,
+  nodePorts,
+  nodeSize,
+  normalizeRotation,
+  pointOnBus,
+  rotatedNode,
+  snap,
+  busSegment,
+  type Point,
+  type Rotation,
+} from "./geometry";
+import { EDGE_ID_PREFIX, ELEMENT_ID_PREFIX, NODE_ID_PREFIX, uniqueId } from "./ids";
+import { nextName, takenNames } from "./naming";
+import { checkConnection, resolveBusPort } from "./rules";
+
+/** Pointer tolerance for dropping a component onto a wire, diagram units. */
+export const WIRE_HIT_TOLERANCE = 8;
+/** A free power port this close to another one is connected to it on drop. */
+export const PORT_SNAP_RADIUS = 10;
+
+export interface Selection {
+  nodes: string[];
+  edges: string[];
+}
+
+export interface OpResult {
+  project: Project;
+  /** What the operation created or would naturally leave selected. */
+  select?: Selection;
+}
+
+function usedIds(project: Project): Set<string> {
+  const ids = new Set<string>();
+  for (const node of project.nodes) ids.add(node.id);
+  for (const edge of project.edges) ids.add(edge.id);
+  return ids;
+}
+
+function templateFor(defaults: readonly Component[], type: ComponentType): Component {
+  const template = defaults.find((component) => component.type === type);
+  if (!template) throw new Error(`The engine supplied no default for component type "${type}".`);
+  return structuredClone(template);
+}
+
+/**
+ * A new node of the given kind with engine defaults, its symbol centred on
+ * `center` and snapped to the grid, named with the next free number.
+ */
+export function createNode(
+  project: Project,
+  defaults: readonly Component[],
+  type: ComponentType,
+  center: Point,
+): Node {
+  const component = templateFor(defaults, type);
+  const size = catalogEntry(type).size;
+  return {
+    id: uniqueId(NODE_ID_PREFIX, usedIds(project)),
+    name: nextName(type, takenNames(project.nodes)),
+    x: snap(center.x - size.w / 2),
+    y: snap(center.y - size.h / 2),
+    rotation: 0,
+    size: type === "bus" ? BUS_DEFAULT_LENGTH : null,
+    notes: "",
+    component,
+  };
+}
+
+/** Nudge a position diagonally until no other node sits exactly there. */
+export function freePosition(project: Project, at: Point): Point {
+  let { x, y } = at;
+  const occupied = (px: number, py: number) => project.nodes.some((node) => node.x === px && node.y === py);
+  while (occupied(x, y)) {
+    x += 20;
+    y += 20;
+  }
+  return { x, y };
+}
+
+function connectedPortKeys(edges: readonly Edge[]): Set<string> {
+  const keys = new Set<string>();
+  for (const edge of edges) {
+    keys.add(`${edge.from.node}|${edge.from.port}`);
+    keys.add(`${edge.to.node}|${edge.to.port}`);
+  }
+  return keys;
+}
+
+function addEdge(project: Project, from: PortRef, to: PortRef): { project: Project; edge: Edge } | null {
+  const check = checkConnection(project, from, to);
+  if (!check.ok) return null;
+  const edge: Edge = {
+    id: uniqueId(EDGE_ID_PREFIX, usedIds(project)),
+    kind: check.kind,
+    from: resolveBusPort(project, check.from),
+    to: resolveBusPort(project, check.to),
+  };
+  return { project: { ...project, edges: [...project.edges, edge] }, edge };
+}
+
+/** Connect two ports. Returns the reason when the rules refuse it. */
+export function connect(project: Project, from: PortRef, to: PortRef): OpResult | { error: string } {
+  const check = checkConnection(project, from, to);
+  if (!check.ok) return { error: check.reason };
+  const added = addEdge(project, from, to);
+  if (!added) return { error: "The connection could not be made." };
+  return { project: added.project, select: { nodes: [], edges: [added.edge.id] } };
+}
+
+/** Move one end of a wire to another port. */
+export function reconnect(
+  project: Project,
+  edgeId: string,
+  end: "from" | "to",
+  target: PortRef,
+): OpResult | { error: string } {
+  const edge = project.edges.find((candidate) => candidate.id === edgeId);
+  if (!edge) return { error: "The wire no longer exists." };
+  const other = end === "from" ? edge.to : edge.from;
+  const check = checkConnection(project, end === "from" ? target : other, end === "from" ? other : target, edgeId);
+  if (!check.ok) return { error: check.reason };
+  const next: Edge = {
+    id: edge.id,
+    kind: check.kind,
+    from: resolveBusPort(project, check.from, edgeId),
+    to: resolveBusPort(project, check.to, edgeId),
+  };
+  if (
+    next.kind === edge.kind &&
+    next.from.node === edge.from.node &&
+    next.from.port === edge.from.port &&
+    next.to.node === edge.to.node &&
+    next.to.port === edge.to.port
+  ) {
+    return { project };
+  }
+  return {
+    project: { ...project, edges: project.edges.map((candidate) => (candidate.id === edgeId ? next : candidate)) },
+    select: { nodes: [], edges: [edgeId] },
+  };
+}
+
+/**
+ * Connect the free power ports of the nodes that were just dropped or moved:
+ * a port that lies on a bus bar is connected to the bus, a port within the
+ * snap radius of another free power port is connected to it. Nodes that
+ * moved together are not connected to each other.
+ */
+export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Project {
+  let current = project;
+  const tryConnect = (from: PortRef, to: PortRef) => {
+    const added = addEdge(current, from, to);
+    if (added) current = added.project;
+  };
+
+  for (const movedId of movedIds) {
+    const moved = indexNodes(current.nodes).get(movedId);
+    if (!moved) continue;
+
+    if (isBus(moved)) {
+      // Other components whose free power port now lies on this bar.
+      for (const other of current.nodes) {
+        if (other.id === moved.id || movedIds.has(other.id) || isBus(other)) continue;
+        for (const port of nodePorts(other)) {
+          if (port.kind !== "power") continue;
+          if (connectedPortKeys(current.edges).has(`${other.id}|${port.id}`)) continue;
+          const point = { x: other.x + port.x, y: other.y + port.y };
+          if (pointOnBus(moved, point)) tryConnect({ node: other.id, port: port.id }, { node: moved.id, port: "bus" });
+        }
+      }
+      continue;
+    }
+
+    for (const port of nodePorts(moved)) {
+      if (port.kind !== "power") continue;
+      const connected = connectedPortKeys(current.edges);
+      if (connected.has(`${moved.id}|${port.id}`)) continue;
+      const point = { x: moved.x + port.x, y: moved.y + port.y };
+
+      let best: { distance: number; target: PortRef } | null = null;
+      for (const other of current.nodes) {
+        if (other.id === moved.id || movedIds.has(other.id)) continue;
+        if (isBus(other)) {
+          if (!pointOnBus(other, point)) continue;
+          const segment = busSegment(other);
+          const distance = segment.horizontal ? Math.abs(point.y - segment.a.y) : Math.abs(point.x - segment.a.x);
+          if (!best || distance < best.distance) best = { distance, target: { node: other.id, port: "bus" } };
+          continue;
+        }
+        for (const otherPort of nodePorts(other)) {
+          if (otherPort.kind !== "power") continue;
+          if (connected.has(`${other.id}|${otherPort.id}`)) continue;
+          const distance = Math.hypot(other.x + otherPort.x - point.x, other.y + otherPort.y - point.y);
+          if (distance > PORT_SNAP_RADIUS) continue;
+          if (!best || distance < best.distance) {
+            best = { distance, target: { node: other.id, port: otherPort.id } };
+          }
+        }
+      }
+      if (best) tryConnect({ node: moved.id, port: port.id }, best.target);
+    }
+  }
+  return current;
+}
+
+/**
+ * Insert a two-terminal series component into the power wire under `pointer`:
+ * the wire is split in two and the component is turned to lie along it.
+ * Returns `null` when the kind is not a series device or no wire is there.
+ */
+export function insertOnWire(project: Project, node: Node, pointer: Point): OpResult | null {
+  const series = catalogEntry(node.component.type).series;
+  if (!series) return null;
+  const hit = findPowerWireAt(project, pointer, WIRE_HIT_TOLERANCE);
+  if (!hit) return null;
+
+  // Along a vertical run the first terminal is at the top; along a horizontal
+  // run it is on the left.
+  const rotation: Rotation = hit.horizontal ? 270 : 0;
+  const turned: Node = { ...node, rotation };
+  const size = nodeSize(turned);
+  const placed: Node = hit.horizontal
+    ? { ...turned, x: snap(hit.point.x - size.w / 2), y: hit.point.y - size.h / 2 }
+    : { ...turned, x: hit.point.x - size.w / 2, y: snap(hit.point.y - size.h / 2) };
+
+  // Which end of the wire does the first terminal face? Walk the polyline:
+  // the "from" end of the wire is at index 0.
+  const a = hit.polyline[hit.index] as Point;
+  const b = hit.polyline[hit.index + 1] as Point;
+  const forward = hit.horizontal ? b.x >= a.x : b.y >= a.y; // from -> to runs left-to-right / top-to-bottom
+  const [firstPort, secondPort] = series;
+  const towardFrom = forward ? firstPort : secondPort;
+  const towardTo = forward ? secondPort : firstPort;
+
+  const ids = usedIds(project);
+  ids.add(placed.id);
+  const firstHalf: Edge = { id: hit.edge.id, kind: "power", from: hit.edge.from, to: { node: placed.id, port: towardFrom } };
+  const secondHalf: Edge = {
+    id: uniqueId(EDGE_ID_PREFIX, ids),
+    kind: "power",
+    from: { node: placed.id, port: towardTo },
+    to: hit.edge.to,
+  };
+  const edges: Edge[] = [];
+  for (const edge of project.edges) {
+    if (edge.id === hit.edge.id) edges.push(firstHalf, secondHalf);
+    else edges.push(edge);
+  }
+  return {
+    project: { ...project, nodes: [...project.nodes, placed], edges },
+    select: { nodes: [placed.id], edges: [] },
+  };
+}
+
+/**
+ * Place a new component: inserted into the wire under the pointer when it is
+ * a series device dropped on a power wire, otherwise added at the pointer
+ * and connected where a free power port lands on a bus or another free port.
+ */
+export function placeComponent(
+  project: Project,
+  defaults: readonly Component[],
+  type: ComponentType,
+  pointer: Point,
+): OpResult {
+  const node = createNode(project, defaults, type, pointer);
+  const inserted = insertOnWire(project, node, pointer);
+  if (inserted) return inserted;
+  const withNode: Project = { ...project, nodes: [...project.nodes, node] };
+  return { project: autoConnect(withNode, new Set([node.id])), select: { nodes: [node.id], edges: [] } };
+}
+
+/** Set node positions (top-left corners). Unknown ids are ignored. */
+export function moveNodes(project: Project, positions: ReadonlyMap<string, Point>): Project {
+  let changed = false;
+  const nodes = project.nodes.map((node) => {
+    const position = positions.get(node.id);
+    if (!position || (position.x === node.x && position.y === node.y)) return node;
+    changed = true;
+    return { ...node, x: position.x, y: position.y };
+  });
+  return changed ? { ...project, nodes } : project;
+}
+
+/** Shift nodes by a delta. */
+export function translateNodes(project: Project, ids: ReadonlySet<string>, dx: number, dy: number): Project {
+  if ((dx === 0 && dy === 0) || ids.size === 0) return project;
+  const positions = new Map<string, Point>();
+  for (const node of project.nodes) {
+    if (ids.has(node.id)) positions.set(node.id, { x: node.x + dx, y: node.y + dy });
+  }
+  return moveNodes(project, positions);
+}
+
+/** Turn nodes by `delta` degrees, each about its own centre. */
+export function rotateNodes(project: Project, ids: ReadonlySet<string>, delta: number = 90): Project {
+  if (ids.size === 0) return project;
+  let changed = false;
+  const nodes = project.nodes.map((node) => {
+    if (!ids.has(node.id)) return node;
+    changed = true;
+    return rotatedNode(node, delta);
+  });
+  return changed ? { ...project, nodes } : project;
+}
+
+/** Remove nodes and wires. Wires attached to a removed node go with it. */
+export function deleteElements(project: Project, nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>): Project {
+  if (nodeIds.size === 0 && edgeIds.size === 0) return project;
+  const nodes = project.nodes.filter((node) => !nodeIds.has(node.id));
+  const edges = project.edges.filter(
+    (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from.node) && !nodeIds.has(edge.to.node),
+  );
+  if (nodes.length === project.nodes.length && edges.length === project.edges.length) return project;
+  return { ...project, nodes, edges };
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Replace a node (same id). A value-equal replacement changes nothing. */
+export function replaceNode(project: Project, next: Node): Project {
+  const current = project.nodes.find((node) => node.id === next.id);
+  if (!current || sameJson(current, next)) return project;
+  const normalized: Node = {
+    ...next,
+    rotation: normalizeRotation(next.rotation),
+    size: next.component.type === "bus" ? Math.max(BUS_MIN_LENGTH, next.size ?? BUS_DEFAULT_LENGTH) : null,
+  };
+  // A rotation changed in a dialog turns the symbol about its centre.
+  const placed =
+    normalized.rotation !== normalizeRotation(current.rotation) && normalized.x === current.x && normalized.y === current.y
+      ? rotatedNode({ ...normalized, rotation: current.rotation }, normalized.rotation - current.rotation)
+      : normalized;
+  return { ...project, nodes: project.nodes.map((node) => (node.id === next.id ? placed : node)) };
+}
+
+/** Change the length (and, when dragged from the first end, the position) of a bus. */
+export function resizeBus(project: Project, busId: string, next: { x: number; y: number; size: number }): Project {
+  const size = Math.max(BUS_MIN_LENGTH, snap(next.size));
+  let changed = false;
+  const nodes = project.nodes.map((node) => {
+    if (node.id !== busId || !isBus(node)) return node;
+    if (node.x === next.x && node.y === next.y && node.size === size) return node;
+    changed = true;
+    return { ...node, x: next.x, y: next.y, size };
+  });
+  return changed ? { ...project, nodes } : project;
+}
+
+// ---------------------------------------------------------------------------
+// Copy and paste
+// ---------------------------------------------------------------------------
+
+/** Copied components with the wires between them. */
+export interface Clip {
+  nodes: Node[];
+  edges: Edge[];
+}
+
+/** Copy nodes and the wires that run between two copied nodes. */
+export function copyElements(project: Project, nodeIds: ReadonlySet<string>): Clip | null {
+  const nodes = project.nodes.filter((node) => nodeIds.has(node.id));
+  if (nodes.length === 0) return null;
+  const edges = project.edges.filter((edge) => nodeIds.has(edge.from.node) && nodeIds.has(edge.to.node));
+  return structuredClone({ nodes, edges });
+}
+
+function remapElements(
+  elements: readonly ProtectionElement[],
+  nodeIdMap: ReadonlyMap<string, string>,
+  taken: Set<string>,
+): ProtectionElement[] {
+  return elements.map((element) => ({
+    ...element,
+    id: uniqueId(ELEMENT_ID_PREFIX, taken),
+    // A reference to a CT / VT that was not copied along would point at a
+    // transformer the copy is not wired to: fall back to "the one wired".
+    ct: element.ct != null ? (nodeIdMap.get(element.ct) ?? null) : null,
+    vt: element.vt != null ? (nodeIdMap.get(element.vt) ?? null) : null,
+  }));
+}
+
+function remapComponent(component: Component, nodeIdMap: ReadonlyMap<string, string>, taken: Set<string>): Component {
+  if (component.type === "relay") {
+    return { ...component, elements: remapElements(component.elements, nodeIdMap, taken) };
+  }
+  if (component.type === "breaker" && component.tripUnit) {
+    return {
+      ...component,
+      tripUnit: { ...component.tripUnit, elements: remapElements(component.tripUnit.elements, nodeIdMap, taken) },
+    };
+  }
+  return component;
+}
+
+function elementIds(nodes: readonly Node[]): Set<string> {
+  const ids = new Set<string>();
+  for (const node of nodes) {
+    const component = node.component;
+    const elements =
+      component.type === "relay"
+        ? component.elements
+        : component.type === "breaker" && component.tripUnit
+          ? component.tripUnit.elements
+          : [];
+    for (const element of elements) ids.add(element.id);
+  }
+  return ids;
+}
+
+/**
+ * Paste a clip: new ids for nodes, wires and protective elements, the next
+ * free name for every component, wires and CT / VT references remapped to
+ * the copies. The copies are shifted by `offset`.
+ */
+export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult {
+  if (clip.nodes.length === 0) return { project };
+  const ids = usedIds(project);
+  const names = takenNames(project.nodes);
+  const elementIdsTaken = elementIds(project.nodes);
+  const nodeIdMap = new Map<string, string>();
+  for (const node of clip.nodes) nodeIdMap.set(node.id, uniqueId(NODE_ID_PREFIX, ids));
+
+  const nodes: Node[] = clip.nodes.map((node) => ({
+    ...structuredClone(node),
+    id: nodeIdMap.get(node.id) as string,
+    name: nextName(node.component.type, names),
+    x: snap(node.x + offset.x),
+    y: snap(node.y + offset.y),
+    component: remapComponent(structuredClone(node.component), nodeIdMap, elementIdsTaken),
+  }));
+  const edges: Edge[] = [];
+  for (const edge of clip.edges) {
+    const from = nodeIdMap.get(edge.from.node);
+    const to = nodeIdMap.get(edge.to.node);
+    if (!from || !to) continue;
+    edges.push({
+      id: uniqueId(EDGE_ID_PREFIX, ids),
+      kind: edge.kind,
+      from: { node: from, port: edge.from.port },
+      to: { node: to, port: edge.to.port },
+    });
+  }
+  return {
+    project: { ...project, nodes: [...project.nodes, ...nodes], edges: [...project.edges, ...edges] },
+    select: { nodes: nodes.map((node) => node.id), edges: edges.map((edge) => edge.id) },
+  };
+}

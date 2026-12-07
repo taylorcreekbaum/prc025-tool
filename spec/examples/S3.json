@@ -16,8 +16,8 @@
         83
       ],
       "relay_type": "21",
-      "relay_location": "Phase distance relay (21) directional toward the Transmission system, seeing a mixture of synchronous (Option 7a) and asynchronous (Option 10) generation through one GSU transformer. The example does not state the CT/PT location in words; Table 1 places Options 7a and 10 on the generator-side of the GSU transformer. The calculation uses the generator bus (GSU low-side) voltage V_gen = 0.95 p.u. x 345 kV x (22 kV/346.5 kV) = 20.81 kV, the common-table CT ratio 25000/5 (NOT the asynchronous CT ratio 5000/5) and the LOW-SIDE PT ratio 200/1, i.e. relay quantities are on the low-voltage side of the GSU on a 22 kV class bus.",
-      "narrative": "'These examples represent the calculation for a mixture of asynchronous (i.e., Option 10) and synchronous (i.e., Option 7a) generation (including inverter-based installations) applying a phase distance relay (e.g., 21) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added.' Synchronous part (sub-heading 'Synchronous Generation (Option 7a)'): Eq. (77) P_Synch = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW, used ONLY to size Q; Eq. (78) Q_Synch = 150% x P_Synch = 1151.3; Eq. (79) S_Synch = P_Synch_reported + jQ_Synch = 700.0 MW + j1151.3 Mvar (real part is the 700.0 MW reported to the TP, not 767.6 MW; only the rectangular form is printed). Asynchronous part (sub-heading 'Asynchronous Generation (Option 10)'): Eq. (80) P_Asynch = 3 x 40 MVA x 0.85 = 102.0 MW (three 40 MVA units aggregated); Eq. (81) Q_Asynch = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 + 5 + 63.2 = 83.2 Mvar (the 20 Mvar static compensation is included); Eq. (82) S_Asynch = 102.0 MW + j83.2 Mvar (rectangular only). Bus voltage: 'Option 7a specifies 0.95 per unit of the high-side nominal voltage for the generator bus voltage and Option 10 specifies 1.0 per unit of the high-side nominal voltage for generator bus voltage. Due to the presence of the synchronous generator, the 0.95 per unit bus voltage will be used as (V_gen) as it results in the most conservative voltage': Eq. (83) V_gen = 0.95 p.u. x V_nom x GSU_ratio = 20.81 kV line-to-line. Margins are applied to the apparent powers, not to the impedance: 'Apparent power (S) accounted for 115% margin requirement for a synchronous generator and 130% margin requirement for an asynchronous generator': Eq. (84) S = 115% x (P_Synch_reported + jQ_Synch) + 130% x (P_Asynch + jQ_Asynch) = 1711.8 angle 56.8 deg MVA (complex/phasor sum; the 130% multiplies the whole asynchronous P + jQ including the static Mvar). Eq. (85) Z_pri = V_gen^2 / S* (line-to-line kV squared over conjugate three-phase MVA, primary ohms at the angle of S). Eq. (86) Z_sec = Z_pri x CT_ratio / PT_ratio with CT 25000/5 and low-side PT 200/1 (net factor 25). 'No additional margin is needed because the synchronous apparent power has been multiplied by 1.15 (115%) and the asynchronous apparent power has been multiplied by 1.30 (130%) in Equation 84 to satisfy the margin requirements in Options 7a and 10': Eq. (87) Z_sec_limit = Z_sec / 100%; transient load angle = angle of S = 56.8 deg. 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is': Eq. (88) Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), expressed at the MTA (85.0 deg) in secondary ohms. No per-unit base conversion and no iteration are used.",
+      "relay_location": "Phase distance relay (e.g., 21), directional toward the Transmission system, installed on the generator-side (low-voltage side) of the GSU transformer and seeing a mixture of synchronous (Option 7a) and asynchronous (Option 10) generation. The example text does not state the CT/PT location in words; Table 1 (PDF pages 12 and 15, outside this slice) defines Options 7a and 10 as relays installed on the generator-side of the GSU transformer, and Figure 5 (PDF page 37, outside this slice) shows the Options 7a/7b/7c relay on the 25000/5 CT and the 200/1 PT on the 22 kV side of the GSU. The calculation uses the generator bus voltage V_gen = 0.95 p.u. x 345 kV x (22 kV/346.5 kV) = 20.81 kV line-to-line, the common-table CT ratio 25000/5 (NOT the asynchronous CT ratio 5000/5 that the stand-alone Option 10 example uses) and the LOW-SIDE PT ratio 200/1; all impedances are on this generator bus (22 kV class) voltage level.",
+      "narrative": "PRINTED SEQUENCE. 'These examples represent the calculation for a mixture of asynchronous (i.e., Option 10) and synchronous (i.e., Option 7a) generation (including inverter-based installations) applying a phase distance relay (e.g., 21) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added.' Sub-heading 'Synchronous Generation (Option 7a)': Eq. (77) P_Synch = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW (used ONLY to size Q_Synch); Eq. (78) Q_Synch = 150% x P_Synch = 1.50 x 767.6 MW = 1151.3 (unit printed as MW, it is Mvar); Eq. (79) S_Synch = P_Synch_reported + jQ_Synch = 700.0 MW + j1151.3 Mvar (the real part is the 700.0 MW reported to the Transmission Planner, not 767.6 MW; only the rectangular form is printed). Sub-heading 'Asynchronous Generation (Option 10)': Eq. (80) P_Asynch = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW (three 40 MVA units aggregated); Eq. (81) Q_Asynch = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar (the 20 Mvar of static compensation is included); Eq. (82) S_Asynch = P_Asynch + jQ_Asynch = 102.0 MW + j83.2 Mvar (rectangular form only). 'Options 7a and 10, Table 1 - Bus Voltage, Option 7a specifies 0.95 per unit of the high-side nominal voltage for the generator bus voltage and Option 10 specifies 1.0 per unit of the high-side nominal voltage for generator bus voltage. Due to the presence of the synchronous generator, the 0.95 per unit bus voltage will be used as (V_gen) as it results in the most conservative voltage': Eq. (83) V_gen = 0.95 p.u. x V_nom x GSU_ratio = 0.95 x 345 kV x (22 kV/346.5 kV) = 20.81 kV. 'Apparent power (S) accounted for 115% margin requirement for a synchronous generator and 130% margin requirement for an asynchronous generator': Eq. (84) S = 115% x (P_Synch_reported + jQ_Synch) + 130% x (P_Asynch + jQ_Asynch) = 1.15 x (700.0 MW + j1151.3 Mvar) + 1.30 x (102.0 MW + j83.2 Mvar) = 1711.8 angle 56.8 deg MVA. Eq. (85) Z_pri = V_gen^2 / S* = (20.81 kV)^2 / (1711.8 angle -56.8 deg MVA) = 0.2527 angle 56.8 deg ohm. Eq. (86) Z_sec = Z_pri x CT_ratio / PT_ratio = 0.2527 angle 56.8 deg ohm x (25000/5)/(200/1) = 0.2527 angle 56.8 deg ohm x 25 = 6.32 angle 56.8 deg ohm. 'No additional margin is needed because the synchronous apparent power has been multiplied by 1.15 (115%) and the asynchronous apparent power has been multiplied by 1.30 (130%) in Equation 84 to satisfy the margin requirements in Options 7a and 10': Eq. (87) Z_sec_limit = Z_sec / 100% = 6.32 angle 56.8 deg ohm / 1.00 = 6.32 angle 56.8 deg ohm, with theta_transient_load_angle = 56.8 deg printed under it. 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is': Eq. (88) Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle) = 6.32 ohm / cos(85.0 deg - 56.8 deg) = 6.32 ohm / 0.881, Z_max < 7.17 angle 85.0 deg ohm. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criteria (Table 1, PDF pages 12 and 15, outside this slice). Option 7a: the impedance element shall be set less than the calculated impedance derived from 115% of (1) Real Power output - 100% of the aggregate generation gross MW reported to the Transmission Planner and (2) Reactive Power output - 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor. Option 10: the impedance element shall be set less than the calculated impedance derived from 130% of the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices). For the mixture the example multiplies each kind of generation by its own margin and adds the two complex powers (Eq. (84)); Eq. (87) therefore divides by 100% and no further margin is applied. (2) Units and bases: everything is in physical units (three-phase MW/Mvar/MVA, kV line-to-line, ohms); no per-unit power base, no GSU impedance (no voltage-drop calculation) and no iteration are used. (3) Voltage: ONE generator bus voltage is used for the whole mixture, V_gen = 0.95 x V_nom (345 kV high-side nominal) x GSU_ratio with GSU_ratio = low-side kV / high-side tap kV = 22/346.5 (the 346.5 kV tap is not the 345 kV nominal, so 1.0 p.u. reflects to 21.905 kV, not to the 22 kV generator rated voltage). The 0.95 p.u. of Option 7a replaces the 1.0 p.u. of Option 10 because the lower voltage gives the smaller, more conservative impedance. Tap (Table 1 footnote 5, PDF page 9, outside this slice): use the actual in-service tap for GSU transformers with de-energized tap changers; if load tap changers are used, use the tap that results in the lowest generator bus voltage. (4) Powers: S_Synch = P_Synch_reported + j(1.50 x GEN_Synch_nameplate x pf); the nameplate-derived 767.6 MW only sizes Q_Synch. S_Asynch = n x GEN_Asynch_nameplate x pf + j(MVAR_static + MVAR_gen_static + n x GEN_Asynch_nameplate x sin(acos(pf))) with n = 3 units of 40 MVA; all Mvar carry the same positive sign and the 130% multiplies the static Mvar too. The sum in Eq. (84) is a complex (phasor) sum, not a sum of magnitudes. (5) Z_pri = V_gen^2 / conj(S) with V_gen in kV line-to-line and S in three-phase MVA gives primary ohms per phase on the generator bus voltage level, at the angle of S (the transient load angle). (6) The CT and PT ratios enter in one place only, Z_sec = Z_pri x CT_ratio / PT_ratio, with CT_ratio = 25000/5 = 5000 and the LOW-SIDE PT_ratio = 200/1 = 200 (factor 25); every quantity after Eq. (86) is in secondary (relay) ohms. (7) The 85 deg MTA is an ASSUMED relay setting of the example, not a requirement. Eq. (88) is the mho-circle relation: a mho circle through the origin whose diameter Z_max lies along the MTA reaches Z_max x cos(theta_MTA - theta) at angle theta, so the largest diameter that keeps the load point outside the circle is |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), where the transient load angle is the angle of S. The result is a strict upper bound ('<') on the mho reach setting, in secondary ohms, at the MTA.",
       "inputs": [
         {
           "name": "Synchronous Generator nameplate (MVA @ rated pf)",
@@ -158,144 +158,183 @@
           "eq": "Eq. (77)",
           "symbol": "P_Synch",
           "description": "Synchronous generation (Option 7a): Real Power output from nameplate MVA and rated power factor (basis for Q_Synch only)",
-          "formula": "P_Synch = GEN_Synch_nameplate * pf",
+          "formula": "P_Synch = GEN_Synch_nameplate * pf  (nameplate MVA x rated power factor, in MW; used only as the basis for Q_Synch)",
           "substitution": "P_Synch = 903 MVA x 0.85",
           "printed_result": "767.6 MW",
           "value": 767.6,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 767.55,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (78)",
           "symbol": "Q_Synch",
-          "description": "Synchronous generation (Option 7a): Reactive Power output = 150% of P_Synch from Eq. (77)",
-          "formula": "Q_Synch = 150% * P_Synch",
+          "description": "Synchronous generation (Option 7a): Reactive Power output = 150% of P_Synch from Eq. (77). The result line is printed with the unit 'MW'; it is Mvar",
+          "formula": "Q_Synch = ((Q/P) / 100) * P_Synch  (input Q/P = 150%, i.e. 1.50 * P_Synch: 150% of the nameplate-derived MW of Eq. (77), not of P_Synch_reported; result in Mvar; printed as 150% x P_Synch)",
           "substitution": "Q_Synch = 1.50 x 767.6 MW",
           "printed_result": "1151.3 MW",
           "value": 1151.3,
           "angle_deg": null,
-          "unit": "Mvar (printed as MW)"
+          "unit": "Mvar",
+          "recomputed_value": 1151.325,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (79)",
           "symbol": "S_Synch",
           "description": "Synchronous generation (Option 7a): apparent power from the reported Real Power and Q_Synch. Only the rectangular form is printed in this example (real 700.0 MW, imaginary 1151.3 Mvar); no magnitude/angle line is printed",
-          "formula": "S_Synch = P_Synch_reported + j*Q_Synch",
+          "formula": "S_Synch = P_Synch_reported + j*Q_Synch  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S_Synch = 700.0 MW + j1151.3 Mvar",
           "printed_result": "700.0 MW + j1151.3 Mvar",
           "value": null,
           "angle_deg": null,
-          "unit": "MVA (rectangular: MW + jMvar)"
+          "unit": "MVA",
+          "recomputed_value": 1347.42319099,
+          "recomputed_angle_deg": 58.700602135,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (80)",
           "symbol": "P_Asynch",
           "description": "Asynchronous generation (Option 10): Real Power output of three asynchronous generators",
-          "formula": "P_Asynch = 3 * GEN_Asynch_nameplate * pf",
+          "formula": "P_Asynch = n_Asynch * GEN_Asynch_nameplate * pf  (n_Asynch = 3 generators; printed as 3 x GEN_Asynch_nameplate x pf)",
           "substitution": "P_Asynch = 3 x 40 MVA x 0.85",
           "printed_result": "102.0 MW",
           "value": 102.0,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 102.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (81)",
           "symbol": "Q_Asynch",
           "description": "Asynchronous generation (Option 10): Reactive Power output including the static reactive devices",
-          "formula": "Q_Asynch = MVAR_static + MVAR_gen_static + (3 * GEN_Asynch_nameplate * sin(acos(pf)))",
+          "formula": "Q_Asynch = MVAR_static + MVAR_gen_static + (n_Asynch * GEN_Asynch_nameplate * sin(acos(pf)))  (n_Asynch = 3; all Mvar added with the same sign; printed as MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(cos^-1(pf))))",
           "substitution": "Q_Asynch = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85)))",
           "printed_result": "83.2 Mvar",
           "value": 83.2,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 83.2139225171,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (82)",
           "symbol": "S_Asynch",
           "description": "Asynchronous generation (Option 10): apparent power. Only the rectangular form is printed in this example (real 102.0 MW, imaginary 83.2 Mvar); no magnitude/angle line is printed",
-          "formula": "S_Asynch = P_Asynch + j*Q_Asynch",
+          "formula": "S_Asynch = P_Asynch + j*Q_Asynch  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S_Asynch = 102.0 MW + j83.2 Mvar",
           "printed_result": "102.0 MW + j83.2 Mvar",
           "value": null,
           "angle_deg": null,
-          "unit": "MVA (rectangular: MW + jMvar)"
+          "unit": "MVA",
+          "recomputed_value": 131.637976666,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (83)",
           "symbol": "V_gen",
           "description": "Generator bus voltage: 0.95 per unit of the high-side nominal voltage times the GSU turns ratio (0.95 used for the mixture because of the synchronous generator)",
-          "formula": "V_gen = 0.95 p.u. * V_nom * GSU_ratio",
+          "formula": "V_gen = V_gen_pu * V_nom * GSU_ratio  (V_gen_pu = 0.95 p.u. of the high-side nominal voltage; GSU_ratio = low-side tap kV / high-side tap kV = 22/346.5; line-to-line kV on the generator bus; printed as 0.95 p.u. x V_nom x GSU_ratio)",
           "substitution": "V_gen = 0.95 x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "20.81 kV",
           "value": 20.81,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 20.8095238095,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (84)",
           "symbol": "S",
           "description": "Total apparent power with the margins built in: 115% of the synchronous S plus 130% of the asynchronous S (complex sum)",
-          "formula": "S = 115% * (P_Synch_reported + j*Q_Synch) + 130% * (P_Asynch + j*Q_Asynch)",
+          "formula": "S = (margin_Synch / 100) * (P_Synch_reported + j*Q_Synch) + (margin_Asynch / 100) * (P_Asynch + j*Q_Asynch)  (complex sum; margin_Synch = 115%, margin_Asynch = 130%; printed as 115% x (P_Synch_reported + jQ_Synch) + 130% x (P_Asynch + jQ_Asynch))",
           "substitution": "S = 1.15 x (700.0 MW + j1151.3 Mvar) + 1.30 x (102.0 MW + j83.2 Mvar)",
           "printed_result": "1711.8 angle 56.8 deg MVA",
           "value": 1711.8,
           "angle_deg": 56.8,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 1711.81070713,
+          "recomputed_angle_deg": 56.7889827639,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (85)",
           "symbol": "Z_pri",
           "description": "Primary impedance (Z_pri) at the generator bus voltage",
-          "formula": "Z_pri = V_gen^2 / conj(S)",
+          "formula": "Z_pri = V_gen^2 / conj(S)  (V_gen in kV line-to-line, S in three-phase MVA, Z_pri in primary ohms; |Z_pri| = V_gen^2 / |S|, angle = +arg(S); printed as V_gen^2 / S*)",
           "substitution": "Z_pri = (20.81 kV)^2 / (1711.8 angle -56.8 deg MVA)",
           "printed_result": "0.2527 angle 56.8 deg ohm",
           "value": 0.2527,
           "angle_deg": 56.8,
-          "unit": "ohm (primary)"
+          "unit": "ohm (primary)",
+          "recomputed_value": 0.252969723448,
+          "recomputed_angle_deg": 56.7889827639,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (86)",
           "symbol": "CT_ratio/PT_ratio",
           "description": "Intermediate line of Eq. (86): CT ratio divided by low-side PT ratio",
-          "formula": "CT_ratio / PT_ratio",
+          "formula": "CT_ratio / PT_ratio  (CT_ratio = 25000/5 = 5000; PT_ratio = low-side PT 200/1 = 200)",
           "substitution": "(25000 / 5) / (200 / 1)",
           "printed_result": "25",
           "value": 25,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 25.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (86)",
           "symbol": "Z_sec",
           "description": "Secondary impedance (Z_sec)",
-          "formula": "Z_sec = Z_pri * CT_ratio / PT_ratio",
+          "formula": "Z_sec = Z_pri * CT_ratio / PT_ratio  (primary ohms to relay secondary ohms; the angle is unchanged)",
           "substitution": "Z_sec = 0.2527 angle 56.8 deg ohm x (25000/5) / (200/1) = 0.2527 angle 56.8 deg ohm x 25",
           "printed_result": "6.32 angle 56.8 deg ohm",
           "value": 6.32,
           "angle_deg": 56.8,
-          "unit": "ohm (secondary)"
+          "unit": "ohm (secondary)",
+          "recomputed_value": 6.3242430862,
+          "recomputed_angle_deg": 56.7889827639,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (87)",
           "symbol": "Z_sec_limit",
           "description": "Secondary impedance limit; divided by 100% because the 115%/130% margins were already applied to the apparent powers in Eq. (84)",
-          "formula": "Z_sec_limit = Z_sec / 100%",
+          "formula": "Z_sec_limit = Z_sec / (margin_Z / 100)  (margin_Z = 100%, i.e. divide by 1.00, because the margins are already in S; printed as Z_sec / 100%)",
           "substitution": "Z_sec_limit = (6.32 angle 56.8 deg ohm) / 1.00",
           "printed_result": "6.32 angle 56.8 deg ohm",
           "value": 6.32,
           "angle_deg": 56.8,
-          "unit": "ohm (secondary)"
+          "unit": "ohm (secondary)",
+          "recomputed_value": 6.3242430862,
+          "recomputed_angle_deg": 56.7889827639,
+          "matches_printed": true
         },
         {
           "eq": null,
           "symbol": "theta_transient_load_angle",
           "description": "Transient load angle (angle of S and of Z_sec_limit), printed directly under Eq. (87)",
-          "formula": "theta_transient_load_angle = arg(S) = arg(Z_sec_limit)",
+          "formula": "theta_transient_load_angle = arg(Z_sec_limit) = arg(S)",
           "substitution": "theta_transient_load_angle = 56.8 deg",
           "printed_result": "56.8 deg",
           "value": 56.8,
           "angle_deg": null,
-          "unit": "deg"
+          "unit": "deg",
+          "recomputed_value": 56.7889827639,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (88)",
@@ -306,18 +345,24 @@
           "printed_result": "0.881",
           "value": 0.881,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 0.881212570383,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (88)",
           "symbol": "Z_max",
           "description": "Maximum allowable mho impedance reach at MTA = 85 deg (upper limit; relay must be set less than this)",
-          "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)",
+          "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)  (diameter along the MTA of the mho circle through the origin that passes through the load point Z_sec_limit; the angle of Z_max is theta_MTA)",
           "substitution": "Z_max < 6.32 ohm / cos(85.0 deg - 56.8 deg) = 6.32 ohm / 0.881",
           "printed_result": "< 7.17 angle 85.0 deg ohm",
           "value": 7.17,
           "angle_deg": 85.0,
-          "unit": "ohm (secondary)"
+          "unit": "ohm (secondary)",
+          "recomputed_value": 7.17675087573,
+          "recomputed_angle_deg": 85.0,
+          "matches_printed": false
         }
       ],
       "result": {
@@ -326,22 +371,25 @@
         "value": 7.17,
         "angle_deg": 85.0,
         "unit": "ohm",
-        "quantity_basis": "secondary ohms (CT 25000/5, low-side PT 200/1), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value; load-point limit before MTA projection is 6.32 ohm at 56.8 deg (115% synchronous and 130% asynchronous margins already included via Eq. (84))"
+        "quantity_basis": "secondary ohms (CT 25000/5, low-side PT 200/1; factor 25) on the generator bus voltage level (V_gen = 20.81 kV), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value; load-point limit before the MTA projection is 6.32 ohm at 56.8 deg (the 115% synchronous and 130% asynchronous margins are already included through Eq. (84))"
       },
       "notes": [
-        "Apparent typo in the standard: the result of Eq. (78) is printed 'Q_Synch = 1151.3 MW'; the unit should be Mvar (Eq. (79) uses 'j1151.3 Mvar').",
+        "Typo in the standard: the result line of Eq. (78) is printed 'Q_Synch = 1151.3 MW'; the unit is Mvar (Eq. (79) uses 'j1151.3 Mvar'). printed_result keeps the printed 'MW'; the unit field says Mvar.",
         "Label inconsistency in the standard: the heading above Eq. (77) reads 'Real Power output (P_sync)' and the heading above Eq. (78) reads 'Reactive Power output (Q_synch)', while the equations use P_Synch / Q_Synch.",
         "Real part of S_Synch is P_Synch_reported = 700.0 MW, not the 767.6 MW of Eq. (77); the 767.6 MW (nameplate MVA x pf) is used only to derive Q_Synch = 150% x P_Synch.",
-        "Eq. (77): 903 x 0.85 = 767.55, printed 767.6 MW. Eq. (78): 1.50 x 767.6 = 1151.4 but printed 1151.3 (consistent with 1.5 x 767.55 = 1151.325 carried unrounded).",
-        "Eq. (79) and Eq. (82) print only rectangular forms (no magnitude/angle), so value and angle_deg are null for those two steps. For reference only (printed in OTHER examples of this slice, not here): |S_Synch| = 1347.4 angle 58.7 deg MVA (Eq. (92)/(112)) and |P_Asynch + jQ_Asynch| = 131.6 angle 39.2 deg MVA (Eq. (129)).",
-        "Eq. (84) check: 1.15 x (700.0 + j1151.3) + 1.30 x (102.0 + j83.2) = 937.6 + j1432.2 = 1711.8 angle 56.79 deg MVA; matches the printed 1711.8 angle 56.8 deg.",
-        "Eq. (85) rounding quirk: the printed operands give (20.81)^2 / 1711.8 = 0.2530 ohm, but 0.2527 ohm is printed (0.2527 is reproduced with V_gen = 20.80 kV: 20.80^2/1711.8 = 0.25274). Full precision from the raw inputs gives 0.25297 ohm primary, 6.324 ohm secondary and Z_max = 7.177 ohm at 85 deg versus the printed 7.17 ohm (about 0.1% low). Tests against the printed values need a tolerance of roughly 0.1-0.15%.",
-        "Eq. (88): cos(28.2 deg) = 0.8813, printed to three decimals as 0.881; 6.32/0.881 = 7.174, printed 7.17.",
-        "Margins are applied to the apparent powers (115% synchronous, 130% asynchronous) in Eq. (84); Eq. (87) therefore divides by 100% (1.00). This differs from the single-type examples (e.g. Option 10, Eq. (132)) where Z_sec is divided by the margin.",
-        "The 0.95 p.u. bus voltage of Option 7a is used for the whole mixture; Option 10 alone would use 1.0 p.u. (21.9 kV, Eq. (128)).",
-        "The CT ratio used for the combined flow is the common-table CT_ratio 25000/5 with the low-side PT 200/1; the asynchronous CT ratio 5000/5 is not used in this example.",
+        "Eq. (77): 903 x 0.85 = 767.55, printed 767.6 MW. Eq. (78): the printed substitution 1.50 x 767.6 gives 1151.4, but the printed result 1151.3 is the unrounded 1.5 x 767.55 = 1151.325. The printed result agrees with full precision; only the displayed operand is rounded.",
+        "Eq. (79) and Eq. (82) print only rectangular forms (no magnitude/angle), so value and angle_deg are null for those two steps. Their recomputed_value / recomputed_angle_deg hold the magnitude and angle of the full-precision complex power (1347.4232 MVA at 58.7006 deg; 131.6380 MVA at 39.2083 deg) and matches_printed compares the real and imaginary parts with the printed ones (700 + j1151.325; 102 + j83.2139). The same quantities are printed in polar form in other examples of this slice: 1347.4 angle 58.7 deg MVA (Eq. (92), (106), (112)) and 131.6 angle 39.2 deg MVA (Eq. (129), (137)).",
+        "Eq. (84) check: 1.15 x (700.0 + j1151.3) + 1.30 x (102.0 + j83.2) = 937.6 + j1432.2 = 1711.8 angle 56.79 deg MVA; full precision 937.6 + j1432.2018 = 1711.81 angle 56.789 deg. Matches the printed 1711.8 angle 56.8 deg.",
+        "Eq. (85), category (c) slip in the standard: the printed 0.2527 ohm is reproduced neither by the printed operands ((20.81 kV)^2 / 1711.8 MVA = 0.25298, i.e. 0.2530) nor by full precision (0.25297, i.e. 0.2530). It is what (20.80 kV)^2 / 1711.8 MVA gives (0.25274), i.e. V_gen taken as 20.80 instead of 20.81 kV; the same 20.80 kV reproduces Eq. (114) and Eq. (119) of the Options 8a, 9a, 11, and 12 example. The printed value is 0.107% below full precision. Kept as printed.",
+        "Eq. (86)/(87): the slip does not show at the printed rounding. 0.2527 x 25 = 6.3175 and the full-precision 0.252970 x 25 = 6.3242 both print as 6.32 ohm.",
+        "Eq. (88), category (b): cos(85.0 - 56.8 deg) = cos(28.2 deg) = 0.8813 is printed to three decimals as 0.881 (full precision cos(85 - 56.789 deg) = 0.88121); the printed Z_max = 6.32 / 0.881 = 7.174, printed 7.17 ohm, uses the rounded 6.32 and 0.881. Full precision from the inputs gives 6.32424 / 0.881213 = 7.1768 ohm, which would print 7.18.",
+        "Test tolerance: the printed final Z_max (7.17 ohm) is 0.094% below the full-precision 7.1768 ohm; the largest difference of any step is Eq. (85), 0.107%. A test of a full-precision engine against the printed values of this example needs a relative tolerance of at least 0.15%.",
+        "Margins are applied to the apparent powers (115% synchronous, 130% asynchronous) in Eq. (84); Eq. (87) therefore divides by 100% (1.00). In the single-type examples (e.g. Option 10, Eq. (132)) Z_sec is divided by the margin instead.",
+        "The 0.95 p.u. bus voltage of Option 7a is used for the whole mixture; Option 10 alone uses 1.0 p.u. (21.9 kV, Eq. (128)).",
+        "The CT ratio used for the combined flow is the common-table CT_ratio 25000/5 with the low-side PT 200/1 (factor 25); the asynchronous CT ratio 5000/5 of the stand-alone Option 10 example (factor 5) is not used here.",
         "The '<' in Eq. (88) is a strict upper bound on the relay setting; value/angle_deg hold the bound (7.17 ohm at 85.0 deg).",
-        "Two steps carry the label Eq. (86) and two carry Eq. (88): the first of each pair is the intermediate line printed inside that equation (the ratio 25 and the cosine 0.881)."
+        "Two steps carry the label Eq. (86) and two carry Eq. (88): the first of each pair is the intermediate line printed inside that equation (the ratio 25 and the cosine 0.881). The transient load angle line under Eq. (87) has no equation number (eq is null).",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. False in this example: Eq. (85) Z_pri (category (c)) and Eq. (88) Z_max (category (b)); the angles match in both. All other steps are true."
       ]
     },
     {
@@ -357,8 +405,8 @@
         85
       ],
       "relay_type": "50/51/67",
-      "relay_location": "Phase overcurrent relay (e.g., 50, 51, or 67) for synchronous generation: Option 8a = phase overcurrent (50 or 51), Option 9a = phase directional overcurrent (67) directional toward the Transmission system. Not stated in words in this example; Table 1 places Options 8a/9a on the generator-side of the GSU transformer. The current is calculated at the generator bus (GSU low-side) voltage V_gen = 0.95 p.u. x 345 kV x (22 kV/346.5 kV) = 20.81 kV and converted to secondary amperes with the common-table CT ratio 25000/5.",
-      "narrative": "'Options 8a and 9a represent the simplest calculation for synchronous generators applying a phase overcurrent (e.g., 50, 51, or 67) relay. The following uses the GEN_Synch_nameplate value to represent an \"aggregate\" value to illustrate the option.' Eq. (89): P = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW, used ONLY to size Q. Eq. (90): Q = 150% x P = 1151.3 Mvar. 'Options 8a and 9a, Table 1 - Bus Voltage, calls for a generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer generator bus voltage (V_gen)': Eq. (91) V_gen = 0.95 p.u. x V_nom (345 kV) x GSU_ratio (22 kV/346.5 kV) = 20.81 kV line-to-line; no GSU voltage-drop calculation is made. Eq. (92): S = P_Synch_reported + jQ = 700.0 MW + j1151.3 Mvar = 1347.4 angle 58.7 deg MVA (real part is the 700.0 MW reported to the TP, not 767.6 MW). Eq. (93): I_pri = S / (sqrt(3) x V_gen), three-phase MVA over sqrt(3) times line-to-line kV; magnitude only (no conjugate, no angle printed); sqrt(3) is shown as 1.73 in the substitution. Eq. (94): I_sec = I_pri / CT_ratio with CT 25000/5. 'To satisfy the 115% margin in Options 8a and 9a': Eq. (95) I_sec_limit > I_sec x 115% (the overcurrent element pickup must be set greater than this secondary current). No per-unit base conversion and no iteration are used.",
+      "relay_location": "Phase overcurrent relay (e.g., 50, 51, or 67) for synchronous generation, installed on the generator-side (low-voltage side) of the GSU transformer: Option 8a = phase overcurrent relay (50 or 51), Option 9a = phase directional overcurrent relay (67) directional toward the Transmission system. The example text does not state the location; Table 1 (PDF pages 13 and 14, outside this slice) defines Options 8a and 9a as relays installed on the generator-side of the GSU transformer, and Figure 5 (PDF page 37, outside this slice) shows them on the 25000/5 CT on the 22 kV side of the GSU. The current is calculated at the generator bus voltage V_gen = 0.95 p.u. x 345 kV x (22 kV/346.5 kV) = 20.81 kV line-to-line and converted to relay secondary amperes with the common-table CT ratio 25000/5. No PT ratio is used.",
+      "narrative": "PRINTED SEQUENCE. 'Options 8a and 9a represent the simplest calculation for synchronous generators applying a phase overcurrent (e.g., 50, 51, or 67) relay. The following uses the GEN_Synch_nameplate value to represent an \"aggregate\" value to illustrate the option:' Eq. (89) P = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW (used ONLY to size Q). Eq. (90) Q = 150% x P = 1.50 x 767.6 MW = 1151.3 Mvar. 'Options 8a and 9a, Table 1 - Bus Voltage, calls for a generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer generator bus voltage (V_gen)': Eq. (91) V_gen = 0.95 p.u. x V_nom x GSU_ratio = 0.95 x 345 kV x (22 kV/346.5 kV) = 20.81 kV. Eq. (92) S = P_Synch_reported + jQ = 700.0 MW + j1151.3 Mvar = 1347.4 angle 58.7 deg MVA (the real part is the 700.0 MW reported to the Transmission Planner, not 767.6 MW). Eq. (93) I_pri = S / (sqrt(3) x V_gen) = 1347.4 MVA / (1.73 x 20.81 kV) = 37383 A. Eq. (94) I_sec = I_pri / CT_ratio = 37383 A / (25000/5) = 7.477 A. 'To satisfy the 115% margin in Options 8a and 9a': Eq. (95) I_sec_limit > I_sec x 115% = 7.477 A x 1.15, I_sec_limit > 8.598 A. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criterion (Table 1, Options 8a and 9a, PDF pages 13 and 14, outside this slice): the overcurrent element shall be set greater than 115% of the calculated current derived from (1) Real Power output - 100% of the aggregate generation gross MW reported to the Transmission Planner and (2) Reactive Power output - 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor; bus voltage = generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer. (2) Units and bases: physical units throughout (three-phase MW/Mvar/MVA, kV line-to-line, amperes); no per-unit power base, no GSU impedance (no voltage-drop calculation) and no iteration. (3) Voltage: V_gen = 0.95 x V_nom (345 kV high-side nominal) x GSU_ratio with GSU_ratio = low-side kV / high-side tap kV = 22/346.5 (1.0 p.u. reflects to 21.905 kV, not to the 22 kV generator rated voltage). Tap (Table 1 footnote 5, PDF page 9, outside this slice): use the actual in-service tap for GSU transformers with de-energized tap changers; if load tap changers are used, use the tap that results in the lowest generator bus voltage. (4) Powers: the real part of S is P_Synch_reported (700.0 MW); Q = 1.50 x GEN_Synch_nameplate x pf. (5) I_pri in amperes = |S| in MVA x 1000 / (sqrt(3) x V_gen in kV); magnitude only (S is not conjugated and no angle is printed). The numeric line writes sqrt(3) as 1.73, but the printed 37383 A corresponds to the exact sqrt(3); use sqrt(3) = 1.7320508. (6) The CT ratio (25000/5 = 5000) enters only in Eq. (94) and converts primary amperes on the generator bus to relay secondary amperes. No PT ratio or MTA is involved. (7) The 115% margin multiplies the secondary current. The result is a strict lower bound ('>') in secondary amperes: the overcurrent element shall be set greater than 8.598 A. One number serves both Option 8a (50/51) and Option 9a (67, directional toward the Transmission system).",
       "inputs": [
         {
           "name": "Synchronous Generator nameplate (MVA @ rated pf)",
@@ -424,7 +472,7 @@
           "raw": "115%"
         },
         {
-          "name": "Square root of 3 as printed in the numeric substitution lines",
+          "name": "Square root of 3 as printed (rounded to 1.73) in the numeric substitution lines; not an independent input - the formula is sqrt(3) = 1.7320508",
           "symbol": "sqrt(3)",
           "value": 1.73,
           "unit": "dimensionless",
@@ -436,78 +484,99 @@
           "eq": "Eq. (89)",
           "symbol": "P",
           "description": "Real Power output (P) from synchronous generator nameplate MVA and rated power factor (basis for Q only)",
-          "formula": "P = GEN_Synch_nameplate * pf",
+          "formula": "P = GEN_Synch_nameplate * pf  (nameplate MVA x rated power factor, in MW; used only as the basis for Q)",
           "substitution": "P = 903 MVA x 0.85",
           "printed_result": "767.6 MW",
           "value": 767.6,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 767.55,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (90)",
           "symbol": "Q",
           "description": "Reactive Power output (Q) = 150% of P from Eq. (89)",
-          "formula": "Q = 150% * P",
+          "formula": "Q = ((Q/P) / 100) * P  (input Q/P = 150%, i.e. 1.50 * P: 150% of the nameplate-derived MW of Eq. (89), not of P_Synch_reported; result in Mvar; printed as 150% x P)",
           "substitution": "Q = 1.50 x 767.6 MW",
           "printed_result": "1151.3 Mvar",
           "value": 1151.3,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 1151.325,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (91)",
           "symbol": "V_gen",
           "description": "Generator bus voltage: 0.95 per unit of the high-side nominal voltage times the GSU turns ratio",
-          "formula": "V_gen = 0.95 p.u. * V_nom * GSU_ratio",
+          "formula": "V_gen = V_gen_pu * V_nom * GSU_ratio  (V_gen_pu = 0.95 p.u. of the high-side nominal voltage; GSU_ratio = low-side tap kV / high-side tap kV = 22/346.5; line-to-line kV on the generator bus; printed as 0.95 p.u. x V_nom x GSU_ratio)",
           "substitution": "V_gen = 0.95 x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "20.81 kV",
           "value": 20.81,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 20.8095238095,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (92)",
           "symbol": "S",
           "description": "Apparent power (S) from the reported Real Power and the calculated Reactive Power",
-          "formula": "S = P_Synch_reported + j*Q",
+          "formula": "S = P_Synch_reported + j*Q  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S = 700.0 MW + j1151.3 Mvar",
           "printed_result": "1347.4 angle 58.7 deg MVA",
           "value": 1347.4,
           "angle_deg": 58.7,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 1347.42319099,
+          "recomputed_angle_deg": 58.700602135,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (93)",
           "symbol": "I_pri",
           "description": "Primary current (I_pri) at the generator bus; magnitude only",
-          "formula": "I_pri = S / (sqrt(3) * V_gen)",
+          "formula": "I_pri = |S| * 1000 / (sqrt(3) * V_gen)  (S in three-phase MVA, V_gen in kV line-to-line, I_pri in A; magnitude only; printed as I_pri = S / (sqrt(3) x V_gen))",
           "substitution": "I_pri = 1347.4 MVA / (1.73 x 20.81 kV)",
           "printed_result": "37383 A",
           "value": 37383,
           "angle_deg": null,
-          "unit": "A (primary)"
+          "unit": "A (primary)",
+          "recomputed_value": 37383.6109443,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (94)",
           "symbol": "I_sec",
           "description": "Secondary current (I_sec) at the relay",
-          "formula": "I_sec = I_pri / CT_ratio",
+          "formula": "I_sec = I_pri / CT_ratio  (CT_ratio = 25000/5 = 5000; primary A to relay secondary A)",
           "substitution": "I_sec = 37383 A / (25000 / 5)",
           "printed_result": "7.477 A",
           "value": 7.477,
           "angle_deg": null,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 7.47672218887,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (95)",
           "symbol": "I_sec_limit",
           "description": "Minimum overcurrent pickup: 115% of the calculated secondary current (relay must be set greater than this)",
-          "formula": "I_sec_limit > I_sec * 115%",
+          "formula": "I_sec_limit > I_sec * (margin / 100)  (margin = 115% for Options 8a and 9a; printed as I_sec x 115%)",
           "substitution": "I_sec_limit > 7.477 A x 1.15",
           "printed_result": "> 8.598 A",
           "value": 8.598,
           "angle_deg": null,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 8.5982305172,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         }
       ],
       "result": {
@@ -516,17 +585,19 @@
         "value": 8.598,
         "angle_deg": null,
         "unit": "A",
-        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5), generator-side (low-voltage side) of the GSU transformer at V_gen = 20.81 kV; the overcurrent element must be set GREATER than this value"
+        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5), generator-side (low-voltage side) of the GSU transformer at V_gen = 20.81 kV (0.95 p.u. of 345 kV reflected through the turns ratio 22/346.5); the overcurrent element must be set GREATER than this value"
       },
       "notes": [
         "Real part of S in Eq. (92) is P_Synch_reported = 700.0 MW, not the P = 767.6 MW of Eq. (89); the 767.6 MW (nameplate MVA x pf) is used only to derive Q = 150% x P.",
-        "Eq. (89): 903 x 0.85 = 767.55, printed 767.6 MW. Eq. (90): 1.50 x 767.6 = 1151.4 but printed 1151.3 Mvar (consistent with 1.5 x 767.55 = 1151.325 carried unrounded).",
+        "Eq. (89): 903 x 0.85 = 767.55, printed 767.6 MW. Eq. (90): the printed substitution 1.50 x 767.6 gives 1151.4, but the printed result 1151.3 Mvar is the unrounded 1.5 x 767.55 = 1151.325. The printed result agrees with full precision; only the displayed operand is rounded.",
         "Eq. (91): 0.95 x 345 x 22/346.5 = 20.8095, printed 20.81 kV.",
-        "Eq. (93) rounding quirk: the substitution shows '1.73 x 20.81 kV', which gives 1347.4/(1.73 x 20.81) = 37426 A, but the printed result is 37383 A. 37383 A is reproduced with the exact sqrt(3) = 1.7320508 and the unrounded V_gen = 20.8095 kV (37383.0 A). So in this example the '1.73' is only a display rounding. Compare the mixed example (Eq. (114)), where the printed result does follow the literal 1.73.",
+        "Eq. (93), category (b) rounding inside the standard: the printed 37383 A is |S| rounded to 1347.4 MVA divided by the exact sqrt(3) and the unrounded V_gen (1347.4 / (1.7320508 x 20.809524) = 37382.97 A). Full precision with the unrounded |S| = 1347.4232 MVA gives 37383.61 A, which would print 37384 (0.0016% apart). The displayed operands do NOT give the printed result: 1347.4 / (1.73 x 20.81) = 37426 A; in this example the '1.73' is display rounding only. Compare the Options 8c/9c and 11/12 examples, where the printed results do follow the literal 1.73, and the mixed Options 8a, 9a, 11, and 12 example (Eq. (114)), whose 43061 A is not 1.15 x 37383 = 42990 A.",
         "Eq. (93) uses S (not the conjugate S*) and prints a magnitude only; no current angle is given in this example.",
-        "Eq. (94): 37383/5000 = 7.4766, printed 7.477 A. Eq. (95): 7.477 x 1.15 = 8.59855 (8.5981 with the unrounded 7.4766), printed 8.598 A. Full precision from the raw inputs gives 8.598 A (matches).",
+        "Eq. (94): 37383 / 5000 = 7.4766, printed 7.477 A. Eq. (95): the printed substitution 7.477 x 1.15 gives 8.59855 (would print 8.599), but the printed result is 8.598 A = 7.4766 x 1.15 = 8.5981. Full precision from the inputs gives 7.47672 A and 8.59823 A; both printed values agree with full precision.",
+        "Test tolerance: the printed final limit (8.598 A) agrees with full precision (8.5982 A) at the printed rounding; the only step that does not is Eq. (93), by 0.6 A in 37383 A (0.002%).",
         "The example is headed 'Options 8a and 9a' but gives one set of numbers; the same result applies to the phase overcurrent (50/51, Option 8a) and the phase directional overcurrent (67, Option 9a) element.",
-        "The '>' in Eq. (95) is a strict lower bound on the pickup setting; value holds the bound (8.598 A secondary)."
+        "The '>' in Eq. (95) is a strict lower bound on the pickup setting; value holds the bound (8.598 A secondary).",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. False in this example: Eq. (93) I_pri only (category (b), 37383.61 A against the printed 37383 A). All other steps are true."
       ]
     },
     {
@@ -543,8 +614,8 @@
         88
       ],
       "relay_type": "50/51/67",
-      "relay_location": "Phase overcurrent relay (e.g., 50, 51, or 67) for synchronous generation: Option 8b = phase overcurrent (50 or 51), Option 9b = phase directional overcurrent (67) directional toward the Transmission system. Not stated in words in this example; Table 1 places Options 8b/9b on the generator-side of the GSU transformer. The current is calculated at the CALCULATED generator bus (GSU low-side) voltage V_bus = 21.90 kV that corresponds to 0.85 p.u. on the GSU high-side terminals, and converted to secondary amperes with the common-table CT ratio 25000/5. The low-side per-unit voltage is converted to kV on the base V_nom (345 kV) x GSU_ratio (22/346.5), i.e. 1.0 p.u. = 21.905 kV, not on the 22 kV generator rated voltage.",
-      "narrative": "'Options 8b and 9b represent a more precise calculation for synchronous generators applying a phase overcurrent (e.g., 50, 51, or 67) relay. The following uses the GEN_Synch_nameplate value to represent an \"aggregate\" value to illustrate the option.' Eq. (96): P = 903 MVA x 0.85 = 767.6 MW (used only to size Q). Eq. (97): Q = 150% x P = 1151.3 Mvar. 'Convert Real Power, Reactive Power, and transformer reactance to per unit values on 767.6 MVA base (GSU transformer MVA_base)': Eq. (98) P_pu = P_Synch_reported / MVA_base = 700.0/767.6 = 0.91 p.u. (the reported 700.0 MW, rounded to two decimals and carried as 0.91); Eq. (99) Q_pu = Q / MVA_base = 1.5 p.u.; Eq. (100) X_pu = X_GSU(old) x MVA_base / MVA_GSU = 12.14% x 767.6/903 = 0.1032 p.u. (GSU reactance re-based from the 903 MVA transformer rating to 767.6 MVA). 'Using the formula below; calculate the low-side GSU transformer voltage (V_low-side) using 0.85 p.u. high-side voltage (V_high-side). Assume initial low-side voltage to be 0.95 p.u. and repeat the calculation as necessary until V_low-side converges. A convergence of less than one percent (<1%) between iterations is considered sufficient.' Each iteration: theta_low-side = asin( P_pu x |X_pu| / (|V_low-side| x |V_high-side|) ) with the previous |V_low-side| (Eq. (101), (103)); then |V_low-side| = ( |V_high-side| x cos(theta_low-side) +/- sqrt( |V_high-side|^2 x cos^2(theta_low-side) + 4 x Q_pu x X_pu ) ) / 2, taking the '+' root (Eq. (102), (104)). Iteration 1 starts from 0.95 p.u. and gives theta = 6.7 deg, |V_low-side| = 0.9991 p.u.; 'Use the new estimated V_low-side value of 0.9991 per unit for the second iteration': theta = 6.3 deg, |V_low-side| = 0.9998 p.u. (change 0.07%, <1%, so iteration stops after two passes). 'To account for system high-side nominal voltage and the transformer tap ratio': Eq. (105) V_bus = |V_low-side| x V_nom x GSU_ratio = 0.9998 x 345 kV x (22 kV/346.5 kV) = 21.90 kV line-to-line. Eq. (106): S = P_Synch_reported + jQ = 700.0 MW + j1151.3 Mvar = 1347.4 angle 58.7 deg MVA (three-phase MW/Mvar, not per unit). Eq. (107): I_pri = S / (sqrt(3) x V_bus), magnitude only, sqrt(3) shown as 1.73. Eq. (108): I_sec = I_pri / CT_ratio with CT 25000/5. 'To satisfy the 115% margin in Options 8b and 9b': Eq. (109) I_sec_limit > I_sec x 115%.",
+      "relay_location": "Phase overcurrent relay (e.g., 50, 51, or 67) for synchronous generation, installed on the generator-side (low-voltage side) of the GSU transformer: Option 8b = phase overcurrent relay (50 or 51), Option 9b = phase directional overcurrent relay (67) directional toward the Transmission system. The example text does not state the location; Table 1 (PDF pages 13 and 14, outside this slice) defines Options 8b and 9b as relays installed on the generator-side of the GSU transformer, and Figure 5 (PDF page 37, outside this slice) shows them on the 25000/5 CT on the 22 kV side of the GSU. The current is calculated at the CALCULATED generator bus voltage V_bus = 21.90 kV line-to-line, i.e. the low-side voltage that corresponds to 0.85 p.u. of the 345 kV nominal voltage on the high-side terminals of the GSU, taken through the GSU reactance and the turns ratio 22/346.5, and converted to relay secondary amperes with the common-table CT ratio 25000/5. The low-side per-unit voltage is converted to kV on the base V_nom x GSU_ratio (1.0 p.u. = 21.905 kV), not on the 22 kV generator rated voltage. No PT ratio is used.",
+      "narrative": "PRINTED SEQUENCE. 'Options 8b and 9b represent a more precise calculation for synchronous generators applying a phase overcurrent (e.g., 50, 51, or 67) relay. The following uses the GEN_Synch_nameplate value to represent an \"aggregate\" value to illustrate the option:' Eq. (96) P = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW (used ONLY to size Q). Eq. (97) Q = 150% x P = 1.50 x 767.6 MW = 1151.3 Mvar. 'Convert Real Power, Reactive Power, and transformer reactance to per unit values on 767.6 MVA base (GSU transformer MVA_base).' Eq. (98) P_pu = P_Synch_reported / MVA_base = 700.0 MW / 767.6 MVA = 0.91 p.u. (the reported 700.0 MW; printed and carried with two decimals). Eq. (99) Q_pu = Q / MVA_base = 1151.3 Mvar / 767.6 MVA = 1.5 p.u. Eq. (100), 'Transformer impedance': X_pu = X_GSU(old) x MVA_base / MVA_GSU = 12.14% x (767.6 MVA / 903 MVA) = 0.1032 p.u. 'Using the formula below; calculate the low-side GSU transformer voltage (V_low-side) using 0.85 p.u. high-side voltage (V_high-side). Assume initial low-side voltage to be 0.95 p.u. and repeat the calculation as necessary until V_low-side converges. A convergence of less than one percent (<1%) between iterations is considered sufficient:' First pass: Eq. (101) theta_low-side = asin[(P_pu x |X_pu|) / (|V_low-side| x |V_high-side|)] = asin[(0.91 x 0.1032) / (0.95 x 0.85)] (no result line is printed; 6.7 deg appears in the next equation); Eq. (102) |V_low-side| = (|V_high-side| x cos(theta_low-side) +/- sqrt(|V_high-side|^2 x cos^2(theta_low-side) + 4 x Q_pu x X_pu)) / 2 = (|0.85| x cos(6.7 deg) +/- sqrt(|0.85|^2 x cos^2(6.7 deg) + 4 x 1.5 x 0.1032)) / 2 = (|0.85| x 0.9931 +/- sqrt(0.7225 x 0.9864 + 0.6192)) / 2 = (0.8441 +/- 1.1541) / 2 = 0.9991 p.u. 'Use the new estimated V_low-side value of 0.9991 per unit for the second iteration:' Eq. (103) theta_low-side = asin[(0.91 x 0.1032) / (0.9991 x 0.85)] = 6.3 deg; Eq. (104) |V_low-side| = (|0.85| x cos(6.3 deg) +/- sqrt(|0.85|^2 x cos^2(6.3 deg) + 4 x 1.5 x 0.1032)) / 2 = (|0.85| x 0.9940 +/- sqrt(0.7225 x 0.9880 + 0.6192)) / 2 = (0.8449 +/- 1.1546) / 2 = 0.9998 p.u. 'To account for system high-side nominal voltage and the transformer tap ratio:' Eq. (105) V_bus = |V_low-side| x V_nom x GSU_ratio = 0.9998 p.u. x 345 kV x (22 kV/346.5 kV) = 21.90 kV. Eq. (106) S = P_Synch_reported + jQ = 700.0 MW + j1151.3 Mvar = 1347.4 angle 58.7 deg MVA. Eq. (107) I_pri = S / (sqrt(3) x V_bus) = 1347.4 MVA / (1.73 x 21.90 kV) = 35553 A. Eq. (108) I_sec = I_pri / CT_ratio = 35553 A / (25000/5) = 7.111 A. 'To satisfy the 115% margin in Options 8b and 9b': Eq. (109) I_sec_limit > I_sec x 115% = 7.111 A x 1.15, I_sec_limit > 8.178 A. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criterion (Table 1, Options 8b and 9b, PDF pages 13 and 14, outside this slice): the overcurrent element shall be set greater than 115% of the calculated current derived from (1) Real Power output - 100% of the aggregate generation gross MW reported to the Transmission Planner and (2) Reactive Power output - 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor; bus voltage = calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer (including the transformer turns ratio and impedance). (2) Per-unit power base: MVA_base = 767.6 MVA (the common table calls it 'GSU transformer MVA base'; it equals the generator nameplate MW, 903 x 0.85 = 767.55, rounded). P_pu = P_Synch_reported / MVA_base and Q_pu = Q / MVA_base. X_GSU = 12.14% is on the GSU rating MVA_GSU = 903 MVA and is re-based: X_pu = (X_GSU / 100) x MVA_base / MVA_GSU. The choice of MVA_base does not change |V_low-side|, because only the products P_pu x X_pu and Q_pu x X_pu enter the formulas. Transformer resistance is neglected. Table 1 footnote 5 (PDF page 9, outside this slice): when the criterion specifies the use of the GSU transformer's impedance, the nameplate impedance at the nominal GSU turns ratio shall be used. (3) Per-unit voltage bases: V_high-side = 0.85 p.u. of V_nom = 345 kV on the high-side terminals (the Table 1 criterion). |V_low-side| is in per unit of the same nominal voltage reflected through the turns ratio, so on the generator bus 1.0 p.u. = V_nom x GSU_ratio = 345 x 22/346.5 = 21.905 kV line-to-line (not the 22 kV generator rated voltage). Tap (Table 1 footnote 5, PDF page 9, outside this slice): use the actual in-service tap for GSU transformers with de-energized tap changers; if load tap changers are used, use the tap that results in the lowest generator bus voltage. (4) Iteration method (successive substitution): start with |V_low-side| = 0.95 p.u.; in each pass compute theta_low-side = asin[(P_pu x X_pu) / (|V_low-side| x |V_high-side|)] from the current estimate, then the new |V_low-side| = (|V_high-side| x cos(theta_low-side) + sqrt(|V_high-side|^2 x cos^2(theta_low-side) + 4 x Q_pu x X_pu)) / 2, taking the '+' root of the printed '+/-' (the '-' root is negative, about -0.155 p.u.). These are the two-bus power-transfer relations P = V_low x V_high x sin(theta) / X and Q = (V_low^2 - V_low x V_high x cos(theta)) / X, with P and Q at the low-side (generator) terminals and theta_low-side the angle by which the low-side voltage leads the high-side voltage. Stopping rule: repeat until |V_low-side| changes by less than 1% between successive passes, and use the value of the last pass. The standard does not say whether the 1% is relative to the previous value, relative to the new value or an absolute per-unit difference; all three readings stop after the second pass here (0.95 -> 0.9991 is a 5.2% change, 0.9991 -> 0.9998 is 0.07%). (5) V_bus in kV = |V_low-side| x V_nom x GSU_ratio (Eq. (105)). (6) S is formed from MW and Mvar (not from the per-unit values): S = P_Synch_reported + jQ. I_pri in amperes = |S| in MVA x 1000 / (sqrt(3) x V_bus in kV); magnitude only (S is not conjugated and no angle is printed); the numeric line writes sqrt(3) as 1.73; use sqrt(3) = 1.7320508. (7) The CT ratio (25000/5 = 5000) enters only in Eq. (108). No PT ratio or MTA is involved. (8) The 115% margin multiplies the secondary current. The result is a strict lower bound ('>') in secondary amperes: the overcurrent element shall be set greater than 8.178 A. One number serves both Option 8b (50/51) and Option 9b (67, directional toward the Transmission system).",
       "inputs": [
         {
           "name": "Synchronous Generator nameplate (MVA @ rated pf)",
@@ -645,7 +716,7 @@
           "raw": "115%"
         },
         {
-          "name": "Square root of 3 as printed in the numeric substitution lines",
+          "name": "Square root of 3 as printed (rounded to 1.73) in the numeric substitution lines; not an independent input - the formula is sqrt(3) = 1.7320508",
           "symbol": "sqrt(3)",
           "value": 1.73,
           "unit": "dimensionless",
@@ -657,67 +728,85 @@
           "eq": "Eq. (96)",
           "symbol": "P",
           "description": "Real Power output (P) from synchronous generator nameplate MVA and rated power factor (basis for Q only)",
-          "formula": "P = GEN_Synch_nameplate * pf",
+          "formula": "P = GEN_Synch_nameplate * pf  (nameplate MVA x rated power factor, in MW; used only as the basis for Q)",
           "substitution": "P = 903 MVA x 0.85",
           "printed_result": "767.6 MW",
           "value": 767.6,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 767.55,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (97)",
           "symbol": "Q",
           "description": "Reactive Power output (Q) = 150% of P from Eq. (96)",
-          "formula": "Q = 150% * P",
+          "formula": "Q = ((Q/P) / 100) * P  (input Q/P = 150%, i.e. 1.50 * P: 150% of the nameplate-derived MW of Eq. (96), not of P_Synch_reported; result in Mvar; printed as 150% x P)",
           "substitution": "Q = 1.50 x 767.6 MW",
           "printed_result": "1151.3 Mvar",
           "value": 1151.3,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 1151.325,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (98)",
           "symbol": "P_pu",
           "description": "Real Power output in per unit on the 767.6 MVA base (uses the reported 700.0 MW)",
-          "formula": "P_pu = P_Synch_reported / MVA_base",
+          "formula": "P_pu = P_Synch_reported / MVA_base  (the reported MW, not the nameplate-derived MW; per unit on MVA_base = 767.6 MVA)",
           "substitution": "P_pu = 700.0 MW / 767.6 MVA",
           "printed_result": "0.91 p.u.",
           "value": 0.91,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 0.911933298593,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (99)",
           "symbol": "Q_pu",
           "description": "Reactive Power output in per unit on the 767.6 MVA base",
-          "formula": "Q_pu = Q / MVA_base",
+          "formula": "Q_pu = Q / MVA_base  (Q in Mvar from Eq. (97); per unit on MVA_base = 767.6 MVA)",
           "substitution": "Q_pu = 1151.3 Mvar / 767.6 MVA",
           "printed_result": "1.5 p.u.",
           "value": 1.5,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 1.49990229286,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (100)",
           "symbol": "X_pu",
           "description": "Transformer impedance (X_pu): GSU reactance converted from its 903 MVA base to the 767.6 MVA base",
-          "formula": "X_pu = X_GSU(old) * (MVA_base / MVA_GSU)",
+          "formula": "X_pu = X_GSU(old) * MVA_base / MVA_GSU  (X_GSU(old) = X_GSU in percent / 100 = 0.1214 p.u. on the MVA_GSU = 903 MVA base; result on MVA_base)",
           "substitution": "X_pu = 12.14% x (767.6 MVA / 903 MVA)",
           "printed_result": "0.1032 p.u.",
           "value": 0.1032,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 0.103196722038,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (101)",
           "symbol": "theta_low-side",
-          "description": "Iteration 1: low-side voltage angle using |V_low-side| = 0.95 p.u. (assumed initial value) and |V_high-side| = 0.85 p.u.",
-          "formula": "theta_low-side = asin( (P_pu * |X_pu|) / (|V_low-side| * |V_high-side|) )",
+          "description": "Iteration 1: low-side voltage angle using |V_low-side| = 0.95 p.u. (assumed initial value) and |V_high-side| = 0.85 p.u. No result line is printed under Eq. (101); the value 6.7 deg is taken from the Eq. (102) substitution",
+          "formula": "theta_low-side = asin( (P_pu * |X_pu|) / (|V_low-side| * |V_high-side|) )  (|V_low-side| is the estimate from the previous pass: the assumed initial 0.95 p.u. in this first pass; result in degrees)",
           "substitution": "theta_low-side = asin( (0.91 x 0.1032) / (0.95 x 0.85) )",
           "printed_result": "(no result line is printed under Eq. (101); the value 6.7 deg appears in the Eq. (102) substitution)",
           "value": 6.7,
           "angle_deg": null,
-          "unit": "deg"
+          "unit": "deg",
+          "recomputed_value": 6.69263483561,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (102)",
@@ -728,7 +817,10 @@
           "printed_result": "0.9931",
           "value": 0.9931,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 0.993185638932,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (102)",
@@ -739,7 +831,10 @@
           "printed_result": "0.7225",
           "value": 0.7225,
           "angle_deg": null,
-          "unit": "p.u.^2"
+          "unit": "p.u.^2",
+          "recomputed_value": 0.7225,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (102)",
@@ -750,7 +845,10 @@
           "printed_result": "0.9864",
           "value": 0.9864,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 0.986417713381,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (102)",
@@ -761,7 +859,10 @@
           "printed_result": "0.6192",
           "value": 0.6192,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.^2",
+          "recomputed_value": 0.61914,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (102)",
@@ -772,7 +873,10 @@
           "printed_result": "0.8441",
           "value": 0.8441,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 0.844207793092,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (102)",
@@ -783,29 +887,38 @@
           "printed_result": "1.1541",
           "value": 1.1541,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 1.15404800503,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (102)",
           "symbol": "|V_low-side|",
           "description": "Iteration 1: low-side GSU voltage magnitude in per unit (the '+' root of the +/- is the one printed as the result)",
-          "formula": "|V_low-side| = ( |V_high-side| * cos(theta_low-side) +/- sqrt( |V_high-side|^2 * cos^2(theta_low-side) + 4 * Q_pu * X_pu ) ) / 2",
+          "formula": "|V_low-side| = ( |V_high-side| * cos(theta_low-side) + sqrt( |V_high-side|^2 * cos^2(theta_low-side) + 4 * Q_pu * X_pu ) ) / 2  (printed with '+/-'; only the '+' root is used, the '-' root is negative)",
           "substitution": "|V_low-side| = ( |0.85| x cos(6.7 deg) +/- sqrt( |0.85|^2 x cos^2(6.7 deg) + 4 x 1.5 x 0.1032 ) ) / 2 = ( |0.85| x 0.9931 +/- sqrt(0.7225 x 0.9864 + 0.6192) ) / 2 = (0.8441 +/- 1.1541) / 2",
           "printed_result": "0.9991 p.u.",
           "value": 0.9991,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 0.999127899062,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (103)",
           "symbol": "theta_low-side",
           "description": "Iteration 2: low-side voltage angle using |V_low-side| = 0.9991 p.u. (result of Eq. (102), first iteration) and |V_high-side| = 0.85 p.u.",
-          "formula": "theta_low-side = asin( (P_pu * |X_pu|) / (|V_low-side| * |V_high-side|) )",
+          "formula": "theta_low-side = asin( (P_pu * |X_pu|) / (|V_low-side| * |V_high-side|) )  (|V_low-side| is the estimate from the previous pass: 0.9991 p.u. from Eq. (102) in this second pass; result in degrees)",
           "substitution": "theta_low-side = asin( (0.91 x 0.1032) / (0.9991 x 0.85) )",
           "printed_result": "6.3 deg",
           "value": 6.3,
           "angle_deg": null,
-          "unit": "deg"
+          "unit": "deg",
+          "recomputed_value": 6.36215785426,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (104)",
@@ -816,7 +929,10 @@
           "printed_result": "0.9940",
           "value": 0.994,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 0.993841324294,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (104)",
@@ -827,7 +943,10 @@
           "printed_result": "0.7225",
           "value": 0.7225,
           "angle_deg": null,
-          "unit": "p.u.^2"
+          "unit": "p.u.^2",
+          "recomputed_value": 0.7225,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (104)",
@@ -838,7 +957,10 @@
           "printed_result": "0.9880",
           "value": 0.988,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 0.987720577875,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (104)",
@@ -849,7 +971,10 @@
           "printed_result": "0.6192",
           "value": 0.6192,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.^2",
+          "recomputed_value": 0.61914,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (104)",
@@ -860,7 +985,10 @@
           "printed_result": "0.8449",
           "value": 0.8449,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 0.84476512565,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (104)",
@@ -871,73 +999,94 @@
           "printed_result": "1.1546",
           "value": 1.1546,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 1.15445576681,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (104)",
           "symbol": "|V_low-side|",
           "description": "Iteration 2: low-side GSU voltage magnitude in per unit (the '+' root of the +/- is the one printed as the result)",
-          "formula": "|V_low-side| = ( |V_high-side| * cos(theta_low-side) +/- sqrt( |V_high-side|^2 * cos^2(theta_low-side) + 4 * Q_pu * X_pu ) ) / 2",
+          "formula": "|V_low-side| = ( |V_high-side| * cos(theta_low-side) + sqrt( |V_high-side|^2 * cos^2(theta_low-side) + 4 * Q_pu * X_pu ) ) / 2  (printed with '+/-'; only the '+' root is used, the '-' root is negative)",
           "substitution": "|V_low-side| = ( |0.85| x cos(6.3 deg) +/- sqrt( |0.85|^2 x cos^2(6.3 deg) + 4 x 1.5 x 0.1032 ) ) / 2 = ( |0.85| x 0.9940 +/- sqrt(0.7225 x 0.9880 + 0.6192) ) / 2 = (0.8449 +/- 1.1546) / 2",
           "printed_result": "0.9998 p.u.",
           "value": 0.9998,
           "angle_deg": null,
-          "unit": "p.u."
+          "unit": "p.u.",
+          "recomputed_value": 0.999610446229,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (105)",
           "symbol": "V_bus",
-          "description": "Generator bus voltage in kV: converged per-unit low-side voltage times high-side nominal voltage times the GSU turns (tap) ratio",
-          "formula": "V_bus = |V_low-side| * V_nom * GSU_ratio",
+          "description": "Generator bus voltage in kV: the per-unit low-side voltage of the last iteration pass times the high-side nominal voltage times the GSU turns (tap) ratio",
+          "formula": "V_bus = |V_low-side| * V_nom * GSU_ratio  (|V_low-side| from the last iteration pass, in per unit of V_nom reflected through the turns ratio; 1.0 p.u. = 21.905 kV; line-to-line kV)",
           "substitution": "V_bus = 0.9998 p.u. x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "21.90 kV",
           "value": 21.9,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 21.8962288222,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (106)",
           "symbol": "S",
           "description": "Apparent power (S) from the reported Real Power and the calculated Reactive Power",
-          "formula": "S = P_Synch_reported + j*Q",
+          "formula": "S = P_Synch_reported + j*Q  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S = 700.0 MW + j1151.3 Mvar",
           "printed_result": "1347.4 angle 58.7 deg MVA",
           "value": 1347.4,
           "angle_deg": 58.7,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 1347.42319099,
+          "recomputed_angle_deg": 58.700602135,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (107)",
           "symbol": "I_pri",
           "description": "Primary current (I_pri) at the calculated generator bus voltage; magnitude only",
-          "formula": "I_pri = S / (sqrt(3) * V_bus)",
+          "formula": "I_pri = |S| * 1000 / (sqrt(3) * V_bus)  (S in three-phase MVA, V_bus in kV line-to-line, I_pri in A; magnitude only; printed as I_pri = S / (sqrt(3) x V_bus))",
           "substitution": "I_pri = 1347.4 MVA / (1.73 x 21.90 kV)",
           "printed_result": "35553 A",
           "value": 35553,
           "angle_deg": null,
-          "unit": "A (primary)"
+          "unit": "A (primary)",
+          "recomputed_value": 35528.2705689,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (108)",
           "symbol": "I_sec",
           "description": "Secondary current (I_sec) at the relay",
-          "formula": "I_sec = I_pri / CT_ratio",
+          "formula": "I_sec = I_pri / CT_ratio  (CT_ratio = 25000/5 = 5000; primary A to relay secondary A)",
           "substitution": "I_sec = 35553 A / (25000 / 5)",
           "printed_result": "7.111 A",
           "value": 7.111,
           "angle_deg": null,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 7.10565411378,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (109)",
           "symbol": "I_sec_limit",
           "description": "Minimum overcurrent pickup: 115% of the calculated secondary current (relay must be set greater than this)",
-          "formula": "I_sec_limit > I_sec * 115%",
+          "formula": "I_sec_limit > I_sec * (margin / 100)  (margin = 115% for Options 8b and 9b; printed as I_sec x 115%)",
           "substitution": "I_sec_limit > 7.111 A x 1.15",
           "printed_result": "> 8.178 A",
           "value": 8.178,
           "angle_deg": null,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 8.17150223085,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         }
       ],
       "result": {
@@ -946,20 +1095,26 @@
         "value": 8.178,
         "angle_deg": null,
         "unit": "A",
-        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5), generator-side (low-voltage side) of the GSU transformer at the calculated bus voltage V_bus = 21.90 kV (0.9998 p.u. low-side for 0.85 p.u. high-side); the overcurrent element must be set GREATER than this value"
+        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5), generator-side (low-voltage side) of the GSU transformer at the calculated bus voltage V_bus = 21.90 kV (0.9998 p.u. on the low side for 0.85 p.u. on the high side; 1.0 p.u. = 345 kV x 22/346.5 = 21.905 kV); the overcurrent element must be set GREATER than this value"
       },
       "notes": [
-        "Eq. (101) has NO printed result line in this example (page 86 goes from the substitution straight to Eq. (102)); the angle 6.7 deg is taken from the Eq. (102) substitution 'cos(6.7 deg)'. asin(0.91 x 0.1032 / (0.95 x 0.85)) = 6.68 deg. Eq. (103) does print its result (6.3 deg; computed 6.35 deg).",
-        "Real part used everywhere is P_Synch_reported = 700.0 MW (Eq. (98) and Eq. (106)), not the 767.6 MW of Eq. (96); the 767.6 MW is used only to derive Q = 150% x P. The per-unit base MVA_base = 767.6 MVA happens to equal that nameplate-derived MW.",
-        "Per-unit rounding: P_pu = 700.0/767.6 = 0.9119 is printed and carried as 0.91; Q_pu = 1151.3/767.6 = 1.4999 printed 1.5; X_pu = 0.1214 x 767.6/903 = 0.103197 printed 0.1032. The transformer reactance symbol is printed 'X_GSU(old)' in Eq. (100) (X_GSU = 12.14% in the input table).",
-        "The quadratic in Eq. (102)/(104) is printed with '+/-'; the printed results use the '+' root: (0.8441 + 1.1541)/2 = 0.9991 and (0.8449 + 1.1546)/2 = 0.99975 printed 0.9998.",
-        "Convergence check implied by the text: 0.95 -> 0.9991 is a 5.2% change (not converged); 0.9991 -> 0.9998 is a 0.07% change (<1%), so the example stops after the second iteration.",
-        "Rounding chain: the printed iteration carries 4-decimal intermediates and the angle rounded to 0.1 deg. A full-precision two-pass iteration from the raw inputs gives 0.99913 then 0.99961 p.u. (printed 0.9991 and 0.9998), i.e. V_bus = 21.896 kV versus the printed 21.90 kV.",
-        "Eq. (107) is NOT reproducible from its printed operands: 1347.4/(1.73 x 21.90) = 35564 A and 1347.4/(sqrt(3) x 21.90) = 35522 A, but 35553 A is printed. The printed 7.111 A and 8.178 A follow from 35553 A (35553/5000 = 7.1106; 7.111 x 1.15 = 8.1777). A full-precision evaluation from the raw inputs gives I_pri = 35528 A, I_sec = 7.106 A and I_sec_limit = 8.172 A (about 0.08% below the printed 8.178 A). Tests against the printed values need a tolerance of roughly 0.1-0.15%.",
+        "Eq. (101) has NO printed result line in this example (page 86 goes from the substitution straight to Eq. (102)); the angle 6.7 deg is taken from the Eq. (102) substitution 'cos(6.7 deg)'. With the printed operands asin(0.91 x 0.1032 / (0.95 x 0.85)) = 6.68 deg; full precision 6.693 deg; both print as 6.7 deg. Eq. (103) does print its result (6.3 deg).",
+        "Real part used everywhere is P_Synch_reported = 700.0 MW (Eq. (98) and Eq. (106)), not the 767.6 MW of Eq. (96); the 767.6 MW is used only to derive Q = 150% x P. The per-unit base MVA_base = 767.6 MVA equals that nameplate-derived MW (rounded).",
+        "Eq. (97): the printed substitution 1.50 x 767.6 gives 1151.4, but the printed result 1151.3 Mvar is the unrounded 1.5 x 767.55 = 1151.325 (agrees with full precision).",
+        "Per-unit rounding: P_pu = 700.0/767.6 = 0.91193 is printed and carried as 0.91 (two decimals; 0.21% low); Q_pu = 1151.325/767.6 = 1.49990, printed 1.5; X_pu = 0.1214 x 767.6/903 = 0.103197, printed 0.1032. All three agree with full precision at the printed rounding. The transformer reactance symbol is printed 'X_GSU(old)' in Eq. (100) (X_GSU = 12.14% in the input table).",
+        "The quadratic in Eq. (102)/(104) is printed with '+/-'; the printed results use the '+' root: (0.8441 + 1.1541)/2 = 0.9991 and (0.8449 + 1.1546)/2 = 0.99975, printed 0.9998. The '-' root is negative (about -0.155 p.u.). The standard does not say this in words.",
+        "Eq. (102), first pass. Category (c): cos(6.7 deg) is printed as 0.9931, but cos(6.7 deg) = 0.99317 and the unrounded cos(6.6926 deg) = 0.99319 both round to 0.9932; the printed value is a truncation. Category (b): the next printed terms use rounded operands - 4 x 1.5 x 0.1032 = 0.6192 (full precision 0.61914), 0.85 x 0.9931 = 0.8441 (full precision 0.84421) and sqrt(0.7225 x 0.9864 + 0.6192) = 1.1541 (full precision 1.15405). cos^2 = 0.9864 and the first-pass result agree with full precision (0.98642; 0.99913 p.u., printed 0.9991).",
+        "Eq. (103)/(104), second pass, category (b): with the rounded operands as printed, asin(0.91 x 0.1032 / (0.9991 x 0.85)) = 6.349 deg, printed 6.3 deg; the cosine is then taken of the ROUNDED 6.3 deg (cos = 0.9940, cos^2 = 0.9880), giving 0.8449, 1.1546 and (0.8449 + 1.1546)/2 = 0.99975, printed 0.9998 p.u. Full precision from the inputs gives theta_low-side = 6.362 deg (would print 6.4 deg), cos = 0.99384, cos^2 = 0.98772, 0.84477, 1.15446 and |V_low-side| = 0.99961 p.u. (would print 0.9996). The printed 0.9998 is about 0.02% high; iterated to full convergence the value is 0.999615 p.u.",
+        "Stopping rule: the text says 'A convergence of less than one percent (<1%) between iterations is considered sufficient' but prints no test and does not say whether the percentage is relative to the previous value, relative to the new value, or an absolute per-unit difference. The first pass moves |V_low-side| from 0.95 to 0.9991 (5.2%, not converged) and the second from 0.9991 to 0.9998 (0.07%, converged), so exactly two passes are printed and the second-pass value is used. All three readings stop after the second pass, both with the printed numbers and at full precision (0.95 -> 0.99913 -> 0.99961; changes 5.17% and 0.048%).",
+        "Eq. (105): 0.9998 x 345 x 22/346.5 = 21.9004, printed 21.90 kV; the full-precision 0.99961 x 21.904762 = 21.8962 kV also prints as 21.90 kV. The per-unit low-side voltage is converted with V_nom x GSU_ratio (21.905 kV per 1.0 p.u.), not with the 22 kV generator rated voltage.",
+        "Eq. (107), category (c) internal inconsistency in the standard: the printed 35553 A cannot be obtained from the printed operands. The literal substitution 1347.4 MVA / (1.73 x 21.90 kV) gives 35564 A; the exact sqrt(3) with 21.90 kV gives 35522 A; full precision from the inputs (S = 1347.4232 MVA, V_bus = 21.8962 kV, exact sqrt(3)) gives 35528 A, 0.07% below the printed value. Kept as printed. Conjectures only (the standard gives no basis for either): 1347.0 / (1.73 x 21.90) = 35553.1 A, or 1347.4 / (sqrt(3) x 0.9989 p.u. x 21.9048 kV) = 35553.0 A. The same 35553 A with the same substitution line is printed in the Option 2b example (Eq. (47), outside this slice).",
+        "Eq. (108)/(109), category (b): the printed 7.111 A and 8.178 A follow from the printed 35553 A (35553 / 5000 = 7.1106; 7.111 x 1.15 = 8.17765). Full precision from the inputs gives I_sec = 7.1057 A and I_sec_limit = 8.1715 A, 0.08% below the printed 8.178 A.",
+        "Test tolerance: a test of a full-precision engine against the printed final limit (8.178 A) needs a relative tolerance of at least 0.1%. Intermediate iteration values differ more: the second-pass angle is printed 6.3 deg against 6.362 deg (1.0%), and P_pu is printed 0.91 against 0.91193 (0.21%).",
         "Eq. (107) uses S (not the conjugate S*) and prints a magnitude only; no current angle is given.",
-        "The per-unit low-side voltage is converted to kV with V_nom x GSU_ratio (345 x 22/346.5 = 21.905 kV per 1.0 p.u.), not with the 22 kV generator rated voltage.",
         "The example is headed 'Options 8b and 9b' but gives one set of numbers; the same result applies to the phase overcurrent (50/51, Option 8b) and the phase directional overcurrent (67, Option 9b) element.",
-        "Eq. (102) and Eq. (104) each appear on seven steps: six intermediate lines printed inside the equation (cosine, |0.85|^2, cosine squared, 4 x Q_pu x X_pu, first numerator term, square-root term) followed by the |V_low-side| result."
+        "Eq. (102) and Eq. (104) each appear on seven steps: six intermediate values printed inside the equation (cosine, |0.85|^2, cosine squared, 4 x Q_pu x X_pu, first numerator term, square-root term) followed by the |V_low-side| result, so 'eq' is not unique per step.",
+        "The '>' in Eq. (109) is a strict lower bound on the pickup setting; value holds the bound (8.178 A secondary).",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. The recomputation runs the iteration under the stopping rule above (two passes). False in this example (14 of 26 steps): Eq. (102) cos(theta) (category (c)), 4 x Q_pu x X_pu, first numerator term and square-root term (b); Eq. (103) (b); every Eq. (104) line except |0.85|^2 (b); Eq. (107) (c); Eq. (108) and Eq. (109) (b). All other steps are true, including V_bus (21.8962 kV prints as 21.90 kV)."
       ]
     },
     {
@@ -978,8 +1133,8 @@
         91
       ],
       "relay_type": "50/51/67",
-      "relay_location": "'The current transformers (CT) are located on the low-side of the GSU transformer.' Phase overcurrent (e.g., 50, 51, or 67) relays seeing a mixture of synchronous (Options 8a and 9a) and asynchronous (Options 11 and 12) generation through one GSU transformer. Both current contributions are calculated at the generator bus (GSU low-side) voltage V_gen = 0.95 p.u. x 345 kV x (22 kV/346.5 kV) = 20.81 kV and both are divided by the SAME common-table CT ratio 25000/5 (the asynchronous CT ratio 5000/5 is not used).",
-      "narrative": "'This example represents the calculation for a mixture of asynchronous and synchronous generators applying a phase overcurrent (e.g., 50, 51, or 67) relays. In this application it was assumed 20 Mvar of total static compensation was added. The current transformers (CT) are located on the low-side of the GSU transformer.' Synchronous part (sub-heading 'Synchronous Generation (Options 8a and 9a)'): Eq. (110) P_Synch = 903 MVA x .85 = 767.6 MW (used only to size Q); Eq. (111) Q_Synch = 150% x P_Synch = 1151.3 Mvar; Eq. (112) S_Synch = P_Synch_reported + jQ_Synch = 700.0 MW + j1151.3 Mvar = 1347.4 angle 58.7 deg MVA; 'Option 8a, Table 1 - Bus Voltage calls for a 0.95 per unit of the high-side nominal voltage as a basis for generator bus voltage (V_gen)': Eq. (113) V_gen = 0.95 p.u. x V_nom x GSU_ratio = 20.81 kV; Eq. (114) I_pri-sync = 115% x S_Synch* / (sqrt(3) x V_gen) = 43061 angle -58.7 deg A (the 115% margin is applied to the synchronous apparent power here; the conjugate gives the lagging current angle). Asynchronous part (sub-heading 'Asynchronous Generation (Options 11 and 12)'): Eq. (115) P_Asynch = 3 x 40 MVA x 0.85 = 102.0 MW; Eq. (116) Q_Asynch = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar (static compensation included); 'Option 11, Table 1 - Bus Voltage, calls for a 1.0 per unit of the high-side nominal voltage for the generator bus voltage (V_gen), however due to the presence of synchronous generator 0.95 per unit bus voltage will be used': Eq. (117) V_gen = 20.81 kV; Eq. (118) S_Asynch = 130% x (P_Asynch + jQ_Asynch) = 171.1 angle 39.2 deg MVA (the 130% margin is applied to the whole asynchronous P + jQ including the static Mvar); Eq. (119) I_pri-async = S_Asynch(conjugate) / (sqrt(3) x V_gen) = 4755 angle -39.2 deg A. Eq. (120): I_sec = I_pri-sync / CT_ratio + I_pri-async / CT_ratio, a PHASOR sum with the same CT ratio 25000/5 for both terms = 9.514 angle -56.8 deg A. 'No additional margin is needed because the synchronous apparent power has been multiplied by 1.15 (115%) in Equation 114 and the asynchronous apparent power has been multiplied by 1.30 (130%) in Equation 118': Eq. (121) I_sec_limit > I_sec x 100%. sqrt(3) is shown as 1.73 in the substitutions. No per-unit base conversion and no iteration are used.",
+      "relay_location": "'The current transformers (CT) are located on the low-side of the GSU transformer.' Phase overcurrent (e.g., 50, 51, or 67) relays on the generator-side (low-voltage side) of the GSU transformer seeing a mixture of synchronous (Options 8a and 9a) and asynchronous (Options 11 and 12) generation; Table 1 (PDF pages 13 to 15, outside this slice) defines Options 8a, 9a, 11 and 12 as relays installed on the generator-side of the GSU transformer. Both current contributions are calculated at the generator bus voltage V_gen = 0.95 p.u. x 345 kV x (22 kV/346.5 kV) = 20.81 kV line-to-line and both are divided by the SAME common-table CT ratio 25000/5 (the asynchronous CT ratio 5000/5 of the stand-alone Options 11 and 12 example is not used). No PT ratio is used.",
+      "narrative": "PRINTED SEQUENCE. 'This example represents the calculation for a mixture of asynchronous and synchronous generators applying a phase overcurrent (e.g., 50, 51, or 67) relays. In this application it was assumed 20 Mvar of total static compensation was added. The current transformers (CT) are located on the low-side of the GSU transformer.' Sub-heading 'Synchronous Generation (Options 8a and 9a)': Eq. (110) P_Synch = GEN_Synch_nameplate x pf = 903 MVA x .85 = 767.6 MW (used ONLY to size Q_Synch); Eq. (111) Q_Synch = 150% x P_Synch = 1.50 x 767.6 MW = 1151.3 Mvar; Eq. (112) S_Synch = P_Synch_reported + jQ_Synch = 700.0 MW + j1151.3 Mvar = 1347.4 angle 58.7 deg MVA; 'Option 8a, Table 1 - Bus Voltage calls for a 0.95 per unit of the high-side nominal voltage as a basis for generator bus voltage (V_gen)': Eq. (113) V_gen = 0.95 p.u. x V_nom x GSU_ratio = 0.95 x 345 kV x (22 kV/346.5 kV) = 20.81 kV; Eq. (114) I_pri-sync = 115% x S_Synch* / (sqrt(3) x V_gen) = 1.15 x (1347.4 angle -58.7 deg MVA) / (1.73 x 20.81 kV) = 43061 angle -58.7 deg A. Sub-heading 'Asynchronous Generation (Options 11 and 12)': Eq. (115) P_Asynch = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW; Eq. (116) Q_Asynch = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar (static compensation included); 'Option 11, Table 1 - Bus Voltage, calls for a 1.0 per unit of the high-side nominal voltage for the generator bus voltage (V_gen), however due to the presence of synchronous generator 0.95 per unit bus voltage will be used': Eq. (117) V_gen = 0.95 x 345 kV x (22 kV/346.5 kV) = 20.81 kV; Eq. (118) S_Asynch = 130% x (P_Asynch + jQ_Asynch) = 1.30 x (102.0 MW + j83.2 Mvar) = 171.1 angle 39.2 deg MVA; Eq. (119) I_pri-async = S_Asynch (conjugate) / (sqrt(3) x V_gen) = 171.1 angle -39.2 deg MVA / (1.73 x 20.81 kV) = 4755 angle -39.2 deg A. Eq. (120) I_sec = I_pri-sync / CT_ratio + I_pri-async / CT_ratio = (43061 angle -58.7 deg A) / (25000/5) + (4755 angle -39.2 deg A) / (25000/5) = 9.514 angle -56.8 deg A. 'No additional margin is needed because the synchronous apparent power has been multiplied by 1.15 (115%) in Equation 114 and the asynchronous apparent power has been multiplied by 1.30 (130%) in Equation 118.' Eq. (121) I_sec_limit > I_sec x 100% = 9.514 angle -56.8 deg A x 1.00, I_sec_limit > 9.514 angle -56.8 deg A. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criteria (Table 1, PDF pages 13 to 15, outside this slice). Options 8a and 9a: the overcurrent element shall be set greater than 115% of the calculated current derived from (1) Real Power output - 100% of the aggregate generation gross MW reported to the Transmission Planner and (2) Reactive Power output - 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor. Options 11 and 12: the overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices). For the mixture the example multiplies each kind of generation by its own margin (115% in Eq. (114), 130% in Eq. (118)) and adds the two currents; Eq. (121) therefore multiplies by 100% and no further margin is applied. (2) Units and bases: physical units throughout (three-phase MW/Mvar/MVA, kV line-to-line, amperes); no per-unit power base, no GSU impedance and no iteration. (3) Voltage: ONE generator bus voltage is used for both contributions, V_gen = 0.95 x V_nom (345 kV) x GSU_ratio (22/346.5) = 20.81 kV line-to-line; the 0.95 p.u. of Option 8a replaces the 1.0 p.u. of Option 11 because the lower voltage gives the higher, more conservative current. Eq. (113) and Eq. (117) are the same calculation. Tap (Table 1 footnote 5, PDF page 9, outside this slice): use the actual in-service tap for GSU transformers with de-energized tap changers; if load tap changers are used, use the tap that results in the lowest generator bus voltage. (4) Powers: S_Synch = P_Synch_reported + j(1.50 x GEN_Synch_nameplate x pf); the nameplate-derived 767.6 MW only sizes Q_Synch. Asynchronous P + jQ = n x GEN_Asynch_nameplate x pf + j(MVAR_static + MVAR_gen_static + n x GEN_Asynch_nameplate x sin(acos(pf))) with n = 3 units of 40 MVA; the 130% multiplies the static Mvar too. (5) Currents are PHASORS with V_gen as the zero-degree reference: I in amperes = conj(S in MVA) x 1000 / (sqrt(3) x V_gen in kV), so each current angle is the negative of its power angle (-58.7 deg and -39.2 deg). Eq. (120) is a phasor sum (9.514 A); adding the magnitudes would give 9.563 A. The numeric lines write sqrt(3) as 1.73; use sqrt(3) = 1.7320508. (6) The CT ratio enters only in Eq. (120); the same CT_ratio = 25000/5 = 5000 divides both contributions because the relay CTs on the low-side of the GSU carry the combined flow. No PT ratio or MTA is involved. (7) The result is a strict lower bound ('>') in secondary amperes on the MAGNITUDE: the overcurrent element shall be set greater than 9.514 A; the printed angle -56.8 deg is the phase angle of the total current, not a setting.",
       "inputs": [
         {
           "name": "Synchronous Generator nameplate (MVA @ rated pf)",
@@ -1101,7 +1256,7 @@
           "raw": "100%"
         },
         {
-          "name": "Square root of 3 as printed in the numeric substitution lines",
+          "name": "Square root of 3 as printed (rounded to 1.73) in the numeric substitution lines; not an independent input - the formula is sqrt(3) = 1.7320508",
           "symbol": "sqrt(3)",
           "value": 1.73,
           "unit": "dimensionless",
@@ -1113,133 +1268,169 @@
           "eq": "Eq. (110)",
           "symbol": "P_Synch",
           "description": "Synchronous generation (Options 8a and 9a): Real Power output from nameplate MVA and rated power factor (basis for Q_Synch only)",
-          "formula": "P_Synch = GEN_Synch_nameplate * pf",
+          "formula": "P_Synch = GEN_Synch_nameplate * pf  (nameplate MVA x rated power factor, in MW; used only as the basis for Q_Synch)",
           "substitution": "P_Synch = 903 MVA x .85",
           "printed_result": "767.6 MW",
           "value": 767.6,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 767.55,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (111)",
           "symbol": "Q_Synch",
           "description": "Synchronous generation (Options 8a and 9a): Reactive Power output = 150% of P_Synch from Eq. (110)",
-          "formula": "Q_Synch = 150% * P_Synch",
+          "formula": "Q_Synch = ((Q/P) / 100) * P_Synch  (input Q/P = 150%, i.e. 1.50 * P_Synch: 150% of the nameplate-derived MW of Eq. (110), not of P_Synch_reported; result in Mvar; printed as 150% x P_Synch)",
           "substitution": "Q_Synch = 1.50 x 767.6 MW",
           "printed_result": "1151.3 Mvar",
           "value": 1151.3,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 1151.325,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (112)",
           "symbol": "S_Synch",
           "description": "Synchronous generation (Options 8a and 9a): apparent power from the reported Real Power and Q_Synch (no margin yet)",
-          "formula": "S_Synch = P_Synch_reported + j*Q_Synch",
+          "formula": "S_Synch = P_Synch_reported + j*Q_Synch  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S_Synch = 700.0 MW + j1151.3 Mvar",
           "printed_result": "1347.4 angle 58.7 deg MVA",
           "value": 1347.4,
           "angle_deg": 58.7,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 1347.42319099,
+          "recomputed_angle_deg": 58.700602135,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (113)",
           "symbol": "V_gen",
           "description": "Synchronous generation (Options 8a and 9a): generator bus voltage, 0.95 per unit of the high-side nominal voltage times the GSU turns ratio",
-          "formula": "V_gen = 0.95 p.u. * V_nom * GSU_ratio",
+          "formula": "V_gen = V_gen_pu * V_nom * GSU_ratio  (V_gen_pu = 0.95 p.u. of the high-side nominal voltage; GSU_ratio = low-side tap kV / high-side tap kV = 22/346.5; line-to-line kV on the generator bus; printed as 0.95 p.u. x V_nom x GSU_ratio)",
           "substitution": "V_gen = 0.95 x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "20.81 kV",
           "value": 20.81,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 20.8095238095,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (114)",
           "symbol": "I_pri-sync",
           "description": "Synchronous generation (Options 8a and 9a): primary current with the 115% margin applied to the apparent power (phasor)",
-          "formula": "I_pri-sync = 115% * conj(S_Synch) / (sqrt(3) * V_gen)",
+          "formula": "I_pri-sync = (margin_Synch / 100) * conj(S_Synch) * 1000 / (sqrt(3) * V_gen)  (margin_Synch = 115%; S_Synch in three-phase MVA, V_gen in kV line-to-line at 0 deg, I_pri-sync in A; current angle = -arg(S_Synch); printed as 115% x S_Synch* / (sqrt(3) x V_gen))",
           "substitution": "I_pri-sync = 1.15 x (1347.4 angle -58.7 deg MVA) / (1.73 x 20.81 kV)",
           "printed_result": "43061 angle -58.7 deg A",
           "value": 43061,
           "angle_deg": -58.7,
-          "unit": "A (primary)"
+          "unit": "A (primary)",
+          "recomputed_value": 42991.152586,
+          "recomputed_angle_deg": -58.700602135,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (115)",
           "symbol": "P_Asynch",
           "description": "Asynchronous generation (Options 11 and 12): Real Power output of three asynchronous generators",
-          "formula": "P_Asynch = 3 * GEN_Asynch_nameplate * pf",
+          "formula": "P_Asynch = n_Asynch * GEN_Asynch_nameplate * pf  (n_Asynch = 3 generators; printed as 3 x GEN_Asynch_nameplate x pf)",
           "substitution": "P_Asynch = 3 x 40 MVA x 0.85",
           "printed_result": "102.0 MW",
           "value": 102.0,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 102.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (116)",
           "symbol": "Q_Asynch",
           "description": "Asynchronous generation (Options 11 and 12): Reactive Power output including the static reactive devices",
-          "formula": "Q_Asynch = MVAR_static + MVAR_gen_static + GEN_Asynch_nameplate * sin(acos(pf))   [as printed: the general formula of Eq. (116) omits the factor '3 x' and the outer parentheses that appear in its own substitution line and in Eq. (81), (127), (135)]",
+          "formula": "Q_Asynch = MVAR_static + MVAR_gen_static + (n_Asynch * GEN_Asynch_nameplate * sin(acos(pf)))  (n_Asynch = 3; all Mvar added with the same sign. Typo in the standard: the general line of Eq. (116) is printed WITHOUT the factor 3 and the outer parentheses, 'MVAR_static + MVAR_gen_static + GEN_Asynch_nameplate x sin(cos^-1(pf))'; its own substitution line and Eq. (81), (127) and (135) include them)",
           "substitution": "Q_Asynch = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85)))",
           "printed_result": "83.2 Mvar",
           "value": 83.2,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 83.2139225171,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (117)",
           "symbol": "V_gen",
           "description": "Asynchronous generation (Options 11 and 12): generator bus voltage; 0.95 per unit is used instead of Option 11's 1.0 per unit because of the synchronous generator",
-          "formula": "V_gen = 0.95 p.u. * V_nom * GSU_ratio",
+          "formula": "V_gen = V_gen_pu * V_nom * GSU_ratio  (V_gen_pu = 0.95 p.u. of the high-side nominal voltage; GSU_ratio = low-side tap kV / high-side tap kV = 22/346.5; line-to-line kV on the generator bus; printed as 0.95 p.u. x V_nom x GSU_ratio)",
           "substitution": "V_gen = 0.95 x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "20.81 kV",
           "value": 20.81,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 20.8095238095,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (118)",
           "symbol": "S_Asynch",
           "description": "Asynchronous generation (Options 11 and 12): apparent power with the 130% margin applied",
-          "formula": "S_Asynch = 130% * (P_Asynch + j*Q_Asynch)",
+          "formula": "S_Asynch = (margin_Asynch / 100) * (P_Asynch + j*Q_Asynch)  (margin_Asynch = 130%; complex three-phase MVA; printed as 130% x (P_Asynch + jQ_Asynch))",
           "substitution": "S_Asynch = 1.30 x (102.0 MW + j83.2 Mvar)",
           "printed_result": "171.1 angle 39.2 deg MVA",
           "value": 171.1,
           "angle_deg": 39.2,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 171.129369666,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (119)",
           "symbol": "I_pri-async",
           "description": "Asynchronous generation (Options 11 and 12): primary current (phasor); the 130% margin is already in S_Asynch",
-          "formula": "I_pri-async = S_Asych / (sqrt(3) * V_gen)   [as printed: subscript 'Asych' and no conjugate mark; the substitution uses the conjugate angle -39.2 deg, i.e. conj(S_Asynch)]",
+          "formula": "I_pri-async = conj(S_Asynch) * 1000 / (sqrt(3) * V_gen)  (S_Asynch from Eq. (118) already contains the 130% margin; three-phase MVA, V_gen in kV line-to-line at 0 deg, I_pri-async in A; current angle = -arg(S_Asynch). Typo in the standard: printed as 'S_Asych / (sqrt(3) x V_gen)', subscript misspelled and no conjugate mark, although the substitution uses the conjugate angle -39.2 deg)",
           "substitution": "I_pri-async = (171.1 angle -39.2 deg MVA) / (1.73 x 20.81 kV)",
           "printed_result": "4755 angle -39.2 deg A",
           "value": 4755,
           "angle_deg": -39.2,
-          "unit": "A (primary)"
+          "unit": "A (primary)",
+          "recomputed_value": 4747.902381,
+          "recomputed_angle_deg": -39.2083489148,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (120)",
           "symbol": "I_sec",
           "description": "Secondary current (I_sec): phasor sum of the synchronous and asynchronous primary currents, each divided by the same CT ratio 25000/5",
-          "formula": "I_sec = I_pri-sync / CT_ratio + I_pri-async / CT_ratio",
+          "formula": "I_sec = I_pri-sync / CT_ratio + I_pri-async / CT_ratio  (phasor sum; the same CT_ratio = 25000/5 = 5000 for both terms; primary A to relay secondary A)",
           "substitution": "I_sec = (43061 angle -58.7 deg A) / (25000 / 5) + (4755 angle -39.2 deg A) / (25000 / 5)",
           "printed_result": "9.514 angle -56.8 deg A",
           "value": 9.514,
           "angle_deg": -56.8,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 9.4986736036,
+          "recomputed_angle_deg": -56.7889827639,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (121)",
           "symbol": "I_sec_limit",
           "description": "Minimum overcurrent pickup: 100% of I_sec because the 115%/130% margins were already applied in Eq. (114) and Eq. (118) (relay must be set greater than this)",
-          "formula": "I_sec_limit > I_sec * 100%",
+          "formula": "I_sec_limit > I_sec * (margin_I / 100)  (margin_I = 100%, i.e. x 1.00, because the margins are already in Eq. (114) and Eq. (118); the pickup must exceed the magnitude |I_sec|; printed as I_sec x 100%)",
           "substitution": "I_sec_limit > 9.514 angle -56.8 deg A x 1.00",
           "printed_result": "> 9.514 angle -56.8 deg A",
           "value": 9.514,
           "angle_deg": -56.8,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 9.4986736036,
+          "recomputed_angle_deg": -56.7889827639,
+          "matches_printed": false
         }
       ],
       "result": {
@@ -1248,20 +1439,23 @@
         "value": 9.514,
         "angle_deg": -56.8,
         "unit": "A",
-        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5, CTs on the low-side of the GSU transformer, V_gen = 20.81 kV); magnitude of the PHASOR sum of 115% of the synchronous current and 130% of the asynchronous current; the overcurrent element must be set GREATER than this magnitude (the printed angle -56.8 deg is the current phase angle, not a setting)"
+        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5, CTs on the low-side of the GSU transformer, V_gen = 20.81 kV); magnitude of the PHASOR sum of the synchronous current (115% margin included) and the asynchronous current (130% margin included); the overcurrent element must be set GREATER than this magnitude (the printed angle -56.8 deg is the current phase angle, not a setting)"
       },
       "notes": [
-        "Rounding quirk (important for tests): Eq. (114) and Eq. (119) follow the literal 1.73 and a bus voltage of 20.80 kV rather than the printed operands: 1.15 x 1347.4/(1.73 x 20.80) = 43061 A and 171.1/(1.73 x 20.80) = 4755 A. The printed operands (1.73 x 20.81) give 43040 A and 4753 A; full precision (sqrt(3) = 1.7320508, V_gen = 20.8095 kV) gives 42991 A and 4748 A. This is inconsistent with the stand-alone Options 8a/9a example, whose I_pri = 37383 A (Eq. (93)) matches the exact sqrt(3): 1.15 x 37383 = 42990 A, not 43061 A.",
-        "A full-precision evaluation from the raw inputs gives I_sec = 9.499 A at -56.79 deg versus the printed 9.514 A at -56.8 deg (printed value about 0.16% high). Tests against the printed values need a tolerance of roughly 0.2%.",
-        "Eq. (120) is a phasor (vector) sum and is reproduced from the printed operands: (43061 angle -58.7 deg + 4755 angle -39.2 deg)/5000 = 9.514 angle -56.79 deg A. An arithmetic sum of magnitudes would give 9.563 A, which is NOT what is printed.",
-        "Cross-check: the result equals the total apparent power of the Options 7a and 10 example (Eq. (84), 1711.8 angle 56.8 deg MVA) divided by sqrt(3) x V_gen and the CT ratio: 1711.8/(1.73 x 20.80)/5000 = 9.514 A.",
-        "Typos in the standard: (a) the general formula of Eq. (116) omits the '3 x' multiplier and outer parentheses (its substitution line includes them and yields 83.2 Mvar); (b) Eq. (119) prints 'S_Asych' (missing 'n') and has no conjugate asterisk although the substitution uses the conjugate angle (-39.2 deg), whereas Eq. (114) does print the conjugate; (c) Eq. (110) substitution prints '.85' without a leading zero; (d) heading labels use 'I_pri-sync' / 'I_pri-async' while powers use 'Synch' / 'Asynch'.",
+        "Eq. (114) and Eq. (119), category (c) slips in the standard: the printed 43061 A and 4755 A are reproduced neither by the printed operands (1.15 x 1347.4 / (1.73 x 20.81) = 43040 A; 171.1 / (1.73 x 20.81) = 4753 A) nor by full precision (sqrt(3) = 1.7320508, V_gen = 20.8095 kV: 42991 A and 4748 A). They are what the literal 1.73 with a bus voltage of 20.80 kV gives: 1.15 x 1347.4 / (1.73 x 20.80) = 43061.1 A and 171.1 / (1.73 x 20.80) = 4754.9 A; the same 20.80 kV reproduces Eq. (85) of the Options 7a and 10 example. The printed values are 0.16% and 0.15% above full precision. Kept as printed. This is also inconsistent with the stand-alone Options 8a and 9a example, whose I_pri = 37383 A (Eq. (93)) follows the exact sqrt(3): 1.15 x 37383 = 42990 A, not 43061 A.",
+        "Eq. (120), category (b): the printed 9.514 angle -56.8 deg A is the phasor sum of the printed operands, (43061 angle -58.7 deg + 4755 angle -39.2 deg) / 5000 = 9.51395 angle -56.79 deg A. Full precision from the inputs gives 9.4987 A at -56.789 deg; the printed magnitude is 0.16% high, the angle agrees. Eq. (121) repeats it (x 1.00).",
+        "Test tolerance: a test of a full-precision engine against the printed final limit (9.514 A) needs a relative tolerance of at least 0.2%; this is the worst case of the slice.",
+        "Eq. (120) is a phasor (vector) sum. An arithmetic sum of the magnitudes would give (43061 + 4755) / 5000 = 9.563 A (9.548 A at full precision), which is NOT what is printed.",
+        "Cross-check: the result equals the total apparent power of the Options 7a and 10 example (Eq. (84), 1711.8 angle 56.8 deg MVA) divided by sqrt(3) x V_gen and by the CT ratio: with the same 1.73 and 20.80 kV, 1711.8 / (1.73 x 20.80) / 5000 = 9.514 A; at full precision 1711.81 / (1.7320508 x 20.8095) / 5000 = 9.4987 A.",
+        "Typos in the standard: (a) the general formula of Eq. (116) omits the '3 x' multiplier and the outer parentheses (its substitution line includes them and yields 83.2 Mvar); (b) Eq. (119) prints 'S_Asych' (missing 'n') and has no conjugate asterisk although the substitution uses the conjugate angle (-39.2 deg), whereas Eq. (114) does print the conjugate; (c) the Eq. (110) substitution prints '.85' without a leading zero; (d) the current labels use 'I_pri-sync' / 'I_pri-async' while the powers use 'Synch' / 'Asynch'. The formula fields give the corrected general formulas; substitution and printed_result are as printed.",
+        "Eq. (111): the printed substitution 1.50 x 767.6 gives 1151.4, but the printed result 1151.3 Mvar is the unrounded 1.5 x 767.55 = 1151.325 (agrees with full precision).",
         "Both contributions use the common-table CT_ratio 25000/5 (CTs on the low-side of the GSU carrying the combined flow); the asynchronous CT ratio 5000/5 used in the stand-alone Options 11 and 12 example is not used here.",
-        "The 0.95 p.u. bus voltage of Option 8a is used for both contributions (Eq. (113) and Eq. (117) are identical); Options 11/12 alone would use 1.0 p.u. (21.9 kV, Eq. (136)).",
+        "The 0.95 p.u. bus voltage of Option 8a is used for both contributions (Eq. (113) and Eq. (117) are identical); Options 11 and 12 alone use 1.0 p.u. (21.9 kV, Eq. (136)).",
         "Margins are applied to the apparent powers (115% synchronous in Eq. (114), 130% asynchronous in Eq. (118)); Eq. (121) therefore multiplies by 100% (1.00).",
         "Real part of S_Synch is P_Synch_reported = 700.0 MW, not the 767.6 MW of Eq. (110). The asynchronous Reactive Power includes the 20 Mvar of static compensation (15 + 5 Mvar), and the 130% factor multiplies it too.",
-        "Eq. (118) check: 1.30 x |102.0 + j83.2| = 1.30 x 131.63 = 171.1 MVA at 39.2 deg (matches).",
-        "The '>' in Eq. (121) is a strict lower bound on the pickup setting; value holds the bound magnitude (9.514 A secondary)."
+        "Eq. (118) check: 1.30 x |102.0 + j83.2| = 1.30 x 131.63 = 171.12 MVA at 39.20 deg; full precision 171.129 MVA at 39.208 deg; printed 171.1 angle 39.2 deg MVA.",
+        "The '>' in Eq. (121) is a strict lower bound on the pickup setting; value holds the bound magnitude (9.514 A secondary); the angle is informational.",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. False in this example: Eq. (114) and Eq. (119) (category (c)), Eq. (120) and Eq. (121) (category (b)); magnitudes only, all angles match. All other steps are true."
       ]
     },
     {
@@ -1277,8 +1471,8 @@
         93
       ],
       "relay_type": "50/51/67",
-      "relay_location": "'The CTs are located on the low-side of the GSU transformer.' Phase overcurrent relay (e.g., 50, 51, or 67) for a synchronous generator: Option 8c = phase overcurrent (50 or 51), Option 9c = phase directional overcurrent (67) directional toward the Transmission system; Table 1 places both on the generator-side of the GSU transformer. The current is calculated at the SIMULATED generator bus voltage V_bus_simulated = 0.989 x 22 kV (generator rated voltage) = 21.76 kV and converted to secondary amperes with the common-table CT ratio 25000/5.",
-      "narrative": "'This example uses Option 15b as a simulation example for a synchronous generator applying a phase overcurrent relay (e.g., 50, 51, or 67). In this application the same synchronous generator is modeled as for Options 1c, 2c, and 7c. The CTs are located on the low-side of the GSU transformer. The generator Reactive Power and generator bus voltage are determined by simulation. The maximum Reactive Power output on the low-side of the GSU transformer, during field-forcing, is used since this value will correspond to the highest current. The corresponding generator bus voltage is also used in the calculation. Note that although the excitation limiter reduces the field, the duration of the Reactive Power output achieved for this condition is sufficient to operate a phase overcurrent relay.' A simulation plot (page 92: Voltage (p.u.) 0.75-1.25 and Real and Reactive Power (MW/Mvar) 0-1000 versus Time (s) 0-20; curves Generator Reactive Power, Generator Real Power, Generator Bus Voltage, GSU High-Side Voltage) is followed by 'In this simulation the following values are derived: Q = 827.4 Mvar; V_bus_simulated = 0.989 x V_gen = 21.76 kV' (V_gen here is the 22 kV generator rated voltage). 'The other value required is the Real Power output which is modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner. In this case: P_reported = 700.0 MW.' Eq. (122): S = P_Synch_reported + jQ = 700.0 MW + j827.4 Mvar = 1083.8 angle 49.8 deg (MVA; unit not printed). Eq. (123): I_pri = S / (sqrt(3) x V_bus_simulated), magnitude only, sqrt(3) taken literally as 1.73. Eq. (124): I_sec = I_pri / CT_ratio with CT 25000/5. 'To satisfy the 115% margin in Options 8c and 9c': Eq. (125) I_sec_limit > I_sec x 115%. Q is used at 100% of the simulated maximum (no 150% factor), no per-unit base conversion and no iteration are used.",
+      "relay_location": "'The CTs are located on the low-side of the GSU transformer.' Phase overcurrent relay (e.g., 50, 51, or 67) for a synchronous generator on the generator-side (low-voltage side) of the GSU transformer: Option 8c = phase overcurrent relay (50 or 51), Option 9c = phase directional overcurrent relay (67) directional toward the Transmission system; Table 1 (PDF pages 13 and 14, outside this slice) defines both as relays installed on the generator-side of the GSU transformer. The current is calculated at the SIMULATED generator bus voltage V_bus_simulated = 0.989 x 22 kV (generator rated voltage) = 21.76 kV line-to-line and converted to relay secondary amperes with the common-table CT ratio 25000/5. No PT ratio is used.",
+      "narrative": "PRINTED SEQUENCE. 'This example uses Option 15b as a simulation example for a synchronous generator applying a phase overcurrent relay (e.g., 50, 51, or 67). In this application the same synchronous generator is modeled as for Options 1c, 2c, and 7c. The CTs are located on the low-side of the GSU transformer. The generator Reactive Power and generator bus voltage are determined by simulation. The maximum Reactive Power output on the low-side of the GSU transformer, during field-forcing, is used since this value will correspond to the highest current. The corresponding generator bus voltage is also used in the calculation. Note that although the excitation limiter reduces the field, the duration of the Reactive Power output achieved for this condition is sufficient to operate a phase overcurrent relay.' [Figure on page 92: simulation plot versus Time (s) from 0 to 20; left axis Voltage (p.u.) 0.75 to 1.25; right axis Real and Reactive Power (MW/Mvar) 0 to 1000; four traces labelled Generator Reactive Power, Generator Real Power, Generator Bus Voltage and GSU High-Side Voltage.] 'In this simulation the following values are derived:' Q = 827.4 Mvar; V_bus_simulated = 0.989 x V_gen = 21.76 kV. 'The other value required is the Real Power output which is modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner. In this case:' P_reported = 700.0 MW. Eq. (122) S = P_Synch_reported + jQ = 700.0 MW + j827.4 Mvar = 1083.8 angle 49.8 deg (MVA; the unit is not printed). Eq. (123) I_pri = S / (sqrt(3) x V_bus_simulated) = 1083.8 MVA / (1.73 x 21.76 kV) = 28790 A. Eq. (124) I_sec = I_pri / CT_ratio = 28790 A / (25000/5) = 5.758 A. 'To satisfy the 115% margin in Options 8c and 9c': Eq. (125) I_sec_limit > I_sec x 115% = 5.758 A x 1.15, I_sec_limit > 6.622 A. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criterion (Table 1, Options 8c and 9c, PDF pages 13 and 14, outside this slice): the overcurrent element shall be set greater than 115% of the calculated current derived from (1) Real Power output - 100% of the aggregate generation gross MW reported to the Transmission Planner and (2) Reactive Power output - 100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation; bus voltage = simulated generator bus voltage coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing. (2) Q (Mvar on the low-side of the GSU) and the coincident generator bus voltage are USER-SUPPLIED simulation results; they are not calculated and cannot be derived from the common input table. (3) The simulated bus voltage is given in per unit of the generator rated voltage: the 'V_gen' of '0.989 x V_gen' is V_gen_nom = 22 kV (0.989 x 22 kV = 21.758, printed 21.76 kV line-to-line). This base differs from the V_nom x GSU_ratio = 21.905 kV used for the per-unit voltages of the 'a' and 'b' options. V_nom, the GSU turns ratio and the GSU impedance do not appear in this example. (4) Real Power is P_Synch_reported = 700.0 MW; Reactive Power is 100% of the simulated maximum (no 150% factor and no nameplate-derived MW). (5) Units: three-phase MW/Mvar/MVA, kV line-to-line, amperes; no per-unit power base and no iteration. I_pri in amperes = |S| in MVA x 1000 / (sqrt(3) x V_bus_simulated in kV); magnitude only (S is not conjugated and no angle is printed). The printed numbers were evaluated with sqrt(3) written as 1.73; use sqrt(3) = 1.7320508 and expect results 0.11% lower. (6) The CT ratio (25000/5 = 5000) enters only in Eq. (124). No PT ratio or MTA is involved. (7) The 115% margin multiplies the secondary current. The result is a strict lower bound ('>') in secondary amperes: the overcurrent element shall be set greater than 6.622 A. One number serves both Option 8c (50/51) and Option 9c (67, directional toward the Transmission system).",
       "inputs": [
         {
           "name": "Maximum Reactive Power output on the low-side of the GSU transformer during field-forcing (from simulation)",
@@ -1288,21 +1482,21 @@
           "raw": "Q = 827.4 Mvar"
         },
         {
-          "name": "Simulated generator bus voltage corresponding to maximum Q, per unit of generator rated voltage",
-          "symbol": "V_bus_simulated (p.u. of generator rated voltage)",
+          "name": "Simulated generator bus voltage coincident with the maximum Reactive Power, per unit of the generator rated voltage V_gen_nom (printed as the factor 0.989 in 'V_bus_simulated = 0.989 x V_gen = 21.76 kV')",
+          "symbol": "V_bus_simulated_pu",
           "value": 0.989,
           "unit": "p.u.",
           "raw": "V_bus_simulated = 0.989 x V_gen = 21.76 kV"
         },
         {
-          "name": "Generator rated voltage (Line-to-Line)",
+          "name": "Generator rated voltage (Line-to-Line), common input table; this is the 'V_gen' of the line 'V_bus_simulated = 0.989 x V_gen'",
           "symbol": "V_gen_nom",
           "value": 22,
           "unit": "kV",
           "raw": "V_gen_nom = 22 kV"
         },
         {
-          "name": "Real Power output modeled at 100% of the gross MW capability reported to the Transmission Planner",
+          "name": "Real Power output modeled at 100% of the gross MW capability reported to the Transmission Planner (printed as P_reported in the givens and as P_Synch_reported in Eq. (122))",
           "symbol": "P_Synch_reported",
           "value": 700.0,
           "unit": "MW",
@@ -1323,7 +1517,7 @@
           "raw": "115%"
         },
         {
-          "name": "Square root of 3 as printed in the numeric substitution lines",
+          "name": "Square root of 3 as printed (rounded to 1.73) in the numeric substitution lines; not an independent input - the formula is sqrt(3) = 1.7320508",
           "symbol": "sqrt(3)",
           "value": 1.73,
           "unit": "dimensionless",
@@ -1335,78 +1529,99 @@
           "eq": null,
           "symbol": "Q",
           "description": "GIVEN (simulation result, not computed): maximum Reactive Power output on the low-side of the GSU during field-forcing",
-          "formula": "Q = value derived from simulation",
+          "formula": "Q = maximum gross Mvar output on the low-side of the GSU transformer during field-forcing, from simulation (user input; no formula)",
           "substitution": "Q = 827.4 Mvar",
           "printed_result": "827.4 Mvar",
           "value": 827.4,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 827.4,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": null,
           "symbol": "V_bus_simulated",
-          "description": "Simulated generator bus voltage corresponding to maximum Q, converted to kV on the generator rated voltage (unnumbered equation; 'V_gen' here is the 22 kV generator rated voltage)",
-          "formula": "V_bus_simulated = 0.989 * V_gen",
-          "substitution": "V_bus_simulated = 0.989 x V_gen (V_gen = 22 kV generator rated voltage)",
+          "description": "Simulated generator bus voltage coincident with the maximum Reactive Power, converted to kV on the generator rated voltage (unnumbered line; the 'V_gen' printed here is the 22 kV generator rated voltage V_gen_nom, not the V_gen of the other examples)",
+          "formula": "V_bus_simulated = V_bus_simulated_pu * V_gen_nom  (V_bus_simulated_pu = 0.989 p.u. from the simulation, on the generator rated voltage base V_gen_nom = 22 kV; line-to-line kV; printed as 0.989 x V_gen)",
+          "substitution": "V_bus_simulated = 0.989 x V_gen",
           "printed_result": "21.76 kV",
           "value": 21.76,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 21.758,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": null,
           "symbol": "P_reported",
           "description": "GIVEN (not computed): Real Power output modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner",
-          "formula": "P_reported = reported gross MW capability (P_Synch_reported)",
+          "formula": "P_reported = P_Synch_reported  (100% of the gross MW capability reported to the Transmission Planner; user input; no formula)",
           "substitution": "P_reported = 700.0 MW",
           "printed_result": "700.0 MW",
           "value": 700.0,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 700.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (122)",
           "symbol": "S",
-          "description": "Apparent power (S) from the reported Real Power and the simulated Reactive Power",
-          "formula": "S = P_Synch_reported + j*Q",
+          "description": "Apparent power (S) from the reported Real Power and the simulated Reactive Power. The result line is printed without a unit; it is MVA",
+          "formula": "S = P_Synch_reported + j*Q  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S = 700.0 MW + j827.4 Mvar",
           "printed_result": "1083.8 angle 49.8 deg",
           "value": 1083.8,
           "angle_deg": 49.8,
-          "unit": "MVA (unit not printed on the result line)"
+          "unit": "MVA",
+          "recomputed_value": 1083.78538466,
+          "recomputed_angle_deg": 49.7679878774,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (123)",
           "symbol": "I_pri",
           "description": "Primary current (I_pri) at the simulated generator bus voltage; magnitude only",
-          "formula": "I_pri = S / (sqrt(3) * V_bus_simulated)",
+          "formula": "I_pri = |S| * 1000 / (sqrt(3) * V_bus_simulated)  (S in three-phase MVA, V_bus_simulated in kV line-to-line, I_pri in A; magnitude only; printed as I_pri = S / (sqrt(3) x V_bus_simulated))",
           "substitution": "I_pri = 1083.8 MVA / (1.73 x 21.76 kV)",
           "printed_result": "28790 A",
           "value": 28790,
           "angle_deg": null,
-          "unit": "A (primary)"
+          "unit": "A (primary)",
+          "recomputed_value": 28758.3318125,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (124)",
           "symbol": "I_sec",
           "description": "Secondary current (I_sec) at the relay",
-          "formula": "I_sec = I_pri / CT_ratio",
+          "formula": "I_sec = I_pri / CT_ratio  (CT_ratio = 25000/5 = 5000; primary A to relay secondary A)",
           "substitution": "I_sec = 28790 A / (25000 / 5)",
           "printed_result": "5.758 A",
           "value": 5.758,
           "angle_deg": null,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 5.7516663625,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (125)",
           "symbol": "I_sec_limit",
           "description": "Minimum overcurrent pickup: 115% of the calculated secondary current (relay must be set greater than this)",
-          "formula": "I_sec_limit > I_sec * 115%",
+          "formula": "I_sec_limit > I_sec * (margin / 100)  (margin = 115% for Options 8c and 9c; printed as I_sec x 115%)",
           "substitution": "I_sec_limit > 5.758 A x 1.15",
           "printed_result": "> 6.622 A",
           "value": 6.622,
           "angle_deg": null,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 6.61441631688,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         }
       ],
       "result": {
@@ -1415,19 +1630,23 @@
         "value": 6.622,
         "angle_deg": null,
         "unit": "A",
-        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5, CTs on the low-side of the GSU transformer) at the simulated generator bus voltage 21.76 kV; the overcurrent element must be set GREATER than this value"
+        "quantity_basis": "secondary amperes at the relay (CT ratio 25000/5, CTs on the low-side of the GSU transformer) at the simulated generator bus voltage 21.76 kV (0.989 p.u. of the 22 kV generator rated voltage); the overcurrent element must be set GREATER than this value"
       },
       "notes": [
         "The opening sentence is printed as 'This example uses Option 15b as a simulation example ...' although the example is headed 'Options 8c and 9c' and states that the CTs are on the low-side of the GSU transformer (Option 15b is a high-side option with its own example later in the standard). Transcribed as printed; it reads like an editorial carry-over and does not change the numbers.",
-        "Q = 827.4 Mvar and the 0.989 p.u. bus voltage are simulation outputs given as numbers; they cannot be derived from the common input table. A calculation engine must accept them as user inputs for Options 8c and 9c. The first and third steps are givens, included so the printed sequence is complete.",
-        "'V_bus_simulated = 0.989 x V_gen = 21.76 kV': V_gen here means the generator rated voltage (V_gen_nom = 22 kV in the input table): 0.989 x 22 = 21.758, printed 21.76 kV. It is NOT the V_nom x GSU_ratio base (345 x 22/346.5 = 21.905 kV) used for the per-unit voltages of the 'a' and 'b' options.",
+        "Q = 827.4 Mvar and the 0.989 p.u. bus voltage are simulation outputs given as numbers; they cannot be derived from the common input table. A calculation engine must accept them as user inputs for Options 8c and 9c. The first and third steps are givens, included so the printed sequence is complete; their recomputed_value is the input itself.",
+        "'V_bus_simulated = 0.989 x V_gen = 21.76 kV': V_gen here means the generator rated voltage (V_gen_nom = 22 kV in the input table): 0.989 x 22 = 21.758, printed 21.76 kV. It is NOT the V_nom x GSU_ratio base (345 x 22/346.5 = 21.905 kV) used for the per-unit voltages of the 'a' and 'b' options, and not the 20.81 kV 'V_gen' of the Options 8a and 9a example. The otherwise identical Option 2c example (outside this slice) prints the same line as '0.989 x V_gen_nom'.",
         "The Real Power is printed as 'P_reported = 700.0 MW' in the givens but as 'P_Synch_reported' in Eq. (122); they are the same quantity.",
-        "Eq. (122): sqrt(700.0^2 + 827.4^2) = 1083.79 at 49.77 deg; the result line is printed '1083.8 angle 49.8 deg' with no unit (MVA).",
-        "Eq. (123) follows the LITERAL 1.73: 1083.8/(1.73 x 21.76) = 28790 A (printed). With the exact sqrt(3) the result is 28756 A, I_sec = 5.751 A and I_sec_limit = 6.614 A, about 0.12% below the printed 6.622 A. Tests against the printed values need a tolerance of roughly 0.15%.",
+        "Eq. (122): sqrt(700.0^2 + 827.4^2) = 1083.79 at 49.77 deg; the result line is printed '1083.8 angle 49.8 deg' with no unit (it is MVA).",
+        "Eq. (123), category (b) rounding inside the standard: the printed 28790 A is the literal substitution with sqrt(3) taken as 1.73 and the rounded operands (1083.8 / (1.73 x 21.76) = 28790.2 A). Full precision from the inputs (S = 1083.785 MVA, V_bus_simulated = 21.758 kV, exact sqrt(3)) gives 28758 A, 0.11% lower. This differs from the Options 8a and 9a example, where the printed result corresponds to the exact sqrt(3).",
+        "Eq. (124)/(125), category (b): the printed 5.758 A and 6.622 A follow from 28790 A (28790 / 5000 = 5.758; 5.758 x 1.15 = 6.6217). Full precision gives 5.7517 A and 6.6144 A, 0.11% below the printed values.",
+        "Test tolerance: a test of a full-precision engine against the printed final limit (6.622 A) needs a relative tolerance of at least 0.15%.",
         "Eq. (123) uses S (not the conjugate S*) and prints a magnitude only; no current angle is given.",
-        "Eq. (124): 28790/5000 = 5.758 A. Eq. (125): 5.758 x 1.15 = 6.6217, printed 6.622 A.",
+        "Table 1 Options 8c and 9c criterion: Reactive Power is 100% of the maximum gross Mvar output during field-forcing as determined by simulation, so there is no 150% factor in this example.",
         "The simulation plot on page 92 is illustrative; no values need to be read from it.",
-        "The example is headed 'Options 8c and 9c' but gives one set of numbers; the same result applies to the phase overcurrent (50/51, Option 8c) and the phase directional overcurrent (67, Option 9c) element."
+        "The example is headed 'Options 8c and 9c' but gives one set of numbers; the same result applies to the phase overcurrent (50/51, Option 8c) and the phase directional overcurrent (67, Option 9c) element.",
+        "The '>' in Eq. (125) is a strict lower bound on the pickup setting; value holds the bound (6.622 A secondary).",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. The three unnumbered simulation/reported values are taken from the inputs. False in this example: Eq. (123), Eq. (124) and Eq. (125) (all category (b), from sqrt(3) written as 1.73). All other steps are true."
       ]
     },
     {
@@ -1442,8 +1661,8 @@
         95
       ],
       "relay_type": "21",
-      "relay_location": "Phase distance relay (21) directional toward the Transmission system for three asynchronous generators (including inverter-based installations). Not stated in words in this example; Table 1 places Option 10 on the generator-side of the GSU transformer connected to asynchronous generators only. The calculation uses the generator bus (GSU low-side) voltage V_gen = 1.0 p.u. x 345 kV x (22 kV/346.5 kV) = 21.9 kV, the ASYNCHRONOUS CT ratio 5000/5 and the LOW-SIDE PT ratio 200/1, i.e. relay quantities are on the low-voltage side of the GSU.",
-      "narrative": "'This example represents the calculation for three asynchronous generators (including inverter-based installations) applying a phase distance relay (e.g., 21) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added.' Eq. (126): P = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW (aggregate nameplate MVA at rated power factor). Eq. (127): Q = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + 63.2 Mvar = 83.2 Mvar (static reactive devices included). 'Option 10, Table 1 - Bus Voltage, calls for a 1.0 per unit of the high-side nominal voltage for the generator bus voltage (V_gen)': Eq. (128) V_gen = 1.0 p.u. x V_nom x GSU_ratio = 21.9 kV line-to-line. Eq. (129): S = P + jQ = 131.6 angle 39.2 deg MVA (no margin yet). Eq. (130): Z_pri = V_gen^2 / S* (primary ohms at the angle of S). Eq. (131): Z_sec = Z_pri x CT_Asynch_ratio / PT_ratio with the asynchronous CT 5000/5 and low-side PT 200/1 (net factor 5). 'To satisfy the 130% margin in Option 10': Eq. (132) Z_sec_limit = Z_sec / 130% (divide by 1.30); the transient load angle is the angle of S (39.2 deg). 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is': Eq. (133) Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), expressed at the MTA (85.0 deg) in secondary ohms. No per-unit base conversion and no iteration are used.",
+      "relay_location": "Phase distance relay (e.g., 21), directional toward the Transmission system, for three asynchronous generators (including inverter-based installations), installed on the generator-side (low-voltage side) of the GSU transformer. The example text does not state the location; Table 1 (PDF page 15, outside this slice) defines Option 10 as a relay installed on the generator-side of the GSU transformer connected to asynchronous generators only, and Figure 6 (PDF page 38, outside this slice) shows the Option 10 relay on the 5000/5 CT and the 200/1 PT on the 22 kV side of the GSU. The calculation uses the generator bus voltage V_gen = 1.0 p.u. x 345 kV x (22 kV/346.5 kV) = 21.9 kV line-to-line, the ASYNCHRONOUS CT ratio 5000/5 and the LOW-SIDE PT ratio 200/1; all impedances are on this generator bus (22 kV class) voltage level.",
+      "narrative": "PRINTED SEQUENCE. 'This example represents the calculation for three asynchronous generators (including inverter-based installations) applying a phase distance relay (e.g., 21) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added.' Eq. (126) P = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW. Eq. (127) Q = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar. 'Option 10, Table 1 - Bus Voltage, calls for a 1.0 per unit of the high-side nominal voltage for the generator bus voltage (V_gen)': Eq. (128) V_gen = 1.0 p.u. x V_nom x GSU_ratio = 1.0 x 345 kV x (22 kV/346.5 kV) = 21.9 kV. Eq. (129) S = P + jQ = 102.0 MW + j83.2 Mvar = 131.6 angle 39.2 deg MVA. Eq. (130) Z_pri = V_gen^2 / S* = (21.9 kV)^2 / (131.6 angle -39.2 deg MVA) = 3.644 angle 39.2 deg ohm. Eq. (131) Z_sec = Z_pri x CT_Asynch_ratio / PT_ratio = 3.644 angle 39.2 deg ohm x (5000/5)/(200/1) = 3.644 angle 39.2 deg ohm x 5 = 18.22 angle 39.2 deg ohm. 'To satisfy the 130% margin in Option 10': Eq. (132) Z_sec_limit = Z_sec / 130% = 18.22 angle 39.2 deg ohm / 1.30 = 14.02 angle 39.2 deg ohm, with theta_transient_load_angle = 39.2 deg printed under it. 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is': Eq. (133) Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle) = 14.02 ohm / cos(85.0 deg - 39.2 deg) = 14.02 ohm / 0.6972, Z_max < 20.11 angle 85.0 deg ohm. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criterion (Table 1, Option 10, PDF page 15, outside this slice): the impedance element shall be set less than the calculated impedance derived from 130% of the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices); bus voltage = generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer. (2) Aggregate behind the relay: three 40 MVA asynchronous units at 0.85 rated power factor plus 20 Mvar of static compensation (MVAR_static = 15 Mvar plus MVAR_gen_static = 5 Mvar); Figure 6 (PDF page 38, outside this slice) shows 'Aggregated MVA 3-40 MVA @ 0.85 pf, 1-5 Mvar' and 'Aggregated Mvar 15 Mvar'. All Reactive Power is added with the same positive sign. The Application Guidelines (PDF page 46, outside this slice) say the output is determined by summing the total MW and Mvar capability of the generation equipment behind the relay and any static or dynamic Reactive Power devices that contribute to the power flow through the relay. (3) Units and bases: physical units throughout (three-phase MW/Mvar/MVA, kV line-to-line, ohms); no per-unit power base, no GSU impedance and no iteration. (4) Voltage: V_gen = 1.0 x V_nom (345 kV high-side nominal) x GSU_ratio with GSU_ratio = low-side kV / high-side tap kV = 22/346.5, i.e. 21.905 kV line-to-line (not the 22 kV rated voltage). Tap (Table 1 footnote 5, PDF page 9, outside this slice): use the actual in-service tap for GSU transformers with de-energized tap changers; if load tap changers are used, use the tap that results in the lowest generator bus voltage. (5) Z_pri = V_gen^2 / conj(S) with V_gen in kV line-to-line and S in three-phase MVA gives primary ohms per phase on the generator bus voltage level, at the angle of S (the transient load angle). (6) The CT and PT ratios enter in one place only, Z_sec = Z_pri x CT_Asynch_ratio / PT_ratio, with CT_Asynch_ratio = 5000/5 = 1000 and the LOW-SIDE PT_ratio = 200/1 = 200 (factor 5); every quantity after Eq. (131) is in secondary (relay) ohms. (7) The 130% margin is applied by dividing the secondary impedance by 1.30 (the same as deriving the impedance from 130% of P and Q); the angle is unchanged. (8) The 85 deg MTA is an ASSUMED relay setting of the example, not a requirement. Eq. (133) is the mho-circle relation: a mho circle through the origin whose diameter Z_max lies along the MTA reaches Z_max x cos(theta_MTA - theta) at angle theta, so the largest diameter that keeps the load point outside the circle is |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), where the transient load angle is the angle of S. The result is a strict upper bound ('<') on the mho reach setting, in secondary ohms, at the MTA.",
       "inputs": [
         {
           "name": "Asynchronous generator nameplate (MVA @ rated pf), per generator",
@@ -1542,100 +1761,127 @@
           "eq": "Eq. (126)",
           "symbol": "P",
           "description": "Real Power output (P) of three asynchronous generators at rated power factor",
-          "formula": "P = 3 * GEN_Asych_nameplate * pf   [as printed: subscript 'Asych' in Eq. (126); it is GEN_Asynch_nameplate]",
+          "formula": "P = n_Asynch * GEN_Asynch_nameplate * pf  (n_Asynch = 3 generators. Typo in the standard: printed as '3 x GEN_Asych_nameplate x pf', subscript misspelled in Eq. (126))",
           "substitution": "P = 3 x 40 MVA x 0.85",
           "printed_result": "102.0 MW",
           "value": 102.0,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 102.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (127)",
           "symbol": "Q",
           "description": "Reactive Power output (Q) including the static reactive devices",
-          "formula": "Q = MVAR_static + MVAR_gen_static + (3 * GEN_Asynch_nameplate * sin(acos(pf)))",
+          "formula": "Q = MVAR_static + MVAR_gen_static + (n_Asynch * GEN_Asynch_nameplate * sin(acos(pf)))  (n_Asynch = 3; all Mvar added with the same sign; printed as MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(cos^-1(pf))))",
           "substitution": "Q = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85)))",
           "printed_result": "83.2 Mvar",
           "value": 83.2,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 83.2139225171,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (128)",
           "symbol": "V_gen",
           "description": "Generator bus voltage: 1.0 per unit of the high-side nominal voltage times the GSU turns ratio",
-          "formula": "V_gen = 1.0 p.u. * V_nom * GSU_ratio",
+          "formula": "V_gen = V_gen_pu * V_nom * GSU_ratio  (V_gen_pu = 1.0 p.u. of the high-side nominal voltage; GSU_ratio = low-side tap kV / high-side tap kV = 22/346.5; line-to-line kV on the generator bus; printed as 1.0 p.u. x V_nom x GSU_ratio)",
           "substitution": "V_gen = 1.0 x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "21.9 kV",
           "value": 21.9,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 21.9047619048,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (129)",
           "symbol": "S",
           "description": "Apparent power (S) of the aggregate asynchronous generation including static reactive devices",
-          "formula": "S = P + j*Q",
+          "formula": "S = P + j*Q  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S = 102.0 MW + j83.2 Mvar",
           "printed_result": "131.6 angle 39.2 deg MVA",
           "value": 131.6,
           "angle_deg": 39.2,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 131.637976666,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (130)",
           "symbol": "Z_pri",
           "description": "Primary impedance (Z_pri) at the generator bus voltage",
-          "formula": "Z_pri = V_gen^2 / conj(S)",
+          "formula": "Z_pri = V_gen^2 / conj(S)  (V_gen in kV line-to-line, S in three-phase MVA, Z_pri in primary ohms; |Z_pri| = V_gen^2 / |S|, angle = +arg(S); printed as V_gen^2 / S*)",
           "substitution": "Z_pri = (21.9 kV)^2 / (131.6 angle -39.2 deg MVA)",
           "printed_result": "3.644 angle 39.2 deg ohm",
           "value": 3.644,
           "angle_deg": 39.2,
-          "unit": "ohm (primary)"
+          "unit": "ohm (primary)",
+          "recomputed_value": 3.64498609183,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (131)",
           "symbol": "CT_Asynch_ratio/PT_ratio",
           "description": "Intermediate line of Eq. (131): asynchronous CT ratio divided by low-side PT ratio",
-          "formula": "CT_Asynch_ratio / PT_ratio",
+          "formula": "CT_Asynch_ratio / PT_ratio  (CT_Asynch_ratio = 5000/5 = 1000; PT_ratio = low-side PT 200/1 = 200)",
           "substitution": "(5000 / 5) / (200 / 1)",
           "printed_result": "5",
           "value": 5,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 5.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (131)",
           "symbol": "Z_sec",
           "description": "Secondary impedance (Z_sec)",
-          "formula": "Z_sec = Z_pri * CT_Asynch_ratio / PT_ratio",
+          "formula": "Z_sec = Z_pri * CT_Asynch_ratio / PT_ratio  (primary ohms to relay secondary ohms; the angle is unchanged)",
           "substitution": "Z_sec = 3.644 angle 39.2 deg ohm x (5000/5) / (200/1) = 3.644 angle 39.2 deg ohm x 5",
           "printed_result": "18.22 angle 39.2 deg ohm",
           "value": 18.22,
           "angle_deg": 39.2,
-          "unit": "ohm (secondary)"
+          "unit": "ohm (secondary)",
+          "recomputed_value": 18.2249304592,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (132)",
           "symbol": "Z_sec_limit",
           "description": "Secondary impedance limit after applying the 130% margin of Option 10",
-          "formula": "Z_sec_limit = Z_sec / 130%",
+          "formula": "Z_sec_limit = Z_sec / (margin / 100)  (margin = 130% for Option 10, i.e. divide by 1.30; the angle is unchanged; printed as Z_sec / 130%)",
           "substitution": "Z_sec_limit = (18.22 angle 39.2 deg ohm) / 1.30",
           "printed_result": "14.02 angle 39.2 deg ohm",
           "value": 14.02,
           "angle_deg": 39.2,
-          "unit": "ohm (secondary)"
+          "unit": "ohm (secondary)",
+          "recomputed_value": 14.0191772763,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": true
         },
         {
           "eq": null,
           "symbol": "theta_transient_load_angle",
           "description": "Transient load angle (angle of S and of Z_sec_limit), printed directly under Eq. (132)",
-          "formula": "theta_transient_load_angle = arg(S) = arg(Z_sec_limit)",
+          "formula": "theta_transient_load_angle = arg(Z_sec_limit) = arg(S)",
           "substitution": "theta_transient_load_angle = 39.2 deg",
           "printed_result": "39.2 deg",
           "value": 39.2,
           "angle_deg": null,
-          "unit": "deg"
+          "unit": "deg",
+          "recomputed_value": 39.2083489148,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (133)",
@@ -1646,18 +1892,24 @@
           "printed_result": "0.6972",
           "value": 0.6972,
           "angle_deg": null,
-          "unit": "dimensionless"
+          "unit": "dimensionless",
+          "recomputed_value": 0.697269560837,
+          "recomputed_angle_deg": null,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (133)",
           "symbol": "Z_max",
           "description": "Maximum allowable mho impedance reach at MTA = 85 deg (upper limit; relay must be set less than this)",
-          "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)",
+          "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)  (diameter along the MTA of the mho circle through the origin that passes through the load point Z_sec_limit; the angle of Z_max is theta_MTA)",
           "substitution": "Z_max < 14.02 ohm / cos(85.0 deg - 39.2 deg) = 14.02 ohm / 0.6972",
           "printed_result": "< 20.11 angle 85.0 deg ohm",
           "value": 20.11,
           "angle_deg": 85.0,
-          "unit": "ohm (secondary)"
+          "unit": "ohm (secondary)",
+          "recomputed_value": 20.1058214265,
+          "recomputed_angle_deg": 85.0,
+          "matches_printed": true
         }
       ],
       "result": {
@@ -1666,17 +1918,21 @@
         "value": 20.11,
         "angle_deg": 85.0,
         "unit": "ohm",
-        "quantity_basis": "secondary ohms (asynchronous CT 5000/5, low-side PT 200/1), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value; load-point limit before MTA projection is 14.02 ohm at 39.2 deg"
+        "quantity_basis": "secondary ohms (asynchronous CT 5000/5, low-side PT 200/1; factor 5) on the generator bus voltage level (V_gen = 21.9 kV), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value; load-point limit before the MTA projection is 14.02 ohm at 39.2 deg (130% margin included)"
       },
       "notes": [
-        "Typo in the standard: Eq. (126) prints the subscript as 'GEN_Asych_nameplate' (missing 'n'); Eq. (127) prints 'GEN_Asynch_nameplate'.",
-        "The aggregate is three 40 MVA asynchronous generators (120 MVA at 0.85 pf): P = 102.0 MW; the generator Mvar term is 3 x 40 x sin(acos(0.85)) = 63.21 Mvar, plus 15 + 5 = 20 Mvar of static compensation = 83.21, printed 83.2 Mvar.",
-        "Eq. (128): 1.0 x 345 x 22/346.5 = 21.9048, printed 21.9 kV. Eq. (129): |102.0 + j83.2| = 131.63 at 39.20 deg, printed 131.6 angle 39.2 deg MVA.",
-        "Eq. (130): the printed operands give 21.9^2/131.6 = 3.6445, printed 3.644 ohm (full precision 3.645). Eq. (131): 3.644 x 5 = 18.22. Eq. (132): 18.22/1.30 = 14.015, printed 14.02. Eq. (133): cos(45.8 deg) = 0.69717, printed 0.6972; 14.02/0.6972 = 20.109, printed 20.11. A full-precision evaluation from the raw inputs gives 20.106 ohm (rounds to 20.11); tolerance of about 0.05-0.1% is sufficient.",
+        "Typo in the standard: Eq. (126) prints the subscript as 'GEN_Asych_nameplate' (missing 'n'); Eq. (127) prints 'GEN_Asynch_nameplate'. The formula field gives the corrected symbol.",
+        "The aggregate is three 40 MVA asynchronous generators (120 MVA at 0.85 pf): P = 102.0 MW; the generator Mvar term is 3 x 40 x sin(acos(0.85)) = 63.214 Mvar, plus 15 + 5 = 20 Mvar of static compensation = 83.214, printed 83.2 Mvar.",
+        "Eq. (128): 1.0 x 345 x 22/346.5 = 21.9048, printed 21.9 kV. Eq. (129): at full precision |102 + j83.214| = 131.638 MVA at 39.208 deg (131.629 MVA at 39.204 deg with the printed 83.2); both print as 131.6 angle 39.2 deg MVA.",
+        "Eq. (130), category (b) rounding inside the standard: the printed 3.644 ohm is the printed operands 21.9^2 / 131.6 = 3.64445. Full precision from the inputs (21.904762^2 / 131.638) gives 3.64499 ohm, which would print 3.645 (0.03% apart).",
+        "Eq. (131)/(132): 3.644 x 5 = 18.22 and 18.22 / 1.30 = 14.015, printed 14.02; full precision gives 18.2249 and 14.0192 ohm. Both printed values agree with full precision.",
+        "Eq. (133), category (b): the cosine is taken of the load angle rounded to 0.1 deg, cos(85.0 - 39.2 deg) = cos(45.8 deg) = 0.69717, printed 0.6972; full precision cos(85 - 39.2083 deg) = 0.69727 would print 0.6973. The printed Z_max = 14.02 / 0.6972 = 20.109, printed 20.11 ohm; full precision gives 20.1058 ohm, which also prints as 20.11.",
+        "Test tolerance: the printed final Z_max (20.11 ohm) agrees with full precision (20.1058 ohm) at the printed rounding, 0.02% apart; the largest difference of any step is 0.03% (Eq. (130)). A relative tolerance of 0.05% is sufficient.",
         "Unlike the mixed Options 7a and 10 example (where the 130% is applied to the apparent power in Eq. (84)), here the 130% margin is applied by dividing Z_sec by 1.30 in Eq. (132). The two are mathematically equivalent for a single generation type.",
-        "This example uses the asynchronous CT ratio CT_Asynch_ratio = 5000/5 (net CT/PT factor 5), whereas the mixed Options 7a and 10 example uses CT_ratio = 25000/5 (net factor 25).",
+        "This example uses the asynchronous CT ratio CT_Asynch_ratio = 5000/5 (net CT/PT factor 5), whereas the mixed Options 7a and 10 example uses CT_ratio = 25000/5 (net factor 25), and 1.0 p.u. bus voltage (21.9 kV) where the mixed example uses 0.95 p.u. (20.81 kV).",
         "The '<' in Eq. (133) is a strict upper bound on the relay setting; value/angle_deg hold the bound (20.11 ohm at 85.0 deg).",
-        "Two steps carry the label Eq. (131) and two carry Eq. (133): the first of each pair is the intermediate line printed inside that equation (the ratio 5 and the cosine 0.6972)."
+        "Two steps carry the label Eq. (131) and two carry Eq. (133): the first of each pair is the intermediate line printed inside that equation (the ratio 5 and the cosine 0.6972). The transient load angle line under Eq. (132) has no equation number (eq is null).",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. False in this example: Eq. (130) Z_pri and the Eq. (133) cosine (both category (b)). All other steps are true, including the final Z_max."
       ]
     },
     {
@@ -1692,8 +1948,8 @@
         97
       ],
       "relay_type": "50/51/67",
-      "relay_location": "GSU transformer connected to three asynchronous generators: Option 11 = phase overcurrent (e.g., 50 or 51) relay, Option 12 = phase directional overcurrent relay (e.g., 67) directional toward the Transmission system. The CT location is not stated in words in this example; Table 1 places Options 11/12 on the generator-side of the GSU transformer (Option 11 bus-voltage text: 'for overcurrent relays installed on the low-side'). The current is calculated at the generator bus (GSU low-side) voltage V_gen = 1.0 p.u. x 345 kV x (22 kV/346.5 kV) = 21.9 kV and converted to secondary amperes with the ASYNCHRONOUS CT ratio 5000/5.",
-      "narrative": "'Option 11 represents the calculation for a GSU transformer applying a phase overcurrent (e.g., 50 or 51) relay connected to three asynchronous generators. Similarly, these calculations can be applied to Option 12 for a phase directional overcurrent relay (e.g., 67) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added.' Eq. (134): P = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW. Eq. (135): Q = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + 63.2 Mvar = 83.2 Mvar (static reactive devices included). 'Options 11 and 12, Table 1 - Bus Voltage, calls for a 1.0 per unit of the high-side nominal voltage for the generator bus voltage (V_gen)': Eq. (136) V_gen = 1.0 p.u. x V_nom x GSU_ratio = 21.9 kV line-to-line. Eq. (137): S = P + jQ = 131.6 angle 39.2 deg MVA (no margin yet). Eq. (138): I_pri = S* / (sqrt(3) x V_gen), a phasor at the conjugate angle (-39.2 deg), sqrt(3) taken literally as 1.73. Eq. (139): I_sec = I_pri / CT_Asynch_ratio with the asynchronous CT 5000/5. 'To satisfy the 130% margin in Options 11 and12' [sic]: Eq. (140) I_sec_limit > I_sec x 130% (the overcurrent element pickup must be set greater than this secondary current). No per-unit base conversion and no iteration are used.",
+      "relay_location": "GSU transformer connected to three asynchronous generators, relays on the generator-side (low-voltage side) of the GSU transformer: Option 11 = phase overcurrent relay (e.g., 50 or 51), Option 12 = phase directional overcurrent relay (e.g., 67) directional toward the Transmission system. The example text does not state the CT location; Table 1 (PDF page 15, outside this slice) defines Options 11 and 12 as relays installed on the generator-side of the GSU transformer connected to asynchronous generators only (Option 11 bus-voltage text: 'for overcurrent relays installed on the low-side'), and Figure 6 (PDF page 38, outside this slice) shows them on the 5000/5 CT on the 22 kV side of the GSU. The current is calculated at the generator bus voltage V_gen = 1.0 p.u. x 345 kV x (22 kV/346.5 kV) = 21.9 kV line-to-line and converted to relay secondary amperes with the ASYNCHRONOUS CT ratio 5000/5. No PT ratio is used.",
+      "narrative": "PRINTED SEQUENCE. 'Option 11 represents the calculation for a GSU transformer applying a phase overcurrent (e.g., 50 or 51) relay connected to three asynchronous generators. Similarly, these calculations can be applied to Option 12 for a phase directional overcurrent relay (e.g., 67) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added.' Eq. (134) P = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW. Eq. (135) Q = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar. 'Options 11 and 12, Table 1 - Bus Voltage, calls for a 1.0 per unit of the high-side nominal voltage for the generator bus voltage (V_gen)': Eq. (136) V_gen = 1.0 p.u. x V_nom x GSU_ratio = 1.0 x 345 kV x (22 kV/346.5 kV) = 21.9 kV. Eq. (137) S = P + jQ = 102.0 MW + j83.2 Mvar = 131.6 angle 39.2 deg MVA. Eq. (138) I_pri = S* / (sqrt(3) x V_gen) = 131.6 angle -39.2 deg MVA / (1.73 x 21.9 kV) = 3473 angle -39.2 deg A. Eq. (139) I_sec = I_pri / CT_Asynch_ratio = 3473 angle -39.2 deg A / (5000/5) = 3.473 angle -39.2 deg A. 'To satisfy the 130% margin in Options 11 and12' [sic]: Eq. (140) I_sec_limit > I_sec x 130% = 3.473 angle -39.2 deg A x 1.30, I_sec_limit > 4.515 angle -39.2 deg A. ASSUMPTIONS AN IMPLEMENTER NEEDS: (1) Criterion (Table 1, Options 11 and 12, PDF page 15, outside this slice): the overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices); bus voltage = generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer. (2) Aggregate behind the relay: three 40 MVA asynchronous units at 0.85 rated power factor plus 20 Mvar of static compensation (MVAR_static = 15 Mvar plus MVAR_gen_static = 5 Mvar); Figure 6 (PDF page 38, outside this slice) shows 'Aggregated MVA 3-40 MVA @ 0.85 pf, 1-5 Mvar' and 'Aggregated Mvar 15 Mvar'. All Reactive Power is added with the same positive sign. The Application Guidelines (PDF page 47, outside this slice) say the output is determined by summing the total MW and Mvar capability of the generation equipment behind the relay and any static or dynamic Reactive Power devices that contribute to the power flow through the relay. (3) Units and bases: physical units throughout (three-phase MW/Mvar/MVA, kV line-to-line, amperes); no per-unit power base, no GSU impedance and no iteration. (4) Voltage: V_gen = 1.0 x V_nom (345 kV high-side nominal) x GSU_ratio with GSU_ratio = low-side kV / high-side tap kV = 22/346.5, i.e. 21.905 kV line-to-line (not the 22 kV rated voltage). Tap (Table 1 footnote 5, PDF page 9, outside this slice): use the actual in-service tap for GSU transformers with de-energized tap changers; if load tap changers are used, use the tap that results in the lowest generator bus voltage. (5) I_pri in amperes = conj(S in MVA) x 1000 / (sqrt(3) x V_gen in kV) with V_gen as the zero-degree reference, so the current angle is the negative of the angle of S (-39.2 deg). The printed numbers were evaluated with sqrt(3) written as 1.73; use sqrt(3) = 1.7320508 and expect results 0.10% lower. (6) The CT ratio (CT_Asynch_ratio = 5000/5 = 1000) enters only in Eq. (139). No PT ratio or MTA is involved. (7) The 130% margin multiplies the secondary current magnitude; the angle is carried through unchanged and is not a setting. The result is a strict lower bound ('>') in secondary amperes: the overcurrent element shall be set greater than 4.515 A. One number serves both Option 11 (50/51) and Option 12 (67, directional toward the Transmission system).",
       "inputs": [
         {
           "name": "Asynchronous generator nameplate (MVA @ rated pf), per generator",
@@ -1773,7 +2029,7 @@
           "raw": "130%"
         },
         {
-          "name": "Square root of 3 as printed in the numeric substitution lines",
+          "name": "Square root of 3 as printed (rounded to 1.73) in the numeric substitution lines; not an independent input - the formula is sqrt(3) = 1.7320508",
           "symbol": "sqrt(3)",
           "value": 1.73,
           "unit": "dimensionless",
@@ -1785,78 +2041,99 @@
           "eq": "Eq. (134)",
           "symbol": "P",
           "description": "Real Power output (P) of three asynchronous generators at rated power factor",
-          "formula": "P = 3 * GEN_Asynch_nameplate * pf",
+          "formula": "P = n_Asynch * GEN_Asynch_nameplate * pf  (n_Asynch = 3 generators; printed as 3 x GEN_Asynch_nameplate x pf)",
           "substitution": "P = 3 x 40 MVA x 0.85",
           "printed_result": "102.0 MW",
           "value": 102.0,
           "angle_deg": null,
-          "unit": "MW"
+          "unit": "MW",
+          "recomputed_value": 102.0,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (135)",
           "symbol": "Q",
           "description": "Reactive Power output (Q) including the static reactive devices",
-          "formula": "Q = MVAR_static + MVAR_gen_static + (3 * GEN_Asynch_nameplate * sin(acos(pf)))",
+          "formula": "Q = MVAR_static + MVAR_gen_static + (n_Asynch * GEN_Asynch_nameplate * sin(acos(pf)))  (n_Asynch = 3; all Mvar added with the same sign; printed as MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(cos^-1(pf))))",
           "substitution": "Q = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85)))",
           "printed_result": "83.2 Mvar",
           "value": 83.2,
           "angle_deg": null,
-          "unit": "Mvar"
+          "unit": "Mvar",
+          "recomputed_value": 83.2139225171,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (136)",
           "symbol": "V_gen",
           "description": "Generator bus voltage: 1.0 per unit of the high-side nominal voltage times the GSU turns ratio",
-          "formula": "V_gen = 1.0 p.u. * V_nom * GSU_ratio",
+          "formula": "V_gen = V_gen_pu * V_nom * GSU_ratio  (V_gen_pu = 1.0 p.u. of the high-side nominal voltage; GSU_ratio = low-side tap kV / high-side tap kV = 22/346.5; line-to-line kV on the generator bus; printed as 1.0 p.u. x V_nom x GSU_ratio)",
           "substitution": "V_gen = 1.0 x 345 kV x (22 kV / 346.5 kV)",
           "printed_result": "21.9 kV",
           "value": 21.9,
           "angle_deg": null,
-          "unit": "kV"
+          "unit": "kV",
+          "recomputed_value": 21.9047619048,
+          "recomputed_angle_deg": null,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (137)",
           "symbol": "S",
           "description": "Apparent power (S) of the aggregate asynchronous generation including static reactive devices",
-          "formula": "S = P + j*Q",
+          "formula": "S = P + j*Q  (MW + j Mvar = complex three-phase MVA)",
           "substitution": "S = 102.0 MW + j83.2 Mvar",
           "printed_result": "131.6 angle 39.2 deg MVA",
           "value": 131.6,
           "angle_deg": 39.2,
-          "unit": "MVA"
+          "unit": "MVA",
+          "recomputed_value": 131.637976666,
+          "recomputed_angle_deg": 39.2083489148,
+          "matches_printed": true
         },
         {
           "eq": "Eq. (138)",
           "symbol": "I_pri",
           "description": "Primary current (I_pri) at the generator bus (phasor, conjugate of S)",
-          "formula": "I_pri = conj(S) / (sqrt(3) * V_gen)",
+          "formula": "I_pri = conj(S) * 1000 / (sqrt(3) * V_gen)  (S in three-phase MVA, V_gen in kV line-to-line at 0 deg, I_pri in A; current angle = -arg(S); printed as I_pri = S* / (sqrt(3) x V_gen))",
           "substitution": "I_pri = (131.6 angle -39.2 deg MVA) / (1.73 x 21.9 kV)",
           "printed_result": "3473 angle -39.2 deg A",
           "value": 3473,
           "angle_deg": -39.2,
-          "unit": "A (primary)"
+          "unit": "A (primary)",
+          "recomputed_value": 3469.62097073,
+          "recomputed_angle_deg": -39.2083489148,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (139)",
           "symbol": "I_sec",
           "description": "Secondary current (I_sec) at the relay using the asynchronous CT ratio",
-          "formula": "I_sec = I_pri / CT_Asynch_ratio",
+          "formula": "I_sec = I_pri / CT_Asynch_ratio  (CT_Asynch_ratio = 5000/5 = 1000; primary A to relay secondary A; the angle is unchanged)",
           "substitution": "I_sec = (3473 angle -39.2 deg A) / (5000 / 5)",
           "printed_result": "3.473 angle -39.2 deg A",
           "value": 3.473,
           "angle_deg": -39.2,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 3.46962097073,
+          "recomputed_angle_deg": -39.2083489148,
+          "matches_printed": false
         },
         {
           "eq": "Eq. (140)",
           "symbol": "I_sec_limit",
           "description": "Minimum overcurrent pickup: 130% of the calculated secondary current (relay must be set greater than this)",
-          "formula": "I_sec_limit > I_sec * 130%",
+          "formula": "I_sec_limit > I_sec * (margin / 100)  (margin = 130% for Options 11 and 12; applies to the magnitude; printed as I_sec x 130%)",
           "substitution": "I_sec_limit > 3.473 angle -39.2 deg A x 1.30",
           "printed_result": "> 4.515 angle -39.2 deg A",
           "value": 4.515,
           "angle_deg": -39.2,
-          "unit": "A (secondary)"
+          "unit": "A (secondary)",
+          "recomputed_value": 4.51050726195,
+          "recomputed_angle_deg": -39.2083489148,
+          "matches_printed": false
         }
       ],
       "result": {
@@ -1865,18 +2142,22 @@
         "value": 4.515,
         "angle_deg": -39.2,
         "unit": "A",
-        "quantity_basis": "secondary amperes at the relay (asynchronous CT ratio 5000/5), generator-side (low-voltage side) of the GSU transformer at V_gen = 21.9 kV; the overcurrent element must be set GREATER than this magnitude (the printed angle -39.2 deg is the current phase angle from S*, not a setting)"
+        "quantity_basis": "secondary amperes at the relay (asynchronous CT ratio 5000/5), generator-side (low-voltage side) of the GSU transformer at V_gen = 21.9 kV (1.0 p.u. of 345 kV reflected through the turns ratio 22/346.5); the overcurrent element must be set GREATER than this magnitude (the printed angle -39.2 deg is the current phase angle from S*, not a setting)"
       },
       "notes": [
-        "Eq. (138) follows the LITERAL 1.73: 131.6/(1.73 x 21.9) = 3473 A (printed). With the exact sqrt(3) and unrounded operands the result is 3470 A, I_sec = 3.470 A and I_sec_limit = 4.511 A, about 0.1% below the printed 4.515 A. Tests against the printed values need a tolerance of roughly 0.15%.",
-        "Eq. (139): 3473/1000 = 3.473 A. Eq. (140): 3.473 x 1.30 = 4.5149, printed 4.515 A (three decimals).",
+        "Eq. (138), category (b) rounding inside the standard: the printed 3473 A is the literal substitution with sqrt(3) taken as 1.73 and the rounded operands (131.6 / (1.73 x 21.9) = 3473.49 A). Full precision from the inputs (S = 131.638 MVA, V_gen = 21.904762 kV, exact sqrt(3)) gives 3469.6 A, 0.10% lower.",
+        "Eq. (139)/(140), category (b): the printed 3.473 A and 4.515 A follow from 3473 A (3473 / 1000 = 3.473; 3.473 x 1.30 = 4.5149, printed 4.515). Full precision gives 3.4696 A and 4.5105 A, 0.10% below the printed values.",
+        "Test tolerance: a test of a full-precision engine against the printed final limit (4.515 A) needs a relative tolerance of at least 0.15%.",
+        "The numerically identical Option 5a example (Eq. (64)-(70), outside this slice) prints its final limit to two decimals as 4.52 A, where this example prints 4.515 A; expect different printed rounding for the same computation.",
         "Typo in the standard: the margin sentence is printed 'To satisfy the 130% margin in Options 11 and12:' (missing space).",
-        "The aggregate is three 40 MVA asynchronous generators (120 MVA at 0.85 pf): P = 102.0 MW; the generator Mvar term is 3 x 40 x sin(acos(0.85)) = 63.21 Mvar, plus 15 + 5 = 20 Mvar of static compensation = 83.21, printed 83.2 Mvar. The 130% margin therefore also covers the static reactive devices.",
-        "Eq. (136): 1.0 x 345 x 22/346.5 = 21.9048, printed 21.9 kV. Eq. (137): |102.0 + j83.2| = 131.63 at 39.20 deg, printed 131.6 angle 39.2 deg MVA.",
-        "This example uses the asynchronous CT ratio CT_Asynch_ratio = 5000/5, whereas the mixed Options 8a, 9a, 11, and 12 example uses CT_ratio = 25000/5 for the asynchronous contribution as well.",
+        "The aggregate is three 40 MVA asynchronous generators (120 MVA at 0.85 pf): P = 102.0 MW; the generator Mvar term is 3 x 40 x sin(acos(0.85)) = 63.214 Mvar, plus 15 + 5 = 20 Mvar of static compensation = 83.214, printed 83.2 Mvar. The 130% margin therefore also covers the static reactive devices.",
+        "Eq. (136): 1.0 x 345 x 22/346.5 = 21.9048, printed 21.9 kV. Eq. (137): at full precision |102 + j83.214| = 131.638 MVA at 39.208 deg (131.629 MVA at 39.204 deg with the printed 83.2); both print as 131.6 angle 39.2 deg MVA.",
+        "Unlike the Options 8a/9a, 8b/9b and 8c/9c examples, the current here is printed as a phasor with angle -39.2 deg because Eq. (138) uses S* (conjugate of S). The pickup criterion applies to the magnitude.",
+        "This example uses the asynchronous CT ratio CT_Asynch_ratio = 5000/5, whereas the mixed Options 8a, 9a, 11, and 12 example uses CT_ratio = 25000/5 for the asynchronous contribution as well, and 1.0 p.u. bus voltage (21.9 kV) where the mixed example uses 0.95 p.u. (20.81 kV).",
         "The margin is applied to the secondary current (x 1.30 in Eq. (140)); in the mixed example it is applied to the apparent power instead (Eq. (118)).",
         "The example gives one set of numbers for both Option 11 (50/51) and Option 12 (67 directional toward the Transmission system).",
-        "The '>' in Eq. (140) is a strict lower bound on the pickup setting; value holds the bound magnitude (4.515 A secondary); the angle is informational."
+        "The '>' in Eq. (140) is a strict lower bound on the pickup setting; value holds the bound magnitude (4.515 A secondary); the angle is informational.",
+        "Verification fields on each step: recomputed_value / recomputed_angle_deg are an independent full-precision recomputation from this example's inputs (recompute.py: exact sqrt(3), exact ratios, no rounding of intermediate values); matches_printed is true when the recomputed magnitude (and angle, for phasors) rounds to the printed result at the printed number of decimals. Category (b) = the standard rounded an intermediate value (or sqrt(3) to 1.73) before re-using it; category (c) = slip in the standard, the printed value cannot be reproduced by rounding. Printed values are kept as printed in both cases. False in this example: Eq. (138), Eq. (139) and Eq. (140) (all category (b), from sqrt(3) written as 1.73; magnitudes only, all angles match). All other steps are true."
       ]
     }
   ]
