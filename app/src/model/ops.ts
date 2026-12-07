@@ -362,51 +362,14 @@ export function rotateNodes(project: Project, ids: ReadonlySet<string>, delta: n
   return { ...project, nodes };
 }
 
-/** Elements with their CT / VT reference cleared where it names a removed node. Same array when nothing changes. */
-function withoutReferences(
-  elements: readonly ProtectionElement[],
-  removed: ReadonlySet<string>,
-): readonly ProtectionElement[] {
-  let changed = false;
-  const next = elements.map((element) => {
-    const ct = element.ct != null && removed.has(element.ct) ? null : element.ct;
-    const vt = element.vt != null && removed.has(element.vt) ? null : element.vt;
-    if (ct === element.ct && vt === element.vt) return element;
-    changed = true;
-    return { ...element, ct, vt };
-  });
-  return changed ? next : elements;
-}
-
-/** A node whose protection elements no longer name a removed CT / VT (the same node when none did). */
-function detachFromRemoved(node: Node, removed: ReadonlySet<string>): Node {
-  const component = node.component;
-  if (component.type === "relay") {
-    const elements = withoutReferences(component.elements, removed);
-    return elements === component.elements ? node : { ...node, component: { ...component, elements: [...elements] } };
-  }
-  if (component.type === "breaker" && component.tripUnit) {
-    const elements = withoutReferences(component.tripUnit.elements, removed);
-    return elements === component.tripUnit.elements
-      ? node
-      : { ...node, component: { ...component, tripUnit: { ...component.tripUnit, elements: [...elements] } } };
-  }
-  return node;
-}
-
-/**
- * Remove nodes and wires. Wires attached to a removed node go with it, and a
- * protection element that named a removed CT or VT falls back to "the one
- * wired to the relay" instead of pointing at a transformer that is gone.
- */
+/** Remove nodes and wires. Wires attached to a removed node go with it. */
 export function deleteElements(project: Project, nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>): Project {
   if (nodeIds.size === 0 && edgeIds.size === 0) return project;
-  const kept = project.nodes.filter((node) => !nodeIds.has(node.id));
+  const nodes = project.nodes.filter((node) => !nodeIds.has(node.id));
   const edges = project.edges.filter(
     (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from.node) && !nodeIds.has(edge.to.node),
   );
-  if (kept.length === project.nodes.length && edges.length === project.edges.length) return project;
-  const nodes = kept.length === project.nodes.length ? project.nodes : kept.map((node) => detachFromRemoved(node, nodeIds));
+  if (nodes.length === project.nodes.length && edges.length === project.edges.length) return project;
   return { ...project, nodes, edges };
 }
 

@@ -1,14 +1,9 @@
 name: CI
 
-# Engine tests and the web UI checks run on every push to main (Linux only).
-# The Windows installer is built by installer.yml (on request) and release.yml
-# (on a version tag), so routine pushes do not spend Windows build minutes.
-# A commit whose message contains "[skip ci]" runs nothing.
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -62,3 +57,30 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run e2e -- --trace off
+
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install npm packages
+        working-directory: app
+        run: npm ci
+      - name: Build installer
+        working-directory: app
+        run: npx tauri build
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: prc025-loadability-studio-windows
+          if-no-files-found: error
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
