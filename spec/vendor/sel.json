@@ -265,6 +265,60 @@
    "url": "https://law.resource.org/pub/in/bis/S05/is.3231.3.2.1987.pdf",
    "pages_or_section": "Clause 2.1.2, p. 5: t = k / ((G/Gb)^a - 1); table of k and a for Types A, B, C",
    "access": "downloaded and read by the checker (text layer and page image)"
+  },
+  {
+   "id": "L1",
+   "title": "SEL-351S Relay: Relay, Meter, Control, Fault Locator. Instruction Manual",
+   "document": "instruction manual; local file sel-351s.pdf (758 PDF pages)",
+   "revision_or_date": "date code 20080103 (title page and page footers; part number PM351S-01)",
+   "url": "https://www.rose-hulman.edu/~rostamko/ece472/handouts/351S_Manual.pdf (same date code as S17; the local copy was supplied on disk)",
+   "pages_or_section": "being read",
+   "access": "read-directly"
+  },
+  {
+   "id": "L2",
+   "title": "SEL-311C Relay Protection and Automation System Instruction Manual",
+   "document": "instruction manual; local file sel-311c.pdf (750 PDF pages)",
+   "revision_or_date": "date code 20070918 (title page and page footers; part number PM311C-01)",
+   "url": "https://www.rose-hulman.edu/~rostamko/ece472/handouts/SEL311C.pdf",
+   "pages_or_section": "being read",
+   "access": "read-directly"
+  },
+  {
+   "id": "L3",
+   "title": "SEL-751A Feeder Protection Relay Instruction Manual",
+   "document": "instruction manual; local file sel-751a.pdf (636 PDF pages)",
+   "revision_or_date": "date code 20090501 (title page and page footers; part number PM751A-01)",
+   "url": "https://docs.ips.us/docs/W1002253.pdf",
+   "pages_or_section": "being read",
+   "access": "read-directly"
+  },
+  {
+   "id": "L4",
+   "title": "SEL-787 Transformer Protection Relay Instruction Manual",
+   "document": "instruction manual; local file sel-787.pdf (568 PDF pages)",
+   "revision_or_date": "date code 20090420 (title page and page footers; part number PM787-01)",
+   "url": "https://docs.ips.us/docs/W1002256.pdf",
+   "pages_or_section": "being read",
+   "access": "read-directly"
+  },
+  {
+   "id": "L5",
+   "title": "SEL-487E Relay Current Differential and Voltage Protection Instruction Manual",
+   "document": "instruction manual; local file sel-487e.pdf (1020 PDF pages)",
+   "revision_or_date": "date code 20090626 (title page and page footers; part number PM487E-01)",
+   "url": "https://docs.ips.us/docs/W1003551.pdf",
+   "pages_or_section": "being read",
+   "access": "read-directly"
+  },
+  {
+   "id": "L6",
+   "title": "SEL-387-0, -5, -6 Relay Current Differential, Overcurrent Relay, Data Recorder Instruction Manual",
+   "document": "instruction manual; local file sel-387.pdf (556 PDF pages)",
+   "revision_or_date": "date code 20100324 (title page and page footers; part number PM387-01)",
+   "url": "https://na.eventscloud.com/file_uploads/f199a80c111d312d954c61fb022761a7_5_SEL_387-0-5-6_IM_20100324.pdf",
+   "pages_or_section": "being read",
+   "access": "read-directly"
   }
  ],
  "time_overcurrent_curves": [
