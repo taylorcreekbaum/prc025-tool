@@ -13,6 +13,15 @@ export const PORT_HIT_SIZE = 12;
 /** How far the bus connection zone reaches beyond the bar box on its long sides. */
 export const BUS_HALO = 6;
 
+/**
+ * Stacking order on the canvas (React Flow runs with zIndexMode "manual", so
+ * these are the z-indexes as given). Components and buses lie over the wires
+ * that end on them, so a click on a bus bar takes the bus and a terminal that
+ * already has a wire can start another one. A selected wire is raised above
+ * everything so the grips at its ends can be taken.
+ */
+export const LAYER = { powerWire: 0, bus: 1, signalWire: 2, component: 3, selectedWire: 1000 } as const;
+
 export type ComponentNodeData = {
   /** The project node (the document object itself, never a copy). */
   node: Node;
@@ -168,8 +177,7 @@ export function createNodeDeriver(): NodeDeriver {
             height: size.h,
             measured: { width: size.w, height: size.h },
             handles: nodeHandles(node),
-            // Buses lie under the components that sit on them.
-            zIndex: isBus(node) ? 0 : 1,
+            zIndex: isBus(node) ? LAYER.bus : LAYER.component,
             ariaLabel: `${catalogEntry(node.component.type).label} ${node.name}`,
           },
         };
@@ -234,8 +242,7 @@ export function createEdgeDeriver(): EdgeDeriver {
                 targetHandle,
                 selected: isSelected,
                 data: { edge },
-                // Signal wires are drawn over power wires.
-                zIndex: edge.kind === "signal" ? 1 : 0,
+                zIndex: isSelected ? LAYER.selectedWire : edge.kind === "signal" ? LAYER.signalWire : LAYER.powerWire,
               },
             };
       next.set(edge.id, entry);

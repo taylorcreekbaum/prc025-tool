@@ -236,6 +236,49 @@ describe("moving, rotating, deleting", () => {
     expect(rotateNodes(base, new Set())).toBe(base);
   });
 
+  it("turns several nodes together as a group, keeping the wiring in shape", () => {
+    // A vertical feeder: bus, breaker below it, transformer below the breaker, a load to the side.
+    const feeder = project(
+      [
+        node("bus", "bus", 100, 100),
+        node("cb", "breaker", 190, 140),
+        node("t", "transformer2W", 180, 200),
+        node("ld", "load", 250, 300),
+      ],
+      [edge("e1", ["cb", "a"], ["bus", "p0"]), edge("e2", ["cb", "b"], ["t", "hv"]), edge("e3", ["t", "lv"], ["ld", "t"])],
+    );
+    const all = new Set(ids(feeder));
+    const shape = (p: Project) =>
+      p.edges.map((e) => {
+        const line = wirePolyline(indexNodes(p.nodes), e) ?? [];
+        const first = line[0]!;
+        const last = line[line.length - 1]!;
+        // End-to-end length of each wire, whichever way the group faces.
+        return Math.hypot(last.x - first.x, last.y - first.y);
+      });
+
+    const quarter = rotateNodes(feeder, all);
+    expect(quarter.nodes.map((n) => n.rotation)).toEqual([90, 90, 90, 90]);
+    // Rigid: every wire is as long as before, and everything is still on the grid.
+    expect(shape(quarter)).toEqual(shape(feeder));
+    for (const n of quarter.nodes) expect([n.x % 10, n.y % 10]).toEqual([0, 0]);
+    // The feeder that ran down the page now runs to the left of the bus.
+    const [bus, breaker] = [quarter.nodes[0]!, quarter.nodes[1]!];
+    expect(breaker.x).toBeLessThan(bus.x);
+    expect(bus.size).toBe(200);
+
+    // Four turns, or one forwards and one back, return every node exactly.
+    let around = feeder;
+    for (let turn = 0; turn < 4; turn++) around = rotateNodes(around, all);
+    expect(around.nodes).toEqual(feeder.nodes);
+    expect(rotateNodes(quarter, all, -90).nodes).toEqual(feeder.nodes);
+    expect(rotateNodes(rotateNodes(feeder, all, 180), all, 180).nodes).toEqual(feeder.nodes);
+    // Nodes outside the selection do not move.
+    const part = rotateNodes(feeder, new Set(["cb", "t"]));
+    expect(part.nodes[0]).toBe(feeder.nodes[0]);
+    expect(part.nodes[3]).toBe(feeder.nodes[3]);
+  });
+
   it("deletes nodes together with the wires attached to them", () => {
     const withoutBreaker = deleteElements(base, new Set(["cb"]), new Set());
     expect(ids(withoutBreaker)).toEqual(["bus", "g"]);

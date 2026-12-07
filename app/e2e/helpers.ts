@@ -1,6 +1,7 @@
 // Shared helpers of the end-to-end tests. The tests drive the real interface
 // (mouse and keyboard) and read the document back through `window.__prc025`.
 import { readFile } from "node:fs/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import type { Edge, Evaluation, Node, Project } from "../src/engine/bindings";
 import type { ComponentType } from "../src/model/catalog";
@@ -126,9 +127,13 @@ export async function nodePoint(page: Page, nodeName: string): Promise<Point> {
 export async function drag(page: Page, from: Point, to: Point, hold?: () => Promise<void>): Promise<void> {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  // A drag begins once the pointer has moved a little, as a hand does.
+  // A drag begins once the pointer has moved a little, as a hand does. (Mouse
+  // events carry whole pixels, so the first step is three of them.)
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  await page.mouse.move(from.x + ((to.x - from.x) / length) * 2, from.y + ((to.y - from.y) / length) * 2);
+  await page.mouse.move(
+    Math.round(from.x + ((to.x - from.x) / length) * 3),
+    Math.round(from.y + ((to.y - from.y) / length) * 3),
+  );
   await page.mouse.move(from.x + (to.x - from.x) / 3, from.y + (to.y - from.y) / 3, { steps: 4 });
   await page.mouse.move(to.x, to.y, { steps: 6 });
   if (hold) await hold();
@@ -168,6 +173,12 @@ export async function wirePoint(page: Page, edgeId: string, fraction = 0.5): Pro
     }, fraction);
 }
 
+/** Corner points of a drawn wire, in diagram coordinates, from its first end to its second. */
+export async function wirePoints(page: Page, edgeId: string): Promise<Array<[number, number]>> {
+  const d = (await page.getByTestId(`wire-${edgeId}`).locator("path.wire-path").getAttribute("d")) ?? "";
+  return [...d.matchAll(/(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)/g)].map((match) => [Number(match[1]), Number(match[2])]);
+}
+
 export async function clickNode(page: Page, nodeName: string, modifiers?: Array<"Shift" | "Control">): Promise<void> {
   const point = await nodePoint(page, nodeName);
   for (const key of modifiers ?? []) await page.keyboard.down(key);
@@ -202,4 +213,44 @@ export async function chooseFile(
 export async function waitForEvaluation(page: Page): Promise<void> {
   await expect(page.getByTestId("status-evaluating")).toHaveAttribute("data-active", "false");
   await expect.poll(async () => (await getEvaluation(page)) !== null).toBe(true);
+}
+
+/** The results panel takes canvas height; collapse it for tall diagrams. */
+export async function collapseResults(page: Page): Promise<void> {
+  const toggle = page.getByTestId("results-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
+  await expect(page.getByTestId("results-body")).toHaveCount(0);
+}
+
+/** Answer the browser's own "leave this page?" prompt, which a modified document raises. */
+export function acceptLeavePrompt(page: Page): void {
+  page.on("dialog", (dialog) => void dialog.accept());
+}
+
+/** The calculation engine itself (the WebAssembly build the page uses), run in Node. */
+export interface NodeEngine {
+  /** Check and complete project file text; throws the engine message on a bad file. */
+  normalizeProject(text: string): Project;
+  evaluate(project: Project): Evaluation;
+}
+
+interface WasmModule {
+  initSync(input: { module: BufferSource }): unknown;
+  normalize_project_json(text: string): string;
+  evaluate_json(text: string): string;
+}
+
+let nodeEnginePromise: Promise<NodeEngine> | null = null;
+
+export function nodeEngine(): Promise<NodeEngine> {
+  nodeEnginePromise ??= (async () => {
+    const directory = fileURLToPath(new URL("../src/engine/wasm-pkg/", import.meta.url));
+    const wasm = (await import(pathToFileURL(`${directory}prc025_wasm.js`).href)) as WasmModule;
+    wasm.initSync({ module: await readFile(`${directory}prc025_wasm_bg.wasm`) });
+    return {
+      normalizeProject: (text) => JSON.parse(wasm.normalize_project_json(text)) as Project,
+      evaluate: (project) => JSON.parse(wasm.evaluate_json(JSON.stringify(project))) as Evaluation,
+    };
+  })();
+  return nodeEnginePromise;
 }

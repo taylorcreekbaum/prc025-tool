@@ -920,8 +920,11 @@ p {
   inset: 0;
   z-index: 100;
   display: flex;
-  align-items: center;
+  /* Anchored near the top, so a dialog does not jump when its content (a
+     different tab, an error line) changes height. */
+  align-items: flex-start;
   justify-content: center;
+  padding-top: min(14vh, 120px);
   background: var(--overlay);
 }
 
@@ -929,7 +932,7 @@ p {
   display: flex;
   flex-direction: column;
   max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - min(14vh, 120px) - 24px);
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--surface);

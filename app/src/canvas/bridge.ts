@@ -15,7 +15,9 @@ let container: HTMLElement | null = null;
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
-const FIT_OPTIONS = { padding: 0.15, maxZoom: 1.5, minZoom: MIN_ZOOM, duration: 0 } as const;
+// Margins in screen pixels: the name tags stand beside the symbols, outside
+// the boxes React Flow fits, so the sides get more room than top and bottom.
+const FIT_OPTIONS = { padding: { x: 120, y: 48 }, maxZoom: 1.25, minZoom: MIN_ZOOM, duration: 0 } as const;
 
 export function registerFlow(instance: FlowInstance | null, element: HTMLElement | null): void {
   flow = instance;

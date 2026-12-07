@@ -51,7 +51,11 @@ export function Menu({ label, testId, x, y, entries, onClose, minWidth = 180 }: 
     const first = menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])');
     (first ?? menu.current)?.focus({ preventScroll: true });
     return () => {
-      if (previous && previous.isConnected) previous.focus({ preventScroll: true });
+      // Give focus back unless something else (a dialog opened by the chosen
+      // item, for example) has taken it in the meantime.
+      const active = document.activeElement;
+      const free = !active || active === document.body || !active.isConnected;
+      if (free && previous && previous.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
 

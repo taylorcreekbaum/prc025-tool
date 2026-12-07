@@ -1,6 +1,7 @@
 // Renders the property dialog that is open (see ui.dialog) and connects it
 // to the store: a commit is one undo step.
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
+import { focusCanvas } from "../canvas/bridge";
 import type { Node, Project } from "../engine/bindings";
 import { indexNodes } from "../model/geometry";
 import { editor, useEditor } from "../store/editor";
@@ -14,6 +15,16 @@ export function DialogHost() {
   const close = useCallback(() => ui().closeDialog(), []);
   const commitNode = useCallback((next: Node) => editor().updateNode(next), []);
   const commitProject = useCallback((next: Project) => editor().updateProject(next), []);
+
+  // When a dialog closes and nothing holds the focus (the control that opened
+  // it is gone, a context menu item for example), the diagram takes it so the
+  // keyboard shortcuts keep working.
+  const open = request !== null;
+  useEffect(() => {
+    if (open) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) focusCanvas();
+  }, [open]);
 
   if (!request) return null;
 

@@ -77,7 +77,9 @@ const DialogFormContext = createContext<DialogFormApi | null>(null);
  */
 export function useFieldValidity(fieldId: string, invalid: boolean): void {
   const form = useContext(DialogFormContext);
-  useEffect(() => {
+  // A layout effect: the dialog knows before the next key press (Enter right
+  // after the last character must see the up-to-date state).
+  useLayoutEffect(() => {
     if (!form) return;
     form.setInvalid(fieldId, invalid);
     return () => form.setInvalid(fieldId, false);
@@ -86,6 +88,9 @@ export function useFieldValidity(fieldId: string, invalid: boolean): void {
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Open dialogs, the topmost last. Only the topmost one answers the keyboard. */
+const openDialogs: HTMLElement[] = [];
 
 function focusableIn(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
@@ -155,6 +160,35 @@ export function Dialog({
     };
   }, []);
 
+  // Keys pressed while focus is outside the dialog (after a click on the
+  // backdrop, for example) still reach it: Escape cancels, Tab comes back in.
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    openDialogs.push(dialog);
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== dialog) return;
+      if (event.target instanceof Element && dialog.contains(event.target)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelRef.current();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        event.stopPropagation();
+        (focusableIn(dialog)[0] ?? dialog).focus();
+      }
+    };
+    document.addEventListener("keydown", onDocumentKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onDocumentKeyDown, true);
+      const index = openDialogs.indexOf(dialog);
+      if (index >= 0) openDialogs.splice(index, 1);
+    };
+  }, []);
+
   const selectTab = useCallback(
     (id: string) => {
       setOwnTab(id);
@@ -218,7 +252,14 @@ export function Dialog({
   };
 
   return createPortal(
-    <div className="dialog-backdrop" data-testid={`${testId}-backdrop`}>
+    <div
+      className="dialog-backdrop"
+      data-testid={`${testId}-backdrop`}
+      onMouseDown={(event) => {
+        // A click beside the dialog does not take the focus out of it.
+        if (event.target === event.currentTarget) event.preventDefault();
+      }}
+    >
       <div
         ref={dialogRef}
         className="dialog"

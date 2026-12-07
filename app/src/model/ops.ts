@@ -4,9 +4,11 @@
 import type { Component, Edge, Node, PortRef, Project, ProtectionElement } from "../engine/bindings";
 import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH, catalogEntry, type ComponentType } from "./catalog";
 import {
+  boundsOf,
   findPowerWireAt,
   indexNodes,
   isBus,
+  nodeCenter,
   nodePorts,
   nodeSize,
   normalizeRotation,
@@ -300,16 +302,64 @@ export function translateNodes(project: Project, ids: ReadonlySet<string>, dx: n
   return moveNodes(project, positions);
 }
 
-/** Turn nodes by `delta` degrees, each about its own centre. */
+/**
+ * The point a group turns about: the centre of the member nearest to the
+ * middle of the group (a component rather than a bus when there is one).
+ * That member stays where it is, so turning four times - or forwards and
+ * back - returns every node to exactly where it was, on the grid.
+ */
+function groupPivot(nodes: readonly Node[]): Point | null {
+  const box = boundsOf(nodes);
+  if (!box) return null;
+  const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  const candidates = nodes.some((node) => !isBus(node)) ? nodes.filter((node) => !isBus(node)) : nodes;
+  let best: Point | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const node of candidates) {
+    const center = nodeCenter(node);
+    const distance = Math.hypot(center.x - middle.x, center.y - middle.y);
+    if (distance < bestDistance - 1e-9) {
+      best = center;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/** A vector turned clockwise (on screen) by a multiple of 90 degrees. */
+function turnVector(vector: Point, rotation: Rotation): Point {
+  switch (rotation) {
+    case 90:
+      return { x: -vector.y, y: vector.x };
+    case 180:
+      return { x: -vector.x, y: -vector.y };
+    case 270:
+      return { x: vector.y, y: -vector.x };
+    default:
+      return vector;
+  }
+}
+
+/**
+ * Turn nodes by `delta` degrees. One node turns about its own centre; several
+ * turn together as a group, so the wiring between them keeps its shape.
+ */
 export function rotateNodes(project: Project, ids: ReadonlySet<string>, delta: number = 90): Project {
   if (ids.size === 0) return project;
-  let changed = false;
+  const selected = project.nodes.filter((node) => ids.has(node.id));
+  const turn = normalizeRotation(delta);
+  if (selected.length === 0 || turn === 0) return project;
+  const pivot = selected.length > 1 ? groupPivot(selected) : null;
   const nodes = project.nodes.map((node) => {
     if (!ids.has(node.id)) return node;
-    changed = true;
-    return rotatedNode(node, delta);
+    const turned = rotatedNode(node, turn);
+    if (!pivot) return turned;
+    const center = nodeCenter(node);
+    const offset = turnVector({ x: center.x - pivot.x, y: center.y - pivot.y }, turn);
+    const size = nodeSize(turned);
+    return { ...turned, x: snap(pivot.x + offset.x - size.w / 2), y: snap(pivot.y + offset.y - size.h / 2) };
   });
-  return changed ? { ...project, nodes } : project;
+  return { ...project, nodes };
 }
 
 /** Remove nodes and wires. Wires attached to a removed node go with it. */

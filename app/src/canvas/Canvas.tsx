@@ -51,7 +51,6 @@ export const PALETTE_DRAG_TYPE = "application/x-prc025-component";
 
 const NODE_TYPES = { component: ComponentNode };
 const EDGE_TYPES = { wire: WireEdge };
-const SNAP_GRID: [number, number] = [GRID, GRID];
 const PAN_BUTTONS = [1];
 const MULTI_SELECT_KEYS = ["Shift", "Control", "Meta"];
 const PRO_OPTIONS = { hideAttribution: true };
@@ -64,6 +63,8 @@ function onNodesChange(changes: NodeChangeset<ComponentFlowNode>): void {
   const selections: Array<{ id: string; selected: boolean }> = [];
   for (const change of changes) {
     if (change.type === "position") {
+      // React Flow reports the free position; the grid is applied here, so a
+      // component follows the pointer to the nearest grid point.
       if (change.position) positions.set(change.id, { x: snap(change.position.x), y: snap(change.position.y) });
     } else if (change.type === "select") {
       selections.push({ id: change.id, selected: change.selected });
@@ -290,8 +291,6 @@ export function Canvas() {
         connectionRadius={14}
         connectOnClick={false}
         edgesReconnectable={false}
-        snapToGrid
-        snapGrid={SNAP_GRID}
         selectionOnDrag
         selectionMode={SelectionMode.Partial}
         selectionKeyCode={null}
@@ -301,6 +300,7 @@ export function Canvas() {
         disableKeyboardA11y
         nodesFocusable={false}
         edgesFocusable={false}
+        zIndexMode="manual"
         elevateNodesOnSelect={false}
         zoomOnDoubleClick={false}
         minZoom={MIN_ZOOM}

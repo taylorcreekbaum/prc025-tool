@@ -16,6 +16,7 @@ import {
   selectedNames,
   toScreen,
   wirePoint,
+  wirePoints,
   wires,
 } from "./helpers";
 
@@ -160,6 +161,43 @@ test("rotates with the R key, the toolbar and the context menu", async ({ page }
 
   await page.keyboard.press("Shift+R");
   await expect(element).toHaveAttribute("data-rotation", "180");
+
+  // The name tag stays upright whichever way the symbol faces.
+  const tag = element.locator(".cnode-name");
+  await expect(tag).toHaveText("G1");
+  expect(await tag.evaluate((label) => getComputedStyle(label).transform)).toBe("none");
+});
+
+test("several selected components turn together as a group", async ({ page }) => {
+  await placeByClick(page, "bus", 500, 200);
+  await placeByClick(page, "breaker", 500, 260);
+  await placeByClick(page, "load", 500, 340);
+  await connectToBus(page, ["52-1", "a"], "BUS1", 100);
+  await connectPorts(page, ["52-1", "b"], ["LD1", "t"]);
+  const before = await getProject(page);
+  const straight = async () => {
+    for (const edge of (await getProject(page)).edges) {
+      const points = await wirePoints(page, edge.id);
+      expect(points).toHaveLength(2);
+      expect(points[0]![0] === points[1]![0] || points[0]![1] === points[1]![1]).toBe(true);
+    }
+  };
+  await straight();
+
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("r");
+  const turned = await getProject(page);
+  expect(turned.nodes.map((node) => node.rotation)).toEqual([90, 90, 90]);
+  // The feeder that hung below the bus now lies to its left, still in one straight line.
+  expect((await nodeByName(page, "LD1")).x).toBeLessThan((await nodeByName(page, "BUS1")).x);
+  await straight();
+  // One undo step; and three more turns come back to the start exactly.
+  await page.keyboard.press("Control+z");
+  expect(await getProject(page)).toEqual(before);
+  await page.keyboard.press("Control+y");
+  for (let turn = 0; turn < 3; turn++) await page.getByTestId("tool-rotate").click();
+  expect((await getProject(page)).nodes).toEqual(before.nodes);
+  await straight();
 });
 
 test("opens the property dialog by double-click and renames", async ({ page }) => {
@@ -304,9 +342,15 @@ test("selects by click, modifier-click and rubber band; arrow keys nudge; a grou
   const before = await getProject(page);
   const from = await nodePoint(page, "G1");
   await drag(page, from, { x: from.x + 40, y: from.y + 100 });
-  expect((await nodeByName(page, "G1")).x).toBe(450);
-  expect((await nodeByName(page, "GRID1")).x).toBe(330);
-  expect((await nodeByName(page, "GRID1")).y).toBe(190);
+  const after = await getProject(page);
+  const shift = (name: string) => {
+    const was = before.nodes.find((node) => node.name === name)!;
+    const now = after.nodes.find((node) => node.name === name)!;
+    return [now.x - was.x, now.y - was.y];
+  };
+  expect(shift("G1")).toEqual([40, 100]);
+  expect(shift("GRID1")).toEqual([40, 100]);
+  expect(shift("LD1")).toEqual([0, 0]);
   await page.keyboard.press("Control+z");
   expect(await getProject(page)).toEqual(before);
 });
@@ -495,6 +539,65 @@ test("a bus is resized by dragging either end", async ({ page }) => {
   await expect(page.getByTestId(`node-${bus.id}`)).toHaveAttribute("data-rotation", "90");
   const box = await page.getByTestId(`node-${bus.id}`).boundingBox();
   expect(box!.height).toBeGreaterThan(box!.width);
+});
+
+test("a wire meets a bus at the point nearest its other end and follows the component", async ({ page }) => {
+  const bus = await placeByClick(page, "bus", 400, 200);
+  expect([bus.x, bus.y, bus.size]).toEqual([300, 190, 200]);
+  await placeByClick(page, "load", 360, 300);
+  // Dropped near the left end of the bar, yet the wire runs straight up from the load.
+  await connectToBus(page, ["LD1", "t"], "BUS1", 20);
+  const edge = (await getProject(page)).edges[0]!;
+  expect(await wirePoints(page, edge.id)).toEqual([
+    [360, 280],
+    [360, 200],
+  ]);
+
+  // The drop follows the load along the bar ...
+  let from = await nodePoint(page, "LD1");
+  await drag(page, from, { x: from.x + 100, y: from.y + 20 });
+  expect(await wirePoints(page, edge.id)).toEqual([
+    [460, 300],
+    [460, 200],
+  ]);
+  // ... and stops at the end of the bar when the load goes past it.
+  from = await nodePoint(page, "LD1");
+  await drag(page, from, { x: from.x + 120, y: from.y });
+  const past = await wirePoints(page, edge.id);
+  expect(past[0]).toEqual([580, 300]);
+  expect(past[past.length - 1]).toEqual([500, 200]);
+  for (let index = 1; index < past.length; index++) {
+    const [x0, y0] = past[index - 1]!;
+    const [x1, y1] = past[index]!;
+    expect(x0 === x1 || y0 === y1).toBe(true);
+  }
+  // The stored wire did not change: only where it is drawn.
+  expect((await getProject(page)).edges).toEqual([edge]);
+
+  // A vertical bus works the same way, sideways.
+  await clickNode(page, "BUS1");
+  await page.keyboard.press("r");
+  const turned = await nodeByName(page, "BUS1");
+  expect(turned.rotation).toBe(90);
+  const side = await wirePoints(page, edge.id);
+  const barX = turned.x + 10;
+  expect(side[side.length - 1]![0]).toBe(barX);
+  expect(side[side.length - 1]![1]).toBeGreaterThanOrEqual(turned.y);
+  expect(side[side.length - 1]![1]).toBeLessThanOrEqual(turned.y + 200);
+
+  // A generator turned on its side beside the bar gets a straight horizontal wire.
+  await placeByClick(page, "syncGenerator", barX + 120, turned.y + 60);
+  await page.keyboard.press("Shift+R");
+  const generator = await nodeByName(page, "G1");
+  expect(generator.rotation).toBe(270);
+  const terminal = await portPoint(page, "G1", "t");
+  const onBar = await toScreen(page, barX, turned.y + 150);
+  await drag(page, terminal, onBar);
+  const added = (await getProject(page)).edges.find((candidate) => candidate.id !== edge.id)!;
+  const straight = await wirePoints(page, added.id);
+  expect(straight).toHaveLength(2);
+  expect(straight[0]![1]).toBe(straight[1]![1]);
+  expect(straight[1]![0]).toBe(barX);
 });
 
 test("a wire end can be dragged to another port", async ({ page }) => {
