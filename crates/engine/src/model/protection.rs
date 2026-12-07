@@ -147,7 +147,10 @@ pub struct VoltageInputConfig {
     /// settings in per unit or percent of nominal.
     pub nominal_voltage: Option<f64>,
     pub nominal_voltage_form: NominalVoltageForm,
-    pub nominal_voltage_basis: VoltageBasisKind,
+    /// Whether `nominal_voltage` is a line-to-line or a line-to-neutral
+    /// value. No default: the two differ by sqrt(3), so a setting in per
+    /// unit or percent of nominal is a missing input until it is entered.
+    pub nominal_voltage_basis: Option<VoltageBasisKind>,
 }
 
 impl Default for VoltageInputConfig {
@@ -157,7 +160,7 @@ impl Default for VoltageInputConfig {
             vt_connection: None,
             nominal_voltage: None,
             nominal_voltage_form: NominalVoltageForm::SecondaryVolts,
-            nominal_voltage_basis: VoltageBasisKind::LineToLine,
+            nominal_voltage_basis: None,
         }
     }
 }
@@ -267,6 +270,11 @@ pub struct ProtectionElement {
     /// Override of the derived application (architecture 6).
     #[serde(default)]
     pub applied_on: AppliedOn,
+    /// Why the derived application is replaced. Required for every value of
+    /// `applied_on` other than `auto`; empty makes the element `Incomplete`.
+    /// It is printed with the result (`application-overridden`, Info).
+    #[serde(default)]
+    pub applied_on_basis: String,
     /// False states that operation of the element does not trip the
     /// associated generator. Read only for elements of the unit auxiliary
     /// transformer class, where Option 13 is limited to relays whose
@@ -280,10 +288,17 @@ pub struct ProtectionElement {
     pub trips_generator_basis: String,
     /// A non-empty justification states that the element is not
     /// load-responsive (for example a differential or a ground element
-    /// entered by mistake). The element is `NotApplicable`, reason
-    /// `not-load-responsive`, and the text is printed.
+    /// entered by mistake). With `not_load_responsive_reference` the element
+    /// is `NotApplicable`, reason `not-load-responsive`; the claim is not
+    /// verified by the tool, is printed and raises
+    /// `not-load-responsive-claimed` (Info).
     #[serde(default)]
     pub not_load_responsive: String,
+    /// Evidence for that statement (settings file, instruction manual,
+    /// drawing). Required with it: a statement without evidence makes the
+    /// element `Incomplete`.
+    #[serde(default)]
+    pub not_load_responsive_reference: String,
     /// Claim of one of the Attachment 1 exclusions.
     #[serde(default)]
     pub exclusion: Option<ExclusionClaim>,
@@ -308,6 +323,11 @@ pub struct ProtectionElement {
     /// Acceptance of a result that Table 1 does not directly address (D6).
     #[serde(default)]
     pub acceptance: Option<Acceptance>,
+    /// Conversion of the settings of a distance, 51V-R or 51V-C element fed
+    /// from delta-connected CTs (architecture 11.2). Required there; not
+    /// read for other elements or on wye CTs.
+    #[serde(default)]
+    pub delta_ct_conversion: Option<DeltaCtConversion>,
     /// Documentation only.
     #[serde(default)]
     pub notes: String,
@@ -317,18 +337,55 @@ fn yes() -> bool {
     true
 }
 
+/// How the settings of an element fed from delta-connected CTs relate to
+/// primary quantities under balanced conditions. The tool does not derive
+/// this from the relay type: it depends on how the relay forms its
+/// measuring loops and is taken from the instruction manual.
+///
+/// Distance element: the characteristic in relay ohms is multiplied by
+/// `factor`, turned by `angle_deg` (counter-clockwise) and then converted
+/// with the installed ratios, `Z_pri = factor x Z_sec x VTR / CTR`. A
+/// relay that measures a delta current against a line-to-neutral voltage
+/// has `factor = sqrt(3)` and an angle of +30 or -30 degrees; one that
+/// measures a delta current against the matching line-to-line voltage has
+/// `factor = 1` and angle 0.
+///
+/// 51V-R and 51V-C element: `I_pri = factor x I_sec x CTR`; `factor` is
+/// `1/sqrt(3)` for a relay whose pickup is set in amperes of delta
+/// current. `angle_deg` is not read.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct DeltaCtConversion {
+    /// Greater than 0. No default.
+    pub factor: Option<f64>,
+    /// Degrees, -180 to 180; 0 is a valid entry. Required for a distance
+    /// element.
+    pub angle_deg: Option<f64>,
+    /// Instruction manual or calculation the values were taken from.
+    /// Required.
+    pub reference: String,
+}
+
 /// Forward direction of an element.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Direction {
-    /// Operates for current in either direction.
+    /// Overcurrent: operates for current in either direction. Distance:
+    /// the orientation of the characteristic is not stated; it is tested as
+    /// entered and turned by 180 degrees, and the larger reach along the
+    /// load ray decides (architecture 12.1).
     #[default]
     NonDirectional,
     /// Looks from the relay toward the Transmission system.
     TowardTransmission,
-    /// Looks from the relay toward the generating units. Outside the
-    /// standard: `NotApplicable`, reason `directional-toward-generation`.
+    /// Looks from the relay toward the generating units. An overcurrent
+    /// element is outside the standard: `NotApplicable`, reason
+    /// `directional-toward-generation`. A distance element is tested with
+    /// its characteristic turned by 180 degrees (a reverse offset reaches
+    /// into the load direction) and is `NotApplicable` only when it cannot
+    /// operate anywhere on the load ray (architecture 12.1).
     TowardGeneration,
     /// Unit auxiliary transformer class only: looks into the transformer,
     /// toward the auxiliary load.
@@ -515,13 +572,16 @@ pub struct DistanceSettings {
     /// Quadrilateral: forward reactive reach (ohms on the X axis).
     pub reach: Option<f64>,
     /// `forwardReachAndReverseOffset`: reach behind the origin along the
-    /// maximum torque angle, >= 0; not entered means 0 (the characteristic
-    /// passes through the origin). `diameterAndOffset`: signed displacement
-    /// of the near end of the diameter from the origin along the maximum
-    /// torque angle; negative values include the origin (reverse reach =
-    /// -offset, forward reach = diameter + offset), positive values give a
-    /// circle that does not include the origin; required in this form.
-    /// Quadrilateral: reverse reactive reach, >= 0.
+    /// maximum torque angle, >= 0; 0 states that the characteristic passes
+    /// through the origin. `diameterAndOffset`: signed displacement of the
+    /// near end of the diameter from the origin along the maximum torque
+    /// angle; negative values include the origin (reverse reach = -offset,
+    /// forward reach = diameter + offset), positive values give a circle
+    /// that does not include the origin. Quadrilateral: reverse reactive
+    /// reach, >= 0. Required for the shapes `mho`, `lens` and
+    /// `quadrilateral`: a reverse offset enlarges the reach along the load
+    /// ray, so a value that is not entered is a missing input and is never
+    /// read as 0.
     pub offset: Option<f64>,
     /// Quadrilateral only: resistive reach, the R-axis intercept of the
     /// right-hand side; the left-hand side is its mirror image through the
@@ -889,7 +949,10 @@ pub struct VoltageRestrainedSettings {
     /// fallback: when not entered, the comparison at the option's voltage is
     /// `MissingInputs`.
     pub full_restraint_voltage: Option<f64>,
-    pub voltage_unit: VoltageUnit,
+    /// Unit of `full_restraint_voltage`. No default: a line-to-neutral value
+    /// read as line-to-line is sqrt(3) too low. Not entered is a missing
+    /// input wherever the voltage is used.
+    pub voltage_unit: Option<VoltageUnit>,
     /// Pickup multiplier versus voltage. `None` means not entered: the
     /// comparison at the option's voltage is then `MissingInputs`.
     pub restraint: Option<RestraintCharacteristic>,
@@ -902,7 +965,7 @@ impl Default for VoltageRestrainedSettings {
             pickup: None,
             unit: CurrentUnit::SecondaryAmps,
             full_restraint_voltage: None,
-            voltage_unit: VoltageUnit::SecondaryVoltsLineToLine,
+            voltage_unit: None,
             restraint: None,
             curve: None,
         }
@@ -946,7 +1009,10 @@ pub struct VoltageControlledSettings {
     /// Voltage below which the overcurrent element is enabled, in
     /// `voltage_unit`.
     pub control_voltage: Option<f64>,
-    pub voltage_unit: VoltageUnit,
+    /// Unit of `control_voltage`. No default: a line-to-neutral value read
+    /// as line-to-line is sqrt(3) too low and can turn a fail into a pass.
+    /// Not entered is a missing input of Options 3 and 6.
+    pub voltage_unit: Option<VoltageUnit>,
     pub curve: Option<TimeCurve>,
 }
 
@@ -956,7 +1022,7 @@ impl Default for VoltageControlledSettings {
             pickup: None,
             unit: CurrentUnit::SecondaryAmps,
             control_voltage: None,
-            voltage_unit: VoltageUnit::SecondaryVoltsLineToLine,
+            voltage_unit: None,
             curve: None,
         }
     }

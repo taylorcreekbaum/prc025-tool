@@ -81,12 +81,22 @@ pub struct SyncGenerator {
     /// Result of a field-forcing simulation for this unit alone, at the
     /// generator terminals (Options 1c, 2c, 7c, 8c, 9c; owner decision D7).
     pub field_forcing: Option<SimulationResult>,
+    /// Read only for a unit that reaches a grid only through a transformer
+    /// of role `uat`: why the unit is not a generating unit of the study
+    /// (for example an emergency diesel generator on the auxiliary bus).
+    /// With this statement, and a nameplate not above the rating of that
+    /// transformer, the unit is not counted (`generation-behind-uat`,
+    /// Warning). Without it the elements that have the unit behind them are
+    /// `Incomplete` (`generation-behind-uat-no-basis`, Error; architecture
+    /// 4.1).
+    pub not_counted_basis: String,
 }
 
 /// Externally simulated Reactive Power and coincident voltage (owner
 /// decision D7). The tool performs no dynamic simulation. A simulation
 /// option is available only when `max_mvar`, `coincident_kv`, `location`,
-/// `initial_mw`, `reference` and `date` are all entered (architecture 8.7).
+/// `initial_mw`, `reference`, `date` and `case` are all entered and
+/// `location` is the place of the relay (architecture 8.7).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -99,6 +109,10 @@ pub struct SimulationResult {
     /// not fix their base.
     pub coincident_kv: Option<f64>,
     /// Where `max_mvar` and `coincident_kv` were taken in the simulation.
+    /// It must be the place of the relay: the result of another place is
+    /// not used (`simulation-not-usable`; architecture 8.7 gives the place
+    /// required for every element, reported as
+    /// `Derivation.simulation_location`).
     pub location: Option<SimulationLocation>,
     /// Real Power output modelled before field forcing, MW. Must be at least
     /// the Real Power basis of the generation it represents (the standard
@@ -111,7 +125,8 @@ pub struct SimulationResult {
     pub reference: String,
     /// Date of the simulation, ISO `YYYY-MM-DD`.
     pub date: String,
-    /// Case and plant configuration simulated (free text).
+    /// Case and plant configuration simulated (free text). Required: an
+    /// entry without it is not usable (owner decision D7).
     pub case: String,
     /// On an element: id of the operating configuration this result
     /// represents. `None` states that the result bounds every operating
@@ -127,9 +142,11 @@ pub enum SimulationLocation {
     /// Generator terminals / low-voltage side of the GSU (Options 1c, 2c,
     /// 7c, 8c, 9c).
     GeneratorBus,
-    /// High-voltage side of the GSU (Options 14b, 15b, 16b).
+    /// High-voltage side of the GSU (Options 14b, 15b, 16b for a relay with
+    /// no line between it and a GSU).
     GsuHighSide,
-    /// Remote end of the line (Options 14b, 15b, 16b for a relay there).
+    /// Remote end of the line (Options 14b, 15b, 16b for a relay with a
+    /// line between it and every GSU behind it).
     RemoteEndOfLine,
 }
 
@@ -154,8 +171,10 @@ pub struct AsyncResource {
     /// Number of identical units represented by this symbol, >= 1. Zero is
     /// rejected (diagnostic `value-out-of-range`, Error). The aggregate
     /// nameplate is `unit_mva * unit_count`; all of it flows through every
-    /// relay that has the symbol behind it.
-    pub unit_count: u32,
+    /// relay that has the symbol behind it. No default: not entered is a
+    /// missing input of every option that uses the resource, because a
+    /// count read as 1 understates the plant.
+    pub unit_count: Option<u32>,
     /// Rated power factor of the unit, 0 < pf <= 1. The criterion is taken
     /// at this power factor, overexcited (Reactive Power toward the system).
     pub rated_pf: Option<f64>,
@@ -176,6 +195,8 @@ pub struct AsyncResource {
     /// not entered: Option 5b is then not available. A missing curve never
     /// means a flat 1.0.
     pub capability_curve: Option<CapabilityCurve>,
+    /// As `SyncGenerator.not_counted_basis`.
+    pub not_counted_basis: String,
 }
 
 impl Default for AsyncResource {
@@ -183,13 +204,14 @@ impl Default for AsyncResource {
         Self {
             technology: AsyncTechnology::SolarPv,
             unit_mva: None,
-            unit_count: 1,
+            unit_count: None,
             rated_pf: None,
             rated_kv: None,
             reported_mva: None,
             capability_reference: String::new(),
             capability_date: String::new(),
             capability_curve: None,
+            not_counted_basis: String::new(),
         }
     }
 }
@@ -213,8 +235,10 @@ pub enum AsyncTechnology {
 /// Each point states the current the resource can deliver, as a multiple of
 /// its current at the aggregate MVA basis and the Option 5 bus voltage, from
 /// `time_s` onward. Requirements: at least one point; the first point at
-/// `time_s = 0`; times strictly increasing; multiples not increasing. The
-/// last multiple holds for all longer times (continuous capability).
+/// `time_s = 0`; times strictly increasing; multiples not increasing and
+/// never below 1.0 (the basis is what the resource delivers continuously; a
+/// curve that falls below it is `capability-curve-invalid`). The last
+/// multiple holds for all longer times (continuous capability).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -606,7 +630,10 @@ pub struct Line {
     /// outside PRC-025: `NotApplicable`, reason `transmission-line-prc-023`
     /// (PRC-025-2 Figure 3; such relays belong to PRC-023).
     pub export_only: bool,
-    /// Why the line is, or is not, an export-only line. Documentation only.
+    /// Why the line is, or is not, an export-only line. Required when
+    /// `export_only` is false: that statement takes every relay on the line
+    /// out of the study, so without a basis those elements are `Incomplete`
+    /// (architecture 4.3). Otherwise documentation only.
     pub export_basis: String,
     /// Line length with its unit, e.g. `12.4 mi`. Documentation only.
     pub length: String,
@@ -632,6 +659,13 @@ pub struct Breaker {
     /// switching states are not evaluated (warning
     /// `alternate-configuration-not-evaluated` on affected elements).
     pub normally_open: bool,
+    /// Why the device is never closed with generation connected through
+    /// it (interlock, operating procedure, with its reference). Read only
+    /// where closing the device would put a generating unit behind an
+    /// element that has none in the studied state: without this statement
+    /// such an element is `Incomplete` (`generation-behind-open-device`),
+    /// not `NotApplicable` (architecture 5.5).
+    pub normally_open_basis: String,
     /// Integral low-voltage trip unit (L / S / I) with its settings. The
     /// breaker's current sensor plays the role of the CT: the relay location
     /// is the breaker itself.
@@ -660,18 +694,20 @@ pub struct Ct {
     /// Only used to detect a relay programmed with the full ratio while a
     /// lower tap is connected (`ct-programmed-equals-full-ratio`).
     pub full_ratio_primary_a: Option<f64>,
-    /// Connection of the three CT secondaries.
-    pub connection: CtConnection,
+    /// Connection of the three CT secondaries. No default: with delta
+    /// CTs the relay current is sqrt(3) times the wye value, so a
+    /// connection that is not entered is a missing input of every element
+    /// on the CT.
+    pub connection: Option<CtConnection>,
     /// Where the installed ratio comes from.
     pub basis: RatioBasis,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum CtConnection {
     /// Relay current = line current / CT ratio.
-    #[default]
     Wye,
     /// Relay current = sqrt(3) x line current / CT ratio (balanced load).
     Delta,

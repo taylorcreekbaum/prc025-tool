@@ -175,6 +175,10 @@ pub struct StudySettings {
     /// that has only synchronous generation behind it. Default
     /// [`ReactiveWithSynchronous::Exclude`].
     pub reactive_with_synchronous: ReactiveWithSynchronous,
+    /// How the currents of several resources and reactive devices are added
+    /// for the capability of Option 5b. Default
+    /// [`CapabilitySum::Arithmetic`].
+    pub capability_sum: CapabilitySum,
 }
 
 impl Default for StudySettings {
@@ -183,8 +187,27 @@ impl Default for StudySettings {
             voltage_iteration: VoltageIteration::Exact,
             restraint_evaluation: RestraintEvaluation::AtFullVoltage,
             reactive_with_synchronous: ReactiveWithSynchronous::Exclude,
+            capability_sum: CapabilitySum::Arithmetic,
         }
     }
+}
+
+/// Sum of the capability currents behind an Option 5b element
+/// (architecture 14.3). Both sums are always reported; this setting chooses
+/// the one the test uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CapabilitySum {
+    /// The current magnitudes are added. Never below the vector sum, so it
+    /// cannot pass an element the other sum fails (3690 A on the standard's
+    /// Option 5b example, 6.35 % above the value printed there). Default.
+    Arithmetic,
+    /// The complex powers are added as in the standard's Option 5b example
+    /// (Eq. 71 to 76): each resource at its rated power factor, reactive
+    /// devices as Reactive Power (3470 A on that example; the standard
+    /// prints 3473 A from rounded values).
+    VectorAtRatedPowerFactor,
 }
 
 /// Method for the calculated generator bus voltage of a "b" option through a

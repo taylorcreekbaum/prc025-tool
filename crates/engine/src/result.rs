@@ -21,8 +21,8 @@ use ts_rs::TS;
 
 use crate::catalog::Assumption;
 use crate::model::{
-    AppliedOn, Direction, ExclusionId, ProjectInfo, RestraintEvaluation, SchemeRole, StudySettings,
-    TransformerRole,
+    AppliedOn, Direction, ExclusionId, ProjectInfo, RestraintEvaluation, SchemeRole,
+    SimulationLocation, StudySettings, TransformerRole,
 };
 
 // ---------------------------------------------------------------------------
@@ -108,12 +108,23 @@ pub struct Summary {
     pub excluded: u32,
     pub not_applicable: u32,
     pub review_required: u32,
+    /// Elements for which the tool calculated nothing and an effective
+    /// acceptance records the entity's own evaluation (status
+    /// `entityEvaluated`). Not part of `compliant`.
+    pub entity_evaluated: u32,
     /// Elements that are not enabled (not part of `total`).
     pub disabled: u32,
     /// Enabled elements with at least one beyond-Table-1 reason.
     pub beyond_table1: u32,
-    /// Of those, elements with an effective acceptance.
+    /// Of those, elements with an effective acceptance whose status follows
+    /// a calculation of the tool. Elements counted in `entity_evaluated`
+    /// are not counted here.
     pub accepted: u32,
+    /// Of `not_applicable`, the elements that are outside the standard by a
+    /// statement of the entity that the tool cannot verify (status codes
+    /// `not-load-responsive`, `transmission-line-prc-023`,
+    /// `does-not-trip-generator`, `comm-supervisor-no-trip-on-loss`).
+    pub not_applicable_claimed: u32,
 }
 
 /// Status of an element (exact conditions: architecture 16).
@@ -136,6 +147,11 @@ pub enum Status {
     /// does not directly address the case and no acceptance is recorded, or
     /// an unverified ratio mismatch changes the verdict.
     ReviewRequired,
+    /// Table 1 gives no criterion for the element, the tool calculated
+    /// nothing, and an effective acceptance records the entity's own
+    /// evaluation (architecture 16.3). It is not a statement of compliance
+    /// by the tool and is never counted as `Compliant`.
+    EntityEvaluated,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -614,11 +630,25 @@ pub struct Derivation {
     pub behind_node_ids: Vec<String>,
     /// Grid symbols reached from the other side.
     pub grid_node_ids: Vec<String>,
+    /// Diagram nodes that have a terminal in the relay location node
+    /// (architecture 5.3), in file order.
+    pub relay_location_node_ids: Vec<String>,
     pub location_class: Option<LocationClass>,
     pub generation_type: Option<GenerationType>,
+    /// Whether the element is "on the GSU" and "at a unit" (architecture
+    /// 5.4). `None` where the walks were not made.
+    pub on_gsu: Option<bool>,
+    pub at_unit: Option<bool>,
+    /// Applications the location admits before the relay type and
+    /// `applied_on` decide (architecture 6): two entries for an element
+    /// that is both on the GSU and at a unit, otherwise one.
+    pub application_candidates: Vec<Application>,
     /// Application class before and after `applied_on` is considered.
     pub applied_on_derived: Option<AppliedOn>,
     pub applied_on_resolved: Option<AppliedOn>,
+    /// `location` a simulation result must have to be used by this element
+    /// (architecture 8.7). `None` where no simulation option exists.
+    pub simulation_location: Option<SimulationLocation>,
     /// Equipment the relay is applied on: the first generating unit,
     /// transformer, line or bus reached from the cut along the unbranched
     /// series path.
@@ -703,6 +733,10 @@ pub struct ImpedanceUsed {
 #[ts(export)]
 pub struct UatUse {
     pub transformer: NodeRef,
+    /// Role of the transformer. `uat` except on a feeder that also
+    /// supplies other transformers (`uat-feeder-shared`): those are listed
+    /// too, because their rating is part of the Option 13a limit.
+    pub role: Option<TransformerRole>,
     /// Maximum nameplate rating used by Option 13a, MVA (winding `w1` of a
     /// three-winding transformer).
     pub max_mva: Option<f64>,
@@ -1062,6 +1096,11 @@ pub struct ConfigurationOutcome {
     /// Generating units in service whose output flows through the
     /// transformer of the voltage calculation.
     pub in_service_through_transformer: Vec<String>,
+    /// Calculated ("b") voltages only: the transformers of role GSU that
+    /// carry that output, each with its share. One entry with share 1 for
+    /// a single transformer; several for transformers in parallel
+    /// (architecture 8.5).
+    pub transformer_flows: Vec<TransformerFlow>,
     pub load: Option<LoadPoint>,
     pub voltage_kv: Option<Quantity>,
     pub voltage_pu: Option<f64>,
@@ -1075,6 +1114,22 @@ pub struct ConfigurationOutcome {
     /// is in `note`.
     pub calculated: bool,
     pub note: String,
+}
+
+/// Flow through one transformer of role GSU in a calculated voltage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TransformerFlow {
+    pub transformer: NodeRef,
+    /// Magnitude of the share of the total current, 0 to 1: admittance of
+    /// this transformer over the sum of the admittances of the parallel
+    /// group, on a common base.
+    pub share: f64,
+    /// Real and Reactive Power entering the low-voltage terminals of this
+    /// transformer, MW and Mvar.
+    pub mw: f64,
+    pub mvar: f64,
 }
 
 /// A line of a calculation.
@@ -1166,6 +1221,9 @@ pub struct CharacteristicOutcome {
     /// Distance: largest |Z| on the load-angle ray for which the element
     /// operates.
     pub reach_at_load_angle: Option<Quantity>,
+    /// Distance: the orientation of the characteristic that gave
+    /// `operating_intervals` and `reach_at_load_angle` (architecture 12.1).
+    pub orientation: Option<CharacteristicOrientation>,
     /// Option 5b: smallest ratio of relay current to capability current
     /// over the tested time range, minus one, in percent.
     pub clearance_percent: Option<f64>,
@@ -1173,7 +1231,27 @@ pub struct CharacteristicOutcome {
     pub limiting_time_s: Option<f64>,
     /// Option 5b: capability current at that time.
     pub limiting_current: Option<Quantity>,
+    /// Option 5b: the capability current at that time by the arithmetic sum
+    /// and by the vector sum of the standard's example (architecture 14.3).
+    /// Both are reported whichever `study.capabilitySum` selects for the
+    /// test.
+    pub capability_arithmetic: Option<Quantity>,
+    pub capability_vector: Option<Quantity>,
     pub text: String,
+}
+
+/// Orientation in which a distance characteristic was tested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CharacteristicOrientation {
+    /// As entered: the element's forward direction is toward the
+    /// Transmission system, exported power at positive R.
+    AsEntered,
+    /// Turned by 180 degrees: the element's forward direction is toward the
+    /// generating units, so exported power appears in its reverse
+    /// direction.
+    Reversed,
 }
 
 // ---------------------------------------------------------------------------
@@ -1204,8 +1282,11 @@ pub struct AcceptanceResult {
     pub justification: String,
     pub reference: String,
     pub covers: Vec<String>,
-    /// True when the acceptance is complete and covers every reason: the
-    /// status then follows the calculation.
+    /// True when the acceptance is complete and covers every reason. The
+    /// status then follows the calculation; where the tool calculated
+    /// nothing (reason `no-table1-criterion`) the status is
+    /// `entityEvaluated`, code `accepted-entity-evaluation`, which is not a
+    /// statement of compliance by the tool (architecture 16.3).
     pub effective: bool,
     /// Reason codes reported now that the acceptance does not cover.
     pub uncovered: Vec<String>,
