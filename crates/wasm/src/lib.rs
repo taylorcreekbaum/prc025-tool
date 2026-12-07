@@ -1,5 +1,6 @@
-//! WebAssembly bindings: the same engine the desktop app runs natively.
-//! Everything crosses the boundary as JSON strings.
+//! WebAssembly bindings: the same engine and the same report model the
+//! desktop app uses natively. Everything crosses the boundary as JSON
+//! strings.
 
 use wasm_bindgen::prelude::*;
 
@@ -63,4 +64,18 @@ pub fn default_elements_json() -> String {
 #[wasm_bindgen]
 pub fn study_fingerprint(project_json: &str) -> Result<String, JsError> {
     prc025_engine::study_fingerprint_json(project_json).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// Build the report model of an evaluation (JSON `ReportModel`). Fails with
+/// the `ReportError` as JSON (architecture 21): a stale evaluation, another
+/// engine version, unusable arguments or, in this revision, not
+/// implemented.
+#[wasm_bindgen]
+pub fn build_report_json(
+    project_json: &str,
+    evaluation_json: &str,
+    assets_json: &str,
+) -> Result<String, JsError> {
+    prc025_report::build_report_json(project_json, evaluation_json, assets_json)
+        .map_err(|e| JsError::new(&e))
 }

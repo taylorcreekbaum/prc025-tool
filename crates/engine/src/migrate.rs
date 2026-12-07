@@ -266,7 +266,8 @@ fn normalise_rotation(node: &mut Map<String, Value>, path: &str, warnings: &mut 
             *slot = json!(0);
             warnings.push(display_warning(
                 path,
-                "\"rotation\" could not be read. It only affects the drawing and was reset to 0.".to_string(),
+                "\"rotation\" could not be read. It only affects the drawing and was reset to 0."
+                    .to_string(),
             ));
         }
     }

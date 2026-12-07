@@ -835,7 +835,6 @@ adds them to the relevant units of the element.
 *Transformers in parallel* [Tool].
 
 1. `G` is one transformer: it carries the whole flow `S = P + jQ`.
-1. One transformer: it carries the whole flow `S = P + jQ`.
 2. Several two-winding transformers form a *parallel group* when, with
    every closed breaker and every CT replaced by a direct connection, their
    low-voltage terminals are in one node and their high-voltage terminals in

@@ -546,7 +546,9 @@ fn displayed_numbers_are_quantities() {
         "/options/0/characteristic/operatingIntervals/0/to",
     ] {
         assert!(
-            element.pointer(pointer).is_some_and(|q| q["text"].is_string()),
+            element
+                .pointer(pointer)
+                .is_some_and(|q| q["text"].is_string()),
             "{pointer} is not a quantity"
         );
     }
@@ -902,7 +904,8 @@ fn invalid_project(text: &str) -> String {
 /// whole.
 #[test]
 fn load_errors_name_the_path_of_the_value() {
-    let bus = r#"{"schemaVersion":2,"nodes":[{"id":"b","component":{"type":"bus","nominalKv":"345"}}]}"#;
+    let bus =
+        r#"{"schemaVersion":2,"nodes":[{"id":"b","component":{"type":"bus","nominalKv":"345"}}]}"#;
     assert!(
         invalid_project(bus).starts_with("nodes[0].component.nominalKv: invalid type: string"),
         "{}",
@@ -966,9 +969,7 @@ fn byte_order_mark_is_skipped_and_repeated_keys_are_refused() {
         "{message}"
     );
     assert!(message.contains("line 1 column"), "{message}");
-    assert!(
-        invalid_project(r#"{"schemaVersion":2,"schemaVersion":2}"#).contains("appears twice")
-    );
+    assert!(invalid_project(r#"{"schemaVersion":2,"schemaVersion":2}"#).contains("appears twice"));
 }
 
 /// Architecture 20.2, step 3: a display-only value never stops a file from

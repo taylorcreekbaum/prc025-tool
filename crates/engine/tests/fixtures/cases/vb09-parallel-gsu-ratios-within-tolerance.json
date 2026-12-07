@@ -2,7 +2,7 @@
   "id": "vb09-parallel-gsu-ratios-within-tolerance",
   "title": "Two GSU transformers in parallel whose taps differ by 0.2 percent",
   "source": "Verification finding VB-09",
-  "notes": "T1 is on a tap of 345.8 kV, T2 on 346.5 kV: the in-service ratios differ by 0.2 percent, within the 0.5 percent of a parallel group (architecture 8.5). The whole flow of 700 + j1151.3 MVA passes 6.07 % on 903 MVA: 0.9316 per unit. The voltage at the relay uses the lowest ratio of the group, that of T2 (22 / 346.5), not the ratio of the first transformer in the file: 20.406 kV, 2b = 43,841.4 A. With the ratio of T1 the voltage would be 20.448 kV and the limit 43,752.9 A, which a pickup of 43,800 A would meet. 2a uses the lowest voltage of the two ratio chains: 20.810 kV, 42,991.2 A.",
+  "notes": "T1 is on a tap of 345.8 kV, T2 on 346.5 kV: the in-service ratios differ by 0.2 percent, within the 0.5 percent of a parallel group (architecture 8.5). The whole flow of 700 + j1151.3 MVA passes 6.07 % on 903 MVA: 0.9316 per unit. The voltage at the relay uses the lowest ratio of the group, that of T2 (22 / 346.5), not the ratio of the first transformer in the file: 20.406 kV, 2b = 43,841.4 A. With the ratio of T1 the voltage would be 20.447 kV and the limit 43,752.9 A, which a pickup of 43,800 A would meet. 2a uses the lowest voltage of the two ratio chains: 20.810 kV, 42,991.2 A.",
   "project": {
     "schemaVersion": 2,
     "info": {
