@@ -7,3 +7,4 @@ app/test-results
 app/playwright-report
 *.log
 .DS_Store
+/crates/engine/bindings

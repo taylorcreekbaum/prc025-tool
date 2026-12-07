@@ -23,6 +23,7 @@ export type { EdgeKind } from "./EdgeKind";
 export type { ElementFunction } from "./ElementFunction";
 export type { ElementResult } from "./ElementResult";
 export type { Evaluation } from "./Evaluation";
+export type { ExampleProject } from "./ExampleProject";
 export type { ExclusionClaim } from "./ExclusionClaim";
 export type { ExclusionResult } from "./ExclusionResult";
 export type { FunctionalEntity } from "./FunctionalEntity";

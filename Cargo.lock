@@ -3424,6 +3424,7 @@ version = "0.1.0"
 dependencies = [
  "prc025-engine",
  "prc025-report",
+ "serde_json",
  "wasm-bindgen",
 ]
 
