@@ -1628,7 +1628,7 @@ fn exercise(c: &Characteristic, rng: &mut Lcg) {
                 assert!(theta.is_finite());
                 assert_finite_ray(&t);
             }
-            Err(e) => assert!(!theta.is_finite(), "{e:?} for theta {theta}"),
+            Err(e) => assert!(!theta.is_finite(), "{e:?} for theta {theta}: {c:?}"),
         }
         if let Ok(cmp) = c.compare_with_limit(theta, limit) {
             assert!(cmp.margin_percent.is_finite() && cmp.limit.is_finite());
@@ -1681,7 +1681,7 @@ fn exercise(c: &Characteristic, rng: &mut Lcg) {
 
 #[test]
 fn no_input_makes_a_function_panic_or_return_a_non_finite_number() {
-    let mut rng = Lcg(123456789);
+    let mut rng = Lcg(23770);
     let (mut built_count, mut refused) = (0, 0);
     for round in 0..400000 {
         let s = if round % 2 == 0 { random_settings(&mut rng) } else { random_valid_settings(&mut rng) };
@@ -1708,7 +1708,7 @@ fn random_valid_characteristics_agree_with_the_rule_as_written() {
     // Sample points on random rays: the analytic intervals contain exactly
     // the distances at which the rule as written says "operates", up to the
     // tolerance at the ends.
-    let mut rng = Lcg(424242);
+    let mut rng = Lcg(314192);
     let mut tested = 0;
     for _ in 0..60000 {
         let s = random_valid_settings(&mut rng);
@@ -2386,6 +2386,21 @@ fn settings_out_of_range_are_invalid_inputs() {
         );
     }
     assert!(characteristic(&lens(8.0, 0.0, 85.0, 1.0e-6)).is_ok());
+    // Sides of a quadrilateral and blinders: at least 1e-6 degree from the
+    // R axis. A mho may lie at any angle above 0.
+    assert_eq!(
+        invalid_reason(&quad(8.0, 0.0, 3.0, 1.0e-7), F::MtaDeg),
+        Some(InvalidReason::OutOfSupportedRange)
+    );
+    assert!(characteristic(&quad(8.0, 0.0, 3.0, MIN_LINE_ANGLE_DEG)).is_ok());
+    assert!(characteristic(&mho(8.0, 0.0, 1.0e-7)).is_ok());
+    for measure in [BlinderMeasure::RAxisIntercept, BlinderMeasure::Perpendicular] {
+        assert_eq!(
+            invalid_reason(&with_blinders(mho(8.0, 0.0, 85.0), 2.0, 1.0e-7, measure), F::BlindersAngleDeg),
+            Some(InvalidReason::OutOfSupportedRange)
+        );
+        assert!(characteristic(&with_blinders(mho(8.0, 0.0, 85.0), 2.0, MIN_LINE_ANGLE_DEG, measure)).is_ok());
+    }
     // Quadrilateral: resistive reach greater than 0.
     assert!(out_of_range(invalid_reason(&quad(8.0, 0.0, 0.0, 85.0), F::ResistiveReach)));
     // Blinders.

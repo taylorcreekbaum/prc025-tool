@@ -88,6 +88,13 @@ pub const MIN_OHMS: f64 = 1.0e-9;
 /// arcs of the lens cannot be told from straight lines in double precision.
 pub const MIN_COMPARATOR_ANGLE_DEG: f64 = 1.0e-6;
 
+/// Smallest inclination to the R axis of the sides of a quadrilateral
+/// (`function.mtaDeg`) and of blinders (`function.blinders.angleDeg`) the
+/// kernel evaluates, degrees. Below it the sides cannot be told from the
+/// reactance lines in double precision: a ray could run along both pairs
+/// of lines at once and the region would have no end along it.
+pub const MIN_LINE_ANGLE_DEG: f64 = 1.0e-6;
+
 /// Angular step of circles and arcs in plot geometry, degrees
 /// (architecture 17.5: 73 points for a full circle).
 pub const ARC_STEP_DEG: f64 = 5.0;
@@ -207,8 +214,9 @@ pub enum InvalidReason {
     /// The value is allowed by the rules but its magnitude is outside the
     /// range the kernel evaluates ([`MIN_OHMS`] to [`MAX_OHMS`] for
     /// lengths, [`MIN_COMPARATOR_ANGLE_DEG`] from either end for the
-    /// comparator angle), or it leaves the characteristic without a usable
-    /// size in double precision.
+    /// comparator angle, [`MIN_LINE_ANGLE_DEG`] for the inclination of the
+    /// sides of a quadrilateral and of blinders), or it leaves the
+    /// characteristic without a usable size in double precision.
     OutOfSupportedRange,
     /// Polygon: fewer than three different corners (`distinct` after
     /// repeated consecutive corners are dropped).

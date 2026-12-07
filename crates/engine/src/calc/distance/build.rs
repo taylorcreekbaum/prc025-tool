@@ -5,7 +5,7 @@ use super::geom::{distance_to_segment, edges, twice_area, unit, Disc, Strip};
 use super::{
     Argument, ArgumentProblem, BlinderGeometry, Characteristic, DistanceError, DistanceField,
     InvalidReason, InvalidSetting, LensKind, LoadRegionGeometry, Point, SettingsProblems,
-    ShapeGeometry, MAX_OHMS, MIN_COMPARATOR_ANGLE_DEG, MIN_OHMS, REL_TOL,
+    ShapeGeometry, MAX_OHMS, MIN_COMPARATOR_ANGLE_DEG, MIN_LINE_ANGLE_DEG, MIN_OHMS, REL_TOL,
 };
 use crate::model::{
     BlinderMeasure, DistanceSettings, DistanceShape, ImpedancePoint, LoadEncroachment, OffsetForm,
@@ -206,6 +206,13 @@ impl Problems {
 /// 0 (architecture 12.1). An empty `polygon` is a missing input. Settings
 /// the shape does not use are not read and not checked.
 ///
+/// Inside these ranges the kernel evaluates (and otherwise refuses with
+/// [`InvalidReason::OutOfSupportedRange`]): lengths greater than zero from
+/// [`MIN_OHMS`] to [`MAX_OHMS`], other lengths and polygon coordinates up
+/// to [`MAX_OHMS`] in magnitude; `comparatorAngleDeg` from
+/// [`MIN_COMPARATOR_ANGLE_DEG`] to 180 degrees less that value; `mtaDeg` of
+/// a quadrilateral and `angleDeg` of blinders from [`MIN_LINE_ANGLE_DEG`].
+///
 /// Errors: [`DistanceError::Settings`] with every setting that is not
 /// entered and every setting that cannot be used.
 pub fn characteristic(settings: &DistanceSettings) -> Result<Characteristic, DistanceError> {
@@ -391,6 +398,11 @@ fn quadrilateral(settings: &DistanceSettings, problems: &mut Problems) -> Option
         ANGLE_0_TO_90_INCLUSIVE,
     );
     let (reach, offset, resistive, mta_deg) = (reach?, offset?, resistive?, mta?);
+    if mta_deg < MIN_LINE_ANGLE_DEG {
+        // The sides are too flat to be told from the reactance lines.
+        problems.invalid(DistanceField::MtaDeg, InvalidReason::OutOfSupportedRange);
+        return None;
+    }
     let e = unit(mta_deg);
     // A line inclined at MTA through (r, 0) is n . P = r sin(MTA) with
     // n = (sin(MTA), -cos(MTA)); at height X it lies at R = r + X cot(MTA).
@@ -565,6 +577,13 @@ fn blinders(settings: &DistanceSettings, problems: &mut Problems) -> Option<Opti
         ANGLE_0_TO_90_INCLUSIVE,
     );
     let (reach, angle_deg) = (reach?, angle?);
+    if angle_deg < MIN_LINE_ANGLE_DEG {
+        problems.invalid(
+            DistanceField::BlindersAngleDeg,
+            InvalidReason::OutOfSupportedRange,
+        );
+        return None;
+    }
     let e = unit(angle_deg);
     // r = resistiveReach (rAxisIntercept) or resistiveReach / sin(angle)
     // (perpendicular); the perpendicular distance is r sin(angle).
