@@ -49,9 +49,9 @@ pub struct ParallelMember {
     /// common MVA base.
     pub y_pu: Complex,
     /// `Y_k / sum(Y_j)`: the part of the total current that this transformer
-    /// carries, a complex number without unit. The shares of a group sum to
-    /// 1. A share is real when every transformer has the same X/R ratio; it
-    /// is exactly 1 for a group of one transformer.
+    /// carries, a complex number without unit. The sum of the shares of a
+    /// group is 1. A share is real when every transformer has the same X/R
+    /// ratio; it is exactly 1 for a group of one transformer.
     pub share: Complex,
 }
 

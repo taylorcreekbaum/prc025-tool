@@ -34,17 +34,25 @@ pub const STANDARD_ITERATION_TOLERANCE: f64 = 0.01;
 /// Largest number of passes of the standard's iteration (section 8.5).
 pub const STANDARD_ITERATION_MAX_PASSES: u32 = 50;
 
-/// Smallest square of the high-side voltage that both methods accept: below
-/// it the square is not held with full precision (it is close to the
-/// smallest numbers of `f64`), and neither is anything computed from it.
-const V_HS_SQ_MIN: f64 = f64::MIN_POSITIVE / f64::EPSILON;
+/// Smallest fourth power of the high-side voltage that both methods accept.
+/// The value under the square root of the exact method contains `V_hs^4`;
+/// below this limit it is close to the smallest numbers of `f64` and is not
+/// held with full precision (it can round to zero, which would be read as a
+/// solution with a wrong voltage).
+const V_HS_FOURTH_MIN: f64 = f64::MIN_POSITIVE / f64::EPSILON;
 
-/// `V_hs^2`, or [`ArgumentError::NotRepresentable`] when it is too large or
-/// too small to be held with full precision (a voltage above about 1e154 or
-/// below about 1e-146 per unit).
+/// `V_hs^2`, or [`ArgumentError::NotRepresentable`] when `V_hs^4` is too
+/// large or too small to be held with full precision (a voltage above about
+/// 1e77 or below about 1e-73 per unit).
+///
+/// With this limit every case that has a solution has
+/// `2 Re A + V_hs^2 >= V_hs^2 / 2` (from `sum >= 2 |A| >= -2 Re A`), so the
+/// square of that sum is a normal number and the value under the square root
+/// keeps its precision.
 fn high_side_voltage_squared(v_hs_pu: f64) -> Result<f64, ArgumentError> {
     let square = v_hs_pu * v_hs_pu;
-    if square.is_finite() && square >= V_HS_SQ_MIN {
+    let fourth = square * square;
+    if fourth.is_finite() && fourth >= V_HS_FOURTH_MIN {
         Ok(square)
     } else {
         Err(ArgumentError::NotRepresentable)
@@ -1044,8 +1052,8 @@ mod tests {
             low_side_voltage_exact(s, z, 1e200),
             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable))
         );
-        // V_hs so small that its square is zero or has lost precision.
-        for tiny in [1e-147, 1e-170, f64::MIN_POSITIVE, 5e-324] {
+        // V_hs so small that its fourth power is zero or has lost precision.
+        for tiny in [1e-73, 1e-100, 1e-170, f64::MIN_POSITIVE, 5e-324] {
             for flow in [Complex::ZERO, s] {
                 assert_eq!(
                     low_side_voltage_exact(flow, z, tiny),
@@ -1054,11 +1062,20 @@ mod tests {
                 );
             }
         }
-        // The smallest voltages that are accepted give finite results.
-        for small in [1e-146, 1e-100, 1e-20] {
+        // Small voltages that are accepted give the right result: without a
+        // load the low side is at the high-side voltage, and a load scaled
+        // with V_hs^2 gives the voltage scaled with V_hs.
+        let reference = low_side_voltage_exact(s, z, 1.0).unwrap();
+        for small in [1e-72, 1e-50, 1e-20] {
             let v = low_side_voltage_exact(Complex::ZERO, z, small).unwrap();
-            assert_eq!(v.v_ls_pu, Complex::from_real(small));
             assert_eq!(v.v_ls_abs_pu, small);
+            assert!((v.v_ls_pu.re / small - 1.0).abs() < 4.0 * f64::EPSILON);
+            assert_eq!(v.v_ls_pu.im, 0.0);
+            let scaled = low_side_voltage_exact(s.scale(small * small), z, small).unwrap();
+            assert!(
+                (scaled.v_ls_abs_pu / small / reference.v_ls_abs_pu - 1.0).abs() < 1e-14,
+                "{small}"
+            );
         }
     }
 
@@ -1599,7 +1616,7 @@ mod tests {
             ))
         );
         // V_hs whose square is not representable, as for the exact method.
-        for unusable in [1e200, 1e-147, 1e-170, f64::MIN_POSITIVE, 5e-324] {
+        for unusable in [1e200, 1e78, 1e-73, 1e-170, f64::MIN_POSITIVE, 5e-324] {
             assert_eq!(
                 low_side_voltage_standard_iteration(s, z, unusable),
                 Err(StandardIterationError::Argument(
