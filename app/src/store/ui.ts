@@ -107,6 +107,10 @@ export interface UiState {
   notice: Notice | null;
   /** Built-in example projects from the engine (fetched once at start). */
   examples: readonly ExampleProject[];
+  /** False until the engine has answered at start-up. */
+  ready: boolean;
+  /** Message when the application could not start. */
+  fatal: string | null;
 
   setTheme(theme: Theme): void;
   toggleTheme(): void;
@@ -128,6 +132,8 @@ export interface UiState {
   notify(text: string, tone?: Notice["tone"]): void;
   clearNotice(id?: number): void;
   setExamples(examples: readonly ExampleProject[]): void;
+  setReady(): void;
+  setFatal(message: string): void;
 }
 
 let noticeCounter = 0;
@@ -150,6 +156,8 @@ export const uiStore = createStore<UiState>((set, get) => {
     zoom: 1,
     notice: null,
     examples: [],
+    ready: false,
+    fatal: null,
 
     setTheme(theme) {
       writePreferences({ theme });
@@ -225,6 +233,12 @@ export const uiStore = createStore<UiState>((set, get) => {
     },
     setExamples(examples) {
       set({ examples });
+    },
+    setReady() {
+      set({ ready: true, fatal: null });
+    },
+    setFatal(message) {
+      set({ fatal: message });
     },
   };
 });
