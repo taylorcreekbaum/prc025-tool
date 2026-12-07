@@ -80,7 +80,10 @@ pub struct ConfigurationBasis {
     /// True when the project lists no configuration and every combination
     /// of generating units was assumed possible.
     pub enumerated: bool,
-    /// The bound of the enumeration (`MAX_ENUMERATED_UNITS`).
+    /// The bound of the enumeration (`MAX_ENUMERATED_UNITS`), counted on
+    /// the relevant units of each element. An element above it has
+    /// `OptionResult::all_units_only` or missing inputs on its options
+    /// (architecture 7, item 6).
     pub max_enumerated_units: u32,
     /// The configurations entered in the project, with their units resolved.
     pub entered: Vec<ConfigurationSummary>,

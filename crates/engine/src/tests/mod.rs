@@ -234,11 +234,20 @@ fn defaults_cannot_produce_a_pass() {
     );
     let time: TimeTolerance = serde_json::from_value(json!({ "minusPercent": 5.0 })).unwrap();
     assert_eq!((time.minus_percent, time.minus_seconds), (Some(5.0), None));
-    assert_eq!(TimeTolerance::default(), TimeTolerance { minus_percent: None, minus_seconds: None });
+    assert_eq!(
+        TimeTolerance::default(),
+        TimeTolerance {
+            minus_percent: None,
+            minus_seconds: None
+        }
+    );
     // An explicit zero is an entry and states "no tolerance".
     let none: TimeTolerance =
         serde_json::from_value(json!({ "minusPercent": 0.0, "minusSeconds": 0.0 })).unwrap();
-    assert_eq!((none.minus_percent, none.minus_seconds), (Some(0.0), Some(0.0)));
+    assert_eq!(
+        (none.minus_percent, none.minus_seconds),
+        (Some(0.0), Some(0.0))
+    );
     for template in default_elements() {
         assert_eq!(template.element.pickup_tolerance, None, "{}", template.id);
         assert_eq!(template.element.time_tolerance, None, "{}", template.id);
@@ -1437,7 +1446,8 @@ fn numeric_leaves<T>(
     let mut copy = root.clone();
     let value = value_at(&mut copy, pointer).clone();
     let number = |replacement: Value, text: Value| {
-        probed::<T>(root, pointer, replacement).is_some() && probed::<T>(root, pointer, text).is_none()
+        probed::<T>(root, pointer, replacement).is_some()
+            && probed::<T>(root, pointer, text).is_none()
     };
     match value {
         Value::Number(_) => {
@@ -1548,7 +1558,9 @@ fn every_numeric_input_has_a_field_spec() {
     }
     let mut tags = BTreeSet::new();
     nodes.iter().for_each(|node| type_tags(node, &mut tags));
-    elements.iter().for_each(|element| type_tags(element, &mut tags));
+    elements
+        .iter()
+        .for_each(|element| type_tags(element, &mut tags));
     // The same content under another id or name is explored once.
     let distinct = |values: &mut Vec<Value>| {
         let mut seen = BTreeSet::new();
@@ -1594,17 +1606,32 @@ fn every_numeric_input_has_a_field_spec() {
         let mut leaves = BTreeSet::new();
         for key in element.as_object().unwrap().keys() {
             let mut pointer = vec![Step::Key(key.clone())];
-            numeric_leaves::<ProtectionElement>(&element, &mut pointer, &tags, &[], false, &mut leaves);
+            numeric_leaves::<ProtectionElement>(
+                &element,
+                &mut pointer,
+                &tags,
+                &[],
+                false,
+                &mut leaves,
+            );
         }
         found.extend(leaves.into_iter().map(|path| (false, kind.clone(), path)));
     }
-    assert!(found.len() > 100, "the exploration found {} values", found.len());
+    assert!(
+        found.len() > 100,
+        "the exploration found {} values",
+        found.len()
+    );
     // The exploration opens values that are not entered, lists that are
     // empty and variants that are not selected.
     for expected in [
         (true, "syncGenerator", "component.fieldForcing.maxMvar"),
         (true, "transformer3W", "component.ltc.minKv"),
-        (true, "asyncResource", "component.capabilityCurve.points[].timeS"),
+        (
+            true,
+            "asyncResource",
+            "component.capabilityCurve.points[].timeS",
+        ),
         (false, "distance", "function.polygon[].r"),
         (false, "overcurrent", "pickupTolerance.noTripMultiple"),
         (false, "overcurrent", "simulations[].coincidentKv"),
@@ -1836,14 +1863,20 @@ fn case_fixtures_follow_the_contract() {
         // or in `Evaluation.diagnostics`, and diagnostics expected nowhere.
         if let Some(anywhere) = case["expected"].get("anywhere") {
             for (key, codes) in anywhere.as_object().unwrap() {
-                assert!(["diagnostics", "diagnosticsAbsent"].contains(&key.as_str()), "{name}");
+                assert!(
+                    ["diagnostics", "diagnosticsAbsent"].contains(&key.as_str()),
+                    "{name}"
+                );
                 for code in strings(codes) {
                     assert!(diagnostic(&code), "{name}: diagnostic {code}");
                 }
             }
         }
         for key in case["expected"].as_object().unwrap().keys() {
-            assert!(["elements", "anywhere"].contains(&key.as_str()), "{name}: {key}");
+            assert!(
+                ["elements", "anywhere"].contains(&key.as_str()),
+                "{name}: {key}"
+            );
         }
         let expected = case["expected"]["elements"].as_object().unwrap();
         assert!(!expected.is_empty(), "{name}");
@@ -1892,7 +1925,9 @@ fn case_fixtures_follow_the_contract() {
                         for missing in value.as_array().unwrap() {
                             let id = missing["at"].as_str().unwrap();
                             assert!(
-                                id == "project" || node_ids.contains(id) || element_ids.contains(id),
+                                id == "project"
+                                    || node_ids.contains(id)
+                                    || element_ids.contains(id),
                                 "{at}: missing input at {id}"
                             );
                             let path = missing["path"].as_str().unwrap();
@@ -1993,7 +2028,10 @@ fn case_fixtures_follow_the_contract() {
                     "beyondTable1" => {
                         for code in strings(value) {
                             assert!(
-                                catalog.beyond_table1.iter().any(|b| b.code.as_str() == code),
+                                catalog
+                                    .beyond_table1
+                                    .iter()
+                                    .any(|b| b.code.as_str() == code),
                                 "{at}: beyond-Table-1 code {code}"
                             );
                         }
@@ -2026,7 +2064,8 @@ fn case_fixtures_follow_the_contract() {
                     "walks" => {
                         for walk in value.as_array().unwrap() {
                             {
-                                let _: crate::result::WalkDirection = parse(&walk["direction"], &at);
+                                let _: crate::result::WalkDirection =
+                                    parse(&walk["direction"], &at);
                             };
                             {
                                 let _: crate::result::WalkEndKind = parse(&walk["end"], &at);
@@ -2093,7 +2132,10 @@ fn case_fixtures_follow_the_contract() {
                     "unknownAcceptanceCodes" => {
                         for code in strings(value) {
                             assert!(
-                                !catalog.beyond_table1.iter().any(|b| b.code.as_str() == code),
+                                !catalog
+                                    .beyond_table1
+                                    .iter()
+                                    .any(|b| b.code.as_str() == code),
                                 "{at}: {code} is a beyond-Table-1 code"
                             );
                         }
@@ -2567,7 +2609,9 @@ fn v1_kind_and_curve_that_disagree_are_reported() {
             })
             .map(|w| w.message.as_str())
     };
-    assert!(note(0).unwrap().contains("definite-time element as kind 50"));
+    assert!(note(0)
+        .unwrap()
+        .contains("definite-time element as kind 50"));
     assert!(note(0).unwrap().contains("put up for review"));
     assert!(note(1).unwrap().contains("ieeeVeryInverse"));
     assert!(note(2).unwrap().contains("ieeeExtremelyInverse"));
@@ -2600,9 +2644,24 @@ fn table1_texts_match_the_specification() {
     assert_eq!(rows.len(), options.len());
     for (row, option) in rows.iter().zip(&options) {
         assert_eq!(row["id"], json!(option.id));
-        assert_eq!(row["application"], json!(option.application_text), "{}", option.id);
-        assert_eq!(row["relay_type_text"], json!(option.relay_type_text), "{}", option.id);
-        assert_eq!(row["bus_voltage_text"], json!(option.bus_voltage_text), "{}", option.id);
+        assert_eq!(
+            row["application"],
+            json!(option.application_text),
+            "{}",
+            option.id
+        );
+        assert_eq!(
+            row["relay_type_text"],
+            json!(option.relay_type_text),
+            "{}",
+            option.id
+        );
+        assert_eq!(
+            row["bus_voltage_text"],
+            json!(option.bus_voltage_text),
+            "{}",
+            option.id
+        );
         assert_eq!(
             row["setting_criteria_text"],
             json!(option.setting_criteria_text),
@@ -2620,7 +2679,9 @@ fn table1_texts_match_the_specification() {
             "Phase instantaneous overcurrent supervisory element (e.g., 50) – associated with current-based, communication-assisted schemes"
         ));
         // Option 18 prints "Phase" with a capital letter.
-        assert!(option.relay_type_text.contains("hase time overcurrent relay (e.g., 51)"));
+        assert!(option
+            .relay_type_text
+            .contains("hase time overcurrent relay (e.g., 51)"));
     }
     // The sample result carries the row of its option, all four columns.
     let evaluation = samples::full_evaluation();
@@ -2630,8 +2691,18 @@ fn table1_texts_match_the_specification() {
     let info = options.iter().find(|o| o.id == option.option).unwrap();
     assert_eq!(row.option, info.id);
     assert_eq!(
-        (&row.application_text, &row.relay_type_text, &row.bus_voltage_text, &row.setting_criteria_text),
-        (&info.application_text, &info.relay_type_text, &info.bus_voltage_text, &info.setting_criteria_text)
+        (
+            &row.application_text,
+            &row.relay_type_text,
+            &row.bus_voltage_text,
+            &row.setting_criteria_text
+        ),
+        (
+            &info.application_text,
+            &info.relay_type_text,
+            &info.bus_voltage_text,
+            &info.setting_criteria_text
+        )
     );
 }
 
@@ -2644,7 +2715,9 @@ fn licence_file_accompanies_the_declared_licence() {
     let licence = include_str!("../../../../LICENSE");
     assert!(licence.starts_with("MIT License"));
     assert!(licence.contains("Permission is hereby granted, free of charge"));
-    assert!(licence.contains("The above copyright notice and this permission notice shall be included"));
+    assert!(
+        licence.contains("The above copyright notice and this permission notice shall be included")
+    );
 }
 
 /// Finding VB-16: every code is a value of a closed, exported type, and the
@@ -2664,7 +2737,10 @@ fn codes_are_closed_sets() {
         serde_json::to_value(DiagnosticCode::CtRatioMismatch).unwrap(),
         json!("ct-ratio-mismatch")
     );
-    assert_eq!(DiagnosticCode::CtRatioMismatch.to_string(), "ct-ratio-mismatch");
+    assert_eq!(
+        DiagnosticCode::CtRatioMismatch.to_string(),
+        "ct-ratio-mismatch"
+    );
     assert_eq!(
         serde_json::from_value::<StatusCode>(json!("beyond-table1")).unwrap(),
         StatusCode::BeyondTable1
@@ -2681,18 +2757,30 @@ fn codes_are_closed_sets() {
     // The TypeScript side sees the same closed sets.
     let cfg = ts_rs::Config::default();
     let declaration = DiagnosticCode::decl(&cfg);
-    assert!(declaration.contains("\"all-units-configuration-only\""), "{declaration}");
+    assert!(
+        declaration.contains("\"all-units-configuration-only\""),
+        "{declaration}"
+    );
     assert!(StatusCode::decl(&cfg).contains("\"ratio-mismatch-unverified\""));
     assert!(BeyondTable1Code::decl(&cfg).contains("\"uat-feeder-shared\""));
     // The typed fields of the result.
     let evaluation = samples::full_evaluation();
     let element = &evaluation.elements[0];
     assert_eq!(element.status_code, StatusCode::BeyondTable1);
-    assert_eq!(element.beyond_table1[0].code, BeyondTable1Code::MultiWindingTransformer);
+    assert_eq!(
+        element.beyond_table1[0].code,
+        BeyondTable1Code::MultiWindingTransformer
+    );
     let text = serde_json::to_value(element).unwrap();
     assert_eq!(text["statusCode"], json!("beyond-table1"));
-    assert_eq!(text["options"][0]["beyondTable1"], json!(["multi-winding-transformer"]));
-    assert_eq!(text["generation"]["reactiveDevices"][0]["kind"], json!("statcom"));
+    assert_eq!(
+        text["options"][0]["beyondTable1"],
+        json!(["multi-winding-transformer"])
+    );
+    assert_eq!(
+        text["generation"]["reactiveDevices"][0]["kind"],
+        json!("statcom")
+    );
 }
 
 /// Section 18 of the architecture and `catalog().diagnostics` are the same

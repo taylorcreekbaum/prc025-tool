@@ -765,8 +765,10 @@ pub struct RatioBasis {
 #[ts(export)]
 pub enum RatioSource {
     /// Not verified. When the programmed ratio of the relay differs from an
-    /// unverified installed ratio, the element can be `Compliant` only if it
-    /// passes under both ratios (architecture 11.3).
+    /// unverified installed ratio, either value may be the true one: the
+    /// element can be `Compliant` only if it passes under every combination
+    /// of the installed and the programmed value of each such ratio
+    /// (architecture 11.3, item 4).
     #[default]
     Unverified,
     Drawing,

@@ -1031,7 +1031,9 @@ Owner decision D4. Applies to the same options when the transformer of role
    `Z_ij = (R_ij + jX_ij) x S_c / baseMva_ij` (section 8.4).
 2. Star equivalent, complex:
    `Z_1 = (Z_12 + Z_13 - Z_23)/2`, `Z_2 = (Z_12 + Z_23 - Z_13)/2`,
-   `Z_3 = (Z_13 + Z_23 - Z_12)/2`.
+   `Z_3 = (Z_13 + Z_23 - Z_12)/2`. A star impedance with a negative
+   resistance or reactance is used as calculated: it is a property of the
+   equivalent, not an error of the data.
 3. `g` is the winding on the path to the grid. Its terminal is held at
    `V_g = 0.85` per unit of `V_nom` at its node, angle 0. The other two
    windings `a`, `b` carry `S_a`, `S_b`: the flows, as in section 8.5, of
@@ -2825,8 +2827,11 @@ left to the user is an entry of one register, held as data
 
 ## 23. Points where the standard is silent
 
-Each point below is a [Tool] rule that affects a number or a verdict. Each
-is to be confirmed by the owner and becomes an entry of the register.
+Each point below is a [Tool] rule that affects a number or a verdict, or,
+in the last group, a choice of the contract. Each is to be confirmed by the
+owner; the rules that affect a number or a verdict become entries of the
+register. The list of open points reported to the owner holds the same
+points under the same numbers.
 
 *Generation and load*
 
@@ -2842,13 +2847,14 @@ is to be confirmed by the owner and becomes an entry of the register.
    case alone and marked (`allUnitsOnly`, `all-units-configuration-only`):
    the options without a calculated voltage, for every element other than
    a distance element, and for a distance element only when it is a plain
-   mho that contains the origin, without blinders or load encroachment,
-   directional toward the Transmission system. Every other option is not
-   calculated until configurations are entered
+   mho that contains the origin or passes through it, without blinders or
+   load encroachment, directional toward the Transmission system. Every
+   other option is not calculated until configurations are entered
    (`configuration-enumeration-limit`); the element is `Incomplete` only
-   when no option is left. D2 asks for every combination: this rule
-   calculates one and gives the result that all of them would give. The
-   bound of 8 is a choice of this tool (7).
+   when no option is left or the elected option is one of them. D2 asks
+   for every combination: this rule calculates one and gives the result
+   that all of them would give. The bound of 8 is a choice of this tool
+   (7).
 4. Reactive devices behind an element with synchronous generation only are
    left out of the criterion by default; the alternative adds them at 130 %
    (5.6).
@@ -2926,8 +2932,9 @@ is to be confirmed by the owner and becomes an entry of the register.
     of the base, linear interpolation in log MVA, end values held; the curve
     is a digitisation still to be checked against the published figure
     (8.4).
-25. Three-winding GSU: star equivalent on the base of `z12`, the grid-side
-    winding at 0.85 per unit, start 0.95, 200 passes; converged when the
+25. Three-winding GSU: star equivalent on the base of `z12`, a negative
+    star impedance used as calculated, the grid-side winding at 0.85 per
+    unit, start 0.95, 200 passes; converged when the
     voltage phasor of each of the two other windings changes by less than
     1e-9 per unit between passes (magnitude of the complex difference, not
     difference of the magnitudes) (8.6).
@@ -3044,7 +3051,10 @@ is to be confirmed by the owner and becomes an entry of the register.
     give one calculated voltage. Any other arrangement of several GSU
     transformers leaves the "b" options unavailable (8.5). The 0.5 % is
     the ratio tolerance usual for paralleling and is a choice of this tool.
-    The group is evaluated with the lowest of its ratios (point 58).
+    The group is evaluated with the lowest of its ratios (point 58). A
+    relay on one transformer of the group is tested against the whole
+    generation behind the group, not against its share (5.5,
+    `parallel-paths`).
 46. A distance element directional toward the generating units is tested
     with its characteristic turned by 180 degrees and leaves the study only
     when that characteristic has no point at positive R and non-negative X.
@@ -3197,3 +3207,36 @@ the result contract*
     above 0; no range for polygon points, and for the distance offset only
     the rule of point 64. A value outside its hard range is an error and
     is not used (19.3).
+
+*Further points put to the owner, and choices of the contract*
+
+69. Option 5b and D1: once the capability curves with their references,
+    the low side of the pickup tolerance and, for a time-delayed element,
+    the curve and both terms of the time tolerance are entered, Option 5b
+    counts like every other option and can alone make an element
+    `Compliant` (10.3, 14.4). D1 is read to include Option 5b.
+70. Exclusions 1, 2, 4 and 5 cannot be checked from the model. They are
+    accepted with a justification and an evidence reference and reported
+    as "claimed, not verified by the tool". Exclusion 8 is a statement on
+    the trip unit (15).
+71. Plausibility thresholds, which raise Warnings and change no verdict:
+    a VT ratio that gives less than 80 V or more than 150 V line-to-line
+    at the relay for the nominal voltage of its bus; a CT primary rating
+    below one fifth or above twenty times the current of the generation
+    behind it; a bus nominal voltage more than 10 % from the rated voltage
+    of a transformer winding or generating unit connected to it (18).
+72. Reach of D4: a three-winding transformer of role `gsu` or `collector`
+    between the relay and the grid puts the element beyond Table 1
+    (`multi-winding-transformer`). A three-winding transformer between the
+    units and the relay does not, because no voltage and no limit of the
+    element uses it (an interconnection relay on the high-voltage side of
+    a three-winding GSU); a three-winding UAT does not (5.5).
+73. File format: version 2 has not been released and is changed in place;
+    from its first release every change that an earlier reader would read
+    differently raises the number (20.1).
+74. State of the work: the calculation engine and the content of the
+    report are not implemented in this revision. `evaluate` returns a
+    well-formed evaluation without element results and the Info
+    diagnostic `engine-not-implemented`; `build_report` and `render_pdf`
+    return "not implemented" after the fingerprint and version checks
+    (18, 21.1). No result of this revision is a finding on a setting.
