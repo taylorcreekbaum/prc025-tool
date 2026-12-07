@@ -1147,9 +1147,11 @@ Every Table 1 voltage is a line-to-line voltage at the relay location.
 "Nominal voltage" is a system nominal voltage. It is never a transformer
 winding voltage (exception: Option 13a, by the text of Table 1).
 
-*Generator-side classes.* `N_hs` is the electrical node of the high-voltage
-terminal of the transformer of role `gsu` on the path to the grid.
-`V_nom` is taken from the first of these that is entered:
+*Generator-side applications* (`syncGenerator`, `asyncGenerator`,
+`gsuSync`, `gsuAsync`, `gsuHybrid`: Options 1 to 12). `N_hs` is the
+electrical node of the high-voltage terminal of the transformer of role
+`gsu` on the path to the grid (section 5.5). `V_nom` is taken from the
+first of these that is entered:
 
 1. `nominalKv` of a `bus` in `N_hs`;
 2. `nominalKv` of a `line` with a terminal in `N_hs`;
@@ -1157,18 +1159,48 @@ terminal of the transformer of role `gsu` on the path to the grid.
 4. the same three, node by node along the path to the grid, as long as the
    path stays in the voltage level of `N_hs`.
 
-None entered: every option that needs `V_nom` is `MissingInputs`; the
+None entered: every option that needs `V_nom` is `missingInputs`; the
 missing input names a bus at the high-voltage terminals of the GSU.
 
-*Interconnection classes.* The nominal voltage at the relay location is
-taken from: the `line` the relay is on (section 5.4); a `bus` in the relay
-location node; a `line` with a terminal in that node; a `grid` in that node;
-then node by node along the path to the grid within the voltage level.
+*Interconnection applications* (`interconnectionSync`,
+`interconnectionAsync`, `interconnectionHybrid`: Options 14 to 19). The
+nominal voltage at the relay location is taken from the first of these
+that is entered:
+
+1. `nominalKv` of a `bus` in the relay location node (section 5.3);
+2. `nominalKv` of a `line` with a terminal in that node;
+3. `nominalKv` of a `grid` in that node;
+4. the same three, node by node along the path to the grid, as long as the
+   path stays in the voltage level of the relay location node.
+
+None entered: every option that needs it is `missingInputs`; the missing
+input names a bus at the relay location. No rule reads which line a relay
+"is on": the earlier first source, the line that a walk found the relay
+to be applied on, is removed with the walks (section 5.4). For an element
+on a line the order above gives the same voltage.
 
 Two sources at one node that differ raise `nominal-voltage-conflict`; the
-order above decides. `voltage-level-inconsistent` is raised when a bus
+order above decides, and among sources of one kind the first in file
+order (section 5.3). `voltage-level-inconsistent` is raised when a bus
 nominal voltage differs by more than 10 % from the rated voltage of a
 transformer winding or generating unit connected to its node.
+
+*An element evaluated without a split* (outcome `bothSidesReachGrid`,
+section 5.3). The cut gives no grid-side node. Two cases are evaluated.
+In both the relay location node is the first node of `T` in file order;
+all nodes of `T` lie in one voltage level (section 5.1, item 6), so file
+order never chooses between two nominal voltages.
+
+| | On one of several export paths, option `allConnectedGeneration` (section 5.3) | Reason `parallel-paths` lifted by an override that is not self-contained (section 16.4) |
+| --- | --- | --- |
+| *Behind* | Found by the search of section 5.3. | None. The tool has no *behind* and no grid-side node; the generation of the criterion comes from the override (section 9.4). |
+| Class | That of the row of section 6 that decides: `interconnection` (row 6) or `noGeneration` (row 5). | That of the selected application: `generatorSide` for the five generator-side applications, `interconnection` for the three interconnection applications, `uat` for `uat`. |
+| Relay location node | The first node of `T` in file order. | The first node of `T` in file order. |
+| Nominal voltage | The rule for the interconnection applications, from that node. | An interconnection application: the same rule, from that node. A generator-side application: no `N_hs` is formed, because no ratio chain is derived across parallel transformers. `elementOverride.option` and `elementOverride.voltageKv` are then required, and the entered voltage is the voltage of that option (section 8.8); without them the reason is not lifted (section 16.3). The application `uat`: Options 13a and 13b use no nominal voltage. |
+| Simulation (section 8.7) | Used. The required `location` follows the table of section 8.7. | No simulation result of the element is used, because its place cannot be checked. `Derivation.simulationLocation` is empty. |
+
+A self-contained override (section 16.4) uses nothing of this section: its
+voltage is `elementOverride.voltageKv` (section 8.8).
 
 ### 8.2 Ratio chain
 
@@ -1190,14 +1222,19 @@ N_i = (in-service voltage of the relay-side winding) / (in-service voltage of th
 of all transformers on the path extends it to collector systems with two
 transformations.
 
+Where several transformers of role `gsu` serve the generator zone of the
+element, the chain is formed only when their in-service ratios are equal
+(section 8.5). It is then the same through each of them, and no voltage
+is referred through a ratio the tool had to pick.
+
 ### 8.3 Taps
 
 1. The in-service voltage of a winding is its rated voltage unless a tap
    changer acts on it.
 2. De-energised tap changer: `detc` not stated makes every voltage that uses
-   the transformer's ratio `MissingInputs`. `notFitted`: rated voltages.
+   the transformer's ratio `missingInputs`. `notFitted`: rated voltages.
    `fitted`: the winding has `inServiceKv` [Std: the actual tap in service];
-   not entered is `MissingInputs`.
+   not entered is `missingInputs`.
 3. On-load tap changer: the end of the range that gives the lowest `N_i`,
    that is the lowest relay-side voltage: `minKv` when it acts on the
    relay-side winding, `maxKv` when it acts on the grid-side winding [Std:
@@ -1221,14 +1258,17 @@ winding pair of a three-winding transformer, is complex. With `Z%`, `R%`,
 | `zAndXOverR` | `R = (Z%/100) / sqrt(1 + (X/R)^2)`, `X = R x (X/R)` |
 | `zOnly`, `pureReactance` | `R = 0`, `X = Z%/100` |
 | `zOnly`, `typicalXOverR` | X/R from the curve below, then as `zAndXOverR` |
-| `zOnly`, no choice | `MissingInputs`, naming `impedance.entry.resistance` |
+| `zOnly`, no choice | `missingInputs`, naming `impedance.entry.resistance` |
+
+The resistance selected for an impedance entered as `zOnly` is listed in
+the basis record as a selection made through an input (section 22.3).
 
 Typical X/R (IEEE C37.010-2016, Figure 30 medium curve, Table 25; data in
 `spec/typical-xr.json`):
 
 1. `lookup MVA = baseMva x multiplier`, the multiplier by the cooling class
    of the MVA base: `onan` 1.67; `onaf` 1.33 when `baseMva < 16`, otherwise
-   1.25; `ofaf` 1.00. Cooling class not entered: `MissingInputs`.
+   1.25; `ofaf` 1.00. Cooling class not entered: `missingInputs`.
 2. X/R by linear interpolation in `log10(MVA)` between the 24 points of the
    curve.
 3. Below 2.5 MVA or above 500 MVA the end value is held and
@@ -1240,7 +1280,10 @@ The curve is a digitisation of a published figure (reading accuracy about
 ### 8.5 Calculated voltage, two-winding GSU ("b" options)
 
 Owner decision D5. Applies to Options 1b, 2b, 7b, 8b, 9b when the
-transformer of role `gsu` on the path is a two-winding transformer.
+transformer of role `gsu` on the path is a two-winding transformer. The
+closed form below is the only method [Tool: register entry
+`closed-form-calculated-voltage`, listed on every element that has an
+option calculated by it].
 
 Per-unit system [Ex]: power base = `impedance.baseMva` of the GSU. Voltage
 base on the high side = `V_nom` (section 8.1); on the low side =
@@ -1261,12 +1304,12 @@ devices and loads are not credited (D2).
 
 *Transformers and units of the calculation* [Tool: the standard's method is
 written for one unit behind one transformer]. The *generator zone* of a
-node is the set of electrical nodes that can be reached from it, in the
-network as drawn, without passing through a transformer of role `gsu`. The
-*low-voltage terminals* of a GSU are `lv` of a two-winding transformer and,
-of a three-winding transformer, the windings other than the one on the path
-to the grid. The set `G` of transformers and the *calculation zone* are
-found together:
+node is defined in section 5.4, item 5: the electrical nodes that can be
+reached from it on the study network, the cut not made, without passing
+through a transformer of role `gsu`. The *low-voltage terminals* of a GSU
+are `lv` of a two-winding transformer and, of a three-winding transformer,
+the windings other than the one on the path to the grid. The set `G` of
+transformers and the *calculation zone* are found together:
 
 1. The calculation zone starts as the generator zone of the relay location
    node.
@@ -1275,49 +1318,61 @@ found together:
    low-voltage terminals are added to the calculation zone; this is
    repeated until nothing is added.
 
-The units of the calculation are the counted generating units in the
-calculation zone: every unit whose output leaves the plant through the
-transformers of `G`, whether it is behind the element or not. Section 7
-adds them to the relevant units of the element.
+The units of the calculation are the generating units in the calculation
+zone: every unit whose output leaves the plant through the transformers of
+`G`, whether it is behind the element or not. Section 7, item 3, adds them
+to the relevant units of the element. `elementOverride.unitsBehind` names
+the units of the criterion (section 9.4) and does not change the units of
+the calculation: the flow for a "b" voltage is never taken from an
+override (section 16.4).
 
-*Transformers in parallel* [Tool].
+*Several transformers in `G`* [Tool]. The tool does not divide a flow
+between transformers.
 
 1. `G` is one transformer: it carries the whole flow `S = P + jQ`.
-2. Several two-winding transformers form a *parallel group* when, with
-   every closed breaker and every CT replaced by a direct connection, their
-   low-voltage terminals are in one node and their high-voltage terminals in
-   another, and their in-service ratios (section 8.3) agree within 0.5 %.
-   The currents divide in inverse proportion to the impedances on a common
-   MVA base (that of the first transformer of the group in file order):
+   `ConfigurationOutcome.transformerFlows` reports that flow.
+2. `G` holds several transformers: several GSU transformers serve the
+   generator zone (section 6, rule 5). The *in-service ratio* of a
+   low-voltage terminal of a transformer of `G` is the in-service voltage
+   of that winding over the in-service voltage of the high-voltage winding
+   of the same transformer (port `hv` or `w1`), with the taps of section
+   8.3. A three-winding transformer has one ratio for each of its
+   low-voltage terminals. The ratios of all low-voltage terminals of all
+   transformers of `G` are compared with the comparison of section 11.3,
+   item 1.
+   - All equal. Options 1b, 2b, 7b, 8b and 9b are `notAvailable`. Where
+     the cell of the element (section 9.2) holds one of them,
+     `parallel-flow-not-determined` (Warning) is raised on the element; its
+     `related` nodes are the transformers of `G` in file order, and its
+     text is given in section 1.3. Every other option of the cell is
+     evaluated: the "a" and "c" options and Options 3, 4, 5a, 5b, 6, 10,
+     11 and 12 need only the ratio, which is the same through each
+     transformer.
+   - Not all equal. The element is `NotSupported`, reason `parallel-gsu`
+     (sections 1.3 and 16.3); its `related` nodes are the transformers of
+     `G` in file order. No voltage is referred through a ratio the tool
+     had to pick. The reason is lifted by an override with `option` and
+     `voltageKv` (section 16.3).
+   - A ratio cannot be formed because an input of section 8.3 is not
+     entered. Every option of the element is `missingInputs`, with a
+     required missing input at the tap data of that transformer, and the
+     element is `Incomplete` (section 6, rule 5).
 
-   ```
-   Y_k = 1 / Z_k        S_k = S x conj( Y_k / sum(Y_j) )
-   ```
+   Removed with this rule: the division of the current between
+   transformers in parallel in proportion to their admittances, the group
+   of transformers whose ratios agree within 0.5 %, and the use of the
+   lowest ratio of such a group.
 
-   Every transformer of the group then gives the same `|V_ls|`, which is
-   that of the whole flow `S` through the impedance `1 / sum(Y_j)`; this
-   impedance replaces `Z` in the methods below. `N_gsu` is the lowest
-   in-service ratio of the group, whichever transformer has it: it gives
-   the lowest voltage at the relay and agrees with rule 5 of section 5.5.
-   Two identical transformers carry half the flow each.
-   `ConfigurationOutcome.transformerFlows` reports the share and the flow
-   of every transformer. `VoltageBasis.parallelGroup` states that the
-   voltage was calculated through a parallel group: the transformers of the
-   group, the impedance `1 / sum(Y_j)` with its MVA base, and the
-   transformer whose ratio was used.
-3. Any other arrangement (different end nodes, a three-winding transformer
-   among them, ratios that differ by more than 0.5 %): the model does not
-   determine the flow through each transformer. Options 1b, 2b, 7b, 8b and
-   9b are `notAvailable` and `parallel-flow-not-determined` (Warning) is
-   raised; the "a" and "c" options remain.
+The way forward in both cases is given with the messages of section 1.3:
+one equivalent transformer drawn by the engineer and recorded as an
+assumption, or the voltage entered by an override. Section 1.3 also holds
+the check: two identical GSUs of 12.14 % on 903 MVA are 12.14 % on
+1806 MVA and give 0.9316 per unit (20.406 kV at the standard's ratio);
+the whole flow through the impedance of one gives 0.9996 per unit
+(21.896 kV), which is 7.3 % too high and would make the current limit too
+low and the impedance limit too large.
 
-Check: 903 MVA, 700 MW, `Q = 1.5 x 767.55` Mvar through two identical GSUs
-of 12.14 % on 903 MVA gives 0.9316 per unit (20.406 kV at the standard's
-ratio), against 0.9996 per unit (21.896 kV) when the whole flow is put
-through one of them. The first is used: the lower voltage gives the higher
-current limit and the smaller impedance limit.
-
-*Exact method* (default). With `S = P + jQ`, `V_hs = 0.85`, `A = S x conj(Z)`:
+*Method* (closed form). With `S = P + jQ`, `V_hs = 0.85`, `A = S x conj(Z)`:
 
 ```
 |V_ls|^2 = [ (2 Re A + V_hs^2) + sqrt( (2 Re A + V_hs^2)^2 - 4 |A|^2 ) ] / 2
@@ -1326,24 +1381,18 @@ current limit and the smaller impedance limit.
 This is the solution of `V_ls = V_hs + Z x conj(S / V_ls)` with the larger
 voltage. A negative value under the square root means the transformer
 cannot carry the load at that voltage: `voltage-solution-infeasible`, the
-option is `NotAvailable`.
-
-*Standard's iteration* (`voltageIteration = standardOnePercent`). Used only
-when `R = 0`. Start `V_0 = 0.95`; repeat
-
-```
-theta_k = asin( P X / (V_k V_hs) )
-V_k+1   = [ V_hs cos(theta_k) + sqrt( V_hs^2 cos^2(theta_k) + 4 Q X ) ] / 2
-```
-
-and stop at the first `k` with `|V_k+1 - V_k| / V_k < 0.01`; the result is
-`V_k+1`. At most 50 passes. When `R` is not zero the exact method is used
-and `voltage-iteration-exact-used` (Info) is raised.
+option is `notAvailable`. `VoltageBasis.method` is `exactClosedForm` and
+`VoltageBasis.iterations` is 0.
 
 On the standard's Option 1b example (903 MVA, 0.85 pf, 700 MW, 12.14 %) the
-exact method gives 0.999615 per unit and the iteration stops after two
+closed form gives 0.999615 per unit. The iteration of the standard's own
+example (start at 0.95 per unit, stop below 1 % change) ends after two
 passes at 0.999610; the standard prints 0.9998 because it rounds
-intermediate values. The engine never rounds intermediate values.
+intermediate values. The difference of 5 parts in a million is a numerical
+detail and no compliance decision: the iteration and the study setting
+that selected it are removed, and the register entry quotes the two
+values. A hand value is entered as `elementOverride.voltageKv` (section
+16.4). The engine never rounds intermediate values.
 
 ```
 V_relay = |V_ls| x V_nom x N_gsu x (ratios of the other transformers between the relay and the GSU)
@@ -1356,8 +1405,10 @@ lower voltage].
 ### 8.6 Calculated voltage, three-winding GSU
 
 Owner decision D4. Applies to the same options when the transformer of role
-`gsu` on the path is a three-winding transformer. Always the method below;
-`standardOnePercent` does not apply.
+`gsu` on the path is a three-winding transformer and `G` (section 8.5)
+holds that transformer alone; several transformers in `G` follow the rule
+of section 8.5. Always the method below (`VoltageBasis.method` is
+`threeWindingStar`).
 
 1. Common power base `S_c = z12.baseMva`. Each pair impedance is converted:
    `Z_ij = (R_ij + jX_ij) x S_c / baseMva_ij` (section 8.4).
@@ -1380,17 +1431,23 @@ Owner decision D4. Applies to the same options when the transformer of role
    difference of their magnitudes: a voltage that still turns in angle has
    not converged). `VoltageBasis.iterations` is the number of passes made.
    No convergence in 200 passes: `voltage-solution-not-converged`, the
-   option is `NotAvailable`.
+   option is `notAvailable`.
 5. `V_relay = |V_k| x V_nom x N_k x (further ratios)` for the winding `k` on
    the path of the relay, `N_k` = in-service voltage of winding `k` over
    in-service voltage of winding `g`.
 6. Repeated for every operating configuration.
-7. The results of an element carry the beyond-Table-1 reason
-   `multi-winding-transformer` when the three-winding transformer lies
-   between its relay location node and the grid (section 5.5, further
-   rule 4): its ratio or this model then enters the voltages of the
-   element. An element on the grid side of the transformer uses neither
-   and does not carry the reason.
+7. [Std] Attachment 1: a multiple-winding transformer is "not directly
+   addressed by the criteria in Table 1". [Tool: register entry
+   `three-winding-star-equivalent`, which extends Table 1.] The entry is
+   listed on every element that has a three-winding transformer of role
+   `gsu` or `collector` on the path from its relay location node to the
+   grid (section 5.5, further rule 4): the ratio of that transformer
+   (section 8.2) or this model then enters the voltages of the element.
+   The element is evaluated and receives its verdict, and its status
+   carries the mark "extends Table 1" (`ElementResult.extendsTable1`,
+   section 22.1); no review step follows. An element on the grid side of
+   the transformer uses neither and does not carry the entry, and neither
+   does an element at a three-winding UAT.
 
 ### 8.7 Simulated voltage and Reactive Power
 
@@ -1399,21 +1456,29 @@ Reactive Power `maxMvar` and the coincident voltage `coincidentKv` from a
 `SimulationResult`. For a configuration `c` the first of these is used:
 
 1. an entry of `ProtectionElement.simulations` with `configurationId = c`;
-2. an entry of `ProtectionElement.simulations` with no `configurationId`
-   (the entity states that it bounds every configuration);
-3. generator-side options only, and only when no transformer lies between
-   the relay location node and the terminals of the units: the sum of
-   `fieldForcing.maxMvar` of the in-service synchronous units behind, with
-   the lowest of their `coincidentKv` [Tool], provided every one of them
-   has `fieldForcing`.
+2. an entry of `ProtectionElement.simulations` with no `configurationId`:
+   the engineer states by it that the result bounds every configuration.
+   That statement is listed in the basis record as a selection made
+   through an input (section 22.3);
+3. Options 1c, 2c, 7c, 8c and 9c only: `fieldForcing` of one synchronous
+   unit, when that unit is the only synchronous unit of `B` in service in
+   `c` and no transformer lies between the relay and the unit, that is,
+   the node of its port `t` is in the voltage level (section 3.1, item 6)
+   of the relay location node.
 
-None: `MissingInputs`. An entry is usable only when: `maxMvar`,
+[Tool] A unit-level result is used for one unit only. Unit-level results
+are never added to one another: the sum of separate simulations is not a
+simulation of the plant. With two or more synchronous units of `B` in
+service in a configuration the result is entered on the element (rules 1
+and 2); until then the option is `missingInputs`.
+
+None: `missingInputs`. An entry is usable only when: `maxMvar`,
 `coincidentKv`, `location`, `initialMw`, `reference`, `date` and `case` are
 entered (D7: the provenance includes the case and configuration
 simulated); `location` is the place of the relay (below); `initialMw` is
 at least the sum of `MW_b` of the in-service synchronous units behind (for
 rule 3: of the unit itself); `configurationId`, when set, names an entered
-configuration. An entry that is not usable makes the option `InvalidInputs`
+configuration. An entry that is not usable makes the option `invalidInputs`
 and raises `simulation-not-usable`.
 
 *Place of the relay* (`Derivation.simulationLocation`). [Std] The simulated
@@ -1426,7 +1491,17 @@ different values.
 | Options | Required `location` |
 | --- | --- |
 | 1c, 2c, 7c, 8c, 9c | `generatorBus` |
-| 14b, 15b, 16b | `remoteEndOfLine` when every path, cut in place, from the unit-side nodes of `T` (section 5.3) to the high-voltage terminal of a transformer of role `gsu` with counted units of the element behind it passes through the branch of a `line`; `gsuHighSide` otherwise [Tool] |
+| 14b, 15b, 16b | `gsuHighSide` when the high-voltage terminal of a GSU is reached from the cut without passing through a line (below); `remoteEndOfLine` otherwise [Tool] |
+
+*Reached without passing through a line.* The test is made on *behind*
+(section 5.3), the cut in place, with the branch of every `line` removed.
+The start nodes are the nodes of `T` that lie in *behind*: in the outcome
+`split` the unit-side nodes, and for an element on one of several export
+paths the nodes of `T` that hold no `grid` symbol. The high-voltage
+terminal of a GSU is reached when a node connected to a start node in
+what remains holds port `hv` or `w1` of a transformer of role `gsu`. No
+start node, or no such terminal: `remoteEndOfLine`. This is one search on
+*behind*; it needs no walk, and no rule reads what lies along the way.
 
 A result taken at another place is neither converted nor used. On the
 standard's Option 14b example (700 MW, 440.7 Mvar and 351.9 kV simulated
@@ -1435,6 +1510,15 @@ secondary. At the remote end of the line, where the simulation holds the
 voltage at `0.85 x 345 kV`, the same Reactive Power gives 18.08 ohm. Using
 the high-side voltage for the remote-end relay would allow a reach 44 %
 longer.
+
+*Without a place.* Where the reason `parallel-paths` is lifted by an
+override that is not self-contained (section 8.1), the element has no
+*behind*, and the place of a simulation cannot be checked. No simulation
+result of the element or of a unit is used. Options 1c, 2c, 7c, 8c, 9c,
+14b, 15b and 16b are then evaluated from an entered criterion and an
+entered voltage only (`elementOverride.load` and
+`elementOverride.voltageKv`, section 9.4); without them the option is
+`missingInputs` and the missing inputs name those two fields.
 
 The simulated Reactive Power replaces the 150 % or 120 % term. The Real
 Power is still `sum(MW_b)` and the margin is still 115 %.
@@ -1452,6 +1536,16 @@ Power is still `sum(MW_b)` and the margin is still 115 %.
 | 14a, 15a, 16a | `0.85 x` nominal voltage at the relay location |
 | 14b, 15b, 16b | simulated (8.7) |
 | 17, 18, 19 | `1.0 x` nominal voltage at the relay location |
+
+*Entered by the engineer.* `elementOverride.voltageKv` takes the place of
+the voltage of the option that the override names (section 16.4). It is
+the `V` of section 9.4 in kV line-to-line, the same in every
+configuration; no per-unit factor, ratio or tap is applied to it. It is
+not accepted with Options 5b and 13b (`override-invalid`). Where an
+application was selected by an override and the tool cannot derive the
+voltage of an option (for example a generator-side option with no
+transformer of role `gsu` on the path to the grid), the option is
+`missingInputs` with a missing input at `elementOverride.voltageKv`.
 
 ## 9. Option mapping
 
@@ -1484,99 +1578,138 @@ curve. The two are one fact and must agree:
 Any other combination raises `overcurrent-kind-contradicts-curve` (Error)
 at `function.kind`; the element is `Incomplete`, code `model-error`. A
 definite-time overcurrent element is therefore entered in exactly one way,
-as a 50 (67 instantaneous when directional) with its delay, and cannot
-obtain another column of section 9.2, another scheme rule (section 9.3) or
-another status by being entered as a 51 with a definite-time curve. On the
-generator side and at a UAT the columns of 50 and 51 hold the same options;
-at the interconnection they differ (section 9.3).
+as a 50 (67 instantaneous when directional) with its delay. The kind does
+not change the cell of section 9.2, where 50 and 51 share a column. It
+decides which exclusions the element can claim (section 15) and, at the
+interconnection, whether the register entry `row-of-nearest-relay-type` is
+listed (section 9.2); neither can be obtained by entering the element as
+a 51 with a definite-time curve.
 
-Direction, before any option is looked up:
+Direction, before any option is looked up. The class is that of the
+location (section 5.5), or, for an element evaluated without a split by an
+override, that of the selected application (section 8.1):
 
 | Direction | Class | Outcome |
 | --- | --- | --- |
-| `towardGeneration`, element other than 21 | generator side, interconnection | `NotApplicable`, `directional-toward-generation` |
-| `towardGeneration`, 21 | generator side, interconnection | the characteristic is examined reversed (section 12.1): `NotApplicable`, `directional-toward-generation`, only when it cannot operate for exported load; otherwise evaluated |
-| `towardGeneration`, `towardTransmission` | UAT | `NotApplicable`, `directional-away-from-uat` |
-| `towardAuxiliaryLoad` | UAT | evaluated |
-| `towardAuxiliaryLoad` | other | `direction-invalid-for-location`, `Incomplete` |
-| `nonDirectional`, `towardTransmission` | generator side, interconnection | evaluated (a 21 without a stated direction: in both orientations, section 12.1) |
+| `towardGeneration`, element other than 21 | `generatorSide`, `interconnection` | `NotApplicable`, `directional-toward-generation` |
+| `towardGeneration`, 21 | `generatorSide`, `interconnection` | the characteristic is examined reversed (section 12.1): `NotApplicable`, `directional-toward-generation`, only when it cannot operate for exported load; otherwise evaluated |
+| `towardGeneration`, `towardTransmission` | `uat` | `NotApplicable`, `directional-away-from-uat` |
+| `towardAuxiliaryLoad` | `uat` | evaluated |
+| `towardAuxiliaryLoad` | `generatorSide`, `interconnection` | `direction-invalid-for-location`, `Incomplete` |
+| `nonDirectional`, `towardTransmission` | `generatorSide`, `interconnection` | evaluated (a 21 without a stated direction: in both orientations, section 12.1) |
 
 ### 9.2 Options for every application and element type
 
-Key: plain option numbers are a Table 1 row. **†** means Table 1 has no row
-for this relay type at this location: the options shown are calculated and
-the element carries the reason `no-table1-row` (D6). **x** means no
-criterion can be derived: nothing is calculated, reason
-`no-table1-criterion`. "scheme" refers to section 9.3. Trip unit elements
-use the column of 50 and 51 on the generator side and at the UAT
-[Tool: Attachment 1 states that the relay type column also covers trip unit
-designations; no row names them].
+Two tables decide the options of an element. Both are data of the
+catalogue (`catalog().families` and `catalog().derivedCells`), so that the
+interface limits the option list of an override from the same tables the
+engine checks. Two tests hold them: every option of Table 1 is in exactly
+one family, and every derived cell lies inside the family of its relay
+types.
 
-| Application | 21 | 50 | 51 | 67 instantaneous | 67 time | 51V-R | 51V-C | L, S, I |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `syncGenerator` | 1a 1b 1c | 2a 2b 2c | 2a 2b 2c | 2a 2b 2c † | 2a 2b 2c † | 2a 2b 2c | 3 | 2a 2b 2c |
-| `asyncGenerator` | 4 | 5a 5b | 5a 5b | 5a 5b † | 5a 5b † | 5a 5b | 6 | 5a 5b |
-| `gsuSync` | 7a 7b 7c | 8a 8b 8c | 8a 8b 8c | 9a 9b 9c | 9a 9b 9c | 8a 8b 8c † | 3 † | 8a 8b 8c |
-| `gsuAsync` | 10 | 11 | 11 | 12 | 12 | 11 † | 6 † | 11 |
-| `gsuHybrid` | 7a+10 7b+10 7c+10 | 8a+11 8b+11 8c+11 | 8a+11 8b+11 8c+11 | 9a+12 9b+12 9c+12 | 9a+12 9b+12 9c+12 | 8a+11 8b+11 8c+11 † | 3 † | 8a+11 8b+11 8c+11 |
-| `uat` | x | 13a 13b | 13a 13b | 13a 13b † | 13a 13b † | 13a 13b † | x | 13a 13b |
-| `interconnectionSync` | 14a 14b | scheme: 15a 15b | 15a 15b | scheme: 16a 16b | 16a 16b | 15a 15b † | x | 15a 15b † |
-| `interconnectionAsync` | 17 | scheme: 18 | 18 | scheme: 19 | 19 | 18 † | x | 18 † |
-| `interconnectionHybrid` | 14a+17 14b+17 | scheme: 15a+18 15b+18 | 15a+18 15b+18 | scheme: 16a+19 16b+19 | 16a+19 16b+19 | 15a+18 15b+18 † | x | 15a+18 15b+18 † |
+*Families by measured quantity.* [Tool] The boundary of what the engineer
+may select for an element is the measured quantity (section 1.1, principle
+5): an impedance criterion for a distance element, a current criterion for
+an overcurrent element.
+
+| Family | Element types (section 9.1) | Options an override may name |
+| --- | --- | --- |
+| `impedance` | 21 | 1a, 1b, 1c, 4, 7a, 7b, 7c, 10, 14a, 14b, 17 |
+| `current` | 50, 51, 67, 51V-R, 51V-C, L, S, I | 2a, 2b, 2c, 5a, 5b, 8a, 8b, 8c, 9a, 9b, 9c, 11, 12, 13a, 13b, 15a, 15b, 16a, 16b, 18, 19; Options 3 and 6 for a 51V-C only (they test its control voltage) |
+
+*Derived cells.* Without an override the tool evaluates the cell of the
+application (section 6) and the relay type. An option number is a row of
+Table 1.
+
+| Application | 21 | 50, 51, 51V-R, L, S, I | 67 | 51V-C |
+| --- | --- | --- | --- | --- |
+| `syncGenerator` | 1a 1b 1c | 2a 2b 2c | 2a 2b 2c | 3 |
+| `asyncGenerator` | 4 | 5a 5b | 5a 5b | 6 |
+| `gsuSync` | 7a 7b 7c | 8a 8b 8c | 9a 9b 9c | 3 |
+| `gsuAsync` | 10 | 11 | 12 | 6 |
+| `gsuHybrid` | 7a+10 7b+10 7c+10 | 8a+11 8b+11 8c+11 | 9a+12 9b+12 9c+12 | 3 |
+| `uat` | none | 13a 13b | 13a 13b | none |
+| `interconnectionSync` | 14a 14b | 15a 15b | 16a 16b | none |
+| `interconnectionAsync` | 17 | 18 | 19 | none |
+| `interconnectionHybrid` | 14a+17 14b+17 | 15a+18 15b+18 | 16a+19 16b+19 | none |
 
 Notes:
 
-1. A hybrid option is named by the synchronous option, a plus sign and the
-   asynchronous option. `optionOverride` names the synchronous option.
-2. 51V-C under `gsuHybrid`: Options 3 and 6 give the same limit.
-3. 51V-R under an overcurrent row marked †: the pickup at full restraint
-   voltage is compared (section 13).
-4. An element with reason `no-table1-criterion` has no options. Its status
-   is `ReviewRequired`, code `beyond-table1-not-calculated`, until an
-   effective acceptance is recorded; then `EntityEvaluated`, code
-   `accepted-entity-evaluation` (section 16.3).
+1. "none": Table 1 has no criterion for this relay type at this location
+   and the tool derives none (a 21 or a 51V-C at a UAT, a 51V-C at the
+   interconnection). Nothing is calculated and the element has no options.
+   It is `NotSupported`, reason `no-table1-criterion` (sections 1.3 and
+   16.3), until an override names the application and the option to use,
+   or records an own evaluation (section 16.4).
+2. A hybrid option is named by the synchronous option, a plus sign and the
+   asynchronous option (`7a+10`). `elementOverride.option` names the
+   synchronous option.
+3. *The options of an application* are all the options of its row,
+   whatever the column: Options 1a to 3 for `syncGenerator`, Options 13a
+   and 13b for `uat`. An override may elect any of them that lies in the
+   family of the element (section 10.3).
+4. The column of the 67 holds the instantaneous and the time element. The
+   trip unit elements L, S and I use the column of 50 and 51 [Tool:
+   Attachment 1 states that the relay type column also covers trip unit
+   designations; no row names them].
+5. A 51V-C under `gsuHybrid`: Options 3 and 6 give the same limit.
+6. A 51V-R under a current option: the compliance choice
+   `restrained-overcurrent-voltage` selects the comparison that decides
+   (section 13.1).
+7. Option 5b is in the cell of `asyncGenerator` and in no other (section
+   6, rule 1).
+
+*Rows written for another relay type* [Tool: register entry
+`row-of-nearest-relay-type`, which extends Table 1]. Where the row used
+does not name the relay type of the element, the option is calculated by
+the formula of the row, because the measured quantity is the same, and it
+receives a verdict. The register entry is listed on the element, and the
+status of the element carries the mark "extends Table 1"
+(`ElementResult.extendsTable1`, section 22.1). No review step follows. The
+cases:
+
+| Relay type | Application of the cell | Options |
+| --- | --- | --- |
+| 67 | `syncGenerator`, `asyncGenerator`. Derived only where `B` is smaller than `Z` (section 6, rule 2 and row 10). | 2a 2b 2c; 5a 5b |
+| 67 | `uat` | 13a 13b |
+| 51V-R | `gsuSync`, `gsuAsync`, `gsuHybrid` | 8a 8b 8c; 11; their pairs |
+| 51V-R | `uat` | 13a 13b |
+| 51V-R | `interconnectionSync`, `interconnectionAsync`, `interconnectionHybrid` | 15a 15b; 18; their pairs |
+| 51V-C | `gsuSync`, `gsuAsync`, `gsuHybrid` | 3; 6 |
+| L, S, I | `interconnectionSync`, `interconnectionAsync`, `interconnectionHybrid` | 15a 15b; 18; their pairs |
+| 50 and 67 instantaneous: an element of kind `instantaneous50`, with or without a definite time delay (section 9.1) | `interconnectionSync`, `interconnectionAsync`, `interconnectionHybrid` | 15a 15b, 16a 16b; 18, 19; their pairs |
+
+The entry follows the cell that is evaluated, also where the application
+was selected by an override. An option elected outside the cell is
+documented by the override itself (section 16.4).
+
+Last row of the table. [Std] Options 15, 16, 18 and 19 name the
+instantaneous element only as the supervisory element of a current-based
+communication-assisted scheme that can trip for loss of communications,
+while the application guidelines state that the "instantaneous overcurrent
+elements are subject to the same loadability issues as the time
+overcurrent elements referenced in this standard". [Tool] The tool does
+not know the scheme an element belongs to: every element of kind 50 at
+the interconnection is evaluated under the row. A supervisory element of a
+scheme that cannot trip for loss of communications is taken out by the
+engineer's statement, an override of kind `notSubject` with
+`statementType = schemeCannotTripOnLossOfComms` (section 16.4). Fixture
+`v24-kind-and-curve-at-the-interconnection`.
 
 ### 9.3 Scheme roles at the interconnection
 
-[Std] Options 15, 16, 18 and 19 name, besides the time-overcurrent relay,
-the supervisory element of a current-based communication-assisted scheme
-that can trip for loss of communications. The relay type column of Option
-15a reads: "Phase instantaneous overcurrent supervisory element (e.g., 50) –
-associated with current-based, communication-assisted schemes where the
-scheme is capable of tripping for loss of communications and/or phase time
-overcurrent relay (e.g., 51)". The role is read only for elements of kind
-50 (50 and 67 instantaneous, with or without a definite time delay, section
-9.1) of the interconnection class.
-
-| `scheme` | Outcome |
-| --- | --- |
-| `commSchemeSupervisorTripsOnLoss` | The Table 1 row. |
-| `commSchemeSupervisorNoTripOnLoss` | `NotApplicable`, `comm-supervisor-no-trip-on-loss`. `schemeBasis` is required; empty makes the element `Incomplete`. |
-| `standalone` | The options of the row are calculated, reason `no-table1-row` [Tool: the rows do not name an instantaneous or definite-time element that trips by itself]. |
-
-[Std] The standard is not explicit for a stand-alone 50 on the high side of
-the GSU. The application guidelines say that "Table 1, Options 15a and 15b,
-establish criteria for phase instantaneous and/or time overcurrent relays",
-that the "50 element is a non-directional overcurrent element that
-typically has no intentional time delay" and that the "instantaneous
-overcurrent elements are subject to the same loadability issues as the time
-overcurrent elements referenced in this standard"; the relay type column of
-the rows names the instantaneous element only as a supervisory element of a
-scheme. [Tool] The limit of the
-row is therefore calculated for every stand-alone 50, with or without a
-definite time delay, and the verdict is left to the entity (`ReviewRequired`
-until an acceptance is recorded, D6). The other reading, that an
-overcurrent element with an intentional delay is a "phase time overcurrent
-relay" of the row and receives a verdict of the tool whatever its curve, is
-a point for the owner (section 23). Fixture
-`v24-kind-and-curve-at-the-interconnection`.
-
-A scheme role other than `standalone` on any other element is ignored
-(`scheme-role-ignored`).
+Removed. The role of an element in a communication-assisted scheme is no
+longer entered, and no rule reads it. Its content went to section 9.2
+(last row of the table of rows written for another relay type) and to the
+engineer's statement of section 16.4.
 
 ### 9.4 Load and limit of every option
 
-Per configuration, over the in-service counted units behind the element.
+Per configuration, over *the units of the criterion*: the units of `B`
+(section 5.4, item 4) that are in service. Where
+`elementOverride.unitsBehind` is entered, the units it names take the
+place of `B` here and wherever sections 8.7, 14 and 15 speak of the units
+behind the element (rule 1 under "Entered by the engineer", below).
 
 Synchronous part:
 
@@ -1601,33 +1734,92 @@ Criterion apparent power, margins included:
 | asynchronous | `1.30 x (P_a + jQ_a)` |
 | both (hybrid rule) | `1.15 x (P_s + jQ_s) + 1.30 x (P_a + jQ_a)` |
 
+The third row is *the vector sum*: the two complex powers are added, each
+with its own margin [Std: Attachment 1, hybrid rule]. The same sum is used
+away from the GSU, with the register entry `hybrid-sum-away-from-gsu`
+(section 6, rule 3), and for synchronous units with reactive devices
+under the option `addAt130Percent` of the compliance choice
+`reactive-devices-with-synchronous` (section 5.6): the devices are then
+an asynchronous part with `P_a = 0` and `Q_a = sum(ratedMvar)`.
+
 [Std] In a hybrid application the voltage is that of the synchronous option
 of the pair. [Tool] It is used in every configuration of a hybrid
 application, including one with only asynchronous units in service.
 
-Limits, with `V` the voltage of the option in kV and `S_c` in MVA:
+Limits, with `V` the voltage of the option in kV (section 8.8) and `S_c` in
+MVA:
 
 | Element | Limit | Requirement |
 | --- | --- | --- |
 | 21 | `Z_lim = V^2 / conj(S_c)` primary ohms; magnitude `V^2/|S_c|`, angle `theta = atan2(Q_c, P_c)` | section 12 |
 | 50, 51, 67, 51V-R, L, S, I | `I_lim = 1000 x |S_c| / (sqrt(3) x V)` primary amperes | pickup greater than `I_lim` |
 | 51V-C (Options 3, 6) | `V_lim = 0.75 x V` with `V = 1.0 x V_nom x ratio chain` | control voltage less than `V_lim` |
-| Option 13a | `I_lim = 1.50 x sum over the UATs of the element of 1000 x maxMva / (sqrt(3) x rated kV of the high-voltage winding)`. On a shared feeder (section 5.5, rule 8) the sum also runs over every other transformer attached by its high-voltage port. | pickup greater than `I_lim` |
+| Option 13a | `I_lim = 1.50 x sum over the UATs of the element of 1000 x maxMva / (sqrt(3) x rated kV of the high-voltage winding)` | pickup greater than `I_lim` |
 | Option 13b | `I_lim = 1.50 x sum over the UATs of the element of uatMeasurement.currentA` | pickup greater than `I_lim` |
 | Option 5b | section 14 | no infringement |
 
-On a shared feeder (`uat-feeder-shared`) Option 13b is `notAvailable`: the
-measured currents of the UATs are not the current through the CTs [Tool].
-Otherwise Option 13b is available only when every UAT of the element has
+*Entered by the engineer* (override of kind `calculation`, section 16.4).
+Each quantity of a limit is the value of the override when it is entered,
+otherwise the value the tool derives, otherwise a missing input that names
+the field of the override.
+
+1. `unitsBehind`. The units it names are the units of the criterion: those
+   of them that are in service in a configuration enter `P_s`, `Q_s`, `P_a`
+   and `Q_a`. The reactive devices are still those of the part behind
+   (section 5.6); an element without a *behind* (section 8.1) has none.
+2. `load`. `S_c = criterionMw + j criterionMvar` in MVA, for the option the
+   override names, the same in every configuration. No factor of Table 1
+   is applied to it: the engineer enters the criterion with the 115 %,
+   130 % or 150 % of the row included. Both components are needed; one
+   that is not entered is a missing input at
+   `elementOverride.load.criterionMw` or
+   `elementOverride.load.criterionMvar` and is never read as 0. Every
+   `CalcStep` that uses the entered criterion reads "S_c as entered by the
+   engineer, margin of Table 1 included", and the option is marked
+   `OptionResult.enteredCriterion = true` and labelled "criterion entered
+   by the engineer (formula of Option 1a)", not "Option 1a". `load` is not
+   accepted with Options 3, 5b, 6 and 13b, whose limits use no `S_c`, and
+   it excludes `unitsBehind` (`override-invalid`, section 16.4).
+3. `voltageKv`. It is the `V` of the table above (section 8.8); for
+   Options 3 and 6, `V_lim = 0.75 x voltageKv`.
+4. Option 13a with `load`. `I_lim = 1000 x |S_c| / (sqrt(3) x V)`; the
+   150 % is part of the entered criterion. `V` is `voltageKv` when it is
+   entered, otherwise the rated voltage of the high-voltage winding of
+   the UATs of the element (section 8.8). Where the element has no UAT of
+   its own, or its UATs differ in that rated voltage, `V` is a missing
+   input at `elementOverride.voltageKv`.
+5. With `load` and `voltageKv` both entered, the limit does not depend on
+   the configuration and the option is evaluated once, like Options 13a
+   and 13b (section 7, item 9). The comparison of an entered value with
+   the tool's own (`override-less-restrictive`) is given in section 16.4.
+
+*The UATs of the element* (section 5.4, item 6). Options 13a and 13b are
+formed over them and over nothing else.
+
+- An element without one has no limit of the tool's own under Option 13:
+  the application `uat` selected by an override where the part behind
+  holds no high-voltage terminal of a UAT, or where the element has no
+  *behind*. Option 13a is then `missingInputs`, with missing inputs at
+  `elementOverride.load` and `elementOverride.voltageKv`, and Option 13b
+  is `notAvailable`. A sum over no transformer is never read as a limit of
+  0 A.
+- A feeder that supplies more than the UAT (section 6, rule 4) is
+  `NotSupported`, reason `shared-uat-feeder`. No limit is formed over the
+  other transformers on it. The reason is lifted by an override with
+  Option 13a and `load`, or with Option 13b where every UAT of the element
+  has a usable measurement (below) and the reason of the override states
+  that the current was measured at the CTs of the element (section 16.3).
+
+Option 13b is available only when every UAT of the element has
 
 1. a measurement with `currentA`, `generatorMw`, `reference` and `date`, and
    at least one generating unit in `associatedUnits`; otherwise
-   `MissingInputs` (an empty `associatedUnits` is a missing input of kind
+   `missingInputs` (an empty `associatedUnits` is a missing input of kind
    `value` at `component.associatedUnits` of the transformer, needed by
    Option 13b only and therefore not required for a verdict);
 2. `generatorMw >= sum(MW_b of the associated synchronous units) +
    sum(MVA_b x pf of the associated asynchronous resources)`; otherwise
-   `InvalidInputs` with `measurement-not-usable`.
+   `invalidInputs` with `measurement-not-usable`.
 
 `associatedUnits` names the generating units whose auxiliaries the UAT
 supplies, and `generatorMw` is the sum of their gross MW when the current
@@ -1637,7 +1829,7 @@ bus [Std: guidelines for Option 13], and the units found at the voltage
 level of its terminals are then none, one or several. An id that is not a
 generating unit, or that is named twice, raises `associated-unit-invalid`
 (Error on the transformer, scope rule 2 of section 18: Option 13b is
-`InvalidInputs` and the element is not made `Incomplete` by it). Option 13a
+`invalidInputs` and the element is not made `Incomplete` by it). Option 13a
 needs no association. `ElementResult.uats` reports, for every UAT of the
 element, the rating, the measurement, the associated units, their Real
 Power basis and whether the measurement is usable.
@@ -1657,20 +1849,20 @@ Numerical policy: IEEE 754 double precision from inputs to limits; exact
 
 ### 10.1 Availability
 
-Every option of the element's cell in section 9.2 is always reported, with
-one of four states:
+Every option of the element's cell in section 9.2 is always reported, and
+with them an option that an override elects outside the cell (section
+10.3). Each has one of four states:
 
 | `availability` | Meaning |
 | --- | --- |
 | `available` | Calculated in every configuration evaluated. |
-| `missingInputs` | At least one input is not entered or one connection is not drawn; or the option needs every combination of in-service units, none is entered and the element is above the enumeration bound (section 7, item 6). `missing` lists each with its field path. |
+| `missingInputs` | At least one input is not entered or one connection is not drawn. `missing` lists each with its field path: a field of the model or, where an override must supply the value, the field of the override (`elementOverride.unitsBehind`, `elementOverride.load`, `elementOverride.voltageKv`; sections 8.8 and 9.4). Every option of an element is in this state when no operating configuration is entered and its relevant units have more than 8 members (section 7, item 6: the missing input is at `operatingConfigurations`), and when an in-service ratio of a GSU transformer of its zone cannot be formed (section 8.5). |
 | `invalidInputs` | The inputs are entered but cannot be used (value out of range, simulation or measurement not usable). `availabilityReason` says which. |
-| `notAvailable` | The option cannot be carried out for this arrangement (no solution of the voltage equations; flow through parallel transformers not determined, section 8.5; Option 5b outside the `asyncGenerator` application or on the GSU; Option 13b on a shared feeder). |
+| `notAvailable` | The option cannot be carried out for this arrangement: no solution of the voltage equations (sections 8.5 and 8.6); a calculated voltage where several GSU transformers serve the generator zone (`parallel-flow-not-determined`, section 8.5); Option 13b on an element without a UAT of its own (section 9.4). Every option of an element is in this state, and none is calculated, while the element has a "not supported" reason that is not lifted (section 16.3): the tool shows no number for an arrangement it does not support. `availabilityReason` says which case applies. |
 
 An option is `available` only when it could be calculated for every
 configuration; a configuration that cannot be calculated is listed with
-`calculated = false`. An option evaluated for every unit in service alone
-(section 7, item 6a) is `available` with `allUnitsOnly = true`.
+`calculated = false`.
 
 ### 10.2 Comparison and margin
 
@@ -1683,14 +1875,15 @@ transformers (section 11).
 | Element | Passes when | `marginPercent` |
 | --- | --- | --- |
 | 21 | `rho_max < |Z_lim|` (section 12) | `100 x (|Z_lim| - rho_max) / |Z_lim|` |
-| overcurrent, and 51V-R when the comparison at full restraint voltage decides | `I_pickup > I_lim` | `100 x (I_pickup - I_lim) / I_lim` |
+| overcurrent; a 51V-C compared by its pickup under a current option (section 13.2); 51V-R when the comparison at full restraint voltage decides | `I_pickup > I_lim` | `100 x (I_pickup - I_lim) / I_lim` |
 | 51V-R when the comparison at the option's voltage decides (section 13.1) | `I_eff > I_lim` | `100 x (I_eff - I_lim) / I_lim` |
-| 51V-C | `V_set < V_lim` | `100 x (V_lim - V_set) / V_lim` |
+| 51V-C under Options 3 and 6 | `V_set < V_lim` | `100 x (V_lim - V_set) / V_lim` |
 | Option 5b | clearance greater than 0 (section 14.4) | the clearance |
 
 The margin is always that of the comparison that decides the option: it is
 positive exactly when the option is met, zero or negative when it is not.
-A 51V-R under `restraintEvaluation = atCalculatedVoltage` is decided by its
+A 51V-R under the option `atCalculatedVoltage` of the compliance choice
+`restrained-overcurrent-voltage` (section 13.1) is decided by its
 effective pickup and its margin is calculated with the effective pickup;
 the margin of the pickup setting is reported beside it
 (`RestraintOutcome.marginAtFullVoltage`) and is never the margin of the
@@ -1704,14 +1897,23 @@ the configurations; `marginPercent` is a `Quantity` printed with its sign
 
 Owner decision D1. `A` is the set of `available` options of the element.
 
-*An option is elected* (`optionOverride`):
+*An option is elected* (`elementOverride.option`, section 16.4):
 
-1. The elected option must belong to the cell of section 9.2; otherwise
-   `option-override-invalid`, `Incomplete`.
-2. Elected option not `available`: `Incomplete`, code `inputs-missing`.
-3. Elected option met: `Compliant`, governing option = the elected option,
+1. The elected option must lie in the family of the element and be an
+   option of the application in effect (section 9.2); Options 3 and 6 can
+   be elected for a 51V-C only. Otherwise `override-invalid` (Error) is
+   raised and the element is `Incomplete`. An overcurrent criterion cannot
+   be elected for a distance element, nor the reverse.
+2. An elected option inside the cell the tool derived is D1's election: it
+   needs no reason, is not counted as an override (section 17.2) and is
+   listed in the basis record (key `elected:<elementId>`, section 22). An
+   elected option outside that cell is an override that needs its reason
+   (section 16.4); it is reported with the options of the cell (section
+   10.1).
+3. Elected option not `available`: `Incomplete`, code `inputs-missing`.
+4. Elected option met: `Compliant`, governing option = the elected option,
    basis `elected`.
-4. Elected option not met: `NonCompliant`, code
+5. Elected option not met: `NonCompliant`, code
    `does-not-meet-elected-option`. When another option of `A` is met,
    `elected-option-not-met-other-option-met` is raised. No other option is
    substituted.
@@ -1736,6 +1938,39 @@ decides the verdict. `optionsMet` lists every met option.
 `MissingInput.required` is true for the inputs whose absence leaves the
 element `Incomplete`, and false for inputs that only keep further options
 unavailable.
+
+*Compliance choices and the outcome of an option* (section 22.2). The
+verdict is formed with the option of each compliance choice that is in
+effect: the selection entered in `study`, otherwise the default of the
+catalogue. Two of the four choices select between two readings of one
+Table 1 option, and both readings are calculated for it whichever is in
+effect:
+
+| Choice | Table 1 options it acts on | The two readings |
+| --- | --- | --- |
+| `restrained-overcurrent-voltage` | every current option of a 51V-R except Option 5b | the comparison at full restraint voltage and the comparison at the option's voltage (section 13.1) |
+| `capability-sum` | Option 5b | the test with the vector sum and the test with the arithmetic sum of the capability (sections 14.3 and 14.4) |
+
+1. The *outcome* of a Table 1 option under a reading is "met" when the
+   comparison of that reading is met in every configuration evaluated for
+   the option, and "not met" otherwise.
+2. `choice-changes-outcome` (Warning) is raised on the element when the
+   outcome of at least one of its `available` options differs between the
+   two readings. It is raised once per element and choice, at the field of
+   the choice (`study.restraintEvaluation` or `study.capabilitySum`). The
+   message names the choice, the option of the choice that is in effect
+   and, for every Table 1 option concerned, the outcome under each reading.
+3. The Warning is raised whichever reading is in effect, the default or
+   the stricter one. It does not change the verdict: the verdict is that
+   of the reading in effect.
+4. Where the reading that is not in effect cannot be calculated for an
+   option, the Warning is not raised for it. The one case is a 51V-R under
+   `atFullVoltage` whose restraint data are not entered;
+   `restraint-data-not-entered` (Info) is raised in its place (section
+   13.1).
+5. The other two choices, `reactive-devices-with-synchronous` (section
+   5.6) and `parallel-export-paths` (section 5.3), are not calculated
+   twice.
 
 ## 11. Settings: programmed versus installed
 
@@ -1812,7 +2047,9 @@ distance element `angleDeg` (0 is a valid entry). What is not entered is a
 required missing input and the element is `Incomplete`; with the entries
 the element is calculated like any other and
 `delta-ct-conversion-entered` (Info) states the values used. This is a
-conversion, not a gap of Table 1: no beyond-Table-1 reason is attached. The
+conversion, not a gap of Table 1: no "not supported" reason is raised and
+nothing extends Table 1. The entered factor is listed in the basis record
+as a selection made through an input (section 22.3). The
 object on an element that does not need it (wye CTs, a plain overcurrent
 element) is not read (`delta-ct-conversion-not-used`, Info). Examples, for
 orientation only: a distance relay that measures a delta current against a
@@ -1846,47 +2083,47 @@ characteristic: offset, angles, blinders, load encroachment, time dial) or
 
 ### 11.3 Mismatch between programmed and installed ratios
 
-1. `ctMismatch` is true when `CTR_p` and `CTR_i` differ by more than one
-   part in a million; likewise `vtMismatch`. Each raises `ct-ratio-mismatch`
-   or `vt-ratio-mismatch` once per input.
+1. Two ratios `a` and `b` are *equal* when they differ by no more than one
+   part in a million of the larger of them:
+   `|a - b| <= 1e-6 x max(a, b)`. Otherwise they *differ*. This is the one
+   comparison of ratios in this document (sections 5.1, 6 and 8.5 use it).
+   `ctMismatch` is true when `CTR_p` and `CTR_i` differ; likewise
+   `vtMismatch`. Each raises `ct-ratio-mismatch` or `vt-ratio-mismatch`
+   once per input.
 2. `ct-programmed-equals-full-ratio`: `CTR_p` equals
    `fullRatioPrimaryA / secondaryA` and differs from `CTR_i`.
 3. `ct-connection-mismatch`: the programmed and the installed CT connection
    differ.
-4. Mismatch with an unverified installed ratio (`basis.source = unverified`).
-   An *open ratio* of an element is the ratio of one of its inputs (each
-   current input it names, and its voltage input where the conversions of
-   section 11.2 use the VT ratio: 21, 51V-R, 51V-C) that is mismatched
-   (item 1) and whose installed value is unverified. Either value may be
-   the true one, for each open ratio separately. The verdict of section
-   10.3 is therefore formed for every combination in which each open ratio
-   is either the installed ratio as drawn or the programmed ratio taken as
-   the installed one: `2^n` combinations for `n` open ratios. A distance
-   element with an open CT ratio and an open VT ratio has four, and a mixed
-   one can be the least favourable (`Z_pri = Z_sec x VTR / CTR`: the
-   smaller of the two CT ratios with the larger of the two VT ratios gives
-   the longest primary reach).
-   - If all verdicts are the same, that verdict stands.
-   - If they differ, the status is `ReviewRequired`, code
-     `ratio-mismatch-unverified`, and `calculatedStatus` is the verdict with
-     every installed ratio as drawn.
+4. Mismatch against an unverified installed ratio. The installed ratio of
+   an input is *unverified* when a CT wired to that input, or its VT, has
+   `basis.source = unverified`. The ratios an element uses are those of
+   each current input it names and, where the conversions of section 11.2
+   use the VT ratio (21, 51V-R, 51V-C), that of its voltage input.
+   - Where a ratio the element uses is mismatched (item 1) and its
+     installed value is unverified, the source of the installed ratio is a
+     required missing input: kind `choice`, at `component.basis.source` of
+     each such CT or VT (target `node`). The element is `Incomplete`, code
+     `inputs-missing`, until the engineer states the source (`drawing`,
+     `nameplate` or `fieldVerified`). [Tool] The two ratios cannot both be
+     right, and the file itself says that nobody confirmed the value a
+     verdict would rest on. No verdict is formed on either of them.
+   - With the source stated, the element is evaluated on the installed
+     ratio [Tool: register entry `installed-ratios-used`, listed on every
+     element that uses a mismatched ratio]. The Warnings of items 1 to 3
+     stay on the element, and the stated source is listed in the basis
+     record as a selection made through an input (section 22.3).
 
-   `ratio-mismatch-unverified` (Warning) is raised on the element in both
-   cases. `ElementResult.ratioAlternatives` lists every combination with
-   the inputs whose programmed ratio was taken, the verdict, the governing
-   option and its margin. Order: the open ratios are numbered in the order
-   of `currentInputs`, the voltage input last; the combinations follow a
-   binary count in which the first open ratio is the lowest digit (none;
-   the first; the second; the first and the second; ...). The first entry
-   has every ratio as drawn and is the source of all other numbers of the
-   result. Rule 15 of section 16.1 comes first, so every combination has a
-   verdict. Verifying an installed ratio (any other `source`) closes it.
+   The earlier rule, which formed a verdict for every combination of the
+   programmed and the installed value of each such ratio and held the
+   element for review when they disagreed, is removed together with the
+   list of combinations in the result.
    Fixture `v19-two-unverified-ratios`: on the standard's Option 1a example
    with CT 25000/5 drawn and 20000/5 programmed, VT 200 drawn and 180
-   programmed, a reach of 6.6 ohm secondary at 85 degrees has the margins
-   +15.3 % (as drawn), -5.9 % (CT programmed), +23.8 % (VT programmed) and
-   +4.7 % (both programmed): the two verdicts of "all installed" and "all
-   programmed" agree, and the mixed combination fails.
+   programmed, both installed ratios unverified, a reach of 6.6 ohm
+   secondary at 85 degrees is `Incomplete` with two required missing
+   inputs. With both sources stated the element is `Compliant` with a
+   margin of +15.3 % on the installed ratios, and `ct-ratio-mismatch` and
+   `vt-ratio-mismatch` stay on it.
 5. `ratio-basis-unverified` (Info) when an unverified installed ratio is
    used and there is no mismatch.
 
@@ -1895,44 +2132,37 @@ characteristic: offset, angles, blinders, load encroachment, time dial) or
 For an element with the current inputs `k = 1 .. n`, in the order of
 `currentInputs` (section 5.1, item 4), input 1 is the reference input.
 
-1. Step 1 of section 11.1 uses the programmed values of the reference
-   input: `CTR_p,1`, its `I_ct` and its `I_n`.
-2. [Tool] The relay is taken to scale every input to the ratio of the
-   reference input before it adds them:
-   `I_relay = sum over k of I_sec,k x CTR_p,k / CTR_p,1`. A primary current
-   `I` that flows through the CTs of input `k` alone then appears at the
-   element as `I / CTR_eff,k`, with the *effective ratio*
-   `CTR_eff,k = CTR_i,k x CTR_p,1 / CTR_p,k`. When every input is programmed
-   with its installed ratio, every effective ratio equals `CTR_p,1`,
-   whatever the installed ratios are.
-3. [Tool] Step 2 uses, in place of `CTR_i`, the lowest effective ratio of
-   the element's inputs (the first input among equals; `InputUse.governs`).
-   How the current divides between the CTs is not known to the engine (it
-   depends on which breakers are closed). The lowest effective ratio is the
-   case in which the whole current flows through the input that the relay
-   reads highest: it gives the lowest primary pickup and the longest primary
-   reach, which is the least favourable of the readings the entered ratios
-   allow. A current that circulates through two CTs of the element, and
-   cancels in the sum only when the ratios are right, is not evaluated.
-4. `programmedPrimary` uses `CTR_p,1`.
-5. Section 11.3 applies to each input separately. `ct-ratio-mismatch`,
+1. The installed CT ratios `CTR_i,k` of the inputs must be equal to one
+   another, and so must their programmed CT ratios `CTR_p,k` (the
+   comparison of section 11.3, item 1). Where the installed ratios differ
+   or the programmed ratios differ, the element is `NotSupported`, reason
+   `summed-inputs-different-ratio` (sections 1.3 and 16.3). [Tool] The
+   tool converts a setting through one ratio. How a relay scales inputs of
+   different ratios before it adds them depends on the relay and is not
+   modelled. No override lifts this reason: the engineer enters the
+   element on one current input with the ratio the relay scales the sum
+   to and records this as an assumption (section 22.4), or records an own
+   evaluation (section 16.4).
+2. With equal ratios the conversion is that of one input. Step 1 of
+   section 11.1 uses the programmed values of the reference input:
+   `CTR_p,1`, its `I_ct` and its `I_n`. Step 2 uses the installed ratio of
+   the reference input, `CTR_i,1`. `programmedPrimary` uses `CTR_p,1`.
+3. Section 11.3 applies to each input separately. `ct-ratio-mismatch`,
    `ct-programmed-equals-full-ratio`, `ct-connection-mismatch` and
-   `ratio-basis-unverified` are raised once per input and name it;
-   `InputUse.mismatch` and `InputUse.effectiveRatio` are reported per input.
-   For rule 4 of section 11.3 every mismatched input whose installed ratio
-   is unverified is an open ratio of its own: taking the programmed ratio
-   as the installed one for input `k` makes `CTR_eff,k = CTR_p,1`, and the
-   lowest effective ratio of rule 3 is formed again for each combination.
-6. `summed-inputs-different-ratio` (Info) is raised when the programmed
-   ratios of the inputs differ, because rule 2 then decides the result: a
-   relay that adds secondary currents without scaling them needs equal
-   ratios on all summed inputs. The instruction manual of the relay decides
-   (D9).
+   `ratio-basis-unverified` are raised once per input and name it, and
+   `InputUse.mismatch` is reported per input. Item 4 of section 11.3
+   applies to every input whose mismatched installed ratio is unverified.
+4. Removed: the scaling of every input to the programmed ratio of the
+   reference input, the effective ratio of an input, and the conversion
+   through the lowest effective ratio. They decided a result only where
+   the ratios of the inputs differ, which is now the case of item 1.
 
-Example: inputs W and X on two CTs of 3000/5. Programmed W 3000/5, X 2000/5: `CTR_eff,W = 600`, `CTR_eff,X = 900`;
-W governs, `ct-ratio-mismatch` on input X only. Installed and programmed W
-3000/5, X 2000/5: both effective ratios are 600 and nothing is raised but
-`summed-inputs-different-ratio`.
+Example (fixture `t12-summed-inputs-different-installed-ratios`): input W
+on CTs of 3000/5 and input X on CTs of 2000/5, each programmed with its
+installed ratio. The installed ratios differ, and so do the programmed
+ones: `NotSupported`, `summed-inputs-different-ratio`. Two inputs on CTs of
+3000/5 that are both programmed 3000/5 are converted like one input of
+3000/5.
 
 ## 12. Distance elements: the characteristic test
 
@@ -2051,15 +2281,38 @@ are made:
    `v = V / V_full`, `m` = the multiplier of the restraint characteristic at
    `v` (piecewise linear through the points; the first and last multiples
    held outside them; at a step the lower multiple), the effective pickup is
-   `I_eff = m x I_pickup` and the comparison is `I_eff > I_lim`.
+   `I_eff = m x I_pickup` and the comparison is `I_eff > I_lim`. Option 13b
+   has no voltage of its own (section 8.8); `V` is then the voltage of
+   Option 13a.
 
-`StudySettings.restraintEvaluation` selects the comparison that decides the
-option:
+[Std] Table 1 does not say at which restraint voltage the pickup is
+compared. Which comparison decides the option is therefore a compliance
+choice of the engineer: `restrained-overcurrent-voltage`, stored in
+`study.restraintEvaluation` (section 22.2). Its question reads: "A
+voltage-restrained overcurrent element (51V-R): which pickup is compared
+with the limit?" The choice acts on every current option of a 51V-R except
+Option 5b: Options 2a, 2b, 2c and 5a, and Options 8a to 8c, 11, 13a, 13b,
+15a, 15b and 18 (section 9.2).
 
-| Setting | Decides | Other comparison |
+| Option of the choice | Decides | The other comparison |
 | --- | --- | --- |
-| `atFullVoltage` (default) | comparison 1 | Calculated when the restraint data are entered; when it fails, `restrained-pickup-below-limit` (Warning). Missing restraint data do not make the option unavailable. |
-| `atCalculatedVoltage` | comparison 2 | Missing `fullRestraintVoltage` or `restraint` make the option `MissingInputs`. There is no fallback to a rated voltage. |
+| `atFullVoltage` (the default). [Std] Table 1 states the criterion for the pickup setting, and [Ex] the Option 2a example of the Application Guidelines treats 50, 51 and 51V-R alike. | comparison 1 | Calculated when the restraint data (`fullRestraintVoltage` and `restraint`) are entered. Not entered: the option is not made unavailable. The element is evaluated like a 51, and `restraint-data-not-entered` (Info) says that the pickup at the voltage of the option was not checked. |
+| `atCalculatedVoltage` (the more conservative: the restraint multiplier is never above 1, section 19.3) | comparison 2 | Comparison 1 is always calculated. Missing `fullRestraintVoltage` or `restraint` make the option `missingInputs`. There is no fallback to a rated voltage. |
+
+1. A selection that is not entered takes the default and is reported as a
+   default of the software; an entered one, also `atFullVoltage`, as
+   selected by the engineer (section 22.2).
+2. Both comparisons are calculated whichever decides. When the outcome of
+   an option differs between them, `choice-changes-outcome` (Warning) is
+   raised on the element (section 10.3). It takes the place of the earlier
+   Warning for a pickup that met the limit at full restraint voltage only,
+   and it is raised under either option of the choice.
+3. `restraint-data-not-entered` (Info) is raised once on the element, under
+   `atFullVoltage`, when `fullRestraintVoltage` or `restraint` is not
+   entered and at least one of its options is calculated.
+4. The basis entry of the choice (`choice:restrained-overcurrent-voltage`)
+   lists every 51V-R element with at least one calculated option that the
+   choice acts on, and names among them the elements of rule 3.
 
 Every `ConfigurationOutcome` of a 51V-R option carries a `RestraintOutcome`:
 `v`, `m`, the effective pickup, the outcome and the margin of each of the
@@ -2079,6 +2332,11 @@ generator bus voltage, the bus voltage being `1.0 x V_nom x ratio chain`.
 The control voltage is converted to primary kV line-to-line (section 11.2)
 and compared. The overcurrent pickup is reported as informational and is not
 tested. The result does not depend on the operating configuration.
+
+Under a current option that an override elects for a 51V-C (sections 9.2
+and 16.4) the element is compared by its pickup, `I_pickup > I_lim`, like
+a 51. The pickup is then the tested setting and the control voltage is
+reported as informational.
 
 ## 14. Time characteristics, Option 5b and the capability curve
 
@@ -2193,10 +2451,11 @@ static or dynamic reactive devices (Figure A).
    `I_k = 1000 x MVA_b / (sqrt(3) x V)` and `m_k(t)` = the multiple of its
    capability curve at time `t` (`step`: the multiple of the last point at
    or before `t`; `logLog`: straight lines between points on log-log axes,
-   the first interval as a step).
+   the first interval as a step). The interpolation entered for a curve is
+   listed in the basis record as a selection made through an input
+   (section 22.3).
 3. Two sums over the resources and the reactive devices behind are
-   calculated, and both are reported at the limiting time
-   (`CharacteristicOutcome.capabilityArithmetic`, `capabilityVector`):
+   calculated, whichever is selected:
 
    ```
    I_arith(t) = sum(m_k(t) x I_k) + sum(1000 x ratedMvar / (sqrt(3) x V))
@@ -2204,18 +2463,33 @@ static or dynamic reactive devices (Figure A).
    I_vec(t)   = 1000 x |S_vec(t)| / (sqrt(3) x V)
    ```
 
-   `I_cap(t)` is the sum selected by `study.capabilitySum`: `arithmetic`
-   (the default) or `vectorAtRatedPowerFactor`. [Ex] The vector sum is the
-   method of the standard's Option 5b example (Eq. 71 to 76): three
-   resources of 40 MVA at 0.85 power factor and 20 Mvar of static
-   compensation give `102.0 MW + j83.2 Mvar = 131.6 MVA` and 3470 A at
-   21.905 kV (the standard prints 3473 A from rounded values); with this
-   setting the example is reproduced. [Tool] The arithmetic sum is the
-   largest current the resources and devices can deliver together whatever
-   their power factors. It is never below the vector sum (3690 A on the
-   example, 6.35 % higher), so the default cannot pass an element that the
-   method of the example fails; it can fail an element that the example
-   would pass, and both currents are shown so that this is visible.
+   Which of them is `I_cap(t)` is the compliance choice `capability-sum`
+   (section 22.2), stored in `study.capabilitySum`. Its question: "Option
+   5b: how are the capabilities of the resources and reactive devices
+   behind the element added?"
+
+   | Option of the choice | `I_cap(t)` | |
+   | --- | --- | --- |
+   | `vectorAtRatedPowerFactor` | `I_vec(t)`: the complex powers added, each resource at its rated power factor, the reactive devices as Reactive Power | the default |
+   | `arithmetic` | `I_arith(t)`: the current magnitudes added | the more conservative option |
+
+   [Ex] The vector sum is the method of the standard's Option 5b example
+   (Eq. 71 to 76): three resources of 40 MVA at 0.85 power factor and
+   20 Mvar of static compensation give `102.0 MW + j83.2 Mvar = 131.6 MVA`
+   and 3470 A at 21.905 kV (the standard prints 3473 A from rounded
+   values). The default reproduces the example. [Tool] The arithmetic sum
+   is the upper bound, reached with every contribution in phase. It is
+   never below the vector sum (3690 A on the example, 6.35 % higher), so
+   `arithmetic` can fail an element that the default passes and never the
+   reverse.
+
+   A field that is not entered takes the default and is reported as
+   "default of the software"; an entered value, also `vectorAtRatedPowerFactor`,
+   is reported as "selected by the engineer". Both sums are reported at
+   the limiting time of the sum in effect
+   (`CharacteristicOutcome.capabilityArithmetic`, `capabilityVector`).
+   The basis entry `choice:capability-sum` lists every element with a
+   calculated Option 5b.
 4. A curve is valid when it has a reference, starts at time 0, has strictly
    increasing times, non-increasing multiples and no multiple below 1.0;
    otherwise `capability-curve-invalid` and Option 5b is `invalidInputs`.
@@ -2228,14 +2502,23 @@ static or dynamic reactive devices (Figure A).
 
 ### 14.4 The Option 5b test
 
-Available only when: the application is `asyncGenerator`; the element is
-not on the GSU (section 5.4), whatever `appliedOn` says (section 6, note
-4); the element is an overcurrent element; every in-service asynchronous
-resource behind has a
-valid capability curve; the low side of `pickupTolerance` is entered
-(section 14.2); for a time-delayed element `curve` and both terms of
-`timeTolerance` are entered. A missing curve never counts as a flat
-capability, and a tolerance that is not entered never counts as zero.
+Option 5b is in the cell of the application `asyncGenerator` alone
+(section 9.2): the relay of a feeder, whose `B` is smaller than `Z`
+(section 6). The relay that carries the whole plant has the application
+`gsuAsync` and no Option 5b, however finely the plant is drawn. [Std]
+Table 1 gives the relays on the generator side of the GSU Options 10 to
+12 and no capability alternative. Elsewhere Option 5b is evaluated only
+under an override that selects `application = asyncGenerator` with its
+reason (section 16.4).
+
+The option is `available` when: the element is of the family `current`;
+every in-service asynchronous resource behind has a valid capability
+curve; the low side of `pickupTolerance` is entered (section 14.2); for a
+time-delayed element `curve` and both terms of `timeTolerance` are
+entered. A missing curve never counts as a flat capability, and a
+tolerance that is not entered never counts as zero: the option is then
+`missingInputs`. A 51V-R is tested with its pickup setting; the choice
+`restrained-overcurrent-voltage` does not act on Option 5b (section 13.1).
 
 Because the capability does not increase with time, the resources can
 deliver the current `I_cap` just before a time `tau` continuously for the
@@ -2264,17 +2547,27 @@ limiting time and current are reported
 The test ends at 900 s [Tool: Figure A assigns longer times to Exclusion 7].
 For each configuration the test is made with the resources in service.
 
+The test is made twice in each configuration: with the sum in effect and
+with the other sum of the choice `capability-sum` (section 14.3). The
+reported clearance, limiting time and limiting current, and the outcome
+of the option, are those of the sum in effect. The second test serves one
+purpose: when the outcome of Option 5b (met in every configuration, or
+not) differs between the two sums, `choice-changes-outcome` (Warning) is
+raised on the element (section 10.3).
+
 ## 15. Exclusions
 
 An exclusion is claimed with `ProtectionElement.exclusion`. Exclusion 8 is
 stated on the trip unit. The engine checks what the model lets it check; for
 the rest it requires the entity's justification and evidence and reports the
-claim as "claimed, not verified by the tool".
+claim as "claimed, not verified by the tool". Every claim, and every trip
+unit stated non-adjustable, is an entry of the basis record (key
+`exclusion:<elementId>`, section 22).
 
 | Exclusion | Applies to | Check | Outcome |
 | --- | --- | --- | --- |
 | 1, 2, 4, 5 | any element | Not checkable. `justification` and `evidenceReference` are required. | Both entered: `Excluded`, check `notCheckable`, `exclusion-not-verified` (Info). Either empty: `Incomplete`, the empty field is a missing input. |
-| 3 | an instantaneous overcurrent element (50) | `supervisedElement` names the supervised element: another element, of type distance, fed from the same current transformers as the claiming element (the same set of cut devices, section 5.2). A missing name is a missing input; a name that is no element, the claiming element itself, not a distance element or an element on other CTs raises `supervised-element-invalid`. | The named element is enabled and its status is `Compliant`: `Excluded`, check `verified`, `exclusion-3-supervision-not-verified` (Info). Any other status of the named element: check `failed`, the element is evaluated as a 50. Rules 8 and 9. |
+| 3 | an instantaneous overcurrent element (50) | `supervisedElement` names the supervised element: another element, of type distance, fed from the same current transformers as the claiming element (the same set of cut devices, section 5.2). A missing name is a missing input; a name that is no element, the claiming element itself, not a distance element or an element on other CTs raises `supervised-element-invalid`. | The named element is enabled and its status is `Compliant`, by the tool or by an override (rule 9): `Excluded`, check `verified`, `exclusion-3-supervision-not-verified` (Info). Any other status of the named element: check `failed`, the element is evaluated as a 50. Rules 8 and 9. |
 | 6 | a 51 element, application `syncGenerator`, curve family extremely inverse (`ieeeExtremelyInverse`, `iecExtremelyInverse`, `selU4`, `geIacExtremelyInverse`, `geAnsiExtremelyInverse`, or `parametric` with `p = 2`) | With `I_r = sum of 1000 x nameplateMva / (sqrt(3) x ratedKv)` of the synchronous units behind: (a) `I_low >= 1.15 x I_r`; (b) `t_low(2.18 x I_r) >= 7 s`. Needs the curve, the low side of `pickupTolerance` and both terms of `timeTolerance` (section 14.2; zero is a valid entry, not entered is a missing input). | Both hold: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
 | 7 | a time-delayed overcurrent element (51, 67 time, long-time, short-time, and a 50 or 67 instantaneous with a definite time delay greater than 0), wherever it is applied | `t_low(I) >= 900 s` at `I` = the largest `I_lim` among the available options of the element. Needs the curve, the low side of `pickupTolerance`, both terms of `timeTolerance` (section 14.2; zero is a valid entry, not entered is a missing input) and at least one available option. | Holds: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
 | 8 | every element of a trip unit with `nonAdjustable = true` | Statement on the trip unit. | `Excluded`, check `notCheckable`. A claim of Exclusion 8 on an element raises `exclusion-8-not-claimable`. |
@@ -2326,18 +2619,22 @@ Rules:
    that Exclusion 3 excludes. `ExclusionResult.supervisedElement` reports
    the named element, whether it is valid, and its status and status code.
 9. Exclusion 3, status of the supervised element. Only `Compliant` holds
-   the exclusion: that is the tool's own finding that the distance element
-   meets an option, and it includes an element with a beyond-Table-1 reason
-   whose calculation is `Compliant` under an effective acceptance (section
-   16.3, rule 4). Every other status fails the check: `NonCompliant`;
-   `Incomplete`; `ReviewRequired`, whatever its `calculatedStatus` (for
-   example a distance element behind a three-winding GSU that is calculated
-   as compliant and not yet accepted: the review of the distance element
-   comes first); `EntityEvaluated` (not a finding of the tool);
-   `Excluded` and `NotApplicable` (the distance element is itself not set
-   against the criteria); and a disabled element. The fault detector is
-   then evaluated as a 50, so nothing leaves the study on the strength of
-   an element whose own result is open. Fixture `v26-supervised-element`.
+   the exclusion: the distance element meets an option. It holds in each
+   of these cases:
+
+   | The supervised element is `Compliant` | `ExclusionResult.supervisedByOverride` |
+   | --- | --- |
+   | by the tool's own derivation, an elected option inside the derived cell included (section 10.3), also when its basis holds an entry that extends Table 1 (`ElementResult.extendsTable1`) | `false` |
+   | by an override of kind `calculation` with a reason (section 16.4) | `true`; `checkDetail` says "the supervised element is compliant by the engineer's override" and names the reason |
+
+   Every other status fails the check: `NonCompliant`; `Incomplete`;
+   `NotSupported` (the tool calculated nothing for the distance element);
+   `EntityEvaluated` (not a finding of the tool); `NotApplicable`, by a
+   statement of the engineer (`not-subject-by-statement`) or by the tool,
+   and `Excluded` (the distance element is itself not set against the
+   criteria); and a disabled element. The fault detector is then
+   evaluated as a 50, so nothing leaves the study on the strength of an
+   element whose own result is open. Fixture `v26-supervised-element`.
 
 ## 16. Statuses
 
