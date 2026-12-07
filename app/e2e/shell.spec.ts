@@ -281,3 +281,31 @@ test("file shortcuts: Ctrl+S, Ctrl+Shift+S, Ctrl+O and Ctrl+N", async ({ page })
   await expect(page.getByTestId("project-info-dialog")).toHaveCount(0);
   expect(await names(page)).toEqual(["GRID1"]);
 });
+
+test("the report commands have their place, and say so while this build cannot write a report", async ({ page }) => {
+  // Where the commands of the results go: the right end of the panel header. Nothing is offered yet.
+  await expect(page.getByTestId("results-actions")).toHaveCount(1);
+  await expect(page.getByTestId("results-actions")).toBeHidden();
+
+  const formats = await page.evaluate(() => window.__prc025!.reportFormats());
+  test.skip(formats.length > 0, "this build has a report generator; the rest is about a build without one");
+
+  // Asked for anyway, the command explains itself and writes nothing.
+  await placeByClick(page, "grid", 300, 80);
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  const written = page.evaluate(() =>
+    window.__prc025!.exportReport({ id: "pdf", label: "PDF document", extension: "pdf" }),
+  );
+  const error = page.getByTestId("error-dialog");
+  await expect(error).toBeVisible();
+  await expect(error).toContainText("The report could not be written");
+  await expect(page.getByTestId("error-dialog-message")).toHaveText("No PDF document was written.");
+  await expect(page.getByTestId("error-dialog-detail")).toHaveText("This version cannot write reports yet.");
+  await page.getByTestId("error-dialog-ok").click();
+  expect(await written).toBe(false);
+  expect(downloads).toBe(0);
+  // The file commands are free again afterwards.
+  const saved = await saveVia(page, () => page.keyboard.press("Control+s"));
+  expect(JSON.parse(saved.text).nodes).toHaveLength(1);
+});

@@ -319,6 +319,33 @@
    "url": "https://na.eventscloud.com/file_uploads/f199a80c111d312d954c61fb022761a7_5_SEL_387-0-5-6_IM_20100324.pdf",
    "pages_or_section": "being read",
    "access": "read-directly"
+  },
+  {
+   "id": "G1",
+   "title": "SEL-300G Multifunction Generator Relay Instruction Manual",
+   "document": "instruction manual; local file sel-300g-ips.pdf (732 PDF pages; third-party copy carrying a store.ips.us watermark)",
+   "revision_or_date": "date code 20081231 (title page and page footers; part number PM300G-01)",
+   "url": "https://docs.ips.us/docs/W1003549.pdf (same date code as S1; the local copy was supplied on disk)",
+   "pages_or_section": "PDF p. 21-22 (printed 1-15, 1-16) Specifications: distance element, 51N/51G, 51V, 51C, 27/59. PDF p. 33-34 (2-5, 2-6) CTR, CTRD, CTRN, PTR, PTRN, PTRS, VNOM, INOM. PDF p. 37 (2-9) FNOM, DELTA_Y (text layer). PDF p. 38-47 (2-10 to 2-19) distance elements and load encroachment; Figures 2.5 and 2.6 on PDF p. 45 (2-17). PDF p. 72 (2-44) 51N, 51G settings. PDF p. 80 (2-52) time-overcurrent equations; PDF p. 81-83 (2-53 to 2-55) Figures 2.30-2.39. PDF p. 83-84, 86, 88 (2-55, 2-56, 2-58, 2-60) 51C and 51V text and settings, Figure 2.42. PDF p. 89-90 (2-61, 2-62) undervoltage settings 27PP1. Text layer and rendered page images.",
+   "access": "read-directly"
+  },
+  {
+   "id": "G2",
+   "title": "SEL-300G Multifunction Generator Relay Instruction Manual",
+   "document": "instruction manual; local file sel-300g-2021.pdf (744 PDF pages)",
+   "revision_or_date": "date code 20211202 (title page and page footers; part number PM300G-01)",
+   "url": "https://www.globalpowerinc.com/public/assets/library-tech/inst-manuals/relays/sel/sel-relay-im/sel-300g_im_20211202.pdf (same date code as S3; the local copy was supplied on disk)",
+   "pages_or_section": "PDF p. 22 (printed 1-12) AC current inputs. PDF p. 24-26 (1-14 to 1-16) Specifications: distance element, 51N/51G, 51V, 51C, 27/59. PDF p. 37-38 (2-5, 2-6) CTR, CTRD, CTRN, PTR, PTRN, PTRS, VNOM, INOM. PDF p. 41 (2-9) FNOM, DELTA_Y. PDF p. 42-51 (2-10 to 2-19) distance elements (mho and compensator), load encroachment, Figures 2.5 to 2.10. PDF p. 76 (2-44) 51N, 51G settings. PDF p. 84 (2-52) time-overcurrent equations; PDF p. 85-87 (2-53 to 2-55) Figures 2.30-2.39 (curve vertices extracted from the vector drawing). PDF p. 87-88, 90, 92 (2-55, 2-56, 2-58, 2-60) 51C and 51V text and settings, Figure 2.42. PDF p. 93-94 (2-61, 2-62) undervoltage settings 27PP1. PDF p. 301-303, 307 settings sheets. PDF p. 353-356 (7-21 to 7-24) distance element test. PDF p. 406-410 (7-74 to 7-78) 51V test. PDF p. 592, 595-596, 600, 602-605 (A-6, A-9, A-10, A-14, A-16 to A-19) Appendix A firmware and manual revision history. Text layer and rendered page images.",
+   "access": "read-directly"
+  },
+  {
+   "id": "G3",
+   "title": "SEL-700G Generator and Intertie Protection Relays (SEL-700G0, SEL-700G1, SEL-700GT, SEL-700GW) Instruction Manual",
+   "document": "instruction manual; local file sel-700g.pdf (814 PDF pages)",
+   "revision_or_date": "date code 20150521 (title page and page footers; part number PM700G-01)",
+   "url": "https://na.eventscloud.com/file_uploads/efd5f81bc6a337b1ee824729195c6a3f_SEL700G.pdf (same date code as S7; the local copy was supplied on disk)",
+   "pages_or_section": "PDF p. 42 (printed 1.12) AC current and voltage inputs. PDF p. 45-47 (1.15 to 1.17) Specifications: 50, 51, 27, distance (21), 51V, 51C. PDF p. 108-110 (4.4 to 4.6) Table 4.2 configuration settings, INOM, Example 4.2, VNOM range. PDF p. 150-154 (4.46 to 4.50) compensator distance elements, Table 4.8, Figures 4.24 to 4.26. PDF p. 155-159 (4.51 to 4.55) 51C and 51V, Table 4.9, Figures 4.28 to 4.30. PDF p. 196-199 (4.92 to 4.95) time-overcurrent elements, Tables 4.21 to 4.24. PDF p. 200-201 (4.96, 4.97) Tables 4.25 and 4.26 curve equations; PDF p. 202-204 (4.98 to 4.100) Figures 4.62-4.71 (curve vertices extracted from the vector drawing). PDF p. 237-240 (4.133 to 4.136) load encroachment, Table 4.37, Figure 4.94. PDF p. 249, 251 (4.145, 4.147) Table 4.43 undervoltage settings, Figure 4.101. PDF p. 384, 388 (SET.12, SET.16) settings sheets. Text layer and rendered page images.",
+   "access": "read-directly"
   }
  ],
  "time_overcurrent_curves": [
@@ -332,14 +359,24 @@
     "p_exponent": 0.02,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.0226 + 0.0104/(M^0.02 - 1))",
     "reset_numerator_tr": 1.08,
-    "reset_form": "tr = TD x 1.08 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S14]"
+    "reset_form": "tr = TD x 1.08 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'U.S. Moderately Inverse Curve: U1'": "tp = TD • (0.0226 + 0.0104/(M^0.02 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves', row 'U1 (Moderately Inverse)'": "t_p = TD • (0.0226 + 0.0104/(M^0.02 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (1.08/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (1.08/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.5,
     "max": 15.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -418,10 +455,195 @@
     "S14",
     "S9",
     "S15",
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "As printed (fragment of SEL-487E Table 4.3): 'Tp | TD | 0.0226 | 0.0104 / M0.02 | 1 / 1.08', that is tp = TD x (0.0226 + 0.0104/(M^0.02 - 1)) and tr = TD x 1.08/(1 - M^2). The same constants appear in the SEL-751A and SEL-587Z tables, and in the OPAL-RT table (A = 0.0226, B = 0.0104, P = 0.02), which was found with a query that did not contain the numbers. Identical to selU1 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (10.6753 s) to 30 (0.1703 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. Plausibility only, not a confirmation: five times this curve (TD = 5) lies 0.7 % to 0.9 % above the IEEE C37.112 moderately inverse curve at TD = 1 (0.114 + 0.0515/(M^0.02 - 1), constants as in architecture.md 14.1) for M from 1.5 to 20, which rules out a gross error of magnitude or exponent but does not confirm the digits."
+   "status": "manual-read-two-documents",
+   "note": "As printed (fragment of SEL-487E Table 4.3): 'Tp | TD | 0.0226 | 0.0104 / M0.02 | 1 / 1.08', that is tp = TD x (0.0226 + 0.0104/(M^0.02 - 1)) and tr = TD x 1.08/(1 - M^2). The same constants appear in the SEL-751A and SEL-587Z tables, and in the OPAL-RT table (A = 0.0226, B = 0.0104, P = 0.02), which was found with a query that did not contain the numbers. Identical to selU1 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (10.6753 s) to 30 (0.1703 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. Plausibility only, not a confirmation: five times this curve (TD = 5) lies 0.7 % to 0.9 % above the IEEE C37.112 moderately inverse curve at TD = 1 (0.114 + 0.0515/(M^0.02 - 1), constants as in architecture.md 14.1) for M from 1.5 to 20, which rules out a gross error of magnitude or exponent but does not confirm the digits. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: single-source [S14]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.0226 + 0.0104/(M^0.02 – 1))' and 'tr = TD • (1.08/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.0226 + 0.0104/(M^0.02 – 1))' and 't_r = TD • (1.08/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x (0.0226 + 0.0104 / (M^0.02 - 1)). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00005 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.62 (PDF p. 202, printed 4.98): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 493 vertices, largest deviation of a vertex from the equation 0.13 %; at whole multiples: TD 1, M = 2: figure 0.7685 s, equation 0.7676 s; TD 1, M = 5: figure 0.3406 s, equation 0.3405 s; TD 1, M = 10: figure 0.2433 s, equation 0.2433 s; TD 1, M = 20: figure 0.191 s, equation 0.191 s. [G2] Figure 2.30 (PDF p. 85, printed 2-53): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 491 vertices, largest deviation of a vertex from the equation 0.14 %; at whole multiples: TD 1, M = 2: figure 0.7682 s, equation 0.7676 s; TD 1, M = 5: figure 0.3403 s, equation 0.3405 s; TD 1, M = 10: figure 0.2433 s, equation 0.2433 s; TD 1, M = 20: figure 0.191 s, equation 0.191 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "single-source [S14]",
+    "reset_form": "tr = TD x 1.08 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.62",
+      "pdf_page": 202,
+      "printed_page": "4.98",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 493,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.13,
+      "axis_fit_largest_residual_pt": 0.057,
+      "points_per_decade_of_time": 69.8,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 0.7685,
+        "t_equation_s": 0.7676,
+        "difference_percent": 0.12
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.4909,
+        "t_equation_s": 0.4907,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.3406,
+        "t_equation_s": 0.3405,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.2433,
+        "t_equation_s": 0.2433,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.191,
+        "t_equation_s": 0.191,
+        "difference_percent": -0.01
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.30",
+      "pdf_page": 85,
+      "printed_page": "2-53",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 491,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.14,
+      "axis_fit_largest_residual_pt": 0.063,
+      "points_per_decade_of_time": 62.2,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 0.7682,
+        "t_equation_s": 0.7676,
+        "difference_percent": 0.08
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.4904,
+        "t_equation_s": 0.4907,
+        "difference_percent": -0.06
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.3403,
+        "t_equation_s": 0.3405,
+        "difference_percent": -0.06
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.2433,
+        "t_equation_s": 0.2433,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.191,
+        "t_equation_s": 0.191,
+        "difference_percent": -0.04
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of U1, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.25, row U1 (Moderately Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 202,
+     "printed_page": "4.98",
+     "what": "Figure 4.62, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 85,
+     "printed_page": "2-53",
+     "what": "Figure 2.30, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "U2",
@@ -433,14 +655,24 @@
     "p_exponent": 2,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.180 + 5.95/(M^2 - 1))",
     "reset_numerator_tr": 5.95,
-    "reset_form": "tr = TD x 5.95 / (1 - M^2), M < 1",
-    "reset_status": "recollection-not-confirmed"
+    "reset_form": "tr = TD x 5.95 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'U.S. Inverse Curve: U2'": "tp = TD • (0.180 + 5.95/(M^2 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves', row 'U2 (Inverse)'": "t_p = TD • (0.180 + 5.95/(M^2 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (5.95/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (5.95/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.5,
     "max": 15.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -518,10 +750,202 @@
    "sources": [
     "S15",
     "S16",
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "As reported from the SEL-501 manual: time dial times (0.180 + 5.95/(M^2 - 1)); the SEL-587Z table shows the same pair, and the OPAL-RT table gives A = 0.180, B = 5.95, P = 2 (query without the numbers). The reset constant 5.95 was not seen in any search result and is a recollection. Identical to selU2 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (58.2288 s) to 30 (0.1866 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. architecture.md 14.1 and the other vendor files hold no curve with which U2 could be compared, so there is no numeric cross-check of 0.180 and 5.95."
+   "status": "manual-read-two-documents",
+   "note": "As reported from the SEL-501 manual: time dial times (0.180 + 5.95/(M^2 - 1)); the SEL-587Z table shows the same pair, and the OPAL-RT table gives A = 0.180, B = 5.95, P = 2 (query without the numbers). The reset constant 5.95 was not seen in any search result and is a recollection. Identical to selU2 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (58.2288 s) to 30 (0.1866 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. architecture.md 14.1 and the other vendor files hold no curve with which U2 could be compared, so there is no numeric cross-check of 0.180 and 5.95. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: recollection-not-confirmed. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.180 + 5.95/(M^2 – 1))' and 'tr = TD • (5.95/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.180 + 5.95/(M^2 – 1))' and 't_r = TD • (5.95/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x (0.180 + 5.95 / (M^2 - 1)). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00005 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.63 (PDF p. 202, printed 4.98): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 495 vertices, largest deviation of a vertex from the equation 0.07 %; at whole multiples: TD 1, M = 2: figure 2.164 s, equation 2.163 s; TD 1, M = 5: figure 0.4282 s, equation 0.4279 s; TD 1, M = 10: figure 0.2402 s, equation 0.2401 s; TD 1, M = 20: figure 0.1949 s, equation 0.1949 s. [G2] Figure 2.31 (PDF p. 85, printed 2-53): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 494 vertices, largest deviation of a vertex from the equation 0.21 %; at whole multiples: TD 1, M = 2: figure 2.166 s, equation 2.163 s; TD 1, M = 5: figure 0.4282 s, equation 0.4279 s; TD 1, M = 10: figure 0.2402 s, equation 0.2401 s; TD 1, M = 20: figure 0.1951 s, equation 0.1949 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "recollection-not-confirmed",
+    "reset_form": "tr = TD x 5.95 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.63",
+      "pdf_page": 202,
+      "printed_page": "4.98",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 495,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.07,
+      "axis_fit_largest_residual_pt": 0.055,
+      "points_per_decade_of_time": 68.9,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 2.1643,
+        "t_equation_s": 2.1633,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.9236,
+        "t_equation_s": 0.9238,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.4282,
+        "t_equation_s": 0.4279,
+        "difference_percent": 0.06
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.2402,
+        "t_equation_s": 0.2401,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.1949,
+        "t_equation_s": 0.1949,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1,
+        "M": 30,
+        "t_figure_s": 0.1866,
+        "t_equation_s": 0.1866,
+        "difference_percent": 0.01
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.31",
+      "pdf_page": 85,
+      "printed_page": "2-53",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 494,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.21,
+      "axis_fit_largest_residual_pt": 0.063,
+      "points_per_decade_of_time": 62.3,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 2.1659,
+        "t_equation_s": 2.1633,
+        "difference_percent": 0.12
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.9236,
+        "t_equation_s": 0.9238,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.4282,
+        "t_equation_s": 0.4279,
+        "difference_percent": 0.07
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.2402,
+        "t_equation_s": 0.2401,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.1951,
+        "t_equation_s": 0.1949,
+        "difference_percent": 0.07
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of U2, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.25, row U2 (Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 202,
+     "printed_page": "4.98",
+     "what": "Figure 4.63, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 85,
+     "printed_page": "2-53",
+     "what": "Figure 2.31, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "U3",
@@ -533,14 +957,24 @@
     "p_exponent": 2,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.0963 + 3.88/(M^2 - 1))",
     "reset_numerator_tr": 3.88,
-    "reset_form": "tr = TD x 3.88 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 3.88 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'U.S. Very Inverse Curve: U3'": "tp = TD • (0.0963 + 3.88/(M^2 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves', row 'U3 (Very Inverse)'": "t_p = TD • (0.0963 + 3.88/(M^2 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (3.88/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (3.88/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.5,
     "max": 15.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -617,10 +1051,195 @@
    ],
    "sources": [
     "S15",
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "As printed (fragment of SEL-587Z Table 3.4): 'tp | TD | 0.0963 3.88 M2 | 1'. OPAL-RT row: 'US (U3) | Very Inverse | 0.0963 | 3.88 | 2 | 0 | 3.88 | 2'. Identical to selU3 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00004 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (37.9500 s) to 30 (0.1006 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. Plausibility only, not a confirmation: five times this curve (TD = 5) lies 1.1 % to 1.9 % below the IEEE C37.112 very inverse curve at TD = 1 (0.491 + 19.61/(M^2 - 1), constants as in architecture.md 14.1) for M from 1.5 to 20, which rules out a gross error of magnitude or exponent but does not confirm the digits."
+   "status": "manual-read-two-documents",
+   "note": "As printed (fragment of SEL-587Z Table 3.4): 'tp | TD | 0.0963 3.88 M2 | 1'. OPAL-RT row: 'US (U3) | Very Inverse | 0.0963 | 3.88 | 2 | 0 | 3.88 | 2'. Identical to selU3 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00004 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (37.9500 s) to 30 (0.1006 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. Plausibility only, not a confirmation: five times this curve (TD = 5) lies 1.1 % to 1.9 % below the IEEE C37.112 very inverse curve at TD = 1 (0.491 + 19.61/(M^2 - 1), constants as in architecture.md 14.1) for M from 1.5 to 20, which rules out a gross error of magnitude or exponent but does not confirm the digits. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.0963 + 3.88/(M^2 – 1))' and 'tr = TD • (3.88/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.0963 + 3.88/(M^2 – 1))' and 't_r = TD • (3.88/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x (0.0963 + 3.88 / (M^2 - 1)). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00004 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.64 (PDF p. 202, printed 4.98): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 495 vertices, largest deviation of a vertex from the equation 0.04 %; at whole multiples: TD 1, M = 2: figure 1.39 s, equation 1.39 s; TD 1, M = 5: figure 0.2581 s, equation 0.258 s; TD 1, M = 10: figure 0.1355 s, equation 0.1355 s; TD 1, M = 20: figure 0.106 s, equation 0.106 s. [G2] Figure 2.32 (PDF p. 85, printed 2-53): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 494 vertices, largest deviation of a vertex from the equation 0.22 %; at whole multiples: TD 1, M = 2: figure 1.391 s, equation 1.39 s; TD 1, M = 5: figure 0.2581 s, equation 0.258 s; TD 1, M = 10: figure 0.1356 s, equation 0.1355 s; TD 1, M = 20: figure 0.106 s, equation 0.106 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 3.88 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.64",
+      "pdf_page": 202,
+      "printed_page": "4.98",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 495,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.04,
+      "axis_fit_largest_residual_pt": 0.053,
+      "points_per_decade_of_time": 69.7,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 1.3904,
+        "t_equation_s": 1.3896,
+        "difference_percent": 0.05
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.5813,
+        "t_equation_s": 0.5813,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.2581,
+        "t_equation_s": 0.258,
+        "difference_percent": 0.05
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.1355,
+        "t_equation_s": 0.1355,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.106,
+        "t_equation_s": 0.106,
+        "difference_percent": -0.01
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.32",
+      "pdf_page": 85,
+      "printed_page": "2-53",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 494,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.22,
+      "axis_fit_largest_residual_pt": 0.06,
+      "points_per_decade_of_time": 60.0,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 1.3913,
+        "t_equation_s": 1.3896,
+        "difference_percent": 0.12
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.5812,
+        "t_equation_s": 0.5813,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.2581,
+        "t_equation_s": 0.258,
+        "difference_percent": 0.06
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.1356,
+        "t_equation_s": 0.1355,
+        "difference_percent": 0.06
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.106,
+        "t_equation_s": 0.106,
+        "difference_percent": 0.01
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of U3, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.25, row U3 (Very Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 202,
+     "printed_page": "4.98",
+     "what": "Figure 4.64, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 85,
+     "printed_page": "2-53",
+     "what": "Figure 2.32, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "U4",
@@ -632,14 +1251,24 @@
     "p_exponent": 2,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.0352 + 5.67/(M^2 - 1))",
     "reset_numerator_tr": 5.67,
-    "reset_form": "tr = TD x 5.67 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 5.67 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'U.S. Extremely Inverse Curve: U4'": "tp = TD • (0.0352 + 5.67/(M^2 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves', row 'U4 (Extremely Inverse)'": "t_p = TD • (0.0352 + 5.67/(M^2 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (5.67/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (5.67/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.5,
     "max": 15.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -717,10 +1346,195 @@
    "sources": [
     "S12",
     "S9",
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "As printed (fragment of SEL-751A Table 4.13): 'tp | TD | 0.0352 / 5.67'; the SEL-787 Table 4.14 shows the same pair. OPAL-RT row: 'US (U4) | Extremely Inverse | 0.0352 | 5.67 | 2 | 0 | 5.67 | 2'. Identical to selU4 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (55.3523 s) to 30 (0.0415 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. Plausibility only, not a confirmation: against the IEEE C37.112 extremely inverse curve at TD = 1 (0.1217 + 28.2/(M^2 - 1), constants as in architecture.md 14.1), five times this curve has almost the same numerator (5 x 5.67 = 28.35) and is 0.8 % slower at M = 1.5, 1.1 % at M = 2 and 2.0 % at M = 3; above that the difference grows (+4.7 % at M = 5, +13.7 % at M = 10, +28.4 % at M = 20) because the constant terms differ (5 x 0.0352 = 0.176 against 0.1217). The comparison supports the numerator and the exponent; it does not test the constant term 0.0352."
+   "status": "manual-read-two-documents",
+   "note": "As printed (fragment of SEL-751A Table 4.13): 'tp | TD | 0.0352 / 5.67'; the SEL-787 Table 4.14 shows the same pair. OPAL-RT row: 'US (U4) | Extremely Inverse | 0.0352 | 5.67 | 2 | 0 | 5.67 | 2'. Identical to selU4 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (55.3523 s) to 30 (0.0415 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. Plausibility only, not a confirmation: against the IEEE C37.112 extremely inverse curve at TD = 1 (0.1217 + 28.2/(M^2 - 1), constants as in architecture.md 14.1), five times this curve has almost the same numerator (5 x 5.67 = 28.35) and is 0.8 % slower at M = 1.5, 1.1 % at M = 2 and 2.0 % at M = 3; above that the difference grows (+4.7 % at M = 5, +13.7 % at M = 10, +28.4 % at M = 20) because the constant terms differ (5 x 0.0352 = 0.176 against 0.1217). The comparison supports the numerator and the exponent; it does not test the constant term 0.0352. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.0352 + 5.67/(M^2 – 1))' and 'tr = TD • (5.67/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.0352 + 5.67/(M^2 – 1))' and 't_r = TD • (5.67/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x (0.0352 + 5.67 / (M^2 - 1)). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00005 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.65 (PDF p. 202, printed 4.98): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 495 vertices, largest deviation of a vertex from the equation 0.12 %; at whole multiples: TD 1, M = 2: figure 1.928 s, equation 1.925 s; TD 1, M = 5: figure 0.2716 s, equation 0.2714 s; TD 1, M = 10: figure 0.0925 s, equation 0.0925 s; TD 1, M = 20: figure 0.0494 s, equation 0.0494 s. [G2] Figure 2.33 (PDF p. 85, printed 2-53): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 495 vertices, largest deviation of a vertex from the equation 0.27 %; at whole multiples: TD 1, M = 2: figure 1.927 s, equation 1.925 s; TD 1, M = 5: figure 0.2715 s, equation 0.2714 s; TD 1, M = 10: figure 0.0926 s, equation 0.0925 s; TD 1, M = 20: figure 0.0494 s, equation 0.0494 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 5.67 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.65",
+      "pdf_page": 202,
+      "printed_page": "4.98",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 495,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.12,
+      "axis_fit_largest_residual_pt": 0.052,
+      "points_per_decade_of_time": 69.4,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 1.9276,
+        "t_equation_s": 1.9252,
+        "difference_percent": 0.13
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.7446,
+        "t_equation_s": 0.744,
+        "difference_percent": 0.08
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.2716,
+        "t_equation_s": 0.2714,
+        "difference_percent": 0.06
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.0925,
+        "t_equation_s": 0.0925,
+        "difference_percent": 0.08
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.0494,
+        "t_equation_s": 0.0494,
+        "difference_percent": 0.05
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.33",
+      "pdf_page": 85,
+      "printed_page": "2-53",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 495,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.27,
+      "axis_fit_largest_residual_pt": 0.057,
+      "points_per_decade_of_time": 60.0,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 1.9274,
+        "t_equation_s": 1.9252,
+        "difference_percent": 0.11
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.7432,
+        "t_equation_s": 0.744,
+        "difference_percent": -0.1
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.2715,
+        "t_equation_s": 0.2714,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.0926,
+        "t_equation_s": 0.0925,
+        "difference_percent": 0.09
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.0494,
+        "t_equation_s": 0.0494,
+        "difference_percent": 0.03
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of U4, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.25, row U4 (Extremely Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 202,
+     "printed_page": "4.98",
+     "what": "Figure 4.65, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 85,
+     "printed_page": "2-53",
+     "what": "Figure 2.33, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "U5",
@@ -732,14 +1546,24 @@
     "p_exponent": 0.02,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.00262 + 0.00342/(M^0.02 - 1))",
     "reset_numerator_tr": 0.323,
-    "reset_form": "tr = TD x 0.323 / (1 - M^2), M < 1",
-    "reset_status": "recollection-not-confirmed"
+    "reset_form": "tr = TD x 0.323 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'U.S. Short-Time Inverse Curve: U5'": "tp = TD • (0.00262 + 0.00342/(M^0.02 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves', row 'U5 (Short-Time Inverse)'": "t_p = TD • (0.00262 + 0.00342/(M^0.02 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (0.323/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (0.323/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.5,
     "max": 15.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -817,10 +1641,195 @@
    "sources": [
     "S12",
     "S9",
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "The SEL-787 Table 4.14 and the SEL-751A Table 4.13 show 0.00262 and 0.00342 for U5 (Short-Time Inverse). OPAL-RT row: 'US (U5) Short-time Inverse 0.00262 | 0.00342 | 0.02'; the exponent 0.02 was seen only there. The reset constant 0.323 was not seen in any search result and is a recollection. Identical to selU5 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (3.5057 s) to 30 (0.0512 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. architecture.md 14.1 and the other vendor files hold no curve with which U5 could be compared, so there is no numeric cross-check of 0.00262 and 0.00342; the exponent 0.02 was seen by the first researcher only in the third-party table [S25]."
+   "status": "manual-read-two-documents",
+   "note": "The SEL-787 Table 4.14 and the SEL-751A Table 4.13 show 0.00262 and 0.00342 for U5 (Short-Time Inverse). OPAL-RT row: 'US (U5) Short-time Inverse 0.00262 | 0.00342 | 0.02'; the exponent 0.02 was seen only there. The reset constant 0.323 was not seen in any search result and is a recollection. Identical to selU5 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (3.5057 s) to 30 (0.0512 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the constants rest on the first researcher's search extracts only (sources listed above); the checker did not find them again in another document and did not find them wrong. architecture.md 14.1 and the other vendor files hold no curve with which U5 could be compared, so there is no numeric cross-check of 0.00262 and 0.00342; the exponent 0.02 was seen by the first researcher only in the third-party table [S25]. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: recollection-not-confirmed. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.25 'Equations Associated With U.S. Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.00262 + 0.00342/(M^0.02 – 1))' and 'tr = TD • (0.323/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.00262 + 0.00342/(M^0.02 – 1))' and 't_r = TD • (0.323/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x (0.00262 + 0.00342 / (M^0.02 - 1)). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00005 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.66 (PDF p. 203, printed 4.99): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 20 (this figure stops at M = 20), 429 vertices, largest deviation of a vertex from the equation 0.04 %; at whole multiples: TD 1, M = 2: figure 0.2478 s, equation 0.2476 s; TD 1, M = 5: figure 0.1072 s, equation 0.1072 s; TD 1, M = 10: figure 0.0752 s, equation 0.0752 s; TD 1, M = 20: figure 0.058 s, equation 0.058 s. [G2] Figure 2.34 (PDF p. 86, printed 2-54): 11 time dials plotted (0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15) from M = 1.5 to M = 30, 491 vertices, largest deviation of a vertex from the equation 0.20 %; at whole multiples: TD 1, M = 2: figure 0.2477 s, equation 0.2476 s; TD 1, M = 5: figure 0.1072 s, equation 0.1072 s; TD 1, M = 10: figure 0.0752 s, equation 0.0752 s; TD 1, M = 20: figure 0.058 s, equation 0.058 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "recollection-not-confirmed",
+    "reset_form": "tr = TD x 0.323 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.66",
+      "pdf_page": 203,
+      "printed_page": "4.99",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 20,
+      "vertices_compared": 429,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.04,
+      "axis_fit_largest_residual_pt": 0.049,
+      "points_per_decade_of_time": 69.3,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 0.2478,
+        "t_equation_s": 0.2476,
+        "difference_percent": 0.06
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.1565,
+        "t_equation_s": 0.1566,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.1072,
+        "t_equation_s": 0.1072,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.0752,
+        "t_equation_s": 0.0752,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.058,
+        "t_equation_s": 0.058,
+        "difference_percent": -0.03
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.34",
+      "pdf_page": 86,
+      "printed_page": "2-54",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.5,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       10,
+       12,
+       15
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 491,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.2,
+      "axis_fit_largest_residual_pt": 0.061,
+      "points_per_decade_of_time": 64.4,
+      "whole_multiples": [
+       {
+        "TD": 1,
+        "M": 2,
+        "t_figure_s": 0.2477,
+        "t_equation_s": 0.2476,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 1,
+        "M": 3,
+        "t_figure_s": 0.1565,
+        "t_equation_s": 0.1566,
+        "difference_percent": -0.04
+       },
+       {
+        "TD": 1,
+        "M": 5,
+        "t_figure_s": 0.1072,
+        "t_equation_s": 0.1072,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1,
+        "M": 10,
+        "t_figure_s": 0.0752,
+        "t_equation_s": 0.0752,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1,
+        "M": 20,
+        "t_figure_s": 0.058,
+        "t_equation_s": 0.058,
+        "difference_percent": -0.06
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of U5, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.25, row U5 (Short-Time Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 203,
+     "printed_page": "4.99",
+     "what": "Figure 4.66, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 86,
+     "printed_page": "2-54",
+     "what": "Figure 2.34, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "C1",
@@ -832,14 +1841,24 @@
     "p_exponent": 0.02,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.14/(M^0.02 - 1))",
     "reset_numerator_tr": 13.5,
-    "reset_form": "tr = TD x 13.5 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 13.5 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'IEC Class A Curve (Standard Inverse): C1' (heading in [G1]: 'I.E.C. Class A Curve (Standard Inverse): C1')": "tp = TD • (0.14/(M^0.02 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves', row 'C1 (Standard Inverse)'": "t_p = TD • (0.14/(M^0.02 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (13.5/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (13.5/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.05,
     "max": 1.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -917,10 +1936,265 @@
    "sources": [
     "S16",
     "S25",
-    "S28"
+    "S28",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "confirmed-two-sources",
-   "note": "SEL-501-2 fragment: constant 0.14 with exponent 0.02 for C1. OPAL-RT row: 'IEC (C1) | Standard Inverse | 0 | 0.14 | 0.02 | 0 | 13.5 | 2'. Identical to iecStandardInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00004 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (143.4016 s) to 30 (1.9889 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2 [S28], read directly, gives t = k / ((G/Gb)^a - 1) with k = 0.14 and a = 0.02 for Type A. ge-ur.json and ge-sr.json record the same K and E for the GE curve IEC A. Status confirmed-two-sources is kept for the operating-time constants on this basis (SEL extract [S16], third-party table [S25], standard [S28]). Still resting on the first researcher's search extracts only: that the SEL curve C1 applies the standard constants without change, the time-dial range and step, and the reset constant. The reset constant is not in [S28]; ge-ur.json records 9.7 for the GE relay against 13.5 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items)."
+   "status": "manual-read-two-documents",
+   "note": "SEL-501-2 fragment: constant 0.14 with exponent 0.02 for C1. OPAL-RT row: 'IEC (C1) | Standard Inverse | 0 | 0.14 | 0.02 | 0 | 13.5 | 2'. Identical to iecStandardInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00004 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (143.4016 s) to 30 (1.9889 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2 [S28], read directly, gives t = k / ((G/Gb)^a - 1) with k = 0.14 and a = 0.02 for Type A. ge-ur.json and ge-sr.json record the same K and E for the GE curve IEC A. Status confirmed-two-sources is kept for the operating-time constants on this basis (SEL extract [S16], third-party table [S25], standard [S28]). Still resting on the first researcher's search extracts only: that the SEL curve C1 applies the standard constants without change, the time-dial range and step, and the reset constant. The reset constant is not in [S28]; ge-ur.json records 9.7 for the GE relay against 13.5 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: confirmed-two-sources; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.14/(M^0.02 – 1))' and 'tr = TD • (13.5/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.14/(M^0.02 – 1))' and 't_r = TD • (13.5/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x 0.14 / (M^0.02 - 1). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00004 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.67 (PDF p. 203, printed 4.99): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 494 vertices, largest deviation of a vertex from the equation 0.05 %; at whole multiples: TD 0.5, M = 2: figure 5.018 s, equation 5.014 s; TD 0.5, M = 5: figure 2.14 s, equation 2.14 s; TD 0.5, M = 10: figure 1.485 s, equation 1.485 s; TD 0.5, M = 20: figure 1.133 s, equation 1.134 s; TD 1, M = 2: figure 10.04 s, equation 10.03 s; TD 1, M = 5: figure 4.28 s, equation 4.28 s; TD 1, M = 10: figure 2.97 s, equation 2.971 s; TD 1, M = 20: figure 2.267 s, equation 2.267 s. [G2] Figure 2.35 (PDF p. 86, printed 2-54): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 491 vertices, largest deviation of a vertex from the equation 0.20 %; at whole multiples: TD 0.5, M = 2: figure 5.018 s, equation 5.014 s; TD 0.5, M = 5: figure 2.14 s, equation 2.14 s; TD 0.5, M = 10: figure 1.486 s, equation 1.485 s; TD 0.5, M = 20: figure 1.134 s, equation 1.134 s; TD 1, M = 2: figure 10.04 s, equation 10.03 s; TD 1, M = 5: figure 4.279 s, equation 4.28 s; TD 1, M = 10: figure 2.971 s, equation 2.971 s; TD 1, M = 20: figure 2.267 s, equation 2.267 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' None of the three manuals names a standard for the curves C1 to C5; they only carry the names 'IEC Class A/B/C', 'IEC Long-Time Inverse' and 'IEC Short-Time Inverse'. Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "confirmed-two-sources",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 13.5 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.67",
+      "pdf_page": 203,
+      "printed_page": "4.99",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 494,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.05,
+      "axis_fit_largest_residual_pt": 0.063,
+      "points_per_decade_of_time": 69.1,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 5.0179,
+        "t_equation_s": 5.0145,
+        "difference_percent": 0.07
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 3.1513,
+        "t_equation_s": 3.151,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 2.1401,
+        "t_equation_s": 2.1399,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 1.485,
+        "t_equation_s": 1.4853,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 1.1335,
+        "t_equation_s": 1.1337,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 10.0366,
+        "t_equation_s": 10.029,
+        "difference_percent": 0.08
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 6.3021,
+        "t_equation_s": 6.3019,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 4.2801,
+        "t_equation_s": 4.2797,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 2.9705,
+        "t_equation_s": 2.9706,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 2.2671,
+        "t_equation_s": 2.2674,
+        "difference_percent": -0.01
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.35",
+      "pdf_page": 86,
+      "printed_page": "2-54",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 491,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.2,
+      "axis_fit_largest_residual_pt": 0.063,
+      "points_per_decade_of_time": 64.5,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 5.0176,
+        "t_equation_s": 5.0145,
+        "difference_percent": 0.06
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 3.15,
+        "t_equation_s": 3.151,
+        "difference_percent": -0.03
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 2.1403,
+        "t_equation_s": 2.1399,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 1.4857,
+        "t_equation_s": 1.4853,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 1.1336,
+        "t_equation_s": 1.1337,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 10.0376,
+        "t_equation_s": 10.029,
+        "difference_percent": 0.09
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 6.3028,
+        "t_equation_s": 6.3019,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 4.2795,
+        "t_equation_s": 4.2797,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 2.9709,
+        "t_equation_s": 2.9706,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 2.2669,
+        "t_equation_s": 2.2674,
+        "difference_percent": -0.02
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of C1, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.26, row C1 (Standard Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 203,
+     "printed_page": "4.99",
+     "what": "Figure 4.67, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 86,
+     "printed_page": "2-54",
+     "what": "Figure 2.35, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "C2",
@@ -932,14 +2206,24 @@
     "p_exponent": 1,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (13.5/(M - 1))",
     "reset_numerator_tr": 47.3,
-    "reset_form": "tr = TD x 47.3 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 47.3 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'IEC Class B Curve (Very Inverse): C2' (heading in [G1]: 'I.E.C. Class B Curve (Very Inverse): C2')": "tp = TD • (13.5/(M – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves', row 'C2 (Very Inverse)'": "t_p = TD • (13.5/(M – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (47.3/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (47.3/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.05,
     "max": 1.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -1017,10 +2301,279 @@
    "sources": [
     "S16",
     "S25",
-    "S28"
+    "S28",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "confirmed-two-sources",
-   "note": "SEL-501-2 fragment of the C2 operating-time equation contains 13.5 (the fragment was garbled; the exponent 1 is from OPAL-RT). OPAL-RT row: C2 '0 / 13.5 / 1 / 0 / 47.3 / 2'. Identical to iecVeryInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00004 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (270.0000 s) to 30 (0.4655 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2 [S28], read directly, gives t = k / ((G/Gb)^a - 1) with k = 13.5 and a = 1.0 for Type B. ge-ur.json and ge-sr.json record the same K and E for the GE curve IEC B. Status confirmed-two-sources is kept for the operating-time constants on this basis (SEL extract [S16], third-party table [S25], standard [S28]). Still resting on the first researcher's search extracts only: that the SEL curve C2 applies the standard constants without change, the time-dial range and step, and the reset constant. The reset constant is not in [S28]; ge-ur.json records 43.2 for the GE relay against 47.3 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items)."
+   "status": "manual-read-two-documents",
+   "note": "SEL-501-2 fragment of the C2 operating-time equation contains 13.5 (the fragment was garbled; the exponent 1 is from OPAL-RT). OPAL-RT row: C2 '0 / 13.5 / 1 / 0 / 47.3 / 2'. Identical to iecVeryInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00004 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (270.0000 s) to 30 (0.4655 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2 [S28], read directly, gives t = k / ((G/Gb)^a - 1) with k = 13.5 and a = 1.0 for Type B. ge-ur.json and ge-sr.json record the same K and E for the GE curve IEC B. Status confirmed-two-sources is kept for the operating-time constants on this basis (SEL extract [S16], third-party table [S25], standard [S28]). Still resting on the first researcher's search extracts only: that the SEL curve C2 applies the standard constants without change, the time-dial range and step, and the reset constant. The reset constant is not in [S28]; ge-ur.json records 43.2 for the GE relay against 47.3 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: confirmed-two-sources; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves'. As printed in the SEL-300G manuals: 'tp = TD • (13.5/(M – 1))' and 'tr = TD • (47.3/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (13.5/(M – 1))' and 't_r = TD • (47.3/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x 13.5 / (M - 1). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00004 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.68 (PDF p. 203, printed 4.99): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 480 vertices, largest deviation of a vertex from the equation 0.10 %; at whole multiples: TD 0.5, M = 2: figure 6.75 s, equation 6.75 s; TD 0.5, M = 5: figure 1.687 s, equation 1.688 s; TD 0.5, M = 10: figure 0.7499 s, equation 0.75 s; TD 0.5, M = 20: figure 0.3552 s, equation 0.3553 s; TD 1, M = 2: figure 13.5 s, equation 13.5 s; TD 1, M = 5: figure 3.374 s, equation 3.375 s; TD 1, M = 10: figure 1.5 s, equation 1.5 s; TD 1, M = 20: figure 0.7104 s, equation 0.7105 s. [G2] Figure 2.36 (PDF p. 86, printed 2-54): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 493 vertices, largest deviation of a vertex from the equation 0.25 %; at whole multiples: TD 0.5, M = 2: figure 6.761 s, equation 6.75 s; TD 0.5, M = 5: figure 1.688 s, equation 1.688 s; TD 0.5, M = 10: figure 0.7504 s, equation 0.75 s; TD 0.5, M = 20: figure 0.3553 s, equation 0.3553 s; TD 1, M = 2: figure 13.53 s, equation 13.5 s; TD 1, M = 5: figure 3.376 s, equation 3.375 s; TD 1, M = 10: figure 1.502 s, equation 1.5 s; TD 1, M = 20: figure 0.7104 s, equation 0.7105 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' None of the three manuals names a standard for the curves C1 to C5; they only carry the names 'IEC Class A/B/C', 'IEC Long-Time Inverse' and 'IEC Short-Time Inverse'. Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "confirmed-two-sources",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 47.3 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.68",
+      "pdf_page": 203,
+      "printed_page": "4.99",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 480,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.1,
+      "axis_fit_largest_residual_pt": 0.05,
+      "points_per_decade_of_time": 69.5,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 6.7497,
+        "t_equation_s": 6.75,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 3.3738,
+        "t_equation_s": 3.375,
+        "difference_percent": -0.04
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 1.6873,
+        "t_equation_s": 1.6875,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 0.7499,
+        "t_equation_s": 0.75,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 0.3552,
+        "t_equation_s": 0.3553,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 13.5004,
+        "t_equation_s": 13.5,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 6.7463,
+        "t_equation_s": 6.75,
+        "difference_percent": -0.05
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 3.3743,
+        "t_equation_s": 3.375,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 1.4997,
+        "t_equation_s": 1.5,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 0.7104,
+        "t_equation_s": 0.7105,
+        "difference_percent": -0.02
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.36",
+      "pdf_page": 86,
+      "printed_page": "2-54",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 493,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.25,
+      "axis_fit_largest_residual_pt": 0.071,
+      "points_per_decade_of_time": 65.4,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 6.7615,
+        "t_equation_s": 6.75,
+        "difference_percent": 0.17
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 3.3728,
+        "t_equation_s": 3.375,
+        "difference_percent": -0.07
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 1.6879,
+        "t_equation_s": 1.6875,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 0.7504,
+        "t_equation_s": 0.75,
+        "difference_percent": 0.05
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 0.3553,
+        "t_equation_s": 0.3553,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 30,
+        "t_figure_s": 0.2327,
+        "t_equation_s": 0.2328,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 13.528,
+        "t_equation_s": 13.5,
+        "difference_percent": 0.21
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 6.7487,
+        "t_equation_s": 6.75,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 3.3755,
+        "t_equation_s": 3.375,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 1.5015,
+        "t_equation_s": 1.5,
+        "difference_percent": 0.1
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 0.7104,
+        "t_equation_s": 0.7105,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 30,
+        "t_figure_s": 0.4656,
+        "t_equation_s": 0.4655,
+        "difference_percent": 0.02
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of C2, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.26, row C2 (Very Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 203,
+     "printed_page": "4.99",
+     "what": "Figure 4.68, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 86,
+     "printed_page": "2-54",
+     "what": "Figure 2.36, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "C3",
@@ -1032,14 +2585,24 @@
     "p_exponent": 2,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (80.0/(M^2 - 1))",
     "reset_numerator_tr": 80.0,
-    "reset_form": "tr = TD x 80.0 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 80.0 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'IEC Class C Curve (Extremely Inverse): C3' (heading in [G1]: 'I.E.C. Class C Curve (Extremely Inverse): C3')": "tp = TD • (80.0/(M^2 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves', row 'C3 (Extremely Inverse)'": "t_p = TD • (80/(M^2 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (80.0/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (80/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.05,
     "max": 1.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -1117,10 +2680,265 @@
    "sources": [
     "S16",
     "S25",
-    "S28"
+    "S28",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "confirmed-two-sources",
-   "note": "SEL-501-2 fragment: constant 80.0 with exponent 2 for C3. OPAL-RT row: C3 '0 / 80 / 2 / 0 / 80 / 2'. Identical to iecExtremelyInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (780.4878 s) to 30 (0.0890 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2 [S28], read directly, gives t = k / ((G/Gb)^a - 1) with k = 80.0 and a = 2.0 for Type C. ge-ur.json and ge-sr.json record the same K and E for the GE curve IEC C. Status confirmed-two-sources is kept for the operating-time constants on this basis (SEL extract [S16], third-party table [S25], standard [S28]). Still resting on the first researcher's search extracts only: that the SEL curve C3 applies the standard constants without change, the time-dial range and step, and the reset constant. The reset constant is not in [S28]; ge-ur.json records 58.2 for the GE relay against 80 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items)."
+   "status": "manual-read-two-documents",
+   "note": "SEL-501-2 fragment: constant 80.0 with exponent 2 for C3. OPAL-RT row: C3 '0 / 80 / 2 / 0 / 80 / 2'. Identical to iecExtremelyInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (780.4878 s) to 30 (0.0890 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2 [S28], read directly, gives t = k / ((G/Gb)^a - 1) with k = 80.0 and a = 2.0 for Type C. ge-ur.json and ge-sr.json record the same K and E for the GE curve IEC C. Status confirmed-two-sources is kept for the operating-time constants on this basis (SEL extract [S16], third-party table [S25], standard [S28]). Still resting on the first researcher's search extracts only: that the SEL curve C3 applies the standard constants without change, the time-dial range and step, and the reset constant. The reset constant is not in [S28]; ge-ur.json records 58.2 for the GE relay against 80 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: confirmed-two-sources; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves'. As printed in the SEL-300G manuals: 'tp = TD • (80.0/(M^2 – 1))' and 'tr = TD • (80.0/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (80/(M^2 – 1))' and 't_r = TD • (80/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x 80.0 / (M^2 - 1). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00005 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.69 (PDF p. 203, printed 4.99): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30 (the lowest time dials leave the frame at its 0.01 s edge before M = 30), 461 vertices, largest deviation of a vertex from the equation 0.15 %; at whole multiples: TD 0.5, M = 2: figure 13.33 s, equation 13.33 s; TD 0.5, M = 5: figure 1.665 s, equation 1.667 s; TD 0.5, M = 10: figure 0.4037 s, equation 0.404 s; TD 0.5, M = 20: figure 0.1001 s, equation 0.1003 s; TD 1, M = 2: figure 26.66 s, equation 26.67 s; TD 1, M = 5: figure 3.331 s, equation 3.333 s; TD 1, M = 10: figure 0.8075 s, equation 0.8081 s; TD 1, M = 20: figure 0.2003 s, equation 0.2005 s. [G2] Figure 2.37 (PDF p. 86, printed 2-54): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30 (the lowest time dials leave the frame at its 0.01 s edge before M = 30), 479 vertices, largest deviation of a vertex from the equation 0.25 %; at whole multiples: TD 0.5, M = 2: figure 13.34 s, equation 13.33 s; TD 0.5, M = 5: figure 1.664 s, equation 1.667 s; TD 0.5, M = 10: figure 0.4039 s, equation 0.404 s; TD 0.5, M = 20: figure 0.1001 s, equation 0.1003 s; TD 1, M = 2: figure 26.67 s, equation 26.67 s; TD 1, M = 5: figure 3.329 s, equation 3.333 s; TD 1, M = 10: figure 0.8081 s, equation 0.8081 s; TD 1, M = 20: figure 0.2002 s, equation 0.2005 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' None of the three manuals names a standard for the curves C1 to C5; they only carry the names 'IEC Class A/B/C', 'IEC Long-Time Inverse' and 'IEC Short-Time Inverse'. Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "confirmed-two-sources",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 80.0 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.69",
+      "pdf_page": 203,
+      "printed_page": "4.99",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 461,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.15,
+      "axis_fit_largest_residual_pt": 0.057,
+      "points_per_decade_of_time": 69.1,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 13.3321,
+        "t_equation_s": 13.3333,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 4.9961,
+        "t_equation_s": 5.0,
+        "difference_percent": -0.08
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 1.6655,
+        "t_equation_s": 1.6667,
+        "difference_percent": -0.07
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 0.4037,
+        "t_equation_s": 0.404,
+        "difference_percent": -0.1
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 0.1001,
+        "t_equation_s": 0.1003,
+        "difference_percent": -0.12
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 26.6631,
+        "t_equation_s": 26.6667,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 9.9916,
+        "t_equation_s": 10.0,
+        "difference_percent": -0.08
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 3.3314,
+        "t_equation_s": 3.3333,
+        "difference_percent": -0.06
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 0.8075,
+        "t_equation_s": 0.8081,
+        "difference_percent": -0.08
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 0.2003,
+        "t_equation_s": 0.2005,
+        "difference_percent": -0.11
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.37",
+      "pdf_page": 86,
+      "printed_page": "2-54",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 479,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.25,
+      "axis_fit_largest_residual_pt": 0.068,
+      "points_per_decade_of_time": 65.4,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 13.3426,
+        "t_equation_s": 13.3333,
+        "difference_percent": 0.07
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 4.9935,
+        "t_equation_s": 5.0,
+        "difference_percent": -0.13
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 1.6639,
+        "t_equation_s": 1.6667,
+        "difference_percent": -0.17
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 0.4039,
+        "t_equation_s": 0.404,
+        "difference_percent": -0.04
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 0.1001,
+        "t_equation_s": 0.1003,
+        "difference_percent": -0.12
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 26.6659,
+        "t_equation_s": 26.6667,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 9.9792,
+        "t_equation_s": 10.0,
+        "difference_percent": -0.21
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 3.3293,
+        "t_equation_s": 3.3333,
+        "difference_percent": -0.12
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 0.8081,
+        "t_equation_s": 0.8081,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 0.2002,
+        "t_equation_s": 0.2005,
+        "difference_percent": -0.13
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of C3, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.26, row C3 (Extremely Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 203,
+     "printed_page": "4.99",
+     "what": "Figure 4.69, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 86,
+     "printed_page": "2-54",
+     "what": "Figure 2.37, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "C4",
@@ -1132,14 +2950,24 @@
     "p_exponent": 1,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (120.0/(M - 1))",
     "reset_numerator_tr": 120.0,
-    "reset_form": "tr = TD x 120.0 / (1 - M), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 120.0 / (1 - M), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'IEC Long-Time Inverse Curve: C4' (heading in [G1]: 'I.E.C. Long-Time Inverse Curve: C4')": "tp = TD • (120.0/(M – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves', row 'C4 (Long-Time Inverse)'": "t_p = TD • (120/(M – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (120.0/(1 – M))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (120/(1 – M))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.05,
     "max": 1.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -1215,10 +3043,265 @@
     }
    ],
    "sources": [
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "No fragment of an SEL manual showed the C4 constants; the SEL manuals only confirm that C4 is the long-time inverse curve [S23, S9]. OPAL-RT row: C4 '0 / 120 / 1 / 0 / 120 / 1' (reset exponent 1, unlike the other curves). The constants agree with recollection and with iecLongTimeInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00003 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (2400.0000 s) to 30 (4.1379 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again: status single-source kept. IS 3231 (Part 3/Sec 2):1987 [S28], read directly, standardises only Types A, B and C and does not contain a long-time inverse curve; ge-ur.json and ge-sr.json hold no long-time inverse curve to compare with."
+   "status": "manual-read-two-documents",
+   "note": "No fragment of an SEL manual showed the C4 constants; the SEL manuals only confirm that C4 is the long-time inverse curve [S23, S9]. OPAL-RT row: C4 '0 / 120 / 1 / 0 / 120 / 1' (reset exponent 1, unlike the other curves). The constants agree with recollection and with iecLongTimeInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00003 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (2400.0000 s) to 30 (4.1379 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again: status single-source kept. IS 3231 (Part 3/Sec 2):1987 [S28], read directly, standardises only Types A, B and C and does not contain a long-time inverse curve; ge-ur.json and ge-sr.json hold no long-time inverse curve to compare with. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves'. As printed in the SEL-300G manuals: 'tp = TD • (120.0/(M – 1))' and 'tr = TD • (120.0/(1 – M))'; as printed in the SEL-700G table: 't_p = TD • (120/(M – 1))' and 't_r = TD • (120/(1 – M))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x 120.0 / (M - 1). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00003 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.70 (PDF p. 204, printed 4.100): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 487 vertices, largest deviation of a vertex from the equation 0.12 %; at whole multiples: TD 0.5, M = 2: figure 60.07 s, equation 60 s; TD 0.5, M = 5: figure 15.01 s, equation 15 s; TD 0.5, M = 10: figure 6.667 s, equation 6.667 s; TD 0.5, M = 20: figure 3.158 s, equation 3.158 s; TD 1, M = 2: figure 120.1 s, equation 120 s; TD 1, M = 5: figure 30.01 s, equation 30 s; TD 1, M = 10: figure 13.33 s, equation 13.33 s; TD 1, M = 20: figure 6.315 s, equation 6.316 s. [G2] Figure 2.38 (PDF p. 87, printed 2-55): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 487 vertices, largest deviation of a vertex from the equation 0.24 %; at whole multiples: TD 0.5, M = 2: figure 59.99 s, equation 60 s; TD 0.5, M = 5: figure 14.99 s, equation 15 s; TD 0.5, M = 10: figure 6.667 s, equation 6.667 s; TD 0.5, M = 20: figure 3.156 s, equation 3.158 s; TD 1, M = 2: figure 120 s, equation 120 s; TD 1, M = 5: figure 29.98 s, equation 30 s; TD 1, M = 10: figure 13.33 s, equation 13.33 s; TD 1, M = 20: figure 6.317 s, equation 6.316 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' None of the three manuals names a standard for the curves C1 to C5; they only carry the names 'IEC Class A/B/C', 'IEC Long-Time Inverse' and 'IEC Short-Time Inverse'. Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 120.0 / (1 - M), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.70",
+      "pdf_page": 204,
+      "printed_page": "4.100",
+      "time_axis_s": [
+       0.1,
+       1000.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 487,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.12,
+      "axis_fit_largest_residual_pt": 0.05,
+      "points_per_decade_of_time": 69.7,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 60.0704,
+        "t_equation_s": 60.0,
+        "difference_percent": 0.12
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 30.0151,
+        "t_equation_s": 30.0,
+        "difference_percent": 0.05
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 15.0062,
+        "t_equation_s": 15.0,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 6.6669,
+        "t_equation_s": 6.6667,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 3.1576,
+        "t_equation_s": 3.1579,
+        "difference_percent": -0.01
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 120.1424,
+        "t_equation_s": 120.0,
+        "difference_percent": 0.12
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 60.0232,
+        "t_equation_s": 60.0,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 30.0129,
+        "t_equation_s": 30.0,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 13.334,
+        "t_equation_s": 13.3333,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 6.3153,
+        "t_equation_s": 6.3158,
+        "difference_percent": -0.01
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.38",
+      "pdf_page": 87,
+      "printed_page": "2-55",
+      "time_axis_s": [
+       0.1,
+       1000.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 487,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.24,
+      "axis_fit_largest_residual_pt": 0.065,
+      "points_per_decade_of_time": 65.5,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 59.9875,
+        "t_equation_s": 60.0,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 29.9702,
+        "t_equation_s": 30.0,
+        "difference_percent": -0.1
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 14.994,
+        "t_equation_s": 15.0,
+        "difference_percent": -0.04
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 6.6668,
+        "t_equation_s": 6.6667,
+        "difference_percent": 0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 3.1565,
+        "t_equation_s": 3.1579,
+        "difference_percent": -0.04
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 119.9956,
+        "t_equation_s": 120.0,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 59.9637,
+        "t_equation_s": 60.0,
+        "difference_percent": -0.06
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 29.9785,
+        "t_equation_s": 30.0,
+        "difference_percent": -0.07
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 13.333,
+        "t_equation_s": 13.3333,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 6.3167,
+        "t_equation_s": 6.3158,
+        "difference_percent": 0.02
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of C4, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.26, row C4 (Long-Time Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 204,
+     "printed_page": "4.100",
+     "what": "Figure 4.70, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 87,
+     "printed_page": "2-55",
+     "what": "Figure 2.38, plotted curves"
+    }
+   ]
   },
   {
    "family_id": "C5",
@@ -1230,14 +3313,24 @@
     "p_exponent": 0.04,
     "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.05/(M^0.04 - 1))",
     "reset_numerator_tr": 4.85,
-    "reset_form": "tr = TD x 4.85 / (1 - M^2), M < 1",
-    "reset_status": "single-source [S25]"
+    "reset_form": "tr = TD x 4.85 / (1 - M^2), M <= 1 as printed (the expression has no value at M = 1)",
+    "reset_status": "manual-read-two-documents [G1 p. 2-52, G2 p. 2-52, G3 p. 4.97]; value unchanged",
+    "manufacturer_form_as_printed": {
+     "SEL-300G [G1] PDF p. 80 and [G2] PDF p. 84 (printed 2-52 in both), under the heading 'IEC Short-Time Inverse Curve: C5' (heading in [G1]: 'I.E.C. Short-Time Inverse Curve: C5')": "tp = TD • (0.05/(M^0.04 – 1))",
+     "SEL-700G [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves', row 'C5 (Short-Time Inverse)'": "t_p = TD • (0.05/(M^0.04 – 1))",
+     "typography": "Printed as a built-up fraction inside the bracket, exponents as superscripts, subscript p in the SEL-700G table; written here on one line with / and ^."
+    },
+    "reset_form_as_printed": {
+     "SEL-300G [G1], [G2] p. 2-52": "tr = TD • (4.85/(1 – M^2))",
+     "SEL-700G [G3] p. 4.97": "t_r = TD • (4.85/(1 – M^2))"
+    }
    },
    "time_dial": {
     "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
     "min": 0.05,
     "max": 1.0,
-    "step": 0.01
+    "step": 0.01,
+    "read_in_manuals": "SEL-300G [G1], [G2]: settings 51CTD, 51VTD, 51NTD, 51GTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' (G2 PDF p. 88, printed 2-56; PDF p. 76, printed 2-44; G1 PDF p. 84, 72); Specifications 'Time Dial: U.S.: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' (G2 PDF p. 26, printed 1-16; G1 PDF p. 22, printed 1-16). SEL-700G [G3]: Specifications 'Time Dial: US: 0.50–15.00, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' for 51P, 51G, 51N, 51Q (PDF p. 45, printed 1.15) and the same for 51V (PDF p. 46, printed 1.16) and 51C (PDF p. 47, printed 1.17); Tables 4.21 to 4.24 '0.50–15.00' for 51_C := U_ and '0.05–1.00' for 51_C := C_ (PDF p. 197-199, printed 4.93 to 4.95). Minimum, maximum and step of this entry agree with the manuals."
    },
    "applies_to_models": [
     "SEL-300G",
@@ -1312,10 +3405,265 @@
     }
    ],
    "sources": [
-    "S25"
+    "S25",
+    "G1",
+    "G2",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "No fragment of an SEL manual showed the C5 constants. OPAL-RT row: C5 '0 / 0.05 / 0.04 / 0 / 4.85 / 2'; a second third-party table of relay curve constants gives the same K = 0.05 and exponent 0.04. The SEL-501-2 manual is reported with four IEC curves only (C1 to C4) [S16]; C5 is listed for the SEL-351S [S17], SEL-700G [S7], SEL-751A [S9], SEL-787 [S12] and SEL-487E [S14]; for the SEL-387 the search results disagree on whether C5 exists [S23, S24]. The constants agree with recollection and with iecShortTimeInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (25.5949 s) to 30 (0.3431 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again in an SEL document: status single-source kept. ge-ur.json (iec_short_inv) and ge-sr.json (IEC-SHORT) record K = 0.05 and E = 0.04 for the GE curve IEC Short Inverse, equal to the constants here; that is agreement on the usual short-time inverse constants, not evidence from an SEL document. IS 3231 (Part 3/Sec 2):1987 [S28] standardises only Types A, B and C and does not contain this curve."
+   "status": "manual-read-two-documents",
+   "note": "No fragment of an SEL manual showed the C5 constants. OPAL-RT row: C5 '0 / 0.05 / 0.04 / 0 / 4.85 / 2'; a second third-party table of relay curve constants gives the same K = 0.05 and exponent 0.04. The SEL-501-2 manual is reported with four IEC curves only (C1 to C4) [S16]; C5 is listed for the SEL-351S [S17], SEL-700G [S7], SEL-751A [S9], SEL-787 [S12] and SEL-487E [S14]; for the SEL-387 the search results disagree on whether C5 exists [S23, S24]. The constants agree with recollection and with iecShortTimeInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool. Check of 2026-12-07 by a second agent. Numeric check: the 10 check values recompute from the recorded constants within rounding (largest difference 0.00005 s). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (25.5949 s) to 30 (0.3431 s), tested in steps of 0.01; the curve is therefore monotonic and positive for every time dial. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again in an SEL document: status single-source kept. ge-ur.json (iec_short_inv) and ge-sr.json (IEC-SHORT) record K = 0.05 and E = 0.04 for the GE curve IEC Short Inverse, equal to the constants here; that is agreement on the usual short-time inverse constants, not evidence from an SEL document. IS 3231 (Part 3/Sec 2):1987 [S28] standardises only Types A, B and C and does not contain this curve. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source; reset_status before: single-source [S25]. The operating and reset equations were read on the rendered page images of three manuals and are identical in all three: SEL-300G date code 20081231 [G1] PDF p. 80 (printed 2-52); SEL-300G date code 20211202 [G2] PDF p. 84 (printed 2-52); SEL-700G date code 20150521 [G3] PDF p. 201 (printed 4.97), Table 4.26 'Equations Associated With IEC Curves'. As printed in the SEL-300G manuals: 'tp = TD • (0.05/(M^0.04 – 1))' and 'tr = TD • (4.85/(1 – M^2))'; as printed in the SEL-700G table: 't_p = TD • (0.05/(M^0.04 – 1))' and 't_r = TD • (4.85/(1 – M^2))' (see constants.manufacturer_form_as_printed for the typography). Definitions printed with the equations in all three manuals: tp = operating time in seconds; tr = electromechanical induction-disk emulation reset time in seconds (if electromechanical reset setting is made); TD = time-dial setting; M = applied multiples of pickup current [for operating time (tp), M>1; for reset time (tr), M≤1]. Normalised form: t = TD x 0.05 / (M^0.04 - 1). Nothing was normalised: the printed form is already TD times a bracket, and A_constant_term, B_numerator and p_exponent of this entry are the printed digits. No value of this entry had to be corrected; the reset constant, which the first pass could not confirm, is now read (reset domain printed as M≤1, the first pass had written M < 1). Check values: the ten recorded check values were recomputed with python3 from the printed equation; the largest difference from a recorded value is 0.00005 s (rounding of the fourth decimal). Operating times printed in the manuals: none of the three manuals prints a table or a worked example of operating times for this curve (the time-overcurrent tests of SEL-300G Section 7 leave the expected times blank); the only printed times are the log-log curve figures, and these were compared (method and all numbers under figure_comparison). [G3] Figure 4.71 (PDF p. 204, printed 4.100): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 490 vertices, largest deviation of a vertex from the equation 0.28 %; at whole multiples: TD 0.5, M = 2: figure 0.8889 s, equation 0.8892 s; TD 0.5, M = 5: figure 0.376 s, equation 0.376 s; TD 0.5, M = 10: figure 0.2591 s, equation 0.2591 s; TD 0.5, M = 20: figure 0.1965 s, equation 0.1964 s; TD 1, M = 2: figure 1.779 s, equation 1.778 s; TD 1, M = 5: figure 0.7514 s, equation 0.7519 s; TD 1, M = 10: figure 0.5184 s, equation 0.5183 s; TD 1, M = 20: figure 0.3926 s, equation 0.3928 s. [G2] Figure 2.39 (PDF p. 87, printed 2-55): 11 time dials plotted (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1) from M = 1.5 to M = 30, 489 vertices, largest deviation of a vertex from the equation 0.20 %; at whole multiples: TD 0.5, M = 2: figure 0.8891 s, equation 0.8892 s; TD 0.5, M = 5: figure 0.376 s, equation 0.376 s; TD 0.5, M = 10: figure 0.2591 s, equation 0.2591 s; TD 0.5, M = 20: figure 0.1963 s, equation 0.1964 s; TD 1, M = 2: figure 1.778 s, equation 1.778 s; TD 1, M = 5: figure 0.7517 s, equation 0.7519 s; TD 1, M = 10: figure 0.518 s, equation 0.5183 s; TD 1, M = 20: figure 0.3924 s, equation 0.3928 s. The same figures in [G1] (PDF p. 81-83, printed 2-53 to 2-55, Figures 2.30 to 2.39 with the same captions) are not stored as plain line paths in that copy; they were compared by eye on the rendered pages only and look the same. Result: the plotted curves agree with the printed equation within the accuracy of the drawing for every time dial; an error of 1 % in a constant would show. Statements on standards next to the equations: [G1], [G2] p. 2-52: 'The time-overcurrent relay curves in Figure 2.30 through Figure 2.34 conform to IEEE C37.11-1996 IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' (printed 'C37.11-1996'; Figures 2.30 to 2.34 are U1 to U5). [G3] PDF p. 200-201 (printed 4.96, 4.97): 'Curves U1, U2, and U3 (Figure 4.62–Figure 4.64) conform to IEEE C37.112-1996, IEEE Standard Inverse-Time Characteristic Equations for Overcurrent Relays.' None of the three manuals names a standard for the curves C1 to C5; they only carry the names 'IEC Class A/B/C', 'IEC Long-Time Inverse' and 'IEC Short-Time Inverse'. Behaviour above a multiple of pickup: no manual states that the curve becomes definite-time or is limited above a multiple of pickup; the figures are drawn to M = 30 (their axis runs to 100) and the accuracy statements cover 2 to 20 multiples (SEL-300G all 51 elements; SEL-700G 51V and 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q), 'within rated range of current' in the SEL-700G (current inputs linear to 96 A symmetrical on the 5 A input, 19.20 A on the 1 A input, [G3] PDF p. 42, printed 1.12; SEL-300G: linear to 100 A and 20 A, [G2] PDF p. 22, printed 1-12). Time adders: the SEL-700G elements 51P, 51Q, 51N and 51G have a constant time adder (51_CT, 0.00–1.00 s, default 0.00) and a minimum response time (51_MR, 0.00–1.00 s, default 0.00): 'The curves and equations shown do not account for constant time adder and minimum response time (settings 51_CT and 51_MR respectively, each assumed equal to zero).' ([G3] PDF p. 196-199, printed 4.92 to 4.95). The SEL-700G 51V and 51C elements and all SEL-300G time-overcurrent elements have no such settings. Scope of this status: the reading covers the SEL-300G and SEL-700G only; the other models in applies_to_models belong to the other SEL group.",
+   "status_before_manual_reading": {
+    "status": "single-source",
+    "reset_status": "single-source [S25]",
+    "reset_form": "tr = TD x 4.85 / (1 - M^2), M < 1"
+   },
+   "figure_comparison": {
+    "method": "The curve figures are vector drawings. The vertices of every plotted curve were extracted from the PDF page (pdftocairo -svg), both logarithmic axes were calibrated by least squares on the grid lines (multiples of pickup 0.5 to 100; time over four decades), every vertex was converted to (M, seconds) and compared with TD x bracket of the printed equation; the value at a whole multiple is the straight-line interpolation between the two neighbouring vertices on the log-log axes. 0.1 pt on the page corresponds to 0.33 % to 0.38 % in time (60 to 70 pt per decade). The family and the time dial of each curve were found by best fit and agree with the figure caption and with the time-dial labels printed on the figure.",
+    "figures": [
+     {
+      "source": "G3",
+      "figure": "Figure 4.71",
+      "pdf_page": 204,
+      "printed_page": "4.100",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 490,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.28,
+      "axis_fit_largest_residual_pt": 0.069,
+      "points_per_decade_of_time": 69.7,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 0.8889,
+        "t_equation_s": 0.8892,
+        "difference_percent": -0.04
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 0.557,
+        "t_equation_s": 0.5565,
+        "difference_percent": 0.09
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 0.376,
+        "t_equation_s": 0.376,
+        "difference_percent": 0.01
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 0.2591,
+        "t_equation_s": 0.2591,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 0.1965,
+        "t_equation_s": 0.1964,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 1.7788,
+        "t_equation_s": 1.7785,
+        "difference_percent": 0.02
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 1.1133,
+        "t_equation_s": 1.113,
+        "difference_percent": 0.03
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 0.7514,
+        "t_equation_s": 0.7519,
+        "difference_percent": -0.07
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 0.5184,
+        "t_equation_s": 0.5183,
+        "difference_percent": 0.04
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 0.3926,
+        "t_equation_s": 0.3928,
+        "difference_percent": -0.04
+       }
+      ]
+     },
+     {
+      "source": "G2",
+      "figure": "Figure 2.39",
+      "pdf_page": 87,
+      "printed_page": "2-55",
+      "time_axis_s": [
+       0.01,
+       100.0
+      ],
+      "multiples_axis": [
+       0.5,
+       100
+      ],
+      "time_dials_plotted": [
+       0.05,
+       0.1,
+       0.2,
+       0.3,
+       0.4,
+       0.5,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0
+      ],
+      "plotted_from_M": 1.5,
+      "plotted_to_M": 30,
+      "vertices_compared": 489,
+      "largest_deviation_of_a_vertex_from_the_equation_percent": 0.2,
+      "axis_fit_largest_residual_pt": 0.059,
+      "points_per_decade_of_time": 63.8,
+      "whole_multiples": [
+       {
+        "TD": 0.5,
+        "M": 2,
+        "t_figure_s": 0.8891,
+        "t_equation_s": 0.8892,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 0.5,
+        "M": 3,
+        "t_figure_s": 0.5565,
+        "t_equation_s": 0.5565,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 5,
+        "t_figure_s": 0.376,
+        "t_equation_s": 0.376,
+        "difference_percent": -0.0
+       },
+       {
+        "TD": 0.5,
+        "M": 10,
+        "t_figure_s": 0.2591,
+        "t_equation_s": 0.2591,
+        "difference_percent": -0.03
+       },
+       {
+        "TD": 0.5,
+        "M": 20,
+        "t_figure_s": 0.1963,
+        "t_equation_s": 0.1964,
+        "difference_percent": -0.06
+       },
+       {
+        "TD": 1.0,
+        "M": 2,
+        "t_figure_s": 1.7781,
+        "t_equation_s": 1.7785,
+        "difference_percent": -0.02
+       },
+       {
+        "TD": 1.0,
+        "M": 3,
+        "t_figure_s": 1.1127,
+        "t_equation_s": 1.113,
+        "difference_percent": -0.03
+       },
+       {
+        "TD": 1.0,
+        "M": 5,
+        "t_figure_s": 0.7517,
+        "t_equation_s": 0.7519,
+        "difference_percent": -0.03
+       },
+       {
+        "TD": 1.0,
+        "M": 10,
+        "t_figure_s": 0.518,
+        "t_equation_s": 0.5183,
+        "difference_percent": -0.05
+       },
+       {
+        "TD": 1.0,
+        "M": 20,
+        "t_figure_s": 0.3924,
+        "t_equation_s": 0.3928,
+        "difference_percent": -0.08
+       }
+      ]
+     }
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 80,
+     "printed_page": "2-52",
+     "what": "equations tp and tr of C5, definitions of tp, tr, TD, M"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 84,
+     "printed_page": "2-52",
+     "what": "the same equations and definitions"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 201,
+     "printed_page": "4.97",
+     "what": "Table 4.26, row C5 (Short-Time Inverse)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 204,
+     "printed_page": "4.100",
+     "what": "Figure 4.71, plotted curves"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 87,
+     "printed_page": "2-55",
+     "what": "Figure 2.39, plotted curves"
+    }
+   ]
   }
  ],
  "voltage_restraint": [

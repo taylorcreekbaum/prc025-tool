@@ -2,12 +2,13 @@
 // shortcuts do. File commands guard unsaved changes and never leave a
 // half-loaded document behind.
 import { fitToWindow, focusCanvas, resetView } from "../canvas/bridge";
-import { engine } from "../engine/api";
+import { engine, type ReportFormat } from "../engine/api";
 import type { ExampleProject, Project } from "../engine/bindings";
 import { checkProjectIntegrity } from "../model/integrity";
 import { files, withProjectExtension, type OpenedFile } from "../platform/files";
 import { editor, selectDirty, serializeProject, type FileInfo } from "../store/editor";
 import { ui } from "../store/ui";
+import { writeReport } from "./report";
 
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
@@ -27,15 +28,31 @@ export async function showError(title: string, message: string, detail?: string)
 }
 
 // One file command at a time (a second Ctrl+O while the picker is open is ignored).
-let busy = false;
+let running: Promise<void> | null = null;
+const commandRunning = (): Promise<void> | null => running;
 
 async function exclusive<T>(fallback: T, action: () => Promise<T>): Promise<T> {
-  if (busy) return fallback;
-  busy = true;
+  const before = commandRunning();
+  if (before) {
+    // A command can wait for one thing the page may never hear the end of:
+    // the browser's file window, closed without a choice in a browser that
+    // does not report it. A new file command means that window is no longer
+    // in the way, so that wait is over; without this, New, Open and Save
+    // would do nothing until the page is loaded again.
+    if (!files.abandonPendingOpen?.()) return fallback;
+    await before;
+    // Another command may have started in the meantime.
+    if (commandRunning()) return fallback;
+  }
+  let release: () => void = () => undefined;
+  running = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   try {
     return await action();
   } finally {
-    busy = false;
+    running = null;
+    release();
   }
 }
 
@@ -46,11 +63,14 @@ function sentence(message: string): string {
 
 /**
  * How a save ended. "downloaded": the browser was handed the file as a
- * download, so it is not known whether, or where, it was written.
+ * download, so it is not known whether, or where, it was written. The
+ * document is recorded as saved only when `accept` is called.
  */
-type WriteOutcome = "saved" | "downloaded" | "cancelled" | "failed";
+type WriteResult =
+  | { outcome: "saved" | "cancelled" | "failed" }
+  | { outcome: "downloaded"; name: string; accept(): void };
 
-async function write(askWhere: boolean): Promise<WriteOutcome> {
+async function write(askWhere: boolean): Promise<WriteResult> {
   const { project, file } = editor();
   const text = serializeProject(project);
 
@@ -74,35 +94,41 @@ async function write(askWhere: boolean): Promise<WriteOutcome> {
       cancelId: "cancel",
       testId: "save-check-dialog",
     });
-    if (answer !== "save") return "cancelled";
+    if (answer !== "save") return { outcome: "cancelled" };
   }
 
   const existing = askWhere ? undefined : (file.ref ?? file.path);
   try {
     const saved = await files.saveProjectFile(text, withProjectExtension(file.name), existing);
-    if (!saved) return "cancelled";
-    editor().markSaved({ name: saved.name, path: saved.path, ref: saved.ref }, project);
+    if (!saved) return { outcome: "cancelled" };
+    const accept = () => editor().markSaved({ name: saved.name, path: saved.path, ref: saved.ref }, project);
     if (saved.unconfirmed) {
       ui().notify(`Downloaded ${saved.name}. The browser decides where the file is kept.`);
-      return "downloaded";
+      return { outcome: "downloaded", name: saved.name, accept };
     }
+    accept();
     ui().notify(`Saved ${saved.name}.`);
-    return "saved";
+    return { outcome: "saved" };
   } catch (cause) {
     await showError("The project could not be saved", `"${file.name}" was not written.`, sentence(messageOf(cause)));
-    return "failed";
+    return { outcome: "failed" };
   }
 }
 
-const written = (outcome: WriteOutcome) => outcome === "saved" || outcome === "downloaded";
+/** The Save and Save as commands take a download for a save: there is nothing more to ask. */
+async function save(askWhere: boolean): Promise<boolean> {
+  const result = await write(askWhere);
+  if (result.outcome === "downloaded") result.accept();
+  return result.outcome === "saved" || result.outcome === "downloaded";
+}
 
 /** Save to the current file; asks where when the document has no file yet. */
 export function saveProject(): Promise<boolean> {
-  return exclusive(false, async () => written(await write(false)));
+  return exclusive(false, () => save(false));
 }
 
 export function saveProjectAs(): Promise<boolean> {
-  return exclusive(false, async () => written(await write(true)));
+  return exclusive(false, () => save(true));
 }
 
 /** What happened to the unsaved changes before the document is replaced or the window closes. */
@@ -128,15 +154,18 @@ export async function resolveUnsavedChanges(): Promise<UnsavedOutcome> {
   });
   if (answer === "discard") return "discarded";
   if (answer !== "save") return "cancelled";
-  const outcome = await write(false);
-  if (outcome === "saved") return "saved";
-  if (outcome !== "downloaded") return "cancelled";
+  const result = await write(false);
+  if (result.outcome === "saved") return "saved";
+  if (result.outcome !== "downloaded") return "cancelled";
   // A download may still be waiting for the user (where to keep it, or
-  // whether to keep it at all). The document is only let go once the user
-  // says the file is there.
+  // whether to keep it at all). The document is let go, and counts as saved,
+  // only once the user says the file is there; until then it stays as it
+  // is, changes, modified mark, recovery copy and all.
   const go = await ui().ask({
     title: "Check the download",
-    message: `"${editor().file.name}" was handed to the browser as a download. Continue when the file has been saved.`,
+    message:
+      `"${result.name}" was handed to the browser as a download. Continue when the file has been saved. ` +
+      "If it was not, choose Cancel: the document stays open and its changes stay marked as not saved.",
     buttons: [
       { id: "continue", label: "Continue", primary: true },
       { id: "cancel", label: "Cancel" },
@@ -144,7 +173,9 @@ export async function resolveUnsavedChanges(): Promise<UnsavedOutcome> {
     cancelId: "cancel",
     testId: "download-dialog",
   });
-  return go === "continue" ? "saved" : "cancelled";
+  if (go !== "continue") return "cancelled";
+  result.accept();
+  return "saved";
 }
 
 /** Resolves true when it is safe to replace the document (saved, or discarded on purpose). */
@@ -263,6 +294,34 @@ export function openExample(example: ExampleProject): Promise<void> {
     if (!(await confirmDiscardChanges())) return;
     // Examples are loaded as new, unsaved-to-disk documents with their own name.
     show(structuredClone(example.project), { name: withProjectExtension(example.title) });
+  });
+}
+
+/**
+ * Write the evidence report in `format` (one of `engine.reportFormats()`)
+ * and ask where to keep it. Resolves true when a file was written; what went
+ * wrong is shown in an error box.
+ */
+export function exportReport(format: ReportFormat): Promise<boolean> {
+  return exclusive(false, async () => {
+    const { project, file } = editor();
+    try {
+      // Loaded when first needed: drawing the diagram as a document is not part of start-up.
+      const { diagramSvg } = await import("../canvas/export");
+      const saved = await writeReport(project, file.name, format, {
+        engine,
+        files,
+        diagramSvg: (drawn) => diagramSvg(drawn).svg,
+      });
+      if (!saved) return false;
+      ui().notify(
+        saved.unconfirmed ? `Downloaded ${saved.name}. The browser decides where the file is kept.` : `Saved ${saved.name}.`,
+      );
+      return true;
+    } catch (cause) {
+      await showError("The report could not be written", `No ${format.label} was written.`, sentence(messageOf(cause)));
+      return false;
+    }
   });
 }
 

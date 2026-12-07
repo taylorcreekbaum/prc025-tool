@@ -55,11 +55,23 @@ async function writeHandle(handle: FileSystemFileHandle, data: string | Uint8Arr
   }
 }
 
-/** How long after the file dialog has closed a choice may still arrive. */
-const CHOICE_GRACE_MS = 1000;
+/**
+ * Ends the wait for a choice in the file window opened through a file input,
+ * as "nothing chosen". `null` when no such wait is going on.
+ */
+let abandonChoice: (() => void) | null = null;
 
-/** Open through a temporary hidden `<input type="file">`. */
+/**
+ * Open through a temporary hidden `<input type="file">`.
+ *
+ * The page is told about a choice ("change") and, in current browsers, about
+ * the file window being closed without one ("cancel"). Older browsers say
+ * nothing in the second case, and nothing else tells it reliably either, so
+ * the wait can be ended from outside: see `abandonPendingOpen`.
+ */
 function openWithInput(accept: string): Promise<File | null> {
+  // One file window at a time: a wait left over from before ends here.
+  abandonChoice?.();
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -69,35 +81,16 @@ function openWithInput(accept: string): Promise<File | null> {
     input.setAttribute("aria-hidden", "true");
     input.tabIndex = -1;
     let settled = false;
-    let timer: number | null = null;
 
     const finish = (file: File | null) => {
       if (settled) return;
       settled = true;
-      if (timer !== null) window.clearTimeout(timer);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
+      if (abandonChoice === abandon) abandonChoice = null;
       input.remove();
       resolve(file);
     };
-
-    // Browsers without the "cancel" event say nothing when the dialog is
-    // closed without a choice, and the Open command would wait for ever.
-    // The window loses the focus to the dialog and gets it back when the
-    // dialog closes; if no file has arrived a moment later, none was chosen.
-    let dialogShown = false;
-    const onBlur = () => {
-      dialogShown = true;
-    };
-    const onFocus = () => {
-      if (!dialogShown || timer !== null) return;
-      timer = window.setTimeout(() => {
-        timer = null;
-        if ((input.files?.length ?? 0) === 0) finish(null);
-      }, CHOICE_GRACE_MS);
-    };
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
+    const abandon = () => finish(null);
+    abandonChoice = abandon;
 
     input.addEventListener("change", () => finish(input.files?.[0] ?? null), { once: true });
     input.addEventListener("cancel", () => finish(null), { once: true });
@@ -130,6 +123,12 @@ function mimeFor(name: string): string {
 }
 
 export const files: PlatformFiles = {
+  abandonPendingOpen(): boolean {
+    if (!abandonChoice) return false;
+    abandonChoice();
+    return true;
+  },
+
   async openProjectFile(): Promise<OpenedFile | null> {
     const open = pickers().showOpenFilePicker;
     if (open) {

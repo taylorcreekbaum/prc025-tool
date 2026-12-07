@@ -142,6 +142,42 @@ test("builds a small plant one-line, saves it and the engine accepts it unchange
   expect(evaluation).not.toBeNull();
   expect(evaluation!.diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
 
+  // The drawing for the report: every component, every wire where the canvas
+  // has it, every name, and nothing that needs the application to be shown.
+  const svg = await page.evaluate(() => window.__prc025!.diagramSvg());
+  expect((svg.match(/class="sym"/g) ?? []).length).toBe(project.nodes.length);
+  expect((svg.match(/class="wire( wire-signal)?"/g) ?? []).length).toBe(project.edges.length);
+  for (const edge of project.edges) {
+    const points = await wirePoints(page, edge.id);
+    expect(svg, `wire ${edge.id}`).toContain(`d="M${points.map(([x, y]) => `${x} ${y}`).join(" L")}"`);
+  }
+  for (const node of project.nodes) expect(svg, node.name).toContain(`>${node.name}<`);
+  // As an image it can load nothing but itself; it decodes, at the size it states.
+  const stated = /<svg[^>]* width="(\d+)" height="(\d+)"/.exec(svg)!;
+  const image = await page.evaluate(async (text) => {
+    const picture = new Image();
+    picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+    await picture.decode();
+    // Painted: black ink on white paper, and both are there.
+    const canvas = document.createElement("canvas");
+    canvas.width = picture.naturalWidth;
+    canvas.height = picture.naturalHeight;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(picture, 0, 0);
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let dark = 0;
+    let light = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      const level = data[index]! + data[index + 1]! + data[index + 2]!;
+      if (level < 150) dark++;
+      else if (level > 700) light++;
+    }
+    return { width: picture.naturalWidth, height: picture.naturalHeight, dark, light, pixels: data.length / 4 };
+  }, svg);
+  expect([image.width, image.height]).toEqual([Number(stated[1]), Number(stated[2])]);
+  expect(image.dark).toBeGreaterThan(1500);
+  expect(image.light).toBeGreaterThan(image.pixels * 0.8);
+
   // Save. The file is the document, and the engine returns it unchanged.
   const saved = await saveVia(page, () => page.getByTestId("tool-save").click());
   expect(saved.name).toBe("Untitled.prc025.json");

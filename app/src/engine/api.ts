@@ -6,7 +6,7 @@
 import { backend } from "@backend/engine";
 import { createEngineApi, type EngineApi } from "./adapter";
 
-export type { EngineApi, EngineBackend } from "./adapter";
+export type { EngineApi, EngineBackend, ReportFormat, ReportRequest } from "./adapter";
 
 /** The engine singleton. */
 export const engine: EngineApi = createEngineApi(backend);

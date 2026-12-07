@@ -1,7 +1,9 @@
 // Re-evaluation: the engine is asked again a short time after any project
 // change. Debounced and latest-wins: a result that belongs to an older
 // request never replaces a newer one, and the previous evaluation stays on
-// screen while a new one is running.
+// screen while a new one is running. When the engine fails there are no
+// results for the document as it is, and none are shown (see setEngineError
+// of the editor store).
 import type { Evaluation, Project } from "../engine/bindings";
 import type { EditorStore } from "./editor";
 
@@ -52,10 +54,9 @@ export function startEvaluation(
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
-    // A new project, or results that were dropped while the project stayed
-    // the same object (the same document loaded again).
-    const dropped = state.evaluation === null && previous.evaluation !== null && !state.evaluating;
-    if (state.project !== previous.project || dropped) schedule(state.project);
+    // A changed project, or a document loaded (its results were dropped,
+    // even when it is the same project object as before).
+    if (state.project !== previous.project || state.documentSerial !== previous.documentSerial) schedule(state.project);
   });
   schedule(store.getState().project);
 

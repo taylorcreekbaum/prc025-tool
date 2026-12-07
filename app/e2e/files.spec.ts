@@ -161,19 +161,27 @@ test("asks before unsaved changes are replaced", async ({ page }) => {
   await expect(download).toBeVisible();
   await expect(page.getByTestId("download-dialog-message")).toContainText("Untitled.prc025.json");
   expect(await names(page)).toEqual(["GRID1"]);
-  // Not sure the download arrived: Cancel keeps the document.
+  // The download did not arrive (the browser asked where to keep it and that
+  // was cancelled, say): Cancel keeps the document, and it has not become
+  // "saved" by the attempt. The modified mark and the recovery copy stay.
   await page.getByTestId("download-dialog-cancel").click();
   await expect(download).toHaveCount(0);
   expect(await names(page)).toEqual(["GRID1"]);
-  // (The download counted as saving, so New does not ask again.)
-  await placeByClick(page, "load", 300, 200);
+  await expect(page.getByTestId("status-modified")).toHaveCount(1);
+  await expect(page).toHaveTitle(`Untitled.prc025.json (modified) – ${APP}`);
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(1);
+  expect((await drafts(page))[0]).toContain("GRID1");
+
+  // So New asks again. This time the file is there: Continue lets the document go.
   await page.getByTestId("tool-new").click();
+  await expect(dialog).toBeVisible();
   await saveVia(page, () => page.getByTestId("unsaved-dialog-save").click());
   await page.getByTestId("download-dialog-continue").click();
   await expect(download).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("status-counts")).toHaveText("0 components, 0 wires");
   await expect(page.getByTestId("status-modified")).toHaveCount(0);
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(0);
 
   // "Do not save" discards.
   await placeByClick(page, "load", 300, 80);
@@ -375,6 +383,13 @@ test("a project that the engine could not read back is not saved without a warni
   expect(() => engine.normalizeProject(JSON.stringify(broken))).toThrow();
   await page.evaluate((next) => window.__prc025!.loadProject(next as never), broken);
 
+  // The engine cannot evaluate it either. That is said in the results and in
+  // the status bar, and no figures stand beside it as if they were results.
+  await expect(page.getByTestId("results-engine-error")).toBeVisible();
+  await expect(page.getByTestId("engine-error")).toBeVisible();
+  await expect(page.getByTestId("results-summary")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__prc025!.getEvaluation())).toBeNull();
+
   let downloads = 0;
   page.on("download", () => downloads++);
   await page.keyboard.press("Control+s");
@@ -395,26 +410,37 @@ test("a project that the engine could not read back is not saved without a warni
   expect(JSON.parse(saved.text)).toEqual(broken);
 });
 
-test("Open works again after the file window was closed without a word from the browser", async ({ page }) => {
-  // Older browsers do not report that the file window was closed without a choice.
+test("New, Open and Save work after the file window was closed without a word from the browser", async ({ page }) => {
+  // Older browsers do not report that the file window was closed without a
+  // choice, and nothing else tells the page either: here the file window
+  // opens, nothing is chosen, and no event of any kind follows.
   const first = page.waitForEvent("filechooser");
   await page.keyboard.press("Control+o");
-  await first; // the file window is open; nothing is chosen
-  // It closes: the page has the focus again, and no file arrives.
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("blur"));
-    window.dispatchEvent(new Event("focus"));
-  });
-  await expect(page.locator('[data-testid="file-input"]')).toHaveCount(0, { timeout: 4000 });
+  await first;
+  await expect(page.locator('[data-testid="file-input"]')).toHaveCount(1);
 
-  // New, Open and Save are available again.
+  // Save is not held up by the Open that never ended ...
   await placeByClick(page, "grid", 300, 80);
   const saved = await saveVia(page, () => page.keyboard.press("Control+s"));
-  await page.keyboard.press("Control+n");
+  expect(JSON.parse(saved.text).nodes).toHaveLength(1);
+  await expect(page.getByTestId("status-modified")).toHaveCount(0);
+  // ... and what it waited with is gone.
+  await expect(page.locator('[data-testid="file-input"]')).toHaveCount(0);
+
+  // The same from a toolbar button, and for New and Open.
+  const second = page.waitForEvent("filechooser");
+  await page.getByTestId("tool-open").click();
+  await second;
+  await page.getByTestId("tool-new").click();
   await expect(page.getByTestId("status-counts")).toHaveText("0 components, 0 wires");
+  const third = page.waitForEvent("filechooser");
+  await page.keyboard.press("Control+o");
+  await third;
   await chooseFile(page, () => page.keyboard.press("Control+o"), { name: "again.prc025.json", text: saved.text });
   await expect(page.getByTestId("status-file")).toContainText("again.prc025.json");
   expect(await names(page)).toEqual(["GRID1"]);
+  // Only the file window that is waiting now counts: one hidden input at most.
+  await expect(page.locator('[data-testid="file-input"]')).toHaveCount(0);
 });
 
 test("with file pickers: Save in the unsaved-changes question, then the open picker asks for a click of its own", async ({ page }) => {

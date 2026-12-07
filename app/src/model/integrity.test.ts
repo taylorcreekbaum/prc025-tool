@@ -86,6 +86,44 @@ describe("structural check of a loaded project", () => {
     expect(report.repairs).toHaveLength(1);
   });
 
+  it("gives a protection element whose id is already used a new one, within a device and across devices", () => {
+    const relay = node("r", "relay", 0, 300, { name: "R1" });
+    const breaker = node("cb", "breaker", 200, 300, { name: "52-1" });
+    if (relay.component.type !== "relay" || breaker.component.type !== "breaker") throw new Error("fixture");
+    relay.component = {
+      ...relay.component,
+      elements: [element("el_a", { label: "21P" }), element("el_a", { label: "51" }), element("el_b", { label: "50" })],
+    };
+    breaker.component = {
+      ...breaker.component,
+      tripUnit: {
+        manufacturer: "",
+        model: "",
+        settingsReference: "",
+        sensorA: null,
+        plugA: null,
+        nonAdjustable: false,
+        elements: [element("el_b", { label: "L" })],
+      },
+    };
+    const report = checkProjectIntegrity(project([relay, breaker]));
+    const [checkedRelay, checkedBreaker] = report.project.nodes;
+    const relayElements = checkedRelay?.component.type === "relay" ? checkedRelay.component.elements : [];
+    const tripElements =
+      checkedBreaker?.component.type === "breaker" ? (checkedBreaker.component.tripUnit?.elements ?? []) : [];
+    // The first holder of an id keeps it; everything else about the elements is as it was.
+    expect(relayElements.map((e) => e.label)).toEqual(["21P", "51", "50"]);
+    expect(relayElements[0]?.id).toBe("el_a");
+    expect(relayElements[2]?.id).toBe("el_b");
+    expect(tripElements.map((e) => e.label)).toEqual(["L"]);
+    const ids = [...relayElements, ...tripElements].map((e) => e.id);
+    expect(new Set(ids).size).toBe(4);
+    expect(report.repairs).toEqual([
+      "Gave a new id to 2 protection elements whose id was already used by another element (R1, 52-1).",
+    ]);
+    expect(checkProjectIntegrity(report.project).project).toBe(report.project);
+  });
+
   it("reports, without changing them, repeated names, refused wires and stacked components", () => {
     const p = project(
       [

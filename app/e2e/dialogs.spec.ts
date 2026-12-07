@@ -1,6 +1,7 @@
 // Property dialogs: where they open, how the focus is kept inside, and how
 // an entry that blocks OK is pointed out.
 import { expect, test, type Page } from "@playwright/test";
+import type { Component } from "../src/engine/bindings";
 import type { DialogFocus } from "../src/store/ui";
 import { nodePoint, openApp, placeByClick, selectedNames, waitForEvaluation } from "./helpers";
 
@@ -120,6 +121,19 @@ test("the focus cannot leave a dialog with tabs, and the page behind it is out o
   // Enter on whatever has the focus never operates the page behind.
   await expect(page.getByTestId("results-body")).toBeVisible();
 
+  // After a click on the title the dialog itself holds the focus. Backwards
+  // from there is the last stop, forwards the first; it used to be the page.
+  await dialog(page).locator(".dialog-title").click();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByTestId("component-dialog-apply")).toBeFocused();
+  await dialog(page).locator(".dialog-title").click();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("component-dialog-tab-data")).toBeFocused();
+  // With the focus nowhere (what held it is gone), the keys still lead back in.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByTestId("component-dialog-apply")).toBeFocused();
+
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator("#root")).not.toHaveAttribute("inert", "");
@@ -158,4 +172,69 @@ test("an entry that blocks OK is pointed out on its tab; Enter while composing t
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toHaveCount(0);
   expect((await page.evaluate(() => window.__prc025!.getProject())).nodes[0]?.name).toBe("GEN-A");
+});
+
+test("the engine fills in what a dialog leaves out of a part it adds", async ({ page }) => {
+  const complete = (partial: { type: Component["type"] } & Record<string, unknown>) =>
+    page.evaluate((component) => window.__prc025!.completeComponent(component), partial);
+
+  // A trip unit added to a breaker.
+  const breaker = await complete({ type: "breaker", normallyOpen: true, tripUnit: { model: "Micrologic 6.0" } });
+  expect(breaker).toEqual({
+    type: "breaker",
+    normallyOpen: true,
+    tripUnit: {
+      manufacturer: "",
+      model: "Micrologic 6.0",
+      settingsReference: "",
+      sensorA: null,
+      plugA: null,
+      nonAdjustable: false,
+      elements: [],
+    },
+  });
+
+  // A protection element of each kind added to a relay: an id and the kind are all a dialog has to give.
+  const kinds = ["distance", "overcurrent", "voltageRestrained", "voltageControlled"] as const;
+  const relay = await complete({
+    type: "relay",
+    model: "SEL-300G",
+    elements: kinds.map((type, index) => ({ id: `el_${index}`, function: { type } })),
+  });
+  if (relay.type !== "relay") throw new Error("not a relay");
+  expect(relay.model).toBe("SEL-300G");
+  expect(relay.programmed).toMatchObject({ ctPrimaryA: null, nominalVoltageBasis: "lineToLine" });
+  expect(relay.elements.map((element) => [element.id, element.function.type])).toEqual(
+    kinds.map((type, index) => [`el_${index}`, type]),
+  );
+  for (const element of relay.elements) {
+    expect(element).toMatchObject({ label: "", enabled: true, ct: null, vt: null, exclusion: null, simulation: null });
+    // Settings that were not entered are "not entered", not zero.
+    expect(Object.keys(element.function).length).toBeGreaterThan(3);
+  }
+  const distance = relay.elements[0]!.function;
+  expect(distance).toMatchObject({ type: "distance", shape: "mho", reach: null, unit: "secondaryOhms" });
+
+  // Parts within parts, and what was given is kept.
+  const nested = await complete({
+    type: "relay",
+    elements: [{ id: "el_x", label: "21P Zone 2", function: { type: "distance", reach: 12.5, loadEncroachment: {} } }],
+  });
+  if (nested.type !== "relay") throw new Error("not a relay");
+  expect(nested.elements[0]).toMatchObject({ label: "21P Zone 2" });
+  expect(nested.elements[0]!.function).toMatchObject({
+    reach: 12.5,
+    loadEncroachment: { reach: null, positiveAngleDeg: null, negativeAngleDeg: null },
+  });
+
+  // What the engine cannot read is refused with its message, for the dialog to show.
+  const refused = await page.evaluate(() =>
+    window.__prc025!
+      .completeComponent({ type: "relay", elements: [{ function: { type: "distance" } }] })
+      .then(
+        () => null,
+        (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)),
+      ),
+  );
+  expect(refused).toContain("missing field `id`");
 });

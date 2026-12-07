@@ -4,7 +4,12 @@
 // height handle). `ResultsContent` is what it shows; it receives the latest
 // evaluation, a callback that selects a component and brings it into view,
 // and one that opens the properties of a component on the field a finding
-// is about.
+// is about. `ResultsActions` is the place for commands of the results at
+// the right end of the header (it gets the same props and shows nothing
+// yet). For a report: `engine.reportFormats()` lists what this build can
+// write, `exportReport(format)` of shell/commands.ts writes one;
+// `diagramSvg(project)` of canvas/export.tsx is the one-line diagram as a
+// standalone drawing, `saveBinaryFile` of platform/files.ts writes any file.
 import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { revealNode } from "../canvas/bridge";
 import type { Diagnostic, ElementResult, Evaluation, Project } from "../engine/bindings";
@@ -145,6 +150,15 @@ function DiagnosticRow({
   );
 }
 
+/**
+ * Commands of the results, at the right end of the panel header: export the
+ * report, copy, filter. Shown whether the panel is open or collapsed. Empty
+ * for now.
+ */
+export function ResultsActions(_props: ResultsContentProps) {
+  return null;
+}
+
 /** The inside of the results panel. */
 export function ResultsContent({ evaluation, engineError, project, onRevealNode, onOpenProperties }: ResultsContentProps) {
   if (engineError) {
@@ -249,6 +263,15 @@ export function ResultsPanel() {
     event.stopPropagation();
   };
 
+  const content: ResultsContentProps = {
+    evaluation,
+    evaluating,
+    engineError,
+    project,
+    onRevealNode: selectAndReveal,
+    onOpenProperties: openPropertiesAt,
+  };
+
   return (
     <section
       className={`results${open ? " is-open" : ""}`}
@@ -288,17 +311,13 @@ export function ResultsPanel() {
           <span>Results</span>
         </button>
         <SummaryCounts evaluation={evaluation} />
+        <div className="results-actions" data-testid="results-actions">
+          <ResultsActions {...content} />
+        </div>
       </header>
       {open && (
         <div className="results-body" id="results-body" data-testid="results-body">
-          <ResultsContent
-            evaluation={evaluation}
-            evaluating={evaluating}
-            engineError={engineError}
-            project={project}
-            onRevealNode={selectAndReveal}
-            onOpenProperties={openPropertiesAt}
-          />
+          <ResultsContent {...content} />
         </div>
       )}
     </section>

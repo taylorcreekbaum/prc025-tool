@@ -118,24 +118,65 @@ describe("re-evaluation", () => {
     stop();
   });
 
-  it("reports an engine failure and keeps the last good evaluation", async () => {
+  it("reports an engine failure, and shows no results of an earlier state beside it", async () => {
     const { store, evaluator, stop } = setup();
     await vi.advanceTimersByTimeAsync(150);
     evaluator.calls[0]!.resolve(result("good"));
     await flush();
     store.getState().place("bus", { x: 0, y: 0 });
     await vi.advanceTimersByTimeAsync(150);
+    // Still the earlier results while the engine is working ...
+    expect(store.getState().evaluation?.engineVersion).toBe("good");
     evaluator.calls[1]!.reject(new Error("engine failed"));
     await flush();
+    // ... and none once it has failed: they are not results of what is on screen.
     expect(store.getState().engineError).toBe("engine failed");
-    expect(store.getState().evaluation?.engineVersion).toBe("good");
+    expect(store.getState().evaluation).toBeNull();
     expect(store.getState().evaluating).toBe(false);
+    // The failure is not a reason to ask again: only a change is.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(evaluator.calls).toHaveLength(2);
 
     store.getState().place("grid", { x: 0, y: 200 });
+    // The error stays until the engine has answered for the new state.
+    expect(store.getState().engineError).toBe("engine failed");
     await vi.advanceTimersByTimeAsync(150);
     evaluator.calls[2]!.resolve(result("recovered"));
     await flush();
     expect(store.getState().engineError).toBeNull();
+    expect(store.getState().evaluation?.engineVersion).toBe("recovered");
+    stop();
+  });
+
+  it("evaluates a document that is loaded, also when it is the same project as before", async () => {
+    const { store, evaluator, stop } = setup();
+    await vi.advanceTimersByTimeAsync(150);
+    evaluator.calls[0]!.resolve(result("first"));
+    await flush();
+    const project = store.getState().project;
+
+    // Loaded again (reverted to the file, say): the results go at once and are asked for anew.
+    store.getState().loadProject(project);
+    expect(store.getState().evaluation).toBeNull();
+    expect(store.getState().evaluating).toBe(true);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(evaluator.calls).toHaveLength(2);
+    expect(evaluator.calls[1]!.project).toBe(project);
+    evaluator.calls[1]!.resolve(result("again"));
+    await flush();
+    expect(store.getState().evaluation?.engineVersion).toBe("again");
+
+    // An answer for the document before does not land on the one loaded after it.
+    store.getState().place("bus", { x: 0, y: 0 });
+    await vi.advanceTimersByTimeAsync(150);
+    store.getState().loadProject(emptyProject());
+    evaluator.calls[2]!.resolve(result("of the old document"));
+    await flush();
+    expect(store.getState().evaluation).toBeNull();
+    await vi.advanceTimersByTimeAsync(150);
+    evaluator.calls[3]!.resolve(result("of the new document"));
+    await flush();
+    expect(store.getState().evaluation?.engineVersion).toBe("of the new document");
     stop();
   });
 

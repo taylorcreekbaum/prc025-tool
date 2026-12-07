@@ -49,6 +49,13 @@ export interface PlatformFiles {
   saveProjectFile(text: string, suggestedName: string, existing?: FileRef): Promise<SavedFile | null>;
   /** Write a binary export (PDF, spreadsheet). `null` when cancelled. */
   saveBinaryFile(bytes: Uint8Array, suggestedName: string, filters: FileFilter[]): Promise<SavedFile | null>;
+  /**
+   * End an `openProjectFile` that may wait for ever, as cancelled: true when
+   * there was one. Only the browser's file-input fallback has such a wait
+   * (a browser that does not say when its file window was closed without a
+   * choice); platforms whose dialogs always answer leave this out.
+   */
+  abandonPendingOpen?(): boolean;
 }
 
 /** Window integration, picked through the `@backend/window` alias. */

@@ -1,16 +1,18 @@
 // Start-up: theme, engine data, evaluation loop, crash-recovery draft, window
 // title and close guard, keyboard shortcuts, and the test hook of the web build.
-import { engine } from "./engine/api";
-import type { Evaluation, ExampleProject, Project } from "./engine/bindings";
+import type { IncompleteComponent } from "./dialogs/defaults";
+import { engine, type ReportFormat } from "./engine/api";
+import type { Component, Evaluation, ExampleProject, Project } from "./engine/bindings";
 import { checkProjectIntegrity } from "./model/integrity";
 import { platformWindow } from "./platform/window";
-import { resolveUnsavedChanges } from "./shell/commands";
+import { exportReport, resolveUnsavedChanges } from "./shell/commands";
 import { installShortcuts } from "./shell/shortcuts";
 import {
   abandonedDrafts,
   browserLocks,
   claimDraftKey,
   clearDraft,
+  confirmClose,
   isBlankProject,
   startDraftAutosave,
   type DraftAutosave,
@@ -35,6 +37,11 @@ export interface TestHook {
   history(): { undo: number; redo: number; gestureOpen: boolean };
   /** The diagram as the standalone SVG the report uses. */
   diagramSvg(): Promise<string>;
+  /** A component with what was left out filled in by the engine, as a dialog asks for it (dialogs/defaults.ts). */
+  completeComponent(partial: { type: Component["type"] } & Record<string, unknown>): Promise<Component>;
+  /** The report formats of this build, and the Export report command for one of them (true when a file was written). */
+  reportFormats(): Promise<ReportFormat[]>;
+  exportReport(format: ReportFormat): Promise<boolean>;
 }
 
 declare global {
@@ -160,13 +167,8 @@ export async function boot(): Promise<void> {
 
     platformWindow.installCloseGuard({
       isDirty: () => selectDirty(editor()),
-      confirmDiscard: async () => {
-        const outcome = await resolveUnsavedChanges();
-        if (outcome === "cancelled") return false;
-        // "Do not save" means it: the next start must not offer the work again.
-        if (outcome === "discarded") autosave.discard();
-        return true;
-      },
+      // "Do not save" means it: the next start must not offer the work again.
+      confirmDiscard: () => confirmClose(resolveUnsavedChanges, autosave),
     });
     installShortcuts();
 
@@ -189,6 +191,10 @@ export async function boot(): Promise<void> {
           gestureOpen: editor().gestureBase !== null,
         }),
         diagramSvg: async () => (await import("./canvas/export")).diagramSvg(editor().project).svg,
+        completeComponent: async (partial) =>
+          (await import("./dialogs/defaults")).completeComponent(partial as IncompleteComponent<Component["type"]>),
+        reportFormats: () => engine.reportFormats(),
+        exportReport: (format) => exportReport(format),
       };
     }
 

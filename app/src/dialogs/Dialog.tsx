@@ -287,7 +287,8 @@ export function Dialog({
       } else if (event.key === "Tab") {
         event.preventDefault();
         event.stopPropagation();
-        (focusableIn(dialog)[0] ?? dialog).focus();
+        const items = focusableIn(dialog);
+        ((event.shiftKey ? items[items.length - 1] : items[0]) ?? dialog).focus();
       }
     };
     document.addEventListener("keydown", onDocumentKeyDown, true);
@@ -329,10 +330,14 @@ export function Dialog({
       const first = items[0] as HTMLElement;
       const last = items[items.length - 1] as HTMLElement;
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      // The dialog itself holds the focus after a click on its title or its
+      // margin. It is not a stop of its own: from there, as from outside,
+      // Tab goes to the first stop and Shift+Tab to the last.
+      const atLarge = active === dialog || !dialog.contains(active);
+      if (event.shiftKey && (active === first || atLarge)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      } else if (!event.shiftKey && (active === last || atLarge)) {
         event.preventDefault();
         first.focus();
       }

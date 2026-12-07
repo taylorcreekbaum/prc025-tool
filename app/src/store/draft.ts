@@ -300,3 +300,21 @@ export function startDraftAutosave(
     },
   };
 }
+
+/**
+ * The question a closing window asks about unsaved changes, with what the
+ * answer means for the draft. Resolves true when the window may close.
+ *
+ * "Do not save" is a decision to lose the changes: the draft goes with them,
+ * or the next start would offer work back that was thrown away on purpose.
+ * After "Cancel" everything stays; after a save the draft is gone already.
+ */
+export async function confirmClose(
+  resolveUnsaved: () => Promise<"clean" | "saved" | "discarded" | "cancelled">,
+  autosave: Pick<DraftAutosave, "discard">,
+): Promise<boolean> {
+  const outcome = await resolveUnsaved();
+  if (outcome === "cancelled") return false;
+  if (outcome === "discarded") autosave.discard();
+  return true;
+}

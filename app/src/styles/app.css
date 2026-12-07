@@ -1437,6 +1437,18 @@ p {
   color: var(--text-muted);
 }
 
+/* Commands of the results (ResultsActions), at the right end of the header. */
+.results-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.results-actions:empty {
+  display: none;
+}
+
 .results-body {
   flex: 1;
   min-height: 0;

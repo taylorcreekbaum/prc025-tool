@@ -83,9 +83,18 @@ export interface EditorData {
    */
   cleanProject: Project | null;
   file: FileInfo;
-  /** Latest evaluation. Kept on screen while a newer one is running. */
+  /**
+   * Counts the documents loaded (new, open, example, restore). It tells a
+   * document that was loaded again from one that merely stayed the same.
+   */
+  documentSerial: number;
+  /**
+   * Latest evaluation of this document. Kept on screen while a newer one is
+   * running; dropped when the engine fails or another document is loaded.
+   */
   evaluation: Evaluation | null;
   evaluating: boolean;
+  /** Why the engine could not evaluate the document as it is now, or `null`. */
   engineError: string | null;
   engineVersion: string;
   clipboard: Clip | null;
@@ -161,6 +170,11 @@ export interface EditorActions {
 
   setEvaluation(evaluation: Evaluation): void;
   setEvaluating(evaluating: boolean): void;
+  /**
+   * Record that the engine failed on the document as it is now. The results
+   * of an earlier state are dropped with it: beside the error they would be
+   * read as results of what is on screen.
+   */
   setEngineError(message: string | null): void;
 }
 
@@ -225,6 +239,7 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
       coalesceKey: null,
       cleanProject: BOOT_PROJECT,
       file: { name: DEFAULT_FILE_NAME },
+      documentSerial: 0,
       evaluation: null,
       evaluating: false,
       engineError: null,
@@ -240,6 +255,7 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
       loadProject(project, file, modified = false) {
         set({
           project,
+          documentSerial: get().documentSerial + 1,
           cleanProject: modified ? null : project,
           file: file ?? { name: DEFAULT_FILE_NAME },
           selection: EMPTY_SELECTION,
@@ -504,7 +520,8 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
         if (get().evaluating !== evaluating) set({ evaluating });
       },
       setEngineError(message) {
-        set({ engineError: message, evaluating: false });
+        if (message === null) set({ engineError: null, evaluating: false });
+        else set({ engineError: message, evaluating: false, evaluation: null });
       },
     };
   });

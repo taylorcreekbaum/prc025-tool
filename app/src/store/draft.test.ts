@@ -4,6 +4,7 @@ import { createEditorStore } from "./editor";
 import {
   abandonedDrafts,
   claimDraftKey,
+  confirmClose,
   DRAFT_DELAY_MS,
   DRAFT_KEY,
   draftKey,
@@ -148,6 +149,32 @@ describe("crash-recovery draft", () => {
     store.getState().place("grid", { x: 0, y: 200 });
     vi.advanceTimersByTime(DRAFT_DELAY_MS);
     expect(storage.data.has(KEY)).toBe(true);
+    autosave.stop();
+  });
+
+  it("goes with the changes when a closing window is told not to save them, and only then", async () => {
+    const storage = memoryStorage();
+    const store = editing();
+    const autosave = startDraftAutosave(store, KEY, storage);
+    store.getState().place("bus", { x: 0, y: 0 });
+    vi.advanceTimersByTime(DRAFT_DELAY_MS);
+    expect(storage.data.has(KEY)).toBe(true);
+
+    // Cancel: the window stays open, and so does the draft.
+    expect(await confirmClose(async () => "cancelled", autosave)).toBe(false);
+    expect(storage.data.has(KEY)).toBe(true);
+    // Do not save: the window may close, and the next start has nothing to offer.
+    expect(await confirmClose(async () => "discarded", autosave)).toBe(true);
+    expect(storage.data.has(KEY)).toBe(false);
+    // The window going away brings the draft up to date one last time: still nothing.
+    autosave.flush();
+    expect(storage.data.has(KEY)).toBe(false);
+
+    // Nothing unsaved, or saved in answer to the question: the window may close, nothing to throw away.
+    const discard = vi.fn();
+    expect(await confirmClose(async () => "clean", { discard })).toBe(true);
+    expect(await confirmClose(async () => "saved", { discard })).toBe(true);
+    expect(discard).not.toHaveBeenCalled();
     autosave.stop();
   });
 

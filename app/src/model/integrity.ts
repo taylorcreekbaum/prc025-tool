@@ -6,10 +6,10 @@
 // that does not exist, or leave names empty. The canvas cannot show such
 // data as written, so it is put right when the file is opened and the user
 // is told what changed. Nothing the interface itself writes needs repair.
-import type { Edge, Node, Project } from "../engine/bindings";
+import type { Edge, Node, Project, ProtectionElement } from "../engine/bindings";
 import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH } from "./catalog";
 import { indexNodes, isBus, normalizeRotation, portKindOf } from "./geometry";
-import { EDGE_ID_PREFIX, NODE_ID_PREFIX, uniqueId } from "./ids";
+import { EDGE_ID_PREFIX, ELEMENT_ID_PREFIX, NODE_ID_PREFIX, uniqueId } from "./ids";
 import { nextName } from "./naming";
 import { detachReferences } from "./ops";
 import { checkConnection } from "./rules";
@@ -43,6 +43,9 @@ function named(names: readonly string[]): string {
  * - a rotation that is not 0, 90, 180 or 270: set to the nearest of them;
  * - a bus with an impossible length: reset to the default length;
  * - a component without a name: named with the next free number;
+ * - a protection element id used twice, in one relay or trip unit or in two:
+ *   the later one gets a new id (results and findings name an element by
+ *   its id, so two with the same id could not be told apart);
  * - a protection element that names a CT or VT that does not exist: cleared;
  * - a file format version below `currentSchemaVersion` (when that is given):
  *   set to it. The engine has read the file as the current format and leaves
@@ -181,6 +184,51 @@ export function checkProjectIntegrity(project: Project, currentSchemaVersion?: n
       repairs.push(`Corrected the kind of ${count(rekinded, "wire", "wires")} to match the terminals it joins.`);
     }
     if (removed > 0 || reidentified > 0 || rekinded > 0) edges = kept;
+  }
+
+  // --- protection element ids ----------------------------------------------------
+  {
+    const seen = new Set<string>();
+    const taken = new Set<string>();
+    const all = (node: Node): readonly ProtectionElement[] =>
+      node.component.type === "relay"
+        ? node.component.elements
+        : node.component.type === "breaker" && node.component.tripUnit
+          ? node.component.tripUnit.elements
+          : [];
+    for (const node of nodes) for (const element of all(node)) taken.add(element.id);
+    let renumbered = 0;
+    const devices: string[] = [];
+    nodes = nodes.map((node) => {
+      const elements = all(node);
+      if (elements.length === 0) return node;
+      let touched = false;
+      const next = elements.map((element) => {
+        if (!seen.has(element.id)) {
+          seen.add(element.id);
+          return element;
+        }
+        touched = true;
+        renumbered++;
+        const id = uniqueId(ELEMENT_ID_PREFIX, taken);
+        seen.add(id);
+        return { ...element, id };
+      });
+      if (!touched) return node;
+      devices.push(node.name);
+      const component = node.component;
+      if (component.type === "relay") return { ...node, component: { ...component, elements: next } };
+      if (component.type === "breaker" && component.tripUnit) {
+        return { ...node, component: { ...component, tripUnit: { ...component.tripUnit, elements: next } } };
+      }
+      return node;
+    });
+    if (renumbered > 0) {
+      changed = true;
+      repairs.push(
+        `Gave a new id to ${count(renumbered, "protection element", "protection elements")} whose id was already used by another element${named(devices)}.`,
+      );
+    }
   }
 
   // --- CT / VT references of protection elements ---------------------------------
