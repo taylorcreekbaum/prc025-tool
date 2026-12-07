@@ -256,7 +256,10 @@ pub struct ReactiveDevice {
 
 impl Default for ReactiveDevice {
     fn default() -> Self {
-        Self { kind: ReactiveKind::CapacitorBank, rated_mvar: None }
+        Self {
+            kind: ReactiveKind::CapacitorBank,
+            rated_mvar: None,
+        }
     }
 }
 
@@ -461,7 +464,10 @@ pub enum ImpedanceEntry {
 
 impl Default for ImpedanceEntry {
     fn default() -> Self {
-        Self::ZOnly { z_percent: None, resistance: None }
+        Self::ZOnly {
+            z_percent: None,
+            resistance: None,
+        }
     }
 }
 

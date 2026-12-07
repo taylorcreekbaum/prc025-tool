@@ -120,9 +120,11 @@ pub struct CurrentInputConfig {
     /// CT connection as programmed in the relay, when the relay has such a
     /// setting. `None` means the relay has no such setting.
     pub ct_connection: Option<CtConnection>,
-    /// Rated current of the input hardware, amperes (1 or 5). Used by
-    /// settings in multiples of the CT rating when the programmed CT
-    /// secondary is not entered.
+    /// Rated current of the input hardware, amperes (1 or 5). Settings in
+    /// multiples of the CT rating refer to it; when it is not entered they
+    /// refer to the programmed CT secondary. Enter it whenever the
+    /// programmed CT is entered as a single ratio (secondary 1) on a 5 A
+    /// input.
     pub rated_current_a: Option<f64>,
     /// Nominal current setting of the relay for this input (for example
     /// generator rated current in secondary amperes), amperes secondary.
@@ -650,7 +652,11 @@ pub struct Blinders {
 
 impl Default for Blinders {
     fn default() -> Self {
-        Self { resistive_reach: None, angle_deg: None, measure: BlinderMeasure::RAxisIntercept }
+        Self {
+            resistive_reach: None,
+            angle_deg: None,
+            measure: BlinderMeasure::RAxisIntercept,
+        }
     }
 }
 
@@ -723,7 +729,8 @@ pub enum CurrentUnit {
     /// Primary amperes as the relay understands them (through its
     /// programmed CT ratio).
     PrimaryAmps,
-    /// Multiple of the programmed CT secondary rating ("x CT", "pu").
+    /// Multiple of the CT secondary rating ("x CT", "pu of CT"): the rated
+    /// current of the input, else the programmed CT secondary.
     MultipleOfCtRating,
     /// Multiple of the relay's nominal current setting.
     MultipleOfNominal,

@@ -21,8 +21,8 @@ use ts_rs::TS;
 
 use crate::catalog::Assumption;
 use crate::model::{
-    AppliedOn, Direction, ExclusionId, ProjectInfo, RestraintEvaluation, SchemeRole,
-    StudySettings, TransformerRole,
+    AppliedOn, Direction, ExclusionId, ProjectInfo, RestraintEvaluation, SchemeRole, StudySettings,
+    TransformerRole,
 };
 
 // ---------------------------------------------------------------------------

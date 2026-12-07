@@ -60,21 +60,29 @@ const STEPS: &[Step] = &[v1_to_v2];
 
 /// Read a project file (steps 1 to 4 above).
 pub fn load_project(project_json: &str) -> Result<LoadedProject, EngineError> {
-    let mut value: Value =
-        serde_json::from_str(project_json).map_err(|e| EngineError::InvalidProject(e.to_string()))?;
+    let mut value: Value = serde_json::from_str(project_json)
+        .map_err(|e| EngineError::InvalidProject(e.to_string()))?;
     let mut warnings = Vec::new();
     let migrated_from = migrate(&mut value, &mut warnings)?;
     let project: Project = serde_json::from_value(value.clone())
         .map_err(|e| EngineError::InvalidProject(e.to_string()))?;
-    let written = serde_json::to_value(&project).map_err(|e| EngineError::Serialize(e.to_string()))?;
+    let written =
+        serde_json::to_value(&project).map_err(|e| EngineError::Serialize(e.to_string()))?;
     let mut path = String::new();
     unknown_fields(&value, &written, &mut path, &mut warnings);
-    Ok(LoadedProject { project, migrated_from, warnings })
+    Ok(LoadedProject {
+        project,
+        migrated_from,
+        warnings,
+    })
 }
 
 /// Bring a JSON value to the current schema version. Returns the version
 /// the value had when it was older.
-pub fn migrate(value: &mut Value, notes: &mut Vec<LoadWarning>) -> Result<Option<u32>, EngineError> {
+pub fn migrate(
+    value: &mut Value,
+    notes: &mut Vec<LoadWarning>,
+) -> Result<Option<u32>, EngineError> {
     let found = value
         .as_object()
         .and_then(|o| o.get("schemaVersion"))
@@ -82,12 +90,16 @@ pub fn migrate(value: &mut Value, notes: &mut Vec<LoadWarning>) -> Result<Option
         .filter(|v| *v >= 1)
         .ok_or_else(|| {
             EngineError::InvalidProject(
-                "the file has no schemaVersion, or it is not a whole number of at least 1".to_string(),
+                "the file has no schemaVersion, or it is not a whole number of at least 1"
+                    .to_string(),
             )
         })?;
     let found = u32::try_from(found).unwrap_or(u32::MAX);
     if found > SCHEMA_VERSION {
-        return Err(EngineError::UnsupportedSchema { found, supported: SCHEMA_VERSION });
+        return Err(EngineError::UnsupportedSchema {
+            found,
+            supported: SCHEMA_VERSION,
+        });
     }
     if found == SCHEMA_VERSION {
         return Ok(None);
@@ -139,7 +151,11 @@ fn unknown_fields(file: &Value, written: &Value, path: &mut String, out: &mut Ve
 // ---------------------------------------------------------------------------
 
 fn note(notes: &mut Vec<LoadWarning>, path: String, message: &str) {
-    notes.push(LoadWarning { code: "migration-note".to_string(), path, message: message.to_string() });
+    notes.push(LoadWarning {
+        code: "migration-note".to_string(),
+        path,
+        message: message.to_string(),
+    });
 }
 
 /// Remove `key` and return its value when it is present and not null.
@@ -156,7 +172,9 @@ fn take(object: &mut Map<String, Value>, key: &str) -> Option<Value> {
 /// without X/R as a pure reactance; version 2 requires that choice from the
 /// user (owner decision D3), so it is left open and a note is written.
 fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
-    let Some(project) = root.as_object_mut() else { return };
+    let Some(project) = root.as_object_mut() else {
+        return;
+    };
 
     // Study settings.
     let study = project.entry("study").or_insert_with(|| json!({}));
@@ -164,7 +182,9 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
         if study.get("voltageIteration").and_then(Value::as_str) == Some("converged") {
             study.insert("voltageIteration".to_string(), json!("exact"));
         }
-        study.entry("restraintEvaluation").or_insert_with(|| json!("atCalculatedVoltage"));
+        study
+            .entry("restraintEvaluation")
+            .or_insert_with(|| json!("atCalculatedVoltage"));
     }
 
     // Nodes. Signal edges of relays that get more than one current or
@@ -173,12 +193,20 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
     let mut rewires: Vec<(String, String, &'static str, String)> = Vec::new();
     if let Some(nodes) = project.get_mut("nodes").and_then(Value::as_array_mut) {
         for (index, node) in nodes.iter_mut().enumerate() {
-            let node_id = node.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+            let node_id = node
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
             let Some(component) = node.get_mut("component").and_then(Value::as_object_mut) else {
                 continue;
             };
             let path = format!("nodes[{index}].component");
-            match component.get("type").and_then(Value::as_str).unwrap_or_default() {
+            match component
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+            {
                 "relay" => v2_relay(component, &node_id, &path, &mut rewires, notes),
                 "breaker" => {
                     if let Some(elements) = component
@@ -191,7 +219,11 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                             if let Some(element) = element.as_object_mut() {
                                 element.remove("ct");
                                 element.remove("vt");
-                                v2_element(element, &format!("{path}.tripUnit.elements[{i}]"), notes);
+                                v2_element(
+                                    element,
+                                    &format!("{path}.tripUnit.elements[{i}]"),
+                                    notes,
+                                );
                             }
                         }
                     }
@@ -203,7 +235,9 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                     component.entry("secondaryA").or_insert_with(|| json!(5.0));
                 }
                 "vt" => {
-                    component.entry("ratioSecondary").or_insert_with(|| json!(1.0));
+                    component
+                        .entry("ratioSecondary")
+                        .or_insert_with(|| json!(1.0));
                 }
                 _ => {}
             }
@@ -265,11 +299,16 @@ fn v2_relay(
     };
 
     let mut inputs = Vec::new();
+    // The first CT and the first VT stay on the ports `i` and `v`; the
+    // wiring of every further one is moved to its own input.
+    for (index, ct) in cts.iter().enumerate().skip(1) {
+        rewires.push((relay_id.to_string(), ct.clone(), "i", input_id("i", index)));
+    }
+    for (index, vt) in vts.iter().enumerate().skip(1) {
+        rewires.push((relay_id.to_string(), vt.clone(), "v", input_id("v", index)));
+    }
     for index in 0..cts.len().max(1) {
         let id = input_id("i", index);
-        if index > 0 {
-            rewires.push((relay_id.to_string(), cts[index].clone(), "i", id.clone()));
-        }
         inputs.push(json!({
             "id": id,
             "label": if index == 0 { "I".to_string() } else { format!("I{}", index + 1) },
@@ -285,9 +324,6 @@ fn v2_relay(
     }
     for index in 0..vts.len().max(1) {
         let id = input_id("v", index);
-        if index > 0 {
-            rewires.push((relay_id.to_string(), vts[index].clone(), "v", id.clone()));
-        }
         let basis = match value("nominalVoltageBasis") {
             Value::Null => json!("lineToLine"),
             other => other,
@@ -318,15 +354,20 @@ fn v2_relay(
 
     if let Some(elements) = relay.get_mut("elements").and_then(Value::as_array_mut) {
         for (i, element) in elements.iter_mut().enumerate() {
-            let Some(element) = element.as_object_mut() else { continue };
-            for (key, new_key, prefix, list) in
-                [("ct", "currentInput", "i", &cts), ("vt", "voltageInput", "v", &vts)]
-            {
+            let Some(element) = element.as_object_mut() else {
+                continue;
+            };
+            for (key, new_key, prefix, list) in [
+                ("ct", "currentInput", "i", &cts),
+                ("vt", "voltageInput", "v", &vts),
+            ] {
                 let named = take(element, key).and_then(|v| v.as_str().map(str::to_string));
                 let index = named.and_then(|id| list.iter().position(|known| *known == id));
                 // An element that named nothing keeps "no input named": with
                 // one input of the kind that input is used.
-                let input = index.map(|index| json!(input_id(prefix, index))).unwrap_or(Value::Null);
+                let input = index
+                    .map(|index| json!(input_id(prefix, index)))
+                    .unwrap_or(Value::Null);
                 element.insert(new_key.to_string(), input);
             }
             v2_element(element, &format!("{path}.elements[{i}]"), notes);
@@ -338,13 +379,20 @@ fn v2_relay(
 fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<LoadWarning>) {
     // Exclusion claim: number -> identifier.
     if let Some(claim) = element.get_mut("exclusion").and_then(Value::as_object_mut) {
-        match take(claim, "number").and_then(|n| n.as_u64()).filter(|n| (1..=8).contains(n)) {
+        match take(claim, "number")
+            .and_then(|n| n.as_u64())
+            .filter(|n| (1..=8).contains(n))
+        {
             Some(number) => {
                 claim.insert("exclusion".to_string(), json!(format!("e{number}")));
             }
             None => {
                 element.insert("exclusion".to_string(), Value::Null);
-                note(notes, format!("{path}.exclusion"), "The exclusion claim had no valid number and was removed.");
+                note(
+                    notes,
+                    format!("{path}.exclusion"),
+                    "The exclusion claim had no valid number and was removed.",
+                );
             }
         }
     }
@@ -364,7 +412,9 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
         );
     }
     // One simulation result -> list.
-    let simulations = take(element, "simulation").map(|s| vec![s]).unwrap_or_default();
+    let simulations = take(element, "simulation")
+        .map(|s| vec![s])
+        .unwrap_or_default();
     element.insert("simulations".to_string(), Value::Array(simulations));
     // Symmetric tolerance -> pickup tolerance.
     if let Some(percent) = take(element, "tolerancePercent") {
@@ -374,12 +424,24 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
         );
     }
 
-    let non_directional =
-        element.get("direction").and_then(Value::as_str).unwrap_or("nonDirectional") == "nonDirectional";
-    let Some(function) = element.get_mut("function").and_then(Value::as_object_mut) else { return };
-    match function.get("type").and_then(Value::as_str).unwrap_or_default() {
+    let non_directional = element
+        .get("direction")
+        .and_then(Value::as_str)
+        .unwrap_or("nonDirectional")
+        == "nonDirectional";
+    let Some(function) = element.get_mut("function").and_then(Value::as_object_mut) else {
+        return;
+    };
+    match function
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+    {
         "overcurrent" => {
-            let kind = function.get("kind").and_then(Value::as_str).unwrap_or_default();
+            let kind = function
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let plain = match kind {
                 "directionalInstantaneous67" => Some("instantaneous50"),
                 "directionalTime67" => Some("time51"),
@@ -403,7 +465,10 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             if let Some(angle) = function.remove("lensAngleDeg") {
                 function.insert("comparatorAngleDeg".to_string(), angle);
             }
-            if let Some(load) = function.get_mut("loadEncroachment").and_then(Value::as_object_mut) {
+            if let Some(load) = function
+                .get_mut("loadEncroachment")
+                .and_then(Value::as_object_mut)
+            {
                 load.insert("type".to_string(), json!("impedanceArc"));
             }
         }
@@ -427,7 +492,11 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
 }
 
 /// Two-winding transformer: impedance entry and separate tap changers.
-fn v2_transformer2w(transformer: &mut Map<String, Value>, path: &str, notes: &mut Vec<LoadWarning>) {
+fn v2_transformer2w(
+    transformer: &mut Map<String, Value>,
+    path: &str,
+    notes: &mut Vec<LoadWarning>,
+) {
     transformer.entry("role").or_insert_with(|| json!("gsu"));
 
     let base_mva = take(transformer, "baseMva").unwrap_or(Value::Null);
@@ -445,10 +514,19 @@ fn v2_transformer2w(transformer: &mut Map<String, Value>, path: &str, notes: &mu
         }
         (None, None) => json!({ "type": "zOnly", "zPercent": null, "resistance": null }),
     };
-    transformer.insert("impedance".to_string(), json!({ "baseMva": base_mva, "entry": entry }));
+    transformer.insert(
+        "impedance".to_string(),
+        json!({ "baseMva": base_mva, "entry": entry }),
+    );
 
-    let tap = take(transformer, "tap").and_then(|v| v.as_object().cloned()).unwrap_or_default();
-    let winding = tap.get("side").cloned().filter(|v| !v.is_null()).unwrap_or(json!("hv"));
+    let tap = take(transformer, "tap")
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    let winding = tap
+        .get("side")
+        .cloned()
+        .filter(|v| !v.is_null())
+        .unwrap_or(json!("hv"));
     let value = |key: &str| tap.get(key).cloned().unwrap_or(Value::Null);
     if tap.get("kind").and_then(Value::as_str) == Some("ltc") {
         transformer.insert("detc".to_string(), json!({ "type": "notFitted" }));
@@ -479,8 +557,15 @@ fn v2_transformer3w(transformer: &mut Map<String, Value>) {
     let max_mva = take(transformer, "maxMva").unwrap_or(Value::Null);
     for (old, new) in [("w1Kv", "w1"), ("w2Kv", "w2"), ("w3Kv", "w3")] {
         let rated_kv = take(transformer, old).unwrap_or(Value::Null);
-        let winding_mva = if new == "w1" { max_mva.clone() } else { Value::Null };
-        transformer.insert(new.to_string(), json!({ "ratedKv": rated_kv, "maxMva": winding_mva }));
+        let winding_mva = if new == "w1" {
+            max_mva.clone()
+        } else {
+            Value::Null
+        };
+        transformer.insert(
+            new.to_string(),
+            json!({ "ratedKv": rated_kv, "maxMva": winding_mva }),
+        );
     }
 }
 

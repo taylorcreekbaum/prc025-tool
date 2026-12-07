@@ -37,3 +37,30 @@ pub fn default_components_json() -> String {
 pub fn normalize_project_json(project_json: &str) -> Result<String, JsError> {
     prc025_engine::normalize_project_json(project_json).map_err(|e| JsError::new(&e.to_string()))
 }
+
+/// Read a project file: migrate older versions and report unknown keys
+/// (JSON `LoadedProject`).
+#[wasm_bindgen]
+pub fn load_project_json(project_json: &str) -> Result<String, JsError> {
+    prc025_engine::load_project_json(project_json).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// Reference data of the contract (JSON `Catalog`): options, exclusions,
+/// codes, field rules, relay presets, element templates, assumptions.
+#[wasm_bindgen]
+pub fn catalog_json() -> String {
+    serde_json::to_string(&prc025_engine::catalog()).expect("catalog serialises")
+}
+
+/// One default-valued protective element of every type (JSON array of
+/// `ElementTemplate`).
+#[wasm_bindgen]
+pub fn default_elements_json() -> String {
+    serde_json::to_string(&prc025_engine::default_elements()).expect("templates serialise")
+}
+
+/// Fingerprint of the study data of a project (hexadecimal SHA-256).
+#[wasm_bindgen]
+pub fn study_fingerprint(project_json: &str) -> Result<String, JsError> {
+    prc025_engine::study_fingerprint_json(project_json).map_err(|e| JsError::new(&e.to_string()))
+}

@@ -267,7 +267,16 @@ pub fn options() -> Vec<OptionInfo> {
     use Application as A;
     use VoltageKind as V;
     // (id, rank, application, voltage kind, voltage pu, margin %, reactive %)
-    type Row = (&'static str, u8, A, V, Option<f64>, Option<f64>, Option<f64>);
+    type Row = (
+        &'static str,
+        u8,
+        A,
+        V,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+    );
+    #[rustfmt::skip]
     const ROWS: [Row; 34] = [
         ("1a", 1, A::SyncGenerator, V::TurnsRatio, Some(0.95), Some(115.0), Some(150.0)),
         ("1b", 2, A::SyncGenerator, V::CalculatedTwoWinding, Some(0.85), Some(115.0), Some(150.0)),
@@ -305,17 +314,27 @@ pub fn options() -> Vec<OptionInfo> {
         ("19", 1, A::InterconnectionAsync, V::LineNominal, Some(1.0), Some(130.0), None),
     ];
     ROWS.iter()
-        .map(|&(id, precision_rank, application, voltage_kind, voltage_pu, margin_percent, reactive_percent)| {
-            OptionInfo {
-                id: id.to_string(),
+        .map(
+            |&(
+                id,
                 precision_rank,
                 application,
                 voltage_kind,
                 voltage_pu,
                 margin_percent,
                 reactive_percent,
-            }
-        })
+            )| {
+                OptionInfo {
+                    id: id.to_string(),
+                    precision_rank,
+                    application,
+                    voltage_kind,
+                    voltage_pu,
+                    margin_percent,
+                    reactive_percent,
+                }
+            },
+        )
         .collect()
 }
 
@@ -368,13 +387,15 @@ pub fn exclusions() -> Vec<ExclusionInfo> {
     ];
     ROWS.iter()
         .enumerate()
-        .map(|(i, &(id, text, checked_by_engine, claimable))| ExclusionInfo {
-            id,
-            number: (i + 1) as u8,
-            text: text.to_string(),
-            checked_by_engine,
-            claimable,
-        })
+        .map(
+            |(i, &(id, text, checked_by_engine, claimable))| ExclusionInfo {
+                id,
+                number: (i + 1) as u8,
+                text: text.to_string(),
+                checked_by_engine,
+                claimable,
+            },
+        )
         .collect()
 }
 
@@ -453,7 +474,7 @@ pub fn diagnostics() -> Vec<DiagnosticInfo> {
         ("vt-ratio-implausible", W, "The installed VT ratio gives less than 80 V or more than 150 V line-to-line at the relay for the nominal voltage of its bus."),
         ("voltage-basis-inconsistent", E, "A line-to-neutral voltage setting is entered for an input fed by an open-delta VT."),
         ("restrained-pickup-below-limit", W, "A 51V-R element meets the limit at full restraint voltage but its pickup at the option's voltage is below the limit."),
-        ("characteristic-reshaped", W, "A distance element meets the limit only by its offset, lens angle, blinders, load encroachment or polygon shape; the standard cautions that other load levels must be checked."),
+        ("characteristic-reshaped", W, "A distance element meets the governing option only by its offset, lens angle, blinders or load encroachment, or has a quadrilateral or polygon shape; the standard cautions that other load levels must be checked."),
         ("capability-curve-invalid", E, "A capability curve does not start at time 0, has times that do not increase, multiples that increase, or no reference."),
         // Options and verdict
         ("more-precise-option-fails", W, "An available option of higher precision is not met while a simpler option is met."),
@@ -616,6 +637,7 @@ impl Spec {
 pub fn field_specs() -> Vec<FieldSpec> {
     let n = Spec::node;
     let e = Spec::element;
+    #[rustfmt::skip]
     let mut specs = vec![
         n("bus", "component.nominalKv", "Nominal voltage", "kV").positive().usual(0.2, 800.0),
         n("grid", "component.nominalKv", "Nominal voltage", "kV").positive().usual(34.5, 800.0),
@@ -696,14 +718,48 @@ pub fn field_specs() -> Vec<FieldSpec> {
         ("transformer3W", "component.z23"),
     ] {
         specs.push(n(kind, &format!("{prefix}.baseMva"), "Impedance base", "MVA").positive());
-        specs.push(n(kind, &format!("{prefix}.entry.zPercent"), "Impedance", "%").positive().at_most(50.0).usual(2.0, 25.0));
-        specs.push(n(kind, &format!("{prefix}.entry.xPercent"), "Reactance", "%").positive().at_most(50.0).usual(2.0, 25.0));
-        specs.push(n(kind, &format!("{prefix}.entry.rPercent"), "Resistance", "%").non_negative().at_most(10.0));
-        specs.push(n(kind, &format!("{prefix}.entry.xOverR"), "X/R ratio", "").positive().usual(3.0, 100.0));
+        specs.push(
+            n(kind, &format!("{prefix}.entry.zPercent"), "Impedance", "%")
+                .positive()
+                .at_most(50.0)
+                .usual(2.0, 25.0),
+        );
+        specs.push(
+            n(kind, &format!("{prefix}.entry.xPercent"), "Reactance", "%")
+                .positive()
+                .at_most(50.0)
+                .usual(2.0, 25.0),
+        );
+        specs.push(
+            n(kind, &format!("{prefix}.entry.rPercent"), "Resistance", "%")
+                .non_negative()
+                .at_most(10.0),
+        );
+        specs.push(
+            n(kind, &format!("{prefix}.entry.xOverR"), "X/R ratio", "")
+                .positive()
+                .usual(3.0, 100.0),
+        );
     }
     for winding in ["w1", "w2", "w3"] {
-        specs.push(n("transformer3W", &format!("component.{winding}.ratedKv"), "Rated voltage", "kV").positive());
-        specs.push(n("transformer3W", &format!("component.{winding}.maxMva"), "Maximum nameplate rating", "MVA").positive());
+        specs.push(
+            n(
+                "transformer3W",
+                &format!("component.{winding}.ratedKv"),
+                "Rated voltage",
+                "kV",
+            )
+            .positive(),
+        );
+        specs.push(
+            n(
+                "transformer3W",
+                &format!("component.{winding}.maxMva"),
+                "Maximum nameplate rating",
+                "MVA",
+            )
+            .positive(),
+        );
     }
     specs.into_iter().map(|s| s.0).collect()
 }
@@ -718,7 +774,10 @@ fn restraint(points: &[(f64, f64)], reference: &str) -> Option<RestraintCharacte
     Some(RestraintCharacteristic {
         points: points
             .iter()
-            .map(|&(voltage_pu, multiple)| RestraintPoint { voltage_pu, multiple })
+            .map(|&(voltage_pu, multiple)| RestraintPoint {
+                voltage_pu,
+                multiple,
+            })
             .collect(),
         reference: reference.to_string(),
     })
@@ -728,11 +787,31 @@ fn restraint(points: &[(f64, f64)], reference: &str) -> Option<RestraintCharacte
 /// verified against the manufacturer's instruction manual yet.
 pub fn relay_presets() -> Vec<RelayPreset> {
     use CurveFamily as F;
-    let ieee = [F::IeeeModeratelyInverse, F::IeeeVeryInverse, F::IeeeExtremelyInverse];
-    let iec = [F::IecStandardInverse, F::IecVeryInverse, F::IecExtremelyInverse, F::IecLongTimeInverse, F::IecShortTimeInverse];
+    let ieee = [
+        F::IeeeModeratelyInverse,
+        F::IeeeVeryInverse,
+        F::IeeeExtremelyInverse,
+    ];
+    let iec = [
+        F::IecStandardInverse,
+        F::IecVeryInverse,
+        F::IecExtremelyInverse,
+        F::IecLongTimeInverse,
+        F::IecShortTimeInverse,
+    ];
     let sel = [F::SelU1, F::SelU2, F::SelU3, F::SelU4, F::SelU5];
-    let iac = [F::GeIacInverse, F::GeIacVeryInverse, F::GeIacExtremelyInverse, F::GeIacShortInverse];
-    let ansi = [F::GeAnsiModeratelyInverse, F::GeAnsiNormallyInverse, F::GeAnsiVeryInverse, F::GeAnsiExtremelyInverse];
+    let iac = [
+        F::GeIacInverse,
+        F::GeIacVeryInverse,
+        F::GeIacExtremelyInverse,
+        F::GeIacShortInverse,
+    ];
+    let ansi = [
+        F::GeAnsiModeratelyInverse,
+        F::GeAnsiNormallyInverse,
+        F::GeAnsiVeryInverse,
+        F::GeAnsiExtremelyInverse,
+    ];
     vec![
         RelayPreset {
             id: "sel".to_string(),
@@ -745,8 +824,16 @@ pub fn relay_presets() -> Vec<RelayPreset> {
             impedance_unit: ImpedanceUnit::SecondaryOhms,
             current_unit: CurrentUnit::SecondaryAmps,
             voltage_unit: VoltageUnit::SecondaryVoltsLineToLine,
-            restraint: restraint(&[(0.0, 0.125), (0.125, 0.125), (1.0, 1.0)], "Pickup proportional to voltage, minimum 12.5 %"),
-            curve_families: [F::DefiniteTime].iter().chain(&sel).chain(&iec).copied().collect(),
+            restraint: restraint(
+                &[(0.0, 0.125), (0.125, 0.125), (1.0, 1.0)],
+                "Pickup proportional to voltage, minimum 12.5 %",
+            ),
+            curve_families: [F::DefiniteTime]
+                .iter()
+                .chain(&sel)
+                .chain(&iec)
+                .copied()
+                .collect(),
         },
         RelayPreset {
             id: "ge-ur".to_string(),
@@ -759,8 +846,17 @@ pub fn relay_presets() -> Vec<RelayPreset> {
             impedance_unit: ImpedanceUnit::SecondaryOhms,
             current_unit: CurrentUnit::MultipleOfCtRating,
             voltage_unit: VoltageUnit::PerUnitOfNominal,
-            restraint: restraint(&[(0.0, 0.1), (0.1, 0.1), (0.9, 0.9), (0.9, 1.0)], "Multiplier equal to voltage between 0.1 and 0.9 per unit, 1.0 above"),
-            curve_families: [F::DefiniteTime, F::I2t].iter().chain(&ieee).chain(&iec).chain(&iac).copied().collect(),
+            restraint: restraint(
+                &[(0.0, 0.1), (0.1, 0.1), (0.9, 0.9), (0.9, 1.0)],
+                "Multiplier equal to voltage between 0.1 and 0.9 per unit, 1.0 above",
+            ),
+            curve_families: [F::DefiniteTime, F::I2t]
+                .iter()
+                .chain(&ieee)
+                .chain(&iec)
+                .chain(&iac)
+                .copied()
+                .collect(),
         },
         RelayPreset {
             id: "ge-sr".to_string(),
@@ -773,8 +869,17 @@ pub fn relay_presets() -> Vec<RelayPreset> {
             impedance_unit: ImpedanceUnit::SecondaryOhms,
             current_unit: CurrentUnit::MultipleOfCtRating,
             voltage_unit: VoltageUnit::PerUnitOfNominal,
-            restraint: restraint(&[(0.0, 0.1), (0.1, 0.1), (0.9, 0.9), (0.9, 1.0)], "Multiplier equal to voltage between 0.1 and 0.9 per unit, 1.0 above"),
-            curve_families: [F::DefiniteTime].iter().chain(&ansi).chain(&iac).chain(&iec).copied().collect(),
+            restraint: restraint(
+                &[(0.0, 0.1), (0.1, 0.1), (0.9, 0.9), (0.9, 1.0)],
+                "Multiplier equal to voltage between 0.1 and 0.9 per unit, 1.0 above",
+            ),
+            curve_families: [F::DefiniteTime]
+                .iter()
+                .chain(&ansi)
+                .chain(&iac)
+                .chain(&iec)
+                .copied()
+                .collect(),
         },
         RelayPreset {
             id: "beckwith".to_string(),
@@ -787,8 +892,16 @@ pub fn relay_presets() -> Vec<RelayPreset> {
             impedance_unit: ImpedanceUnit::SecondaryOhms,
             current_unit: CurrentUnit::SecondaryAmps,
             voltage_unit: VoltageUnit::SecondaryVoltsLineToLine,
-            restraint: restraint(&[(0.0, 0.25), (0.25, 0.25), (1.0, 1.0)], "Pickup proportional to voltage, minimum 25 %"),
-            curve_families: [F::DefiniteTime].iter().chain(&iec).chain(&ieee).copied().collect(),
+            restraint: restraint(
+                &[(0.0, 0.25), (0.25, 0.25), (1.0, 1.0)],
+                "Pickup proportional to voltage, minimum 25 %",
+            ),
+            curve_families: [F::DefiniteTime]
+                .iter()
+                .chain(&iec)
+                .chain(&ieee)
+                .copied()
+                .collect(),
         },
     ]
 }
@@ -797,7 +910,13 @@ pub fn relay_presets() -> Vec<RelayPreset> {
 // Element templates
 // ---------------------------------------------------------------------------
 
-fn template(id: &str, label: &str, device: DeviceKind, direction: Direction, function: ElementFunction) -> ElementTemplate {
+fn template(
+    id: &str,
+    label: &str,
+    device: DeviceKind,
+    direction: Direction,
+    function: ElementFunction,
+) -> ElementTemplate {
     let on_relay = device == DeviceKind::Relay;
     let uses_voltage = !matches!(function, ElementFunction::Overcurrent(_));
     ElementTemplate {
@@ -836,16 +955,78 @@ fn template(id: &str, label: &str, device: DeviceKind, direction: Direction, fun
 pub fn default_elements() -> Vec<ElementTemplate> {
     use DeviceKind::{Relay, TripUnit};
     let oc = |kind: OvercurrentKind, unit: CurrentUnit| {
-        ElementFunction::Overcurrent(OvercurrentSettings { kind, pickup: None, unit, curve: None })
+        ElementFunction::Overcurrent(OvercurrentSettings {
+            kind,
+            pickup: None,
+            unit,
+            curve: None,
+        })
     };
     vec![
-        template("distance", "21", Relay, Direction::TowardTransmission, ElementFunction::Distance(DistanceSettings::default())),
-        template("instantaneous", "50", Relay, Direction::NonDirectional, oc(OvercurrentKind::Instantaneous50, CurrentUnit::SecondaryAmps)),
-        template("timeOvercurrent", "51", Relay, Direction::NonDirectional, oc(OvercurrentKind::Time51, CurrentUnit::SecondaryAmps)),
-        template("voltageRestrained", "51V-R", Relay, Direction::NonDirectional, ElementFunction::VoltageRestrained(VoltageRestrainedSettings::default())),
-        template("voltageControlled", "51V-C", Relay, Direction::NonDirectional, ElementFunction::VoltageControlled(VoltageControlledSettings::default())),
-        template("tripUnitLongTime", "L", TripUnit, Direction::NonDirectional, oc(OvercurrentKind::TripUnitLongTime, CurrentUnit::MultipleOfPlug)),
-        template("tripUnitShortTime", "S", TripUnit, Direction::NonDirectional, oc(OvercurrentKind::TripUnitShortTime, CurrentUnit::MultipleOfLongTimePickup)),
-        template("tripUnitInstantaneous", "I", TripUnit, Direction::NonDirectional, oc(OvercurrentKind::TripUnitInstantaneous, CurrentUnit::MultipleOfPlug)),
+        template(
+            "distance",
+            "21",
+            Relay,
+            Direction::TowardTransmission,
+            ElementFunction::Distance(DistanceSettings::default()),
+        ),
+        template(
+            "instantaneous",
+            "50",
+            Relay,
+            Direction::NonDirectional,
+            oc(OvercurrentKind::Instantaneous50, CurrentUnit::SecondaryAmps),
+        ),
+        template(
+            "timeOvercurrent",
+            "51",
+            Relay,
+            Direction::NonDirectional,
+            oc(OvercurrentKind::Time51, CurrentUnit::SecondaryAmps),
+        ),
+        template(
+            "voltageRestrained",
+            "51V-R",
+            Relay,
+            Direction::NonDirectional,
+            ElementFunction::VoltageRestrained(VoltageRestrainedSettings::default()),
+        ),
+        template(
+            "voltageControlled",
+            "51V-C",
+            Relay,
+            Direction::NonDirectional,
+            ElementFunction::VoltageControlled(VoltageControlledSettings::default()),
+        ),
+        template(
+            "tripUnitLongTime",
+            "L",
+            TripUnit,
+            Direction::NonDirectional,
+            oc(
+                OvercurrentKind::TripUnitLongTime,
+                CurrentUnit::MultipleOfPlug,
+            ),
+        ),
+        template(
+            "tripUnitShortTime",
+            "S",
+            TripUnit,
+            Direction::NonDirectional,
+            oc(
+                OvercurrentKind::TripUnitShortTime,
+                CurrentUnit::MultipleOfLongTimePickup,
+            ),
+        ),
+        template(
+            "tripUnitInstantaneous",
+            "I",
+            TripUnit,
+            Direction::NonDirectional,
+            oc(
+                OvercurrentKind::TripUnitInstantaneous,
+                CurrentUnit::MultipleOfPlug,
+            ),
+        ),
     ]
 }

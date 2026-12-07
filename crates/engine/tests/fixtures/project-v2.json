@@ -1,0 +1,1646 @@
+{
+  "schemaVersion": 2,
+  "savedBy": {
+    "application": "PRC-025 Loadability Studio",
+    "version": "0.1.0"
+  },
+  "info": {
+    "facilityName": "Sample Generating Station",
+    "entityName": "Sample Power LLC",
+    "ncrId": "NCR00000",
+    "functions": [
+      "generatorOwner",
+      "transmissionOwner"
+    ],
+    "region": "SERC",
+    "transmissionPlanner": "Sample TP",
+    "capabilityReference": "MOD-025 submission 2025",
+    "documentNumber": "PRC025-001",
+    "revision": "B",
+    "studyDate": "2026-01-15",
+    "preparedBy": {
+      "name": "A. Engineer",
+      "title": "Protection Engineer",
+      "date": "2026-01-15"
+    },
+    "reviewedBy": {
+      "name": "B. Reviewer",
+      "title": "Senior Engineer",
+      "date": "2026-01-20"
+    },
+    "approvedBy": {
+      "name": "",
+      "title": "",
+      "date": ""
+    },
+    "revisionHistory": [
+      {
+        "revision": "A",
+        "date": "2025-06-01",
+        "description": "First issue",
+        "by": "A. Engineer"
+      }
+    ],
+    "notes": "Sample data."
+  },
+  "study": {
+    "voltageIteration": "standardOnePercent",
+    "restraintEvaluation": "atCalculatedVoltage",
+    "reactiveWithSynchronous": "addAt130Percent"
+  },
+  "operatingConfigurations": [
+    {
+      "id": "all",
+      "name": "All units",
+      "inService": [
+        "g1",
+        "pv1"
+      ],
+      "basis": "Normal operation"
+    },
+    {
+      "id": "g1only",
+      "name": "G1 alone",
+      "inService": [
+        "g1"
+      ],
+      "basis": "Night"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "grid",
+      "name": "GRID",
+      "x": 0.0,
+      "y": 0.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "grid",
+        "nominalKv": 500.0
+      }
+    },
+    {
+      "id": "tie",
+      "name": "T0",
+      "x": 0.0,
+      "y": 40.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "transformer2W",
+        "role": "interconnection",
+        "maxMva": 1000.0,
+        "hvKv": 500.0,
+        "lvKv": 345.0,
+        "detc": {
+          "type": "notFitted"
+        },
+        "ltc": null,
+        "impedance": {
+          "baseMva": 600.0,
+          "entry": {
+            "type": "zAndXOverR",
+            "zPercent": 9.0,
+            "xOverR": 45.0
+          }
+        },
+        "vectorGroup": "",
+        "uatMeasurement": null
+      }
+    },
+    {
+      "id": "hvbus",
+      "name": "345 kV",
+      "x": 0.0,
+      "y": 80.0,
+      "rotation": 0,
+      "size": 240.0,
+      "notes": "",
+      "component": {
+        "type": "bus",
+        "nominalKv": 345.0,
+        "style": "bar"
+      }
+    },
+    {
+      "id": "line",
+      "name": "L1",
+      "x": 0.0,
+      "y": 120.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "line",
+        "nominalKv": 345.0,
+        "exportOnly": false,
+        "exportBasis": "Networked line, see one-line E-001",
+        "length": "12.4 mi"
+      }
+    },
+    {
+      "id": "gsu",
+      "name": "T1",
+      "x": 0.0,
+      "y": 160.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "transformer2W",
+        "role": "gsu",
+        "maxMva": 903.0,
+        "hvKv": 346.5,
+        "lvKv": 22.0,
+        "detc": {
+          "type": "fitted",
+          "winding": "hv",
+          "inServiceKv": 346.5,
+          "positionLabel": "3",
+          "evidenceReference": "Tap inspection WO-4411",
+          "evidenceDate": "2025-04-02"
+        },
+        "ltc": null,
+        "impedance": {
+          "baseMva": 903.0,
+          "entry": {
+            "type": "zOnly",
+            "zPercent": 12.14,
+            "resistance": {
+              "type": "typicalXOverR",
+              "coolingClass": "ofaf"
+            }
+          }
+        },
+        "vectorGroup": "YNd1",
+        "uatMeasurement": null
+      }
+    },
+    {
+      "id": "j1",
+      "name": "",
+      "x": 80.0,
+      "y": 200.0,
+      "rotation": 90,
+      "size": null,
+      "notes": "Isolated phase bus tap",
+      "component": {
+        "type": "bus",
+        "nominalKv": 22.0,
+        "style": "dot"
+      }
+    },
+    {
+      "id": "g1",
+      "name": "G1",
+      "x": 0.0,
+      "y": 280.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "syncGenerator",
+        "nameplateMva": 903.0,
+        "ratedPf": 0.85,
+        "ratedKv": 22.0,
+        "grossMwReported": 700.0,
+        "electedMw": 710.0,
+        "capabilityReference": "MOD-025 test report 2024",
+        "capabilityDate": "2024-08-14",
+        "fieldForcing": {
+          "maxMvar": 1250.0,
+          "coincidentKv": 21.3,
+          "location": "generatorBus",
+          "initialMw": 700.0,
+          "depressedVoltageAt": "gsuHighSide",
+          "reference": "Dynamic study DS-12",
+          "date": "2025-11-03",
+          "case": "Summer peak, both units",
+          "configurationId": null
+        }
+      }
+    },
+    {
+      "id": "uat",
+      "name": "UAT1",
+      "x": 80.0,
+      "y": 240.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "transformer2W",
+        "role": "uat",
+        "maxMva": 60.0,
+        "hvKv": 22.0,
+        "lvKv": 4.16,
+        "detc": null,
+        "ltc": null,
+        "impedance": {
+          "baseMva": 45.0,
+          "entry": {
+            "type": "zOnly",
+            "zPercent": 7.5,
+            "resistance": {
+              "type": "pureReactance"
+            }
+          }
+        },
+        "vectorGroup": "",
+        "uatMeasurement": {
+          "currentA": 1100.0,
+          "busKv": 21.8,
+          "generatorMw": 702.0,
+          "reference": "Historian tag UAT1.IA",
+          "date": "2025-07-21"
+        }
+      }
+    },
+    {
+      "id": "sst",
+      "name": "SST",
+      "x": 160.0,
+      "y": 240.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "transformer2W",
+        "role": "other",
+        "maxMva": null,
+        "hvKv": null,
+        "lvKv": null,
+        "detc": null,
+        "ltc": null,
+        "impedance": {
+          "baseMva": null,
+          "entry": {
+            "type": "zOnly",
+            "zPercent": null,
+            "resistance": null
+          }
+        },
+        "vectorGroup": "",
+        "uatMeasurement": null
+      }
+    },
+    {
+      "id": "aux",
+      "name": "AUX",
+      "x": 80.0,
+      "y": 300.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "load",
+        "mva": 35.0
+      }
+    },
+    {
+      "id": "t3w",
+      "name": "T2",
+      "x": 240.0,
+      "y": 160.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "transformer3W",
+        "role": "gsu",
+        "w1": {
+          "ratedKv": 138.0,
+          "maxMva": 120.0
+        },
+        "w2": {
+          "ratedKv": 34.5,
+          "maxMva": 60.0
+        },
+        "w3": {
+          "ratedKv": 34.5,
+          "maxMva": 60.0
+        },
+        "z12": {
+          "baseMva": 60.0,
+          "entry": {
+            "type": "zAndXOverR",
+            "zPercent": 9.5,
+            "xOverR": 28.0
+          }
+        },
+        "z13": {
+          "baseMva": 60.0,
+          "entry": {
+            "type": "zOnly",
+            "zPercent": 9.6,
+            "resistance": {
+              "type": "typicalXOverR",
+              "coolingClass": "onaf"
+            }
+          }
+        },
+        "z23": {
+          "baseMva": 60.0,
+          "entry": {
+            "type": "zOnly",
+            "zPercent": 18.0,
+            "resistance": {
+              "type": "typicalXOverR",
+              "coolingClass": "onan"
+            }
+          }
+        },
+        "detc": {
+          "type": "fitted",
+          "winding": "w1",
+          "inServiceKv": 141.45,
+          "positionLabel": "2",
+          "evidenceReference": "",
+          "evidenceDate": ""
+        },
+        "ltc": {
+          "winding": "w2",
+          "minKv": 31.05,
+          "maxKv": 37.95
+        },
+        "vectorGroup": "YNd1d1",
+        "uatMeasurement": null
+      }
+    },
+    {
+      "id": "pad",
+      "name": "PT1",
+      "x": 240.0,
+      "y": 240.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "transformer2W",
+        "role": "collector",
+        "maxMva": 2.75,
+        "hvKv": 34.5,
+        "lvKv": 0.6,
+        "detc": {
+          "type": "notFitted"
+        },
+        "ltc": {
+          "winding": "lv",
+          "minKv": 0.57,
+          "maxKv": 0.63
+        },
+        "impedance": {
+          "baseMva": 2.75,
+          "entry": {
+            "type": "rAndX",
+            "rPercent": 0.9,
+            "xPercent": 5.7
+          }
+        },
+        "vectorGroup": "Dyn1",
+        "uatMeasurement": null
+      }
+    },
+    {
+      "id": "brk",
+      "name": "52-PV1",
+      "x": 240.0,
+      "y": 280.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "breaker",
+        "normallyOpen": false,
+        "tripUnit": {
+          "manufacturer": "ABB",
+          "model": "Ekip Touch",
+          "settingsReference": "TU-PV1",
+          "settingsDate": "2025-02-11",
+          "sensorA": 3200.0,
+          "plugA": 3200.0,
+          "longTimePickupA": 2560.0,
+          "nonAdjustable": false,
+          "elements": [
+            {
+              "id": "tuL",
+              "label": "L",
+              "enabled": true,
+              "settingGroup": "1",
+              "function": {
+                "type": "overcurrent",
+                "kind": "tripUnitLongTime",
+                "pickup": 0.8,
+                "unit": "multipleOfPlug",
+                "curve": {
+                  "family": "i2t",
+                  "timeDial": null,
+                  "definiteTimeS": 12.0,
+                  "referenceMultiple": 6.0,
+                  "equation": null,
+                  "points": [],
+                  "pointsLower": []
+                }
+              },
+              "currentInput": null,
+              "voltageInput": null,
+              "direction": "nonDirectional",
+              "scheme": "standalone",
+              "schemeBasis": "",
+              "appliedOn": "auto",
+              "tripsGenerator": true,
+              "tripsGeneratorBasis": "",
+              "notLoadResponsive": "",
+              "exclusion": null,
+              "optionOverride": null,
+              "simulations": [],
+              "pickupTolerance": {
+                "type": "band",
+                "noTripMultiple": 1.05,
+                "mustTripMultiple": 1.2
+              },
+              "timeTolerance": {
+                "minusPercent": 10.0,
+                "minusSeconds": 0.02
+              },
+              "acceptance": null,
+              "notes": ""
+            },
+            {
+              "id": "tuS",
+              "label": "S",
+              "enabled": true,
+              "settingGroup": "1",
+              "function": {
+                "type": "overcurrent",
+                "kind": "tripUnitShortTime",
+                "pickup": 2.0,
+                "unit": "multipleOfLongTimePickup",
+                "curve": {
+                  "family": "definiteTime",
+                  "timeDial": null,
+                  "definiteTimeS": 0.2,
+                  "referenceMultiple": null,
+                  "equation": null,
+                  "points": [],
+                  "pointsLower": []
+                }
+              },
+              "currentInput": null,
+              "voltageInput": null,
+              "direction": "nonDirectional",
+              "scheme": "standalone",
+              "schemeBasis": "",
+              "appliedOn": "auto",
+              "tripsGenerator": true,
+              "tripsGeneratorBasis": "",
+              "notLoadResponsive": "",
+              "exclusion": null,
+              "optionOverride": null,
+              "simulations": [],
+              "pickupTolerance": null,
+              "timeTolerance": null,
+              "acceptance": null,
+              "notes": ""
+            },
+            {
+              "id": "tuI",
+              "label": "I",
+              "enabled": true,
+              "settingGroup": "1",
+              "function": {
+                "type": "overcurrent",
+                "kind": "tripUnitInstantaneous",
+                "pickup": 6.0,
+                "unit": "multipleOfSensor",
+                "curve": null
+              },
+              "currentInput": null,
+              "voltageInput": null,
+              "direction": "nonDirectional",
+              "scheme": "standalone",
+              "schemeBasis": "",
+              "appliedOn": "auto",
+              "tripsGenerator": true,
+              "tripsGeneratorBasis": "",
+              "notLoadResponsive": "",
+              "exclusion": null,
+              "optionOverride": null,
+              "simulations": [],
+              "pickupTolerance": null,
+              "timeTolerance": null,
+              "acceptance": null,
+              "notes": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tiebrk",
+      "name": "52-T",
+      "x": 300.0,
+      "y": 200.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "breaker",
+        "normallyOpen": true,
+        "tripUnit": null
+      }
+    },
+    {
+      "id": "pv1",
+      "name": "PV1",
+      "x": 240.0,
+      "y": 320.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "asyncResource",
+        "technology": "solarPv",
+        "unitMva": 2.5,
+        "unitCount": 20,
+        "ratedPf": 0.95,
+        "ratedKv": 0.6,
+        "reportedMva": 52.0,
+        "capabilityReference": "Interconnection agreement, exhibit B",
+        "capabilityDate": "2023-03-01",
+        "capabilityCurve": {
+          "points": [
+            {
+              "timeS": 0.0,
+              "multiple": 1.1
+            },
+            {
+              "timeS": 10.0,
+              "multiple": 1.0
+            }
+          ],
+          "interpolation": "logLog",
+          "reference": "Inverter data sheet DS-2500, section 4"
+        }
+      }
+    },
+    {
+      "id": "cap",
+      "name": "C1",
+      "x": 300.0,
+      "y": 320.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "reactiveDevice",
+        "kind": "statcom",
+        "ratedMvar": 12.0
+      }
+    },
+    {
+      "id": "ct1",
+      "name": "CT1",
+      "x": 0.0,
+      "y": 240.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "ct",
+        "primaryA": 20000.0,
+        "secondaryA": 5.0,
+        "fullRatioPrimaryA": 25000.0,
+        "connection": "wye",
+        "basis": {
+          "source": "fieldVerified",
+          "reference": "Commissioning report CR-7"
+        }
+      }
+    },
+    {
+      "id": "ct2",
+      "name": "CT2",
+      "x": 0.0,
+      "y": 140.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "ct",
+        "primaryA": 2000.0,
+        "secondaryA": 5.0,
+        "fullRatioPrimaryA": null,
+        "connection": "delta",
+        "basis": {
+          "source": "drawing",
+          "reference": "E-101"
+        }
+      }
+    },
+    {
+      "id": "ctn",
+      "name": "CTN",
+      "x": 0.0,
+      "y": 320.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "ct",
+        "primaryA": 25000.0,
+        "secondaryA": null,
+        "fullRatioPrimaryA": null,
+        "connection": "wye",
+        "basis": {
+          "source": "unverified",
+          "reference": ""
+        }
+      }
+    },
+    {
+      "id": "vt1",
+      "name": "VT1",
+      "x": 40.0,
+      "y": 240.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "vt",
+        "ratioPrimary": 24000.0,
+        "ratioSecondary": 120.0,
+        "connection": "openDelta",
+        "basis": {
+          "source": "nameplate",
+          "reference": "Photograph 2025-04-02"
+        }
+      }
+    },
+    {
+      "id": "r1",
+      "name": "87T",
+      "x": 120.0,
+      "y": 160.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "relay",
+        "manufacturer": "SEL",
+        "model": "SEL-787",
+        "preset": "sel",
+        "responsibleEntity": "Generator Owner",
+        "settingsReference": "SS-87T rev 4",
+        "settingsFile": "87T_2025-05-01.rdb",
+        "settingsRevision": "4",
+        "settingsDate": "2025-05-01",
+        "inputs": [
+          {
+            "id": "w1",
+            "label": "IW1",
+            "config": {
+              "type": "current",
+              "ctPrimaryA": 2000.0,
+              "ctSecondaryA": 5.0,
+              "ctConnection": "wye",
+              "ratedCurrentA": 5.0,
+              "nominalCurrentA": null
+            }
+          },
+          {
+            "id": "w2",
+            "label": "IW2",
+            "config": {
+              "type": "current",
+              "ctPrimaryA": 5000.0,
+              "ctSecondaryA": 1.0,
+              "ctConnection": null,
+              "ratedCurrentA": 5.0,
+              "nominalCurrentA": 4.74
+            }
+          },
+          {
+            "id": "v",
+            "label": "VY",
+            "config": {
+              "type": "voltage",
+              "vtRatio": 200.0,
+              "vtConnection": "wye",
+              "nominalVoltage": 22.0,
+              "nominalVoltageForm": "primaryKv",
+              "nominalVoltageBasis": "lineToLine"
+            }
+          }
+        ],
+        "baseMva": 903.0,
+        "baseKv": 22.0,
+        "baseCurrentA": 23698.0,
+        "elements": [
+          {
+            "id": "e21",
+            "label": "21P1",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "distance",
+              "shape": "mho",
+              "offsetForm": "diameterAndOffset",
+              "reach": 8.5,
+              "offset": -1.0,
+              "resistiveReach": null,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85.0,
+              "comparatorAngleDeg": null,
+              "polygon": [],
+              "loadEncroachment": {
+                "type": "impedanceArc",
+                "reach": 5.0,
+                "positiveAngleDeg": 40.0,
+                "negativeAngleDeg": -20.0
+              },
+              "blinders": {
+                "resistiveReach": 3.0,
+                "angleDeg": 85.0,
+                "measure": "perpendicular"
+              }
+            },
+            "currentInput": "w2",
+            "voltageInput": "v",
+            "direction": "towardTransmission",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "generatingUnit",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": "1c",
+            "simulations": [
+              {
+                "maxMvar": 1250.0,
+                "coincidentKv": 21.3,
+                "location": "generatorBus",
+                "initialMw": 700.0,
+                "depressedVoltageAt": "gsuHighSide",
+                "reference": "Dynamic study DS-12",
+                "date": "2025-11-03",
+                "case": "Summer peak, both units",
+                "configurationId": "all"
+              },
+              {
+                "maxMvar": 1250.0,
+                "coincidentKv": 21.3,
+                "location": "remoteEndOfLine",
+                "initialMw": 700.0,
+                "depressedVoltageAt": "gsuHighSide",
+                "reference": "Dynamic study DS-12",
+                "date": "2025-11-03",
+                "case": "Summer peak, both units",
+                "configurationId": null
+              }
+            ],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": {
+              "acceptedBy": "B. Reviewer",
+              "date": "2026-01-20",
+              "justification": "Star-equivalent calculation reviewed against the planning model.",
+              "reference": "Calculation C-204",
+              "covers": [
+                "multi-winding-transformer"
+              ]
+            },
+            "notes": "Backup distance."
+          },
+          {
+            "id": "e21l",
+            "label": "21P2",
+            "enabled": false,
+            "settingGroup": "1",
+            "function": {
+              "type": "distance",
+              "shape": "lens",
+              "offsetForm": "forwardReachAndReverseOffset",
+              "reach": 7.5,
+              "offset": 2.5,
+              "resistiveReach": null,
+              "unit": "primaryOhms",
+              "mtaDeg": 80.0,
+              "comparatorAngleDeg": 75.0,
+              "polygon": [],
+              "loadEncroachment": {
+                "type": "resistiveReach",
+                "resistiveReach": 4.0,
+                "angleDeg": 30.0
+              },
+              "blinders": {
+                "resistiveReach": null,
+                "angleDeg": null,
+                "measure": "rAxisIntercept"
+              }
+            },
+            "currentInput": null,
+            "voltageInput": "v",
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e21q",
+            "label": "21P3",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "distance",
+              "shape": "quadrilateral",
+              "offsetForm": "forwardReachAndReverseOffset",
+              "reach": 0.12,
+              "offset": 0.01,
+              "resistiveReach": 0.08,
+              "unit": "perUnit",
+              "mtaDeg": 75.0,
+              "comparatorAngleDeg": null,
+              "polygon": [],
+              "loadEncroachment": null,
+              "blinders": null
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "gsu",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e21p",
+            "label": "21P4",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "distance",
+              "shape": "polygon",
+              "offsetForm": "forwardReachAndReverseOffset",
+              "reach": null,
+              "offset": null,
+              "resistiveReach": null,
+              "unit": "percent",
+              "mtaDeg": null,
+              "comparatorAngleDeg": null,
+              "polygon": [
+                {
+                  "r": 0.0,
+                  "x": 0.0
+                },
+                {
+                  "r": 6.0,
+                  "x": 2.0
+                },
+                {
+                  "r": 4.0,
+                  "x": 12.0
+                },
+                {
+                  "r": -2.0,
+                  "x": 11.0
+                }
+              ],
+              "loadEncroachment": null,
+              "blinders": null
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "interconnection",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e67",
+            "label": "67P1",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "instantaneous50",
+              "pickup": 1.7,
+              "unit": "multipleOfCtRating",
+              "curve": {
+                "family": "definiteTime",
+                "timeDial": null,
+                "definiteTimeS": 0.0,
+                "referenceMultiple": null,
+                "equation": null,
+                "points": [],
+                "pointsLower": []
+              }
+            },
+            "currentInput": "w1",
+            "voltageInput": null,
+            "direction": "towardTransmission",
+            "scheme": "commSchemeSupervisorTripsOnLoss",
+            "schemeBasis": "POTT scheme with loss-of-channel trip",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e50",
+            "label": "50P2",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "instantaneous50",
+              "pickup": 120.0,
+              "unit": "percentOfBase",
+              "curve": null
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "towardGeneration",
+            "scheme": "commSchemeSupervisorNoTripOnLoss",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e51",
+            "label": "51P1",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.5,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "selU4",
+                "timeDial": 4.0,
+                "definiteTimeS": null,
+                "referenceMultiple": null,
+                "equation": null,
+                "points": [],
+                "pointsLower": []
+              }
+            },
+            "currentInput": "w2",
+            "voltageInput": null,
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": {
+              "exclusion": "e6",
+              "justification": "Stator overload element coordinated with C50.13.",
+              "evidenceReference": "SS-87T rev 4, sheet 12",
+              "supervisedElement": null
+            },
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": {
+              "type": "percent",
+              "minusPercent": 3.0,
+              "plusPercent": 3.0
+            },
+            "timeTolerance": {
+              "minusPercent": 4.0,
+              "minusSeconds": null
+            },
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e50fd",
+            "label": "50FD",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "instantaneous50",
+              "pickup": 1.1,
+              "unit": "multipleOfNominal",
+              "curve": null
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": {
+              "exclusion": "e3",
+              "justification": "Fault detector for 21P1.",
+              "evidenceReference": "",
+              "supervisedElement": "e21"
+            },
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e51u",
+            "label": "51UAT",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 2400.0,
+              "unit": "primaryAmps",
+              "curve": {
+                "family": "parametric",
+                "timeDial": 2.0,
+                "definiteTimeS": null,
+                "referenceMultiple": null,
+                "equation": {
+                  "a": 28.2,
+                  "b": 0.1217,
+                  "p": 2.0
+                },
+                "points": [],
+                "pointsLower": []
+              }
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "towardAuxiliaryLoad",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": false,
+            "tripsGeneratorBasis": "Trips the auxiliary bus feeder only; see logic diagram L-12.",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e51c",
+            "label": "51C",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 1.2,
+              "unit": "perUnitOfBase",
+              "curve": {
+                "family": "custom",
+                "timeDial": null,
+                "definiteTimeS": null,
+                "referenceMultiple": null,
+                "equation": null,
+                "points": [
+                  {
+                    "timeS": 100.0,
+                    "multiple": 1.5
+                  },
+                  {
+                    "timeS": 2.0,
+                    "multiple": 10.0
+                  }
+                ],
+                "pointsLower": [
+                  {
+                    "timeS": 80.0,
+                    "multiple": 1.5
+                  },
+                  {
+                    "timeS": 1.6,
+                    "multiple": 10.0
+                  }
+                ]
+              }
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "uat",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "Entered for the time-current plot only; ground element.",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e51vr",
+            "label": "51V-R",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "voltageRestrained",
+              "pickup": 8.5,
+              "unit": "secondaryAmps",
+              "fullRestraintVoltage": 66.4,
+              "voltageUnit": "secondaryVoltsLineToNeutral",
+              "restraint": {
+                "points": [
+                  {
+                    "voltagePu": 0.0,
+                    "multiple": 0.1
+                  },
+                  {
+                    "voltagePu": 0.1,
+                    "multiple": 0.1
+                  },
+                  {
+                    "voltagePu": 0.9,
+                    "multiple": 0.9
+                  },
+                  {
+                    "voltagePu": 0.9,
+                    "multiple": 1.0
+                  }
+                ],
+                "reference": "G60 instruction manual, phase TOC voltage restraint"
+              },
+              "curve": {
+                "family": "ieeeVeryInverse",
+                "timeDial": 4.0,
+                "definiteTimeS": null,
+                "referenceMultiple": null,
+                "equation": null,
+                "points": [],
+                "pointsLower": []
+              }
+            },
+            "currentInput": "w2",
+            "voltageInput": "v",
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e51vc",
+            "label": "51V-C",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "voltageControlled",
+              "pickup": 3.0,
+              "unit": "secondaryAmps",
+              "controlVoltage": 72.0,
+              "voltageUnit": "percentOfNominal",
+              "curve": {
+                "family": "geIacVeryInverse",
+                "timeDial": 4.0,
+                "definiteTimeS": null,
+                "referenceMultiple": null,
+                "equation": null,
+                "points": [],
+                "pointsLower": []
+              }
+            },
+            "currentInput": "w2",
+            "voltageInput": "v",
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          },
+          {
+            "id": "e51vp",
+            "label": "51V-C2",
+            "enabled": true,
+            "settingGroup": "1",
+            "function": {
+              "type": "voltageControlled",
+              "pickup": null,
+              "unit": "secondaryAmps",
+              "controlVoltage": 16.0,
+              "voltageUnit": "primaryKvLineToLine",
+              "curve": null
+            },
+            "currentInput": null,
+            "voltageInput": null,
+            "direction": "nonDirectional",
+            "scheme": "standalone",
+            "schemeBasis": "",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "tripsGeneratorBasis": "",
+            "notLoadResponsive": "",
+            "exclusion": null,
+            "optionOverride": null,
+            "simulations": [],
+            "pickupTolerance": null,
+            "timeTolerance": null,
+            "acceptance": null,
+            "notes": ""
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "p1",
+      "kind": "power",
+      "from": {
+        "node": "grid",
+        "port": "t"
+      },
+      "to": {
+        "node": "tie",
+        "port": "hv"
+      },
+      "waypoints": [
+        {
+          "x": 0.0,
+          "y": 20.0
+        },
+        {
+          "x": 40.0,
+          "y": 20.0
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "kind": "power",
+      "from": {
+        "node": "tie",
+        "port": "lv"
+      },
+      "to": {
+        "node": "hvbus",
+        "port": "p0"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p3",
+      "kind": "power",
+      "from": {
+        "node": "hvbus",
+        "port": "p1"
+      },
+      "to": {
+        "node": "line",
+        "port": "a"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p4",
+      "kind": "power",
+      "from": {
+        "node": "line",
+        "port": "b"
+      },
+      "to": {
+        "node": "ct2",
+        "port": "a"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p5",
+      "kind": "power",
+      "from": {
+        "node": "ct2",
+        "port": "b"
+      },
+      "to": {
+        "node": "gsu",
+        "port": "hv"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p6",
+      "kind": "power",
+      "from": {
+        "node": "gsu",
+        "port": "lv"
+      },
+      "to": {
+        "node": "ct1",
+        "port": "a"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p7",
+      "kind": "power",
+      "from": {
+        "node": "ct1",
+        "port": "b"
+      },
+      "to": {
+        "node": "j1",
+        "port": "p0"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p8",
+      "kind": "power",
+      "from": {
+        "node": "j1",
+        "port": "p1"
+      },
+      "to": {
+        "node": "g1",
+        "port": "t"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p9",
+      "kind": "power",
+      "from": {
+        "node": "g1",
+        "port": "n"
+      },
+      "to": {
+        "node": "ctn",
+        "port": "a"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p10",
+      "kind": "power",
+      "from": {
+        "node": "j1",
+        "port": "p2"
+      },
+      "to": {
+        "node": "uat",
+        "port": "hv"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p11",
+      "kind": "power",
+      "from": {
+        "node": "uat",
+        "port": "lv"
+      },
+      "to": {
+        "node": "aux",
+        "port": "t"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p12",
+      "kind": "power",
+      "from": {
+        "node": "vt1",
+        "port": "p"
+      },
+      "to": {
+        "node": "j1",
+        "port": "p3"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p13",
+      "kind": "power",
+      "from": {
+        "node": "hvbus",
+        "port": "p2"
+      },
+      "to": {
+        "node": "t3w",
+        "port": "w1"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p14",
+      "kind": "power",
+      "from": {
+        "node": "t3w",
+        "port": "w2"
+      },
+      "to": {
+        "node": "pad",
+        "port": "hv"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p15",
+      "kind": "power",
+      "from": {
+        "node": "pad",
+        "port": "lv"
+      },
+      "to": {
+        "node": "brk",
+        "port": "a"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p16",
+      "kind": "power",
+      "from": {
+        "node": "brk",
+        "port": "b"
+      },
+      "to": {
+        "node": "pv1",
+        "port": "t"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p17",
+      "kind": "power",
+      "from": {
+        "node": "pv1",
+        "port": "t"
+      },
+      "to": {
+        "node": "cap",
+        "port": "t"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p18",
+      "kind": "power",
+      "from": {
+        "node": "t3w",
+        "port": "w3"
+      },
+      "to": {
+        "node": "tiebrk",
+        "port": "a"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p19",
+      "kind": "power",
+      "from": {
+        "node": "j1",
+        "port": "p4"
+      },
+      "to": {
+        "node": "sst",
+        "port": "hv"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "s1",
+      "kind": "signal",
+      "from": {
+        "node": "ct2",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "w1"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "s2",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "w2"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "s3",
+      "kind": "signal",
+      "from": {
+        "node": "ctn",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "w2"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "s4",
+      "kind": "signal",
+      "from": {
+        "node": "vt1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "v"
+      },
+      "waypoints": []
+    }
+  ],
+  "annotations": [
+    {
+      "id": "a1",
+      "x": 300.0,
+      "y": 20.0,
+      "text": "Sample one-line"
+    }
+  ]
+}
