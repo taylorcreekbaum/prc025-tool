@@ -2,7 +2,7 @@
 // a new one (sharing what did not change), so the store can keep whole
 // projects as undo steps and React can compare by reference.
 import type { Component, Edge, Node, PortRef, Project, ProtectionElement } from "../engine/bindings";
-import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH, BUS_ZONE, catalogEntry, type ComponentType } from "./catalog";
+import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH, BUS_THICKNESS, BUS_ZONE, catalogEntry, type ComponentType } from "./catalog";
 import {
   GRID,
   boundsOf,
@@ -21,7 +21,16 @@ import {
 } from "./geometry";
 import { EDGE_ID_PREFIX, ELEMENT_ID_PREFIX, NODE_ID_PREFIX, uniqueId } from "./ids";
 import { nextName, takenNames } from "./naming";
-import { findPowerWireAt, symbolRect } from "./routing";
+import {
+  LABEL_CLEARANCE,
+  SYMBOL_CLEARANCE,
+  findPowerWireAt,
+  labelRect,
+  segmentHits,
+  symbolRect,
+  wirePolyline,
+  type WireHit,
+} from "./routing";
 import { checkConnection, resolveBusPort } from "./rules";
 
 /** Pointer tolerance for dropping a component onto a wire, diagram units. */
@@ -307,6 +316,93 @@ function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: num
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
+/** How far from where it was dropped a component may be put to stand clear of everything, in grid steps. */
+const BESIDE_SEARCH_STEPS = 30;
+
+/**
+ * Where a series component goes when the wire it was dropped on has no room
+ * for it: the free place nearest to the drop, turned as it would lie on the
+ * wire. Free means clear of every symbol, bus bar and wire, and with no
+ * terminal where a drop would connect it: the component is not part of any
+ * circuit and must not look as if it were.
+ */
+function placeBeside(project: Project, turned: Node, hit: { point: Point; horizontal: boolean }): Node {
+  const size = nodeSize(turned);
+  const base = { x: snap(hit.point.x - size.w / 2), y: snap(hit.point.y - size.h / 2) };
+  const symbols = project.nodes.map((other) => {
+    const rect = symbolRect(other);
+    // A bar is a line; around it lies the zone in which a terminal counts as on the bus.
+    const reach = isBus(other) ? BUS_THICKNESS / 2 : 0;
+    return { x: rect.x - reach, y: rect.y - reach, w: rect.w + 2 * reach, h: rect.h + 2 * reach };
+  });
+  const polylines: Point[][] = [];
+  for (const edge of project.edges) {
+    const polyline = wirePolyline(project.nodes, edge);
+    if (polyline) polylines.push(polyline);
+  }
+
+  const free = (candidate: Node): boolean => {
+    const box = { x: candidate.x, y: candidate.y, w: size.w, h: size.h };
+    const around = {
+      x: box.x - SYMBOL_CLEARANCE,
+      y: box.y - SYMBOL_CLEARANCE,
+      w: box.w + 2 * SYMBOL_CLEARANCE,
+      h: box.h + 2 * SYMBOL_CLEARANCE,
+    };
+    if (symbols.some((symbol) => overlaps(around, symbol))) return false;
+    // Its name tag is not written over a symbol or a wire either.
+    const tag = labelRect(candidate);
+    if (tag && symbols.some((symbol) => overlaps(tag, symbol))) return false;
+    for (const polyline of polylines) {
+      for (let index = 0; index + 1 < polyline.length; index++) {
+        const from = polyline[index] as Point;
+        const to = polyline[index + 1] as Point;
+        if (segmentHits(from, to, box, SYMBOL_CLEARANCE)) return false;
+        if (tag && segmentHits(from, to, tag, LABEL_CLEARANCE)) return false;
+      }
+    }
+    const withNode: Project = { ...project, nodes: [...project.nodes, candidate] };
+    return planAutoConnect(withNode, new Set([candidate.id])).connections.length === 0;
+  };
+
+  // Offsets from the drop, nearest first; among equals, sideways from the run
+  // before along it, and to the right or below before the other way.
+  const offsets: Array<{ dx: number; dy: number; distance: number; across: number }> = [];
+  for (let stepX = -BESIDE_SEARCH_STEPS; stepX <= BESIDE_SEARCH_STEPS; stepX++) {
+    for (let stepY = -BESIDE_SEARCH_STEPS; stepY <= BESIDE_SEARCH_STEPS; stepY++) {
+      offsets.push({
+        dx: stepX * GRID,
+        dy: stepY * GRID,
+        distance: Math.hypot(stepX, stepY),
+        across: Math.abs(hit.horizontal ? stepY : stepX),
+      });
+    }
+  }
+  offsets.sort((p, q) => p.distance - q.distance || q.across - p.across || q.dx - p.dx || q.dy - p.dy);
+  for (const offset of offsets) {
+    const candidate: Node = { ...turned, x: base.x + offset.dx, y: base.y + offset.dy };
+    if (free(candidate)) return candidate;
+  }
+  // Nothing free within reach (a very crowded diagram): where it was dropped.
+  return { ...turned, ...base };
+}
+
+/** A series component turned to lie along the run of wire it was dropped on, and that run. */
+interface WireDrop {
+  hit: WireHit;
+  turned: Node;
+}
+
+function wireDrop(project: Project, node: Node, pointer: Point): WireDrop | null {
+  if (!catalogEntry(node.component.type).series) return null;
+  const hit = findPowerWireAt(project, pointer, WIRE_HIT_TOLERANCE);
+  if (!hit) return null;
+  // Along a vertical run the first terminal is at the top; along a horizontal
+  // run it is on the left.
+  const rotation: Rotation = hit.horizontal ? 270 : 0;
+  return { hit, turned: { ...node, rotation } };
+}
+
 /**
  * Insert a two-terminal series component into the power wire under `pointer`:
  * the wire is split in two and the component is turned to lie along it, at
@@ -317,14 +413,9 @@ function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: num
  */
 export function insertOnWire(project: Project, node: Node, pointer: Point): OpResult | "no-room" | null {
   const series = catalogEntry(node.component.type).series;
-  if (!series) return null;
-  const hit = findPowerWireAt(project, pointer, WIRE_HIT_TOLERANCE);
-  if (!hit) return null;
-
-  // Along a vertical run the first terminal is at the top; along a horizontal
-  // run it is on the left.
-  const rotation: Rotation = hit.horizontal ? 270 : 0;
-  const turned: Node = { ...node, rotation };
+  const drop = wireDrop(project, node, pointer);
+  if (!series || !drop) return null;
+  const { hit, turned } = drop;
   const size = nodeSize(turned);
   const a = hit.polyline[hit.index] as Point;
   const b = hit.polyline[hit.index + 1] as Point;
@@ -394,15 +485,23 @@ export function placeComponent(
 ): OpResult {
   const node = createNode(project, defaults, type, pointer);
   const inserted = insertOnWire(project, node, pointer);
-  if (inserted && inserted !== "no-room") return inserted;
+  if (inserted === "no-room") {
+    // The wire is left whole. The component is put beside it and connected to
+    // nothing: the user aimed at this wire, not at whatever happens to be near.
+    const drop = wireDrop(project, node, pointer);
+    const beside = drop ? placeBeside(project, drop.turned, drop.hit) : node;
+    return {
+      project: { ...project, nodes: [...project.nodes, beside] },
+      select: { nodes: [beside.id], edges: [] },
+      notice: NO_ROOM_ON_WIRE,
+    };
+  }
+  if (inserted) return inserted;
   const withNode: Project = { ...project, nodes: [...project.nodes, node] };
-  const result: OpResult = {
+  return {
     project: autoConnect(withNode, new Set([node.id])),
     select: { nodes: [node.id], edges: [] },
   };
-  // Too short a run: the component is placed where it was dropped, the wire is left whole.
-  if (inserted === "no-room") result.notice = NO_ROOM_ON_WIRE;
-  return result;
 }
 
 /** Set node positions (top-left corners). Unknown ids are ignored. */

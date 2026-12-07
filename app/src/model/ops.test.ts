@@ -207,6 +207,49 @@ describe("inserting a series component into a wire", () => {
     expect(placed.project.edges).toEqual(crowded.edges);
   });
 
+  it("puts a component that found no room beside the wire: clear of everything, connected to nothing", () => {
+    // A grid 50 above a bus. A line (60 long) dropped on the wire between them
+    // would, left where it was dropped, reach onto the bar and be wired to it.
+    const grid = node("grid", "grid", 280, 40); // terminal at (300, 80)
+    const bar = node("bus", "bus", 200, 120); // bar at y = 130, x = 200..400
+    const short = project([grid, bar], [edge("w", ["grid", "t"], ["bus", "p0"])]);
+    expect(wirePolyline(short.nodes, short.edges[0]!)).toEqual([{ x: 300, y: 80 }, { x: 300, y: 130 }]);
+
+    const placed = placeComponent(short, DEFAULTS, "line", { x: 300, y: 105 });
+    expect(placed.notice).toBe(NO_ROOM_ON_WIRE);
+    expect(placed.project.edges).toEqual(short.edges);
+    const line = placed.project.nodes[2]!;
+    expect(placed.select).toEqual({ nodes: [line.id], edges: [] });
+    // Turned as it would lie on the wire, on the grid, near the drop.
+    expect(line.rotation).toBe(0);
+    expect([line.x % 10, line.y % 10]).toEqual([0, 0]);
+    expect(Math.hypot(line.x + 10 - 300, line.y + 30 - 105)).toBeLessThanOrEqual(80);
+    // Off the wire, off the grid symbol, and no terminal on the bar.
+    const box = symbolRect(line);
+    expect(box.x >= 305 || box.x + box.w <= 295).toBe(true);
+    const gridBox = symbolRect(grid);
+    const apart = (a: typeof box, b: typeof box) => a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
+    expect(apart(box, gridBox)).toBe(true);
+    expect(box.y + box.h < 120 || box.y > 140).toBe(true);
+    // Dropping it there by hand would not connect it either.
+    expect(planAutoConnect(placed.project, new Set([line.id])).connections).toEqual([]);
+    // The wire it was aimed at is drawn as before.
+    expect(wirePolyline(placed.project.nodes, short.edges[0]!)).toEqual([{ x: 300, y: 80 }, { x: 300, y: 130 }]);
+
+    // The same along a horizontal run.
+    const left = node("a", "breaker", 0, 0, { rotation: 90 }); // terminal a at (40, 10)
+    const right = node("b", "breaker", 80, 0, { rotation: 90 }); // terminal b at (80, 10)
+    const tight = project([left, right], [edge("w", ["a", "a"], ["b", "b"])]);
+    const beside = placeComponent(tight, DEFAULTS, "ct", { x: 60, y: 10 });
+    expect(beside.notice).toBe(NO_ROOM_ON_WIRE);
+    expect(beside.project.edges).toEqual(tight.edges);
+    const ct = beside.project.nodes[2]!;
+    expect(ct.rotation).toBe(270);
+    const ctBox = symbolRect(ct);
+    for (const other of [left, right]) expect(apart(ctBox, symbolRect(other))).toBe(true);
+    expect(ctBox.y >= 15 || ctBox.y + ctBox.h <= 5).toBe(true);
+  });
+
   it("preserves everything else in the project", () => {
     const placed = placeComponent(base, DEFAULTS, "line", { x: 100, y: 150 });
     expect(placed.project.info).toBe(base.info);

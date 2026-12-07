@@ -419,6 +419,9 @@ test("with file pickers: Save in the unsaved-changes question, then the open pic
   }, other);
   await page.goto("/");
   await expect(page.getByTestId("status-engine")).toContainText(/Engine \d/);
+  // The page before was left with unsaved work, which is offered now. It is not wanted here.
+  await page.getByTestId("restore-dialog-discard").click();
+  await expect(page.getByTestId("restore-dialog")).toHaveCount(0);
   const record = () =>
     page.evaluate(() => (window as unknown as { __pickers: { saved: string[]; opens: number } }).__pickers);
 
