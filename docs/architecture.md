@@ -198,9 +198,10 @@ any arrangement (`no-table1-criterion`, below).
 
 *Outside the scope.* Each case below gives the status `NotSupported`
 (section 16.3) until an override of the engineer supplies what the reason
-leaves open (section 16.4). In the interface the message is followed by the
-feature-request sentence where the last column says so. The report prints
-the reason and how the engineer resolved it, without the sentence.
+leaves open, or records an own evaluation (section 16.4). In the interface
+the message is followed by the feature-request sentence where the last
+column says so. The report prints the reason and how the engineer resolved
+it, without the sentence.
 
 | Code | Case | Message to the user | Way forward shown with it | Feature request |
 | --- | --- | --- | --- | --- |
@@ -213,11 +214,11 @@ the reason and how the engineer resolved it, without the sentence.
 
 The feature-request sentence is built in one place
 (`catalog().featureRequestSentence`, section 16.3) from one constant, the
-contact, which the owner still has to supply: "To ask for this arrangement
-to be supported, contact {contact}." While the contact is empty the
-sentence is empty and nothing is shown. No message of the engine, no
-fixture, no fingerprint and no report contains the sentence. That the
-contact has been filled in is checked by one test marked
+contact (`FEATURE_REQUEST_CONTACT`), which the owner still has to supply:
+"To ask for this arrangement to be supported, contact {contact}." While the
+contact is empty the sentence is empty and nothing is shown. No message of
+the engine, no fixture, no fingerprint and no report contains the sentence.
+That the contact has been filled in is checked by one test marked
 `#[ignore = "release check"]`. It is run only when a release is tagged and
 never fails the normal test run or the continuous-integration build.
 
@@ -441,7 +442,7 @@ and winding `w1` of a three-winding transformer are its high-voltage side:
 document always mean the port names, never a comparison of voltages. The
 entered voltages must agree with the names: `hvKv` lower than `lvKv`, or
 `w1.ratedKv` lower than `w2.ratedKv` or `w3.ratedKv`, raises
-`transformer-winding-order` (Error). Equal voltages are accepted. The
+`transformer-winding-order` (Error). Equal voltages raise nothing. The
 Error is raised on every element
 
 - that has a terminal of the transformer in its *behind* or in a node of
@@ -454,12 +455,11 @@ Error is raised on every element
   place, that holds a node of its `T`;
 
 and once in `Evaluation.diagnostics` when no element has. Those elements
-are `Incomplete`. [Tool] Read by the port
-names alone, a unit auxiliary transformer drawn with its high-voltage
-winding on `w2` or on `lv` would put the relay at its terminals in the
-class `uatLowSide` or `noGeneration` and take it out of the study, and a
-GSU drawn the wrong way round would move the 0.85 per unit point to its
-generator side.
+are `Incomplete`. [Tool] Read by the port names alone, a unit auxiliary
+transformer drawn with its high-voltage winding on `w2` or on `lv` would
+put the relay at its terminals in the class `uatLowSide` or `noGeneration`
+and take it out of the study, and a GSU drawn the wrong way round would
+move the 0.85 per unit point to its generator side.
 
 `transformer-role-missing` and `transformer-winding-order` are Errors of
 the derivation (section 18): a self-contained override sets them aside
@@ -497,8 +497,9 @@ like any other.
 
 Removed from this section: the statement on the line that it is not used
 exclusively to export energy, with its basis, its location class and its
-diagnostics; and the plant conductor, a line on the generator side that the
-walks passed through. A statement that a file of format 1 made on a line is
+diagnostics; and the plant conductor, a line on the generator side that was
+treated as part of the plant equipment next to it. A statement that a file
+of format 1 made on a line is
 not carried over: the elements on the line are evaluated until the
 statement is recorded on them (section 20.3).
 
@@ -625,14 +626,16 @@ relays on such lines under Options 14 to 19.
      branches of the study network, transformers included, and stops at
      every node that holds a `grid` symbol: such a node is not part of
      *behind* and nothing is reached through it. The relay location node is
-     the first node of `T` in file order, the class is `interconnection`,
-     and row 5 or row 6 of section 6 and every rule that uses *behind*
-     apply unchanged. The limit is that of the whole generation connected
-     to the element, as with every other path out of service; it is never
-     less restrictive than a share. Units connected only through a grid
-     symbol (another plant on the same grid symbol) are not behind: a grid
-     symbol is the Transmission system, and what is connected to the cut
-     only through it is not generation that the Element at the relay
+     the first node of `T` in file order. Row 5 or row 6 of section 6 then
+     decides, row 4 is not considered, and every rule that uses *behind*
+     applies unchanged: with `B` not empty the class is `interconnection`
+     (row 6); with `B` empty the element is `NotApplicable`, class
+     `noGeneration` (row 5). The limit is that of the whole generation
+     connected to the element, as with every other path out of service; it
+     is never less restrictive than a share. Units connected only through a
+     grid symbol (another plant on the same grid symbol) are not behind: a
+     grid symbol is the Transmission system, and what is connected to the
+     cut only through it is not generation that the Element at the relay
      exports. The element lists the basis entry of the choice
      (`choice:parallel-export-paths`), which extends Table 1: its status
      carries the mark "extends Table 1" (`ElementResult.extendsTable1`,
@@ -765,10 +768,10 @@ classes in the order of that table:
 | --- | --- | --- | --- |
 | `uatLowSide` | 1 | No node of `T` reaches a grid symbol on the study network, and one does with the UATs joined, the cut in place: the relay is on the low-voltage side of a UAT. | `NotApplicable`, `low-side-uat`. |
 | none | 2 | No node of `T` reaches a grid symbol on the study network, and none does with the UATs joined. | `Incomplete`, `no-path-to-transmission`. |
-| `interconnection`, or none | 3 | The cut does not split. | Section 5.3: `interconnection` for an element on one of several export paths under the option `allConnectedGeneration`; otherwise no class and `NotSupported`, `parallel-paths`. |
+| by row 5 or 6, or none | 3 | The cut does not split. | Section 5.3: an element on one of several export paths under the option `allConnectedGeneration` takes the class of row 5 or row 6, whichever decides; otherwise no class and `NotSupported`, `parallel-paths`. |
 | `uat` | 4 | `split`; `B` is empty; the part behind holds the high-voltage terminal of at least one UAT (section 5.4, item 6). | Application `uat`, Options 13a and 13b. More than the UAT supplied through the same CTs: section 6, rule 4. |
-| `noGeneration` | 5 | `split`, or evaluated without a split; `B` is empty and row 4 does not apply. | `NotApplicable`, `no-generating-unit-behind`. |
-| `interconnection` | 6 | `B` is not empty; the relay location node reaches a grid symbol, the cut in place, without passing through a transformer of role `gsu`. | Section 6. |
+| `noGeneration` | 5 | `split`: `B` is empty and row 4 does not apply. Evaluated without a split (row 3): `B` is empty. | `NotApplicable`, `no-generating-unit-behind`. |
+| `interconnection` | 6 | `B` is not empty; the relay location node reaches a grid symbol, the cut in place, without passing through a transformer of role `gsu`. An element evaluated without a split (row 3) with `B` not empty is always of this class. | Section 6. |
 | `generatorSide` | 7 to 11 | `B` is not empty; every path from the relay location node to a grid symbol passes through a transformer of role `gsu`. | Section 6. |
 
 `Derivation.locationClass` reports the class; it is empty where the table
@@ -890,7 +893,7 @@ of role `gsu`. "Equals" and "smaller than" are the comparisons of section
 | --- | --- | --- | --- | --- |
 | 1 | No node of `T` reaches a grid symbol, the cut in place, and one does with the UATs joined | `uatLowSide` | none: `NotApplicable`, `low-side-uat` | |
 | 2 | No node of `T` reaches a grid symbol at all | none | none: `Incomplete`, `no-path-to-transmission` (`no-grid-node` when the project has no grid symbol) | |
-| 3 | The cut does not split | by rule 6: `interconnection`, or none | by rule 6: row 5 or row 6, or `NotSupported`, `parallel-paths` (section 16.3) | |
+| 3 | The cut does not split | by rule 6: that of row 5 or row 6, or none | by rule 6: row 5 or row 6, or `NotSupported`, `parallel-paths` (section 16.3) | |
 | 4 | `B` is empty and the part behind holds the high-voltage terminal of a UAT | `uat` | `uat` | 13a, 13b |
 | 5 | `B` is empty otherwise | `noGeneration` | none: `NotApplicable`, `no-generating-unit-behind` | |
 | 6 | The relay location node reaches a grid symbol without passing through a transformer of role `gsu` | `interconnection` | `interconnectionSync`, `interconnectionAsync` or `interconnectionHybrid`, by the types in `B` (section 5.6) | 14 to 16; 17 to 19; pairs 14+17, 15+18, 16+19 |
@@ -955,10 +958,11 @@ Rules that go with the table:
 6. Row 3, the cut does not split: section 5.3 holds the rule. An element
    on one of several export paths is evaluated for all connected
    generation under the option `allConnectedGeneration` of the choice
-   `parallel-export-paths`: class `interconnection`, row 5 or row 6, and
-   `Derivation.applicationRule` is that row. Under the option
-   `notEvaluated`, and in every other case without a split, the element is
-   `NotSupported`, `parallel-paths`, and `applicationRule` is 3.
+   `parallel-export-paths`: row 6 with `B` not empty (class
+   `interconnection`), row 5 with `B` empty (class `noGeneration`); row 4
+   is not considered. `Derivation.applicationRule` is that row. Under the
+   option `notEvaluated`, and in every other case without a split, the
+   element is `NotSupported`, `parallel-paths`, and `applicationRule` is 3.
 
 The cell of options for the application and the relay type is given in
 section 9.2. `Derivation` reports `B` (among `behindNodeIds`), `Z`
