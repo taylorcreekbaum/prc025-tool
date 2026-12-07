@@ -21,6 +21,7 @@ mod fingerprint;
 pub mod migrate;
 pub mod model;
 pub mod result;
+mod table1_text;
 
 #[cfg(test)]
 mod tests;
@@ -133,7 +134,7 @@ pub fn evaluate(project: &Project) -> Evaluation {
         assumptions: Vec::new(),
         diagnostics: vec![Diagnostic {
             severity: Severity::Info,
-            code: "engine-not-implemented".to_string(),
+            code: catalog::DiagnosticCode::EngineNotImplemented,
             message: "The calculation engine is not implemented yet.".to_string(),
             at: None,
             related: Vec::new(),

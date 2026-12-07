@@ -10,9 +10,12 @@
 //!   ranks, iteration counts), the raw values behind `CalcStep.result`, and
 //!   plot coordinates (architecture 17.4).
 //! - Every reference to an input is an [`InputRef`] (architecture 19).
-//! - Codes (`status_code`, diagnostic codes, beyond-Table-1 codes,
-//!   assumption ids) are stable kebab-case strings listed in
-//!   `docs/architecture.md` and in `catalog()`.
+//! - Codes are closed sets: [`StatusCode`], [`DiagnosticCode`] and
+//!   [`BeyondTable1Code`] are enums whose JSON form is the stable
+//!   kebab-case text listed in `docs/architecture.md` and in `catalog()`,
+//!   so that a consumer can check every code it handles against the
+//!   exported type. Assumption ids are kebab-case strings (the register is
+//!   data, owner decision D8).
 //! - Lists have a defined order: elements in diagram order (nodes in file
 //!   order, then elements in entry order), options in Table 1 order,
 //!   configurations as defined in architecture 7, diagnostics by severity
@@ -21,9 +24,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::Assumption;
+use crate::catalog::{Assumption, BeyondTable1Code, DiagnosticCode, StatusCode};
 use crate::model::{
-    AppliedOn, Direction, ExclusionId, ProjectInfo, RestraintEvaluation, SchemeRole,
+    AppliedOn, Direction, ExclusionId, ProjectInfo, ReactiveKind, RestraintEvaluation, SchemeRole,
     SimulationLocation, StudySettings, TransformerRole,
 };
 
@@ -264,8 +267,8 @@ pub enum Unit {
 #[ts(export)]
 pub struct Diagnostic {
     pub severity: Severity,
-    /// Stable kebab-case code.
-    pub code: String,
+    /// Code of the table of architecture 18.
+    pub code: DiagnosticCode,
     pub message: String,
     /// What the diagnostic is about. `None` for the project as a whole.
     pub at: Option<InputRef>,
@@ -282,8 +285,15 @@ pub struct Diagnostic {
 pub struct MissingInput {
     pub at: InputRef,
     pub kind: MissingKind,
+    /// Kind `connection` at a node, for a power connection that is not
+    /// drawn: the port of the node (architecture 3.1) that needs it. `None`
+    /// for every other missing input; the missing wiring of a relay input
+    /// is addressed by `at` (`inputs[id]`).
+    pub port: Option<String>,
     /// What is expected there, e.g. `kV, line-to-line` or
-    /// `a CT wired to this input`.
+    /// `a CT wired to this input`. Text for a person: a consumer prints it
+    /// and never parses it; everything it needs to act on is in `at`,
+    /// `kind` and `port`.
     pub expects: String,
     /// Name of the node the input belongs to, for messages.
     pub node_name: String,
@@ -338,9 +348,8 @@ pub struct DeviceResult {
     pub settings_file: String,
     pub settings_revision: String,
     pub settings_date: String,
-    /// Worst status of the enabled elements, in the order NonCompliant,
-    /// Incomplete, ReviewRequired, Compliant, Excluded, NotApplicable.
-    /// `None` when the device has no enabled element.
+    /// Worst status of the enabled elements, in the order of architecture
+    /// 16.1, note 4. `None` when the device has no enabled element.
     pub status: Option<Status>,
     /// Ids of all elements of the device, enabled or not, in entry order.
     pub element_ids: Vec<String>,
@@ -510,9 +519,8 @@ pub struct ElementResult {
     pub setting_group: String,
 
     pub status: Status,
-    /// Stable code of the condition that decided the status (architecture
-    /// 16.2).
-    pub status_code: String,
+    /// Code of the condition that decided the status (architecture 16.2).
+    pub status_code: StatusCode,
     /// The same as a sentence.
     pub status_reason: String,
     /// When `status` is `ReviewRequired`: the status the calculation alone
@@ -549,6 +557,12 @@ pub struct ElementResult {
     pub options_met: Vec<String>,
     /// `option_override` as entered, when valid.
     pub elected_option: Option<String>,
+    /// The verdict under every combination of the programmed and the
+    /// installed value of each ratio that is mismatched and not verified
+    /// (architecture 11.3, item 4). Empty when the element has no such
+    /// ratio. The first entry takes every installed ratio as drawn and is
+    /// the source of every other number of this result.
+    pub ratio_alternatives: Vec<RatioAlternative>,
 
     /// Reasons why Table 1 does not directly address this element. Empty
     /// when it does (owner decision D6).
@@ -564,6 +578,25 @@ pub struct ElementResult {
     pub rx_plot: Option<RxPlot>,
     pub tcc_plot: Option<TccPlot>,
     pub diagnostics: Vec<Diagnostic>,
+}
+
+/// The verdict of an element under one combination of ratios (architecture
+/// 11.3, item 4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RatioAlternative {
+    /// Ids of the relay inputs whose programmed ratio is taken to be the
+    /// installed one in this combination, in the order of the element's
+    /// current inputs, then its voltage input. Empty: every installed ratio
+    /// is as drawn.
+    pub programmed_taken_for: Vec<String>,
+    /// `Compliant` or `NonCompliant`: the verdict of architecture 10.3 with
+    /// these ratios.
+    pub status: Status,
+    /// Governing option of that verdict and its margin.
+    pub governing_option: Option<String>,
+    pub margin_percent: Option<Quantity>,
 }
 
 /// Outcome of removing the relay's current transformers from the network.
@@ -629,7 +662,9 @@ pub struct Derivation {
     /// auxiliary transformer opened (architecture 5.5) and can go with
     /// `bothSidesReachGrid` here.
     pub split: Option<SplitOutcome>,
-    /// Nodes on the side of the cut away from the grid.
+    /// Nodes on the side of the cut away from the grid. For the outcome
+    /// `bothSidesReachGrid`: every node connected to the cut without
+    /// passing a node that holds a grid symbol (architecture 5.3).
     pub behind_node_ids: Vec<String>,
     /// Grid symbols reached from the other side.
     pub grid_node_ids: Vec<String>,
@@ -638,8 +673,12 @@ pub struct Derivation {
     pub relay_location_node_ids: Vec<String>,
     pub location_class: Option<LocationClass>,
     pub generation_type: Option<GenerationType>,
+    /// The walks of architecture 5.4, one per node of the cut: grid-ward
+    /// walks first, each group in file order of the start node. Empty where
+    /// the walks were not made.
+    pub walks: Vec<WalkEnd>,
     /// Whether the element is "on the GSU" and "at a unit" (architecture
-    /// 5.4). `None` where the walks were not made.
+    /// 5.4), as the walks show. `None` where the walks were not made.
     pub on_gsu: Option<bool>,
     pub at_unit: Option<bool>,
     /// Applications the location admits before the relay type and
@@ -667,6 +706,67 @@ pub struct Derivation {
     pub transformers: Vec<TransformerOnPath>,
     /// The derivation as one paragraph.
     pub description: String,
+}
+
+/// Side of the cut on which a walk of architecture 5.4 starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum WalkDirection {
+    /// The walk starts at a grid-side node of the cut.
+    GridWard,
+    /// The walk starts at a unit-side node of the cut.
+    UnitWard,
+}
+
+/// What ended a walk (architecture 5.4, table of the procedure).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum WalkEndKind {
+    /// Rule 1: a node that holds a `bus` symbol.
+    Bus,
+    /// Rule 2: port `t` of one generating unit with nothing else on the
+    /// node than VTs.
+    Unit,
+    /// Rule 3: a node that holds a `grid` symbol.
+    Grid,
+    /// Rules 2, 4 and 6: a node where the current divides.
+    Tap,
+    /// Rule 5: a node with no exit.
+    DeadEnd,
+    /// Rule 8: a terminal of a transformer.
+    TransformerTerminal,
+    /// Rule 9: a terminal of a line that is not a plant conductor.
+    LineTerminal,
+}
+
+/// One walk of architecture 5.4 and where it ended. The walks are what
+/// decides "on the GSU", "at a unit" and "on a line"; they are reported so
+/// that no consumer repeats the topology rules.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WalkEnd {
+    pub direction: WalkDirection,
+    /// Diagram nodes that have a terminal in the electrical node of the cut
+    /// where the walk starts, in file order.
+    pub start_node_ids: Vec<String>,
+    pub end: WalkEndKind,
+    /// The equipment at which the walk ended: the bus, the generating
+    /// unit, the grid symbol, the transformer or the line. `None` for a tap
+    /// or a dead end, which are described by `end_node_ids`.
+    pub ended_at: Option<NodeRef>,
+    /// Port of `ended_at` that the walk reached (`hv`, `lv`, `w1` to `w3`,
+    /// `a`, `b`, `t`). `None` where the equipment has one terminal for the
+    /// walk (bus, grid) and for a tap or a dead end.
+    pub port: Option<String>,
+    /// Diagram nodes that have a terminal in the electrical node where the
+    /// walk ended, in file order.
+    pub end_node_ids: Vec<String>,
+    /// Breakers, CTs and plant conductors the walk passed through, in the
+    /// order passed.
+    pub passed: Vec<NodeRef>,
 }
 
 /// A transformer between the relay and the grid, as used.
@@ -854,7 +954,7 @@ pub struct AsyncUnitSummary {
 pub struct ReactiveSummary {
     pub node_id: String,
     pub name: String,
-    pub kind: String,
+    pub kind: ReactiveKind,
     pub rated_mvar: Option<Quantity>,
 }
 
@@ -947,14 +1047,37 @@ pub enum Availability {
     NotAvailable,
 }
 
+/// One row of Table 1, all four columns verbatim (Measure M1: the
+/// evidence shows the row that was applied, also where the row was written
+/// for another relay type).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Table1Row {
+    /// Option id of the row, `1a` to `19`.
+    pub option: String,
+    /// Column "Application".
+    pub application_text: String,
+    /// Column "Relay Type".
+    pub relay_type_text: String,
+    /// Column "Bus Voltage".
+    pub bus_voltage_text: String,
+    /// Column "Pickup Setting Criteria".
+    pub setting_criteria_text: String,
+}
+
 /// Result of one Table 1 option (for a hybrid application, of one pair of
 /// options such as `7a+10`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct OptionResult {
-    /// Option id, e.g. `1b`, or a hybrid pair `7b+10`.
+    /// Option id, e.g. `1b`, or a hybrid pair `7b+10`. An identifier: the
+    /// rows it stands for are in `rows` and are never parsed out of it.
     pub option: String,
+    /// The Table 1 rows of this option: one for a Table 1 option, two for
+    /// a hybrid pair, the synchronous row first.
+    pub rows: Vec<Table1Row>,
     /// 1 = simplest. Orders the report only (owner decision D1).
     pub precision_rank: u8,
     pub availability: Availability,
@@ -964,13 +1087,9 @@ pub struct OptionResult {
     pub elected: bool,
     /// True when this option decides the verdict.
     pub governing: bool,
-    /// Bus voltage column of Table 1, verbatim.
-    pub bus_voltage_text: String,
-    /// Pickup setting criteria column of Table 1, verbatim.
-    pub setting_criteria_text: String,
     /// Beyond-Table-1 codes that apply to this option in particular (for
     /// example a three-winding voltage model).
-    pub beyond_table1: Vec<String>,
+    pub beyond_table1: Vec<BeyondTable1Code>,
 
     /// One outcome per operating configuration evaluated (owner decision
     /// D2). The most restrictive one is the option's result and is the
@@ -1317,8 +1436,8 @@ pub enum CharacteristicOrientation {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct BeyondTable1Reason {
-    /// Stable code (architecture 16.3).
-    pub code: String,
+    /// Code of the table of architecture 16.3.
+    pub code: BeyondTable1Code,
     pub text: String,
     /// Citation of the standard.
     pub reference: String,
@@ -1335,7 +1454,11 @@ pub struct AcceptanceResult {
     pub date: String,
     pub justification: String,
     pub reference: String,
+    /// `Acceptance.covers` as entered.
     pub covers: Vec<String>,
+    /// Entries of `covers` that are not beyond-Table-1 reason codes
+    /// (`acceptance-code-unknown`); they cover nothing.
+    pub unknown_codes: Vec<String>,
     /// True when the acceptance is complete and covers every reason. The
     /// status then follows the calculation; where the tool calculated
     /// nothing (reason `no-table1-criterion`) the status is
@@ -1343,7 +1466,7 @@ pub struct AcceptanceResult {
     /// statement of compliance by the tool (architecture 16.3).
     pub effective: bool,
     /// Reason codes reported now that the acceptance does not cover.
-    pub uncovered: Vec<String>,
+    pub uncovered: Vec<BeyondTable1Code>,
     /// Names of the acceptance fields that are empty.
     pub incomplete_fields: Vec<String>,
 }
@@ -1376,8 +1499,37 @@ pub struct ExclusionResult {
     pub check: ExclusionCheck,
     /// What was checked, with the numbers.
     pub check_detail: String,
+    /// Exclusion 3 only: the supervised element named by the claim and what
+    /// the engine found for it. `None` for every other exclusion and when
+    /// no element is named.
+    pub supervised_element: Option<SupervisedElement>,
     /// True when the exclusion decides the status (`Excluded`).
     pub effective: bool,
+}
+
+/// The distance element that an Exclusion 3 claim names as supervised
+/// (architecture 15).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SupervisedElement {
+    /// `ExclusionClaim.supervisedElement` as entered.
+    pub element_id: String,
+    /// The element it names. `None` when no element of the project has
+    /// that id; the fields below are then empty.
+    pub at: Option<InputRef>,
+    pub element_label: String,
+    pub device_id: String,
+    pub device_name: String,
+    /// True when the named element is another element, is a distance
+    /// element and is fed from the same current transformers as the
+    /// claiming element. False raises `supervised-element-invalid`.
+    pub valid: bool,
+    /// Status and status code of the named element in this evaluation.
+    /// `None` when it is not valid. The exclusion holds only for an enabled
+    /// element with status `Compliant`.
+    pub status: Option<Status>,
+    pub status_code: Option<StatusCode>,
 }
 
 // ---------------------------------------------------------------------------
