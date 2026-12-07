@@ -43,7 +43,7 @@
    "document": "instruction manual; revision not identified",
    "revision_or_date": "not identified (older than S1)",
    "url": "https://www.manualslib.com/manual/1291109/Ge-G60.html",
-   "pages_or_section": "mirror pages 31 (product description), 124 (5.3 system setup), 154-158 (5.5 grouped elements, phase distance), 171 (curves)",
+   "pages_or_section": "mirror pages 31 (product description), 124 (5.3 system setup), 154-158 (5.5 grouped elements, phase distance), 171 (curves), 369 (appendix B, element list of the Modbus memory map)",
    "access": "search-snippet-only"
   },
   {
@@ -147,11 +147,11 @@
   },
   {
    "id": "S16",
-   "title": "L90 Line Current Differential System Instruction Manual and brochure",
+   "title": "L90 Line Current Differential System Instruction Manual (other mirror copies) and brochure",
    "document": "instruction manual (product description, ANSI device numbers table) and product brochure",
    "revision_or_date": "not identified",
    "url": "https://www.manualslib.com/manual/1309965/Ge-L90.html",
-   "pages_or_section": "manual copy 1309965: pages 15-16 (ANSI device numbers: 21G, 21P, 87L). Brochure: https://www.gevernova.com/grid-solutions/products/brochures/Multilin-L90-brochure-EN-12589K-LTR-202302.pdf",
+   "pages_or_section": "manual copy 1309965: pages 15-16 (ANSI device numbers: 21G, 21P, 87L), 48, 57. Copy 1243803: pages 127 (power system), 177, 197-198 (load encroachment settings listing). Copy 1312590: pages 50, 210, 284. Copy 1331989: pages 197, 267, 298. Copy 1372289: page 420. Brochure: https://www.gevernova.com/grid-solutions/products/brochures/Multilin-L90-brochure-EN-12589K-LTR-202302.pdf",
    "access": "search-snippet-only"
   },
   {
@@ -271,10 +271,11 @@
     "S2",
     "S6",
     "S7",
+    "S13",
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "ieee_very_inv",
@@ -379,10 +380,11 @@
     "S2",
     "S6",
     "S7",
+    "S13",
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "ieee_ext_inv",
@@ -487,10 +489,11 @@
     "S2",
     "S6",
     "S7",
+    "S13",
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iec_a",
@@ -585,7 +588,7 @@
     "S15"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC standard inverse shape. Comparison with the printed trip-time table: 5 of 5 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC standard inverse shape. Comparison with the printed trip-time table: 5 of 5 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iec_b",
@@ -674,7 +677,7 @@
     "S15"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC very inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC very inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iec_c",
@@ -763,7 +766,7 @@
     "S15"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC extremely inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC extremely inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iec_short_inv",
@@ -840,7 +843,7 @@
     "S15"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. The constants were reported from the F60 table (S12) and as identical in the T35, T60, M60 and G30 tables (S14, S9, S13). No UR trip-time row of this curve appeared in the search results; the two printed values used for comparison come from the 750/760 manual (S15), which uses the same constants. Comparison with the printed trip-time table: 2 of 2 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. The constants were reported from the F60 table (S12) and as identical in the T35, T60, M60 and G30 tables (S14, S9, S13). No UR trip-time row of this curve appeared in the search results; the two printed values used for comparison come from the 750/760 manual (S15), which uses the same constants. Comparison with the printed trip-time table: 2 of 2 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iac_ext_inv",
@@ -945,7 +948,7 @@
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iac_very_inv",
@@ -1032,7 +1035,7 @@
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iac_inverse",
@@ -1125,7 +1128,7 @@
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "iac_short_inv",
@@ -1218,7 +1221,7 @@
     "S14"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "i2t",
@@ -1300,7 +1303,7 @@
     "S15"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form as reported by the search results: T = TDM x 100 / (I/Ipickup)^2 (operate time in seconds). Reset (Timed), from recollection: T_RESET = TDM x 100 / (I/Ipickup)^-2. Normalisation: M = I/Ipickup and TD = TDM, no scaling. The setting is a multiplier, not a time at a reference multiple: the operating time at M = 1 would be 100 x TDM seconds. The printed table rows are TDM = 0.01, 0.10, 1.00, 10.00, 100.00 and 600.00. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form as reported by the search results: T = TDM x 100 / (I/Ipickup)^2 (operate time in seconds). Reset (Timed), from recollection: T_RESET = TDM x 100 / (I/Ipickup)^-2. Normalisation: M = I/Ipickup and TD = TDM, no scaling. The setting is a multiplier, not a time at a reference multiple: the operating time at M = 1 would be 100 x TDM seconds. The printed table rows are TDM = 0.01, 0.10, 1.00, 10.00, 100.00 and 600.00. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 1, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
   },
   {
    "family_id": "definite_time",
@@ -1507,8 +1510,8 @@
     "offset mho (PHS DIST Z1 DIR = Non-directional)"
    ],
    "reach_unit": "secondary ohms (PHS DIST Z1 REACH; range 0.02 to 500.00 ohms in steps of 0.01 in the newer manuals, 0.02 to 250.00 ohms in an older G60 manual, S4)",
-   "offset_convention": "No diameter or offset setting. PHS DIST Z1 DIR = Forward or Reverse: the zone is a memory-polarised mho with reach PHS DIST Z1 REACH along the angle PHS DIST Z1 RCA (reverse = shifted 180 deg); PHS DIST Z1 REV REACH does not apply. PHS DIST Z1 DIR = Non-directional: 'the mho function becomes an offset mho with the reverse reach controlled independently from the forward reach, and all the directional characteristics removed'; forward end of the characteristic = PHS DIST Z1 REACH at angle PHS DIST Z1 RCA, reverse end = PHS DIST Z1 REV REACH (0.02 to 500.00 ohms) at its own angle PHS DIST Z1 REV REACH RCA (30 to 90 deg), measured into the reverse direction. With COMP LIMIT = 90 deg the boundary is the circle on these two ends as diameter.",
-   "angle_setting": "PHS DIST Z1 RCA, characteristic angle ('similar to the maximum torque angle in previous technologies'), 30 to 90 deg in steps of 1. PHS DIST Z1 COMP LIMIT, comparator limit angle, 30 to 90 deg in steps of 1, default 90 deg: below 90 deg it gives a lens. Directional supervision of a directional zone: PHS DIST Z1 DIR RCA and PHS DIST Z1 DIR COMP LIMIT, each 30 to 90 deg.",
+   "offset_convention": "No diameter or offset setting. PHS DIST Z1 DIR = Forward or Reverse: the zone is a memory-polarised mho with reach PHS DIST Z1 REACH along the angle PHS DIST Z1 RCA (reverse = shifted 180 deg); PHS DIST Z1 REV REACH does not apply. PHS DIST Z1 DIR = Non-directional: 'the mho function becomes an offset mho with the reverse reach controlled independently from the forward reach, and all the directional characteristics removed'; forward end of the characteristic = PHS DIST Z1 REACH at angle PHS DIST Z1 RCA, reverse end = PHS DIST Z1 REV REACH (secondary ohms) at its own angle PHS DIST Z1 REV REACH RCA, measured into the reverse direction ('This setting defines the angle of the reverse reach impedance if the zone is set to non-directional'). The range of REV REACH RCA (recalled as 30 to 90 deg) was not confirmed. With COMP LIMIT = 90 deg the boundary is the circle on these two ends as diameter.",
+   "angle_setting": "PHS DIST Z1 RCA, characteristic angle ('similar to the maximum torque angle in previous technologies'), 30 to 90 deg in steps of 1. PHS DIST Z1 COMP LIMIT, comparator limit angle, 30 to 90 deg in steps of 1, default 90 deg: below 90 deg it gives a lens. Directional supervision of a directional zone: PHS DIST Z1 DIR RCA (range recalled as 30 to 90 deg, not confirmed) and PHS DIST Z1 DIR COMP LIMIT (30 to 90 deg in steps of 1, default 90 deg).",
    "direction": "PHS DIST Z1 DIR: Forward, Reverse, Non-directional, per zone",
    "load_encroachment": "Not part of the distance element. A separate LOAD ENCROACHMENT element (see its own entry) produces the operand LOAD ENCHR OP, which blocks a zone only if the user assigns it to the zone's block setting (PHS DIST Z1 BLK).",
    "blinders": "None for the mho shape (the blinder settings carry the word QUAD and belong to the quadrilateral shape).",
@@ -1566,7 +1569,9 @@
     "S10",
     "S11",
     "S12",
-    "S14"
+    "S14",
+    "S16",
+    "S4"
    ],
    "status": "confirmed-two-sources",
    "note": "Confirmed: setting names, ranges, units, the quoted sentences and the specification (see accuracy). Not confirmed: the geometry of the load region. The wording 'resistive reach' suggests a boundary at R = REACH, but whether the inner boundary is a line of constant R or an arc of constant |Z|, and whether the region exists on both sides, is only in the figure. Availability in the G60: the only evidence is an entry 'Load Enchroachment' in the element list of the G60 Modbus appendix (S4), which may be a list common to the UR family; no G60 settings page or FlexLogic operand row for the element was found. Treat as not available in the G60 and G30 until the manual is checked."
@@ -1592,7 +1597,7 @@
  "pickup_units": [
   {
    "model": "G60, G30, T60, D60, L90, F60",
-   "element": "PHASE TOC1 PICKUP (also Phase IOC)",
+   "element": "PHASE TOC1 PICKUP",
    "unit": "per unit of CT nominal: 1 pu = the rated current of the phase CT bank of the source (PHASE CT SECONDARY at the relay terminals, PHASE CT PRIMARY in primary amperes). Printed range 0.000 to 30.000 pu in steps of 0.001, default 1.000 pu (L30, L60, F60 copies); 0.020 to 30.000 pu in the G60 7.41x settings page (S1); one G60 specification snippet reads 0.005 to 30.000 pu. The lower limit differs between revisions.",
    "sources": [
     "S1",
@@ -1763,7 +1768,7 @@
   {
    "model": "G60, G30, T60, D60, L90, F60",
    "setting": "PHASE VT F5 RATIO",
-   "meaning": "Primary-to-secondary turns ratio of the phase VTs (14400:120 is entered as 120.00).",
+   "meaning": "Primary-to-secondary turns ratio of the phase VTs (by arithmetic, a 14400:120 V VT has the ratio 120.00).",
    "unit_or_form": "ratio to 1, 1.00 to 24000.00 in steps of 0.01 (default 1.00 :1)",
    "sources": [
     "S3",
@@ -1852,16 +1857,17 @@
    "meaning": "Nominal system frequency. One result (B90 manual) prints the range 25 to 60 Hz in steps of 1 with the example value 60 Hz; an L90 manual states that the nominal system frequency should be selected as 50 Hz or 60 Hz only. Needed here only to convert accuracy statements given in cycles.",
    "sources": [
     "S14",
-    "S6"
+    "S16"
    ],
    "status": "conflict"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
    "setting": "PHASE ROTATION",
-   "meaning": "Phase sequence of the system, ABC or ACB (example value ABC). It decides which phase-phase voltage restrains which phase of Phase TOC.",
+   "meaning": "Phase sequence of the system. The example value printed in the UR manuals found is ABC; the Phase TOC scheme logic distinguishes ABC and ACB sequence. It decides which phase-phase voltage restrains which phase of Phase TOC. The printed range (recalled as ABC, ACB) was seen only in a manual of another family.",
    "sources": [
     "S6",
+    "S7",
     "S14"
    ],
    "status": "single-source"
@@ -1922,7 +1928,7 @@
   {
    "model": "UR series",
    "quantity": "time dial range and curve shapes (PHASE/NEUTRAL/GROUND TOC)",
-   "statement": "Curve shapes: IEEE Moderately/Very/Extremely Inverse; IEC (and BS) A/B/C and Short Inverse; GE IAC Inverse, Short/Very/Extremely Inverse; I2t; FlexCurves (programmable); Definite Time (0.01 s base curve). Curve multiplier: Time Dial = 0.00 to 600.00 in steps of 0.01",
+   "statement": "Curve shapes: IEEE Moderately/Very/Extremely Inverse; IEC (and BS) A/B/C and Short [the snippet ends here]. Time dial: 0.00 to 600.00 in steps of 0.01 [value as returned by the search; the printed label was not seen]",
    "sources": [
     "S7",
     "S1",
@@ -1931,19 +1937,19 @@
    "status": "single-source"
   },
   {
-   "model": "G60 (text also found under ground distance in the L60 manual)",
+   "model": "G60 phase distance (one G60 specification excerpt; the same sentence stands under ground distance in the L60 manual)",
    "quantity": "reach (phase distance)",
    "statement": "Reach accuracy: ±5% including the effect of CVT transients up to an SIR of 30",
    "sources": [
     "S3",
     "S7"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "T60 (earlier manuals)",
    "quantity": "operate time (phase distance time delay)",
-   "statement": "Time delay: 0.000 to 65.535 s; Timing accuracy: ±3% or 4 ms, whichever is greater. Operation time: 1 to 1.5 cycles (typical)",
+   "statement": "Timing accuracy: ±3% or 4 ms, whichever is greater. Operation time: 1 to 1.5 cycles (typical). [Paraphrase returned by the search, with time delay range 0.000 to 65.535 s; the printed line was not seen. A D60 page adds that published operating times are for 60 Hz and are 1.2 times longer at 50 Hz.]",
    "sources": [
     "S10"
    ],
@@ -1952,7 +1958,7 @@
   {
    "model": "D60 (newer manual)",
    "quantity": "operate time (phase distance time delay)",
-   "statement": "Timer accuracy: ±3% of operate time or ±1/4 cycle (whichever is greater)",
+   "statement": "±3% of operate time or a quarter cycle, whichever is greater [paraphrase returned by the search for the D60 phase distance timing; the printed line was not seen]",
    "sources": [
     "S11"
    ],
@@ -1961,7 +1967,7 @@
   {
    "model": "D30, L90 (UR series)",
    "quantity": "load encroachment",
-   "statement": "Responds to: Positive-sequence quantities. Minimum voltage: 0.000 to 3.000 pu. Reach (sec. Ω): 0.02 to 250.00 Ω in steps of 0.01. Impedance accuracy: ±5%. Angle: 5 to 50° in steps of 1. Angle accuracy: ±2°. Pickup delay: 0 to 65.535 s. Reset delay: 0 to 65.535 s. Timing accuracy: ±3% or 4 ms, whichever is greater. Operate time: < 30 ms at 60 Hz",
+   "statement": "Responds to positive-sequence quantities; minimum voltage 0.000 to 3.000 pu; reach (secondary ohms) 0.02 to 250.00 in steps of 0.01; impedance accuracy ±5%; angle 5 to 50° in steps of 1; angle accuracy ±2°; pickup and reset delays 0 to 65.535 s; timing accuracy ±3% or 4 ms, whichever is greater; 'Operate time: < 30 ms at 60 Hz'. [Values as returned by the search from the D30 and L90 specification pages; only the last item is a verbatim quotation.]",
    "sources": [
     "S14",
     "S6"
@@ -1976,7 +1982,7 @@
   "Behaviour of the curves above 20 times pickup is not stated in the snippets (the FlexCurve tables end at 20.00 and the newer accuracy statement is recalled as covering 1.03 to 20 x pickup). The check values at M = 20 are computed from the equation only.",
   "Load encroachment: the geometry of the load region (line of constant R or arc of constant |Z| at LOAD ENCROACHMENT REACH; one side or both sides of the R axis) is only in the figure 'Load encroachment characteristic'. Availability of the element in the G60 and G30 is not confirmed. The G60 and D60 manuals (grouped elements chapter and FlexLogic operand table) settle both.",
   "Phase distance: the comparator equations, the steady-state boundary of a directional (memory-polarised) mho and the exact position of the reverse end of the non-directional offset mho are recollection. The phase distance section of the G60 or D60 manual (table of comparators and the figures of sample shapes) settles it.",
-  "Newer wording of the TOC timing accuracy ('Curve timing accuracy at 1.03 to 20 x pickup ...') is recollection; the heading 'Curve timing accuracy' was seen in G60 specification pages but its value was cut off. Phase distance timing accuracy differs between the manuals found (±3% or 4 ms in earlier T60 manuals; ±3% of operate time or ±1/4 cycle in a newer D60 manual). The specifications chapter of the manual revision in use settles both.",
+  "Newer wording of the TOC timing accuracy ('Curve timing accuracy at 1.03 to 20 x pickup ...') is recollection; the heading 'Curve timing accuracy' was seen in G60 specification pages but its value was cut off. Phase distance timing accuracy differs between the manuals found (±3% or 4 ms in earlier T60 manuals; ±3% of operate time or ±1/4 cycle in a newer D60 manual). One G60 snippet shows '±3.5% or ±1 cycle' for operation above 1.1 times pickup under an element that could not be identified. The specifications chapter of the manual revision in use settles all three.",
   "Lower limit of PHASE TOC1 PICKUP differs between the results (0.000, 0.005 and 0.020 pu). It does not affect a calculation; the settings page of the manual revision in use settles it.",
   "FlexCurves: number of points and the conditions of the TDM equation are recollection. Recloser curves: the list of the 41 curve names and the ranges of multiplier and adder were not found. The FlexCurves section (system setup chapter) settles it.",
   "Voltage-controlled overcurrent: no such mode was found for the UR Phase TOC; this is absence of evidence. The Phase TOC settings list of the G60 manual settles it.",

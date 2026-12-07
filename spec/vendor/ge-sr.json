@@ -1,0 +1,2243 @@
+{
+ "id": "ge-sr",
+ "vendor": "GE Multilin (GE Grid Solutions, now GE Vernova)",
+ "models_covered": [
+  "SR489",
+  "SR745",
+  "SR750/760",
+  "889",
+  "845",
+  "850"
+ ],
+ "sources": [
+  {
+   "id": "S1",
+   "title": "489 Generator Management Relay Instruction Manual (ManualsLib copy 58398)",
+   "document": "instruction manual",
+   "revision_or_date": "edition not identified in the search extracts; sections numbered '4 SETPOINTS', '4.6 S5 CURRENT ELEMENTS', '4.7 S6 VOLTAGE ELEMENTS'; 'Table 4-2: ANSI INVERSE TIME CURVE CONSTANTS'",
+   "url": "https://www.manualslib.com/manual/58398/Ge-489.html?page=71",
+   "pages_or_section": "viewer pages 15 (specifications), 71 and 73 (inverse time overcurrent curve characteristics, manual page 4-21 and following), 76 to 78 (voltage restrained phase overcurrent, with the figure 'VOLTAGE RESTRAINT CHARACTERISTIC'), 93 and 94 (distance elements)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S2",
+   "title": "GE 489 User Manual (ManualsDir copy 110272)",
+   "document": "instruction manual",
+   "revision_or_date": "edition not identified in the search extracts; same section numbering as S1",
+   "url": "https://www.manualsdir.com/manuals/110272/ge-489.html?page=71",
+   "pages_or_section": "viewer pages 14 and 15 (specifications), 62 (S2 system setup: current sensing, voltage sensing), 71 (S5 current elements, inverse time overcurrent curve characteristics, manual page 4-21), 73 (FlexCurve, definite time curve), 76 (voltage restrained phase overcurrent, manual page 4-26), 94 (distance elements)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S3",
+   "title": "GE 489 Instruction Manual (ManualsLib copy 1591508)",
+   "document": "instruction manual",
+   "revision_or_date": "edition not identified in the search extracts; different pagination from S1 (specifications in section 1.2, '4 SETPOINT PROGRAMMING')",
+   "url": "https://www.manualslib.com/manual/1591508/Ge-489.html?page=14",
+   "pages_or_section": "viewer pages 14 and 15 (1.2 SPECIFICATIONS), 46 (4.3 S2 SYSTEM SETUP), 61 (phase overcurrent setpoints), 77 and 78 (4.7 S6 VOLTAGE ELEMENTS, distance element), 259 (Appendix A, setpoint defaults)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S4",
+   "title": "GE Multilin 489 manual (ManualsLib copy 2055670)",
+   "document": "instruction manual",
+   "revision_or_date": "later edition, chapters titled 'CHAPTER 2: INTRODUCTION' and 'CHAPTER 5: SETPOINTS'; revision not identified in the search extracts",
+   "url": "https://manualslib.com/manual/2055670/Ge-Multilin-489.html?page=193",
+   "pages_or_section": "viewer pages 34 and 35 (specifications), 192 and 193 (setpoints: inverse time overcurrent curves, phase overcurrent)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S5",
+   "title": "489 Generator Management Relay Instruction Manual, Scribd copies '489man-ea' and '489man-ae'",
+   "document": "instruction manual",
+   "revision_or_date": "file names 489man-ea and 489man-ae; the search described the results as including a 2000 edition and a 2006 edition, without assigning them to a copy",
+   "url": "https://www.scribd.com/document/448300225/489man-ea",
+   "pages_or_section": "specifications and S5 current elements; second copy at https://www.scribd.com/doc/248009305/489man-ae",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S6",
+   "title": "GE Multilin 489 Relay Manual (PDF copy on a reseller site)",
+   "document": "instruction manual",
+   "revision_or_date": "reported by the search as the instruction manual for firmware 4.0x, part number 1601-0150-AC",
+   "url": "https://cdn.shopify.com/s/files/1/0559/0918/7769/files/GE_Multilin_489_Relay_Manual.pdf",
+   "pages_or_section": "located only; no value in this file was read from this copy",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S7",
+   "title": "GET-8472 (GE technical note on the 489 distance elements; title not shown in the search extract)",
+   "document": "application guide (technical note)",
+   "revision_or_date": "not shown in the search extract",
+   "url": "https://store.gegridsolutions.com/faq/Documents/489/GET-8472.pdf",
+   "pages_or_section": "whole note: STEP UP TRANSFORMER SETUP, reach in secondary ohms, what the reach is set to cover, load check",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S8",
+   "title": "750/760 Feeder Management Relay Instruction Manual (ManualsLib copy 1326988)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified in the search extracts; the search named 1601-0044-AL (S9) as the manufacturer's PDF of this manual",
+   "url": "https://www.manualslib.com/manual/1326988/Ge-750.html?page=130",
+   "pages_or_section": "viewer pages 38 and 40 (specifications: curves of the time overcurrent elements), 130 ('Table 5-5: ANSI Curve Constants', 'Table 5-6: ANSI Curve Trip Times (in seconds)', manual pages about 5-34 and 5-35), 131 (S5 Protection: IEC curves, K and E)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S9",
+   "title": "750/760 Feeder Management Relay Instruction Manual, 1601-0044-AL",
+   "document": "instruction manual",
+   "revision_or_date": "1601-0044-AL",
+   "url": "https://store.gegridsolutions.com/manuals/Documents/750_760/1601-0044-AL.pdf",
+   "pages_or_section": "located only; no value in this file was read from this copy",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S10",
+   "title": "745 Transformer Management Relay Instruction Manual (ManualsLib copy 1170013)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified in the search extracts",
+   "url": "https://www.manualslib.com/manual/1170013/Ge-745.html?page=156",
+   "pages_or_section": "viewer pages 155 to 159 (Chapter 5 Setpoints, S4 Elements: 'Table 5-4' ANSI curve constants, IAC curve constants on viewer page 158)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S11",
+   "title": "845 Transformer Protection System Instruction Manual (ManualsLib copy 1299172)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified in the search extracts",
+   "url": "https://www.manualslib.com/manual/1299172/Ge-845.html?page=257",
+   "pages_or_section": "viewer pages 257 and 259 (Chapter 4 Setpoints: inverse time overcurrent curves)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S12",
+   "title": "889 Generator Protection System Instruction Manual (ManualsLib copy 1325430)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified for this copy; the search also listed a copy for revision 2.0x (manualmachine.com) and '889-1601-0320-C410-1' (Scribd)",
+   "url": "https://www.manualslib.com/manual/1325430/Ge-889.html?page=286",
+   "pages_or_section": "viewer pages 242, 286, 295 (Chapter 4 Setpoints: inverse time overcurrent curves, time overcurrent elements)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S13",
+   "title": "850 Feeder Protection System Instruction Manual (ManualsLib copy 1425070)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified in the search extracts",
+   "url": "https://www.manualslib.com/manual/1425070/Ge-850.html?page=280",
+   "pages_or_section": "viewer page 280 (CURRENT ELEMENTS: phase time overcurrent, curve list, Time Dial Multiplier range, default curve)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S14",
+   "title": "UR-family instruction manuals: C60, C70, G60, L60, D90Plus (ManualsLib copies)",
+   "document": "instruction manuals",
+   "revision_or_date": "revisions not identified in the search extracts",
+   "url": "https://www.manualslib.com/manual/1370511/Ge-C60.html?page=424",
+   "pages_or_section": "tables 'GE TYPE IAC INVERSE TIME CURVE CONSTANTS' in Grouped Elements / Settings; other copies: https://www.manualslib.com/manual/1215820/Ge-C70.html?page=284, https://www.manualslib.com/manual/1341341/Ge-G60.html?page=453, https://www.manualslib.com/manual/1383184/Ge-L60.html?page=455, https://www.manualslib.com/manual/1291987/Ge-D90-Plus.html?page=199",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S15",
+   "title": "F650 Digital Bay Controller Instruction Manual (ManualsLib copy 1368865)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified in the search extracts",
+   "url": "https://www.manualslib.com/manual/1368865/Ge-F650.html?page=184",
+   "pages_or_section": "viewer pages 184 to 188 (IEC curve constants K, E, tr; IAC and ANSI curves)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S16",
+   "title": "869 Motor Protection System Instruction Manual (8 Series; ManualsLib copies 1294819 and 1241099)",
+   "document": "instruction manual",
+   "revision_or_date": "revisions not identified in the search extracts",
+   "url": "https://manualslib.com/manual/1294819/Ge-869.html?page=311",
+   "pages_or_section": "viewer page 311 (copy 1294819), 291 and 292 (copy 1241099): Chapter 4 Setpoints, inverse time overcurrent curves, IEC Curve A, B, C",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S17",
+   "title": "339 Motor Protection System Instruction Manual (ManualsLib copy 1278566)",
+   "document": "instruction manual",
+   "revision_or_date": "revision not identified in the search extracts",
+   "url": "https://www.manualslib.com/manual/1278566/Ge-339.html?page=201",
+   "pages_or_section": "viewer pages 201 and 202 (Chapter 6 Setpoints, 'Table 6-5' ANSI curve trip times)",
+   "access": "search-snippet-only"
+  }
+ ],
+ "time_overcurrent_curves": [
+  {
+   "family_id": "ANSI-EI",
+   "name": "ANSI Extremely Inverse (489 table row 'EXTREMELY INVERSE'; 489 setpoint value 'ANSI Extremely Inv.')",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.0399,
+    "B": 0.2294,
+    "C": 0.5,
+    "D": 3.0094,
+    "E": 0.7222,
+    "per_constant_confirmation": "A, B: 489 [S1], 745 [S10], 845 [S11]. C, D, E: 489 [S1]. All five: reproduce the printed 750/760 trip times [S8]."
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR489",
+    "SR745",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 16.0036,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 6.9773,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 0.9897,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.3929,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.2387,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.0009,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.7443,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2474,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0982,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0597,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.001,
+     "from": "printed in the manual"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.744,
+     "from": "printed in the manual"
+    },
+    {
+     "M": 3,
+     "TD": 1.0,
+     "t_s": 0.659,
+     "from": "printed in the manual"
+    },
+    {
+     "M": 4,
+     "TD": 1.0,
+     "t_s": 0.368,
+     "from": "printed in the manual"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.247,
+     "from": "printed in the manual"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S8",
+    "S10",
+    "S11",
+    "S17"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The printed layout of the formula was not legible in any search extract (the extracts say only that 'the 489 ANSI curves are derived from the formula' with T, M, I, Ipickup and the constants A, B, C, D, E). The form given in 'equation' is the five-constant form of architecture.md 14.1; it is verified numerically: with the ANSI Extremely Inverse constants it reproduces the five trip times of the 750/760 'Table 5-6: ANSI Curve Trip Times' that the search returned (multiplier 1.0), each to the three decimals printed. Nothing was normalised: the multiplier setpoint multiplies the whole bracket. Constants as returned from the 489 table: A 0.0399, B 0.2294, C 0.5000, D 3.0094, E 0.7222 [S1], found with a query that contained no numbers. A and B were also read from the 745 table [S10] and the 845 table [S11]. Second, independent confirmation of the whole row: the printed 750/760 trip times at multiplier 1.0 [S8] against the equation: M = 1.5: printed 4.001, computed 4.0009; M = 2: printed 1.744, computed 1.7443; M = 3: printed 0.659, computed 0.6594; M = 4: printed 0.368, computed 0.3680; M = 5: printed 0.247, computed 0.2474; largest difference 0.0004 s, that is, rounding of the third decimal. The search reported that the 339 'Table 6-5' and a 489 curve table agree with these printed values [S17]. The printed values reached this file through a search extract, not through a read of the page. Models: 489 constants table read [S1, S2]; 745 'Table 5-4' columns A and B read [S10]; 750/760 'Table 5-5' and 'Table 5-6' partly read [S8]; 845 table columns A and B read [S11]; 850 lists ANSI Extremely, Very, Normally and Moderately Inverse [S13]; 889 lists 'ANSI' among its curve shapes [S12]. The 750/760 specification lists 'ANSI Extremely/Very/Moderately/Normally Inverse' for the phase, neutral, ground and negative sequence time overcurrent elements [S8]. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "ANSI-MI",
+   "name": "ANSI Moderately Inverse (489 table row 'MODERATELY INVERSE')",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.1735,
+    "B": 0.6791,
+    "C": 0.8,
+    "D": -0.08,
+    "E": 0.1271,
+    "per_constant_confirmation": "A, B: 489 [S2], 745 [S10]. C: 489 [S2], 750/760 [S8]. D, E: 489 [S2]. Trip time at M = 1.5, multiplier 1.0 consistent with 750/760 [S8]."
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR489",
+    "SR745",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 5.4037,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 3.0297,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 1.3295,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.9861,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.8347,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 1.3509,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 0.7574,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.3324,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.2465,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.2087,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S8",
+    "S10"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The printed layout of the formula was not legible in any search extract (the extracts say only that 'the 489 ANSI curves are derived from the formula' with T, M, I, Ipickup and the constants A, B, C, D, E). The form given in 'equation' is the five-constant form of architecture.md 14.1; it is verified numerically: with the ANSI Extremely Inverse constants it reproduces the five trip times of the 750/760 'Table 5-6: ANSI Curve Trip Times' that the search returned (multiplier 1.0), each to the three decimals printed. Nothing was normalised: the multiplier setpoint multiplies the whole bracket. Row as returned from the 489 table (manual page 4-21): 'MODERATELY INVERSE 0.1735 0.6791 0.8000 -0.0800 0.1271' [S2]. The query that returned it contained A and B but not C, D or E. A and B were also read from the 745 table with a query that contained no numbers [S10]; the 750/760 table shows 0.8000 beside the Moderately Inverse row [S8]. Comparison with the printed table: the search reported 'about 1.35 seconds' for ANSI Moderately Inverse at multiplier 1.0 in the 750/760 trip-time table [S8] without stating the current multiple; the equation gives 1.3509 s at M = 1.5 (the first column of that table), which agrees. Models: 489 constants table read [S1, S2]; 745 'Table 5-4' columns A and B read [S10]; 750/760 'Table 5-5' and 'Table 5-6' partly read [S8]; 845 table columns A and B read [S11]; 850 lists ANSI Extremely, Very, Normally and Moderately Inverse [S13]; 889 lists 'ANSI' among its curve shapes [S12]. The 750/760 specification lists 'ANSI Extremely/Very/Moderately/Normally Inverse' for the phase, neutral, ground and negative sequence time overcurrent elements [S8]. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "ANSI-NI",
+   "name": "ANSI Normally Inverse (489 table row 'NORMALLY INVERSE')",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.0274,
+    "B": 2.2614,
+    "C": 0.3,
+    "D": -4.1899,
+    "E": 9.1272,
+    "per_constant_confirmation": "A, B: 489 [S1], 745 [S10], 750/760 [S8]. C: 489 [S1], 750/760 [S8]. D, E: 489 [S1] only, matched by position."
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR489",
+    "SR745",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 17.1368,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 7.0624,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 1.6271,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.904,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.5304,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.2842,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.7656,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.4068,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.226,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.1326,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S8",
+    "S10"
+   ],
+   "status": "single-source",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The printed layout of the formula was not legible in any search extract (the extracts say only that 'the 489 ANSI curves are derived from the formula' with T, M, I, Ipickup and the constants A, B, C, D, E). The form given in 'equation' is the five-constant form of architecture.md 14.1; it is verified numerically: with the ANSI Extremely Inverse constants it reproduces the five trip times of the 750/760 'Table 5-6: ANSI Curve Trip Times' that the search returned (multiplier 1.0), each to the three decimals printed. Nothing was normalised: the multiplier setpoint multiplies the whole bracket. Constants as returned from the 489 table: A 0.0274, B 2.2614, C 0.3000, D -4.1899, E 9.1272 [S1]. The search stated that the column layout was garbled and that it matched the values by position; the query contained the value 0.3000 and no other number. A and B were read from the 745 table with a query that contained no numbers [S10]; A, B and C were reported in the 750/760 table [S8]. D and E therefore rest on one document and a positional match. No printed trip time for this curve was obtained; the equation gives 4.2842 s at M = 1.5 and 1.7656 s at M = 2 with multiplier 1.0, to be compared with 'Table 5-6' of the 750/760 manual when a copy can be read. Models: 489 constants table read [S1, S2]; 745 'Table 5-4' columns A and B read [S10]; 750/760 'Table 5-5' and 'Table 5-6' partly read [S8]; 845 table columns A and B read [S11]; 850 lists ANSI Extremely, Very, Normally and Moderately Inverse [S13]; 889 lists 'ANSI' among its curve shapes [S12]. The 750/760 specification lists 'ANSI Extremely/Very/Moderately/Normally Inverse' for the phase, neutral, ground and negative sequence time overcurrent elements [S8]. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "ANSI-VI",
+   "name": "ANSI Very Inverse (489 table row 'VERY INVERSE')",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.0615,
+    "B": 0.7989,
+    "C": 0.34,
+    "D": -0.284,
+    "E": 4.0505,
+    "per_constant_confirmation": "A, B: 745 [S10], 489 [S1]. C, D, E: recollection only, not confirmed."
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR489",
+    "SR745",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 12.5365,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 5.3008,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 1.0395,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.5826,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.4077,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 3.1341,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.3252,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2599,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.1457,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.1019,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S10"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The printed layout of the formula was not legible in any search extract (the extracts say only that 'the 489 ANSI curves are derived from the formula' with T, M, I, Ipickup and the constants A, B, C, D, E). The form given in 'equation' is the five-constant form of architecture.md 14.1; it is verified numerically: with the ANSI Extremely Inverse constants it reproduces the five trip times of the 750/760 'Table 5-6: ANSI Curve Trip Times' that the search returned (multiplier 1.0), each to the three decimals printed. Nothing was normalised: the multiplier setpoint multiplies the whole bracket. A 0.0615 and B 0.7989 were read from the 745 table with a query that contained no numbers [S10], and both numbers appear in the 489 table extract [S1]. C 0.3400, D -0.2840 and E 4.0505 were NOT returned by any search: they are recollection and are the same numbers as in architecture.md 14.1. Do not treat C, D and E as verified. No printed trip time for this curve was obtained; the equation with these constants gives 3.1341 s at M = 1.5 and 1.3252 s at M = 2 with multiplier 1.0, which can be checked against 'Table 5-6' of the 750/760 manual. Models: 489 constants table read [S1, S2]; 745 'Table 5-4' columns A and B read [S10]; 750/760 'Table 5-5' and 'Table 5-6' partly read [S8]; 845 table columns A and B read [S11]; 850 lists ANSI Extremely, Very, Normally and Moderately Inverse [S13]; 889 lists 'ANSI' among its curve shapes [S12]. The 750/760 specification lists 'ANSI Extremely/Very/Moderately/Normally Inverse' for the phase, neutral, ground and negative sequence time overcurrent elements [S8]. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "IEC-A",
+   "name": "IEC Curve A (BS142)",
+   "equation": "t = TD x K / (M^E - 1)",
+   "constants": {
+    "K": 0.14,
+    "E": 0.02
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR750/760",
+    "SR489",
+    "SR745",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 68.7769,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 40.1161,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 17.1189,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 11.8824,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 9.0694,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 17.1942,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 10.029,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 4.2797,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 2.9706,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 2.2674,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S8",
+    "S16",
+    "S15",
+    "S1"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The search reported that the 750 manual (it wrote 'G750'; taken to be the 750 copy S8, viewer page 131, 'S5 Protection', which was in its result list) gives the formula in the form T = M x K / ((I/Ipickup)^E - 1) with 'T = trip time (seconds), M = multiplier setpoint, I = input current, Ipickup = pickup current setpoint, K, E = constants' [S8]; the query contained that form, so the layout is not independently confirmed, but the constants are those of the IEC standard curves. K and E as returned from the 750 table: Curve A 0.140 / 0.020, Curve B 13.500 / 1.000, Curve C 80.000 / 2.000, Short Inverse 0.050 / 0.040 [S8]; the same K and E were reported in the 869 (8 Series) manual [S16] and the F650 manual [S15]. The 489 manual names 'IEC Curve A, B, C (BS142)' and 'IEC Short Inverse' among its curve shapes, but its own K and E table was not legible in the extracts [S1]. The 745 table was not read. No IEC long-time inverse curve (K 120, E 1) was found in the SR or 8 Series material; it was found only in the F650 manual [S15]. Nothing was normalised. No printed trip-time table for the IEC curves was obtained. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default). TD = 4.0 is a check value only: for the IEC curves multipliers up to about 1.0 are usual."
+  },
+  {
+   "family_id": "IEC-B",
+   "name": "IEC Curve B (BS142)",
+   "equation": "t = TD x K / (M^E - 1)",
+   "constants": {
+    "K": 13.5,
+    "E": 1.0
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR750/760",
+    "SR489",
+    "SR745",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 108.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 54.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 13.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 6.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 2.8421,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 27.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 13.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 3.375,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 1.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.7105,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S8",
+    "S16",
+    "S15",
+    "S1"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The search reported that the 750 manual (it wrote 'G750'; taken to be the 750 copy S8, viewer page 131, 'S5 Protection', which was in its result list) gives the formula in the form T = M x K / ((I/Ipickup)^E - 1) with 'T = trip time (seconds), M = multiplier setpoint, I = input current, Ipickup = pickup current setpoint, K, E = constants' [S8]; the query contained that form, so the layout is not independently confirmed, but the constants are those of the IEC standard curves. K and E as returned from the 750 table: Curve A 0.140 / 0.020, Curve B 13.500 / 1.000, Curve C 80.000 / 2.000, Short Inverse 0.050 / 0.040 [S8]; the same K and E were reported in the 869 (8 Series) manual [S16] and the F650 manual [S15]. The 489 manual names 'IEC Curve A, B, C (BS142)' and 'IEC Short Inverse' among its curve shapes, but its own K and E table was not legible in the extracts [S1]. The 745 table was not read. No IEC long-time inverse curve (K 120, E 1) was found in the SR or 8 Series material; it was found only in the F650 manual [S15]. Nothing was normalised. No printed trip-time table for the IEC curves was obtained. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default). TD = 4.0 is a check value only: for the IEC curves multipliers up to about 1.0 are usual."
+  },
+  {
+   "family_id": "IEC-C",
+   "name": "IEC Curve C (BS142)",
+   "equation": "t = TD x K / (M^E - 1)",
+   "constants": {
+    "K": 80.0,
+    "E": 2.0
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR750/760",
+    "SR489",
+    "SR745",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 256.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 106.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 13.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 3.2323,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.802,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 64.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 26.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 3.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.8081,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.2005,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S8",
+    "S16",
+    "S15",
+    "S1"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The search reported that the 750 manual (it wrote 'G750'; taken to be the 750 copy S8, viewer page 131, 'S5 Protection', which was in its result list) gives the formula in the form T = M x K / ((I/Ipickup)^E - 1) with 'T = trip time (seconds), M = multiplier setpoint, I = input current, Ipickup = pickup current setpoint, K, E = constants' [S8]; the query contained that form, so the layout is not independently confirmed, but the constants are those of the IEC standard curves. K and E as returned from the 750 table: Curve A 0.140 / 0.020, Curve B 13.500 / 1.000, Curve C 80.000 / 2.000, Short Inverse 0.050 / 0.040 [S8]; the same K and E were reported in the 869 (8 Series) manual [S16] and the F650 manual [S15]. The 489 manual names 'IEC Curve A, B, C (BS142)' and 'IEC Short Inverse' among its curve shapes, but its own K and E table was not legible in the extracts [S1]. The 745 table was not read. No IEC long-time inverse curve (K 120, E 1) was found in the SR or 8 Series material; it was found only in the F650 manual [S15]. Nothing was normalised. No printed trip-time table for the IEC curves was obtained. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default). TD = 4.0 is a check value only: for the IEC curves multipliers up to about 1.0 are usual."
+  },
+  {
+   "family_id": "IEC-SHORT",
+   "name": "IEC Short Inverse",
+   "equation": "t = TD x K / (M^E - 1)",
+   "constants": {
+    "K": 0.05,
+    "E": 0.04
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR750/760",
+    "SR489",
+    "SR745",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 12.2318,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 7.1139,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 3.0077,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 2.073,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 1.571,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 3.0579,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.7785,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.7519,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.5183,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.3928,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S8",
+    "S16",
+    "S15",
+    "S1"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. The search reported that the 750 manual (it wrote 'G750'; taken to be the 750 copy S8, viewer page 131, 'S5 Protection', which was in its result list) gives the formula in the form T = M x K / ((I/Ipickup)^E - 1) with 'T = trip time (seconds), M = multiplier setpoint, I = input current, Ipickup = pickup current setpoint, K, E = constants' [S8]; the query contained that form, so the layout is not independently confirmed, but the constants are those of the IEC standard curves. K and E as returned from the 750 table: Curve A 0.140 / 0.020, Curve B 13.500 / 1.000, Curve C 80.000 / 2.000, Short Inverse 0.050 / 0.040 [S8]; the same K and E were reported in the 869 (8 Series) manual [S16] and the F650 manual [S15]. The 489 manual names 'IEC Curve A, B, C (BS142)' and 'IEC Short Inverse' among its curve shapes, but its own K and E table was not legible in the extracts [S1]. The 745 table was not read. No IEC long-time inverse curve (K 120, E 1) was found in the SR or 8 Series material; it was found only in the F650 manual [S15]. Nothing was normalised. No printed trip-time table for the IEC curves was obtained. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default). TD = 4.0 is a check value only: for the IEC curves multipliers up to about 1.0 are usual."
+  },
+  {
+   "family_id": "IAC-EI",
+   "name": "IAC Extreme Inverse",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.004,
+    "B": 0.6379,
+    "C": 0.62,
+    "D": 1.7872,
+    "E": 0.2461
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR745",
+    "SR489",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 13.5915,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 5.9934,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 0.9829,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.3705,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.1668,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 3.3979,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.4983,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2457,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0926,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0417,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S10",
+    "S14",
+    "S1",
+    "S12",
+    "S13"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. Constants as returned by a query that contained no numbers, from the IAC constants table of the 745 manual [S10] and the tables 'GE TYPE IAC INVERSE TIME CURVE CONSTANTS' of the UR-family manuals C60, C70, L60, G60, D90Plus [S14]: IAC Extreme Inverse 0.0040, 0.6379, 0.6200, 1.7872, 0.2461; IAC Very Inverse 0.0900, 0.7955, 0.1000, -1.2885, 7.9586; IAC Inverse 0.2078, 0.8630, 0.8000, -0.4180, 0.1947; IAC Short Inverse 0.0428, 0.0609, 0.6200, -0.0010, 0.0221 (A, B, C, D, E). For IAC Short Inverse the first extract lacked E; a second query returned E 0.0221 from the C60 and D90Plus tables [S14]. The 489 manual names 'GE Type IAC' curve shapes but its own IAC table was not legible in the extracts [S1]; the 889 and 850 list IAC curves [S12, S13]; the 750/760 IAC table was not read. The layout of the IAC formula was not legible in any extract ('the curves for the General Electric type IAC relay family are derived from the formulae' with A to E) and no printed IAC trip time was obtained, so the five-constant form is the form of architecture.md 14.1 and of the ANSI curves, not separately verified by a printed IAC value. Nothing was normalised. The curve names are those of the UR tables; the SR setpoint lists were not read. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "IAC-VI",
+   "name": "IAC Very Inverse",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.09,
+    "B": 0.7955,
+    "C": 0.1,
+    "D": -1.2885,
+    "E": 7.9586
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR745",
+    "SR489",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 11.6047,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 5.2483,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 1.0653,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.6616,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.5109,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 2.9012,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.3121,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2663,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.1654,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.1277,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S10",
+    "S14",
+    "S1",
+    "S12",
+    "S13"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. Constants as returned by a query that contained no numbers, from the IAC constants table of the 745 manual [S10] and the tables 'GE TYPE IAC INVERSE TIME CURVE CONSTANTS' of the UR-family manuals C60, C70, L60, G60, D90Plus [S14]: IAC Extreme Inverse 0.0040, 0.6379, 0.6200, 1.7872, 0.2461; IAC Very Inverse 0.0900, 0.7955, 0.1000, -1.2885, 7.9586; IAC Inverse 0.2078, 0.8630, 0.8000, -0.4180, 0.1947; IAC Short Inverse 0.0428, 0.0609, 0.6200, -0.0010, 0.0221 (A, B, C, D, E). For IAC Short Inverse the first extract lacked E; a second query returned E 0.0221 from the C60 and D90Plus tables [S14]. The 489 manual names 'GE Type IAC' curve shapes but its own IAC table was not legible in the extracts [S1]; the 889 and 850 list IAC curves [S12, S13]; the 750/760 IAC table was not read. The layout of the IAC formula was not legible in any extract ('the curves for the General Electric type IAC relay family are derived from the formulae' with A to E) and no printed IAC trip time was obtained, so the five-constant form is the form of architecture.md 14.1 and of the ANSI curves, not separately verified by a printed IAC value. Nothing was normalised. The curve names are those of the UR tables; the SR setpoint lists were not read. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "IAC-I",
+   "name": "IAC Inverse",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.2078,
+    "B": 0.863,
+    "C": 0.8,
+    "D": -0.418,
+    "E": 0.1947
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR745",
+    "SR489",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 4.6209,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 2.9974,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 1.5688,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 1.1877,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 1.0066,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 1.1552,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 0.7494,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.3922,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.2969,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.2516,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S10",
+    "S14",
+    "S1",
+    "S12",
+    "S13"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. Constants as returned by a query that contained no numbers, from the IAC constants table of the 745 manual [S10] and the tables 'GE TYPE IAC INVERSE TIME CURVE CONSTANTS' of the UR-family manuals C60, C70, L60, G60, D90Plus [S14]: IAC Extreme Inverse 0.0040, 0.6379, 0.6200, 1.7872, 0.2461; IAC Very Inverse 0.0900, 0.7955, 0.1000, -1.2885, 7.9586; IAC Inverse 0.2078, 0.8630, 0.8000, -0.4180, 0.1947; IAC Short Inverse 0.0428, 0.0609, 0.6200, -0.0010, 0.0221 (A, B, C, D, E). For IAC Short Inverse the first extract lacked E; a second query returned E 0.0221 from the C60 and D90Plus tables [S14]. The 489 manual names 'GE Type IAC' curve shapes but its own IAC table was not legible in the extracts [S1]; the 889 and 850 list IAC curves [S12, S13]; the 750/760 IAC table was not read. The layout of the IAC formula was not legible in any extract ('the curves for the General Electric type IAC relay family are derived from the formulae' with A to E) and no printed IAC trip time was obtained, so the five-constant form is the form of architecture.md 14.1 and of the ANSI curves, not separately verified by a printed IAC value. Nothing was normalised. The curve names are those of the UR tables; the SR setpoint lists were not read. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "IAC-SI",
+   "name": "IAC Short Inverse",
+   "equation": "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
+   "constants": {
+    "A": 0.0428,
+    "B": 0.0609,
+    "C": 0.62,
+    "D": -0.001,
+    "E": 0.0221
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR745",
+    "SR489",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 0.5726,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 0.3793,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 0.2277,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.1972,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.1838,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 0.1431,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 0.0948,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.0569,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0493,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0459,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S10",
+    "S14",
+    "S1",
+    "S12",
+    "S13"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Symbols: the GE manuals write T for the trip time in seconds, M for the multiplier setpoint (the time dial) and I/Ipickup for the current as a multiple of the pickup setpoint. In this file TD is GE's M, and M is GE's I/Ipickup. Constants as returned by a query that contained no numbers, from the IAC constants table of the 745 manual [S10] and the tables 'GE TYPE IAC INVERSE TIME CURVE CONSTANTS' of the UR-family manuals C60, C70, L60, G60, D90Plus [S14]: IAC Extreme Inverse 0.0040, 0.6379, 0.6200, 1.7872, 0.2461; IAC Very Inverse 0.0900, 0.7955, 0.1000, -1.2885, 7.9586; IAC Inverse 0.2078, 0.8630, 0.8000, -0.4180, 0.1947; IAC Short Inverse 0.0428, 0.0609, 0.6200, -0.0010, 0.0221 (A, B, C, D, E). For IAC Short Inverse the first extract lacked E; a second query returned E 0.0221 from the C60 and D90Plus tables [S14]. The 489 manual names 'GE Type IAC' curve shapes but its own IAC table was not legible in the extracts [S1]; the 889 and 850 list IAC curves [S12, S13]; the 750/760 IAC table was not read. The layout of the IAC formula was not legible in any extract ('the curves for the General Electric type IAC relay family are derived from the formulae' with A to E) and no printed IAC trip time was obtained, so the five-constant form is the form of architecture.md 14.1 and of the ANSI curves, not separately verified by a printed IAC value. Nothing was normalised. The curve names are those of the UR tables; the SR setpoint lists were not read. Time dial ranges: 489 multiplier 0.00 to 1000.00 [S1, S2] (step 0.01 is from recollection, not shown in the extract; default 1.00). 850 Time Dial Multiplier 0.05 to 600.00 [S13] (step not shown; 845 and 889 not read, taken to be the same platform, not confirmed). 750/760 and 745: by recollection 0.00 to 100.00 in steps of 0.01; not confirmed by any search result. The 489 and 889 manuals state that the trip times are directly proportional to the multiplier and that a multiplier of zero gives an instantaneous response to all currents above pickup [S1, S12]. No scaling (such as 1/7 or 1/10) lies between the setpoint and TD. Check values are given at TD = 4.0 (a mid value of the 0.5 to 10.0 span of the manufacturer's printed trip-time tables) and at TD = 1.0 (the 489 default)."
+  },
+  {
+   "family_id": "IEEE-EI",
+   "name": "IEEE Extremely Inverse",
+   "equation": "t = TD x (A / (M^p - 1) + B)",
+   "constants": {
+    "A": 28.2,
+    "B": 0.1217,
+    "p": 2.0
+   },
+   "time_dial": {
+    "name": "Time Dial Multiplier (TDM), 850 phase time overcurrent; 845 and 889 not read",
+    "min": 0.05,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 90.7268,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 38.0868,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 5.1868,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 1.6262,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.7695,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 22.6817,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 9.5217,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 1.2967,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.4065,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.1924,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "8 Series only. The 889 manual lists 'IEEE' among the standard curve shapes of its time overcurrent elements [S12]; the 850 lists IEEE curves and has 'IEEE Moderately Inverse' as the default curve of the phase time overcurrent element [S13]. The constants table of the 8 Series manuals was NOT returned by any search. The constants given are those of IEEE C37.112 as already used by architecture.md 14.1 (ieeeModeratelyInverse, ieeeVeryInverse, ieeeExtremelyInverse) and are recorded here from recollection that the 8 Series prints the same values. TDM range 0.05 to 600.00 from the 850 extract [S13]; the step 0.01 is recollection. Check values at TD = 4.0 and TD = 1.0. The SR489, SR745 and SR750/760 were not found to offer IEEE-named curves (their lists are ANSI, IEC, IAC, FlexCurve, definite time)."
+  },
+  {
+   "family_id": "IEEE-VI",
+   "name": "IEEE Very Inverse",
+   "equation": "t = TD x (A / (M^p - 1) + B)",
+   "constants": {
+    "A": 19.61,
+    "B": 0.491,
+    "p": 2.0
+   },
+   "time_dial": {
+    "name": "Time Dial Multiplier (TDM), 850 phase time overcurrent; 845 and 889 not read",
+    "min": 0.05,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 64.716,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 28.1107,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 5.2323,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 2.7563,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 2.1606,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 16.179,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 7.0277,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 1.3081,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.6891,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.5401,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "8 Series only. The 889 manual lists 'IEEE' among the standard curve shapes of its time overcurrent elements [S12]; the 850 lists IEEE curves and has 'IEEE Moderately Inverse' as the default curve of the phase time overcurrent element [S13]. The constants table of the 8 Series manuals was NOT returned by any search. The constants given are those of IEEE C37.112 as already used by architecture.md 14.1 (ieeeModeratelyInverse, ieeeVeryInverse, ieeeExtremelyInverse) and are recorded here from recollection that the 8 Series prints the same values. TDM range 0.05 to 600.00 from the 850 extract [S13]; the step 0.01 is recollection. Check values at TD = 4.0 and TD = 1.0. The SR489, SR745 and SR750/760 were not found to offer IEEE-named curves (their lists are ANSI, IEC, IAC, FlexCurve, definite time)."
+  },
+  {
+   "family_id": "IEEE-MI",
+   "name": "IEEE Moderately Inverse",
+   "equation": "t = TD x (A / (M^p - 1) + B)",
+   "constants": {
+    "A": 0.0515,
+    "B": 0.114,
+    "p": 0.02
+   },
+   "time_dial": {
+    "name": "Time Dial Multiplier (TDM), 850 phase time overcurrent; 845 and 889 not read",
+    "min": 0.05,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 25.7561,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 15.213,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 6.7533,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 4.827,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 3.7923,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 6.439,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 3.8032,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 1.6883,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 1.2068,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.9481,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "8 Series only. The 889 manual lists 'IEEE' among the standard curve shapes of its time overcurrent elements [S12]; the 850 lists IEEE curves and has 'IEEE Moderately Inverse' as the default curve of the phase time overcurrent element [S13]. The constants table of the 8 Series manuals was NOT returned by any search. The constants given are those of IEEE C37.112 as already used by architecture.md 14.1 (ieeeModeratelyInverse, ieeeVeryInverse, ieeeExtremelyInverse) and are recorded here from recollection that the 8 Series prints the same values. TDM range 0.05 to 600.00 from the 850 extract [S13]; the step 0.01 is recollection. Check values at TD = 4.0 and TD = 1.0. The SR489, SR745 and SR750/760 were not found to offer IEEE-named curves (their lists are ANSI, IEC, IAC, FlexCurve, definite time)."
+  },
+  {
+   "family_id": "I2T",
+   "name": "I2t (8 Series curve shape)",
+   "equation": "t = TD x 100 / M^2",
+   "constants": {
+    "numerator": 100,
+    "exponent": 2
+   },
+   "time_dial": {
+    "name": "Time Dial Multiplier (TDM), 850 phase time overcurrent; 845 and 889 not read",
+    "min": 0.05,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "889",
+    "845",
+    "850"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 177.7778,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 100.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 16.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 4.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 44.4444,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 25.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 4.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.25,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "The 889 manual lists 'I2t' and 'I4t' among the standard curve shapes [S12] (the search described its own extraction of that list as garbled). The equation and the numerator 100 are recollection (the UR-family form) and were not returned by any search. Do not use without reading the 8 Series manual. The engine's i2t family has a different parametrisation (definiteTimeS x (referenceMultiple / M)^2)."
+  },
+  {
+   "family_id": "I4T",
+   "name": "I4t (8 Series curve shape)",
+   "equation": "t = TD x 100 / M^4",
+   "constants": {
+    "numerator": 100,
+    "exponent": 4
+   },
+   "time_dial": {
+    "name": "Time Dial Multiplier (TDM), 850 phase time overcurrent; 845 and 889 not read",
+    "min": 0.05,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "889",
+    "845",
+    "850"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 79.0123,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 25.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 0.64,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.04,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.0025,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 19.7531,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 6.25,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.16,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.01,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0006,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Named in the 889 curve list [S12] (extraction described as garbled). Equation and numerator are recollection, not returned by any search. The engine has no I4t family."
+  },
+  {
+   "family_id": "DEFINITE",
+   "name": "Definite Time (489 manual heading 'DEFINITE TIME CURVE')",
+   "equation": "t = TD x 0.1 s for M > 1 (SR family; recollection, not confirmed)",
+   "constants": {
+    "base_delay_s": 0.1
+   },
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR489",
+    "SR750/760",
+    "SR745"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 0.4,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 4.0,
+     "t_s": 0.4,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 4.0,
+     "t_s": 0.4,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 4.0,
+     "t_s": 0.4,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 4.0,
+     "t_s": 0.4,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "The 489 manual has a subsection 'F) DEFINITE TIME CURVE' after 'E) FLEXCURVE' [S2]; its text was not returned. By recollection the base definite time delay is 100 ms and the curve multiplier scales it (multiplier 4.00 gives 0.4 s); this number is not confirmed. How the 8 Series defines its definite time curve shape was not found. In the engine a definite time is entered directly in seconds (definiteTimeS), so a multiplier must be converted by the user."
+  },
+  {
+   "family_id": "FLEXCURVE",
+   "name": "FlexCurve (user-programmed curve)",
+   "equation": "no equation: trip time entered by the user at fixed multiples of pickup",
+   "constants": {},
+   "time_dial": {
+    "name": "489: OVERCURRENT CURVE MULTIPLIER (phase overcurrent); min, max and step given here are the 489's. 850 (8 Series): Time Dial Multiplier (TDM). 750/760 and 745: curve multiplier of each time overcurrent element (names and ranges not read)",
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SR489",
+    "SR745",
+    "SR750/760",
+    "845",
+    "850",
+    "889"
+   ],
+   "check_values": [],
+   "sources": [
+    "S1",
+    "S2",
+    "S12",
+    "S13"
+   ],
+   "status": "single-source",
+   "note": "Existence only: the 489 manual has a subsection 'E) FLEXCURVE' [S2] and the 489 phase overcurrent curve may be ANSI, IEC, GE Type IAC or FlexCurve [S1]; the 889 states that 'the Curve Shape can be either a standard shape or a user-defined shape programmed with the FlexCurve feature' [S12]; the 850 lists FlexCurve options [S13]. The multiples of pickup at which the points are entered, the time unit and whether the multiplier scales a FlexCurve were not returned. In the engine the equivalent is the 'custom' family."
+  }
+ ],
+ "voltage_restraint": [
+  {
+   "model": "SR489",
+   "element": "Phase overcurrent with voltage restraint (S5 CURRENT ELEMENTS; setpoints PHASE OVERCURRENT PICKUP, CURVE SHAPE, OVERCURRENT CURVE MULTIPLIER, ENABLE VOLTAGE RESTRAINT, VOLTAGE LOWER LIMIT)",
+   "description": "As printed: 'the voltage restraint feature lowers the pickup value of each phase time overcurrent element in a fixed relationship with the corresponding input voltage to a minimum pickup of 0.15 x CT'. 'If voltage restraint is not required, select \"No\" for this setpoint. If the VT type is selected as \"None\" or a VT fuse loss is detected, the voltage restraint is ignored and the element operates as simple phase overcurrent.' Worked example in the figure text: phase-phase voltage / rated phase-phase voltage = 0.4 p.u., pickup setpoint 2.00 x CT, multiplier 0.4, 'Phase OC Pickup = (2 x 0.4) x CT = 0.8 CT'. Lower voltage limit setpoint (queried as VOLTAGE LOWER LIMIT; the first extract called it 'lower voltage limit', so the printed name is not verified letter for letter): 'Range: 10 to 60%. Seen only if ENABLE VOLTAGE RESTRAINT is \"Yes\"', default 10 %. 'A fuse failure is detected within 99 ms; therefore, any voltage restrained overcurrent trip should have a time delay of 100 ms or more.'",
+   "voltage_basis": "phase-phase voltage divided by rated phase-phase voltage ('Phase-Phase Voltage / Rated Phase-Phase Voltage', in per unit); each phase element uses its 'corresponding input voltage' (the pairing of phase currents and phase-phase voltages was not shown). Which setpoint holds the rated phase-phase voltage was not shown in the extracts; by recollection it is GENERATOR VOLTAGE PHASE-PHASE under S2 SYSTEM SETUP, GENERATOR PARAMETERS, in primary volts (not confirmed)",
+   "points": [
+    {
+     "voltage_pu": 0.4,
+     "pickup_multiplier": 0.4
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S3"
+   ],
+   "status": "single-source",
+   "note": "Only the point (0.4, 0.4) is confirmed, from the worked example printed with the figure 'VOLTAGE RESTRAINT CHARACTERISTIC'; it shows a multiplier equal to the per-unit voltage on the sloped part. The curve itself is a drawing and its points are not in the text of any extract. Two limits are confirmed in words: (1) the restrained pickup never falls below 0.15 x CT, an absolute floor independent of the pickup setpoint (pickup range 0.15 to 20.00 x CT); (2) the lower voltage limit is a setpoint, 10 to 60 % (default 10 %), in the manual copies returned for this query; it was not established which firmware revisions have this setpoint (older revisions may have a fixed limit). Statements come from several copies and editions of the same manual, so they count as one source."
+  },
+  {
+   "model": "SR489",
+   "element": "Phase overcurrent with voltage restraint: shape of the characteristic outside the confirmed point",
+   "description": "Shape as held in the tool's catalogue today: multiplier 0.1 at and below 0.1 per unit voltage, equal to the per-unit voltage from 0.1 to 0.9, 1.0 above 0.9. For the 489 this shape is recollection: no search result returned the upper knee (0.9) or the value below the lower limit.",
+   "voltage_basis": "phase-phase voltage divided by rated phase-phase voltage (see the entry above)",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.1
+    },
+    {
+     "voltage_pu": 0.1,
+     "pickup_multiplier": 0.1
+    },
+    {
+     "voltage_pu": 0.9,
+     "pickup_multiplier": 0.9
+    },
+    {
+     "voltage_pu": 0.9,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [],
+   "status": "recollection-not-confirmed",
+   "note": "Not to be used as verified. Open: whether the multiplier steps to 1.0 at 0.9 per unit or follows the voltage up to 1.0; what the multiplier is below the VOLTAGE LOWER LIMIT (held at the limit value is assumed); how a VOLTAGE LOWER LIMIT other than 10 % changes the first two points (assumed: (0, L) and (L, L) for a limit L in per unit). In every case the result is additionally limited to not less than 0.15 x CT (confirmed, entry above)."
+  },
+  {
+   "model": "SR750/760",
+   "element": "Phase time overcurrent with voltage restraint",
+   "description": "By recollection the 750/760 phase time overcurrent elements have a voltage restraint option with the same shape (multiplier equal to the per-unit phase-phase voltage between 0.1 and 0.9, 1.0 above 0.9, 0.1 below 0.1). Not searched before the search budget ran out.",
+   "voltage_basis": "by recollection phase-phase voltage divided by the nominal VT phase-phase voltage; not confirmed",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.1
+    },
+    {
+     "voltage_pu": 0.1,
+     "pickup_multiplier": 0.1
+    },
+    {
+     "voltage_pu": 0.9,
+     "pickup_multiplier": 0.9
+    },
+    {
+     "voltage_pu": 0.9,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [],
+   "status": "recollection-not-confirmed",
+   "note": "Not to be used as verified. The 750/760 manual, S5 Protection, phase time overcurrent, figure of the voltage restraint characteristic would settle it [S8 and S9 are copies of that manual]."
+  }
+ ],
+ "voltage_control": [
+  {
+   "model": "SR489",
+   "description": "No voltage-controlled (51V-C) mode was found. The phase overcurrent setpoints returned by the search are PHASE OVERCURRENT PICKUP, CURVE SHAPE, OVERCURRENT CURVE MULTIPLIER, ENABLE VOLTAGE RESTRAINT (No / Yes) and VOLTAGE LOWER LIMIT: the element is either a plain inverse-time overcurrent element or a voltage-restrained one. Absence is inferred from the setpoint list in the extracts, not from a read of the whole section.",
+   "sources": [
+    "S1",
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR745, SR750/760, 845, 850, 889",
+   "description": "Not researched: the search budget ran out before any query on voltage-controlled overcurrent in these models. Nothing is asserted.",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "distance": [
+  {
+   "model": "SR489",
+   "element": "Distance element, ANSI 21 (path SETPOINTS, S6 VOLTAGE ELEMENTS, DISTANCE ELEMENT): two zones, three phase-to-phase elements per zone ('six elements total')",
+   "shapes": [
+    "mho"
+   ],
+   "reach_unit": "secondary ohm ('ohm sec'); ZONE #1 REACH and ZONE #2 REACH, 0.1 to 500.0 ohm secondary in steps of 0.1; defaults 10.0 (zone 1) and 15.0 (zone 2). The reach is 'the positive sequence impedance to be covered, per phase'",
+   "offset_convention": "Each zone has only a reach and an angle; no offset setpoint appears in the setpoint list returned by the search (STEP UP TRANSFORMER SETUP, FUSE FAILURE SUPERVISION, ZONE #1 REACH, ZONE #1 ANGLE, ZONE #1 TRIP DELAY, ZONE #2 REACH, ZONE #2 ANGLE, ZONE #2 TRIP DELAY). Read as a circle through the origin whose diameter is the reach on the line at the zone angle (forward reach = reach, reverse offset = 0). This reading is NOT confirmed: the specification of one manual edition was reported as 'offset mho', and another as two zones 'using impedance circles'; no extract gives an offset value or a drawing of the circle.",
+   "angle_setting": "ZONE #1 ANGLE and ZONE #2 ANGLE, 50 to 85 degrees in steps of 1; default 75 degrees. Taken as the angle of the diameter (characteristic angle) from the +R axis; the extracts do not define it further",
+   "direction": "From the generator toward the power system: GET-8472 says the reach is typically set to cover the longest transmission line or feeder leaving the generator, that the impedance of the step-up transformer is to be included and that of the generator is not. By recollection (not confirmed) the elements use the neutral-end phase currents and the terminal voltages. There is no direction setpoint.",
+   "load_encroachment": "none found; GET-8472 warns that the apparent impedance at worst-case load and power factor should not encroach into the operating characteristic",
+   "blinders": "none found",
+   "sources": [
+    "S1",
+    "S2",
+    "S3",
+    "S7"
+   ],
+   "status": "conflict",
+   "note": "Confirmed by two documents (the instruction manual and GET-8472): the reach is in secondary ohms; STEP UP TRANSFORMER SETUP has the values None and Delta/Wye ('None' assumes a wye-wye transformer or no step-up transformer, 'Delta/Wye' assumes a Yd1 or Yd11 transformer). Confirmed by the manual alone: two zones of mho phase-to-phase distance protection, six elements; reach 0.1 to 500.0 ohm secondary; angle 50 to 85 degrees; defaults 10.0 ohm / 75 deg / 0.4 s (zone 1) and 15.0 ohm / 75 deg / 2.0 s (zone 2); a minimum phase current of 0.05 x CT is required for the elements to operate [S2]; FUSE FAILURE SUPERVISION setpoint. Conflicts between manual editions as reported by the search: (a) characteristic described as 'offset mho' in one specification table, as impedance circles without that word in another; (b) trip delay range 0.0 to 150.0 s in steps of 0.1 in one copy, 0.15 to 150.0 s in steps of 0.1 in another; (c) accuracy wording, see the accuracy section. Inference of this file, not from a source: with balanced load the Delta/Wye setting does not change the measured impedance, because the same phase shift is applied to the voltages and the currents. By recollection (not confirmed) the comparator is polarised with the pre-fault positive sequence voltage; for steady balanced load this leaves a circle through the origin."
+  }
+ ],
+ "pickup_units": [
+  {
+   "model": "SR489",
+   "element": "Phase overcurrent (voltage restrained): PHASE OVERCURRENT PICKUP",
+   "unit": "multiple of CT nominal ('x CT', that is, multiples of the phase CT primary; 'Range: 0.15 to 20.00 x CT in steps of 0.01', default 10.00 x CT)",
+   "sources": [
+    "S1",
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "element": "Phase overcurrent with voltage restraint: lowest restrained pickup",
+   "unit": "multiple of CT nominal ('to a minimum pickup of 0.15 x CT')",
+   "sources": [
+    "S1",
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "element": "Phase overcurrent with voltage restraint: VOLTAGE LOWER LIMIT",
+   "unit": "percent ('Range: 10 to 60%', default 10 %); by context percent of the rated phase-phase voltage, basis not printed in the extract",
+   "sources": [
+    "S1",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "element": "Distance element: ZONE #1 REACH, ZONE #2 REACH",
+   "unit": "secondary ohm (0.1 to 500.0 ohm secondary in steps of 0.1)",
+   "sources": [
+    "S1",
+    "S3",
+    "S7"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SR489",
+   "element": "Distance element: minimum phase current for operation",
+   "unit": "multiple of CT nominal (0.05 x CT)",
+   "sources": [
+    "S2"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "850",
+   "element": "Phase time overcurrent pickup",
+   "unit": "multiple of CT nominal ('x CT') by recollection; the pickup range was not returned by the search. Returned: Time Dial Multiplier 0.05 to 600.00, default curve IEEE Moderately Inverse [S13]",
+   "sources": [
+    "S13"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SR750/760, SR745, 845, 889",
+   "element": "Time overcurrent pickups",
+   "unit": "multiple of CT nominal ('x CT') by recollection; not searched before the search budget ran out",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "instrument_transformer_settings": [
+  {
+   "model": "SR489",
+   "setting": "PHASE CT PRIMARY",
+   "meaning": "Primary rating of the phase CTs (S2 SYSTEM SETUP, CURRENT SENSING). Shipped unprogrammed. 'The phase CT should be selected such that the maximum fault current does not exceed 20 times the primary rating.' All 'x CT' settings are multiples of this value.",
+   "unit_or_form": "primary amperes; the secondary (1 A or 5 A) is not part of this setpoint. Range of the setpoint not returned by the search",
+   "sources": [
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "setting": "GROUND CT",
+   "meaning": "Type of the ground current input: 'Range: None, 1A Secondary, 5A Secondary, 50:0.025'. A primary-rating message appears only for the 1 A and 5 A types (its name and range were not returned).",
+   "unit_or_form": "selection; primary amperes for the 1 A and 5 A types",
+   "sources": [
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "setting": "VT CONNECTION TYPE",
+   "meaning": "Connection of the phase VTs (S2 SYSTEM SETUP, VOLTAGE SENSING): 'Range: Open Delta, Wye, None', default None. With 'None' the voltage restraint of the phase overcurrent element is ignored.",
+   "unit_or_form": "selection",
+   "sources": [
+    "S2",
+    "S3",
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "setting": "VOLTAGE TRANSFORMER RATIO",
+   "meaning": "Ratio of the phase VTs",
+   "unit_or_form": "ratio to 1: 1.00:1 to 300.00:1 in steps of 0.01",
+   "sources": [
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "setting": "NEUTRAL VOLTAGE TRANSFORMER and neutral VT ratio",
+   "meaning": "Separate setpoints for the neutral voltage transformer; the manual works an example with a neutral VT ratio of 137.50:1. Exact names and ranges were not returned.",
+   "unit_or_form": "ratio to 1",
+   "sources": [
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR750/760",
+   "setting": "PHASE CT PRIMARY, VT CONNECTION TYPE, NOMINAL VT SECONDARY VOLTAGE, VT RATIO",
+   "meaning": "Setpoint names by recollection (S2 SYSTEM SETUP); no ranges are recorded because none was returned by a search.",
+   "unit_or_form": "CT: primary amperes; VT: connection selection, nominal secondary volts, ratio to 1 (recollection)",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SR745, 845, 850, 889",
+   "setting": "CT and VT setpoints",
+   "meaning": "Not researched: the search budget ran out. Nothing is asserted.",
+   "unit_or_form": "not found",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "nominal_settings": [
+  {
+   "model": "SR489",
+   "setting": "GENERATOR RATED MVA, GENERATOR RATED POWER FACTOR, GENERATOR VOLTAGE PHASE-PHASE, GENERATOR NOMINAL FREQUENCY, GENERATOR PHASE SEQUENCE",
+   "meaning": "Setpoint names by recollection (S2 SYSTEM SETUP, GENERATOR PARAMETERS). The query on this section was refused because the search budget had run out, so neither the names nor any range is confirmed. By recollection GENERATOR VOLTAGE PHASE-PHASE is the rated phase-phase voltage, in primary volts, to which the voltage restraint characteristic refers.",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SR489",
+   "setting": "rated phase-phase voltage (as used by the voltage restraint characteristic)",
+   "meaning": "The figure of the voltage restraint characteristic uses 'Phase-Phase Voltage / Rated Phase-Phase Voltage' in per unit. The setpoint that supplies the rated value is not named in the extracts.",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR750/760",
+   "setting": "NOMINAL VT SECONDARY VOLTAGE",
+   "meaning": "By recollection the nominal voltage of the 750/760 is entered as a VT secondary voltage; not confirmed.",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "accuracy": [
+  {
+   "model": "SR489",
+   "quantity": "pickup",
+   "statement": "Phase overcurrent: 'Pickup Accuracy: as per Phase Current Inputs'",
+   "sources": [
+    "S3",
+    "S1",
+    "S5"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "quantity": "operate time",
+   "statement": "Phase overcurrent: 'Timing Accuracy: +50 ms at 50/60 Hz or +/-0.5% total time' (the extract shows a plus sign before 50 ms and a plus-minus sign before 0.5%). The search added that other editions show '+/-100 ms or +/-0.5% of total time' for similar elements, without saying for which.",
+   "sources": [
+    "S3",
+    "S1",
+    "S4",
+    "S5"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "quantity": "operate time",
+   "statement": "High-set phase overcurrent: 'Pickup Accuracy: as per Phase Current Inputs'; 'Timing Accuracy: +/-50 ms at 50/60 Hz'.",
+   "sources": [
+    "S3",
+    "S1",
+    "S5"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR489",
+   "quantity": "pickup",
+   "statement": "Phase current inputs (to which the pickup accuracy refers): by recollection 'at < 2 x CT: +/-0.5% of 2 x CT; at >= 2 x CT: +/-1% of 20 x CT'. The query on this specification was refused because the search budget had run out.",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SR489",
+   "quantity": "pickup",
+   "statement": "Distance: one manual copy 'Pickup Accuracy: as per voltage and phase current inputs'; another manual copy 'reach accuracy +/-5%'.",
+   "sources": [
+    "S3",
+    "S1",
+    "S4"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "SR489",
+   "quantity": "operate time",
+   "statement": "Distance: '+/-100 ms or +/-0.5% of total time' appears in the extract just before the element listing of the distance specification; the search called the layout ambiguous, so it is not certain that this line belongs to the distance element.",
+   "sources": [
+    "S3",
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SR745, SR750/760, 845, 850, 889",
+   "quantity": "pickup | operate time",
+   "statement": "Not found: the search budget ran out before any query on the accuracy statements of these models. No wording is recorded.",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "open_items": [
+  "Research was cut off. 21 web searches were completed; the next two were refused because the web-search budget of the turn (shared by all agents) was used up. Direct reads of the manual pages were not possible: www.manualslib.com, www.manualsdir.com and store.gegridsolutions.com do not resolve from this session (they would have to be allowed in the session's network settings). Every source in this file is therefore 'search-snippet-only': the numbers were relayed by the search tool's extract of the page, not read from the page.",
+  "ANSI Very Inverse: C 0.3400, D -0.2840, E 4.0505 are not confirmed (only A and B are). ANSI Normally Inverse: D -4.1899 and E 9.1272 rest on one positional match in the 489 table. Settled by 'Table 4-2' of the 489 manual (manual page 4-21), 'Table 5-5' of the 750/760 manual 1601-0044 or 'Table 5-4' of the 745 manual, and cross-checked with 'Table 5-6: ANSI Curve Trip Times' of the 750/760 manual (computed values at multiplier 1.0 are in the notes).",
+  "The printed layout of the ANSI, IEC and IAC formulas was not legible in any extract. The ANSI form is verified numerically against printed trip times; the IAC form is not. Settled by the formula lines above the constants tables in the 489, 745 or 750/760 manual, or by one printed IAC trip time.",
+  "489 voltage restraint characteristic: only the point (0.4 per unit, multiplier 0.4), the floor of 0.15 x CT and the VOLTAGE LOWER LIMIT range (10 to 60 %) are confirmed. Not confirmed: the knee at 0.9 per unit and the multiplier above it, the multiplier below the lower limit, the pairing of phase currents with phase-phase voltages, the setpoint that supplies the rated phase-phase voltage, and the firmware revision from which VOLTAGE LOWER LIMIT exists. Settled by the figure 'VOLTAGE RESTRAINT CHARACTERISTIC' and its text in the 489 manual, section on voltage restrained phase overcurrent (manual page 4-26 in the older editions).",
+  "489 distance element: whether the characteristic passes through the origin or is offset (one edition's specification is reported as 'offset mho'), and if offset, by how much; the definition of the zone angle; which CTs and VTs the element uses; the trip delay range (0.0 or 0.15 to 150.0 s). Settled by the distance element section of the 489 manual (S6 VOLTAGE ELEMENTS) with its figure, the specification table of the current edition (1601-0150), and GET-8472.",
+  "489 system setup: ranges of PHASE CT PRIMARY and of the ground CT primary; names and ranges of the generator parameters (rated MVA, rated power factor, rated phase-phase voltage, nominal frequency, phase sequence). Settled by the 489 manual, S2 SYSTEM SETUP (CURRENT SENSING, VOLTAGE SENSING, GENERATOR PARAMETERS).",
+  "489 accuracy: the phase current input accuracy statement (the pickup accuracy refers to it), the voltage input accuracy, and the timing accuracy of the distance element. Settled by the specifications section of the 489 manual (1.2 SPECIFICATIONS).",
+  "489 curve details not found: step of the curve multiplier; the definite time curve (base delay and its scaling by the multiplier); FlexCurve points (multiples of pickup, time unit); whether the 489 manual prints a trip-time table.",
+  "SR750/760: not found: range and step of the pickup (x CT) and of the multiplier; the voltage restraint characteristic of the phase time overcurrent elements and its voltage basis; CT and VT setpoints with ranges; level and timing accuracy statements; its IAC constants table. Settled by the 750/760 instruction manual 1601-0044 (S2 System Setup, S5 Protection, specifications).",
+  "SR745: not found: pickup and multiplier ranges; columns C, D, E of its ANSI table; its IEC table; winding CT and nominal voltage setpoints; accuracy statements. Whether the 745 and the 750/760 have no distance elements and the 745 no voltage restraint (as recollected) was not checked. Settled by the 745 instruction manual (S2 System Setup, S4 Elements, specifications).",
+  "8 Series (889, 845, 850): not found: the constants tables themselves (IEEE, ANSI, IEC, IAC), the equations of the I2t and I4t shapes, the definite time shape, the pickup range, the FlexCurve definition, CT and VT setpoints, nominal settings, accuracy statements, voltage restraint of the phase time overcurrent element (889, 850), and whether the 889 has a phase distance element and with what convention. The 889 extract says a multiplier of zero gives an instantaneous response while the 850 extract gives a Time Dial Multiplier range that starts at 0.05; which holds for the 8 Series is open. Settled by the 889, 845 and 850 instruction manuals (Chapter 4 Setpoints: System, Protection, Current Elements; Chapter 1 specifications).",
+  "Edition identity: the editions and firmware revisions of the manual copies behind the extracts are not known (the search mentions a 2000 edition, a 2006 edition, firmware 1.40 and 4.0x for the 489). Values that differ between editions (timing accuracy, distance specification, VOLTAGE LOWER LIMIT) must be tied to the firmware of the relay under study."
+ ]
+}

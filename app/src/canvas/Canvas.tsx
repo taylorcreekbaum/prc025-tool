@@ -58,9 +58,9 @@ export const PALETTE_DRAG_TYPE = "application/x-prc025-component";
 
 /** The keys that work on the diagram, in short (the full text is in the `canvas-help` description). */
 const KEY_HINTS: ReadonlyArray<readonly [keys: string, does: string]> = [
-  [shortcutLabel("Alt+Arrow"), "select the next component"],
-  ["Home / End", "first / last"],
-  ["W", "its wires"],
+  [shortcutLabel("Alt+Arrow"), "select next"],
+  [shortcutLabel("Alt+Shift+Arrow"), "add to selection"],
+  ["W", "wires"],
   ["C", "connect two selected"],
   ["Arrow", "move"],
   ["Enter", "properties"],

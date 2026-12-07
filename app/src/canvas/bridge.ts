@@ -124,9 +124,12 @@ export function ensureVisible(nodeId: string): void {
   const topLeft = flowToScreen({ x: node.x, y: node.y });
   const bottomRight = flowToScreen({ x: node.x + size.w, y: node.y + size.h });
   const margin = 24;
+  // The list of keys lies over the top of the canvas while it is shown: under it is not in view.
+  const keys = container.querySelector(".canvas-keys");
+  const top = keys ? Math.max(margin, keys.getBoundingClientRect().bottom - rect.top + 8) : margin;
   const visible =
     topLeft.x >= rect.left + margin &&
-    topLeft.y >= rect.top + margin &&
+    topLeft.y >= rect.top + top &&
     bottomRight.x <= rect.right - margin &&
     bottomRight.y <= rect.bottom - margin;
   // A component larger than the canvas (a long bus) is shown by its middle.

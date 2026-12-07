@@ -27,7 +27,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the selection moves from component to component, and wires are reached, without the mouse", async ({ page }) => {
-  await placeByClick(page, "grid", 300, 60);
+  // (The grid stands near the top of the canvas, where the list of keys will be shown.)
+  await placeByClick(page, "grid", 300, 50);
   await placeByClick(page, "bus", 300, 200);
   await connectToBus(page, ["GRID1", "t"], "BUS1", 100);
   await placeByClick(page, "syncGenerator", 250, 330);
@@ -44,11 +45,16 @@ test("the selection moves from component to component, and wires are reached, wi
   await expect(page.getByTestId("canvas")).toBeFocused();
   await expect(page.getByTestId("canvas")).toHaveClass(/has-keyboard-focus/);
   await expect(keys).toBeVisible();
-  await expect(keys).toContainText("Alt+Arrow select the next component");
-  await expect(keys).toContainText("W its wires");
+  await expect(keys).toContainText("Alt+Arrow select next");
+  await expect(keys).toContainText("Alt+Shift+Arrow add to selection");
+  await expect(keys).toContainText("C connect two selected");
   await page.keyboard.press("Home");
   expect(await selectedNames(page)).toEqual(["GRID1"]);
   await expect(announcement(page)).toHaveText("Grid GRID1 selected, 1 wire attached.");
+  // The component the keyboard is on is in view: not under the list of keys either.
+  const listed = (await keys.boundingBox())!;
+  const onGrid = (await page.getByTestId(`node-${(await nodeByName(page, "GRID1")).id}`).boundingBox())!;
+  expect(onGrid.y).toBeGreaterThanOrEqual(listed.y + listed.height);
 
   await page.keyboard.press("Alt+ArrowDown");
   expect(await selectedNames(page)).toEqual(["BUS1"]);
