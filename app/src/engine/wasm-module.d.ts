@@ -4,6 +4,8 @@
 // is a Vite alias for ./wasm-pkg/prc025_wasm.js.
 declare module "@wasm/prc025_wasm" {
   export default function init(input?: unknown): Promise<unknown>;
+  /** Synchronous initialisation from the bytes of the .wasm file (used by tests in Node). */
+  export function initSync(input: { module: BufferSource | WebAssembly.Module }): unknown;
   export function engine_version(): string;
   export function evaluate_json(project_json: string): string;
   export function new_project_json(): string;

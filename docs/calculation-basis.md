@@ -64,7 +64,7 @@ Every rule in this document carries one of these tags.
   apply Table 1. The engine follows it wherever it exists.
 - **[Derived]** An arithmetical consequence of [Std] or [Guide] text, or a
   generalisation of an example to arbitrary inputs. Each was checked by
-  recomputing the worked examples (Appendix A).
+  recomputing the worked examples (section 12.9).
 - **[Open]** The standard does not decide the point. Nothing is invented
   here: the point is listed in section 13 with the most conservative reading.
 
@@ -150,8 +150,8 @@ V_sec (line-to-line volts) = V [kV] x 1000 / PTR
 
 ### 2.4 Direction
 
-"Directional toward the Transmission system" is the wording of Table 1 for
-Options 1, 4, 7, 9, 10, 12, 14, 16, 17 and 19 [Std]. An element is in scope
+The words "directional toward the Transmission system" are the wording of
+Table 1 for Options 1, 4, 7, 9, 10, 12, 14, 16, 17 and 19 [Std]. An element is in scope
 when generator output flowing toward the Transmission system is in its
 operating direction, or when it is non-directional; an element directional
 toward the generator is not required to meet the criteria (pp. 25 and 27)
@@ -236,7 +236,7 @@ S_sim = P_sync + j Q_sim
   determined by simulation" (T1 pp. 9-10) or the aggregate equivalent (T1
   pp. 12-14, 16-18) [Std]. It is a user input taken from a simulation
   report, not a calculated value.
-- For generator-side options the example uses "the maximum Reactive Power
+- For generator-side options the example uses the "maximum Reactive Power
   output on the low-side of the GSU transformer during field-forcing"
   (p. 65). For high-side options it uses the maximum Reactive Power on the
   high side of the GSU or at the remote end of the line, at the relay
@@ -376,9 +376,9 @@ and has no physical meaning (section 12.5).
 #### 3.5.3 The iteration as printed in the standard
 
 "Assume initial low-side voltage to be 0.95 p.u. and repeat the calculation
-as necessary until V_low-side converges. A convergence of less than one
+as necessary until Vlow-side converges. A convergence of less than one
 percent (<1%) between iterations is considered sufficient" (pp. 62, 70, 86)
-[Guide].
+[Guide]. ("low-side" is printed as a subscript.)
 
 ```
 V_low(0) = 0.95
@@ -476,8 +476,8 @@ Explanation of steps 3 and 5.
   and leaves its angle unchanged. The examples divide the secondary
   impedance by 1.15 (Eq. (7): "To satisfy the 115% margin in Option 1a") or
   by 130% (Eq. (62)) [Guide].
-- Step 5: the examples "assume a Mho distance impedance relay with a maximum
-  torque angle (MTA) set at 85 deg" (p. 60) [Guide]. A mho characteristic
+- Step 5: the examples say "Assume a Mho distance impedance relay with a
+  maximum torque angle (MTA) set at 85°" (p. 60) [Guide]. A mho characteristic
   through the origin is a circle whose diameter lies on the MTA line and has
   length equal to the reach setting `Z_set`. Its reach along any other angle
   `phi` is `Z_set x cos(theta_MTA - phi)`. The load point `Z_sec_limit` at
@@ -525,7 +525,7 @@ Source: Eq. (33)-(35) (p. 68), repeated in every overcurrent example
   others as a phasor with the angle `-arg(S)` (Eq. (68), (138), (161),
   (187)); the limit is the same [Guide]. The angle matters only when
   currents of different generation types are added (section 5).
-- "Set greater than 115% of the calculated current" [Std]: the margin
+- "set greater than 115% of the calculated current" [Std]: the margin
   multiplies the current (Eq. (35): `I_sec limit > I_sec x 115%`) [Guide].
   Because the current is proportional to abs(S), this equals the current of
   1.15 x S.
@@ -547,6 +547,106 @@ Source: Eq. (33)-(35) (p. 68), repeated in every overcurrent example
 | UAT, Option 13b | 1.50 | not used (measured current) | as measured |
 
 Sources: Table 1, pp. 9-21 [Std].
+
+### 3.9 Reference pseudo-code
+
+The building blocks in executable form. Section 4 states which call each
+option makes; the table after the code repeats it.
+
+```
+SQRT3 = sqrt(3)
+
+s_sync(units, qf):            # units: list of (P_rep_MW, nameplate_MVA, rated_pf); qf = 1.50 or 1.20
+    P = sum(u.P_rep for u in units)
+    Q = qf * sum(u.MVA * u.pf for u in units)
+    return complex(P, Q)
+
+s_sim(units, Q_sim_Mvar):
+    return complex(sum(u.P_rep for u in units), Q_sim_Mvar)
+
+s_async(groups, devices):     # groups: list of (n, unit_MVA, rated_pf); devices: list of Mvar
+    P = sum(g.n * g.MVA * g.pf for g in groups)
+    Q = sum(g.n * g.MVA * sin(acos(g.pf)) for g in groups) + sum(devices)
+    return complex(P, Q)
+
+v_turns(k, V_nom_kV, lv_kV, hv_tap_kV):          # k = 0.95 or 1.0
+    return k * V_nom_kV * lv_kV / hv_tap_kV
+
+v_low_closed(P_MW, Q_Mvar, X_pct, MVA_GSU, V_high = 0.85):
+    p = P_MW / MVA_GSU;  q = Q_Mvar / MVA_GSU;  x = X_pct / 100
+    b = 2*q*x + V_high^2
+    disc = b^2 - 4 * x^2 * (p^2 + q^2)
+    if disc < 0: error "no solution"
+    return sqrt((b + sqrt(disc)) / 2)
+
+v_low_iterated(P_MW, Q_Mvar, X_pct, MVA_GSU, V_high = 0.85, start = 0.95, mode):
+    p = P_MW / MVA_GSU;  q = Q_Mvar / MVA_GSU;  x = X_pct / 100
+    v = start
+    repeat (at most 50 times):
+        a = p * x / (v * V_high)
+        if a > 1: error "no solution"
+        theta = asin(a)
+        v_new = (V_high*cos(theta) + sqrt(V_high^2 * cos(theta)^2 + 4*q*x)) / 2
+        change = abs(v_new - v)
+        done = (mode == AS_PRINTED and change / v < 0.01) or (mode == CONVERGED and change < 1e-9)
+        v = v_new
+        if done: return v
+    error "not converged"
+
+v_calc(v_low, V_nom_kV, lv_kV, hv_tap_kV):     # "b" options; v_low from one of the two functions above
+    return v_low * V_nom_kV * lv_kV / hv_tap_kV
+
+z_chain(S, V_kV, CTR, PTR, m, theta_MTA_deg):
+    Z_pri = V_kV^2 / conj(S)
+    Z_sec = Z_pri * CTR / PTR
+    Z_lim = Z_sec / m
+    theta_load = degrees(atan2(S.imag, S.real))
+    Z_max = abs(Z_lim) / cos(radians(theta_MTA_deg - theta_load))
+    return Z_max                                  # pass iff reach_at_MTA < Z_max
+
+i_chain(S, V_kV, CTR, m):
+    I_pri = conj(S) * 1000 / (SQRT3 * V_kV)
+    I_sec = I_pri / CTR
+    return m * abs(I_sec)                         # pass iff pickup > result
+
+hybrid(S_sync, S_async):
+    return 1.15 * S_sync + 1.30 * S_async         # then z_chain or i_chain with m = 1.00
+                                                  # and the synchronous option's voltage
+
+v_control_limit(V_nom_kV, lv_kV, hv_tap_kV):      # Options 3 and 6
+    return 0.75 * v_turns(1.0, V_nom_kV, lv_kV, hv_tap_kV)    # pass iff setting < result (primary L-L kV)
+
+uat_13a(MVA_UAT, V_winding_kV, CTR):
+    return 1.50 * MVA_UAT * 1000 / (SQRT3 * V_winding_kV) / CTR
+
+uat_13b(I_measured_A, CTR):
+    return 1.50 * I_measured_A / CTR
+```
+
+Calls per option:
+
+| Option | Call |
+| --- | --- |
+| 1a, 7a | `z_chain(s_sync(units, 1.50), v_turns(0.95, ...), CTR, PTR, 1.15, MTA)` |
+| 1b, 7b | `z_chain(s_sync(units, 1.50), v_calc(...), CTR, PTR, 1.15, MTA)` |
+| 1c, 7c | `z_chain(s_sim(units, Q_sim), V_sim_gen_kV, CTR, PTR, 1.15, MTA)` |
+| 2a, 8a, 9a | `i_chain(s_sync(units, 1.50), v_turns(0.95, ...), CTR, 1.15)` |
+| 2b, 8b, 9b | `i_chain(s_sync(units, 1.50), v_calc(...), CTR, 1.15)` |
+| 2c, 8c, 9c | `i_chain(s_sim(units, Q_sim), V_sim_gen_kV, CTR, 1.15)` |
+| 3, 6 | `v_control_limit(...)` |
+| 4, 10 | `z_chain(s_async(groups, devices), v_turns(1.0, ...), CTR, PTR, 1.30, MTA)` |
+| 5a, 11, 12 | `i_chain(s_async(groups, devices), v_turns(1.0, ...), CTR, 1.30)` |
+| 5b | `i_chain(s_async(groups, devices), v_turns(1.0, ...), CTR, 1.00)` gives the capability current; then the comparison of section 4.6 |
+| 13a | `uat_13a(...)` |
+| 13b | `uat_13b(...)` |
+| 14a | `z_chain(s_sync(units, 1.20), 0.85 * V_line_nom, CTR, PTR, 1.15, MTA)` |
+| 14b | `z_chain(s_sim(units, Q_sim), V_sim_line_kV, CTR, PTR, 1.15, MTA)` |
+| 15a, 16a | `i_chain(s_sync(units, 1.20), 0.85 * V_line_nom, CTR, 1.15)` |
+| 15b, 16b | `i_chain(s_sim(units, Q_sim), V_sim_line_kV, CTR, 1.15)` |
+| 17 | `z_chain(s_async(groups, devices), 1.0 * V_line_nom, CTR, PTR, 1.30, MTA)` |
+| 18, 19 | `i_chain(s_async(groups, devices), 1.0 * V_line_nom, CTR, 1.30)` |
+| 7x with 10 | `z_chain(hybrid(S_sync, S_async), V of 7x, CTR, PTR, 1.00, MTA)` |
+| 8x with 11, 9x with 12 | `i_chain(hybrid(S_sync, S_async), V of 8x or 9x, CTR, 1.00)` |
 
 ## 4. Option-by-option basis
 
@@ -1151,7 +1251,7 @@ Applies when [Std, T1 p. 16]:
   and 13b do not apply.
 - Direction: none stated.
 
-Guidance: pp. 48-50. The margin is 150% because "the performance of the UAT
+Guidance: pp. 48-50. The margin is 150% because the "performance of the UAT
 loads during stressed system conditions (i.e., depressed voltages) is very
 difficult to determine" (p. 50) [Guide].
 
@@ -1455,3 +1555,1071 @@ identical to the high-side case because the inputs are identical. Only
 Options 15a and 16a have a printed remote-end case; the other high-side
 examples print the GSU high-side case only.
 
+## 5. Hybrid rule: synchronous and asynchronous generation combined
+
+### 5.1 The rule
+
+"For applications where synchronous and asynchronous generator types are
+combined on a generator step-up transformer or on Elements that connect the
+generator step-up (GSU) transformer(s) to the Transmission system that are
+used exclusively to export energy directly from a BES generating unit or
+generating plant (except that Elements may also supply generating plant
+loads), the setting criteria shall be determined by vector summing the
+setting criteria of each generator type, and using the bus voltage for the
+given synchronous generator application and relay type." (Att. 1, p. 6)
+[Std].
+
+Scope of the rule as written: relays on a GSU transformer (Options 7 to 12)
+and relays on the Elements that connect the GSU to the Transmission system
+(Options 14 to 19). It is not written for the generating-unit options
+(1 to 6) or for the UAT options (section 13, item 15).
+
+### 5.2 The method of the worked examples
+
+Two examples apply the rule, both on the generator side of the GSU with the
+"a" option for the synchronous part.
+
+Phase distance, Options 7a and 10 (pp. 80-83) [Guide]:
+
+```
+Eq. (77)-(79)   S_Synch  = P_Synch_reported + j 1.50 x (nameplate MVA x pf)
+Eq. (80)-(82)   S_Asynch = P_Asynch + j Q_Asynch            (S-ASYNC, section 3.3)
+Eq. (83)        V_gen    = 0.95 x V_nom x GSU_ratio
+Eq. (84)        S        = 115% x S_Synch + 130% x S_Asynch (complex sum)
+Eq. (85)        Z_pri    = V_gen^2 / conj(S)
+Eq. (86)        Z_sec    = Z_pri x CT_ratio / PT_ratio
+Eq. (87)        Z_sec_limit = Z_sec / 100%
+Eq. (88)        Z_max    < abs(Z_sec_limit) / cos(theta_MTA - theta_load)
+```
+
+- Voltage: "Option 7a specifies 0.95 per unit of the high-side nominal
+  voltage for the generator bus voltage and Option 10 specifies 1.0 per unit
+  of the high-side nominal voltage for generator bus voltage. Due to the
+  presence of the synchronous generator, the 0.95 per unit bus voltage will
+  be used as (Vgen) as it results in the most conservative voltage" (p. 82).
+- Margin: "No additional margin is needed because the synchronous apparent
+  power has been multiplied by 1.15 (115%) and the asynchronous apparent
+  power has been multiplied by 1.30 (130%) in Equation 84" (p. 83).
+
+Phase overcurrent, Options 8a, 9a, 11 and 12 (pp. 88-91) [Guide]:
+
+```
+Eq. (110)-(112) S_Synch     = P_Synch_reported + j 1.50 x (nameplate MVA x pf)
+Eq. (113)       V_gen       = 0.95 x V_nom x GSU_ratio
+Eq. (114)       I_pri-sync  = 115% x conj(S_Synch) x 1000 / (sqrt(3) x V_gen)
+Eq. (115)-(116) P_Asynch, Q_Asynch                          (S-ASYNC)
+Eq. (117)       V_gen       = 0.95 x V_nom x GSU_ratio      (the same voltage)
+Eq. (118)       S_Asynch    = 130% x (P_Asynch + j Q_Asynch)
+Eq. (119)       I_pri-async = conj(S_Asynch) x 1000 / (sqrt(3) x V_gen)
+Eq. (120)       I_sec       = I_pri-sync / CT_ratio + I_pri-async / CT_ratio   (phasor sum)
+Eq. (121)       I_sec_limit > I_sec x 100%
+```
+
+- Voltage: "Option 11, Table 1 – Bus Voltage, calls for a 1.0 per unit of
+  the high-side nominal voltage for the generator bus voltage (Vgen),
+  however due to the presence of synchronous generator 0.95 per unit bus
+  voltage will be used" (p. 90).
+- Margin: "No additional margin is needed because the synchronous apparent
+  power has been multiplied by 1.15 (115%) in Equation 114 and the
+  asynchronous apparent power has been multiplied by 1.30 (130%) in
+  Equation 118" (p. 91).
+
+### 5.3 General form
+
+For a relay with both synchronous and asynchronous generation behind it:
+
+```
+1. S_sync  = power of the synchronous option that applies to the relay location and type
+             (S-SYNC(1.50), S-SYNC(1.20) or S-SIM)
+2. S_async = S-ASYNC
+3. S_total = 1.15 x S_sync + 1.30 x S_async                (complex sum, Eq. (84))
+4. V       = bus voltage of that synchronous option        (Att. 1, p. 6)
+5. distance:     Z-CHAIN(S_total, V, CTR, PTR, m = 1.00, theta_MTA)
+   overcurrent:  I-CHAIN(S_total, V, CTR, m = 1.00)
+```
+
+Points an implementer must not get wrong.
+
+- The sum is a complex (vector) sum of apparent powers, or equivalently a
+  phasor sum of currents. It is not a sum of magnitudes. Because both
+  currents are computed at the same voltage, the phasor sum of Eq. (120)
+  equals the current of `S_total` exactly [Derived]. In the example the
+  phasor sum is 9.4987 A; adding magnitudes would give 9.5478 A.
+- Each generation type carries its own margin inside the sum (1.15 and
+  1.30). No margin is applied afterwards (Eq. (87) and (121) divide and
+  multiply by 100%).
+- One bus voltage is used for both contributions: the voltage of the
+  synchronous option. The asynchronous option's 1.0 per unit is not used.
+- One CT ratio is used: that of the relay being evaluated. The example uses
+  25000/5 for both contributions (Eq. (120)).
+- The load angle for the distance element is `arg(S_total)` (56.8 deg in the
+  example), not the angle of either contribution.
+
+Pairing of options under the rule:
+
+| Relay | Synchronous option | Asynchronous option | Voltage used | Worked example |
+| --- | --- | --- | --- | --- |
+| 21, generator side of GSU | 7a | 10 | 0.95 per unit, turns ratio | pp. 80-83 |
+| 50/51, generator side of GSU | 8a | 11 | 0.95 per unit, turns ratio | pp. 88-91 |
+| 67, generator side of GSU | 9a | 12 | 0.95 per unit, turns ratio | pp. 88-91 |
+| 21, generator side of GSU | 7b or 7c | 10 | V-CALC or simulated | none |
+| 50/51 or 67, generator side of GSU | 8b, 8c, 9b or 9c | 11 or 12 | V-CALC or simulated | none |
+| 21, high side or remote end | 14a or 14b | 17 | 0.85 per unit of line nominal, or simulated | none |
+| 50/51, high side or remote end | 15a or 15b | 18 | as above | none |
+| 67, high side or remote end | 16a or 16b | 19 | as above | none |
+
+The rows without a worked example follow from the wording of the rule
+[Derived]. For the "b" and "c" rows the standard does not say how the
+asynchronous generation enters the voltage calculation or the simulation;
+see section 13, item 6.
+
+Check: Options 7a and 10: S_total = 937.6 + j1432.20 = 1711.81 MVA at
+56.789 deg, V = 20.8095 kV, Z_max = 7.176751 ohm (printed `< 7.17 ohm` at
+85.0 deg). Options 8a, 9a, 11, 12: I_pri-sync = 42991.15 A at -58.70 deg,
+I_pri-async = 4747.90 A at -39.21 deg, I_sec = 9.498674 A at -56.79 deg
+(printed `> 9.514 A` at -56.8 deg).
+
+## 6. Aggregation: several units on one GSU, dispersed resources, reactive devices
+
+### 6.1 Principle: generation behind the relay
+
+The powers of every option are those of the equipment whose output flows
+through the relay location toward the Transmission system. The standard
+says so in words for the asynchronous options: "summing the total MW and
+Mvar capability of the generation equipment behind the relay and any static
+or dynamic Reactive Power devices that contribute to the power flow through
+the relay" (p. 41) [Guide], and through the word "aggregate" in the
+synchronous GSU and high-side options (T1 pp. 12-14, 16-18) [Std].
+
+The engine therefore determines, from the one-line topology, which
+generating units and reactive devices are behind each relay, and builds
+S-SYNC, S-SIM and S-ASYNC from exactly that set.
+
+### 6.2 Several synchronous units
+
+- A relay at one generating unit (Options 1 to 3) sees that unit:
+  `P_sync` and `MW_np` are those of the unit.
+- A relay on the generator side of a GSU shared by several units (Options
+  7 to 9), or on the high side or remote end (Options 14 to 16), sees the
+  aggregate: `P_sync = sum P_rep_i`, `MW_np = sum (MVA_i x pf_i)`,
+  `Q_sync = qf x MW_np` (section 3.1) [Std for "aggregate", Derived for the
+  summation; no example has more than one synchronous unit].
+- Simulation options: Table 1 asks for "the aggregate generation maximum
+  gross Mvar output during field-forcing as determined by simulation" (7c,
+  8c, 9c, 14b, 15b, 16b) [Std]. The value is the maximum of the aggregate
+  flow at the relay location from a simulation of all units together. If
+  only per-unit maxima are available, their sum is not smaller than the
+  maximum of the aggregate (section 13, item 7).
+- V-CALC with several units on one GSU is not shown in the standard
+  (section 13, item 5).
+- Synchronous resources on aggregation Elements (the application text of
+  Options 1 to 3 includes "Elements utilized in the aggregation of dispersed
+  power producing resources") are summed in the same way for a relay on a
+  collector Element [Derived].
+
+### 6.3 Dispersed power producing resources (collector systems)
+
+Scope [Guide]:
+
+- "Dispersed power producing resources with aggregate capacity greater than
+  75 MVA (gross aggregate nameplate rating) utilizing a system designed
+  primarily for aggregating capacity, connected at a common point at a
+  voltage of 100 kV or above are included in PRC-025-2" (p. 31).
+- "Elements utilized in the aggregation of dispersed power producing
+  resources (in some cases referred to as a 'collector system' or
+  'feeders') consist of the Elements between individual generating units
+  and the common point of interconnection to the Transmission system"
+  (p. 29). Figure 4 (p. 30) marks the collector feeders, with low-voltage
+  molded case circuit breakers and other circuit breakers, as included.
+- "For example, feeder overcurrent relays and feeder step-up transformer
+  overcurrent relays (see Figure 6) are included because these relays are
+  challenged by generator loadability" (pp. 31-32).
+- For solar arrays "the 'terminal' is defined at the 60Hz AC output of the
+  inverter-solar panel combination" (p. 32).
+
+Rules:
+
+1. For each relay on the collector system, S-ASYNC is built from the units
+   and reactive devices behind that relay only:
+   - relay at one unit or inverter: that unit (the Option 4 example uses one
+     40 MVA unit and no reactive device, Eq. (56)-(57));
+   - relay on a collector feeder: all units and reactive devices connected
+     to that feeder beyond the relay;
+   - relay on the generator side of the GSU, on its high side or at the
+     remote end: all units and reactive devices of the plant behind it (the
+     Option 5, 10, 11, 12, 17, 18 and 19 examples use three 40 MVA units
+     plus 15 Mvar and 5 Mvar).
+2. Options: 4, 5a, 5b, 6 for relays at the units and on aggregation
+   Elements; 10, 11, 12 for relays on the generator side of the GSU; 17, 18,
+   19 on the high side or remote end. For the same S the numbers of Options
+   5a and 11 are identical (both 1.0 per unit turns-ratio voltage and 130%:
+   Eq. (70) and Eq. (140)).
+3. The bus voltage of Options 4 to 6 and 10 to 12 is "1.0 per unit of the
+   high-side nominal voltage times the turns ratio of the generator step-up
+   transformer" [Std]. Collector systems with a second transformation
+   between the relay and the GSU (unit or feeder step-up transformers) are
+   not described; see section 13, item 9.
+4. Plant loads are not subtracted. The Elements "may also supply generating
+   plant loads" [Std], and nothing in the standard reduces the generation by
+   the load.
+
+### 6.4 Static and dynamic reactive power devices
+
+- Table 1 includes "the Mvar output of any static or dynamic reactive power
+  devices" in every asynchronous criterion (Options 4, 5a, 5b, 10, 11, 12,
+  17, 18, 19) [Std].
+- Only devices "that contribute to the power flow through the relay" are
+  included (p. 41) [Guide]: a device is counted for a relay when it is
+  behind that relay.
+- The device Mvar is added to the generator Mvar with the same sign
+  (Eq. (65): 15 Mvar + 5 Mvar + 63.2 Mvar) and the 130% margin applies to
+  the total apparent power including the devices (Eq. (70)) [Guide].
+- The stated Mvar is used without voltage correction [Guide]. For the
+  asynchronous options the bus voltage is 1.0 per unit in any case.
+- Devices that absorb Mvar and synchronous-only plants with reactive
+  devices are not addressed (section 13, item 16).
+
+## 7. GSU transformer taps and impedance
+
+Att. 1 (p. 6), repeated as footnote 5 on the "Bus Voltage" column heading of
+Table 1 (p. 9) [Std]:
+
+"Calculations using the GSU transformer turns ratio shall use the actual tap
+that is applied (i.e., in service) for GSU transformers with de-energized
+tap changers (DETC). If load tap changers (LTC) are used, the calculations
+shall reflect the tap that results in the lowest generator bus voltage. When
+the criterion specifies the use of the GSU transformer's impedance, the
+nameplate impedance at the nominal GSU transformer turns ratio shall be
+used."
+
+Rules for the engine:
+
+1. `GSU_ratio = low-side kV / high-side kV`, both taken for the tap
+   position that applies. In the examples the ratio is 22 kV / 346.5 kV
+   while the nominal system voltage is 345 kV (p. 57) [Guide].
+2. De-energized tap changer: use the tap in service.
+3. Load tap changer: use the tap that gives the lowest generator bus
+   voltage. In V-TURNS and V-CALC the generator bus voltage is proportional
+   to `GSU_ratio`, so this is the tap position with the smallest ratio of
+   low-side to high-side voltage: the highest-voltage tap of a tap changer
+   in the high-voltage winding, or the lowest-voltage tap of a tap changer
+   in the low-voltage winding [Derived].
+4. `V_nom` in V-TURNS and V-CALC is the nominal voltage of the system on the
+   high side, not the tap voltage. The per-unit factor (0.95, 0.85, 1.0)
+   multiplies `V_nom`.
+5. Impedance for V-CALC: the nameplate impedance at the nominal turns ratio,
+   on the transformer's nameplate MVA, whatever tap is used for the ratio.
+   The impedance is not adjusted for tap position.
+6. Options that use the turns ratio: 1a, 1b, 2a, 2b, 3, 4, 5a, 5b, 6, 7a,
+   7b, 8a, 8b, 9a, 9b, 10, 11, 12. Options that use the impedance: 1b, 2b,
+   7b, 8b, 9b. Options 13 to 19 use neither (p. 51). The simulation options
+   (1c, 2c, 7c, 8c, 9c, 14b, 15b, 16b) take voltage and Reactive Power from
+   the simulation; the standard does not state the tap position to be
+   modelled in the simulation (section 13, item 13).
+7. UAT: a UAT tap changer "shall not be used to reduce" the 150% margin of
+   Options 13a and 13b (p. 50) [Guide].
+
+## 8. Topologies and relays that Table 1 does not directly cover
+
+### 8.1 Multiple-winding transformers
+
+"Applications that use more complex topology, such as generators connected
+to a multiple winding transformer, are not directly addressed by the
+criteria in Table 1. These topologies can result in complex power flows, and
+may require simulation to avoid overly conservative assumptions to simplify
+the calculations. Entities with these topologies should set their relays in
+such a way that they do not operate for the conditions being addressed in
+this standard." (Att. 1, pp. 6-7) [Std].
+
+### 8.2 Multiple lines
+
+"Applications that use more complex topology, such as multiple lines that
+connect the generator step-up (GSU) transformer(s) to the Transmission
+system that are used exclusively to export energy directly from a BES
+generating unit or generating plant (except that Elements may also supply
+generating plant loads) are not directly addressed by the criteria in
+Table 1. These topologies can result in complex power flows, and it may
+require simulation to avoid overly conservative assumptions to simplify the
+calculations. Entities with these topologies should set their relays in
+such a way that they do not operate for the conditions being addressed in
+this standard." (Att. 1, p. 7) [Std].
+
+Figure 2 (pp. 26-27) shows such a plant and states that the relays on the
+lines (R2 to R5) "must meet the loadability setting criteria" when
+directional toward the Transmission system or non-directional [Guide]. The
+standard does not say how the plant output divides between the lines.
+
+### 8.3 What the engine does for 8.1 and 8.2
+
+The standard gives no calculation for these topologies. It says what the
+result must be (the relays do not operate for the conditions addressed) and
+that simulation may be needed. The engine therefore:
+
+1. detects the topology (a transformer with more than two windings between
+   the relay and the system, or more than one path from the generation to
+   the Transmission system through the relay location);
+2. does not present a Table 1 result as a plain pass or fail; it marks the
+   element as requiring engineering review and states the reason with the
+   Attachment 1 text;
+3. may show, labelled as a simplifying assumption and not as a Table 1
+   criterion, the limit obtained when all generation behind the relay is
+   assumed to flow through it. The words "overly conservative assumptions to
+   simplify the calculations" indicate that such simplifications err on the
+   restrictive side; the standard does not prescribe this one (section 13,
+   item 18);
+4. accepts simulation-based values entered by the entity, with the
+   simulation report reference, as the basis for these elements.
+
+### 8.4 Other things Table 1 does not cover
+
+- Relays on the low side of a UAT: "phase overcurrent relaying applied at
+  the low-side of the UAT are not addressed in this standard" (p. 48)
+  [Guide].
+- Lines that are part of the transmission network: in Figure 3 (p. 28) the
+  lines from Bus A are "part of the transmission network" and their relays
+  fall "under the PRC-023 standard", not PRC-025 [Guide].
+- Protective functions other than those in the Relay Type column. Table 1
+  lists phase distance (21), phase overcurrent (50, 51, 51V-R, 51V-C, 67)
+  and low-voltage trip units with adjustable settings. "This standard does
+  not require the Generator Owner, Transmission Owner, or Distribution
+  Provider to use any of the protective functions listed in Table 1" (p. 6)
+  [Std].
+- Relay types at a location for which no row exists (for example a 51V-R
+  on the generator side of a GSU under Options 8 or 11, a 67 at a
+  generating unit, a 51V-C on the high side): section 13, item 3.
+- Distance characteristics other than a mho through the origin: section 13,
+  item 10.
+
+## 9. Applicability and exclusions
+
+### 9.1 Entities and facilities (p. 1) [Std]
+
+The standard applies to a Generator Owner, Transmission Owner or
+Distribution Provider "that applies load-responsive protective relays at the
+terminals of the Elements listed in 4.2, Facilities" (4.1.1 to 4.1.3).
+Footnote 1: "Relays include low voltage protection devices that have
+adjustable settings."
+
+Facilities (4.2), "Elements associated with Bulk Electric System (BES)
+generating units and generating plants, including those generating units
+and generating plants identified as Blackstart Resources in the Transmission
+Operator's system restoration plan":
+
+| No. | Facility | Table 1 options |
+| --- | --- | --- |
+| 4.2.1 | Generating unit(s) | 1a-3 (synchronous), 4-6 (asynchronous) |
+| 4.2.2 | Generator step-up (i.e., GSU) transformer(s) | 7a-9c (synchronous), 10-12 (asynchronous) on the generator side; 14a-19 on the high side |
+| 4.2.3 | Unit auxiliary transformer(s) (UAT) that supply overall auxiliary power necessary to keep generating unit(s) online | 13a, 13b |
+| 4.2.4 | Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant, except that Elements may also supply generating plant loads | 14a-16b (synchronous), 17-19 (asynchronous) |
+| 4.2.5 | Elements utilized in the aggregation of dispersed power producing resources | 1a-3, 4-6 |
+
+The mapping of facilities to options in the right-hand column follows the
+Application column of Table 1 [Std].
+
+### 9.2 Location decides between generator-side and high-side options
+
+Footnotes 6 to 17 of Table 1 [Std]:
+
+| Relay on the generator side | Relay on the high side or remote end |
+| --- | --- |
+| Option 7 (21, synchronous) | Option 14 |
+| Option 8 (50/51, synchronous) | Option 15 |
+| Option 9 (67, synchronous) | Option 16 |
+| Option 10 (21, asynchronous) | Option 17 |
+| Option 11 (50/51, asynchronous) | Option 18 |
+| Option 12 (67, asynchronous) | Option 19 |
+
+"Generator side" and "high side" refer to where the relay is installed,
+that is, where its current (and for a distance element its voltage) is
+measured.
+
+### 9.3 Direction
+
+- Table 1 qualifies the phase distance rows and the directional overcurrent
+  rows with "directional toward the Transmission system" [Std].
+- "If relay R2 or R3 is set with an element directional toward the
+  transmission system (e.g., Buses B, C and D) or are non-directional, the
+  relay would be affected by increased generator output in response to
+  system disturbances and must meet the loadability setting criteria
+  described in the standard. If relay R2 or R3 is set with an element
+  directional toward the generator (e.g., Bus A), the relay would not be
+  affected by increased generator output in response to system
+  disturbances; therefore, the entity would not be required to apply the
+  loadability setting criteria described in this standard." (p. 25; the same
+  for Figure 2 on p. 27) [Guide].
+
+Engine rule:
+
+| Element direction | Treatment |
+| --- | --- |
+| Toward the Transmission system | Evaluate |
+| Non-directional | Evaluate |
+| Toward the generator | Not applicable; report as such with the reason |
+
+The quoted sentence is written for relays on the Elements between the GSU
+and the Transmission system. Applying the same rule to relays on the
+generator side follows from Table 1 listing only elements directional
+toward the Transmission system there [Derived].
+
+### 9.4 Supervisory overcurrent elements (fault detectors)
+
+- In scope under Options 15, 16, 18 and 19: instantaneous phase overcurrent
+  supervisory elements "associated with current-based, communication-
+  assisted schemes where the scheme is capable of tripping for loss of
+  communications" [Std], that is, phase fault detectors of pilot wire,
+  phase comparison and line current differential schemes (p. 25) [Guide].
+  The engine needs the yes/no input "the scheme is capable of tripping for
+  loss of communications".
+- Excluded by Exclusion 3: phase fault detectors that supervise
+  load-responsive phase distance elements, "provided the distance element is
+  set in accordance with the criteria outlined in the standard" [Std]. The
+  exclusion is conditional: the engine accepts it only when the supervised
+  distance element is itself evaluated and passes.
+- Excluded by Exclusion 4: elements "only enabled when other protection
+  elements fail (e.g., overcurrent elements that are only enabled during
+  loss of potential conditions)" [Std].
+
+### 9.5 Unit auxiliary transformers
+
+Options 13a and 13b apply only when all of the following hold:
+
+1. the transformer supplies "overall auxiliary power necessary to keep
+   generating unit(s) online" (4.2.3, p. 1) [Std]; footnote 2: "Loss of
+   these transformers will result in removing the generator from service";
+2. the relay is a phase overcurrent relay "applied at the high-side
+   terminals of the UAT" [Std];
+3. it is a relay "for which operation of the relay will cause the associated
+   generator to trip" [Std], immediately or consequentially (p. 48) [Guide].
+
+Relays on the low side of the UAT are not addressed (p. 48). Figures 7 and
+8 (p. 49) show the transformers covered [Guide].
+
+### 9.6 Exclusions (Att. 1, p. 7) [Std]
+
+"The following protection systems are excluded from the requirements of this
+standard." The verbatim text of each exclusion is in `spec/table1.json`. An
+exclusion is a statement by the entity about how the element is applied; the
+engine records the claim and its justification, shows the exclusion text,
+and performs the checks that the text itself makes possible.
+
+| No. | Excluded | What the engine records or checks |
+| --- | --- | --- |
+| 1 | Relay elements "in service only during start up" | Claim and justification |
+| 2 | Elements "armed only when the generator is disconnected from the system" (e.g., inadvertent energization, open breaker flashover) | Claim and justification |
+| 3 | Phase fault detectors supervising load-responsive phase distance elements, "provided the distance element is set in accordance with the criteria outlined in the standard" | The supervised distance element must be identified, evaluated and pass |
+| 4 | Elements "only enabled when other protection elements fail" (e.g., loss of potential) | Claim and justification |
+| 5 | Elements "used only for Remedial Action Schemes that are subject to one or more requirements in a NERC or Regional Reliability Standard" | Claim and reference |
+| 6 | Generator overload protection coordinated with the generator short time capability "by utilizing an extremely inverse characteristic set to operate no faster than 7 seconds at 218% of full load current (e.g., rated armature current), and prevent operation below 115% of full-load current" (footnote 4: IEEE C37.102-2006, Section 4.1.1.2) | Curve type extremely inverse; operating time at 2.18 x full-load current not less than 7 s; no operation below 1.15 x full-load current |
+| 7 | Overload protection "designed only to respond in time periods which allow an operator 15 minutes or greater to respond to overload conditions" | Shortest operating time of the element not less than 900 s. In Figure A the area above 900 s is the "Overload Area Exclusion 7" |
+| 8 | "Low voltage protection devices that do not have adjustable settings" | Device type; no settings to evaluate |
+
+For Exclusion 6, full-load current is the rated armature current,
+`nameplate MVA x 1000 / (sqrt(3) x rated kV)`, referred to the relay by the
+CT ratio [Derived from the words "full load current (e.g., rated armature
+current)"]. The standard does not say whether relay tolerances are to be
+considered in the 7 s and 115% tests (section 13, item 20).
+
+## 10. Evidence
+
+### 10.1 What the standard requires
+
+- Requirement R1 (p. 2): "Each Generator Owner, Transmission Owner, and
+  Distribution Provider shall apply settings that are in accordance with
+  PRC-025-2 – Attachment 1: Relay Settings, on each load-responsive
+  protective relay while maintaining reliable fault protection." Violation
+  Risk Factor: High. Time Horizon: Long-Term Planning.
+- Measure M1 (p. 2): "For each load-responsive protective relay, each
+  Generator Owner, Transmission Owner, and Distribution Provider shall have
+  evidence (e.g., summaries of calculations, spreadsheets, simulation
+  reports, or setting sheets) that settings were applied in accordance with
+  PRC-025-2 – Attachment 1: Relay Settings."
+- Evidence retention (section C.1.2, p. 3): evidence of Requirement R1 and
+  Measure M1 is retained "for the most recent three calendar years". If the
+  entity is found non-compliant, "it shall keep information related to the
+  non-compliance until mitigation is complete and approved or for the time
+  specified above, whichever is longer". Where the retention period is
+  shorter than the time since the last audit, the Compliance Enforcement
+  Authority "may ask an entity to provide other evidence to show that it
+  was compliant for the full time period since the last audit".
+- Violation Severity Levels (p. 4): Lower, Moderate and High are "N/A".
+  Severe: "The Generator Owner, Transmission Owner, and Distribution
+  Provider did not apply settings in accordance with PRC-025-2 –
+  Attachment 1: Relay Settings, on an applied load-responsive protective
+  relay."
+
+All four texts are verbatim in `spec/table1.json` (`requirement_R1`,
+`measure_M1`, `evidence_retention`, `vsl`).
+
+### 10.2 Consequences for the tool
+
+M1 has two parts: evidence exists for each load-responsive protective relay,
+and it shows that the settings were applied in accordance with Attachment 1.
+M1 gives examples of evidence and does not prescribe its content. The list
+below is what the report must contain for the calculation to be traceable
+[Derived]:
+
+1. One record per relay element: identification, location (which side of
+   which Element), relay type, direction.
+2. The application and the Table 1 option used, with the verbatim Bus
+   Voltage and Setting Criteria text of that option.
+3. Every input with its source: capability reported to the Transmission
+   Planner (and whether a seasonal maximum or a higher elected value is
+   used), nameplate MVA and power factor, reactive devices, GSU tap in
+   service and tap changer type, GSU nameplate impedance and MVA, nominal
+   voltages, CT and PT ratios.
+4. Every calculation step with formula, substituted values and result, at
+   full precision, and the numerical mode for the "b" options (converged or
+   as printed).
+5. The setting as applied (value, unit, setting sheet or relay file
+   reference and date), converted to the quantity of the limit.
+6. The comparison and its result, with the strict inequality used.
+7. For simulation options: the simulation report reference, the simulated
+   Reactive Power and voltage, and the conditions simulated (section 3.2).
+8. For Option 13b: the measurement record (date, generator gross MW, UAT
+   bus voltage, measured current).
+9. For Option 5b: the element characteristic, the tolerances used and the
+   resource capability data.
+10. For excluded or not-applicable elements: the exclusion number and text,
+    or the reason (for example direction), and the entity's justification.
+11. Every open-question choice of section 13 that affected the result.
+12. The date of the study and the revision of the data, so that the
+    three-calendar-year retention can be demonstrated.
+
+The phrase "while maintaining reliable fault protection" (R1) is not part of
+the loadability arithmetic. It "describes that the Generator Owner, Transmission
+Owner, and Distribution Provider is to comply with this standard while
+achieving its desired protection goals" (p. 23; Rationale for R1, p. 114)
+[Guide]. The engine does not assess fault protection.
+
+## 11. Option selection
+
+### 11.1 What the standard says
+
+"Each Generator Owner, Transmission Owner, and Distribution Provider that
+applies load-responsive protective relays on their respective Elements
+listed in 4.2, Facilities, shall use one of the following Options in
+Table 1 ... to set each load-responsive protective relay element according
+to its application and relay type." (Att. 1, p. 6) [Std].
+
+The third column of Table 1 "uses numeric and alphabetic options (i.e.,
+index numbering) to identify the available options"; the word "OR" between
+rows "reveals to the reader that the relay for that application has one or
+more options (i.e., 'ways') to determine the bus voltage and setting
+criteria" (p. 8) [Std].
+
+So:
+
+1. The application and relay type fix the option number (1 to 19). The
+   generation type behind the relay and the relay location decide between
+   the synchronous and asynchronous rows and between the generator-side and
+   high-side rows (sections 5, 9.1, 9.2).
+2. Within an option number, the lettered options are alternatives. A
+   setting that satisfies any one of them is set in accordance with Table 1.
+
+### 11.2 Alternatives, ordered from simplest to most precise
+
+| Group | Order | Extra input that makes the option available |
+| --- | --- | --- |
+| 1 | 1a, 1b, 1c | 1a: unit data, high-side nominal voltage, tap in service. 1b: plus GSU nameplate impedance and MVA. 1c: simulated maximum Mvar and coincident generator bus voltage |
+| 2 | 2a, 2b, 2c | as group 1 |
+| 5 | 5a, 5b | 5a: aggregate nameplate data, reactive devices, voltage data. 5b: plus element time-current characteristic, pickup and time tolerances, resource capability |
+| 7 | 7a, 7b, 7c | as group 1, for the aggregate behind the relay |
+| 8 | 8a, 8b, 8c | as group 7 |
+| 9 | 9a, 9b, 9c | as group 7 |
+| 13 | 13a, 13b | 13a: UAT maximum nameplate MVA and winding nominal voltage. 13b: UAT current measured at the generator maximum gross MW reported to the Transmission Planner |
+| 14 | 14a, 14b | 14a: aggregate unit data and line nominal voltage. 14b: simulated maximum Mvar and coincident line voltage at the relay location |
+| 15 | 15a, 15b | as group 14 |
+| 16 | 16a, 16b | as group 14 |
+| 3, 4, 6, 10, 11, 12, 17, 18, 19 | single option | - |
+
+The order is that of the standard for the lettered synchronous options:
+"a" is "a straightforward way to approximate the stressed system
+conditions", "b" is "a more in-depth and precise method ... than
+Option 1a", and "c" (simulation) is "a more involved, more precise setting
+... overall" (pp. 38-39; likewise pp. 42-45 and 51-53) [Guide]. Option 13b
+is "a more involved calculation" that "allows for a reduced setting compared
+to Option 13a" (p. 50) [Guide]. The standard does not rank 5a against 5b;
+5b is placed second because it needs more data and replaces the fixed 130%
+by the actual capability and relay tolerance. `precision_rank` in
+`spec/table1.json` holds this order.
+
+An option is available when all its `required_inputs` (and the
+`conditional_inputs` whose condition is met) are present. In addition:
+
+- "b" options need a GSU for which a single series impedance between the
+  relay voltage and the high-side terminals is meaningful (a two-winding
+  transformer; section 8.1).
+- "c" and high-side "b" options need simulation results obtained under the
+  conditions of section 3.2 for the location of the relay.
+- Option 5b needs a characteristic for which a lower tolerance can be
+  stated.
+- Option 13b needs a measurement taken at the generator maximum gross MW
+  reported to the Transmission Planner.
+
+### 11.3 What the engine does
+
+1. It calculates every available option of the group and reports each
+   limit and each result. For unavailable options it lists the missing
+   inputs.
+2. The option against which compliance is declared is the one the entity
+   elects for the element. The default election (most precise available
+   option) is a convention of the tool, not a rule of the standard.
+3. More precise does not always mean more permissive. In the worked
+   examples it does: the reach limit grows from 7.793 ohm (1a) to 8.633 ohm
+   (1b) to 11.63 ohm (1c), and the pickup limit falls from 8.598 A (2a) to
+   8.178 A (2b) to 6.622 A (2c). It need not: V-CALC falls below the
+   0.95 per unit of the "a" options when the GSU reactance is small (with
+   the example's P and Q, below about 7.6% on the transformer's own MVA
+   base), and a simulated Reactive Power above 150% of the nameplate MW, or
+   a low simulated voltage, makes "c" more restrictive than "a" [Derived].
+   When the elected option fails and another available option of the same
+   group passes, the report says so; the entity may elect that option.
+4. The engine never switches the elected option on its own.
+
+## 12. Known quirks of the standard's worked examples and text
+
+The test vectors record, for every printed step, the printed value and a
+full-precision recomputation. This section lists every discrepancy, typo and
+rounding effect noted there, so that nobody "fixes" the engine to match a
+misprint.
+
+### 12.1 Why printed values differ from full-precision values
+
+1. The standard rounds each intermediate result (often to three or four
+   significant figures) and uses the rounded value in the next step.
+2. The standard writes sqrt(3) as "1.73" in its substitution lines. Some
+   printed results were evidently calculated with 1.73 and others with the
+   exact value (12.3).
+3. A few printed numbers are slips that cannot be reproduced from the
+   printed operands (12.4).
+
+Policy: the engine is tested for equality with the vectors'
+`recomputed_value` (relative difference below 1e-9), and for agreement with
+the printed final value within the tolerance of 12.2. Printed intermediate
+values that are marked as not matching in the vectors are not test targets.
+
+### 12.2 Final results: printed value, engine value, test tolerance
+
+| Example | Limit | Printed | Engine, full precision | Engine minus printed | Tolerance against printed |
+| --- | --- | --- | --- | --- | --- |
+| 1a | Z_max, ohm | 7.793 | 7.793211 | +0.003% | 0.05% |
+| 1b, 7b | Z_max, ohm | 8.633 | 8.628411 | -0.053% | 0.10% |
+| 1c, 7c | Z_max, ohm | 11.63 | 11.625430 | -0.039% | 0.10% |
+| 2a | I_limit, A | 8.598 | 8.598231 | +0.003% | 0.05% |
+| 2b | I_limit, A | 8.178 | 8.171502 | -0.080% | 0.10% |
+| 2c | I_limit, A | 6.622 | 6.614416 | -0.115% | 0.15% |
+| 3, 6 | V_limit, kV | 16.429 | 16.428571 | -0.003% | 0.05% |
+| 4 | Z_max, ohm | 77.0 | 77.040318 | +0.052% | 0.10% |
+| 5a | I_limit, A | 4.52 | 4.510507 | -0.210% | 0.25% |
+| 5b | I_sec capability, A | 3.473 | 3.469621 | -0.097% | 0.15% |
+| 7a with 10 | Z_max, ohm | 7.17 | 7.176751 | +0.094% | 0.15% |
+| 8a, 9a | I_limit, A | 8.598 | 8.598231 | +0.003% | 0.05% |
+| 8b, 9b | I_limit, A | 8.178 | 8.171502 | -0.080% | 0.10% |
+| 8a, 9a with 11, 12 | I_limit, A | 9.514 | 9.498674 | -0.161% | 0.20% |
+| 8c, 9c | I_limit, A | 6.622 | 6.614416 | -0.115% | 0.15% |
+| 10 | Z_max, ohm | 20.11 | 20.105821 | -0.021% | 0.05% |
+| 11, 12 | I_limit, A | 4.515 | 4.510507 | -0.100% | 0.15% |
+| 13a | I_limit, A | 3.77 | 3.765328 | -0.124% | 0.20% |
+| 14a | Z_max, ohm | 15.283 | 15.283363 | +0.002% | 0.05% |
+| 14b | Z_max, ohm | 43.0 | 43.069802 | +0.162% | 0.20% |
+| 15a, 16a (both cases) | I_limit, A | 6.56 | 6.548236 | -0.179% | 0.20% |
+| 15b, 16b | I_limit, A | 3.90 | 3.901708 | +0.044% | 0.10% |
+| 17 | Z_max, ohm | 29.941 | 29.925002 | -0.053% | 0.10% |
+| 18, 19 | I_limit, A | 4.778 | 4.773024 | -0.104% | 0.20% |
+
+The "b" rows use the two iteration passes shown in the standard. All
+differences are within the stated tolerance; the largest is 0.21%.
+
+### 12.3 sqrt(3): "1.73" as written, mixed in the results
+
+| Printed result | Follows |
+| --- | --- |
+| Eq. (33), (93): 37383 A | exact sqrt(3) with S rounded to 1347.4 MVA (1.73 would give 37426 A) |
+| Eq. (141): 2510.2 A | exact sqrt(3) (1.73 would give 2513.19 A) |
+| Eq. (172): 1357.1 A | exact sqrt(3) (1.73 would give 1358.77 A) |
+| Eq. (51), (123): 28790 A | literal 1.73 (exact gives 28758.33 A) |
+| Eq. (68), (75), (138): 3473 A | literal 1.73 with 21.9 kV (exact gives 3469.62 A) |
+| Eq. (161), (168): 2280.6 A | literal 1.73 with S = 1157 MVA (exact gives 2277.65 A) |
+| Eq. (187): 220.5 A | literal 1.73 with S = 131.6 MVA (exact gives 220.293 A) |
+| Eq. (114): 43061 A; Eq. (119): 4755 A | literal 1.73 and, apparently, 20.80 kV (exact gives 42991.15 A and 4747.90 A) |
+
+The engine always uses the exact value.
+
+### 12.4 Printed intermediate values that differ from full precision
+
+| Equation | Printed | Full precision | Remark |
+| --- | --- | --- | --- |
+| Eq. (2), (10), (30), (37), (78), (90), (97), (111) | Q = 1151.3 Mvar | 1151.325 | Printed operands 1.50 x 767.6 give 1151.4; the result follows the unrounded 767.55 MW |
+| Eq. (7) | Z_sec_limit = 6.9873 ohm | 6.986545 | Slip; 8.035 / 1.15 = 6.9870. The final 7.793 ohm is nevertheless correct |
+| Eq. (8), (23) | cos(85.0 - 58.7) = 0.896 and 0.8965 | 0.896489 | Same quantity printed with different precision in Options 1a and 1b |
+| Eq. (15), (42), (102) | cos(theta) = 0.9931 | 0.993186 | Truncated, not rounded |
+| Eq. (15), (17), (42), (44), (102), (104) | 4 Q X = 0.6192 | 0.61914 | Product of the rounded 1.5 and 0.1032 |
+| Eq. (15), (42), (102) | 0.8441; 1.1541 | 0.844208; 1.154048 | Rounded operands |
+| Eq. (16), (43), (103) | theta = 6.3 deg | 6.362158 | Rounded down |
+| Eq. (17), (44), (104) | 0.9940; 0.9880; 0.8449; 1.1546 | 0.993841; 0.987721; 0.844765; 1.154456 | Follow from 6.3 deg |
+| Eq. (17), (44), (104) | V_low = 0.9998 p.u. | 0.9996104 | Follows from the rounded second pass |
+| Eq. (21) | Z_sec = 8.900 ohm | 8.895588 | Rounded operands |
+| Eq. (28) | cos = 0.8171 | 0.816823 | From angles rounded to 0.1 deg |
+| Eq. (47), (107) | I_pri = 35553 A | 35528.27 | Not reproducible from the printed operands |
+| Eq. (48), (108) | I_sec = 7.111 A | 7.105654 | Follows from 35553 A |
+| Eq. (52), (124) | I_sec = 5.758 A | 5.751666 | Follows from 28790 A |
+| Eq. (60), (61), (62) | 11.99; 59.95; 46.12 ohm | 11.995465; 59.977324; 46.136403 | V rounded to 21.9 kV. The final 77.0 ohm agrees |
+| Eq. (69), (76), (139) | I_sec = 3.473 A | 3.469621 | Follows from 3473 A |
+| Eq. (70) and (140) | 4.52 A and 4.515 A | 4.510507 | The same calculation printed with two and three decimals |
+| Eq. (85) | Z_pri = 0.2527 ohm | 0.252970 | Consistent with 20.80 kV instead of 20.81 kV |
+| Eq. (130) | Z_pri = 3.644 ohm | 3.644986 | V rounded to 21.9 kV |
+| Eq. (133) | cos = 0.6972 | 0.697270 | Rounded angle |
+| Eq. (145) and (158), (165) | Q = 921.1 and 921.12 Mvar | 921.06 | 1.20 x 767.6 = 921.12 uses the rounded MW |
+| Eq. (147) and (160), (167) | S = 1157.0 at 52.77 deg, and 1157 at 52.8 deg | 1156.871 at 52.765 deg | Display rounding; Eq. (148) and (151) agree with full precision, not with these operands |
+| Eq. (154), (155) | 29.9; 26.0 ohm | 29.94; 26.04 | Coarse rounding |
+| Eq. (156) | cos(85.0 - 32.2) = 0.61 | 0.604507 | Slip; do not test. The final 43.0 ohm is 0.16% below full precision |
+| Eq. (162), (169) | I_sec = 5.701 A | 5.694118 | Follows from 2280.6 A |
+| Eq. (173), (174) | 3.39; 3.90 A | 3.392789; 3.901708 | Two-decimal display |
+| Eq. (179), (181) | 904.4; 20.869 ohm | 904.184; 20.865793 | S rounded to 131.6 MVA |
+| Eq. (188) | I_sec = 3.675 A | 3.671557 | Follows from 220.5 A |
+
+### 12.5 Quirks of the "b" voltage procedure
+
+- Eq. (15), (17), (42) and (44) print "+/-" in front of the square root;
+  Eq. (102) and (104) print "+". Only the "+" root is used. With the example
+  values the "-" root of the first pass is about -0.155 per unit.
+- "A convergence of less than one percent (<1%) between iterations" does
+  not say whether the 1% is relative to the previous value, relative to the
+  new value, or absolute in per unit. All three readings stop after two
+  passes in the example (changes of 5.17% and 0.048%).
+- The base called "GSU transformer MVA base", 767.6 MVA (p. 57), is the
+  generator nameplate MW (903 x 0.85 = 767.55) rounded. The result does not
+  depend on the base.
+- The reactance symbol is printed "X_GSU(old)" in Eq. (40) and (100).
+- The printed pass-1 angle "6.7 deg" has no result line under Eq. (101); it
+  appears only in the substitution of Eq. (102).
+- The printed second-pass voltage 0.9998 per unit is 0.0002 above the
+  full-precision 0.9996104, and the printed bus voltage 21.90 kV rounds
+  21.896 kV. The printed final limits (8.633 ohm, 8.178 A) inherit these
+  roundings and, for the current, the irreproducible 35553 A of Eq. (47).
+- The whole nameplate impedance is used as reactance and is not corrected
+  to the 345 kV base although the turns ratio uses the 346.5 kV tap
+  (section 13, item 21).
+
+### 12.6 Editorial quirks in the worked examples
+
+- Eq. (78) prints the unit of Q_Synch as "MW"; it is Mvar.
+- Symbols are spelled inconsistently: "P_sync" and "Q_synch" in headings,
+  "GEN_Asych_nameplate" in Eq. (56), (126) and (183), "GEN_Async_nameplate"
+  in Eq. (57), "S_Asych" in Eq. (119), "P_reported" for "P_Synch_reported".
+- Eq. (110) prints the power factor as ".85".
+- Eq. (116) omits "3 x" and the parentheses in its general line; the
+  numeric line is complete.
+- Eq. (119) prints S_Asynch without the conjugate sign; the numeric line
+  uses the conjugate angle.
+- Eq. (122) prints its result without a unit.
+- Eq. (146) and (177) define "V_bus" and then print "V_gen" in the numeric
+  lines. Eq. (185) prints "V_nom = 1.0 p.u. x V_nom".
+- Eq. (169) prints the CT symbol twice in the denominator.
+- The Options 8c and 9c narrative begins "This example uses Option 15b as a
+  simulation example" (p. 91); it is the generator-side simulation of
+  Options 1c, 2c and 7c.
+- Option 8c prints the simulated voltage as "0.989 x V_gen" (p. 92) where
+  Options 1c and 2c print "0.989 x V_gen_nom" (pp. 65, 73); both mean the
+  22 kV rated voltage.
+- "To satisfy the 130% margin in Options 11 and12" (p. 96, missing space);
+  "To satisfy the 150% margin in Options 13a" (p. 97, plural).
+- The narrative of Options 18 and 19 contains "for relays on relays
+  installed".
+- In the Options 15a and 16a example the bus-voltage paragraph above
+  Eq. (159) names only Option 15a.
+- The synchronous overcurrent examples on the generator side (2a-2c,
+  8a-8c) carry the current as a magnitude; the asynchronous, high-side and
+  hybrid examples carry it as a phasor with the angle of conj(S). The
+  limits do not depend on this.
+- Input data: the "UAT high-side voltage" is 13.8 kV (p. 57), while
+  Figure 5 (p. 37) draws the UAT on the 22 kV generator bus. Figure 5 labels
+  the GSU "345 kV / 22 kV"; the calculations use the 22 / 346.5 ratio of the
+  input table. The method is not affected.
+- The simulated values of the high-side examples (440.7 Mvar at 1.02 per
+  unit, pp. 101 and 108) are read from a simulation plot and cannot be
+  derived from the other inputs.
+
+### 12.7 Editorial quirks in Table 1 and the guidance
+
+These are reproduced verbatim in `spec/table1.json`.
+
+- Option 2c, Setting Criteria: "... reported to the Transmission Planner
+  or, and (2) ..." (T1 p. 10).
+- The simulation rows print "–100%" without a space after the dash (1c, 2c,
+  7c, 8c, 9c, 14b, 15b, 16b).
+- Application text varies between rows that mean the same thing: "on the
+  remote end of line" (14, 17), "at the remote end of the line" (15, 16),
+  "including, relays installed on the remote end of the line" (18), "on the
+  remote end of the line" (19); "plant load.)" in 16; "–connected" without
+  a space in 16, 17 and 19.
+- Footnotes 7 and 8: "... of the GSU transformer use, Option 15." (comma
+  misplaced).
+- Footnote marks 9, 10 and 11 are attached to the Relay Type cells of
+  Options 10, 11 and 12; all other location footnotes (6-8, 12-17) are
+  attached to the Application cells.
+- Relay Type of Options 18 and 19 capitalises "Phase" after "and/or";
+  Option 19 does not repeat "– directional toward the Transmission system"
+  after the time overcurrent relay, Option 16 does.
+- Only Option 11 adds "for overcurrent relays installed on the low-side" to
+  its Bus Voltage cell.
+- Guidance for Option 2c (p. 40) says "set greater than the calculated
+  current derived from 115 percent of both" powers; Table 1 says "greater
+  than 115% of the calculated current". The two are numerically identical.
+- Guidance for Options 7 to 9 (pp. 43-45) says "aggregate generation MW
+  capability reported"; Table 1 says "aggregate generation gross MW
+  reported".
+- Guidance for Option 14 (p. 51) ends one sentence with "more precise
+  setting of the overcurrent element" for a distance relay.
+- Guidance headings name "Phase Time Overcurrent Relay (e.g., 50 or 51)"
+  for Options 15a and 15b (p. 52) and "(e.g., 50 and 51)" for Option 18
+  (p. 55), while the Table 1 rows name an instantaneous supervisory element
+  (50) and a time overcurrent relay (51).
+- Guidance for Option 13 (p. 50) says both options "are based on the
+  transformer bus voltage corresponding to 1.0 per unit nominal voltage on
+  the high-side winding of the UAT" and refers to "a generator bus voltage
+  of 1.0 per unit"; Table 1 gives the Option 13b bus voltage as the "bus
+  voltage corresponding to the measured current".
+- Figure 4 (p. 30) is labelled "Included in PRC-25-2".
+
+### 12.8 Things the examples do that an implementer might not expect
+
+- Q of the synchronous options is 150% (or 120%) of nameplate MVA x power
+  factor, not of the reported MW, and P is the reported MW (Eq. (1)-(4)).
+- 1.0 per unit and 0.95 per unit on the generator side are per unit of
+  345 kV x 22/346.5 = 21.905 kV, not of the 22 kV rated voltage; the
+  simulated voltages of the "c" options are per unit of 22 kV.
+- The Option 4 example evaluates a single 40 MVA unit with no reactive
+  device; the Option 5a, 5b, 10, 11, 12, 17, 18, 19 examples evaluate three
+  units plus 20 Mvar.
+- One pickup limit is given for 50, 51 and 51V-R elements alike.
+- The Option 3 and 6 limit is a primary line-to-line voltage; no PT ratio
+  is applied.
+- The Option 5b example prints no limit; Option 13b has no numbers.
+- In the hybrid examples both contributions use 0.95 per unit and the
+  25000/5 CT, and the result is a vector sum.
+- For the high-side options only the case of a relay at the GSU high side
+  is printed, except Options 15a and 16a where the remote-end case is also
+  printed with identical numbers. No line impedance is modelled.
+
+### 12.9 Reproduction of the worked examples
+
+The formulas of sections 3 to 5 were evaluated in double precision with the
+example inputs (pp. 57-58) and compared with all 24 worked examples in
+`spec/examples/S1.json` to `S4.json`:
+
+- the final value of every example equals the vectors' full-precision
+  `recomputed_value` to better than 1e-9 relative;
+- the final value of every example agrees with the value printed in the
+  standard within the tolerance of section 12.2;
+- V-CALC stops after two passes with the 1% rule (0.9991279, then
+  0.9996104 per unit); run to convergence it gives 0.99961487518 per unit,
+  identical to the closed form of section 3.5.4; the result is the same for
+  `MVA_base` = 767.6 MVA and for `MVA_base` = `MVA_GSU`;
+- the hybrid overcurrent result is the same whether computed as the current
+  of `S_total` or as the phasor sum of the two currents (9.498674 A); the
+  sum of magnitudes would be 9.547811 A.
+
+Example inputs used: synchronous unit 903 MVA at 0.85, reported 700.0 MW,
+22 kV; GSU 903 MVA, 12.14%, ratio 22/346.5, high-side nominal 345 kV; CT
+25000/5, PT 200/1 on the generator bus; CT 2000/5, PT 2000/1 on the high
+side; UAT 60 MVA, 13.8 kV, CT 5000/5; asynchronous units 3 x 40 MVA at 0.85
+with 15 Mvar and 5 Mvar of static compensation, CT 5000/5 on the generator
+side and 300/5 on the high side; remote substation bus CT 2000/5; simulated
+values 827.4 Mvar at 0.989 x 22 kV (generator side) and 440.7 Mvar at
+1.02 x 345 kV (high side); MTA 85 deg.
+
+## 13. Open questions for the tool designer
+
+Each item states what the standard says, what it leaves undecided, and the
+most conservative reading. "Conservative" means the reading that gives the
+more restrictive setting limit (smaller reach, larger pickup, lower voltage
+setting) or that withholds a pass. None of the readings below is asserted to
+be the meaning of the standard.
+
+1. **51V-R: voltage at which the pickup is compared.** The standard gives
+   one current limit for 50, 51 and 51V-R (Options 2a-2c, 5a) and says only
+   that 51V-R relays "change their sensitivity as a function of voltage"
+   (p. 35). It does not say whether the pickup setting (at full restraint
+   voltage) or the pickup as reduced by the restraint at the option's bus
+   voltage must exceed the limit, and it gives no restraint characteristic.
+   Most conservative reading: the effective pickup at the option's bus
+   voltage must exceed the limit (reading A of section 4.3).
+
+2. **Low-voltage trip units (L, S, I).** Footnote 1 (p. 1) makes adjustable
+   low-voltage protection devices relays, and Att. 1 (p. 8) says the Relay
+   Type column "also includes" trip unit designations for long-time delay,
+   short-time delay and instantaneous, but no row of Table 1 names them.
+   `spec/table1.json` lists them (`LV-trip-unit`) on the non-directional
+   phase overcurrent rows of the generator side and the UAT (2, 5, 8, 11,
+   13) as an interpretation. Most conservative reading: every adjustable
+   phase trip element of such a device is a phase overcurrent element of
+   the row for its location and is evaluated individually; a long-time
+   element is left out only if Exclusion 7 is claimed and met.
+
+3. **Relay types with no row at their location.** Examples: a 51V-R or
+   51V-C on the generator side of a GSU where the relay is regarded as GSU
+   protection (rows 8 and 11 list "50 or 51" only); a 67 at a generating
+   unit (rows 2 and 5 list no 67); a voltage-controlled or
+   voltage-restrained element on the high side; a directional element at a
+   UAT; an instantaneous phase overcurrent tripping element on the high side
+   that is not a supervisory element of a communication-assisted scheme
+   (rows 15 and 18 name supervisory 50 elements and 51 relays; the guidance
+   headings on pp. 52 and 55 say "50 or 51"). The standard is silent. Most
+   conservative reading: the element is not treated as out of scope; it is
+   evaluated against the row of the same location and generation type with
+   the nearest relay type, and the result is labelled as an interpretation
+   that needs review.
+
+4. **"b" options: stopping rule and starting value.** The standard says
+   "assume" 0.95 per unit and stop at "<1%" without defining the measure
+   (12.5). The example stops after two passes; the converged value differs
+   by 0.00044%. Most conservative reading: use the lower of the 1%-rule
+   voltage and the converged voltage. The engine default is the converged
+   value; the difference is far below the display precision.
+
+5. **"b" options with several units on one GSU.** Every example has one
+   generator on the GSU. For a relay at one unit (Options 1b, 2b) of
+   several units sharing a GSU the standard does not say whether the
+   voltage calculation uses the flow of that unit or of all units through
+   the transformer. Most conservative reading: calculate V-CALC both ways
+   and use the lower voltage. For a relay on the GSU itself (Options 7b, 8b,
+   9b) the aggregate behind the relay is used for both the voltage and the
+   limit.
+
+6. **Hybrid rule with "b", "c" and high-side options.** The rule (Att. 1,
+   p. 6) says to use "the bus voltage for the given synchronous generator
+   application and relay type"; only the "a" generator-side combinations
+   are worked. Not stated: whether the asynchronous P and Q flow through the
+   GSU reactance in V-CALC; whether a simulated Mvar for "c" or high-side
+   "b" is the synchronous output alone or the total flow at the relay; and
+   that the high-side combinations (14 with 17, 15 with 18, 16 with 19) use
+   0.85 per unit of line nominal for both parts. Most conservative reading:
+   V-CALC with whichever flow (synchronous only, or total) gives the lower
+   voltage; for simulation, add the asynchronous term at 130% of nameplate
+   to the simulated flow even if that flow already contains asynchronous
+   output; for the high side, 0.85 per unit for the total.
+
+7. **Simulated Reactive Power for several units.** The words "aggregate
+   generation maximum gross Mvar output ... as determined by simulation" do
+   not say whether unit maxima are coincident. Most conservative reading: the sum of
+   the unit maxima with the lowest of the coincident voltages.
+
+8. **Asynchronous capability: reported complex power or nameplate.** Att. 1
+   (p. 6) derives the asynchronous criteria from "the site's aggregate
+   maximum complex power capability, in MVA, as reported to the Transmission
+   Planner"; Table 1 and every example use "maximum aggregate nameplate MVA
+   output at rated power factor". Most conservative reading: evaluate both
+   and apply the more restrictive limit.
+
+9. **Collector systems with more than one transformation.** Options 4 to 6
+   and 10 to 12 take "1.0 per unit of the high-side nominal voltage times
+   the turns ratio of the generator step-up transformer". Figure 6 (p. 38)
+   shows a unit behind a further 22 kV / 12 kV transformer, but no example
+   calculates a relay on its low-voltage side, and the standard does not
+   say whether the ratios of all transformers between the relay and the
+   Transmission system are multiplied or whether the nominal voltage of the
+   relay's bus is used. Most conservative reading: the lower of the two
+   voltages, with the tap rules of section 7 applied to every transformer in
+   the path.
+
+10. **Distance characteristics other than a mho through the origin; the
+    MTA.** The standard's only formula is Eq. (8) for a mho with a stated
+    MTA. Offset mho, lenticular, blinders, load encroachment and
+    quadrilateral characteristics are mentioned (p. 34) without criteria,
+    together with a caution that a reshaped characteristic may overlap the
+    generator capability at other Real Power levels. Most conservative
+    reading: the load point `Z_sec_limit` at `theta_load` must lie outside
+    the complete operating characteristic as set, and the element is flagged
+    for review of other operating points; a reach larger than the mho
+    `Z_max` is accepted only on that basis.
+
+11. **Options 3 and 6 in relay volts.** The example gives the limit in
+    primary line-to-line kV only. Conversion to the relay setting needs the
+    PT ratio and whether the setting is line-to-line or line-to-neutral.
+    Most conservative reading when the basis of a setting is not known:
+    treat it as line-to-neutral (the larger equivalent line-to-line
+    voltage).
+
+12. **Option 5b.** Not defined: (a) the resource capability as a function of
+    time, and whether "summing the total current capability" (p. 42) is an
+    arithmetic sum of currents or the complex-power sum of the example;
+    (b) the tolerance model of the element; (c) the geometric test for "not
+    infringe"; (d) whether the part of the characteristic above 900 s is
+    exempt because Figure A hatches it as Exclusion 7. Most conservative
+    reading: capability as the arithmetic sum of the current capabilities of
+    all equipment behind the element, including any short-time capability
+    above nameplate; manufacturer lower tolerances on both pickup and time;
+    the lower-tolerance characteristic entirely beyond the capability at all
+    times, with no exemption above 900 s unless Exclusion 7 is separately
+    claimed for the element.
+
+13. **Simulation data.** The standard does not fix the per-unit base of
+    simulated voltages (the examples use the generator rated voltage on the
+    generator side and the line nominal voltage on the high side), the GSU
+    tap to be modelled, or, for relays at the remote end, which location's
+    Reactive Power is "the highest Reactive Power output" (only high-side
+    values are printed; the narrative on p. 100 refers to both locations and
+    the plot trace is the generator's). Most conservative reading: require
+    kV values, the tap rule of section 7 in the model, and values simulated
+    at the location of the relay; if those are not available the simulation
+    option is not available and the "a" option is used.
+
+14. **Option 13b measurement.** No rule is given for a current measured at a
+    generator output below the reported maximum gross MW or at an unusual
+    bus voltage, nor for scaling. Most conservative reading: Option 13b is
+    available only with a measurement taken at the reported maximum gross
+    MW; otherwise Option 13a is used. For Option 13a with several nameplate
+    ratings the word "maximum" selects the highest rating.
+
+15. **Mixed generation where the hybrid rule is not written.** The rule
+    names GSU transformers and the Elements connecting them to the
+    Transmission system. A relay classed under the generating-unit options
+    (for example on an aggregation Element) with both generation types
+    behind it is not mentioned. Most conservative reading: apply the vector
+    sum of section 5 with the synchronous option's voltage.
+
+16. **Reactive devices and loads outside the asynchronous criteria.**
+    Table 1 includes reactive devices only in the asynchronous rows. Not
+    addressed: devices at a synchronous-only plant, devices that absorb
+    Mvar, and plant loads on the Elements. Most conservative reading: plant
+    loads and absorbing devices are not subtracted; supplying devices at a
+    synchronous plant are added as an asynchronous-type contribution (130%
+    of their Mvar, vector-summed). The literal reading of the synchronous
+    rows leaves them out.
+
+17. **Which option decides compliance.** The standard requires "one of" the
+    options (Att. 1, p. 6). The tool's default of declaring the result
+    against the most precise available option is a convention. Most
+    conservative reading: declare the result only against the option the
+    entity has elected and documented; never substitute another option
+    because it passes (section 11.3).
+
+18. **Multiple-winding transformers and multiple lines.** Not directly
+    addressed by Table 1 (section 8); no fallback calculation is given.
+    Most conservative reading: no automatic pass; if a number is shown, all
+    generation behind the relay location is assumed to flow through the
+    relay at the lowest applicable voltage, and the element is marked for
+    review.
+
+19. **Instrument transformer connections.** The formulas assume that the
+    relay current is `I_pri / CTR` and the relay voltage the bus voltage
+    over PTR. Delta-connected CTs, PTs on another bus or winding, and relays
+    whose programmed ratios differ from the installed ones are outside the
+    standard. Most conservative reading: there is none; the engine must
+    convert the setting to primary quantities with the actual connection,
+    and must flag any case it cannot convert.
+
+20. **Exclusions 6 and 7.** The standard does not say whether relay
+    tolerances enter the tests "no faster than 7 seconds at 218%", "prevent
+    operation below 115%" and "15 minutes or greater". Most conservative
+    reading: apply the lower time tolerance and the lower pickup tolerance.
+
+21. **GSU impedance in V-CALC.** The example uses the nameplate impedance as
+    a pure reactance with no correction between the tap voltage and the
+    nominal voltage, and the standard requires "the nameplate impedance at
+    the nominal GSU transformer turns ratio". Whether resistance may be
+    modelled is not stated. With the example data, modelling X/R = 40 gives
+    1.00199 per unit and rebasing the reactance to 345 kV gives 1.00071 per
+    unit, against 0.99961 per unit with the example's method. Most
+    conservative reading: the example's method (the lowest of the three).

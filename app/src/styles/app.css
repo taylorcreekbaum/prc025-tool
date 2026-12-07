@@ -170,7 +170,7 @@ p {
 
 .app {
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   height: 100%;
 }
@@ -477,13 +477,13 @@ p {
 }
 
 .cnode-label-right {
-  left: calc(100% + 7px);
+  left: calc(100% + 9px);
   top: 0;
   height: 100%;
 }
 
 .cnode-label-left {
-  right: calc(100% + 7px);
+  right: calc(100% + 9px);
   top: 0;
   height: 100%;
   text-align: right;

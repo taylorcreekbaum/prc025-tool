@@ -44,7 +44,10 @@ export function ConnectionLine({
 
   let start: Anchor | null = null;
   let end: Anchor | null = null;
-  const target = toNode ? nodes.get(toNode.id) : undefined;
+  const target = toNode && toHandle ? nodes.get(toNode.id) : undefined;
+  // Over a terminal the wire is either accepted or refused. (React Flow only
+  // reports "invalid" near the middle of a handle, which a long bus bar is not.)
+  const state = connectionStatus === "valid" ? "valid" : target || connectionStatus === "invalid" ? "invalid" : "open";
   if (target && toHandle && target.id !== source.id) {
     const anchors = wireAnchors(source, sourcePort, target, toHandle.id ?? "");
     if (anchors) {
@@ -58,7 +61,6 @@ export function ConnectionLine({
     end = { ...pointer, side: facing(start, pointer) };
   }
 
-  const state = connectionStatus === "valid" ? "valid" : connectionStatus === "invalid" ? "invalid" : "open";
   return (
     <g className={`connection connection-${kind} connection-${state}`} data-testid="connection-line">
       <path className="connection-path" d={pathData(routeWire(start, end))} />

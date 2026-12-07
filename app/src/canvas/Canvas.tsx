@@ -119,7 +119,7 @@ const onConnectStart: OnConnectStart = (_event, params) => {
 const onConnectEnd: OnConnectEnd = (_event, state) => {
   ui().setConnecting(null);
   // Released over a terminal that the rules refuse: say why.
-  if (state.fromNode && state.fromHandle && state.toHandle && state.isValid === false) {
+  if (state.fromNode && state.fromHandle && state.toHandle && state.isValid !== true) {
     const check = checkConnection(
       editor().project,
       { node: state.fromNode.id, port: state.fromHandle.id ?? "" },
