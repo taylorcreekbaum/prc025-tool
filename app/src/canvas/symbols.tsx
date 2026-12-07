@@ -179,26 +179,32 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
   ),
 
   // Filled square: closed. Hollow square with a gap in the lead: normally open.
-  breaker: ({ component, rotation }) => (
-    <>
-      <Lead x1={10} y1={0} x2={10} y2={13} />
-      <rect
-        className={component.normallyOpen ? "sym-line" : "sym-line sym-solid"}
-        x={3}
-        y={13}
-        width={14}
-        height={14}
-      />
-      <Lead x1={10} y1={component.normallyOpen ? 33 : 27} x2={10} y2={40} />
-      {component.tripUnit && (
-        <Upright x={-7} y={20} rotation={rotation}>
-          <Text x={-7} y={20} size={8}>
-            TU
-          </Text>
-        </Upright>
-      )}
-    </>
-  ),
+  breaker: ({ component, rotation }) => {
+    // The "TU" mark goes on the side away from the name tag (right of the
+    // symbol when it stands, above it when it lies; see `labelSide`): to the
+    // left of a standing breaker and below a lying one, whichever way it is turned.
+    const tripUnitX = rotation === 90 || rotation === 180 ? 27 : -7;
+    return (
+      <>
+        <Lead x1={10} y1={0} x2={10} y2={13} />
+        <rect
+          className={component.normallyOpen ? "sym-line" : "sym-line sym-solid"}
+          x={3}
+          y={13}
+          width={14}
+          height={14}
+        />
+        <Lead x1={10} y1={component.normallyOpen ? 33 : 27} x2={10} y2={40} />
+        {component.tripUnit && (
+          <Upright x={tripUnitX} y={20} rotation={rotation}>
+            <Text x={tripUnitX} y={20} size={8}>
+              TU
+            </Text>
+          </Upright>
+        )}
+      </>
+    );
+  },
 
   load: () => (
     <>

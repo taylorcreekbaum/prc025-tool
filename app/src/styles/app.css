@@ -557,6 +557,10 @@ p {
    component has the full text. */
 .cnode-name,
 .cnode-summary {
+  /* Never squeezed: a tag with more lines than the symbol is high (a bus with
+     its voltage, a relay with four lines) runs past the symbol at both ends,
+     centred on it, which is the box model/routing.ts keeps wires clear of. */
+  flex: none;
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;

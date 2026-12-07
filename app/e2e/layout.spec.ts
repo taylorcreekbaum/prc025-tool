@@ -183,4 +183,67 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
     expect(text.lines.join(""), node.name).toBe(node.name.includes("svc") ? "SVC" : "STATCOM");
     expect(text.margin, node.name).toBeGreaterThanOrEqual(2);
   }
+
+  // A name tag with more lines than its symbol is high (four beside a relay)
+  // keeps every line at full height: none is squeezed and cut at the foot.
+  const heights = await page
+    .getByTestId("node-n_relay_3")
+    .evaluate((node) => [...node.querySelectorAll(".cnode-name, .cnode-summary")].map((line) => line.getBoundingClientRect().height));
+  expect(heights).toHaveLength(4);
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(13);
+});
+
+test("name tags keep their line height beside a bus, and the trip unit mark keeps off the name tag", async ({ page }) => {
+  await page.getByTestId("results-toggle").click();
+  const bus = await placeByClick(page, "bus", 400, 100);
+  const breaker = await placeByClick(page, "breaker", 300, 300);
+  if (bus.component.type !== "bus" || breaker.component.type !== "breaker") throw new Error("unexpected kinds");
+  const withTripUnit = await page.evaluate(
+    (component) => window.__prc025!.completeComponent({ ...component, tripUnit: {} }),
+    breaker.component,
+  );
+  const base = await getProject(page);
+  const breakers: Node[] = ([0, 90, 180, 270] as const).map((rotation, index) => ({
+    ...breaker,
+    id: `n_breaker_${rotation}`,
+    name: `52-${rotation}`,
+    x: 300 + index * 200,
+    y: 300,
+    rotation,
+    component: withTripUnit,
+  }));
+  const named: Node = { ...bus, name: "Switchyard bus", component: { ...bus.component, nominalKv: 345 } };
+  await page.evaluate((project) => window.__prc025!.loadProject(project), { ...base, nodes: [named, ...breakers] });
+  await page.getByTestId("tool-zoom-reset").click();
+  await page.mouse.move(5, 5);
+
+  // Two lines beside a bar that is lower than two lines: both at full height.
+  const busLines = await page
+    .getByTestId(`node-${bus.id}`)
+    .evaluate((node) =>
+      [...node.querySelectorAll(".cnode-name, .cnode-summary")].map((line) => ({
+        text: line.textContent ?? "",
+        height: line.getBoundingClientRect().height,
+      })),
+    );
+  expect(busLines.map((line) => line.text)).toEqual(["Switchyard bus", "345 kV"]);
+  expect(Math.min(...busLines.map((line) => line.height))).toBeGreaterThanOrEqual(13);
+
+  // However the breaker is turned, "TU" is drawn clear of the text of its name tag.
+  for (const node of breakers) {
+    const overlaps = await page.getByTestId(`node-${node.id}`).evaluate((element) => {
+      const mark = [...element.querySelectorAll("text.sym-text")].find((text) => text.textContent === "TU");
+      if (!mark) return ["no TU mark"];
+      const box = mark.getBoundingClientRect();
+      return [...element.querySelectorAll(".cnode-name, .cnode-summary")]
+        .filter((line) => {
+          const range = document.createRange();
+          range.selectNodeContents(line);
+          const text = range.getBoundingClientRect();
+          return box.left < text.right && box.right > text.left && box.top < text.bottom && box.bottom > text.top;
+        })
+        .map((line) => line.textContent ?? "");
+    });
+    expect(overlaps, node.name).toEqual([]);
+  }
 });
