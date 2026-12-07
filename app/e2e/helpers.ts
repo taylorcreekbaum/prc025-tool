@@ -21,6 +21,10 @@ export async function openApp(page: Page): Promise<void> {
     delete pickers.showOpenFilePicker;
     delete pickers.showSaveFilePicker;
   });
+  // File choosers are handed to the tests from the start. (Playwright switches
+  // this on when the first listener is added; doing it only at the moment a
+  // shortcut is pressed can lose the race against the key press.)
+  page.on("filechooser", () => undefined);
   await page.goto("/");
   await expect(page.getByTestId("app-root")).toBeVisible();
   await expect(page.getByTestId("status-engine")).toContainText(/Engine \d/);
