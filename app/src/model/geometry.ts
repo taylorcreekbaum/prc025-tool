@@ -8,7 +8,7 @@
 // - Rotation is clockwise in 90 degree steps about the centre of the symbol.
 // - A bus is a bar on the centre line of a box `BUS_THICKNESS` high and
 //   `Node.size` long; horizontal at rotation 0 / 180, vertical at 90 / 270.
-import type { Edge, Node, Project } from "../engine/bindings";
+import type { Node } from "../engine/bindings";
 import {
   BUS_DEFAULT_LENGTH,
   BUS_MIN_LENGTH,
@@ -291,27 +291,28 @@ export function pathLength(points: readonly Point[]): number {
   return total;
 }
 
+/** Cost of one bend when comparing routes: fewest bends first, then the shortest. */
+export const BEND_COST = 100_000;
+
+/** Bends and length of a route as one number (lower is better). */
+export function routeCost(path: readonly Point[]): number {
+  return Math.max(0, path.length - 2) * BEND_COST + pathLength(path);
+}
+
 /**
- * Orthogonal route between two wire ends. Each end leaves its port in the
- * direction the port faces; the route with the fewest bends (then the
- * shortest) that never doubles back is chosen. Ends that face each other on
- * one line get a single straight segment.
+ * The simple orthogonal routes between two wire ends, each already
+ * simplified, in order of preference among equals: straight, one step in the
+ * middle, an L, and the four detours round the outside. Each end leaves its
+ * port in the direction the port faces and no route doubles back.
  */
-export function routeWire(from: Anchor, to: Anchor, stub: number = STUB): Point[] {
+export function routeCandidates(from: Anchor, to: Anchor, stub: number = STUB): Point[][] {
   const a: Point = { x: from.x, y: from.y };
   const b: Point = { x: to.x, y: to.y };
-  if (samePoint(a, b)) return [a, b];
+  if (samePoint(a, b)) return [[a, b]];
   const da = DIRECTIONS[from.side];
   const db = DIRECTIONS[to.side];
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-
-  // Aligned and facing each other: one straight segment.
-  if (dx === 0 || dy === 0) {
-    const ux = Math.sign(dx);
-    const uy = Math.sign(dy);
-    if (da.x === ux && da.y === uy && db.x === -ux && db.y === -uy) return [a, b];
-  }
 
   // Facing each other with less than two leads between them: share the gap.
   let lead = stub;
@@ -339,7 +340,7 @@ export function routeWire(from: Anchor, to: Anchor, stub: number = STUB): Point[
     { x: b1.x, y },
   ];
   const vertical = da.x === 0;
-  const candidates: Point[][] = [
+  const middles: Point[][] = [
     [],
     vertical ? viaY(midY) : viaX(midX),
     [{ x: a1.x, y: b1.y }],
@@ -351,24 +352,38 @@ export function routeWire(from: Anchor, to: Anchor, stub: number = STUB): Point[
     viaY(above),
   ];
 
-  let best: Point[] | null = null;
-  let bestScore = Number.POSITIVE_INFINITY;
-  for (const middle of candidates) {
+  const routes: Point[][] = [];
+  for (const middle of middles) {
     const first = middle[0] ?? b1;
     const lastPoint = middle[middle.length - 1] ?? a1;
     // Every hop must be axis-aligned.
     if (first.x !== a1.x && first.y !== a1.y) continue;
     if (lastPoint.x !== b1.x && lastPoint.y !== b1.y) continue;
     const path = simplifyPath([a, a1, ...middle, b1, b]);
-    if (!path) continue;
-    const score = (path.length - 2) * 100_000 + pathLength(path);
-    if (score < bestScore) {
-      best = path;
-      bestScore = score;
-    }
+    if (path) routes.push(path);
   }
   // Unreachable in practice (the detours always work); keep a drawable path.
-  return best ?? [a, a1, { x: a1.x, y: b1.y }, b1, b];
+  if (routes.length === 0) routes.push([a, a1, { x: a1.x, y: b1.y }, b1, b]);
+  return routes;
+}
+
+/**
+ * Orthogonal route between two wire ends with nothing in the way: the
+ * candidate with the fewest bends (then the shortest). Ends that face each
+ * other on one line get a single straight segment. The canvas draws wires
+ * with `routeAround` (routing.ts), which also keeps clear of other symbols.
+ */
+export function routeWire(from: Anchor, to: Anchor, stub: number = STUB): Point[] {
+  let best: Point[] | null = null;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (const path of routeCandidates(from, to, stub)) {
+    const cost = routeCost(path);
+    if (cost < bestCost) {
+      best = path;
+      bestCost = cost;
+    }
+  }
+  return best as Point[];
 }
 
 /** SVG path data of a polyline. */
@@ -421,37 +436,6 @@ export function indexNodes(nodes: readonly Node[]): Map<string, Node> {
     indexCache.set(nodes, index);
   }
   return index;
-}
-
-/** The routed polyline of a wire, or `null` when an end is missing. */
-export function wirePolyline(nodes: Map<string, Node>, edge: Edge): Point[] | null {
-  const from = nodes.get(edge.from.node);
-  const to = nodes.get(edge.to.node);
-  if (!from || !to) return null;
-  const anchors = wireAnchors(from, edge.from.port, to, edge.to.port);
-  if (!anchors) return null;
-  return routeWire(anchors.from, anchors.to);
-}
-
-export interface WireHit extends PolylineHit {
-  edge: Edge;
-  polyline: Point[];
-}
-
-/** The power wire nearest to `point`, when within `tolerance`. */
-export function findPowerWireAt(project: Project, point: Point, tolerance: number): WireHit | null {
-  const nodes = indexNodes(project.nodes);
-  let best: WireHit | null = null;
-  for (const edge of project.edges) {
-    if (edge.kind !== "power") continue;
-    const polyline = wirePolyline(nodes, edge);
-    if (!polyline) continue;
-    const hit = nearestOnPolyline(polyline, point);
-    if (hit && hit.distance <= tolerance && (!best || hit.distance < best.distance)) {
-      best = { ...hit, edge, polyline };
-    }
-  }
-  return best;
 }
 
 /** The node turned by `delta` degrees about its centre, kept on the grid. */
