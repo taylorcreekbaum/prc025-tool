@@ -388,6 +388,7 @@ test("a project that the engine could not read back is not saved without a warni
   await expect(page.getByTestId("results-engine-error")).toBeVisible();
   await expect(page.getByTestId("engine-error")).toBeVisible();
   await expect(page.getByTestId("results-summary")).toHaveCount(0);
+  await expect(page.getByTestId("results-not-evaluated")).toHaveText("Not evaluated");
   expect(await page.evaluate(() => window.__prc025!.getEvaluation())).toBeNull();
 
   let downloads = 0;

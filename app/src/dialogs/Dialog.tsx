@@ -156,6 +156,31 @@ function holdBackground(): () => void {
   };
 }
 
+/** "A", "A and B", "A, B and C". */
+function listed(names: readonly string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * What stands beside the disabled OK button: that an entry has to be
+ * corrected, and on which tab when it is not the one in view.
+ */
+export function invalidMessage(
+  invalid: ReadonlyMap<string, string | null>,
+  currentTab: string | null,
+  otherTabs: readonly Pick<DialogTab, "label">[],
+): string {
+  const fields = invalid.size === 1 ? "field" : "fields";
+  if (otherTabs.length === 0) return `Correct the highlighted ${fields} to continue.`;
+  const where = `the ${listed(otherTabs.map((tab) => tab.label))} ${otherTabs.length === 1 ? "tab" : "tabs"}`;
+  let inView = 0;
+  for (const tabId of invalid.values()) if (tabId === null || tabId === currentTab) inView++;
+  return inView === 0
+    ? `Correct the highlighted ${fields} on ${where} to continue.`
+    : `Correct the highlighted fields to continue, also on ${where}.`;
+}
+
 function focusField(element: HTMLElement): void {
   element.focus();
   if (element instanceof HTMLInputElement && element.type === "text") element.select();
@@ -438,11 +463,7 @@ export function Dialog({
             {footerStart}
             {invalid.size > 0 && (
               <span className="dialog-invalid" role="status" data-testid={`${testId}-invalid`}>
-                Correct the highlighted {invalid.size === 1 ? "field" : "fields"}
-                {otherInvalidTabs.length > 0
-                  ? ` (on the ${otherInvalidTabs.map((tab) => tab.label).join(", ")} ${otherInvalidTabs.length === 1 ? "tab" : "tabs"})`
-                  : ""}{" "}
-                to continue.
+                {invalidMessage(invalid, currentTab ?? null, otherInvalidTabs)}
               </span>
             )}
           </div>

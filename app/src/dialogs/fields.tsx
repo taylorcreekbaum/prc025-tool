@@ -10,6 +10,7 @@
 //  - `warning` is shown the same way but blocks nothing
 //  - `bare` drops the label row for use inside a table cell: the label
 //    becomes the accessible name of the control, messages show under it
+//    (`FieldTable` is the table to put such cells in)
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFieldValidity } from "./Dialog";
 import { formatNumberInput, parseNumberInput, type NumberRules } from "./number";
@@ -168,6 +169,42 @@ export function FieldRow({
         <FieldMessages id={htmlFor} hint={hint} error={error} warning={warning} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A table whose cells are `bare` fields (curve points, measurements, a list
+ * of elements). `children` are the `<tr>` rows: `<th scope="row">` for a
+ * row heading, one `<td>` per field. Cells line up at the top, so a message
+ * under one field does not push its neighbours out of line.
+ */
+export function FieldTable({
+  caption,
+  columns,
+  children,
+}: {
+  /** What the table holds, for assistive technology (not shown). */
+  caption: string;
+  /** Column headings, in order; `""` for a column without one (a row of buttons). */
+  columns: readonly string[];
+  children: ReactNode;
+}) {
+  return (
+    <table className="field-table">
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          {columns.map((column, index) =>
+            column === "" ? <td key={index} /> : (
+              <th key={index} scope="col">
+                {column}
+              </th>
+            ),
+          )}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
   );
 }
 

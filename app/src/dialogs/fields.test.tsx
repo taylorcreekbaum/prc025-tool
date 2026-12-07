@@ -3,7 +3,7 @@
 // table-cell form show. Rendered to markup, so no browser is needed.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CheckboxField, DerivedValue, NumberField, SelectField, TextArea, TextField } from "./fields";
+import { CheckboxField, DerivedValue, FieldTable, NumberField, SelectField, TextArea, TextField } from "./fields";
 
 const nothing = () => undefined;
 
@@ -136,5 +136,31 @@ describe("the other fields", () => {
     const withValue = renderToStaticMarkup(<DerivedValue label="Base current" value="23 694" unit="A" />);
     expect(withValue).toContain("23 694");
     expect(withValue).toContain('<span class="field-unit">A</span>');
+  });
+});
+
+describe("a table of fields", () => {
+  it("has a caption for assistive technology, column headings, and the rows it is given", () => {
+    const markup = renderToStaticMarkup(
+      <FieldTable caption="Time-current points" columns={["Point", "Current", "Time", ""]}>
+        <tr>
+          <th scope="row">1</th>
+          <td>
+            <NumberField bare label="Point 1 current" unit="A" value={2} onChange={nothing} />
+          </td>
+          <td>
+            <NumberField bare label="Point 1 time" unit="s" value={10} onChange={nothing} />
+          </td>
+          <td>
+            <button type="button">Remove</button>
+          </td>
+        </tr>
+      </FieldTable>,
+    );
+    expect(markup.startsWith('<table class="field-table"><caption class="sr-only">Time-current points</caption>')).toBe(true);
+    expect(markup).toContain('<th scope="col">Point</th><th scope="col">Current</th><th scope="col">Time</th><td></td>');
+    expect(markup).toContain('<tbody><tr><th scope="row">1</th>');
+    expect((markup.match(/class="field-cell"/g) ?? []).length).toBe(2);
+    expect(markup).toContain('aria-label="Point 1 time"');
   });
 });

@@ -56,7 +56,15 @@ export function openPropertiesAt(nodeId: string, focus?: DialogFocus): void {
   ui().openDialog({ kind: "component", nodeId, focus });
 }
 
-function SummaryCounts({ evaluation }: { evaluation: Evaluation | null }) {
+function SummaryCounts({ evaluation, failed }: { evaluation: Evaluation | null; failed: boolean }) {
+  // After a failure there is nothing on the way, so "yet" would promise too much.
+  if (failed) {
+    return (
+      <span className="results-muted" data-testid="results-not-evaluated">
+        Not evaluated
+      </span>
+    );
+  }
   if (!evaluation) return <span className="results-muted">No evaluation yet</span>;
   const { summary } = evaluation;
   const counts: Array<[string, number, string]> = [
@@ -310,7 +318,7 @@ export function ResultsPanel() {
           {open ? <ChevronDownIcon /> : <ChevronUpIcon />}
           <span>Results</span>
         </button>
-        <SummaryCounts evaluation={evaluation} />
+        <SummaryCounts evaluation={evaluation} failed={engineError !== null} />
         <div className="results-actions" data-testid="results-actions">
           <ResultsActions {...content} />
         </div>
