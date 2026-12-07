@@ -43,17 +43,31 @@ function named(names: readonly string[]): string {
  * - a rotation that is not 0, 90, 180 or 270: set to the nearest of them;
  * - a bus with an impossible length: reset to the default length;
  * - a component without a name: named with the next free number;
- * - a protection element that names a CT or VT that does not exist: cleared.
+ * - a protection element that names a CT or VT that does not exist: cleared;
+ * - a file format version below `currentSchemaVersion` (when that is given):
+ *   set to it. The engine has read the file as the current format and leaves
+ *   the number as it found it, so without this the file would be saved again
+ *   under a version number that does not describe it.
  *
  * Reported but left alone: names used more than once, wires the connection
  * rules would refuse, and components that lie exactly on top of each other.
  */
-export function checkProjectIntegrity(project: Project): IntegrityReport {
+export function checkProjectIntegrity(project: Project, currentSchemaVersion?: number): IntegrityReport {
   const repairs: string[] = [];
   const warnings: string[] = [];
   let nodes: Node[] = [...project.nodes];
   let edges: Edge[] = [...project.edges];
   let changed = false;
+  let schemaVersion = project.schemaVersion;
+
+  // --- file format version -------------------------------------------------------
+  if (currentSchemaVersion !== undefined && schemaVersion < currentSchemaVersion) {
+    changed = true;
+    repairs.push(
+      `Set the file format version to ${currentSchemaVersion}. The file said version ${schemaVersion}; it was read as version ${currentSchemaVersion}.`,
+    );
+    schemaVersion = currentSchemaVersion;
+  }
 
   const ids = new Set<string>();
   for (const node of nodes) ids.add(node.id);
@@ -186,7 +200,7 @@ export function checkProjectIntegrity(project: Project): IntegrityReport {
     }
   }
 
-  const result: Project = changed ? { ...project, nodes, edges } : project;
+  const result: Project = changed ? { ...project, schemaVersion, nodes, edges } : project;
 
   // --- left alone, but reported --------------------------------------------------
   {

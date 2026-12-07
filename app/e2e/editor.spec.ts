@@ -127,8 +127,11 @@ test("connects components and refuses invalid connections", async ({ page }) => 
   await expect(page.getByTestId("notice")).toContainText("already connected");
   expect(await wires(page)).toHaveLength(4);
 
-  // Several wires may share one port.
+  // Several wires may share one port. The refusal is not left standing over
+  // the wire that was drawn next: it goes with the next change, long before
+  // its eight seconds are up.
   await connectToBus(page, ["VT1", "p"], "BUS1", 180);
+  await expect(page.getByTestId("notice")).toHaveCount(0, { timeout: 2000 });
   await placeByClick(page, "load", 460, 420);
   await connectPorts(page, ["LD1", "t"], ["VT1", "p"]);
   expect(await wires(page)).toContain("LD1.t-VT1.p");

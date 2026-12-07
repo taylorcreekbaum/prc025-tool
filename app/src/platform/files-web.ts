@@ -2,6 +2,7 @@
 // it (Chromium), so "Save" can overwrite the opened file; elsewhere it falls
 // back to a hidden file input for opening and a download for saving.
 import type { FileFilter, FileRef, OpenedFile, PlatformFiles, SavedFile } from "./types";
+import { readFileText } from "./text";
 
 interface PickerType {
   description: string;
@@ -136,7 +137,7 @@ export const files: PlatformFiles = {
         const [handle] = await open.call(window, { types: PROJECT_TYPES, multiple: false });
         if (!handle) return null;
         const file = await handle.getFile();
-        return { name: file.name, ref: handle, text: await file.text() };
+        return { name: file.name, ref: handle, text: await readFileText(file) };
       } catch (cause) {
         if (isAbort(cause)) return null;
         throw cause;
@@ -144,7 +145,7 @@ export const files: PlatformFiles = {
     }
     const file = await openWithInput(".json,application/json");
     if (!file) return null;
-    return { name: file.name, text: await file.text() };
+    return { name: file.name, text: await readFileText(file) };
   },
 
   async saveProjectFile(text: string, suggestedName: string, existing?: FileRef): Promise<SavedFile | null> {

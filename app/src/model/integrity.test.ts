@@ -102,6 +102,20 @@ describe("structural check of a loaded project", () => {
     expect(report.warnings[0]).toContain("G1");
   });
 
+  it("sets a file format version below the current one to the current one, and only when told what that is", () => {
+    const old = { ...sound(), schemaVersion: 0 };
+    expect(checkProjectIntegrity(old).project).toBe(old);
+    const report = checkProjectIntegrity(old, 1);
+    expect(report.project.schemaVersion).toBe(1);
+    expect(report.project.nodes).toEqual(old.nodes);
+    expect(report.project.edges).toEqual(old.edges);
+    expect(report.repairs).toEqual(["Set the file format version to 1. The file said version 0; it was read as version 1."]);
+    // The current version is left alone, and so is the object.
+    const current = sound();
+    expect(checkProjectIntegrity(current, current.schemaVersion).project).toBe(current);
+    expect(checkProjectIntegrity(report.project, 1).repairs).toEqual([]);
+  });
+
   it("is settled after one pass", () => {
     const p = sound();
     p.nodes.push(node("g", "load", 500, 500, { name: "" }));

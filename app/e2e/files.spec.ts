@@ -337,6 +337,33 @@ test("a file whose diagram does not hang together is repaired when opened, and s
   await expect(report).toHaveCount(0);
   await expect(page.getByTestId("status-modified")).toHaveCount(0);
   expect(await getProject(page)).toEqual(good);
+
+  // The same file as Windows PowerShell writes it: UTF-16 with a byte order mark.
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("tool-open").click()]);
+  await chooser.setFiles({
+    name: "utf16.prc025.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(`\ufeff${JSON.stringify(good)}`, "utf16le"),
+  });
+  await expect(page.getByTestId("status-file")).toContainText("utf16.prc025.json");
+  await expect(report).toHaveCount(0);
+  expect(await getProject(page)).toEqual(good);
+
+  // A format version that never existed: the engine reads the file as the
+  // current format and keeps the number. It is put right, and said, so the
+  // file is not saved again under a number that does not describe it.
+  expect(engine.normalizeProject(JSON.stringify({ ...good, schemaVersion: 0 })).schemaVersion).toBe(0);
+  await chooseFile(page, () => page.getByTestId("tool-open").click(), {
+    name: "version0.prc025.json",
+    text: JSON.stringify({ ...good, schemaVersion: 0 }),
+  });
+  await expect(report).toBeVisible();
+  await expect(page.getByTestId("integrity-dialog-detail")).toContainText(
+    `Set the file format version to ${good.schemaVersion}. The file said version 0`,
+  );
+  await page.getByTestId("integrity-dialog-ok").click();
+  expect(await getProject(page)).toEqual(good);
+  await expect(page.getByTestId("status-modified")).toHaveCount(1);
 });
 
 test("a project that the engine could not read back is not saved without a warning", async ({ page }) => {
@@ -414,7 +441,7 @@ test("with file pickers: Save in the unsaved-changes question, then the open pic
     target.showOpenFilePicker = async () => {
       record.opens++;
       if (record.opens === 1) throw new DOMException("User activation required.", "NotAllowedError");
-      return [{ kind: "file", name: "other.prc025.json", getFile: async () => ({ name: "other.prc025.json", text: async () => fileText }) }];
+      return [{ kind: "file", name: "other.prc025.json", getFile: async () => new File([fileText], "other.prc025.json", { type: "application/json" }) }];
     };
   }, other);
   await page.goto("/");

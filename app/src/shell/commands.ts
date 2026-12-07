@@ -203,13 +203,16 @@ async function reportIntegrity(name: string, repairs: readonly string[], warning
  */
 export async function loadProjectText(text: string, file: FileInfo): Promise<boolean> {
   let project: Project;
+  let currentSchemaVersion: number;
   try {
     project = await engine.normalizeProject(stripByteOrderMark(text));
+    // The format version this engine writes: that of a project it makes itself.
+    currentSchemaVersion = (await engine.newProject()).schemaVersion;
   } catch (cause) {
     await showError("The file could not be opened", `"${file.name}" could not be opened.`, sentence(messageOf(cause)));
     return false;
   }
-  const report = checkProjectIntegrity(project);
+  const report = checkProjectIntegrity(project, currentSchemaVersion);
   show(report.project, file, report.repairs.length > 0);
   await reportIntegrity(file.name, report.repairs, report.warnings);
   return true;

@@ -5,14 +5,33 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// Read a text file. A UTF-8 byte order mark at the start (as written by
-/// "UTF-8 with BOM" in Windows editors) is not part of the text.
+/// Read a text file. A byte order mark at the start is not part of the text:
+/// "UTF-8 with BOM" as written by Windows editors, or UTF-16 as written by
+/// Windows PowerShell redirection and by "Unicode" in older editors.
 pub fn read_text(path: &str) -> Result<String, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    Ok(match text.strip_prefix('\u{feff}') {
-        Some(rest) => rest.to_string(),
-        None => text,
-    })
+    let bytes = fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    decode_text(&bytes).map_err(|e| format!("{path}: {e}"))
+}
+
+/// The text in the bytes of a file: UTF-8 with or without a byte order mark,
+/// or UTF-16 (either byte order) with one.
+fn decode_text(bytes: &[u8]) -> Result<String, String> {
+    fn utf16(rest: &[u8], unit: fn([u8; 2]) -> u16) -> Result<String, String> {
+        let bad = || "the file is not valid UTF-16 text".to_string();
+        if rest.len() % 2 != 0 {
+            return Err(bad());
+        }
+        let units: Vec<u16> = rest.chunks_exact(2).map(|pair| unit([pair[0], pair[1]])).collect();
+        String::from_utf16(&units).map_err(|_| bad())
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        return utf16(rest, u16::from_le_bytes);
+    }
+    if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
+        return utf16(rest, u16::from_be_bytes);
+    }
+    let rest = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    String::from_utf8(rest.to_vec()).map_err(|_| "the file is not text in UTF-8 or UTF-16".to_string())
 }
 
 /// True when something exists at the path.
@@ -120,6 +139,34 @@ mod tests {
         assert_eq!(read_text(inside.to_str().unwrap()).unwrap(), "a\u{feff}b");
         let missing = read_text(folder.join("missing.json").to_str().unwrap()).unwrap_err();
         assert!(missing.contains("missing.json"));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn reads_utf16_text_with_a_byte_order_mark() {
+        let folder = scratch("utf16");
+        let text = "{\"name\":\"Sm\u{f8}la \u{1F50C}\"}";
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let mut little = vec![0xFF, 0xFE];
+        little.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
+        let mut big = vec![0xFE, 0xFF];
+        big.extend(units.iter().flat_map(|unit| unit.to_be_bytes()));
+        let le = folder.join("le.json");
+        let be = folder.join("be.json");
+        fs::write(&le, &little).unwrap();
+        fs::write(&be, &big).unwrap();
+        assert_eq!(read_text(le.to_str().unwrap()).unwrap(), text);
+        assert_eq!(read_text(be.to_str().unwrap()).unwrap(), text);
+
+        // Half a character at the end, or bytes that are no text at all: an error that names the file.
+        let cut = folder.join("cut.json");
+        fs::write(&cut, &little[..little.len() - 1]).unwrap();
+        let error = read_text(cut.to_str().unwrap()).unwrap_err();
+        assert!(error.contains("cut.json") && error.contains("UTF-16"), "{error}");
+        let binary = folder.join("binary.json");
+        fs::write(&binary, [0x7B, 0xC3, 0x28, 0x7D]).unwrap();
+        let error = read_text(binary.to_str().unwrap()).unwrap_err();
+        assert!(error.contains("binary.json") && error.contains("UTF-8"), "{error}");
         fs::remove_dir_all(folder).unwrap();
     }
 
