@@ -108,7 +108,8 @@
           }
         },
         "vectorGroup": "",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -176,7 +177,8 @@
           }
         },
         "vectorGroup": "YNd1",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -256,7 +258,10 @@
           "generatorMw": 702.0,
           "reference": "Historian tag UAT1.IA",
           "date": "2025-07-21"
-        }
+        },
+        "associatedUnits": [
+          "g1"
+        ]
       }
     },
     {
@@ -284,7 +289,8 @@
           }
         },
         "vectorGroup": "",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -367,7 +373,8 @@
           "maxKv": 37.95
         },
         "vectorGroup": "YNd1d1",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -401,7 +408,8 @@
           }
         },
         "vectorGroup": "Dyn1",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -445,7 +453,7 @@
                   "pointsLower": []
                 }
               },
-              "currentInput": null,
+              "currentInputs": [],
               "voltageInput": null,
               "direction": "nonDirectional",
               "scheme": "standalone",
@@ -489,7 +497,7 @@
                   "pointsLower": []
                 }
               },
-              "currentInput": null,
+              "currentInputs": [],
               "voltageInput": null,
               "direction": "nonDirectional",
               "scheme": "standalone",
@@ -518,7 +526,7 @@
                 "unit": "multipleOfSensor",
                 "curve": null
               },
-              "currentInput": null,
+              "currentInputs": [],
               "voltageInput": null,
               "direction": "nonDirectional",
               "scheme": "standalone",
@@ -768,7 +776,9 @@
                 "measure": "perpendicular"
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": "v",
             "direction": "towardTransmission",
             "scheme": "standalone",
@@ -843,7 +853,7 @@
                 "measure": "rAxisIntercept"
               }
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": "v",
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -879,7 +889,7 @@
               "loadEncroachment": null,
               "blinders": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -932,7 +942,7 @@
               "loadEncroachment": null,
               "blinders": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -969,7 +979,10 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w1",
+            "currentInputs": [
+              "w1",
+              "w2"
+            ],
             "voltageInput": null,
             "direction": "towardTransmission",
             "scheme": "commSchemeSupervisorTripsOnLoss",
@@ -998,7 +1011,7 @@
               "unit": "percentOfBase",
               "curve": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "towardGeneration",
             "scheme": "commSchemeSupervisorNoTripOnLoss",
@@ -1035,7 +1048,9 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": null,
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -1076,7 +1091,7 @@
               "unit": "multipleOfNominal",
               "curve": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -1122,7 +1137,7 @@
                 "pointsLower": []
               }
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "towardAuxiliaryLoad",
             "scheme": "standalone",
@@ -1177,7 +1192,7 @@
                 ]
               }
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -1236,7 +1251,9 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": "v",
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -1274,7 +1291,9 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": "v",
             "direction": "nonDirectional",
             "scheme": "standalone",
@@ -1304,7 +1323,7 @@
               "voltageUnit": "primaryKvLineToLine",
               "curve": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
             "scheme": "standalone",

@@ -53,7 +53,7 @@ fn element(id: &str, label: &str, function: ElementFunction) -> ProtectionElemen
         enabled: true,
         setting_group: s("1"),
         function,
-        current_input: None,
+        current_inputs: Vec::new(),
         voltage_input: None,
         direction: Direction::NonDirectional,
         scheme: SchemeRole::Standalone,
@@ -127,6 +127,7 @@ pub fn full_project() -> Project {
         },
         vector_group: s("YNd1"),
         uat_measurement: None,
+        associated_units: Vec::new(),
     };
     let collector = Transformer2W {
         role: Some(TransformerRole::Collector),
@@ -148,6 +149,7 @@ pub fn full_project() -> Project {
         },
         vector_group: s("Dyn1"),
         uat_measurement: None,
+        associated_units: Vec::new(),
     };
     let tie = Transformer2W {
         role: Some(TransformerRole::Interconnection),
@@ -165,6 +167,7 @@ pub fn full_project() -> Project {
         },
         vector_group: String::new(),
         uat_measurement: None,
+        associated_units: Vec::new(),
     };
     let uat = Transformer2W {
         role: Some(TransformerRole::Uat),
@@ -188,6 +191,7 @@ pub fn full_project() -> Project {
             reference: s("Historian tag UAT1.IA"),
             date: s("2025-07-21"),
         }),
+        associated_units: vec![s("g1")],
     };
     let station_service = Transformer2W {
         role: Some(TransformerRole::Other),
@@ -246,6 +250,7 @@ pub fn full_project() -> Project {
         }),
         vector_group: s("YNd1d1"),
         uat_measurement: None,
+        associated_units: Vec::new(),
     };
 
     let relay = Relay {
@@ -719,7 +724,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
 
     vec![
         ProtectionElement {
-            current_input: Some(s("w2")),
+            current_inputs: vec![s("w2")],
             voltage_input: Some(s("v")),
             direction: Direction::TowardTransmission,
             applied_on: AppliedOn::GeneratingUnit,
@@ -754,7 +759,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             ..element("e21p", "21P4", ElementFunction::Distance(polygon))
         },
         ProtectionElement {
-            current_input: Some(s("w1")),
+            current_inputs: vec![s("w1"), s("w2")],
             direction: Direction::TowardTransmission,
             scheme: SchemeRole::CommSchemeSupervisorTripsOnLoss,
             scheme_basis: s("POTT scheme with loss-of-channel trip"),
@@ -787,7 +792,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             )
         },
         ProtectionElement {
-            current_input: Some(s("w2")),
+            current_inputs: vec![s("w2")],
             exclusion: Some(ExclusionClaim {
                 exclusion: ExclusionId::E6,
                 justification: s("Stator overload element coordinated with C50.13."),
@@ -895,7 +900,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             )
         },
         ProtectionElement {
-            current_input: Some(s("w2")),
+            current_inputs: vec![s("w2")],
             voltage_input: Some(s("v")),
             ..element(
                 "e51vr",
@@ -931,7 +936,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             )
         },
         ProtectionElement {
-            current_input: Some(s("w2")),
+            current_inputs: vec![s("w2")],
             voltage_input: Some(s("v")),
             ..element(
                 "e51vc",
@@ -1013,6 +1018,9 @@ pub fn full_evaluation() -> Evaluation {
         programmed_ratio: s("5000:1"),
         mismatch: true,
         installed_unverified: false,
+        effective_ratio: Some(4000.0),
+        reference: true,
+        governs: true,
     };
     let diagnostic = Diagnostic {
         severity: Severity::Warning,
@@ -1141,7 +1149,7 @@ pub fn full_evaluation() -> Evaluation {
         status_reason: s("Calculated for a case Table 1 does not directly address; no effective acceptance is recorded."),
         calculated_status: Some(Status::Compliant),
         derivation: Some(Derivation {
-            current_input: Some(input_use.clone()),
+            current_inputs: vec![input_use.clone()],
             voltage_input: Some(InputUse {
                 input_id: s("v"),
                 input_label: s("VY"),
@@ -1150,6 +1158,9 @@ pub fn full_evaluation() -> Evaluation {
                 programmed_ratio: s("200"),
                 mismatch: false,
                 installed_unverified: false,
+                effective_ratio: None,
+                reference: false,
+                governs: false,
             }),
             cut_device_ids: vec![s("ct1"), s("ctn")],
             split: Some(SplitOutcome::Split),
@@ -1191,6 +1202,16 @@ pub fn full_evaluation() -> Evaluation {
         application: Some(Application::SyncGenerator),
         application_source: ApplicationSource::UserOverride,
         application_basis: s("On the series path of the GSU low-voltage terminals; set to generating unit by the user."),
+        uats: vec![UatUse {
+            transformer: node_ref("uat", "UAT1"),
+            max_mva: Some(60.0),
+            rated_current: Some(q(1574.6, Unit::APrimary, "1574.6 A")),
+            associated_units: vec![node_ref("g1", "G1")],
+            associated_mw: Some(q(700.0, Unit::Mw, "700.0 MW")),
+            measured_current: Some(q(1100.0, Unit::APrimary, "1100.0 A")),
+            measurement_mw: Some(q(702.0, Unit::Mw, "702.0 MW")),
+            measurement: MeasurementUse::Usable,
+        }],
         generation: Some(GenerationBehind {
             generation_type: GenerationType::Hybrid,
             synchronous: vec![SyncUnitSummary {

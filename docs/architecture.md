@@ -107,8 +107,11 @@ byte for byte, on every platform.
    name is the id of the input (`RelayInput.id`). Any other signal edge
    raises `signal-wiring-invalid`.
 2. A secondary may feed any number of inputs. Several CT secondaries on one
-   current input are summed by the relay (section 5.1). A voltage input
-   takes one VT; a second VT on it raises `signal-wiring-invalid`.
+   current input are paralleled ahead of the relay: the input measures their
+   sum with one ratio. Several current inputs named by one element are
+   summed by the relay, each with its own programmed ratio (sections 5.1
+   and 11.4). A voltage input takes one VT; a second VT on it raises
+   `signal-wiring-invalid`.
 3. The signal edges are the only statement of which instrument transformer
    feeds which input. Elements name inputs, never CTs or VTs.
 
@@ -166,31 +169,48 @@ winding does not lead to a grid). A transformer of role `other` or
 
 `exportOnly = true` (the default) states that the line is used exclusively
 to export energy from the plant (it may also feed plant loads). A relay
-applied on a line with `exportOnly = false` is outside PRC-025:
-`NotApplicable`, code `transmission-line-prc-023` [Std: applicability 4.2.4
-and Figure 3]. `multiple-export-lines` (Info) is raised when one electrical
-node has export-only lines leading to two different grid symbols.
+that is on a line with `exportOnly = false` (section 5.4) is outside
+PRC-025: `NotApplicable`, code `transmission-line-prc-023` [Std:
+applicability 4.2.4 and Figure 3]. The flag of a line never removes a relay
+that is applied on a transformer or on a generating unit: a relay with no
+bus drawn between its CTs and such equipment stays in the study
+(`non-export-line-without-bus`, section 5.4). `multiple-export-lines` (Info)
+is raised when one electrical node has export-only lines leading to two
+different grid symbols.
 
 ## 5. Relay location and the cut
 
 ### 5.1 The current input of an element
 
-1. A relay element measures the current input named by `currentInput`. When
-   the field is empty and the relay has exactly one current input, that
-   input is used; otherwise the element is `Incomplete` (missing input, kind
-   choice). The same holds for `voltageInput`.
-2. The CTs of the element are all CTs wired to that input. None wired: the
-   element is `Incomplete` (missing input, kind connection).
-3. Several CTs on one input must have the same primary rating, secondary
-   rating and connection (`summed-ct-ratio-mismatch`). The input then
-   measures the sum of their currents with that common ratio.
-4. The element of a trip unit measures the current through its own breaker.
+1. A relay element measures the current inputs named by `currentInputs`.
+   One input is the usual case. When the list is empty and the relay has
+   exactly one current input, that input is used; otherwise the element is
+   `Incomplete` (missing input, kind choice). An id that is not a current
+   input of the relay, or an id named twice, raises `relay-input-unknown`.
+   `voltageInput` names one voltage input, with the same rule for an empty
+   value.
+2. The CTs of the element are all CTs wired to its inputs. An input with no
+   CT wired makes the element `Incomplete` (missing input, kind connection).
+3. Several CTs on one input are paralleled ahead of the relay. They must
+   have the same primary rating, secondary rating and connection
+   (`summed-ct-ratio-mismatch`). The input then measures the sum of their
+   currents with that common ratio.
+4. Several inputs named by one element are summed by the relay: for example
+   the CTs of the two breakers that feed a line or a transformer from a
+   breaker-and-a-half or ring bus, each CT on its own input. Each input has
+   its own CTs and its own programmed ratio, and the installed ratios of
+   different inputs may differ. The CTs of all inputs of one element must
+   have the same connection (`summed-ct-ratio-mismatch`). The first input
+   named is the *reference input* of the element; section 11.4 gives the
+   conversion of its settings.
+5. The element of a trip unit measures the current through its own breaker.
    The breaker plays the role of the CT; there is no input and no wiring.
 
 ### 5.2 The cut
 
 1. The *cut* of an element is made by removing, together, the branches of
-   all its CTs (for a trip unit: the branch of its breaker).
+   all CTs of all its current inputs (for a trip unit: the branch of its
+   breaker).
 2. A CT is a *neutral-side CT* of a generating unit when one of its
    terminals is in the electrical node of port `n` of that unit and that
    node contains nothing else but terminals of other CTs. Removing a
@@ -214,11 +234,20 @@ port `t` of the unit, and the unit itself as a part of its own).
 
 ### 5.4 The Element the relay is applied on
 
-From each node of `T`, in each direction away from the cut, follow the
-series path: through breakers, CTs and electrical nodes that connect exactly
-two branches and no shunt other than a VT. The walk ends at the first
-terminal of a generating unit, a transformer or a line, or at the first node
-that connects three or more branches or carries a shunt (a bus or a tap).
+With the cut made (the removed branches do not count), a *walk* starts at
+each node of `T` and follows the series path away from the cut: through
+breakers, CTs and electrical nodes that hold no `bus` symbol, connect
+exactly two branches and carry no shunt other than a VT. The walk ends at
+the first node that holds a `bus` symbol; otherwise at the first terminal of
+a generating unit, a transformer or a line, or at the first node that
+connects three or more branches or carries a shunt (a tap).
+
+A `bus` symbol always ends a walk, whatever is connected to it and however
+few connections it has: a bus drawn with two connections is still a bus. A
+node that holds a bus symbol is a bus even when a terminal of a line, a
+transformer or a generating unit is connected directly to it.
+
+Walks are made for every outcome of section 5.3. For the outcome `split`:
 
 - *Grid-ward walk*: the walk on the side of the relay location node.
 - *Unit-ward walk*: the walk on the behind side.
@@ -230,12 +259,29 @@ Definitions used below:
   that the walk reaches);
 - *at a unit*: the unit-ward walk ends at port `t` of a generating unit, or
   the cut is made by neutral-side CTs only;
-- *on a line*: the grid-ward walk ends at a terminal of a `line`.
+- *on a line*: a walk of the element ends at a terminal of a `line`, and no
+  walk of the element ends at a terminal of a transformer or at a generating
+  unit. The definition does not use the outcome of section 5.3: a relay at
+  either end of a line between two buses is on that line whether its cut
+  splits the network or not;
+- *between plant equipment and a line*: a walk of the element ends at a
+  terminal of a `line` and another walk ends at a terminal of a transformer
+  or at a generating unit, so that no bus is drawn between the two. The
+  relay is then applied on the transformer or the unit, not on the line.
+
+[Std] Figure 3: relay R1 at the high-voltage terminals of the GSU is subject
+to PRC-025 (Options 14 to 19) whatever the lines beyond it are; relays R2
+and R3, on lines that are part of the Transmission network beyond the bus,
+are subject to PRC-023. [Tool] Without a bus on the drawing a relay that
+protects such a line cannot be told from the relay that protects the
+transformer: both are kept in the study, and when the line has
+`exportOnly = false` the Warning `non-export-line-without-bus` names the
+line and says that drawing the bus between them separates the two.
 
 `Derivation.appliedOnElement` reports, in this order of preference: the UAT
-(class UAT); the line (class transmission line); the GSU when on the GSU;
-the generating unit when at a unit; the GSU when the unit-ward walk ends at
-its high-voltage terminal; the line when either walk ends at a line;
+(class UAT); the line when the element is on a line; the GSU when on the
+GSU; the generating unit when at a unit; the transformer (a GSU first) or
+generating unit at which a walk ends; the line at which a walk ends;
 otherwise the bus or node where the unit-ward walk ended.
 
 ### 5.5 Location classes
@@ -243,18 +289,33 @@ otherwise the bus or node where the unit-ward walk ended.
 Counted generating units are those of section 4.1. The *path to the grid* is
 the path with the fewest branches from the relay location node to a grid
 symbol, the cut in place; among equals, the one whose nodes come first in
-file order. The first rule that applies gives the class.
+file order. The classes are decided for the outcomes `split` and
+`bothSidesReachGrid` (`neitherSideReachesGrid` is `Incomplete`, section
+5.3). The first rule that applies gives the class.
 
 | # | Class | Condition | Outcome |
 | --- | --- | --- | --- |
-| 1 | `transmissionLine` | On a line with `exportOnly = false`. | `NotApplicable`, `transmission-line-prc-023`. |
-| 2 | `uat` | `split`; the part of *behind* that is in the voltage level of the cut contains no counted generating unit; at least one transformer is attached to that part and every transformer attached to it has role `uat` and is attached by its high-voltage port (`hv`, `w1`). | Application UAT. Those transformers are *the UATs of the element*. |
-| 3 | `uatLowSide` | `split`; the path to the grid enters a transformer of role `uat` at a low-voltage port; no counted generating unit behind. | `NotApplicable`, `low-side-uat`. |
+| 1 | `transmissionLine` | On a line (section 5.4) with `exportOnly = false`, whatever the outcome of the cut. | `NotApplicable`, `transmission-line-prc-023`. |
+| 2 | `uat` | On the UAT-opened network (below) the cut gives the outcome `split`; the part of its *behind* that is in the voltage level of the cut contains no counted generating unit; at least one transformer is attached to that part and every transformer attached to it has role `uat` and is attached by its high-voltage port (`hv`, `w1`). | Application UAT. Those transformers are *the UATs of the element*. |
+| 3 | `uatLowSide` | On the UAT-opened network no node of `T` reaches a grid symbol: every path from the cut to a grid enters a transformer of role `uat` at a low-voltage port. | `NotApplicable`, `low-side-uat`. |
 | 4 | `noGeneration` | No counted generating unit behind. | `NotApplicable`, `no-generating-unit-behind`. |
 | 5 | `generatorSide` | `split`; every path from the relay location node to a grid passes through a transformer of role `gsu`. | Section 6. |
 | 6 | `interconnection` | `split`; the relay location node reaches a grid without passing through a transformer of role `gsu`, and every counted unit behind reaches the cut through one. | Section 6. |
 | 7 | `generatorSide` | `bothSidesReachGrid`; with the cut made, no node of `T` reaches a grid without passing through a transformer of role `gsu`. | Section 6; beyond Table 1, `parallel-paths`. |
 | 8 | `interconnection` | `bothSidesReachGrid`; otherwise. | Section 6; beyond Table 1, `multiple-lines`. |
+
+The *UAT-opened network* is the network as drawn with the branch of every
+transformer of role `uat` removed: its windings are not joined, and each
+winding stays attached to its own node. The cut is made on it and its sides
+are formed as in section 5.3. It is used by rules 2 and 3 only; rules 4 to
+8 use the network as drawn, and `Derivation.split` reports the outcome on
+the network as drawn. [Tool] A relay at the high-voltage terminals of a UAT
+measures the current into that transformer whether or not its low-voltage
+side is tied to another source. Two UATs with a closed tie between their
+low-voltage buses are therefore each of class `uat`, each with its own
+rating under Option 13a and its own measurement under Option 13b; the
+parallel path through their low-voltage sides is not a `parallel-paths`
+case, and the relays on their low-voltage sides are of class `uatLowSide`.
 
 Further rules:
 
@@ -276,6 +337,10 @@ Further rules:
 6. `alternate-configuration-not-evaluated` (Warning) is raised on an element
    when closing any one breaker marked open would change its set of counted
    units behind.
+7. An element between plant equipment and a line (section 5.4) is never of
+   class 1; rules 2 to 8 decide. When that line has `exportOnly = false`,
+   `non-export-line-without-bus` (Warning) is raised on the element and
+   names the line.
 
 ### 5.6 Generation behind
 
@@ -726,11 +791,35 @@ Limits, with `V` the voltage of the option in kV and `S_c` in MVA:
 | Option 13b | `I_lim = 1.50 x sum over the UATs of the element of uatMeasurement.currentA` | pickup greater than `I_lim` |
 | Option 5b | section 14 | no infringement |
 
-Option 13b is available only when every UAT of the element has a
-measurement with `currentA`, `generatorMw`, `reference` and `date`, and
-`generatorMw` is at least the sum of `MW_b` of the synchronous units
-connected to the voltage level of the UAT high-voltage terminals; otherwise
-`MissingInputs`, or `InvalidInputs` with `measurement-not-usable`.
+Option 13b is available only when every UAT of the element has
+
+1. a measurement with `currentA`, `generatorMw`, `reference` and `date`, and
+   at least one generating unit in `associatedUnits`; otherwise
+   `MissingInputs` (an empty `associatedUnits` is a missing input at
+   `component.associatedUnits`, needed by Option 13b only);
+2. `generatorMw >= sum(MW_b of the associated synchronous units) +
+   sum(MVA_b x pf of the associated asynchronous resources)`; otherwise
+   `InvalidInputs` with `measurement-not-usable`.
+
+`associatedUnits` names the generating units whose auxiliaries the UAT
+supplies, and `generatorMw` is the sum of their gross MW when the current
+was measured. The association is entered and never derived from the
+diagram: a UAT may be connected at the generator bus or at the high-voltage
+bus [Std: guidelines for Option 13], and the units found at the voltage
+level of its terminals are then none, one or several. An id that is not a
+generating unit, or that is named twice, raises `associated-unit-invalid`
+(Error on the transformer; Option 13b is `InvalidInputs`). Option 13a needs
+no association. `ElementResult.uats` reports, for every UAT of the element,
+the rating, the measurement, the associated units, their Real Power basis
+and whether the measurement is usable.
+
+[Std] Table 1, Option 13b: 150 % of the UAT measured current at the
+generator maximum gross MW capability reported to the Transmission Planner.
+[Tool] The comparison uses the Real Power basis of section 4.1 (`electedMw`
+when it is entered, which is never below the reported value), so a
+measurement taken at the reported capability of a unit with a higher elected
+value is not accepted. For an asynchronous resource the basis is
+`MVA_b x pf`.
 
 Numerical policy: IEEE 754 double precision from inputs to limits; exact
 `sqrt(3)`; angles by `atan2`; nothing is rounded before the comparison.
@@ -911,6 +1000,49 @@ characteristic: offset, angles, blinders, load encroachment, time dial) or
 5. `ratio-basis-unverified` (Info) when an unverified installed ratio is
    used and there is no mismatch.
 
+### 11.4 Elements that sum several current inputs
+
+For an element with the current inputs `k = 1 .. n`, in the order of
+`currentInputs` (section 5.1, item 4), input 1 is the reference input.
+
+1. Step 1 of section 11.1 uses the programmed values of the reference
+   input: `CTR_p,1`, its `I_ct` and its `I_n`.
+2. [Tool] The relay is taken to scale every input to the ratio of the
+   reference input before it adds them:
+   `I_relay = sum over k of I_sec,k x CTR_p,k / CTR_p,1`. A primary current
+   `I` that flows through the CTs of input `k` alone then appears at the
+   element as `I / CTR_eff,k`, with the *effective ratio*
+   `CTR_eff,k = CTR_i,k x CTR_p,1 / CTR_p,k`. When every input is programmed
+   with its installed ratio, every effective ratio equals `CTR_p,1`,
+   whatever the installed ratios are.
+3. [Tool] Step 2 uses, in place of `CTR_i`, the lowest effective ratio of
+   the element's inputs (the first input among equals; `InputUse.governs`).
+   How the current divides between the CTs is not known to the engine (it
+   depends on which breakers are closed). The lowest effective ratio is the
+   case in which the whole current flows through the input that the relay
+   reads highest: it gives the lowest primary pickup and the longest primary
+   reach, so a wrongly programmed input can make the result worse and never
+   better. A current that circulates through two CTs of the element, and
+   cancels in the sum only when the ratios are right, is not evaluated.
+4. `programmedPrimary` uses `CTR_p,1`.
+5. Section 11.3 applies to each input separately. `ct-ratio-mismatch`,
+   `ct-programmed-equals-full-ratio`, `ct-connection-mismatch` and
+   `ratio-basis-unverified` are raised once per input and name it;
+   `InputUse.mismatch` and `InputUse.effectiveRatio` are reported per input.
+   For rule 4 of section 11.3 the second verdict takes the programmed ratio
+   as the installed one for every mismatched input whose installed ratio is
+   unverified.
+6. `summed-inputs-different-ratio` (Info) is raised when the programmed
+   ratios of the inputs differ, because rule 2 then decides the result: a
+   relay that adds secondary currents without scaling them needs equal
+   ratios on all summed inputs. The instruction manual of the relay decides
+   (D9).
+
+Example: inputs W and X on two CTs of 3000/5. Programmed W 3000/5, X 2000/5: `CTR_eff,W = 600`, `CTR_eff,X = 900`;
+W governs, `ct-ratio-mismatch` on input X only. Installed and programmed W
+3000/5, X 2000/5: both effective ratios are 600 and nothing is raised but
+`summed-inputs-different-ratio`.
+
 ## 12. Distance elements: the characteristic test
 
 ### 12.1 The characteristic
@@ -1041,7 +1173,7 @@ tested. The result does not depend on the operating configuration.
 | `geIac...`, `geAnsi...` | `TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)`, constants below |
 | `i2t` | `definiteTimeS x (referenceMultiple / M)^2` |
 | `parametric` | `TD x (a / (M^p - 1) + b)` |
-| `custom` | Straight lines between `points` on log-log axes; no operation below the smallest multiple; the time of the largest multiple held above it. |
+| `custom` | Between the first and the last multiple of `points`: straight lines between the points on log-log axes. For `1 < M <` the first multiple: the time of the first point. For `M >` the last multiple: 0 s. Rules below. |
 
 | Family | A | B | C | D | E |
 | --- | --- | --- | --- | --- | --- |
@@ -1059,6 +1191,27 @@ IEC 60255-151. The SEL and GE constants are manufacturer data and are to be
 verified against the instruction manuals before the engine is released
 (section 23).
 
+Custom curves [Tool]. The points are all that is known of the curve, and
+the curve is never read as slower than they state:
+
+1. Between pickup and the first point the time of the first point is held.
+   An inverse-time element is slower there, so the held time is the earlier
+   one. The range is never read as "no operation": above pickup every
+   element has a finite operating time.
+   `custom-curve-starts-above-pickup` (Warning) is raised on an element
+   whose `points` or `pointsLower` start above 1.1 times pickup.
+2. Above the last point the curve is not extrapolated, and the time of the
+   last point is not held, because an inverse-time element is faster there:
+   the element is taken to operate without delay (0 s).
+   `custom-curve-too-short` (Warning) is raised when Option 5b or the check
+   of Exclusion 7 read the curve above its last point, and names the
+   multiple that was needed. Entering the curve up to that multiple removes
+   the assumption.
+3. `pointsLower` is read by the same rules (section 14.2).
+
+A test can therefore fail because a curve was entered too short, and never
+pass because of it.
+
 ### 14.2 Tolerances
 
 Used by Option 5b and by the checks of Exclusions 6 and 7; not applied to
@@ -1068,8 +1221,11 @@ the pickup comparison of the other options.
   `I_pickup x noTripMultiple` (`band`).
 - Fastest operating time at a current `I`:
   `t_low(I) = max(0, t(I / I_low) x (1 - minusPercent/100) - minusSeconds)`;
-  for a `custom` curve with `pointsLower`, the time read from `pointsLower`
-  at `I / I_pickup`. `t_low` is infinite where the element does not operate.
+  for a `custom` curve with `pointsLower` and `I > I_low`, the time read
+  from `pointsLower` at `I / I_pickup` by the rules of section 14.1 (the
+  time of its first point at every lower multiple, 0 s above its last
+  point). `t_low` is infinite for `I <= I_low` and finite for every
+  `I > I_low`.
 - Both parts of the time tolerance are applied together [Tool:
   manufacturers state "x % and y ms" or "x % or y ms, whichever is
   greater"; applying both gives the earlier time for either wording].
@@ -1164,6 +1320,11 @@ Rules:
    are still calculated and listed for information where the inputs allow
    (Exclusion 7 needs their limits). The checks made are reported in
    `ExclusionResult.checkDetail`.
+7. A check that reads a `custom` curve outside its points uses the rules of
+   section 14.1 (the time of the first point below it, 0 s above the last
+   point). The check can fail for that reason and never hold for it; the
+   element is then evaluated and `custom-curve-too-short` or
+   `custom-curve-starts-above-pickup` says why.
 
 ## 16. Statuses
 
@@ -1175,7 +1336,7 @@ The status of an element is decided by the first rule that applies.
 | --- | --- | --- | --- |
 | 1 | `enabled` is false | `NotApplicable` (not counted in `summary.total`) | `element-disabled` |
 | 2 | An Error diagnostic concerns the element (section 18, scope rule 1) | `Incomplete` | `model-error` |
-| 3 | The current input of the element cannot be resolved or has no CT (section 5.1) | `Incomplete` | `inputs-missing` |
+| 3 | A current input of the element cannot be resolved or has no CT (section 5.1) | `Incomplete` | `inputs-missing` |
 | 4 | `notLoadResponsive` is not empty | `NotApplicable` | `not-load-responsive` |
 | 5 | Location class `transmissionLine` | `NotApplicable` | `transmission-line-prc-023` |
 | 6 | Location class `uatLowSide` | `NotApplicable` | `low-side-uat` |
@@ -1378,7 +1539,10 @@ Primary amperes at the relay location and seconds. Series are typed
 (`nominal`, `lowerTolerance`, `upperTolerance`, `capability`,
 `atOptionVoltage`). Sampling: an inverse curve at 60 currents equally spaced
 in `log(I)` from 1.03 to 40 times the pickup, times limited to the range
-0.01 s to 1000 s; a definite-time or instantaneous element as a vertical
+0.01 s to 1000 s; a `custom` curve by its points, with a horizontal line at
+the time of the first point from 1.03 times the pickup to the first point
+and a vertical line from the last point down to 0.01 s (section 14.1); a
+definite-time or instantaneous element as a vertical
 line at the pickup from 1000 s down to its delay (0.01 s when
 instantaneous) and a horizontal line from there to 40 times the pickup; a
 capability curve by its breakpoints, as steps, from 0.01 s to 1000 s.
@@ -1433,10 +1597,10 @@ Scope of an Error:
 | `edge-dangling` | Error | An edge names a node or a port that does not exist. |
 | `edge-kind-mismatch` | Error | The kind of an edge differs from the kind of a port it joins, or the edge joins a power port to a signal port. |
 | `signal-wiring-invalid` | Error | A signal edge does not join a CT secondary to a current input or a VT secondary to a voltage input of a relay. |
-| `relay-input-unknown` | Error | An element names a relay input that does not exist or is of the wrong kind. |
+| `relay-input-unknown` | Error | An element names a relay input that does not exist or is of the wrong kind, or names one current input twice. |
 | `element-kind-invalid-for-device` | Error | A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element. |
 | `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node. |
-| `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection. |
+| `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection. |
 | `ct-vt-different-voltage-level` | Error | A transformer lies between the VT and the CTs of an element that uses voltage. |
 | `vt-on-other-bus` | Info | The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line. |
 | `no-grid-node` | Error | The project has protective elements and no grid symbol. |
@@ -1446,6 +1610,8 @@ Scope of an Error:
 | `transformer-role-missing` | Error | A transformer on which the classification or the voltage of an element depends has no role. |
 | `transformer-role-suspect` | Warning | The role of a transformer contradicts its position (generation behind a transformer of role other, a collector transformer on the system side of the GSU, a GSU whose high-voltage side does not lead to the grid). |
 | `generation-behind-uat` | Warning | A generating unit is connected behind a unit auxiliary transformer; it is not counted for elements of that transformer. |
+| `associated-unit-invalid` | Error | A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice. |
+| `non-export-line-without-bus` | Warning | The CTs of the element are between a transformer or a generating unit and a line that is not marked export-only, with no bus drawn between them; the element is evaluated as applied on the transformer or unit. |
 | `tap-winding-invalid` | Error | A tap changer names a winding port that the transformer does not have. |
 | `detc-and-ltc-same-winding` | Info | A de-energised and an on-load tap changer act on the same winding; the on-load range is used. |
 | `voltage-level-inconsistent` | Warning | The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit connected to it. |
@@ -1481,6 +1647,7 @@ Scope of an Error:
 | `ct-connection-mismatch` | Warning | The CT connection programmed in the relay differs from the installed connection. |
 | `ratio-mismatch-unverified` | Warning | A programmed ratio differs from an installed ratio that has no verified basis. |
 | `ratio-basis-unverified` | Info | An installed ratio used by the element has no verified basis. |
+| `summed-inputs-different-ratio` | Info | An element sums current inputs whose programmed CT ratios differ; every input is taken to be scaled by the relay to the ratio of the first input named. |
 | `ct-programmed-equals-full-ratio` | Warning | The programmed CT ratio equals the full ratio of a multi-ratio CT that is connected on a lower tap. |
 | `ct-ratio-implausible` | Warning | The installed CT primary rating is less than one fifth or more than twenty times the current of the generation behind it. |
 | `vt-ratio-implausible` | Warning | The installed VT ratio gives less than 80 V or more than 150 V line-to-line at the relay for the nominal voltage of its bus. |
@@ -1488,11 +1655,13 @@ Scope of an Error:
 | `restrained-pickup-below-limit` | Warning | A 51V-R element meets the limit at full restraint voltage but its pickup at the option's voltage is below the limit. |
 | `characteristic-reshaped` | Warning | A distance element meets the governing option only by its offset, lens angle, blinders or load encroachment, or has a quadrilateral or polygon shape; the standard cautions that other load levels must be checked. |
 | `capability-curve-invalid` | Error | A capability curve does not start at time 0, has times that do not increase, multiples that increase, or no reference. |
+| `custom-curve-starts-above-pickup` | Warning | The first point of a custom time curve is above 1.1 times pickup; between pickup and that point the time of the first point is used. |
+| `custom-curve-too-short` | Warning | A test needed the operating time of a custom time curve above its last point; the element is taken to operate without delay there. |
 | **Options and verdict** | | |
 | `more-precise-option-fails` | Warning | An available option of higher precision is not met while a simpler option is met. |
 | `elected-option-not-met-other-option-met` | Warning | The elected option is not met while another available option is met. |
 | `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: wrong location, initial MW below the Real Power basis, or an unknown configuration. |
-| `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the unit. |
+| `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
 | `voltage-iteration-exact-used` | Info | The standard's 1 % iteration is selected but the transformer impedance has resistance; the exact solution is used. |
 | `voltage-solution-infeasible` | Warning | The calculated-voltage equations have no solution for the load of the option; the option is not available. |
@@ -1533,8 +1702,8 @@ index   = position in a list, counted from 0
 | `target` | Path is relative to | Ids set | Examples of `path` |
 | --- | --- | --- | --- |
 | `project` | the `Project` | none | `operatingConfigurations`, `operatingConfigurations[1].inService[0]`, `study.restraintEvaluation`, `info.capabilityReference` |
-| `node` | the `Node` with id `nodeId` | `nodeId` | `component.nominalKv`, `component.role`, `component.impedance.entry.resistance`, `component.inputs[1].config.ctPrimaryA`, `component.tripUnit.sensorA`, `component.fieldForcing.maxMvar` |
-| `element` | the `ProtectionElement` with id `elementId` | `elementId`, and `nodeId` of its relay or breaker | `function.reach`, `function.curve.timeDial`, `currentInput`, `pickupTolerance`, `exclusion.evidenceReference`, `acceptance.covers`, `simulations[0].initialMw` |
+| `node` | the `Node` with id `nodeId` | `nodeId` | `component.nominalKv`, `component.role`, `component.impedance.entry.resistance`, `component.inputs[1].config.ctPrimaryA`, `component.tripUnit.sensorA`, `component.fieldForcing.maxMvar`, `component.associatedUnits`, `component.associatedUnits[0]` |
+| `element` | the `ProtectionElement` with id `elementId` | `elementId`, and `nodeId` of its relay or breaker | `function.reach`, `function.curve.timeDial`, `currentInputs`, `currentInputs[1]`, `pickupTolerance`, `exclusion.evidenceReference`, `acceptance.covers`, `simulations[0].initialMw` |
 | `edge` | the `Edge` with id `edgeId` | `edgeId` | empty, `to` |
 
 Protective elements are stored in `component.elements` of a relay and in
@@ -1575,14 +1744,15 @@ of the only allowed values where there is one.
 | --- | --- |
 | `ltc.minKv` not greater than `ltc.maxKv` | `component.ltc.minKv` |
 | restraint characteristic: voltages do not decrease from point to point (two points at one voltage are a step), multiples do not decrease | `function.restraint.points` |
-| custom curve: multiples greater than 1 and strictly increasing, times positive and not increasing; the same for `pointsLower` | `function.curve.points`, `function.curve.pointsLower` |
+| custom curve: at least one point; multiples greater than 1 and strictly increasing, times positive and not increasing; the same for `pointsLower`. A first multiple above 1.1 is allowed and raises `custom-curve-starts-above-pickup` (section 14.1) | `function.curve.points`, `function.curve.pointsLower` |
 | polygon: at least three points, no edge crossing another | `function.polygon` |
 | pickup band: `noTripMultiple` not greater than `mustTripMultiple` | `pickupTolerance.noTripMultiple` |
 | `resistiveReach` load encroachment and blinders: reach greater than 0 | covered by the field ranges |
 
 5. Rules between components have their own codes (`elected-below-reported`,
    `capability-curve-invalid`, `tap-winding-invalid`,
-   `summed-ct-ratio-mismatch`, and the others of section 18).
+   `summed-ct-ratio-mismatch`, `relay-input-unknown`,
+   `associated-unit-invalid`, and the others of section 18).
 
 The user interface may use the same table to mark a field while it is
 edited; the engine is the authority.
@@ -1632,27 +1802,55 @@ one (a test checks it), and one fixture file per version in
 
 ### 20.3 Step from version 1 to version 2
 
+Principle: the migrated file means what version 1 read, or a note says
+where it does not.
+
+1. A key that is absent from a version 1 file takes its version 1 default
+   wherever version 2 has no default or a different one.
+2. A value whose meaning changed is converted.
+3. Where version 1 assumed a value that was not entered, version 2 leaves
+   it open: the options that need it report a missing input and a
+   `migration-note` says what version 1 assumed. Nothing is assumed in its
+   place, so a study can lose a result by migration and never gain a pass.
+
 | Version 1 | Version 2 |
 | --- | --- |
 | `study.voltageIteration = converged` | `exact` |
 | `study.restraintEvaluation` absent | `atCalculatedVoltage` (what version 1 did), so an existing study is not changed silently |
-| relay `programmed` (one CT ratio, one VT ratio, base values) and elements naming `ct`, `vt` | one relay input per distinct CT and VT named by the elements (`i`, `i2`, ..., `v`, `v2`, ...), each with the programmed ratio; signal edges re-pointed to the input ports; elements name `currentInput`, `voltageInput`; `baseMva`, `baseKv` moved to the relay |
+| relay `programmed` (one CT ratio, one VT ratio, base values) and elements naming `ct`, `vt`. An element measured the CT it named, or "the only CT wired to the relay"; version 1 never summed CTs | one relay input for every CT and every VT of the relay: first those named by its elements, then those wired to it and named by none (`i`, `i2`, ..., `v`, `v2`, ...), each with the programmed ratio (note when there is more than one); every signal edge re-pointed to the input of its CT or VT, so that two CTs are never left on one input (note for a CT or VT that no element named); a CT or VT that an element named without a drawn signal edge gets the edge (note); `baseMva`, `baseKv` moved to the relay |
+| element `ct`, `vt` | `currentInputs` (a list with the input of the named CT) and `voltageInput`. Nothing named: an empty list or no voltage input; with several inputs of that kind the choice is then a missing input (note). A name that is not a CT or VT of the file is not carried over (note) |
 | element `exclusion.number = N` | `exclusion.exclusion = eN` |
-| element `scheme = distanceSupervisor` | `standalone` and a claim of Exclusion 3 without supervised element (note) |
+| element `scheme = distanceSupervisor` | `standalone`. Without an exclusion claim: a claim of Exclusion 3 without supervised element (note). With a claim of another exclusion: that claim is kept and the note says that the supervisor role was not carried over |
 | element `simulation` | `simulations` (list with that one entry) |
 | element `tolerancePercent` | `pickupTolerance` of form `percent` |
 | directional overcurrent kinds | plain kinds with the element's `direction` (note when the direction was non-directional) |
-| distance `reverseOffset`, `lensAngleDeg` | `offset`, `comparatorAngleDeg` |
+| distance `reverseOffset` | `offset` |
+| distance `lensAngleDeg = a` (90 = circle, more than 90 = lens) | `comparatorAngleDeg = 180 - a` (less than 90 = lens, section 12.1; note unless `a` = 90) |
+| distance `blinders` (reach = perpendicular distance from the origin) | the same with `measure = perpendicular` |
 | distance `loadEncroachment` | the same with `type = impedanceArc` |
-| 51V-R `minimumMultiplier = m` | restraint points (0, m), (m, m), (1, 1) |
+| 51V-R `minimumMultiplier = m` | restraint points (0, m), (m, m), (1, 1). Key absent: `m = 0.25`, the version 1 default. Key present and empty: restraint not entered (note) |
+| time curve without `family` | `ieeeVeryInverse`, the version 1 default (the version 2 default is `definiteTime`) |
+| inverse-time curve with `definiteTimeS` other than 0 (version 1: a delay added to the curve) | the value is not used (note: the curve is read without the added delay, which is the faster reading) |
 | `transformer2W` without `role` | `gsu` (what version 1 assumed) |
 | `transformer2W` `baseMva`, `zPercent`, `xOverR` | `impedance`: `zAndXOverR` when X/R was entered; otherwise `zOnly` with no resistance choice (note: the choice of D3 must be made) |
-| `transformer2W` `tap` | `ltc` and `detc = notFitted` for an on-load tap changer; `detc = fitted` with its in-service voltage for a de-energised one; otherwise `detc` not stated |
-| `transformer3W` `w1Kv`, `w2Kv`, `w3Kv`, `maxMva` | windings `w1`, `w2`, `w3` with rated voltage and that rating; role as above |
-| `asyncResource` capability curve (list of points) | `capabilityCurve` with interpolation `step` and an empty reference (note); an empty list becomes "not entered" |
+| `transformer2W` `tap`, de-energised | `detc = fitted` with its in-service voltage. Without an in-service voltage: `detc` not stated (note: version 1 used the rated voltage) |
+| `transformer2W` `tap`, on-load | `ltc`; `detc` not stated (note: version 1 had one tap changer per transformer, so whether a de-energised one is fitted as well was never stated) |
+| `transformer3W` `w1Kv`, `w2Kv`, `w3Kv`, `maxMva` | windings `w1`, `w2`, `w3` with rated voltage and that rating; role as above; `detc` not stated (note: version 1 had no tap data and used the rated voltages) |
+| `uatMeasurement` | unchanged (note: Option 13b now needs `associatedUnits` and the date) |
+| `asyncResource` capability curve (list of points) | `capabilityCurve` with interpolation `step` and an empty reference (note); an empty or absent list becomes "not entered" (note: version 1 read it as a flat 1.0 per unit) |
 | `asyncResource` `electedMw`, `electedMvar` | `reportedMva = sqrt(MW^2 + Mvar^2)` |
+| trip unit without `plugA` | left empty (note: version 1 used the sensor rating) |
 | `ct` without `secondaryA` | 5 A (what version 1 assumed) |
 | `vt` without `ratioSecondary` | 1 |
+
+The notes on tap changers are written for transformers whose ratio is used
+(roles `gsu`, `collector`, `interconnection`). The objects `programmed` and
+`tap` are consumed by the step; keys in them that version 1 did not know
+are reported as `unknown-field` by the step itself, with their version 1
+path, because step 4 of section 20.2 no longer sees them.
+
+Fixtures: `crates/engine/tests/fixtures/project-v1.json` and one file per
+case in `crates/engine/tests/fixtures/v1/`.
 
 ## 21. Report interface
 
@@ -1784,7 +1982,11 @@ is to be confirmed by the owner and becomes an entry of the register.
     (16.1).
 16. Several UATs behind one set of CTs: the limits are summed (9.4).
 17. Option 13b is accepted only when the measurement was taken at or above
-    the Real Power basis of the unit (9.4).
+    the Real Power basis of the generating units the UAT is associated
+    with. The association is entered (`associatedUnits`), never derived
+    from the diagram; without it Option 13b is not available. The basis is
+    the elected MW where one is entered, which is stricter than the
+    reported capability that Table 1 names (9.4).
 
 *Voltage*
 
@@ -1837,7 +2039,7 @@ is to be confirmed by the owner and becomes an entry of the register.
     at time 0; a step between points unless the user chooses log-log
     interpolation; lowest pickup and fastest time of the tolerance band,
     percentage and fixed time tolerance applied together; the test ends at
-    900 s (14).
+    900 s (14). Custom relay curves: point 40.
 35. Exclusion 6: full-load current is the rated armature current
     (nameplate MVA at rated voltage); tolerances are required. Exclusion 7:
     claimable only for an element applied on a transformer; the 15-minute
@@ -1847,3 +2049,33 @@ is to be confirmed by the owner and becomes an entry of the register.
 37. Settings in multiples of the CT rating refer to the rated current of
     the relay input when it is entered, otherwise to the programmed CT
     secondary (11.1).
+
+*Added by the verification of the contract*
+
+38. A `bus` symbol always ends a walk. A relay whose CTs have no bus
+    between them and a transformer or a generating unit is applied on that
+    equipment and stays in the study, even when the other side is a line
+    that is not export-only; a relay is on a line only when a bus (or a tap)
+    lies between its CTs and the plant equipment (5.4, 5.5,
+    `non-export-line-without-bus`).
+39. The UAT classes are decided with every UAT opened. Paralleled UATs
+    (closed tie between their low-voltage buses) are each evaluated under
+    Option 13 with their own rating and measurement; the path through their
+    low-voltage sides is not treated as a parallel path of the unit (5.5).
+40. A custom time curve is never read as slower than its points: between
+    pickup and the first point the time of the first point is used, and
+    above the last point the element is taken to operate without delay
+    (14.1). The alternative, to refuse a curve that does not start at
+    pickup, was not chosen because relay curves are published from 1.5 or 2
+    times pickup.
+41. An element that sums several current inputs: every input is taken to be
+    scaled by the relay to the programmed ratio of the first input named;
+    the conversion to primary uses the lowest effective ratio, that is the
+    whole current through the input the relay reads highest; circulating
+    currents between the CTs are not evaluated (11.4).
+42. Migration from file format 1: what version 1 assumed without an entry
+    (rated tap, no de-energised tap changer beside an on-load one, rating
+    plug equal to the sensor, flat capability of 1.0 per unit, pure
+    reactance) is left open and reported; file-format defaults of version 1
+    (role `gsu`, CT secondary 5 A, IEEE very inverse, restraint minimum
+    0.25) are written out (20.3).

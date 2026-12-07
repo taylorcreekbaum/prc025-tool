@@ -268,7 +268,9 @@ fn full_project_exercises_every_variant() {
         // relay inputs
         "\"current\"",
         "\"voltage\"",
-        "\"currentInput\":\"w2\"",
+        "\"currentInputs\":[\"w2\"]",
+        "\"currentInputs\":[\"w1\",\"w2\"]",
+        "\"associatedUnits\":[\"g1\"]",
         // element functions and shapes
         "\"distance\"",
         "\"overcurrent\"",
@@ -477,7 +479,13 @@ fn v1_file_is_migrated() {
             x_over_r: Some(30.0)
         }
     );
-    assert_eq!(t2.detc, Some(DetcEntry::NotFitted));
+    // Version 1 had one tap changer per transformer: whether a de-energised
+    // tap changer is fitted beside the on-load one is left open, with a note.
+    assert_eq!(t2.detc, None);
+    assert!(loaded
+        .warnings
+        .iter()
+        .any(|w| w.code == "migration-note" && w.path == "nodes[4].component.detc"));
     assert_eq!(
         t2.ltc,
         Some(Ltc {
@@ -556,10 +564,8 @@ fn v1_file_is_migrated() {
 
     let element = |id: &str| relay.elements.iter().find(|e| e.id == id).unwrap();
     let e21 = element("e21");
-    assert_eq!(
-        (e21.current_input.as_deref(), e21.voltage_input.as_deref()),
-        (Some("i"), Some("v"))
-    );
+    assert_eq!(e21.current_inputs, ["i"]);
+    assert_eq!(e21.voltage_input.as_deref(), Some("v"));
     assert_eq!(e21.option_override.as_deref(), Some("1b"));
     assert_eq!(e21.simulations.len(), 1);
     assert_eq!(e21.simulations[0].max_mvar, Some(1250.0));
@@ -579,13 +585,20 @@ fn v1_file_is_migrated() {
         distance.offset_form,
         OffsetForm::ForwardReachAndReverseOffset
     );
-    assert_eq!(distance.comparator_angle_deg, Some(80.0));
+    // Version 1 lens angle 80 (90 = circle, more than 90 = lens) is the
+    // comparator limit angle 100 of version 2.
+    assert_eq!(distance.comparator_angle_deg, Some(100.0));
+    assert!(loaded
+        .warnings
+        .iter()
+        .any(|w| w.code == "migration-note"
+            && w.path.ends_with("elements[0].function.comparatorAngleDeg")));
     assert!(
         matches!(&distance.load_encroachment, Some(LoadEncroachment::ImpedanceArc { reach: Some(r), .. }) if *r == 5.0)
     );
     assert_eq!(
         distance.blinders.as_ref().unwrap().measure,
-        BlinderMeasure::RAxisIntercept
+        BlinderMeasure::Perpendicular
     );
 
     let ElementFunction::VoltageRestrained(restrained) = &element("e51v").function else {
@@ -596,7 +609,7 @@ fn v1_file_is_migrated() {
     assert_eq!((points[1].voltage_pu, points[1].multiple), (0.25, 0.25));
 
     let e67 = element("e67");
-    assert_eq!(e67.current_input.as_deref(), Some("i2"));
+    assert_eq!(e67.current_inputs, ["i2"]);
     assert_eq!(e67.voltage_input, None);
     assert!(
         matches!(&e67.function, ElementFunction::Overcurrent(o) if o.kind == OvercurrentKind::Time51)
@@ -625,10 +638,10 @@ fn v1_file_is_migrated() {
     let long_time = &breaker.trip_unit.as_ref().unwrap().elements[0];
     assert_eq!(
         (
-            long_time.current_input.clone(),
+            long_time.current_inputs.clone(),
             long_time.pickup_tolerance.clone()
         ),
-        (None, None)
+        (Vec::new(), None)
     );
 
     // Migrating twice changes nothing: the result is a version 2 file.
