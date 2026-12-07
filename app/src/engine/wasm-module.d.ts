@@ -1,0 +1,13 @@
+// Type declaration of the wasm-bindgen output (`npm run wasm` writes it to
+// src/engine/wasm-pkg, which is not committed). Declared here so the project
+// type-checks whether or not the package has been built. `@wasm/prc025_wasm`
+// is a Vite alias for ./wasm-pkg/prc025_wasm.js.
+declare module "@wasm/prc025_wasm" {
+  export default function init(input?: unknown): Promise<unknown>;
+  export function engine_version(): string;
+  export function evaluate_json(project_json: string): string;
+  export function new_project_json(): string;
+  export function example_projects_json(): string;
+  export function default_components_json(): string;
+  export function normalize_project_json(project_json: string): string;
+}
