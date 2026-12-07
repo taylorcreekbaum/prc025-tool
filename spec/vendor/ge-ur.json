@@ -1,0 +1,1988 @@
+{
+ "id": "ge-ur",
+ "vendor": "GE Multilin (GE Vernova Grid Solutions), Universal Relay (UR) family",
+ "models_covered": [
+  "G60",
+  "G30",
+  "T60",
+  "D60",
+  "L90",
+  "F60"
+ ],
+ "sources": [
+  {
+   "id": "S1",
+   "title": "G60 Generator Protection System, UR Series Instruction Manual",
+   "document": "instruction manual, product version 7.41x, GE publication code 1601-0110-AE1 (GEK-130982)",
+   "revision_or_date": "product version 7.41x (as stated by the mirror's document record)",
+   "url": "https://www.manualslib.com/manual/1301921/Ge-G60.html",
+   "pages_or_section": "mirror pages 35-40 (chapter 2, specifications), 180 (introduction to elements), 375 (phase distance), 391-394 (inverse time curves, Table 5-33 IAC constants), 397 (Phase TOC, voltage restraint), 676 (revision history)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S2",
+   "title": "G60 Generator Protection System Instruction Manual (second mirror copy)",
+   "document": "instruction manual; revision not identified from the search results",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1341341/Ge-G60.html",
+   "pages_or_section": "mirror pages 38 (specifications), 358-359 (AC inputs: CT and VT banks), 451-453 (IEEE, IEC and IAC curve constants and trip-time tables)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S3",
+   "title": "G60 Generator Protection System Instruction Manual (earlier revision)",
+   "document": "instruction manual; a search result associates this copy with G60 revision 7.1x, manual P/N 1601-0110-Z3 (GEK-119519B); the association was not verified",
+   "revision_or_date": "probably 7.1x (not verified)",
+   "url": "https://www.manualslib.com/manual/1278433/Ge-G60.html",
+   "pages_or_section": "mirror pages 47-54 (2.2 specifications), 254 (5.4 system setup, voltage bank), 267 (FlexCurves), 321-323 (phase distance), 552 (9.2 phase distance through power transformers)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S4",
+   "title": "G60 Generator Protection System Instruction Manual (older revision, sections numbered 5.3 system setup / 5.5 grouped elements)",
+   "document": "instruction manual; revision not identified",
+   "revision_or_date": "not identified (older than S1)",
+   "url": "https://www.manualslib.com/manual/1291109/Ge-G60.html",
+   "pages_or_section": "mirror pages 31 (product description), 124 (5.3 system setup), 154-158 (5.5 grouped elements, phase distance), 171 (curves)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S5",
+   "title": "G60 Generator Protection System Instruction Manual (older revision)",
+   "document": "instruction manual; revision not identified",
+   "revision_or_date": "not identified (older than S1)",
+   "url": "https://www.manualslib.com/manual/1313939/Ge-G60.html",
+   "pages_or_section": "mirror pages 38 (2.2 specifications), 152 (5.3 system setup), 185-186 (phase distance), 199-203 (curves, I2t, definite time)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S6",
+   "title": "L90 Line Current Differential System, UR Series Instruction Manual (indexed by the mirror as 'GE UR Series Instruction Manual')",
+   "document": "instruction manual; revision not identified (older, figures numbered 5-37, tables 5-16/5-17)",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1646686/Ge-Ur-Series.html",
+   "pages_or_section": "mirror pages 36-37 (specifications), 118 (FlexCurves), 146 (phase distance), 162-163 (load encroachment), 165-169 (inverse time curves), 171 (Phase TOC; Figure 5-37 voltage restraint characteristic, drawing 818784A4.CDR; Phase TOC1 scheme logic)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S7",
+   "title": "L60 Line Phase Comparison System, UR Series Instruction Manual (several mirror copies)",
+   "document": "instruction manual; several revisions, not identified",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1330621/Ge-L60.html",
+   "pages_or_section": "copy 1330621: pages 40 (2.2 specifications), 279 (phase distance), 300 (load encroachment), 302-305 (curves; Table 5-21 I2t trip times). Copy 1257228: pages 33, 154 (FlexLogic operands), 182-186. Copy 1257229: page 295. Copy 1374973: pages 136 (5.1 overview), 224. Copy 1383184: pages 455-458 (Table 5-32 IAC constants, Phase TOC). Copy 1367988: pages 42, 277, 303",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S8",
+   "title": "L60 Line Phase Comparison System Instruction Manual (second mirror site)",
+   "document": "instruction manual; revision not identified",
+   "revision_or_date": "not identified",
+   "url": "https://manualshive.com/en/manual/ge/ur-series/131898",
+   "pages_or_section": "mirror pages 42-44 (specifications), 196 (CT banks), 260-272 (phase and ground distance), 291-292 (curves, Phase TOC)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S9",
+   "title": "T60 Transformer Protection System, UR Series Instruction Manual (newer layout, 'CHAPTER 5: SETTINGS')",
+   "document": "instruction manual; revision not identified",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1350314/Ge-T60.html",
+   "pages_or_section": "mirror pages 41 (specifications), 389 (phase distance), 428-429 (curve tables; IAC constants printed on manual page 5-247)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S10",
+   "title": "T60 Transformer Protection System Instruction Manual (several earlier mirror copies)",
+   "document": "instruction manual; several revisions, not identified",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1217070/Ge-T60.html",
+   "pages_or_section": "copy 1217070: pages 50 (2.3 specifications), 317-322 (phase distance), 346 (load encroachment). Copy 1312589: page 42 (2.2 specifications). Copy 1216675: pages 140 (5.1 overview, per-unit convention), 289 (FlexLogic operands), 310-311. Copy 1269558: page 284. Copy 1312585: page 295 (Phase TOC). Copy 1336317: pages 473, 488 (Phase TOC, Figure 5-151). Copy 1330796: pages 335, 780 (change notes)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S11",
+   "title": "D60 Line Distance Protection System, UR Series Instruction Manual (several mirror copies)",
+   "document": "instruction manual; several revisions, not identified",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1324774/Ge-D60.html",
+   "pages_or_section": "copy 1324774: pages 48 (2.2 specifications), 136 (introduction to elements), 293-297 (phase distance), 322 (IAC trip-time table). Copy 1331738: pages 35-36 (specifications), 462-464. Copy 1161369: pages 174-178, 198 (load encroachment). Copy 1299789: pages 47-48, 306, 339-340. Copy 1376944: pages 263-264",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S12",
+   "title": "F60 Feeder Protection System, UR Series Instruction Manual (several mirror copies)",
+   "document": "instruction manual; several revisions, not identified (device tables of versions 7.8x and 8.1x were among the results)",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1261408/Ge-F60.html",
+   "pages_or_section": "copy 1261408: pages 370-371 (curves; Table 5-32 IEC (BS) constants). Copy 1362998: pages 31, 49-54 (specifications), 235 (voltage bank), 304. Copy 1250714: pages 25, 134 (5.3 system setup, CT banks). Copy 1337536: page 278 (Phase TOC). Copy 1330010: pages 16, 34, 429 (load encroachment). Copy 1325977: pages 33, 204",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S13",
+   "title": "G30 Generator Protection System, UR Series Instruction Manual (several mirror copies)",
+   "document": "instruction manual; several revisions, not identified",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1336872/Ge-G30.html",
+   "pages_or_section": "copy 1336872: pages 16 (product description), 424-427 (curves, definite time). Copy 1336871: pages 361-365. Copy 1316607: pages 31 (ANSI device table), 214, 273 (Phase TOC). Copy 1371301: pages 31, 241-242 (voltage bank, power system)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S14",
+   "title": "Other UR-series instruction manuals that carry the same common chapters (T35, L30, B30, M60, D30, C60, N60, B90)",
+   "document": "instruction manuals; used only for text that is common to the UR family",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1283599/Ge-T35.html",
+   "pages_or_section": "T35 1283599: pages 345, 411-413 (Table 5-30 IEC trip times, IAC trip times). L30 1342254 / 1348566: pages 259 / 295 (IEEE constants and trip times); L30 1342256: page 279. B30 1273548: pages 128 (introduction to elements), 248 (Table 5-12 overcurrent curve types); B30 1371298: page 282 (I2t). M60 1336924: page 339; M60 1371445: pages 464-467. D30 1316960: page 44 (load encroachment specifications). B90 1371989: page 175 (power system)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S15",
+   "title": "GE manuals of other relay families, used only as a numeric cross-check of curve tables (750/760 Feeder Management Relay; F650)",
+   "document": "instruction manuals of the SR and 650 families; not UR documents",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1326988/Ge-750.html",
+   "pages_or_section": "750: page 131 (Table 5-8 IEC curve trip times). F650 1368865: pages 182-190 (IEC, IAC, I2t tables)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S16",
+   "title": "L90 Line Current Differential System Instruction Manual and brochure",
+   "document": "instruction manual (product description, ANSI device numbers table) and product brochure",
+   "revision_or_date": "not identified",
+   "url": "https://www.manualslib.com/manual/1309965/Ge-L90.html",
+   "pages_or_section": "manual copy 1309965: pages 15-16 (ANSI device numbers: 21G, 21P, 87L). Brochure: https://www.gevernova.com/grid-solutions/products/brochures/Multilin-L90-brochure-EN-12589K-LTR-202302.pdf",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S17",
+   "title": "Multilin G60 Generator Protection System brochure",
+   "document": "product brochure",
+   "revision_or_date": "not identified",
+   "url": "https://gevernova.com/grid-solutions/products/brochures/g60.pdf",
+   "pages_or_section": "function list (51PV, 68, 78), 'Backup Phase Distance' paragraph",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S18",
+   "title": "GE Multilin ANSI device number / product cross-reference",
+   "document": "reference note 'product_ansi'",
+   "revision_or_date": "not identified",
+   "url": "https://gevernova.com/grid-solutions/multilin/notes/ref/product_ansi.pdf",
+   "pages_or_section": "row 51V Voltage Restraint Overcurrent",
+   "access": "search-snippet-only"
+  }
+ ],
+ "time_overcurrent_curves": [
+  {
+   "family_id": "ieee_mod_inv",
+   "name": "IEEE Moderately Inverse (setting value 'IEEE Mod Inv')",
+   "equation": "t = TD x (0.0515 / (M^0.02 - 1) + 0.1140)",
+   "constants": {
+    "A": 0.0515,
+    "B": 0.114,
+    "p": 0.02,
+    "tr": 4.85
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 25.7561,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 15.213,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 6.7533,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 4.827,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 3.7923,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 3.22,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 3.2195; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 1.902,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 1.9016; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 6.439,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 6.4390; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 3.803,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 3.8032; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 25.756,
+     "from": "printed in the manual (L30 manual, S14); computed 25.7561; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 15.213,
+     "from": "printed in the manual (L30 manual, S14); computed 15.2130; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S6",
+    "S7",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "ieee_very_inv",
+   "name": "IEEE Very Inverse (setting value 'IEEE Very Inv')",
+   "equation": "t = TD x (19.61 / (M^2 - 1) + 0.491)",
+   "constants": {
+    "A": 19.61,
+    "B": 0.491,
+    "p": 2.0,
+    "tr": 21.6
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 64.716,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 28.1107,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 5.2323,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 2.7563,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 2.1606,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 8.09,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 8.0895; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 3.514,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 3.5138; agrees"
+    },
+    {
+     "M": 3.0,
+     "TD": 0.5,
+     "t_s": 1.471,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 1.4711; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 16.179,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 16.1790; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 7.028,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 7.0277; agrees"
+    },
+    {
+     "M": 3.0,
+     "TD": 1.0,
+     "t_s": 2.942,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 2.9423; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 64.716,
+     "from": "printed in the manual (L60 manual, S7); computed 64.7160; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S6",
+    "S7",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "ieee_ext_inv",
+   "name": "IEEE Extremely Inverse (setting value 'IEEE Ext Inv')",
+   "equation": "t = TD x (28.2 / (M^2 - 1) + 0.1217)",
+   "constants": {
+    "A": 28.2,
+    "B": 0.1217,
+    "p": 2.0,
+    "tr": 29.1
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 90.7268,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 38.0868,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 5.1868,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 1.6262,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 0.7695,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 11.341,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 11.3408; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 4.761,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 4.7609; agrees"
+    },
+    {
+     "M": 3.0,
+     "TD": 0.5,
+     "t_s": 1.823,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 1.8234; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 22.682,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 22.6817; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 9.522,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 9.5217; agrees"
+    },
+    {
+     "M": 3.0,
+     "TD": 1.0,
+     "t_s": 3.647,
+     "from": "printed in the manual (G60 manual, IEEE curve trip times table, S1/S2); computed 3.6467; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 90.727,
+     "from": "printed in the manual (L90 manual Table 5-17, S6); computed 90.7268; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S6",
+    "S7",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iec_a",
+   "name": "IEC Curve A (BS142)",
+   "equation": "t = TD x 0.140 / (M^0.020 - 1)",
+   "constants": {
+    "K": 0.14,
+    "E": 0.02,
+    "tr": 9.7
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 6.8777,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 4.0116,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 0.4,
+     "t_s": 1.7119,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 0.4,
+     "t_s": 1.1882,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 0.4,
+     "t_s": 0.9069,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.05,
+     "t_s": 0.86,
+     "from": "printed in the manual (T35 manual Table 5-30, S14); computed 0.8597; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.05,
+     "t_s": 0.501,
+     "from": "printed in the manual (T35 manual Table 5-30, S14); computed 0.5015; agrees"
+    },
+    {
+     "M": 3.0,
+     "TD": 0.05,
+     "t_s": 0.315,
+     "from": "printed in the manual (T35 manual Table 5-30, S14); computed 0.3151; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 6.878,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 6.8777; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 4.012,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 4.0116; agrees"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S14",
+    "S9",
+    "S13",
+    "S15"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC standard inverse shape. Comparison with the printed trip-time table: 5 of 5 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iec_b",
+   "name": "IEC Curve B (BS142)",
+   "equation": "t = TD x 13.500 / (M^1.000 - 1)",
+   "constants": {
+    "K": 13.5,
+    "E": 1.0,
+    "tr": 43.2
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 10.8,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 5.4,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 0.4,
+     "t_s": 1.35,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 0.4,
+     "t_s": 0.6,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 0.4,
+     "t_s": 0.2842,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.05,
+     "t_s": 1.35,
+     "from": "printed in the manual (T35 manual Table 5-30, S14); computed 1.3500; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.05,
+     "t_s": 0.675,
+     "from": "printed in the manual (T35 manual Table 5-30, S14); computed 0.6750; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 10.8,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 10.8000; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 5.4,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 5.4000; agrees"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S14",
+    "S9",
+    "S13",
+    "S15"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC very inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iec_c",
+   "name": "IEC Curve C (BS142)",
+   "equation": "t = TD x 80.000 / (M^2.000 - 1)",
+   "constants": {
+    "K": 80.0,
+    "E": 2.0,
+    "tr": 58.2
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 25.6,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 10.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 0.4,
+     "t_s": 1.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 0.4,
+     "t_s": 0.3232,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 0.4,
+     "t_s": 0.0802,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.05,
+     "t_s": 3.2,
+     "from": "printed in the manual (T35 manual Table 5-30, S14); computed 3.2000; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.05,
+     "t_s": 1.333,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 1.3333; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 25.6,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 25.6000; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 10.667,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 10.6667; agrees"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S14",
+    "S9",
+    "S13",
+    "S15"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC extremely inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iec_short_inv",
+   "name": "IEC Short Inverse (trip-time table row headed 'IEC Short Time')",
+   "equation": "t = TD x 0.050 / (M^0.040 - 1)",
+   "constants": {
+    "K": 0.05,
+    "E": 0.04,
+    "tr": 0.5
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 1.2232,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 0.7114,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 0.4,
+     "t_s": 0.3008,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 0.4,
+     "t_s": 0.2073,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 0.4,
+     "t_s": 0.1571,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.4,
+     "t_s": 1.223,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 1.2232; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.4,
+     "t_s": 0.711,
+     "from": "printed in the manual (GE 750/760 manual Table 5-8, a different relay family, S15); computed 0.7114; agrees"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S14",
+    "S9",
+    "S13",
+    "S15"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. The constants were reported from the F60 table (S12) and as identical in the T35, T60, M60 and G30 tables (S14, S9, S13). No UR trip-time row of this curve appeared in the search results; the two printed values used for comparison come from the 750/760 manual (S15), which uses the same constants. Comparison with the printed trip-time table: 2 of 2 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iac_ext_inv",
+   "name": "IAC Extremely Inverse (constants table row 'IAC Extreme Inverse'; setting value 'IAC Ext Inv')",
+   "equation": "t = TD x (0.0040 + 0.6379/(M - 0.6200) + 1.7872/(M - 0.6200)^2 + 0.2461/(M - 0.6200)^3)",
+   "constants": {
+    "A": 0.004,
+    "B": 0.6379,
+    "C": 0.62,
+    "D": 1.7872,
+    "E": 0.2461,
+    "tr": 6.008
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 13.5915,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 5.9934,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 0.9829,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 0.3705,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 0.1668,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 1.699,
+     "from": "printed in the manual (D60 manual, S11); computed 1.6989; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 0.749,
+     "from": "printed in the manual (D60 manual, S11); computed 0.7492; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 3.398,
+     "from": "printed in the manual (T60 manual, S9); computed 3.3979; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 1.498,
+     "from": "printed in the manual (T60 manual, S9); computed 1.4983; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 13.591,
+     "from": "printed in the manual (D60 manual, S11); computed 13.5915; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 5.993,
+     "from": "printed in the manual (T60 and T35 manuals, S9/S14); computed 5.9934; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S9",
+    "S7",
+    "S11",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iac_very_inv",
+   "name": "IAC Very Inverse (setting value 'IAC Very Inv')",
+   "equation": "t = TD x (0.0900 + 0.7955/(M - 0.1000) - 1.2885/(M - 0.1000)^2 + 7.9586/(M - 0.1000)^3)",
+   "constants": {
+    "A": 0.09,
+    "B": 0.7955,
+    "C": 0.1,
+    "D": -1.2885,
+    "E": 7.9586,
+    "tr": 4.678
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 11.6047,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 5.2483,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 1.0653,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 0.6616,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 0.5109,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 1.451,
+     "from": "printed in the manual (T35 manual, S14); computed 1.4506; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 0.656,
+     "from": "printed in the manual (T35 manual, S14); computed 0.6560; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 11.605,
+     "from": "printed in the manual (D60 manual, S11); computed 11.6047; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S9",
+    "S7",
+    "S11",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iac_inverse",
+   "name": "IAC Inverse",
+   "equation": "t = TD x (0.2078 + 0.8630/(M - 0.8000) - 0.4180/(M - 0.8000)^2 + 0.1947/(M - 0.8000)^3)",
+   "constants": {
+    "A": 0.2078,
+    "B": 0.863,
+    "C": 0.8,
+    "D": -0.418,
+    "E": 0.1947,
+    "tr": 0.99
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 4.6209,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 2.9974,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 1.5688,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 1.1877,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 1.0066,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 0.578,
+     "from": "printed in the manual (L60 manual, S7); computed 0.5776; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 0.375,
+     "from": "printed in the manual (L60 manual, S7); computed 0.3747; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 1.155,
+     "from": "printed in the manual (L60 manual, S7); computed 1.1552; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 0.749,
+     "from": "printed in the manual (L60 manual, S7); computed 0.7494; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S9",
+    "S7",
+    "S11",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "iac_short_inv",
+   "name": "IAC Short Inverse (setting value 'IAC Short Inv')",
+   "equation": "t = TD x (0.0428 + 0.0609/(M - 0.6200) - 0.0010/(M - 0.6200)^2 + 0.0221/(M - 0.6200)^3)",
+   "constants": {
+    "A": 0.0428,
+    "B": 0.0609,
+    "C": 0.62,
+    "D": -0.001,
+    "E": 0.0221,
+    "tr": 0.222
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 4.0,
+     "t_s": 0.5726,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 4.0,
+     "t_s": 0.3793,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 4.0,
+     "t_s": 0.2277,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 4.0,
+     "t_s": 0.1972,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 4.0,
+     "t_s": 0.1838,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 0.072,
+     "from": "printed in the manual (D60 manual, S11); computed 0.0716; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.5,
+     "t_s": 0.047,
+     "from": "printed in the manual (D60 manual, S11); computed 0.0474; agrees"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 0.143,
+     "from": "printed in the manual (D60 manual, S11); computed 0.1431; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 0.095,
+     "from": "printed in the manual (D60 manual, S11); computed 0.0948; agrees"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S9",
+    "S7",
+    "S11",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "i2t",
+   "name": "I2t",
+   "equation": "t = TD x 100 / M^2",
+   "constants": {
+    "numerator": 100,
+    "exponent": 2
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 44.4444,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 25.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 1.0,
+     "t_s": 4.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 1.0,
+     "t_s": 0.25,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 0.01,
+     "t_s": 0.44,
+     "from": "printed in the manual (L60 manual Table 5-21 and L90 manual, S7/S6); computed 0.4444; agrees"
+    },
+    {
+     "M": 2.0,
+     "TD": 0.01,
+     "t_s": 0.25,
+     "from": "printed in the manual (L60 manual Table 5-21, S7); computed 0.2500; agrees"
+    },
+    {
+     "M": 3.0,
+     "TD": 0.01,
+     "t_s": 0.11,
+     "from": "printed in the manual (L60 manual Table 5-21, S7); computed 0.1111; agrees"
+    }
+   ],
+   "sources": [
+    "S5",
+    "S6",
+    "S7",
+    "S14",
+    "S15"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed form as reported by the search results: T = TDM x 100 / (I/Ipickup)^2 (operate time in seconds). Reset (Timed), from recollection: T_RESET = TDM x 100 / (I/Ipickup)^-2. Normalisation: M = I/Ipickup and TD = TDM, no scaling. The setting is a multiplier, not a time at a reference multiple: the operating time at M = 1 would be 100 x TDM seconds. The printed table rows are TDM = 0.01, 0.10, 1.00, 10.00, 100.00 and 600.00. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+  },
+  {
+   "family_id": "definite_time",
+   "name": "Definite Time",
+   "equation": "t = TD (seconds) for M > 1; the TD MULTIPLIER setting is the delay in seconds",
+   "constants": {},
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2.0,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5.0,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10.0,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20.0,
+     "TD": 1.0,
+     "t_s": 1.0,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S13",
+    "S14",
+    "S5"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Printed text as reported from the G30, M60 and T35 manuals: 'The Definite Time curve shape operates as soon as the pickup level is exceeded for a specified period of time. The base definite time curve delay is in seconds. The curve multiplier of 0.00 to 600.00 makes this delay adjustable from instantaneous to 600.00 seconds in steps of 10 ms.' The typeset equation was garbled in the snippets; from recollection it reads 'T = TDM in seconds, when I > Ipickup' and 'T_RESET = TDM in seconds'. Normalisation: none needed. There is no trip-time table for this curve."
+  },
+  {
+   "family_id": "flexcurve",
+   "name": "FlexCurve A, FlexCurve B, FlexCurve C, FlexCurve D (user-programmed)",
+   "equation": "t = TD x (FlexCurve time at M), the FlexCurve time being interpolated linearly between the programmed points",
+   "constants": {
+    "reset_points_from_multiple": 0.0,
+    "reset_points_to_multiple": 0.98,
+    "operate_points_from_multiple": 1.03,
+    "operate_points_to_multiple": 20.0,
+    "time_per_point_min_ms": 0,
+    "time_per_point_max_ms": 65535
+   },
+   "time_dial": {
+    "name": "TD MULTIPLIER (printed as TDM in the equations; setting PHASE TOC1 TD MULTIPLIER)",
+    "min": 0.0,
+    "max": 600.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [],
+   "sources": [
+    "S6",
+    "S10",
+    "S3",
+    "S11",
+    "S14"
+   ],
+   "status": "single-source",
+   "note": "Confirmed by the search results: the FlexCurves hold times to reset/operate at pickup levels 0.00 to 0.98 and 1.03 to 20.00 (S6), each time 0 to 65535 ms in steps of 1; the relay interpolates linearly between points, and the manual recommends similar times at 0.98 and 1.03 (S10). A FlexCurve can be initialised from a standard curve or from a recloser curve and then edited, and imported from or exported to a CSV file. The equation with TDM was seen only in garbled form (M60 and D60 pages); from recollection it reads 'T = TDM x [FlexCurve Time at (I/Ipickup)] when I >= 1.03 x Ipickup' and 'T_RESET = TDM x [FlexCurve Time at (I/Ipickup)] when I <= 0.98 x Ipickup'. The number of points (recollection: 40 reset and 80 operate points) was not confirmed. No equation exists for a FlexCurve; the programmed points are the curve. No check values are given for that reason."
+  },
+  {
+   "family_id": "recloser_curves",
+   "name": "Recloser Curves (GE101 and following), listed under 'Other' in the table of overcurrent curve types",
+   "equation": "no equation is published; the curve is a table of points held in a FlexCurve, optionally combined with a minimum response time (MRT) and a high current time (HCT)",
+   "constants": {
+    "number_of_recloser_curve_types": 41
+   },
+   "time_dial": {
+    "name": "FlexCurve multiplier and adder (apply to the curve portion only, not to MRT or HCT)",
+    "min": 0,
+    "max": 0,
+    "step": 0
+   },
+   "applies_to_models": [
+    "G60",
+    "G30",
+    "T60",
+    "D60",
+    "L90",
+    "F60"
+   ],
+   "check_values": [],
+   "sources": [
+    "S10",
+    "S7",
+    "S14"
+   ],
+   "status": "single-source",
+   "note": "As reported from the T60 and L60 manuals: 41 recloser curve types are supported; multiplier and adder settings affect only the curve portion; the manuals plot curves GE101 to GE106 and give a composite example on curve GE111 with MRT = 200 ms and HCT at 8 times pickup. The complete list of curve names and the ranges of the multiplier and adder were not found; the zeros in time_dial are placeholders, not ranges. Whether a recloser curve is offered in a given model and firmware was not checked model by model."
+  }
+ ],
+ "voltage_restraint": [
+  {
+   "model": "G60, G30, T60, D60, L90, F60 (UR series)",
+   "element": "PHASE TOC1 (51P; printed as 51PV 'phase time overcurrent with voltage restraint' in the G60 and G30 device tables), setting PHASE TOC1 VOLTAGE RESTRAINT: Disabled / Enabled",
+   "description": "Text confirmed by the search results: the pickup of each phase is the PHASE TOC1 PICKUP setting multiplied by a multiplier Mvr read from the voltage restraint characteristic at the corresponding phase-phase voltage ('the pickup level is calculated as Mvr times the PHASE TOC1 PICKUP setting. If the voltage restraint feature is disabled, the pickup level always remains at the setting value'). The horizontal axis of the characteristic is 'Phase-Phase Voltage / VT Nominal Phase-phase Voltage', scaled 0 to 1.0. The specification reads 'Voltage restraint: Modifies pickup current for voltage in the range of 0.1<V<0.9 VT Nominal in a fixed linear relationship'. The scheme logic computes one multiplier per phase: phase A from VAB, phase B from VBC, phase C from VCA for ABC rotation (VAC, VBA, VCB for ACB rotation). There is no setting for the restraint voltage or for the shape of the characteristic. The points of the characteristic are in a figure (drawing 818784A4.CDR) that the search results do not transcribe; see the next entry.",
+   "voltage_basis": "phase-phase voltage, per unit of the VT nominal phase-phase voltage (the nominal secondary voltage of the phase VT bank of the source: the PHASE VT SECONDARY setting for a Delta bank, sqrt(3) times it for a Wye bank, where the setting is a phase-to-neutral value)",
+   "points": [],
+   "sources": [
+    "S1",
+    "S3",
+    "S6",
+    "S10",
+    "S12",
+    "S13",
+    "S11"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Confirmed: the range 0.1 to 0.9 of VT nominal, the word 'linear', the voltage basis and the per-phase voltages. Not confirmed: the multiplier values. The Phase TOC page with this text was found for the G60 (S1), G30 (S13), T60 (S10), D60 (S11), F60 (S12) and L90 (S6)."
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60 (UR series)",
+   "element": "PHASE TOC1 voltage restraint characteristic, points as recalled from the figure",
+   "description": "Recollection of the figure, consistent with the specification wording but not confirmed by any search result: multiplier 0.1 for voltages up to 0.1 per unit; multiplier equal to the per-unit voltage from 0.1 to 0.9; multiplier 1.0 above 0.9 per unit (a step from 0.9 to 1.0 at 0.9 per unit).",
+   "voltage_basis": "phase-phase voltage, per unit of the VT nominal phase-phase voltage",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.1
+    },
+    {
+     "voltage_pu": 0.1,
+     "pickup_multiplier": 0.1
+    },
+    {
+     "voltage_pu": 0.9,
+     "pickup_multiplier": 0.9
+    },
+    {
+     "voltage_pu": 0.9,
+     "pickup_multiplier": 1.0
+    },
+    {
+     "voltage_pu": 1.0,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [
+    "S1",
+    "S6",
+    "S10"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "The sources listed contain the figure; none of its points could be read through the search results. Three things are unconfirmed: (1) that the multiplier equals the per-unit voltage between 0.1 and 0.9 (the specification says only 'fixed linear relationship'); (2) the floor of 0.1 below 0.1 per unit; (3) the step to 1.0 above 0.9 per unit. Item (3) decides the pickup between 0.9 and 1.0 per unit: with the step the multiplier at 0.95 per unit is 1.0, with a straight line continued to 1.0 it would be 0.95. The figure 'Phase TOC voltage restraint characteristic' in the Phase TOC section of the G60 instruction manual (Figure 5-37 in the L90 copy S6, Figure 5-151 in the T60 copy S10) settles all three."
+  }
+ ],
+ "voltage_control": [
+  {
+   "model": "G60, G30, T60, D60, L90, F60 (UR series)",
+   "description": "No voltage-controlled (51V-C) mode of the Phase TOC element was found. The only voltage-dependent option found is PHASE TOC1 VOLTAGE RESTRAINT (Disabled / Enabled). The device-number tables found list 51PV (phase time overcurrent with voltage restraint) for the G60 and G30 and no voltage-controlled overcurrent function. A voltage-controlled scheme would have to be built by the user, for example by blocking Phase TOC with the inverse of a phase undervoltage operand through the PHASE TOC1 BLOCK setting; this last statement is an engineering inference, not a statement found in a GE document.",
+   "sources": [
+    "S17",
+    "S13",
+    "S18",
+    "S1"
+   ],
+   "status": "single-source"
+  }
+ ],
+ "distance": [
+  {
+   "model": "G60 (3 zones), T60 (3 zones in earlier manuals, 5 from manual revision Y2), D60 (5 zones), L90 (function 21P listed; 5 zones according to the brochure)",
+   "element": "PHASE DISTANCE Z1 ... (PHS DIST Z1), shape Mho",
+   "shapes": [
+    "mho",
+    "lens (mho with PHS DIST Z1 COMP LIMIT below 90 deg)",
+    "offset mho (PHS DIST Z1 DIR = Non-directional)"
+   ],
+   "reach_unit": "secondary ohms (PHS DIST Z1 REACH; range 0.02 to 500.00 ohms in steps of 0.01 in the newer manuals, 0.02 to 250.00 ohms in an older G60 manual, S4)",
+   "offset_convention": "No diameter or offset setting. PHS DIST Z1 DIR = Forward or Reverse: the zone is a memory-polarised mho with reach PHS DIST Z1 REACH along the angle PHS DIST Z1 RCA (reverse = shifted 180 deg); PHS DIST Z1 REV REACH does not apply. PHS DIST Z1 DIR = Non-directional: 'the mho function becomes an offset mho with the reverse reach controlled independently from the forward reach, and all the directional characteristics removed'; forward end of the characteristic = PHS DIST Z1 REACH at angle PHS DIST Z1 RCA, reverse end = PHS DIST Z1 REV REACH (0.02 to 500.00 ohms) at its own angle PHS DIST Z1 REV REACH RCA (30 to 90 deg), measured into the reverse direction. With COMP LIMIT = 90 deg the boundary is the circle on these two ends as diameter.",
+   "angle_setting": "PHS DIST Z1 RCA, characteristic angle ('similar to the maximum torque angle in previous technologies'), 30 to 90 deg in steps of 1. PHS DIST Z1 COMP LIMIT, comparator limit angle, 30 to 90 deg in steps of 1, default 90 deg: below 90 deg it gives a lens. Directional supervision of a directional zone: PHS DIST Z1 DIR RCA and PHS DIST Z1 DIR COMP LIMIT, each 30 to 90 deg.",
+   "direction": "PHS DIST Z1 DIR: Forward, Reverse, Non-directional, per zone",
+   "load_encroachment": "Not part of the distance element. A separate LOAD ENCROACHMENT element (see its own entry) produces the operand LOAD ENCHR OP, which blocks a zone only if the user assigns it to the zone's block setting (PHS DIST Z1 BLK).",
+   "blinders": "None for the mho shape (the blinder settings carry the word QUAD and belong to the quadrilateral shape).",
+   "sources": [
+    "S3",
+    "S4",
+    "S5",
+    "S7",
+    "S8",
+    "S10",
+    "S11",
+    "S16",
+    "S17"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Confirmed by two or more manuals: setting names, the options of DIR and SHAPE, reach in secondary ohms, the angle ranges, the quoted sentence on the non-directional offset mho, and 'three zones of phase distance protection are provided' for the G60 (S3; three backup phase distance elements in the brochure S17). From recollection, not confirmed: the comparator equations; that the steady-state boundary of a Forward zone is the circle through the origin with diameter REACH at RCA (the memory polarisation enlarges it only during faults); that the reverse end of the offset mho lies at REV REACH at the angle REV REACH RCA + 180 deg. The reach range differs between revisions (250.00 or 500.00 ohms maximum). Other settings found: PHS DIST Z1 XFMR VOL CONNECTION and PHS DIST Z1 XFMR CUR CONNECTION (None, Dy1, Dy3, Dy5, Dy7, Dy9, Dy11, Yd1, Yd3, ...: location of the VTs and CTs relative to a delta-wye transformer the zone looks through; G60 chapter 'Phase distance through power transformers'); PHS DIST Z1 SUPV (line-to-line current supervision, 0.050 to 30.000 pu, default 0.200 pu); PHS DIST Z1 VOLT LEVEL (0.000 to 5.000 pu); PHS DIST Z1 DELAY (0.000 to 65.535 s; one T60 result gives 0.150 to 65.535 s). The specification wording 'mho (memory polarized or offset) or quad (memory polarized or non-directional), selectable individually per zone' was found only under the ground distance heading of the L60 manual."
+  },
+  {
+   "model": "G60, T60, D60, L90",
+   "element": "PHASE DISTANCE Z1 ... (PHS DIST Z1), shape Quad",
+   "shapes": [
+    "quadrilateral"
+   ],
+   "reach_unit": "secondary ohms (PHS DIST Z1 REACH along PHS DIST Z1 RCA sets the reactance boundary; blinders in secondary ohms on the resistive axis)",
+   "offset_convention": "Directional zone: reactance line, right and left blinders and 100% memory-polarised directional supervision. Non-directional zone: 'the quadrilateral function applies a reactance line in the reverse direction instead of the directional comparators' (reverse reach PHS DIST Z1 REV REACH at PHS DIST Z1 REV REACH RCA).",
+   "angle_setting": "PHS DIST Z1 RCA 30 to 90 deg; PHS DIST Z1 COMP LIMIT 30 to 90 deg (below 90 deg the reactance boundary becomes tent-shaped); blinder angles PHS DIST Z1 QUAD RGT BLD RCA and PHS DIST Z1 QUAD LFT BLD RCA, 60 to 90 deg in steps of 1, default 85 deg",
+   "direction": "PHS DIST Z1 DIR: Forward, Reverse, Non-directional",
+   "load_encroachment": "As for the mho shape: separate LOAD ENCROACHMENT element, assigned by the user to the block setting.",
+   "blinders": "PHS DIST Z1 QUAD RGT BLD: position of the right blinder along the resistive axis, 0.02 to 500.00 ohms in steps of 0.01, default 10.00 ohms, at the angle PHS DIST Z1 QUAD RGT BLD RCA. PHS DIST Z1 QUAD LFT BLD and PHS DIST Z1 QUAD LFT BLD RCA: the same for the left blinder. The right and left blinders are set independently.",
+   "sources": [
+    "S7",
+    "S8",
+    "S10",
+    "S11",
+    "S3"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Setting names, ranges and the quoted sentence were reported from the L60, L90, T60, D60 and G60 manuals. The exact geometry (where the blinder angle is measured, tilt of the reactance line) is in figures that could not be read."
+  },
+  {
+   "model": "D60, L90, T60, F60 (also L60, D30). G60 and G30: not confirmed",
+   "element": "LOAD ENCROACHMENT",
+   "shapes": [
+    "load region defined by a resistive reach and an angle, in the positive-sequence impedance plane"
+   ],
+   "reach_unit": "secondary ohms (LOAD ENCROACHMENT REACH, 0.02 to 250.00 ohms in steps of 0.01, default 1.00 ohm in an L90 listing)",
+   "offset_convention": "not applicable",
+   "angle_setting": "LOAD ENCROACHMENT ANGLE, 5 to 50 deg in steps of 1 (default 30 deg in an L90 listing): 'specifies the size of the blocking region as shown on the Load Encroachment Characteristic diagram and applies to the positive sequence impedance'",
+   "direction": "Not confirmed. Recollection of the figure: the load region is drawn on both the positive-R and the negative-R side.",
+   "load_encroachment": "Responds to positive-sequence voltage and current. LOAD ENCROACHMENT REACH 'specifies the resistive reach of the element as shown in the Load encroachment characteristic diagram', to be entered in secondary ohms and calculated as 'the positive-sequence resistance seen by the relay under maximum load conditions and unity power factor'. LOAD ENCROACHMENT MIN VOLT, 0.000 to 3.000 pu (default 0.250 pu in an L90 listing): 'When the voltage is below this threshold, a blocking signal is not asserted by the element'. Pickup and reset delays 0.000 to 65.535 s. Operands LOAD ENCHR PKP, LOAD ENCHR DPO, LOAD ENCHR OP; the element 'asserts its output signal that can be used to block selected protection elements, such as distance or phase overcurrent'.",
+   "blinders": "not applicable",
+   "sources": [
+    "S6",
+    "S7",
+    "S10",
+    "S11",
+    "S12",
+    "S14"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Confirmed: setting names, ranges, units, the quoted sentences and the specification (see accuracy). Not confirmed: the geometry of the load region. The wording 'resistive reach' suggests a boundary at R = REACH, but whether the inner boundary is a line of constant R or an arc of constant |Z|, and whether the region exists on both sides, is only in the figure. Availability in the G60: the only evidence is an entry 'Load Enchroachment' in the element list of the G60 Modbus appendix (S4), which may be a list common to the UR family; no G60 settings page or FlexLogic operand row for the element was found. Treat as not available in the G60 and G30 until the manual is checked."
+  },
+  {
+   "model": "F60, G30",
+   "element": "phase distance (21P): not found",
+   "shapes": [],
+   "reach_unit": "not applicable",
+   "offset_convention": "not applicable",
+   "angle_setting": "not applicable",
+   "direction": "not applicable",
+   "load_encroachment": "F60: the separate LOAD ENCROACHMENT element is present (S12). G30: not found.",
+   "blinders": "not applicable",
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "single-source",
+   "note": "The F60 device tables found (several revisions) list 50/51/67 functions and no 21P; the G30 device tables and brochure found list no 21P. This is absence of evidence in the pages returned by the search, not a positive statement by GE."
+  }
+ ],
+ "pickup_units": [
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "element": "PHASE TOC1 PICKUP (also Phase IOC)",
+   "unit": "per unit of CT nominal: 1 pu = the rated current of the phase CT bank of the source (PHASE CT SECONDARY at the relay terminals, PHASE CT PRIMARY in primary amperes). Printed range 0.000 to 30.000 pu in steps of 0.001, default 1.000 pu (L30, L60, F60 copies); 0.020 to 30.000 pu in the G60 7.41x settings page (S1); one G60 specification snippet reads 0.005 to 30.000 pu. The lower limit differs between revisions.",
+   "sources": [
+    "S1",
+    "S7",
+    "S12",
+    "S14",
+    "S10"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "element": "per-unit base of a source that sums two CT banks",
+   "unit": "per unit of the largest CT primary of the summed banks: 'Where the current source is from a single CT, the base quantity is the nominal secondary or primary current of the CT'; for a sum the currents are rescaled to the largest ratio ('1000 is entered and the secondary current from the 500:1 ratio CT is adjusted to that created by a 1000:1 CT before summation').",
+   "sources": [
+    "S7",
+    "S10",
+    "S14",
+    "S1"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "element": "GROUND TOC1 PICKUP",
+   "unit": "per unit of the ground CT nominal (GROUND CT PRIMARY / GROUND CT SECONDARY of the source). Only indirect evidence was found (the ground CT bank settings and a G60 statement 'I BASE = ground CT primary current of stator ground source').",
+   "sources": [
+    "S1",
+    "S12"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "element": "NEUTRAL TOC1 PICKUP",
+   "unit": "per unit of the phase CT nominal (the neutral current is calculated from the phase currents). Recollection; no search result states the base.",
+   "sources": [
+    "S12"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "G60, T60, D60, L90",
+   "element": "PHS DIST Z1 REACH, PHS DIST Z1 REV REACH, PHS DIST Z1 QUAD RGT BLD, PHS DIST Z1 QUAD LFT BLD",
+   "unit": "secondary ohms",
+   "sources": [
+    "S7",
+    "S10",
+    "S11",
+    "S4"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, T60, D60, L90",
+   "element": "PHS DIST Z1 SUPV (current supervision of the zone)",
+   "unit": "per unit of CT nominal, applied to the line-to-line current (the fault-loop current of the phase distance element); 0.050 to 30.000 pu in steps of 0.001, default 0.200 pu",
+   "sources": [
+    "S10",
+    "S7",
+    "S4"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "D60, L90, T60, F60",
+   "element": "LOAD ENCROACHMENT REACH; LOAD ENCROACHMENT MIN VOLT",
+   "unit": "REACH: secondary ohms. MIN VOLT: per unit of the nominal VT secondary voltage, applied to the positive-sequence voltage.",
+   "sources": [
+    "S6",
+    "S7",
+    "S11",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "element": "voltage settings in pu (for example PHS DIST Z1 VOLT LEVEL, phase undervoltage pickup) and the voltage axis of the Phase TOC voltage restraint",
+   "unit": "per unit of the VT nominal: 'pu quantity = (actual quantity) / (base quantity)'; 'For voltage elements, the primary base quantity is the nominal phase-to-phase primary voltage of the protected system'; 'The UR uses the convention that nominal voltages in a three-phase system are phase-to-phase voltages'. The secondary base follows from the PHASE VT SECONDARY setting and the VT connection.",
+   "sources": [
+    "S10",
+    "S7",
+    "S14",
+    "S1",
+    "S11"
+   ],
+   "status": "confirmed-two-sources"
+  }
+ ],
+ "instrument_transformer_settings": [
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE CT F1 PRIMARY",
+   "meaning": "Rated primary current of the phase CTs of bank F1 (F1 is the module slot and bank; other letters occur). The rated primary is entered whatever the secondary: a 1000:5 and a 1000:1 CT are both entered as 1000.",
+   "unit_or_form": "primary amperes, 1 to 65000 A in steps of 1 (primary and secondary are entered separately; no ratio setting)",
+   "sources": [
+    "S12",
+    "S7",
+    "S2",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE CT F1 SECONDARY",
+   "meaning": "Rated secondary current of the phase CTs; it must match the CT module and its wiring ('The CT secondary rating must match the setting').",
+   "unit_or_form": "1 A or 5 A",
+   "sources": [
+    "S12",
+    "S7",
+    "S2"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "GROUND CT F1 PRIMARY",
+   "meaning": "Rated primary current of the CT connected to the ground input of the bank; where the sensitive ground input is used, the primary rating of the sensitive ground CT is entered.",
+   "unit_or_form": "primary amperes, 1 to 65000 A in steps of 1",
+   "sources": [
+    "S12",
+    "S7",
+    "S2"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "GROUND CT F1 SECONDARY",
+   "meaning": "Rated secondary current of the ground CT.",
+   "unit_or_form": "1 A or 5 A",
+   "sources": [
+    "S12",
+    "S7"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE VT F5 CONNECTION",
+   "meaning": "Connection of the phase VT bank. It decides how PHASE VT F5 SECONDARY is to be entered (phase-to-neutral for Wye, phase-to-phase for Delta).",
+   "unit_or_form": "Wye or Delta",
+   "sources": [
+    "S3",
+    "S7",
+    "S12",
+    "S13",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE VT F5 SECONDARY",
+   "meaning": "Nominal secondary voltage: the voltage across the relay input terminals when nominal voltage is applied to the VT primary. Printed example: 13.8 kV system, 14400:120 V VTs, Delta connection: (13800 / 14400) x 120 = 115 V is entered; 'For a wye connection, the voltage value entered must be the phase to neutral voltage', 115 / sqrt(3) = 66.4 V. This setting is the 1 pu base of the voltage elements.",
+   "unit_or_form": "secondary volts, 25.0 to 240.0 V in steps of 0.1 (default 66.4 V); phase-to-neutral for a Wye bank, phase-to-phase for a Delta bank",
+   "sources": [
+    "S3",
+    "S7",
+    "S12",
+    "S13",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE VT F5 RATIO",
+   "meaning": "Primary-to-secondary turns ratio of the phase VTs (14400:120 is entered as 120.00).",
+   "unit_or_form": "ratio to 1, 1.00 to 24000.00 in steps of 0.01 (default 1.00 :1)",
+   "sources": [
+    "S3",
+    "S7",
+    "S12",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "AUXILIARY VT F5 CONNECTION",
+   "meaning": "Which voltage is wired to the auxiliary voltage input of the bank.",
+   "unit_or_form": "Vn, Vag, Vbg, Vcg, Vab, Vbc, Vca (default Vag)",
+   "sources": [
+    "S3",
+    "S14",
+    "S7"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "AUXILIARY VT F5 SECONDARY",
+   "meaning": "Nominal secondary voltage of the auxiliary VT.",
+   "unit_or_form": "secondary volts, 25.0 to 240.0 V (default 66.4 V)",
+   "sources": [
+    "S3",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "AUXILIARY VT F5 RATIO",
+   "meaning": "Turns ratio of the auxiliary VT.",
+   "unit_or_form": "ratio to 1, 1.00 to 24000.00 (default 1.00 :1)",
+   "sources": [
+    "S3",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, T60, D60, L90",
+   "setting": "PHS DIST Z1 XFMR VOL CONNECTION, PHS DIST Z1 XFMR CUR CONNECTION",
+   "meaning": "Position of the VTs and of the CTs relative to a delta-wye or wye-delta power transformer between them and the zone, so that the zone can look through the transformer.",
+   "unit_or_form": "None (default), Dy1, Dy3, Dy5, Dy7, Dy9, Dy11, Yd1, Yd3, ... (the end of the list was cut off in the snippets)",
+   "sources": [
+    "S3",
+    "S4",
+    "S10"
+   ],
+   "status": "confirmed-two-sources"
+  }
+ ],
+ "nominal_settings": [
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE VT F5 SECONDARY (with PHASE VT F5 CONNECTION and PHASE VT F5 RATIO)",
+   "meaning": "The nominal secondary voltage and 1 pu base of all voltage settings. Nominal voltages are phase-to-phase by the manual's convention; for a Wye bank the setting itself is the phase-to-neutral value (66.4 V in the printed example for 115 V phase-to-phase). The nominal primary voltage is not entered; it is PHASE VT SECONDARY x PHASE VT RATIO (x sqrt(3) for a Wye bank).",
+   "sources": [
+    "S3",
+    "S7",
+    "S10",
+    "S13",
+    "S14"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE CT F1 PRIMARY / PHASE CT F1 SECONDARY",
+   "meaning": "The 1 pu base of all current settings. No rated current, rated MVA or rated kV of the protected generator or transformer enters the Phase TOC or phase distance settings.",
+   "sources": [
+    "S7",
+    "S10",
+    "S14",
+    "S1"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "NOMINAL FREQUENCY",
+   "meaning": "Nominal system frequency. One result (B90 manual) prints the range 25 to 60 Hz in steps of 1 with the example value 60 Hz; an L90 manual states that the nominal system frequency should be selected as 50 Hz or 60 Hz only. Needed here only to convert accuracy statements given in cycles.",
+   "sources": [
+    "S14",
+    "S6"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "G60, G30, T60, D60, L90, F60",
+   "setting": "PHASE ROTATION",
+   "meaning": "Phase sequence of the system, ABC or ACB (example value ABC). It decides which phase-phase voltage restrains which phase of Phase TOC.",
+   "sources": [
+    "S6",
+    "S14"
+   ],
+   "status": "single-source"
+  }
+ ],
+ "accuracy": [
+  {
+   "model": "UR series (text found in the L60 and F60 manuals)",
+   "quantity": "pickup (PHASE/NEUTRAL/GROUND TOC)",
+   "statement": "Level accuracy: for 0.1 to 2.0 × CT: ±0.5% of reading or ±0.4% of rated (whichever is greater); for > 2.0 × CT: ±1.5% of reading",
+   "sources": [
+    "S7",
+    "S12"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "UR series (text found in the L60 and F60 manuals)",
+   "quantity": "dropout (PHASE/NEUTRAL/GROUND TOC)",
+   "statement": "Dropout level: 97% to 98% of pickup",
+   "sources": [
+    "S7",
+    "S12"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "UR series (text found in the L60 and F60 manuals)",
+   "quantity": "operate time (PHASE/NEUTRAL/GROUND TOC)",
+   "statement": "Operate at > 1.03 × actual pickup: ±3.5% of operate time or ±½ cycle (whichever is greater)",
+   "sources": [
+    "S7",
+    "S12"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "G60 and other UR manuals of the 7.x generation",
+   "quantity": "operate time (PHASE/NEUTRAL/GROUND TOC), newer wording",
+   "statement": "Curve timing accuracy at 1.03 to 20 x pickup: ±3.5% of operate time or ±½ cycle (whichever is greater) from pickup to operate",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "G60, F60 (UR series)",
+   "quantity": "voltage restraint of Phase TOC",
+   "statement": "Voltage restraint: Modifies pickup current for voltage in the range of 0.1<V<0.9 VT Nominal in a fixed linear relationship",
+   "sources": [
+    "S1",
+    "S3",
+    "S12"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "UR series",
+   "quantity": "time dial range and curve shapes (PHASE/NEUTRAL/GROUND TOC)",
+   "statement": "Curve shapes: IEEE Moderately/Very/Extremely Inverse; IEC (and BS) A/B/C and Short Inverse; GE IAC Inverse, Short/Very/Extremely Inverse; I2t; FlexCurves (programmable); Definite Time (0.01 s base curve). Curve multiplier: Time Dial = 0.00 to 600.00 in steps of 0.01",
+   "sources": [
+    "S7",
+    "S1",
+    "S14"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "G60 (text also found under ground distance in the L60 manual)",
+   "quantity": "reach (phase distance)",
+   "statement": "Reach accuracy: ±5% including the effect of CVT transients up to an SIR of 30",
+   "sources": [
+    "S3",
+    "S7"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "T60 (earlier manuals)",
+   "quantity": "operate time (phase distance time delay)",
+   "statement": "Time delay: 0.000 to 65.535 s; Timing accuracy: ±3% or 4 ms, whichever is greater. Operation time: 1 to 1.5 cycles (typical)",
+   "sources": [
+    "S10"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "D60 (newer manual)",
+   "quantity": "operate time (phase distance time delay)",
+   "statement": "Timer accuracy: ±3% of operate time or ±1/4 cycle (whichever is greater)",
+   "sources": [
+    "S11"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "D30, L90 (UR series)",
+   "quantity": "load encroachment",
+   "statement": "Responds to: Positive-sequence quantities. Minimum voltage: 0.000 to 3.000 pu. Reach (sec. Ω): 0.02 to 250.00 Ω in steps of 0.01. Impedance accuracy: ±5%. Angle: 5 to 50° in steps of 1. Angle accuracy: ±2°. Pickup delay: 0 to 65.535 s. Reset delay: 0 to 65.535 s. Timing accuracy: ±3% or 4 ms, whichever is greater. Operate time: < 30 ms at 60 Hz",
+   "sources": [
+    "S14",
+    "S6"
+   ],
+   "status": "confirmed-two-sources"
+  }
+ ],
+ "open_items": [
+  "No manual page could be opened: www.manualslib.com and www.gevernova.com do not resolve from this session (they have to be allowed in the session's network settings). Every value in this file comes from search-result summaries of mirror copies, cross-checked between manuals and, for the curves, against printed trip-time values. Before release, each value should be read once in the GE instruction manual of the installed firmware (for the G60: publication 1601-0110, for example revision AE1 for product version 7.41x).",
+  "Phase TOC voltage restraint characteristic: the multiplier values are in a figure (drawing 818784A4.CDR) and could not be read. Unconfirmed: multiplier equal to the per-unit voltage between 0.1 and 0.9; floor 0.1 below 0.1 per unit; step to 1.0 above 0.9 per unit. The figure 'Phase TOC voltage restraint characteristic' in the Phase TOC section of the G60 manual settles it. The step decides the pickup between 0.9 and 1.0 per unit voltage.",
+  "Typeset curve equations (IEEE, IEC, IAC, I2t, definite time, FlexCurve) and the reset equations were not legible in the snippets. The operate equations are confirmed numerically (every printed table value found agrees with the computed value); the reset equations are recollection. The section 'Inverse time overcurrent curve characteristics' of any UR manual settles it.",
+  "Behaviour of the curves above 20 times pickup is not stated in the snippets (the FlexCurve tables end at 20.00 and the newer accuracy statement is recalled as covering 1.03 to 20 x pickup). The check values at M = 20 are computed from the equation only.",
+  "Load encroachment: the geometry of the load region (line of constant R or arc of constant |Z| at LOAD ENCROACHMENT REACH; one side or both sides of the R axis) is only in the figure 'Load encroachment characteristic'. Availability of the element in the G60 and G30 is not confirmed. The G60 and D60 manuals (grouped elements chapter and FlexLogic operand table) settle both.",
+  "Phase distance: the comparator equations, the steady-state boundary of a directional (memory-polarised) mho and the exact position of the reverse end of the non-directional offset mho are recollection. The phase distance section of the G60 or D60 manual (table of comparators and the figures of sample shapes) settles it.",
+  "Newer wording of the TOC timing accuracy ('Curve timing accuracy at 1.03 to 20 x pickup ...') is recollection; the heading 'Curve timing accuracy' was seen in G60 specification pages but its value was cut off. Phase distance timing accuracy differs between the manuals found (±3% or 4 ms in earlier T60 manuals; ±3% of operate time or ±1/4 cycle in a newer D60 manual). The specifications chapter of the manual revision in use settles both.",
+  "Lower limit of PHASE TOC1 PICKUP differs between the results (0.000, 0.005 and 0.020 pu). It does not affect a calculation; the settings page of the manual revision in use settles it.",
+  "FlexCurves: number of points and the conditions of the TDM equation are recollection. Recloser curves: the list of the 41 curve names and the ranges of multiplier and adder were not found. The FlexCurves section (system setup chapter) settles it.",
+  "Voltage-controlled overcurrent: no such mode was found for the UR Phase TOC; this is absence of evidence. The Phase TOC settings list of the G60 manual settles it.",
+  "Revisions of the mirror copies S2, S4, S5 and of the non-G60 manuals were not identified. Setting ranges differ between revisions (phase distance reach 250.00 or 500.00 ohms; number of zones of the T60).",
+  "L90: phase distance is listed as function 21P; the number of zones (5 in the brochure) and the settings were not read from an L90 manual page. F60 and G30: no phase distance function was found in the device tables returned by the search.",
+  "Per-unit base of NEUTRAL TOC1 PICKUP (phase CT nominal) and of GROUND TOC1 PICKUP (ground CT nominal) rests on recollection or indirect evidence. Whether delta-connected CTs are provided for in the CT bank settings was not found.",
+  "NOMINAL FREQUENCY range: 25 to 60 Hz in one result, 50 or 60 Hz only in another."
+ ]
+}

@@ -40,8 +40,10 @@ export const LABEL_CLEARANCE = 2;
 /** How far beyond its two ends a wire may go to get round something. */
 export const ROUTE_MARGIN = 8 * GRID;
 
-/** Running through a symbol is worse than any detour. */
+/** Coming too close to a symbol is worse than any detour. */
 const HARD_COST = 100 * BEND_COST;
+/** Running right through a symbol is worse than passing close to several. */
+const THROUGH_COST = 10 * HARD_COST;
 /** Crossing a name tag is accepted when avoiding it needs more than two extra bends. */
 const SOFT_COST = 2.5 * BEND_COST;
 
@@ -155,8 +157,18 @@ export function routeHits(path: readonly Point[], avoid: Avoid): Hits {
   return { hard, soft };
 }
 
-function scoreOf(path: readonly Point[], hits: Hits): number {
-  return routeCost(path) + hits.hard * HARD_COST + hits.soft * SOFT_COST;
+/** How often a route runs right through a symbol it is not connected to, not merely too close to it. */
+function routeCrossings(path: readonly Point[], avoid: Avoid): number {
+  let count = 0;
+  for (let index = 0; index + 1 < path.length; index++) {
+    for (const rect of avoid.hard) if (segmentHits(path[index] as Point, path[index + 1] as Point, rect, 0)) count++;
+  }
+  return count;
+}
+
+function scoreOf(path: readonly Point[], hits: Hits, avoid: Avoid): number {
+  const through = hits.hard > 0 ? routeCrossings(path, avoid) : 0;
+  return routeCost(path) + hits.hard * HARD_COST + through * THROUGH_COST + hits.soft * SOFT_COST;
 }
 
 // ---------------------------------------------------------------------------
@@ -388,7 +400,9 @@ export function routeBounds(from: Point, to: Point): Rect {
  * With nothing in the way this is exactly `routeWire`: the simple route with
  * the fewest bends. When that route would run through a symbol (or over a
  * name tag) a way round is searched; the wire crosses a symbol only when
- * there is no way round within `ROUTE_MARGIN` of its ends.
+ * there is no way round within `ROUTE_MARGIN` of its ends. A symbol that
+ * stands right in front of one of the two ports is passed as closely as it
+ * has to be, and does not let the wire through any other symbol.
  */
 export function routeAround(from: Anchor, to: Anchor, avoid: Avoid): Point[] {
   let best: Point[] | null = null;
@@ -396,7 +410,7 @@ export function routeAround(from: Anchor, to: Anchor, avoid: Avoid): Point[] {
   let bestHits: Hits = { hard: 0, soft: 0 };
   for (const path of routeCandidates(from, to)) {
     const hits = routeHits(path, avoid);
-    const score = scoreOf(path, hits);
+    const score = scoreOf(path, hits, avoid);
     if (score < bestScore) {
       best = path;
       bestScore = score;
@@ -416,7 +430,7 @@ export function routeAround(from: Anchor, to: Anchor, avoid: Avoid): Point[] {
   const consider = (path: Point[] | null) => {
     if (!path) return;
     const hits = routeHits(path, avoid);
-    const score = scoreOf(path, hits);
+    const score = scoreOf(path, hits, avoid);
     if (score < bestScore) {
       best = path;
       bestScore = score;
@@ -426,6 +440,29 @@ export function routeAround(from: Anchor, to: Anchor, avoid: Avoid): Point[] {
   // Clear of symbols and name tags; failing that, clear of symbols.
   consider(searchRoute(from, to, [...symbols, ...tags], bounds));
   if (bestHits.hard > 0 && tags.length > 0) consider(searchRoute(from, to, symbols, bounds));
+  if (bestHits.hard > 0) {
+    // Something stands right in front of a port: the wire cannot leave the
+    // port, or arrive at it, without coming too close to that. It cannot be
+    // helped, and it is no reason to stop keeping clear of everything else.
+    const da = DIRECTIONS[from.side];
+    const db = DIRECTIONS[to.side];
+    const leads: Array<[Point, Point]> = [
+      [from, { x: from.x + da.x * STUB, y: from.y + da.y * STUB }],
+      [{ x: to.x + db.x * STUB, y: to.y + db.y * STUB }, to],
+    ];
+    const facesPort = ({ rect, clearance }: Blocker) => leads.some(([a, b]) => segmentHits(a, b, rect, clearance));
+    const own = symbols.slice(avoid.hard.length);
+    const others = symbols.slice(0, avoid.hard.length);
+    if (others.some(facesPort)) {
+      const openTags = tags.filter((tag) => !facesPort(tag));
+      const search = (blockers: Blocker[]) =>
+        searchRoute(from, to, [...blockers, ...own, ...openTags], bounds) ?? searchRoute(from, to, [...blockers, ...own], bounds);
+      // What stands in front of the port may be touched, not crossed ...
+      const touched = others.map((blocker) => (facesPort(blocker) ? { rect: blocker.rect, clearance: 0 } : blocker));
+      // ... unless it leaves no other way.
+      consider(search(touched) ?? search(others.filter((blocker) => !facesPort(blocker))));
+    }
+  }
   return best as Point[];
 }
 

@@ -24,7 +24,7 @@ import {
   rotateNodes,
   translateNodes,
 } from "./ops";
-import { symbolRect } from "./routing";
+import { labelRect, symbolRect } from "./routing";
 
 const ids = (p: Project) => p.nodes.map((n) => n.id);
 const result = (r: ReturnType<typeof connect>) => {
@@ -231,6 +231,14 @@ describe("inserting a series component into a wire", () => {
     const apart = (a: typeof box, b: typeof box) => a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
     expect(apart(box, gridBox)).toBe(true);
     expect(box.y + box.h < 120 || box.y > 140).toBe(true);
+    // Not on the name of the grid or of the bus, and its own name not over theirs.
+    const tag = labelRect(line)!;
+    for (const other of [grid, bar]) {
+      const name = labelRect(other)!;
+      expect(apart(box, name), `on the name of ${other.name}`).toBe(true);
+      expect(apart(tag, name), `name over the name of ${other.name}`).toBe(true);
+      expect(apart(tag, symbolRect(other)), `name over ${other.name}`).toBe(true);
+    }
     // Dropping it there by hand would not connect it either.
     expect(planAutoConnect(placed.project, new Set([line.id])).connections).toEqual([]);
     // The wire it was aimed at is drawn as before.

@@ -62,6 +62,7 @@ const KEY_HINTS: ReadonlyArray<readonly [keys: string, does: string]> = [
   ["Home / End", "first / last"],
   ["W", "its wires"],
   ["C", "connect two selected"],
+  ["Arrow", "move"],
   ["Enter", "properties"],
   ["R", "rotate"],
   [shortcutLabel("Delete"), "remove"],

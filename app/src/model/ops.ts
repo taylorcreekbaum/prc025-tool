@@ -335,6 +335,11 @@ function placeBeside(project: Project, turned: Node, hit: { point: Point; horizo
     const reach = isBus(other) ? BUS_THICKNESS / 2 : 0;
     return { x: rect.x - reach, y: rect.y - reach, w: rect.w + 2 * reach, h: rect.h + 2 * reach };
   });
+  const tags: Array<{ x: number; y: number; w: number; h: number }> = [];
+  for (const other of project.nodes) {
+    const tag = labelRect(other);
+    if (tag) tags.push(tag);
+  }
   const polylines: Point[][] = [];
   for (const edge of project.edges) {
     const polyline = wirePolyline(project.nodes, edge);
@@ -350,9 +355,11 @@ function placeBeside(project: Project, turned: Node, hit: { point: Point; horizo
       h: box.h + 2 * SYMBOL_CLEARANCE,
     };
     if (symbols.some((symbol) => overlaps(around, symbol))) return false;
-    // Its name tag is not written over a symbol or a wire either.
+    // Not on top of the name of another component ...
+    if (tags.some((other) => overlaps(box, other))) return false;
+    // ... and its own name is not written over a symbol, another name or a wire either.
     const tag = labelRect(candidate);
-    if (tag && symbols.some((symbol) => overlaps(tag, symbol))) return false;
+    if (tag && (symbols.some((symbol) => overlaps(tag, symbol)) || tags.some((other) => overlaps(tag, other)))) return false;
     for (const polyline of polylines) {
       for (let index = 0; index + 1 < polyline.length; index++) {
         const from = polyline[index] as Point;

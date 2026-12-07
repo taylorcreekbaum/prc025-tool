@@ -133,6 +133,51 @@ describe("routing a wire round what is in the way", () => {
     expect(routeHits(points, avoid).hard).toBeGreaterThan(0);
   });
 
+  it("keeps clear of everything else when something stands right in front of a port", () => {
+    // The wire has to arrive at a terminal that points up, 10 below the foot of another symbol:
+    // it cannot get there without touching that one. A third symbol lies beside the straight way.
+    const from = { x: 130, y: 660, side: "bottom" as const };
+    const to = { x: 130, y: 200, side: "top" as const };
+    const inFront = { x: 120, y: 130, w: 20, h: 60 };
+    const beside = { x: 110, y: 520, w: 40, h: 20 };
+    const avoid = {
+      hard: [inFront, beside],
+      soft: [],
+      fromOwn: { x: 120, y: 620, w: 20, h: 40 },
+      toOwn: { x: 120, y: 200, w: 20, h: 60 },
+    };
+    const points = routeAround(from, to, avoid);
+    expect(orthogonal(points)).toBe(true);
+    expect(points[0]).toEqual({ x: 130, y: 660 });
+    expect(points.at(-1)).toEqual({ x: 130, y: 200 });
+    const hits = (rect: typeof beside, clearance: number) =>
+      points.filter((point, index) => index + 1 < points.length && segmentHits(point, points[index + 1] as Point, rect, clearance)).length;
+    // Not through, and not along the edge of, the symbol that could be avoided.
+    expect(hits(beside, SYMBOL_CLEARANCE)).toBe(0);
+    // Not through the one in front either: it is only touched where the wire comes in.
+    expect(hits(inFront, 0)).toBe(0);
+    // Its own two symbols are touched by the first and the last lead only.
+    expect(routeHits(points, { hard: [], soft: [], fromOwn: avoid.fromOwn, toOwn: avoid.toOwn }).hard).toBe(0);
+  });
+
+  it("passes along the edge of a symbol that stands in front of a port rather than through it", () => {
+    // Straight up from the port the way is through the symbol, whose foot is where the lead of the port ends.
+    const from = { x: 100, y: 300, side: "top" as const };
+    const to = { x: 100, y: 100, side: "bottom" as const };
+    const inFront = { x: 80, y: 250, w: 40, h: 40 };
+    const avoid = { hard: [inFront], soft: [] };
+    const points = routeAround(from, to, avoid);
+    expect(orthogonal(points)).toBe(true);
+    expect(points[0]).toEqual({ x: 100, y: 300 });
+    expect(points.at(-1)).toEqual({ x: 100, y: 100 });
+    const through = points.filter(
+      (point, index) => index + 1 < points.length && segmentHits(point, points[index + 1] as Point, inFront, 0),
+    );
+    expect(through).toEqual([]);
+    // The straight way would have been shorter.
+    expect(routeHits(routeWire(from, to), avoid).hard).toBeGreaterThan(0);
+  });
+
   it("passes a name tag on the side where the tag is not, when that costs no more", () => {
     // Bus port to bus port with a detour either left or right; the tag of the breaker stands to the right.
     const upper = node("u", "breaker", 400, 40, { name: "CB-UPPER-FEEDER" });
