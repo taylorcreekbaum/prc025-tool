@@ -1,0 +1,1456 @@
+{
+ "slice": "S4",
+ "common_inputs": [],
+ "examples": [
+  {
+   "id": "opt-13a-13b",
+   "options": [
+    "13a",
+    "13b"
+   ],
+   "title": "Example Calculations: Options 13a and 13b",
+   "pdf_pages": [
+    97
+   ],
+   "relay_type": "50/51",
+   "relay_location": "Not stated in the example text itself. Table 1 application for Options 13a/13b: 'Phase overcurrent relay (e.g., 50 or 51) applied at the high-side terminals of the UAT, for which operation of the relay will cause the associated generator to trip'. The current is calculated on the UAT winding voltage V_UAT = 13.8 kV (labelled 'UAT high-side voltage' in the common Input table; Table 1 bus voltage for 13a is '1.0 per unit of the winding nominal voltage of the unit auxiliary transformer') and referred to the relay with the UAT CT ratio CT_UAT = 5000/5. No PT is used.",
+   "narrative": "Option 13a for the UAT assumes the maximum nameplate rating of the winding is utilized for the purposes of the calculations and the appropriate voltage. Similarly, Option 13b uses the measured current while operating at the maximum gross MW capability reported to the Transmission Planner. Only the Option 13a (nameplate) path is worked numerically: Eq. (141) primary current I_pri = UAT_nameplate / (sqrt(3) x V_UAT) with the UAT nameplate 60 MVA (three-phase) and V_UAT = 13.8 kV line-to-line (sqrt(3) written as 1.73 in the numeric line); result in primary amperes as a scalar magnitude (no angle, no power factor). Eq. (142) secondary current I_sec = I_pri / CT_UAT with CT_UAT = 5000/5. Eq. (143) 'To satisfy the 150% margin in Options 13a': I_sec_limit > I_sec x 150% (multiply by 1.50); the overcurrent element shall be set greater than this value. For Option 13b no numbers are given: the measured UAT current at the generator maximum gross MW capability reported to the Transmission Planner takes the place of the Eq. (141) calculated current, and the same 150% margin applies (Table 1). No per-unit conversion, base MVA, GSU data or iteration is involved.",
+   "inputs": [
+    {
+     "name": "Unit auxiliary transformer (UAT) nameplate",
+     "symbol": "UAT_nameplate",
+     "value": 60,
+     "unit": "MVA",
+     "raw": "UAT_nameplate = 60 MVA"
+    },
+    {
+     "name": "UAT high-side voltage",
+     "symbol": "V_UAT",
+     "value": 13.8,
+     "unit": "kV",
+     "raw": "V_UAT = 13.8 kV"
+    },
+    {
+     "name": "UAT CT ratio",
+     "symbol": "CT_UAT",
+     "value": 1000,
+     "unit": "ratio (5000 A / 5 A)",
+     "raw": "CT_UAT = 5000 / 5"
+    },
+    {
+     "name": "Overcurrent pickup margin (Options 13a and 13b)",
+     "symbol": "margin",
+     "value": 150,
+     "unit": "%",
+     "raw": "150%"
+    },
+    {
+     "name": "Square root of 3 as printed in the numeric substitution lines",
+     "symbol": "sqrt(3)",
+     "value": 1.73,
+     "unit": "",
+     "raw": "1.73"
+    }
+   ],
+   "steps": [
+    {
+     "eq": "Eq. (141)",
+     "symbol": "I_pri",
+     "description": "Primary current (I_pri) of the UAT from its maximum nameplate MVA at the UAT winding voltage (Option 13a)",
+     "formula": "I_pri = UAT_nameplate / (sqrt(3) * V_UAT)",
+     "substitution": "I_pri = 60 MVA / (1.73 x 13.8 kV)",
+     "printed_result": "2510.2 A",
+     "value": 2510.2,
+     "angle_deg": null,
+     "unit": "A (primary)"
+    },
+    {
+     "eq": "Eq. (142)",
+     "symbol": "I_sec",
+     "description": "Secondary current (I_sec) at the relay using the UAT CT ratio",
+     "formula": "I_sec = I_pri / CT_UAT",
+     "substitution": "I_sec = 2510.2 A / (5000/5)",
+     "printed_result": "2.51 A",
+     "value": 2.51,
+     "angle_deg": null,
+     "unit": "A (secondary)"
+    },
+    {
+     "eq": "Eq. (143)",
+     "symbol": "I_sec_limit",
+     "description": "Minimum overcurrent pickup: 150% of the calculated secondary current (Option 13a)",
+     "formula": "I_sec_limit > I_sec * 150%",
+     "substitution": "I_sec_limit > 2.51 A x 1.50",
+     "printed_result": "I_sec limit > 3.77 A",
+     "value": 3.77,
+     "angle_deg": null,
+     "unit": "A (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "To satisfy the 150% margin in Options 13a: I_sec limit > I_sec x 150%; I_sec limit > 3.77 A",
+    "limit_kind": "min_overcurrent_pickup",
+    "value": 3.77,
+    "angle_deg": null,
+    "unit": "A",
+    "quantity_basis": "secondary amperes at the relay (UAT CT ratio 5000/5), UAT high-side winding at 13.8 kV; the overcurrent element must be set GREATER than this value. Option 13a (nameplate-derived current) only; Option 13b applies the same 150% to a measured current and has no printed number."
+   },
+   "notes": [
+    "Only Option 13a is worked numerically. Option 13b has no equations or numbers: it substitutes the measured UAT current (at the generator maximum gross MW capability reported to the Transmission Planner) for the nameplate-derived current of Eq. (141) and applies the same 150% margin.",
+    "Eq. (141) rounding quirk: the numeric line shows sqrt(3) as 1.73, but the printed 2510.2 A is reproduced only with exact sqrt(3) = 1.7320508 (60000 / (1.7320508 x 13.8) = 2510.22 A). The literal substitution with 1.73 gives 2513.19 A (about 0.12% higher). Contrast with Eq. (161)/(168) and Eq. (187), whose printed results match the literal 1.73.",
+    "Eq. (142): 2510.2 / 1000 = 2.5102, printed 2.51 A. Eq. (143): 2.51 x 1.50 = 3.765 (and 2.5102 x 1.50 = 3.7653), printed 3.77 A; the limit is printed to two decimals only.",
+    "The margin heading is printed 'To satisfy the 150% margin in Options 13a:' (plural 'Options' but only 13a named).",
+    "The current is a scalar magnitude (no angle is printed and no S* is used), unlike the high-side line overcurrent examples (Options 15a/16a, 15b/16b, 18/19) in this slice.",
+    "The top of PDF page 97 carries the last two lines of the preceding 'Options 11 and 12' example (I_sec limit > 3.473 angle -39.2 deg A x 1.30; I_sec limit > 4.515 angle -39.2 deg A); they belong to that example, not to this one."
+   ]
+  },
+  {
+   "id": "opt-14a",
+   "options": [
+    "14a"
+   ],
+   "title": "Example Calculations: Option 14a",
+   "pdf_pages": [
+    98,
+    99,
+    100
+   ],
+   "relay_type": "21",
+   "relay_location": "Relay installed on the high-side of the GSU transformer (Option 14a also covers relays installed on the remote end of the line), on an Element that connects a GSU transformer to the Transmission system, connected to synchronous generation; phase distance (21) relay directional toward the Transmission system. 'The CTs are located on the high-side of the GSU transformer.' Quantities are on the 345 kV line nominal voltage base (bus voltage 0.85 p.u. x 345 kV = 293.25 kV at the relay location); secondary conversion uses the high-voltage CT ratio 2000/5 and the high-side PT ratio 2000/1.",
+   "narrative": "Option 14a represents the calculation for relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect a GSU transformer to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant that connected to synchronous generation. In this example, the Element is protected by a phase distance (e.g., 21) relay directional toward the Transmission system. The CTs are located on the high-side of the GSU transformer. Eq. (144): P = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW; this nameplate-derived MW is used ONLY to size Q. Eq. (145): Q = 120% x P = 921.1 Mvar (note 120%, not the 150% used for generator-side options). Eq. (146): 'Option 14a, Table 1 - Bus Voltage, calls for a 0.85 per unit of the line nominal voltage for the GSU transformer voltage (Vnom)': V_bus = 0.85 p.u. x V_nom = 0.85 x 345 kV = 293.25 kV line-to-line (no GSU turns ratio and no GSU impedance drop are applied because the relay is on the high-side). Eq. (147): S = P_Synch_reported + jQ, with the real part being the Real Power reported to the Transmission Planner (700.0 MW), not the 767.6 MW of Eq. (144); three-phase MW/Mvar/MVA; the angle of S is the transient load angle (52.77 deg). Eq. (148): Z_pri = V_bus^2 / S* (line-to-line kV squared over the conjugate of three-phase MVA; primary ohms at the angle of S). Eq. (149): Z_sec = Z_pri x CT_ratio_hv / PT_ratio_hv = Z_pri x (2000/5)/(2000/1) = Z_pri x 0.2. Eq. (150): 'To satisfy the 115% margin in Option 14a' Z_sec_limit = Z_sec / 115% (divide by 1.15). Eq. (151): 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is' Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), expressed at the MTA angle (85.0 deg) in secondary ohms. No per-unit base conversion and no iteration are used.",
+   "inputs": [
+    {
+     "name": "Synchronous Generator nameplate (MVA @ rated pf)",
+     "symbol": "GEN_Synch_nameplate",
+     "value": 903,
+     "unit": "MVA",
+     "raw": "GEN_Synch_nameplate = 903 MVA"
+    },
+    {
+     "name": "Synchronous generator rated power factor",
+     "symbol": "pf",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "pf = 0.85"
+    },
+    {
+     "name": "Real Power output in MW as reported to the TP",
+     "symbol": "P_Synch_reported",
+     "value": 700.0,
+     "unit": "MW",
+     "raw": "P_Synch_reported = 700.0 MW"
+    },
+    {
+     "name": "High-side nominal system voltage (Line-to-Line)",
+     "symbol": "V_nom",
+     "value": 345,
+     "unit": "kV",
+     "raw": "V_nom = 345 kV"
+    },
+    {
+     "name": "CT high voltage ratio",
+     "symbol": "CT_ratio_hv",
+     "value": 400,
+     "unit": "ratio (2000 A / 5 A)",
+     "raw": "CT_ratio_hv = 2000 / 5"
+    },
+    {
+     "name": "PT ratio high-side",
+     "symbol": "PT_ratio_hv",
+     "value": 2000,
+     "unit": "ratio (2000 / 1)",
+     "raw": "PT_ratio_hv = 2000 / 1"
+    },
+    {
+     "name": "Bus voltage criterion, per unit of the line nominal voltage at the relay location (Table 1, Option 14a)",
+     "symbol": "V_bus per-unit factor",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "0.85 p.u."
+    },
+    {
+     "name": "Reactive Power factor applied to nameplate-derived MW",
+     "symbol": "Q factor",
+     "value": 120,
+     "unit": "%",
+     "raw": "120%"
+    },
+    {
+     "name": "Impedance margin (Option 14a)",
+     "symbol": "margin",
+     "value": 115,
+     "unit": "%",
+     "raw": "115%"
+    },
+    {
+     "name": "Mho relay maximum torque angle assumed in the example",
+     "symbol": "theta_MTA",
+     "value": 85.0,
+     "unit": "deg",
+     "raw": "maximum torque angle (MTA) set at 85 deg (substituted as 85.0 deg)"
+    }
+   ],
+   "steps": [
+    {
+     "eq": "Eq. (144)",
+     "symbol": "P",
+     "description": "Real Power output (P) derived from generator nameplate MVA at rated power factor (basis for Q only)",
+     "formula": "P = GEN_Synch_nameplate * pf",
+     "substitution": "P = 903 MVA x 0.85",
+     "printed_result": "767.6 MW",
+     "value": 767.6,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (145)",
+     "symbol": "Q",
+     "description": "Reactive Power output (Q): 120% of the nameplate-derived MW value",
+     "formula": "Q = 120% * P",
+     "substitution": "Q = 1.20 x 767.6 MW",
+     "printed_result": "921.1 Mvar",
+     "value": 921.1,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": "Eq. (146)",
+     "symbol": "V_bus",
+     "description": "Bus voltage at the relay location: 0.85 per unit of the line nominal voltage (formula line printed with V_bus; the substitution and result lines are printed with the symbol V_gen)",
+     "formula": "V_bus = 0.85 p.u. * V_nom",
+     "substitution": "V_gen = 0.85 x 345 kV",
+     "printed_result": "V_gen = 293.25 kV",
+     "value": 293.25,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": "Eq. (147)",
+     "symbol": "S",
+     "description": "Apparent power (S) from reported Real Power and the Q of Eq. (145)",
+     "formula": "S = P_Synch_reported + j*Q",
+     "substitution": "S = 700.0 MW + j921.1 Mvar",
+     "printed_result": "1157.0 angle 52.77 deg MVA",
+     "value": 1157.0,
+     "angle_deg": 52.77,
+     "unit": "MVA"
+    },
+    {
+     "eq": null,
+     "symbol": "theta_transient_load_angle",
+     "description": "Transient load angle (angle of S), printed directly under Eq. (147)",
+     "formula": "theta_transient_load_angle = arg(S)",
+     "substitution": "theta_transient_load_angle = 52.77 deg",
+     "printed_result": "52.77 deg",
+     "value": 52.77,
+     "angle_deg": null,
+     "unit": "deg"
+    },
+    {
+     "eq": "Eq. (148)",
+     "symbol": "Z_pri",
+     "description": "Primary impedance (Z_pri) at the 0.85 p.u. high-side bus voltage",
+     "formula": "Z_pri = V_bus^2 / conj(S)",
+     "substitution": "Z_pri = (293.25 kV)^2 / (1157.0 angle -52.77 deg MVA)",
+     "printed_result": "74.335 angle 52.77 deg ohm",
+     "value": 74.335,
+     "angle_deg": 52.77,
+     "unit": "ohm (primary)"
+    },
+    {
+     "eq": "Eq. (149)",
+     "symbol": "CT_ratio_hv/PT_ratio_hv",
+     "description": "Intermediate line of Eq. (149): high-voltage CT ratio divided by high-side PT ratio",
+     "formula": "CT_ratio_hv / PT_ratio_hv",
+     "substitution": "(2000/5) / (2000/1)",
+     "printed_result": "0.2",
+     "value": 0.2,
+     "angle_deg": null,
+     "unit": ""
+    },
+    {
+     "eq": "Eq. (149)",
+     "symbol": "Z_sec",
+     "description": "Secondary impedance (Z_sec) at the relay",
+     "formula": "Z_sec = Z_pri * CT_ratio_hv / PT_ratio_hv",
+     "substitution": "Z_sec = 74.335 angle 52.77 deg ohm x (2000/5)/(2000/1) = 74.335 angle 52.77 deg ohm x 0.2",
+     "printed_result": "14.867 angle 52.77 deg ohm",
+     "value": 14.867,
+     "angle_deg": 52.77,
+     "unit": "ohm (secondary)"
+    },
+    {
+     "eq": "Eq. (150)",
+     "symbol": "Z_sec_limit",
+     "description": "Secondary impedance limit at the load angle after applying the 115% margin of Option 14a",
+     "formula": "Z_sec_limit = Z_sec / 115%",
+     "substitution": "Z_sec_limit = 14.867 angle 52.77 deg ohm / 1.15",
+     "printed_result": "12.928 angle 52.77 deg ohm",
+     "value": 12.928,
+     "angle_deg": 52.77,
+     "unit": "ohm (secondary)"
+    },
+    {
+     "eq": null,
+     "symbol": "theta_transient_load_angle",
+     "description": "Transient load angle (angle of Z_sec_limit), printed again directly under Eq. (150)",
+     "formula": "theta_transient_load_angle = arg(Z_sec_limit)",
+     "substitution": "theta_transient_load_angle = 52.77 deg",
+     "printed_result": "52.77 deg",
+     "value": 52.77,
+     "angle_deg": null,
+     "unit": "deg"
+    },
+    {
+     "eq": "Eq. (151)",
+     "symbol": "cos(theta_MTA - theta_transient_load_angle)",
+     "description": "Intermediate line of Eq. (151): cosine of (MTA minus transient load angle)",
+     "formula": "cos(theta_MTA - theta_transient_load_angle)",
+     "substitution": "cos(85.0 deg - 52.77 deg)",
+     "printed_result": "0.846",
+     "value": 0.846,
+     "angle_deg": null,
+     "unit": ""
+    },
+    {
+     "eq": "Eq. (151)",
+     "symbol": "Z_max",
+     "description": "Maximum allowable mho impedance reach at MTA = 85 deg (upper limit; relay must be set less than this)",
+     "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)",
+     "substitution": "Z_max < 12.928 ohm / cos(85.0 deg - 52.77 deg) = 12.928 ohm / 0.846",
+     "printed_result": "Z_max < 15.283 angle 85.0 deg ohm",
+     "value": 15.283,
+     "angle_deg": 85.0,
+     "unit": "ohm (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is: Z_max < 15.283 angle 85.0 deg ohm",
+    "limit_kind": "max_impedance",
+    "value": 15.283,
+    "angle_deg": 85.0,
+    "unit": "ohm",
+    "quantity_basis": "secondary ohms (CT 2000/5, PT 2000/1, both on the 345 kV high-side of the GSU), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value. Load-point limit before MTA projection is 12.928 ohm at 52.77 deg."
+   },
+   "notes": [
+    "Real part of S in Eq. (147) is P_Synch_reported = 700.0 MW, not the P = 767.6 MW of Eq. (144); the 767.6 MW (nameplate MVA x pf) is used only to derive Q = 120% x P.",
+    "Symbol inconsistency in the standard: Eq. (146) is printed 'V_bus = 0.85 p.u. x V_nom' but its substitution and result lines are printed 'V_gen = 0.85 x 345 kV' and 'V_gen = 293.25 kV'; Eq. (148) then uses V_bus. All three refer to the same 293.25 kV high-side bus voltage. The heading above Eq. (146) also names the quantity 'the GSU transformer voltage (Vnom)'.",
+    "Eq. (144): 903 x 0.85 = 767.55 exactly, printed 767.6 MW. Eq. (145): 1.20 x 767.6 = 921.12 and 1.20 x 767.55 = 921.06; printed 921.1 Mvar here, whereas the Options 15a/16a example prints the same quantity as 921.12 Mvar.",
+    "Eq. (147): |700.0 + j921.1| = 1156.90, printed 1157.0 MVA; angle 52.77 deg. This example carries the angle to two decimals (52.77 deg) and S to one decimal (1157.0), unlike Options 15a/16a (1157 angle 52.8 deg).",
+    "Eq. (148) rounding quirk: (293.25)^2 / 1157.0 = 74.326, but printed 74.335 ohm, which corresponds to the unrounded S (|700 + j921.06| = 1156.87 MVA gives 74.3346 ohm).",
+    "Eq. (149): 74.335 x 0.2 = 14.867 (exact). Eq. (150): 14.867 / 1.15 = 12.9278, printed 12.928 ohm.",
+    "Eq. (151) rounding quirk: the printed substitution 12.928 / 0.846 = 15.281, but the printed result is 15.283 ohm. cos(32.23 deg) = 0.84591 (printed 0.846); 12.928 / 0.84591 = 15.283. A full-precision evaluation from the raw inputs gives 15.2834 ohm, matching the printed 15.283. Tests against intermediate printed values need a tolerance of roughly 0.05%.",
+    "The transient load angle line (52.77 deg) is printed twice: under Eq. (147) and again under Eq. (150). Two steps carry the label Eq. (149) and two carry Eq. (151): the first of each pair is the intermediate line printed inside that equation (the ratio 0.2 and the cosine 0.846).",
+    "The formula line and the cosine substitution of Eq. (151) are on PDF page 99; its last two lines (12.928 ohm / 0.846 and the result) are at the top of page 100.",
+    "Only the high-side-of-GSU relay location is worked. For a relay at the remote end of the line, Table 1 uses 0.85 per unit of the line nominal voltage at the relay location; no separate remote-end numbers are printed for Option 14a (compare Options 15a/16a, which print both cases with identical values)."
+   ]
+  },
+  {
+   "id": "opt-14b",
+   "options": [
+    "14b"
+   ],
+   "title": "Example Calculations: Option 14b",
+   "pdf_pages": [
+    100,
+    101,
+    102,
+    103
+   ],
+   "relay_type": "21",
+   "relay_location": "Relay installed on the high-side of the GSU transformer (Option 14b also covers relays installed on the remote end of the line), on an Element that connects a GSU transformer to the Transmission system, connected to synchronous generation; phase distance (21) relay directional toward the Transmission system. 'The CTs are located on the high-side of the GSU transformer.' Quantities are on the 345 kV line nominal voltage base: the simulated GSU high-side voltage is 1.02 p.u. x 345 kV = 351.9 kV; secondary conversion uses the high-voltage CT ratio 2000/5 and the high-side PT ratio 2000/1.",
+   "narrative": "Option 14b represents the simulation for relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect a GSU transformer to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant connected to synchronous generation. In this example, the Element is protected by a phase distance (e.g., 21) relay directional toward the Transmission system. The CTs are located on the high-side of the GSU transformer. For relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, simulation is used to determine the simulated line voltage at the relay location coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing. This is achieved by modeling a shunt at the remote end (i.e., at the Transmission system) of the line during simulation. The maximum Reactive Power flow and coincident voltage for both the high-side of the GSU transformer and remote end of the line are determined by simulation. The maximum Reactive Power output on the high-side of the GSU transformer and remote end of the line during field-forcing is used as these values will correspond to the lowest apparent impedance at the relay location. The corresponding simulated voltage is also used in the calculation. Note that although the excitation limiter reduces the field, the duration of the Reactive Power output achieved for this condition is sufficient to operate a phase distance relay. Values derived from the simulation: Q = 440.7 Mvar and V_bus_simulated = 1.02 x V_nom = 351.9 kV (line-to-line, 345 kV base). The other value required is the Real Power output, which is modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner: P_reported = 700.0 MW. Eq. (152): S = P_Synch_reported + jQ (three-phase MVA; angle of S is the transient load angle 32.2 deg). Eq. (153): Z_pri = V_bus_simulated^2 / S* (primary ohms). Eq. (154): Z_sec = Z_pri x CT_ratio_hv / PT_ratio_hv = Z_pri x (2000/5)/(2000/1) = Z_pri x 0.2. Eq. (155): 'To satisfy the 115% margin in Option 14b' Z_sec_limit = Z_sec / 115%. Eq. (156): 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is' Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), at 85.0 deg in secondary ohms. No nameplate-derived Q (no 120% factor), no per-unit base conversion and no iteration are used; Q and V come directly from the simulation.",
+   "inputs": [
+    {
+     "name": "Maximum Reactive Power output during field-forcing (from simulation)",
+     "symbol": "Q",
+     "value": 440.7,
+     "unit": "Mvar",
+     "raw": "Q = 440.7 Mvar"
+    },
+    {
+     "name": "Simulated GSU high-side (line) voltage coincident with maximum Q, per unit of line nominal voltage",
+     "symbol": "V_bus_simulated (p.u. of V_nom)",
+     "value": 1.02,
+     "unit": "pu",
+     "raw": "V_bus_simulated = 1.02 x V_nom = 351.9 kV"
+    },
+    {
+     "name": "High-side nominal system voltage (Line-to-Line)",
+     "symbol": "V_nom",
+     "value": 345,
+     "unit": "kV",
+     "raw": "V_nom = 345 kV"
+    },
+    {
+     "name": "Real Power output modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner",
+     "symbol": "P_reported (P_Synch_reported)",
+     "value": 700.0,
+     "unit": "MW",
+     "raw": "P_reported = 700.0 MW"
+    },
+    {
+     "name": "CT high voltage ratio",
+     "symbol": "CT_ratio_hv",
+     "value": 400,
+     "unit": "ratio (2000 A / 5 A)",
+     "raw": "CT_ratio_hv = 2000 / 5"
+    },
+    {
+     "name": "PT ratio high-side",
+     "symbol": "PT_ratio_hv",
+     "value": 2000,
+     "unit": "ratio (2000 / 1)",
+     "raw": "PT_ratio_hv = 2000 / 1"
+    },
+    {
+     "name": "Remote-end line voltage prior to field-forcing imposed in the simulation (Table 1, Option 14b)",
+     "symbol": "pre-field-forcing remote-end voltage",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing"
+    },
+    {
+     "name": "Impedance margin (Option 14b)",
+     "symbol": "margin",
+     "value": 115,
+     "unit": "%",
+     "raw": "115%"
+    },
+    {
+     "name": "Mho relay maximum torque angle assumed in the example",
+     "symbol": "theta_MTA",
+     "value": 85.0,
+     "unit": "deg",
+     "raw": "maximum torque angle (MTA) set at 85 deg (substituted as 85.0 deg)"
+    }
+   ],
+   "steps": [
+    {
+     "eq": null,
+     "symbol": "Q",
+     "description": "GIVEN (simulation result, not computed): maximum Reactive Power output during field-forcing, read from the simulation plot call-out",
+     "formula": "Q = value derived from simulation",
+     "substitution": "Q = 440.7 Mvar",
+     "printed_result": "440.7 Mvar",
+     "value": 440.7,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": null,
+     "symbol": "V_bus_simulated",
+     "description": "Simulated GSU high-side (line) voltage coincident with maximum Q, converted to kV on the 345 kV line nominal voltage (unnumbered equation)",
+     "formula": "V_bus_simulated = 1.02 * V_nom",
+     "substitution": "V_bus_simulated = 1.02 x V_nom (V_nom = 345 kV)",
+     "printed_result": "351.9 kV",
+     "value": 351.9,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": null,
+     "symbol": "P_reported",
+     "description": "GIVEN (not computed): Real Power output modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner (printed as P_reported; used as P_Synch_reported in Eq. (152))",
+     "formula": "P_reported = reported gross MW capability",
+     "substitution": "P_reported = 700.0 MW",
+     "printed_result": "700.0 MW",
+     "value": 700.0,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (152)",
+     "symbol": "S",
+     "description": "Apparent power (S) from reported Real Power and simulated Q",
+     "formula": "S = P_Synch_reported + j*Q",
+     "substitution": "S = 700.0 MW + j440.7 Mvar",
+     "printed_result": "827.2 angle 32.2 deg MVA",
+     "value": 827.2,
+     "angle_deg": 32.2,
+     "unit": "MVA"
+    },
+    {
+     "eq": null,
+     "symbol": "theta_transient_load_angle",
+     "description": "Transient load angle (angle of S), printed directly under Eq. (152)",
+     "formula": "theta_transient_load_angle = arg(S)",
+     "substitution": "theta_transient_load_angle = 32.2 deg",
+     "printed_result": "32.2 deg",
+     "value": 32.2,
+     "angle_deg": null,
+     "unit": "deg"
+    },
+    {
+     "eq": "Eq. (153)",
+     "symbol": "Z_pri",
+     "description": "Primary impedance (Z_pri) at the simulated high-side bus voltage",
+     "formula": "Z_pri = V_bus_simulated^2 / conj(S)",
+     "substitution": "Z_pri = (351.9 kV)^2 / (827.2 angle -32.2 deg MVA)",
+     "printed_result": "149.7 angle 32.2 deg ohm",
+     "value": 149.7,
+     "angle_deg": 32.2,
+     "unit": "ohm (primary)"
+    },
+    {
+     "eq": "Eq. (154)",
+     "symbol": "CT_ratio_hv/PT_ratio_hv",
+     "description": "Intermediate line of Eq. (154): high-voltage CT ratio divided by high-side PT ratio",
+     "formula": "CT_ratio_hv / PT_ratio_hv",
+     "substitution": "(2000/5) / (2000/1)",
+     "printed_result": "0.2",
+     "value": 0.2,
+     "angle_deg": null,
+     "unit": ""
+    },
+    {
+     "eq": "Eq. (154)",
+     "symbol": "Z_sec",
+     "description": "Secondary impedance (Z_sec) at the relay",
+     "formula": "Z_sec = Z_pri * CT_ratio_hv / PT_ratio_hv",
+     "substitution": "Z_sec = 149.7 angle 32.2 deg ohm x (2000/5)/(2000/1) = 149.7 angle 32.2 deg ohm x 0.2",
+     "printed_result": "29.9 angle 32.2 deg ohm",
+     "value": 29.9,
+     "angle_deg": 32.2,
+     "unit": "ohm (secondary)"
+    },
+    {
+     "eq": "Eq. (155)",
+     "symbol": "Z_sec_limit",
+     "description": "Secondary impedance limit at the load angle after applying the 115% margin of Option 14b",
+     "formula": "Z_sec_limit = Z_sec / 115%",
+     "substitution": "Z_sec_limit = 29.9 angle 32.2 deg ohm / 1.15",
+     "printed_result": "26.0 angle 32.2 deg ohm",
+     "value": 26.0,
+     "angle_deg": 32.2,
+     "unit": "ohm (secondary)"
+    },
+    {
+     "eq": null,
+     "symbol": "theta_transient_load_angle",
+     "description": "Transient load angle (angle of Z_sec_limit), printed again directly under Eq. (155)",
+     "formula": "theta_transient_load_angle = arg(Z_sec_limit)",
+     "substitution": "theta_transient_load_angle = 32.2 deg",
+     "printed_result": "32.2 deg",
+     "value": 32.2,
+     "angle_deg": null,
+     "unit": "deg"
+    },
+    {
+     "eq": "Eq. (156)",
+     "symbol": "cos(theta_MTA - theta_transient_load_angle)",
+     "description": "Intermediate line of Eq. (156): cosine of (MTA minus transient load angle), as printed",
+     "formula": "cos(theta_MTA - theta_transient_load_angle)",
+     "substitution": "cos(85.0 deg - 32.2 deg)",
+     "printed_result": "0.61",
+     "value": 0.61,
+     "angle_deg": null,
+     "unit": ""
+    },
+    {
+     "eq": "Eq. (156)",
+     "symbol": "Z_max",
+     "description": "Maximum allowable mho impedance reach at MTA = 85 deg (upper limit; relay must be set less than this)",
+     "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)",
+     "substitution": "Z_max < 26.0 ohm / cos(85.0 deg - 32.2 deg) = 26.0 ohm / 0.61",
+     "printed_result": "Z_max < 43.0 angle 85.0 deg ohm",
+     "value": 43.0,
+     "angle_deg": 85.0,
+     "unit": "ohm (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, then the maximum allowable impedance reach is: Z_max < 43.0 angle 85.0 deg ohm",
+    "limit_kind": "max_impedance",
+    "value": 43.0,
+    "angle_deg": 85.0,
+    "unit": "ohm",
+    "quantity_basis": "secondary ohms (CT 2000/5, PT 2000/1, both on the 345 kV high-side of the GSU), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value. Load-point limit before MTA projection is 26.0 ohm at 32.2 deg."
+   },
+   "notes": [
+    "APPARENT TYPO / rounding error in the standard, Eq. (156): cos(85.0 deg - 32.2 deg) = cos(52.8 deg) = 0.6046, but the intermediate line prints the divisor as 0.61 (a correct two-decimal rounding would be 0.60). The printed final result 43.0 ohm is NOT 26.0 / 0.61 (= 42.62); it equals 26.0 / 0.6046 = 43.00. Test the final value against 43.0 and treat the printed 0.61 as a loosely rounded display value (about 0.9% off).",
+    "Q and the bus voltage are simulation outputs, not calculated: Q = 440.7 Mvar and V = 1.02 p.u. of 345 kV (1.02 x 345 = 351.9 kV exactly). There is no nameplate-derived P or 120% Q step in this option.",
+    "The Real Power is printed as 'P_reported = 700.0 MW' in the simulation text and as 'P_Synch_reported' in Eq. (152); both are the common-table P_Synch_reported = 700.0 MW.",
+    "Eq. (152): |700.0 + j440.7| = 827.17, printed 827.2 MVA; angle 32.19 deg, printed 32.2 deg.",
+    "Eq. (153): (351.9)^2 / 827.2 = 149.70, printed 149.7 ohm. Eq. (154): 149.7 x 0.2 = 29.94, printed 29.9 ohm (results in this example are carried to only one decimal). Eq. (155): 29.9 / 1.15 = 26.0 (exact); 29.94 / 1.15 = 26.03.",
+    "A full-precision evaluation from the raw inputs (700.0 MW, 440.7 Mvar, 351.9 kV, CT/PT factor 0.2, 115%, MTA 85 deg) gives 43.07 ohm; the printed 43.0 comes from the rounded chain (26.0 ohm, 52.8 deg). A tolerance of about 0.2% is needed to match the printed final value from full-precision arithmetic.",
+    "Ambiguity for implementers: the narrative says the maximum Reactive Power output 'on the high-side of the GSU transformer and remote end of the line' is used, but the plot trace supplying 440.7 Mvar is labelled 'Generator Reactive Power' / '[GEN REACTIVE POWER - Q]'. The example simply uses 440.7 Mvar with the GSU high-side voltage (1.02 p.u.). No separate remote-end-of-line calculation is printed, although the narrative says values for both locations are determined by simulation.",
+    "The simulation plot (time axis 0.0 to 10.000 seconds) has three traces with rotated channel legends: 'CHNL# 3937: [GEN REACTIVE POWER - Q]' scaled 0.0 to 10.000 (red, labelled 'Generator Reactive Power'), 'CHNL# 3934: [GSU HIGH-SIDE VOLTAGE]' scaled 0.75000 to 1.2500 (blue, labelled 'GSU High-side Voltage'), and 'CHNL# 3914: [VOLT 28459 [18PALISA345.00]]' scaled 0.75000 to 1.2500 (black, labelled 'Generator Bus Voltage'). Call-out boxes at the instant of maximum reactive power (dashed vertical marker a little after 4 s) read '1.02 p.u.' on the GSU high-side voltage trace and '440.7 Mvar' on the reactive power trace. Only these two call-out values are used in the calculation; nothing else needs to be read off the plot.",
+    "The transient load angle line (32.2 deg) is printed twice: under Eq. (152) and again under Eq. (155). Two steps carry the label Eq. (154) and two carry Eq. (156): the first of each pair is the intermediate line printed inside that equation (the ratio 0.2 and the divisor 0.61).",
+    "Page layout: narrative on PDF page 100; plot, simulation values and the formula line of Eq. (152) on page 101; numeric lines of Eq. (152) through Eq. (155) on page 102; Eq. (156) on page 103."
+   ]
+  },
+  {
+   "id": "opt-15a-16a",
+   "options": [
+    "15a",
+    "16a"
+   ],
+   "title": "Example Calculations: Options 15a and 16a",
+   "pdf_pages": [
+    103,
+    104,
+    105,
+    106
+   ],
+   "relay_type": "50/51/67",
+   "relay_location": "Two cases are worked, both on the 345 kV line nominal voltage base. Case 1 'Calculations at the high-side of the GSU transformer': PTs and CTs located at the high-side of the GSU transformer, 0.85 per unit of the line nominal voltage at the high-side of the GSU (293.25 kV), CT_ratio_hv = 2000/5. Case 2 'Calculations at the remote end of the line from the plant': PTs and CTs located at the remote end of the line, 0.85 per unit of the line nominal voltage at the remote substation bus (293.25 kV), CT_ratio_remote_bus = 2000/5. Option 15a: phase time overcurrent (51) and/or phase instantaneous overcurrent supervisory elements (50); Option 16a: phase directional overcurrent elements (67) directional toward the Transmission system. No PT ratio enters the calculation.",
+   "narrative": "Options 15a and 16a represent the calculation for relay installed on the high-side of the GSU transformer, including relays installed at the remote end of the line, for Elements that connect a GSU transformer to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant connected to synchronous generation. Option 15a represents applying a phase time overcurrent relay (e.g., 51) and/or phase instantaneous overcurrent supervisory elements (e.g., 50) associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications installed on the high-side of the GSU transformer, including relays installed at the remote end of the line. Option 16a represents applying a phase directional instantaneous overcurrent supervisory element (e.g., 67) associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications directional toward the Transmission system installed on the high-side of the GSU and at the remote end of the line and/or a phase time directional overcurrent relay (e.g., 67) directional toward the Transmission system installed on the high-side of the GSU transformer, including relays installed at the remote end of the line. Example calculations are provided for the case where potential transformers (PT) and current transformers (CT) are located at the high-side of the GSU transformer and the 0.85 per unit of the line nominal voltage at the high-side of the GSU transformer. Example calculations are also provided for the case where PTs and CTs are located at the remote end of the line and the 0.85 per unit of the line nominal voltage will be at the remote bus location. In each case: P = GEN_Synch_nameplate x pf = 903 MVA x 0.85 = 767.6 MW (used ONLY to size Q); Q = 120% x P = 921.12 Mvar; bus voltage = 0.85 p.u. x V_nom = 0.85 x 345 kV = 293.25 kV line-to-line at the relay location (no GSU turns ratio, no GSU impedance drop); S = P_Synch_reported + jQ with the reported 700.0 MW as the real part; primary current I_pri = S* / (sqrt(3) x V_bus) (conjugate of S, so the current angle is -52.8 deg; sqrt(3) written as 1.73 in the numeric line); secondary current I_sec = I_pri / CT ratio (2000/5 at either location); 'To satisfy the 115% margin in Options 15a and 16a' I_sec_limit > I_sec x 115%. The two cases use identical numbers and give identical results. No per-unit conversion and no iteration are used.",
+   "inputs": [
+    {
+     "name": "Synchronous Generator nameplate (MVA @ rated pf)",
+     "symbol": "GEN_Synch_nameplate",
+     "value": 903,
+     "unit": "MVA",
+     "raw": "GEN_Synch_nameplate = 903 MVA"
+    },
+    {
+     "name": "Synchronous generator rated power factor",
+     "symbol": "pf",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "pf = 0.85"
+    },
+    {
+     "name": "Real Power output in MW as reported to the TP",
+     "symbol": "P_Synch_reported",
+     "value": 700.0,
+     "unit": "MW",
+     "raw": "P_Synch_reported = 700.0 MW"
+    },
+    {
+     "name": "High-side nominal system voltage (Line-to-Line)",
+     "symbol": "V_nom",
+     "value": 345,
+     "unit": "kV",
+     "raw": "V_nom = 345 kV"
+    },
+    {
+     "name": "CT high voltage ratio",
+     "symbol": "CT_ratio_hv",
+     "value": 400,
+     "unit": "ratio (2000 A / 5 A)",
+     "raw": "CT_ratio_hv = 2000 / 5"
+    },
+    {
+     "name": "CT remote substation bus",
+     "symbol": "CT_ratio_remote_bus",
+     "value": 400,
+     "unit": "ratio (2000 A / 5 A)",
+     "raw": "CT_ratio_remote_bus = 2000 / 5"
+    },
+    {
+     "name": "Bus voltage criterion, per unit of the line nominal voltage at the relay location (Table 1, Options 15a and 16a)",
+     "symbol": "V_bus per-unit factor",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "0.85 p.u."
+    },
+    {
+     "name": "Reactive Power factor applied to nameplate-derived MW",
+     "symbol": "Q factor",
+     "value": 120,
+     "unit": "%",
+     "raw": "120%"
+    },
+    {
+     "name": "Overcurrent pickup margin (Options 15a and 16a)",
+     "symbol": "margin",
+     "value": 115,
+     "unit": "%",
+     "raw": "115%"
+    },
+    {
+     "name": "Square root of 3 as printed in the numeric substitution lines",
+     "symbol": "sqrt(3)",
+     "value": 1.73,
+     "unit": "",
+     "raw": "1.73"
+    }
+   ],
+   "steps": [
+    {
+     "eq": "Eq. (157)",
+     "symbol": "P",
+     "description": "Case 1 (relay at the high-side of the GSU transformer): Real Power output (P) derived from generator nameplate MVA at rated power factor (basis for Q only)",
+     "formula": "P = GEN_Synch_nameplate * pf",
+     "substitution": "P = 903 MVA x 0.85",
+     "printed_result": "767.6 MW",
+     "value": 767.6,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (158)",
+     "symbol": "Q",
+     "description": "Case 1 (high-side of GSU): Reactive Power output (Q), 120% of the nameplate-derived MW value",
+     "formula": "Q = 120% * P",
+     "substitution": "Q = 1.20 x 767.6 MW",
+     "printed_result": "921.12 Mvar",
+     "value": 921.12,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": "Eq. (159)",
+     "symbol": "V_bus",
+     "description": "Case 1 (high-side of GSU): bus voltage, 0.85 per unit of the line nominal voltage",
+     "formula": "V_bus = 0.85 p.u. * V_nom",
+     "substitution": "V_bus = 0.85 x 345 kV",
+     "printed_result": "293.25 kV",
+     "value": 293.25,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": "Eq. (160)",
+     "symbol": "S",
+     "description": "Case 1 (high-side of GSU): apparent power (S) from reported Real Power and the Q of Eq. (158)",
+     "formula": "S = P_Synch_reported + j*Q",
+     "substitution": "S = 700.0 MW + j921.12 Mvar",
+     "printed_result": "1157 angle 52.8 deg MVA",
+     "value": 1157,
+     "angle_deg": 52.8,
+     "unit": "MVA"
+    },
+    {
+     "eq": "Eq. (161)",
+     "symbol": "I_pri",
+     "description": "Case 1 (high-side of GSU): primary current (phasor, from conjugate of S) at the 0.85 p.u. bus voltage",
+     "formula": "I_pri = conj(S) / (sqrt(3) * V_bus)",
+     "substitution": "I_pri = 1157 angle -52.8 deg MVA / (1.73 x 293.25 kV)",
+     "printed_result": "2280.6 angle -52.8 deg A",
+     "value": 2280.6,
+     "angle_deg": -52.8,
+     "unit": "A (primary)"
+    },
+    {
+     "eq": "Eq. (162)",
+     "symbol": "I_sec",
+     "description": "Case 1 (high-side of GSU): secondary current at the relay using the high-voltage CT ratio",
+     "formula": "I_sec = I_pri / CT_ratio_hv",
+     "substitution": "I_sec = 2280.6 angle -52.8 deg A / (2000/5)",
+     "printed_result": "5.701 angle -52.8 deg A",
+     "value": 5.701,
+     "angle_deg": -52.8,
+     "unit": "A (secondary)"
+    },
+    {
+     "eq": "Eq. (163)",
+     "symbol": "I_sec_limit",
+     "description": "Case 1 (high-side of GSU): minimum overcurrent pickup, 115% of the calculated secondary current",
+     "formula": "I_sec_limit > I_sec * 115%",
+     "substitution": "I_sec_limit > 5.701 angle -52.8 deg A x 1.15",
+     "printed_result": "I_sec limit > 6.56 angle -52.8 deg A",
+     "value": 6.56,
+     "angle_deg": -52.8,
+     "unit": "A (secondary)"
+    },
+    {
+     "eq": "Eq. (164)",
+     "symbol": "P",
+     "description": "Case 2 (relay at the remote end of the line from the plant): Real Power output (P) derived from generator nameplate MVA at rated power factor (basis for Q only)",
+     "formula": "P = GEN_Synch_nameplate * pf",
+     "substitution": "P = 903 MVA x 0.85",
+     "printed_result": "767.6 MW",
+     "value": 767.6,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (165)",
+     "symbol": "Q",
+     "description": "Case 2 (remote end of line): Reactive Power output (Q), 120% of the nameplate-derived MW value",
+     "formula": "Q = 120% * P",
+     "substitution": "Q = 1.20 x 767.6 MW",
+     "printed_result": "921.12 Mvar",
+     "value": 921.12,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": "Eq. (166)",
+     "symbol": "V_bus_remote_substation",
+     "description": "Case 2 (remote end of line): bus voltage at the remote substation bus (the relay location), 0.85 per unit of the line nominal voltage",
+     "formula": "V_bus_remote_substation = 0.85 p.u. * V_nom",
+     "substitution": "V_bus_remote_substation = 0.85 x 345 kV",
+     "printed_result": "293.25 kV",
+     "value": 293.25,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": "Eq. (167)",
+     "symbol": "S",
+     "description": "Case 2 (remote end of line): apparent power (S) from reported Real Power and the Q of Eq. (165)",
+     "formula": "S = P_Synch_reported + j*Q",
+     "substitution": "S = 700.0 MW + j921.12 Mvar",
+     "printed_result": "1157 angle 52.8 deg MVA",
+     "value": 1157,
+     "angle_deg": 52.8,
+     "unit": "MVA"
+    },
+    {
+     "eq": "Eq. (168)",
+     "symbol": "I_pri",
+     "description": "Case 2 (remote end of line): primary current (phasor, from conjugate of S) at the remote substation bus voltage",
+     "formula": "I_pri = conj(S) / (sqrt(3) * V_bus_remote_substation)",
+     "substitution": "I_pri = 1157 angle -52.8 deg MVA / (1.73 x 293.25 kV)",
+     "printed_result": "2280.6 angle -52.8 deg A",
+     "value": 2280.6,
+     "angle_deg": -52.8,
+     "unit": "A (primary)"
+    },
+    {
+     "eq": "Eq. (169)",
+     "symbol": "I_sec",
+     "description": "Case 2 (remote end of line): secondary current at the relay using the remote substation bus CT ratio (denominator printed as CT with subscript 'CT_ratio_remote_bus')",
+     "formula": "I_sec = I_pri / CT_ratio_remote_bus",
+     "substitution": "I_sec = 2280.6 angle -52.8 deg A / (2000/5)",
+     "printed_result": "5.701 angle -52.8 deg A",
+     "value": 5.701,
+     "angle_deg": -52.8,
+     "unit": "A (secondary)"
+    },
+    {
+     "eq": "Eq. (170)",
+     "symbol": "I_sec_limit",
+     "description": "Case 2 (remote end of line): minimum overcurrent pickup, 115% of the calculated secondary current",
+     "formula": "I_sec_limit > I_sec * 115%",
+     "substitution": "I_sec_limit > 5.701 angle -52.8 deg A x 1.15",
+     "printed_result": "I_sec limit > 6.56 angle -52.8 deg A",
+     "value": 6.56,
+     "angle_deg": -52.8,
+     "unit": "A (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "To satisfy the 115% margin in Options 15a and 16a: I_sec limit > I_sec x 115%; I_sec limit > 6.56 angle -52.8 deg A (printed identically for the high-side-of-GSU case, Eq. (163), and the remote-end-of-line case, Eq. (170))",
+    "limit_kind": "min_overcurrent_pickup",
+    "value": 6.56,
+    "angle_deg": -52.8,
+    "unit": "A",
+    "quantity_basis": "secondary amperes at the relay (CT 2000/5 at the high-side of the GSU, or CT 2000/5 at the remote substation bus), 345 kV base at 0.85 p.u. voltage; the overcurrent element must be set GREATER than this magnitude (the printed angle -52.8 deg is the current phase angle from S*, not a setting)."
+   },
+   "notes": [
+    "Two cases are printed, each with its own set of numbered equations: Eq. (157)-(163) 'Calculations at the high-side of the GSU transformer' and Eq. (164)-(170) 'Calculations at the remote end of the line from the plant'. Every number is identical in the two cases because the same 0.85 p.u. of the 345 kV line nominal voltage is applied at the relay location and both CT ratios are 2000/5; only the symbols differ (V_bus vs V_bus_remote_substation, CT_ratio_hv vs CT_ratio_remote_bus). No line impedance or line losses are modelled.",
+    "Typo in the standard, Eq. (169): the denominator is printed as 'CT' with the subscript 'CT_ratio_remote_bus' (a doubled 'CT'); it means CT_ratio_remote_bus = 2000/5 from the common Input table.",
+    "Real part of S in Eq. (160)/(167) is P_Synch_reported = 700.0 MW, not the P = 767.6 MW of Eq. (157)/(164); the 767.6 MW (nameplate MVA x pf) is used only to derive Q = 120% x P.",
+    "Eq. (158)/(165): Q is printed as 921.12 Mvar (the literal 1.20 x 767.6), whereas the Option 14a example prints the same quantity as 921.1 Mvar. With the unrounded P (767.55 MW) Q would be 921.06 Mvar.",
+    "Eq. (160)/(167): |700.0 + j921.12| = 1156.92, printed 1157 MVA (no decimal); angle 52.77 deg, printed 52.8 deg (Option 14a prints 1157.0 angle 52.77 deg).",
+    "Eq. (161)/(168): the printed 2280.6 A matches the LITERAL substitution with 1.73 (1157 / (1.73 x 293.25) = 2280.60 A). Exact sqrt(3) would give 2277.9 A (about 0.12% lower). Contrast with Eq. (141) and Eq. (172), whose printed results match exact sqrt(3).",
+    "Eq. (162)/(169): 2280.6 / 400 = 5.7015, printed 5.701 A. Eq. (163)/(170): 5.701 x 1.15 = 6.556, printed 6.56 A; the limit is printed to two decimals only.",
+    "The heading above Eq. (159) names only 'Option 15a, Table 1 - Bus Voltage', while the heading above Eq. (166) names 'Option 15a and 16a'; the same 0.85 p.u. criterion applies to both options.",
+    "The current is a phasor with angle -52.8 deg because Eq. (161)/(168) use S* (conjugate of S); the pickup criterion applies to the magnitude. The narrative mentions PTs but no PT ratio is used in the overcurrent calculation. No directional (67) characteristic is evaluated for Option 16a; the same pickup applies.",
+    "Page layout: narrative on PDF pages 103-104; Eq. (157)-(161) formula/substitution on page 104; Eq. (161) result through the substitution line of Eq. (166) on page 105; Eq. (166) result through Eq. (170) on page 106."
+   ]
+  },
+  {
+   "id": "opt-15b-16b",
+   "options": [
+    "15b",
+    "16b"
+   ],
+   "title": "Example Calculations: Options 15b and 16b",
+   "pdf_pages": [
+    107,
+    108,
+    109
+   ],
+   "relay_type": "50/51/67",
+   "relay_location": "Relays installed on the high-side of the GSU transformer (Options 15b/16b also cover relays at the remote end of the line), on an Element that connects a GSU transformer to the Transmission system, connected to synchronous generation. Quantities are on the 345 kV line nominal voltage base: the simulated GSU high-side voltage is 1.02 p.u. x 345 kV = 351.9 kV; the secondary current uses the high-voltage CT ratio CT_ratio_hv = 2000/5. Option 15b: phase time overcurrent (51) and/or phase instantaneous overcurrent supervisory elements (50); Option 16b: phase directional overcurrent elements (67) directional toward the Transmission system. No PT ratio enters the calculation.",
+   "narrative": "Options 15b and 16b represent the calculation for relays installed on the high-side of the GSU transformer, including relays installed at the remote end of the line, for Elements that connect a GSU transformer to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant connected to synchronous generation. Option 15b represents applying a phase time overcurrent relay (e.g., 51) and/or phase instantaneous overcurrent supervisory elements (e.g., 50) associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications installed on the high-side of the GSU transformer, including relays at the remote end of the line. Option 16b represents applying a phase directional instantaneous overcurrent supervisory element (e.g., 67) associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications directional toward the Transmission system and/or a phase directional time overcurrent relay (e.g., 67) directional toward the Transmission system installed on the high-side of the GSU, including relays at the remote end of the line. Example calculations are provided for the case where relays are installed on the high-side of the GSU transformer, including relays installed on the remote end of line. Simulation is used to determine the line voltage at the relay location coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing. This is achieved by modeling a shunt at the remote end (i.e., at the Transmission system) of the line during simulation. The maximum Reactive Power flow and coincident voltage for both the high-side of the GSU transformer and remote end of the line are determined by simulation. The maximum Reactive Power output on the high-side of the GSU transformer and remote end of the line during field-forcing is used as these values will correspond to the lowest apparent impedance at the relay location. The corresponding simulated voltage is also used in the calculation. Note that although the excitation limiter reduces the field, the duration of the Reactive Power output achieved for this condition is sufficient to operate a phase overcurrent relay. Values derived from the simulation: Q = 440.7 Mvar and V_bus_simulated = 1.02 x V_nom = 351.9 kV (line-to-line, 345 kV base). The other value required is the Real Power output, which is modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner: P_reported = 700.0 MW. Eq. (171): S = P_Synch_reported + jQ. Eq. (172): primary current I_pri = S* / (sqrt(3) x V_bus_simulated) (conjugate of S, so the current angle is -32.2 deg; sqrt(3) written as 1.73 in the numeric line). Eq. (173): I_sec = I_pri / CT_ratio_hv with CT 2000/5. Eq. (174): 'To satisfy the 115% margin in Options 15b and 16b' I_sec_limit > I_sec x 115%. No nameplate-derived Q (no 120% factor), no per-unit base conversion and no iteration are used; Q and V come directly from the simulation.",
+   "inputs": [
+    {
+     "name": "Maximum Reactive Power output during field-forcing (from simulation)",
+     "symbol": "Q",
+     "value": 440.7,
+     "unit": "Mvar",
+     "raw": "Q = 440.7 Mvar"
+    },
+    {
+     "name": "Simulated GSU high-side (line) voltage coincident with maximum Q, per unit of line nominal voltage",
+     "symbol": "V_bus_simulated (p.u. of V_nom)",
+     "value": 1.02,
+     "unit": "pu",
+     "raw": "V_bus_simulated = 1.02 x V_nom = 351.9 kV"
+    },
+    {
+     "name": "High-side nominal system voltage (Line-to-Line)",
+     "symbol": "V_nom",
+     "value": 345,
+     "unit": "kV",
+     "raw": "V_nom = 345 kV"
+    },
+    {
+     "name": "Real Power output modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner",
+     "symbol": "P_reported (P_Synch_reported)",
+     "value": 700.0,
+     "unit": "MW",
+     "raw": "P_reported = 700.0 MW"
+    },
+    {
+     "name": "CT high voltage ratio",
+     "symbol": "CT_ratio_hv",
+     "value": 400,
+     "unit": "ratio (2000 A / 5 A)",
+     "raw": "CT_ratio_hv = 2000 / 5"
+    },
+    {
+     "name": "Remote-end line voltage prior to field-forcing imposed in the simulation (Table 1, Options 15b and 16b)",
+     "symbol": "pre-field-forcing remote-end voltage",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing"
+    },
+    {
+     "name": "Overcurrent pickup margin (Options 15b and 16b)",
+     "symbol": "margin",
+     "value": 115,
+     "unit": "%",
+     "raw": "115%"
+    },
+    {
+     "name": "Square root of 3 as printed in the numeric substitution lines",
+     "symbol": "sqrt(3)",
+     "value": 1.73,
+     "unit": "",
+     "raw": "1.73"
+    }
+   ],
+   "steps": [
+    {
+     "eq": null,
+     "symbol": "Q",
+     "description": "GIVEN (simulation result, not computed): maximum Reactive Power output during field-forcing, read from the simulation plot call-out",
+     "formula": "Q = value derived from simulation",
+     "substitution": "Q = 440.7 Mvar",
+     "printed_result": "440.7 Mvar",
+     "value": 440.7,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": null,
+     "symbol": "V_bus_simulated",
+     "description": "Simulated GSU high-side (line) voltage coincident with maximum Q, converted to kV on the 345 kV line nominal voltage (unnumbered equation)",
+     "formula": "V_bus_simulated = 1.02 * V_nom",
+     "substitution": "V_bus_simulated = 1.02 x V_nom (V_nom = 345 kV)",
+     "printed_result": "351.9 kV",
+     "value": 351.9,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": null,
+     "symbol": "P_reported",
+     "description": "GIVEN (not computed): Real Power output modeled in the simulation at 100% of the gross MW capability reported to the Transmission Planner (printed as P_reported; used as P_Synch_reported in Eq. (171))",
+     "formula": "P_reported = reported gross MW capability",
+     "substitution": "P_reported = 700.0 MW",
+     "printed_result": "700.0 MW",
+     "value": 700.0,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (171)",
+     "symbol": "S",
+     "description": "Apparent power (S) from reported Real Power and simulated Q",
+     "formula": "S = P_Synch_reported + j*Q",
+     "substitution": "S = 700.0 MW + j440.7 Mvar",
+     "printed_result": "827.2 angle 32.2 deg MVA",
+     "value": 827.2,
+     "angle_deg": 32.2,
+     "unit": "MVA"
+    },
+    {
+     "eq": "Eq. (172)",
+     "symbol": "I_pri",
+     "description": "Primary current (phasor, from conjugate of S) at the simulated high-side bus voltage",
+     "formula": "I_pri = conj(S) / (sqrt(3) * V_bus_simulated)",
+     "substitution": "I_pri = 827.2 angle -32.2 deg MVA / (1.73 x 351.9 kV)",
+     "printed_result": "1357.1 angle -32.2 deg A",
+     "value": 1357.1,
+     "angle_deg": -32.2,
+     "unit": "A (primary)"
+    },
+    {
+     "eq": "Eq. (173)",
+     "symbol": "I_sec",
+     "description": "Secondary current at the relay using the high-voltage CT ratio",
+     "formula": "I_sec = I_pri / CT_ratio_hv",
+     "substitution": "I_sec = 1357.1 angle -32.2 deg A / (2000/5)",
+     "printed_result": "3.39 angle -32.2 deg A",
+     "value": 3.39,
+     "angle_deg": -32.2,
+     "unit": "A (secondary)"
+    },
+    {
+     "eq": "Eq. (174)",
+     "symbol": "I_sec_limit",
+     "description": "Minimum overcurrent pickup: 115% of the calculated secondary current",
+     "formula": "I_sec_limit > I_sec * 115%",
+     "substitution": "I_sec_limit > 3.39 angle -32.2 deg A x 1.15",
+     "printed_result": "I_sec limit > 3.90 angle -32.2 deg A",
+     "value": 3.9,
+     "angle_deg": -32.2,
+     "unit": "A (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "To satisfy the 115% margin in Options 15b and 16b: I_sec limit > I_sec x 115%; I_sec limit > 3.90 angle -32.2 deg A",
+    "limit_kind": "min_overcurrent_pickup",
+    "value": 3.9,
+    "angle_deg": -32.2,
+    "unit": "A",
+    "quantity_basis": "secondary amperes at the relay (CT 2000/5 on the 345 kV high-side of the GSU), simulated high-side voltage 351.9 kV; the overcurrent element must be set GREATER than this magnitude (the printed angle -32.2 deg is the current phase angle from S*, not a setting)."
+   },
+   "notes": [
+    "Q and the bus voltage are simulation outputs, not calculated: Q = 440.7 Mvar and V = 1.02 p.u. of 345 kV (1.02 x 345 = 351.9 kV exactly). The same plot and the same two values are used as in the Option 14b example. There is no nameplate-derived P or 120% Q step in these options.",
+    "The Real Power is printed as 'P_reported = 700.0 MW' in the simulation text and as 'P_Synch_reported' in Eq. (171); both are the common-table P_Synch_reported = 700.0 MW.",
+    "Eq. (171): |700.0 + j440.7| = 827.17, printed 827.2 MVA; angle 32.19 deg, printed 32.2 deg. Unlike Option 14b, no separate 'transient load angle' line is printed.",
+    "Eq. (172) rounding quirk: the numeric line shows sqrt(3) as 1.73, but 827.2 / (1.73 x 351.9) = 1358.8 A. The printed 1357.1 A is reproduced with exact sqrt(3) and the unrounded S (827.174 / (1.7320508 x 351.9) = 1357.12 A); exact sqrt(3) with the rounded 827.2 gives 1357.16 A. Contrast with Eq. (161)/(168) and Eq. (187), whose printed results match the literal 1.73.",
+    "Eq. (173): 1357.1 / 400 = 3.39275, printed 3.39 A (two decimals). Eq. (174): 3.39 x 1.15 = 3.8985, printed 3.90 A; with the unrounded I_sec (3.3928 A) the product is 3.9017 A. The limit is printed to two decimals only.",
+    "Ambiguity for implementers: the narrative says the maximum Reactive Power output 'on the high-side of the GSU transformer and remote end of the line' is used, but the plot trace supplying 440.7 Mvar is labelled 'Generator Reactive Power' / '[GEN REACTIVE POWER - Q]'. Only one calculation (GSU high-side voltage, CT_ratio_hv) is printed; no separate remote-end-of-line numbers are given, although the narrative says values for both locations are determined by simulation.",
+    "The simulation plot (time axis 0.0 to 10.000 seconds) has three traces with rotated channel legends: 'CHNL# 3937: [GEN REACTIVE POWER - Q]' scaled 0.0 to 10.000 (red, labelled 'Generator Reactive Power'), 'CHNL# 3934: [GSU HIGH-SIDE VOLTAGE]' scaled 0.75000 to 1.2500 (blue, labelled 'GSU High-side Voltage'), and 'CHNL# 3914: [VOLT 28459 [18PALISA345.00]]' scaled 0.75000 to 1.2500 (black, labelled 'Generator Bus Voltage'). Call-out boxes at the instant of maximum reactive power (dashed vertical marker a little after 4 s) read '1.02 p.u.' on the GSU high-side voltage trace and '440.7 Mvar' on the reactive power trace. Only these two call-out values are used in the calculation; nothing else needs to be read off the plot.",
+    "The current is a phasor with angle -32.2 deg because Eq. (172) uses S* (conjugate of S); the pickup criterion applies to the magnitude. No directional (67) characteristic is evaluated for Option 16b; the same pickup applies.",
+    "Page layout: narrative on PDF page 107; plot, simulation values and the formula line of Eq. (171) on page 108; numeric lines of Eq. (171) through Eq. (174) on page 109."
+   ]
+  },
+  {
+   "id": "opt-17",
+   "options": [
+    "17"
+   ],
+   "title": "Example Calculations: Option 17",
+   "pdf_pages": [
+    109,
+    110,
+    111
+   ],
+   "relay_type": "21",
+   "relay_location": "Relays installed on the high-side of the GSU transformer (Option 17 also covers relays installed on the remote end of the line), on an Element that connects a GSU transformer for three asynchronous generators to the Transmission system; phase distance (21) relay directional toward the Transmission system. Quantities are on the 345 kV line nominal voltage base (bus voltage 1.0 p.u. x 345 kV = 345.0 kV at the relay location); secondary conversion uses the asynchronous high-voltage CT ratio 300/5 and the high-side PT ratio 2000/1.",
+   "narrative": "Option 17 represents the calculation for relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect a GSU transformer for three asynchronous generators to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant that is applying a phase distance relay (e.g., 21) directional toward the Transmission system. In this application it was assumed 20 Mvar of total static compensation was added (MVAR_static = 15 Mvar plus MVAR_gen_static = 5 Mvar). Eq. (175): aggregate Real Power P_Asynch = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW. Eq. (176): aggregate Reactive Power Q_Asynch = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar. Eq. (177): 'Option 17, Table 1 - Bus Voltage, calls for a 1.0 per unit of the line nominal voltage for the bus voltage (Vbus)': V_bus = 1.0 p.u. x V_nom = 1.0 x 345 kV = 345.0 kV line-to-line (no GSU turns ratio applied because the relay is on the high-side). Eq. (178): S = P + jQ (three-phase MW/Mvar/MVA; nameplate-derived P and Q are both used directly, there is no 'reported' MW for asynchronous generation). Eq. (179): Z_pri = V_bus^2 / S* (primary ohms at the angle of S). Eq. (180): Z_sec = Z_pri x CT_Asynch_ratio_hv / PT_ratio_hv = Z_pri x (300/5)/(2000/1) = Z_pri x 0.03. Eq. (181): 'To satisfy the 130% margin in Option 17' Z_sec_limit = Z_sec / 130% (divide by 1.30); transient load angle 39.2 deg. Eq. (182): 'Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, and then the maximum allowable impedance reach is' Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle), at 85.0 deg in secondary ohms. No per-unit base conversion and no iteration are used.",
+   "inputs": [
+    {
+     "name": "Number of asynchronous generators aggregated",
+     "symbol": "n",
+     "value": 3,
+     "unit": "",
+     "raw": "three asynchronous generators (factor 3 x in the P and Q equations)"
+    },
+    {
+     "name": "Asynchronous generator nameplate (MVA @ rated pf)",
+     "symbol": "GEN_Asynch_nameplate",
+     "value": 40,
+     "unit": "MVA",
+     "raw": "GEN_Asynch_nameplate = 40 MVA"
+    },
+    {
+     "name": "Asynchronous generator rated power factor",
+     "symbol": "pf",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "pf = 0.85"
+    },
+    {
+     "name": "Reactive Power output of static reactive device",
+     "symbol": "MVAR_static",
+     "value": 15,
+     "unit": "Mvar",
+     "raw": "MVAR_static = 15 Mvar"
+    },
+    {
+     "name": "Reactive Power output of static reactive device generation",
+     "symbol": "MVAR_gen_static",
+     "value": 5,
+     "unit": "Mvar",
+     "raw": "MVAR_gen_static = 5 Mvar"
+    },
+    {
+     "name": "Total static compensation assumed in the narrative (= MVAR_static + MVAR_gen_static)",
+     "symbol": "total static compensation",
+     "value": 20,
+     "unit": "Mvar",
+     "raw": "20 Mvar of total static compensation"
+    },
+    {
+     "name": "High-side nominal system voltage (Line-to-Line)",
+     "symbol": "V_nom",
+     "value": 345,
+     "unit": "kV",
+     "raw": "V_nom = 345 kV"
+    },
+    {
+     "name": "Asynchronous high voltage CT ratio",
+     "symbol": "CT_Asynch_ratio_hv",
+     "value": 60,
+     "unit": "ratio (300 A / 5 A)",
+     "raw": "CT_Asynch_ratio_hv = 300 / 5"
+    },
+    {
+     "name": "PT ratio high-side",
+     "symbol": "PT_ratio_hv",
+     "value": 2000,
+     "unit": "ratio (2000 / 1)",
+     "raw": "PT_ratio_hv = 2000 / 1"
+    },
+    {
+     "name": "Bus voltage criterion, per unit of the line nominal voltage at the relay location (Table 1, Option 17)",
+     "symbol": "V_bus per-unit factor",
+     "value": 1.0,
+     "unit": "pu",
+     "raw": "1.0 p.u."
+    },
+    {
+     "name": "Impedance margin (Option 17)",
+     "symbol": "margin",
+     "value": 130,
+     "unit": "%",
+     "raw": "130%"
+    },
+    {
+     "name": "Mho relay maximum torque angle assumed in the example",
+     "symbol": "theta_MTA",
+     "value": 85.0,
+     "unit": "deg",
+     "raw": "maximum torque angle (MTA) set at 85 deg (substituted as 85.0 deg)"
+    }
+   ],
+   "steps": [
+    {
+     "eq": "Eq. (175)",
+     "symbol": "P_Asynch",
+     "description": "Aggregate Real Power output of three asynchronous generators from nameplate MVA at rated power factor",
+     "formula": "P_Asynch = 3 * GEN_Asynch_nameplate * pf",
+     "substitution": "P_Asynch = 3 x 40 MVA x 0.85",
+     "printed_result": "102.0 MW",
+     "value": 102.0,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (176)",
+     "symbol": "Q_Asynch",
+     "description": "Aggregate Reactive Power output: static devices plus three generators at rated power factor",
+     "formula": "Q_Asynch = MVAR_static + MVAR_gen_static + (3 * GEN_Asynch_nameplate * sin(acos(pf)))",
+     "substitution": "Q_Asynch = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85)))",
+     "printed_result": "83.2 Mvar",
+     "value": 83.2,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": "Eq. (177)",
+     "symbol": "V_bus",
+     "description": "Bus voltage at the relay location: 1.0 per unit of the line nominal voltage (formula line printed with V_bus; the substitution and result lines are printed with the symbol V_gen)",
+     "formula": "V_bus = 1.0 p.u. * V_nom",
+     "substitution": "V_gen = 1.0 x 345 kV",
+     "printed_result": "V_gen = 345.0 kV",
+     "value": 345.0,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": "Eq. (178)",
+     "symbol": "S",
+     "description": "Aggregate apparent power (S) from the P of Eq. (175) and the Q of Eq. (176)",
+     "formula": "S = P + j*Q",
+     "substitution": "S = 102.0 MW + j83.2 Mvar",
+     "printed_result": "131.6 angle 39.2 deg MVA",
+     "value": 131.6,
+     "angle_deg": 39.2,
+     "unit": "MVA"
+    },
+    {
+     "eq": "Eq. (179)",
+     "symbol": "Z_pri",
+     "description": "Primary impedance (Z_pri) at the 1.0 p.u. high-side bus voltage",
+     "formula": "Z_pri = V_bus^2 / conj(S)",
+     "substitution": "Z_pri = (345.0 kV)^2 / (131.6 angle -39.2 deg MVA)",
+     "printed_result": "904.4 angle 39.2 deg ohm",
+     "value": 904.4,
+     "angle_deg": 39.2,
+     "unit": "ohm (primary)"
+    },
+    {
+     "eq": "Eq. (180)",
+     "symbol": "CT_Asynch_ratio_hv/PT_ratio_hv",
+     "description": "Intermediate line of Eq. (180): asynchronous high-voltage CT ratio divided by high-side PT ratio",
+     "formula": "CT_Asynch_ratio_hv / PT_ratio_hv",
+     "substitution": "(300/5) / (2000/1)",
+     "printed_result": "0.03",
+     "value": 0.03,
+     "angle_deg": null,
+     "unit": ""
+    },
+    {
+     "eq": "Eq. (180)",
+     "symbol": "Z_sec",
+     "description": "Secondary impedance (Z_sec) at the relay",
+     "formula": "Z_sec = Z_pri * CT_Asynch_ratio_hv / PT_ratio_hv",
+     "substitution": "Z_sec = 904.4 angle 39.2 deg ohm x (300/5)/(2000/1) = 904.4 angle 39.2 deg ohm x 0.03",
+     "printed_result": "27.13 angle 39.2 deg ohm",
+     "value": 27.13,
+     "angle_deg": 39.2,
+     "unit": "ohm (secondary)"
+    },
+    {
+     "eq": "Eq. (181)",
+     "symbol": "Z_sec_limit",
+     "description": "Secondary impedance limit at the load angle after applying the 130% margin of Option 17",
+     "formula": "Z_sec_limit = Z_sec / 130%",
+     "substitution": "Z_sec_limit = 27.13 angle 39.2 deg ohm / 1.30",
+     "printed_result": "20.869 angle 39.2 deg ohm",
+     "value": 20.869,
+     "angle_deg": 39.2,
+     "unit": "ohm (secondary)"
+    },
+    {
+     "eq": null,
+     "symbol": "theta_transient_load_angle",
+     "description": "Transient load angle (angle of Z_sec_limit), printed directly under Eq. (181)",
+     "formula": "theta_transient_load_angle = arg(Z_sec_limit)",
+     "substitution": "theta_transient_load_angle = 39.2 deg",
+     "printed_result": "39.2 deg",
+     "value": 39.2,
+     "angle_deg": null,
+     "unit": "deg"
+    },
+    {
+     "eq": "Eq. (182)",
+     "symbol": "cos(theta_MTA - theta_transient_load_angle)",
+     "description": "Intermediate line of Eq. (182): cosine of (MTA minus transient load angle)",
+     "formula": "cos(theta_MTA - theta_transient_load_angle)",
+     "substitution": "cos(85.0 deg - 39.2 deg)",
+     "printed_result": "0.697",
+     "value": 0.697,
+     "angle_deg": null,
+     "unit": ""
+    },
+    {
+     "eq": "Eq. (182)",
+     "symbol": "Z_max",
+     "description": "Maximum allowable mho impedance reach at MTA = 85 deg (upper limit; relay must be set less than this)",
+     "formula": "Z_max < |Z_sec_limit| / cos(theta_MTA - theta_transient_load_angle)",
+     "substitution": "Z_max < 20.869 ohm / cos(85.0 deg - 39.2 deg) = 20.869 ohm / 0.697",
+     "printed_result": "Z_max < 29.941 angle 85.0 deg ohm",
+     "value": 29.941,
+     "angle_deg": 85.0,
+     "unit": "ohm (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "Assume a Mho distance impedance relay with a maximum torque angle (MTA) set at 85 deg, and then the maximum allowable impedance reach is: Z_max < 29.941 angle 85.0 deg ohm",
+    "limit_kind": "max_impedance",
+    "value": 29.941,
+    "angle_deg": 85.0,
+    "unit": "ohm",
+    "quantity_basis": "secondary ohms (asynchronous high-voltage CT 300/5, high-side PT 2000/1, on the 345 kV high-side of the GSU), mho reach at MTA = 85.0 deg; the impedance element must be set LESS than this value. Load-point limit before MTA projection is 20.869 ohm at 39.2 deg."
+   },
+   "notes": [
+    "The 20 Mvar of total static compensation in the narrative is the sum of the two common-table inputs MVAR_static = 15 Mvar and MVAR_gen_static = 5 Mvar, as substituted in Eq. (176). 'Three asynchronous generators' gives the factor 3 in Eq. (175) and Eq. (176).",
+    "Symbol inconsistency in the standard: Eq. (177) is printed 'V_bus = 1.0 p.u. x V_nom' but its substitution and result lines are printed 'V_gen = 1.0 x 345 kV' and 'V_gen = 345.0 kV'; Eq. (179) then uses V_bus. All refer to the same 345.0 kV high-side bus voltage.",
+    "Eq. (175)/(176) define P_Asynch and Q_Asynch, but Eq. (178) is printed 'S = P + jQ' without the Asynch subscripts; the same quantities are meant.",
+    "Eq. (176): 20 + 3 x 40 x sin(acos(0.85)) = 20 + 63.21 = 83.21, printed 83.2 Mvar. Eq. (178): |102.0 + j83.2| = 131.63, printed 131.6 MVA; angle 39.20 deg.",
+    "Eq. (179): (345.0)^2 / 131.6 = 904.45, printed 904.4 ohm. Eq. (180): (300/5)/(2000/1) = 60/2000 = 0.03 (printed); 904.4 x 0.03 = 27.132, printed 27.13 ohm. Eq. (181): 27.13 / 1.30 = 20.8692, printed 20.869 ohm.",
+    "Eq. (182): cos(45.8 deg) = 0.69717, printed 0.697; the printed result 29.941 ohm equals the literal substitution 20.869 / 0.697 = 29.941 (with the unrounded cosine it would be 29.934). A full-precision evaluation from the raw inputs gives 29.925 ohm, so a tolerance of about 0.06% is needed to match the printed final value from full-precision arithmetic.",
+    "Unlike Options 14a/14b, the transient load angle line (39.2 deg) is printed only once, under Eq. (181). Two steps carry the label Eq. (180) and two carry Eq. (182): the first of each pair is the intermediate line printed inside that equation (the ratio 0.03 and the cosine 0.697).",
+    "The secondary conversion mixes the ASYNCHRONOUS high-voltage CT ratio (CT_Asynch_ratio_hv = 300/5) with the common high-side PT ratio (PT_ratio_hv = 2000/1).",
+    "Page layout: heading and narrative at the bottom of PDF page 109; Eq. (175)-(179) on page 110; Eq. (180)-(182) on page 111."
+   ]
+  },
+  {
+   "id": "opt-18-19",
+   "options": [
+    "18",
+    "19"
+   ],
+   "title": "Example Calculations: Options 18 and 19",
+   "pdf_pages": [
+    111,
+    112,
+    113
+   ],
+   "relay_type": "50/51/67",
+   "relay_location": "Relays installed on the high-side of the GSU transformer (Options 18/19 also cover relays at the remote end of the line), on an Element that connects a GSU transformer for three asynchronous generators to the Transmission system. Quantities are on the 345 kV line nominal voltage base (bus voltage 1.0 p.u. x 345 kV = 345 kV at the relay location); the secondary current uses the asynchronous high-voltage CT ratio CT_Asynch_ratio_hv = 300/5. Option 18: phase time overcurrent (51) and/or phase instantaneous overcurrent supervisory elements (50); Option 19: phase directional overcurrent relays (67) directional toward the Transmission system. No PT ratio enters the calculation.",
+   "narrative": "Option 18 represents the calculation for relays on relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect a GSU transformer for three asynchronous generators to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant. Option 18 represents applying a phase time overcurrent (e.g., 51) and/or phase instantaneous overcurrent supervisory elements (e.g., 50) associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications installed on the high-side of the GSU transformer, including relays at the remote end of the line. Similarly, Option 19 may also be applied here for the phase directional overcurrent relays (e.g., 67) directional toward the Transmission system for Elements that connect a GSU transformer, including relays at the remote end of the line to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant. In this application it was assumed 20 Mvar of total static compensation was added (MVAR_static = 15 Mvar plus MVAR_gen_static = 5 Mvar). Eq. (183): aggregate Real Power P = 3 x GEN_Asynch_nameplate x pf = 3 x 40 MVA x 0.85 = 102.0 MW. Eq. (184): aggregate Reactive Power Q = MVAR_static + MVAR_gen_static + (3 x GEN_Asynch_nameplate x sin(acos(pf))) = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85))) = 83.2 Mvar. Eq. (185): 'Options 18 and 19, Table 1 - Bus Voltage, calls for a 1.0 per unit of the line nominal voltage (Vbus)': V_bus = 1.0 x 345 kV = 345 kV line-to-line (no GSU turns ratio applied because the relay is on the high-side). Eq. (186): S = P + jQ (nameplate-derived P and Q used directly). Eq. (187): primary current I_pri = S* / (sqrt(3) x V_bus) (conjugate of S, so the current angle is -39.2 deg; sqrt(3) written as 1.73 in the numeric line). Eq. (188): I_sec = I_pri / CT_Asynch_ratio_hv with CT 300/5. Eq. (189): 'To satisfy the 130% margin in Options 18 and 19' I_sec_limit > I_sec x 130% (multiply by 1.30). No per-unit base conversion and no iteration are used. The example ends with the banner 'End of calculations'.",
+   "inputs": [
+    {
+     "name": "Number of asynchronous generators aggregated",
+     "symbol": "n",
+     "value": 3,
+     "unit": "",
+     "raw": "three asynchronous generators (factor 3 x in the P and Q equations)"
+    },
+    {
+     "name": "Asynchronous generator nameplate (MVA @ rated pf)",
+     "symbol": "GEN_Asynch_nameplate",
+     "value": 40,
+     "unit": "MVA",
+     "raw": "GEN_Asynch_nameplate = 40 MVA"
+    },
+    {
+     "name": "Asynchronous generator rated power factor",
+     "symbol": "pf",
+     "value": 0.85,
+     "unit": "pu",
+     "raw": "pf = 0.85"
+    },
+    {
+     "name": "Reactive Power output of static reactive device",
+     "symbol": "MVAR_static",
+     "value": 15,
+     "unit": "Mvar",
+     "raw": "MVAR_static = 15 Mvar"
+    },
+    {
+     "name": "Reactive Power output of static reactive device generation",
+     "symbol": "MVAR_gen_static",
+     "value": 5,
+     "unit": "Mvar",
+     "raw": "MVAR_gen_static = 5 Mvar"
+    },
+    {
+     "name": "Total static compensation assumed in the narrative (= MVAR_static + MVAR_gen_static)",
+     "symbol": "total static compensation",
+     "value": 20,
+     "unit": "Mvar",
+     "raw": "20 Mvar of total static compensation"
+    },
+    {
+     "name": "High-side nominal system voltage (Line-to-Line)",
+     "symbol": "V_nom",
+     "value": 345,
+     "unit": "kV",
+     "raw": "V_nom = 345 kV"
+    },
+    {
+     "name": "Asynchronous high voltage CT ratio",
+     "symbol": "CT_Asynch_ratio_hv",
+     "value": 60,
+     "unit": "ratio (300 A / 5 A)",
+     "raw": "CT_Asynch_ratio_hv = 300 / 5"
+    },
+    {
+     "name": "Bus voltage criterion, per unit of the line nominal voltage at the relay location (Table 1, Options 18 and 19)",
+     "symbol": "V_bus per-unit factor",
+     "value": 1.0,
+     "unit": "pu",
+     "raw": "1.0 p.u."
+    },
+    {
+     "name": "Overcurrent pickup margin (Options 18 and 19)",
+     "symbol": "margin",
+     "value": 130,
+     "unit": "%",
+     "raw": "130%"
+    },
+    {
+     "name": "Square root of 3 as printed in the numeric substitution lines",
+     "symbol": "sqrt(3)",
+     "value": 1.73,
+     "unit": "",
+     "raw": "1.73"
+    }
+   ],
+   "steps": [
+    {
+     "eq": "Eq. (183)",
+     "symbol": "P",
+     "description": "Aggregate Real Power output of three asynchronous generators from nameplate MVA at rated power factor (nameplate subscript printed as 'Asych')",
+     "formula": "P = 3 * GEN_Asynch_nameplate * pf",
+     "substitution": "P = 3 x 40 MVA x 0.85",
+     "printed_result": "102.0 MW",
+     "value": 102.0,
+     "angle_deg": null,
+     "unit": "MW"
+    },
+    {
+     "eq": "Eq. (184)",
+     "symbol": "Q",
+     "description": "Aggregate Reactive Power output: static devices plus three generators at rated power factor",
+     "formula": "Q = MVAR_static + MVAR_gen_static + (3 * GEN_Asynch_nameplate * sin(acos(pf)))",
+     "substitution": "Q = 15 Mvar + 5 Mvar + (3 x 40 MVA x sin(acos(0.85)))",
+     "printed_result": "83.2 Mvar",
+     "value": 83.2,
+     "angle_deg": null,
+     "unit": "Mvar"
+    },
+    {
+     "eq": "Eq. (185)",
+     "symbol": "V_bus",
+     "description": "Bus voltage at the relay location: 1.0 per unit of the line nominal voltage (formula line printed as 'V_nom = 1.0 p.u. x V_nom'; the substitution and result lines are printed with V_bus)",
+     "formula": "V_bus = 1.0 p.u. * V_nom",
+     "substitution": "V_bus = 1.0 x 345 kV",
+     "printed_result": "345 kV",
+     "value": 345,
+     "angle_deg": null,
+     "unit": "kV"
+    },
+    {
+     "eq": "Eq. (186)",
+     "symbol": "S",
+     "description": "Aggregate apparent power (S) from the P of Eq. (183) and the Q of Eq. (184)",
+     "formula": "S = P + j*Q",
+     "substitution": "S = 102.0 MW + j83.2 Mvar",
+     "printed_result": "131.6 angle 39.2 deg MVA",
+     "value": 131.6,
+     "angle_deg": 39.2,
+     "unit": "MVA"
+    },
+    {
+     "eq": "Eq. (187)",
+     "symbol": "I_pri",
+     "description": "Primary current (phasor, from conjugate of S) at the 1.0 p.u. high-side bus voltage",
+     "formula": "I_pri = conj(S) / (sqrt(3) * V_bus)",
+     "substitution": "I_pri = 131.6 angle -39.2 deg MVA / (1.73 x 345 kV)",
+     "printed_result": "220.5 angle -39.2 deg A",
+     "value": 220.5,
+     "angle_deg": -39.2,
+     "unit": "A (primary)"
+    },
+    {
+     "eq": "Eq. (188)",
+     "symbol": "I_sec",
+     "description": "Secondary current at the relay using the asynchronous high-voltage CT ratio",
+     "formula": "I_sec = I_pri / CT_Asynch_ratio_hv",
+     "substitution": "I_sec = 220.5 angle -39.2 deg A / (300/5)",
+     "printed_result": "3.675 angle -39.2 deg A",
+     "value": 3.675,
+     "angle_deg": -39.2,
+     "unit": "A (secondary)"
+    },
+    {
+     "eq": "Eq. (189)",
+     "symbol": "I_sec_limit",
+     "description": "Minimum overcurrent pickup: 130% of the calculated secondary current",
+     "formula": "I_sec_limit > I_sec * 130%",
+     "substitution": "I_sec_limit > 3.675 angle -39.2 deg A x 1.30",
+     "printed_result": "I_sec limit > 4.778 angle -39.2 deg A",
+     "value": 4.778,
+     "angle_deg": -39.2,
+     "unit": "A (secondary)"
+    }
+   ],
+   "result": {
+    "statement": "To satisfy the 130% margin in Options 18 and 19: I_sec limit > I_sec x 130%; I_sec limit > 4.778 angle -39.2 deg A",
+    "limit_kind": "min_overcurrent_pickup",
+    "value": 4.778,
+    "angle_deg": -39.2,
+    "unit": "A",
+    "quantity_basis": "secondary amperes at the relay (asynchronous high-voltage CT 300/5 on the 345 kV high-side of the GSU), 1.0 p.u. voltage; the overcurrent element must be set GREATER than this magnitude (the printed angle -39.2 deg is the current phase angle from S*, not a setting)."
+   },
+   "notes": [
+    "Typos in the standard: Eq. (183) prints the nameplate subscript as 'GEN_Asych_nameplate' (Eq. (184) prints 'GEN_Asynch_nameplate'); both mean GEN_Asynch_nameplate = 40 MVA. Eq. (185) is printed 'V_nom = 1.0 p.u. x V_nom' (the left-hand side should be V_bus; the next two lines are printed 'V_bus = 1.0 x 345 kV' and 'V_bus = 345 kV'). The narrative opens with the duplicated words 'for relays on relays installed'.",
+    "The 20 Mvar of total static compensation in the narrative is the sum of the two common-table inputs MVAR_static = 15 Mvar and MVAR_gen_static = 5 Mvar, as substituted in Eq. (184). 'Three asynchronous generators' gives the factor 3 in Eq. (183) and Eq. (184).",
+    "Eq. (184): 20 + 3 x 40 x sin(acos(0.85)) = 20 + 63.21 = 83.21, printed 83.2 Mvar. Eq. (186): |102.0 + j83.2| = 131.63, printed 131.6 MVA; angle 39.20 deg. The bus voltage is printed as '345 kV' here, versus '345.0 kV' in Option 17.",
+    "Eq. (187): the printed 220.5 A matches the LITERAL substitution with 1.73 (131.6 / (1.73 x 345) = 220.49 A). Exact sqrt(3) would give 220.2 A (about 0.12% lower). Contrast with Eq. (141) and Eq. (172), whose printed results match exact sqrt(3).",
+    "Eq. (188): 220.5 / 60 = 3.675 (exact). Eq. (189): 3.675 x 1.30 = 4.7775, printed 4.778 A. A full-precision evaluation with exact sqrt(3) gives 4.773 A, so a tolerance of about 0.1% is needed to match the printed final value.",
+    "The current is a phasor with angle -39.2 deg because Eq. (187) uses S* (conjugate of S); the pickup criterion applies to the magnitude. No directional (67) characteristic is evaluated for Option 19; the same pickup applies. Only the high-side-of-GSU location is worked; no separate remote-end-of-line numbers are printed.",
+    "Page layout: heading and first two narrative lines at the bottom of PDF page 111; rest of the narrative, Eq. (183)-(185) and the formula line of Eq. (186) on page 112; numeric lines of Eq. (186) through Eq. (189) and the 'End of calculations' banner on page 113.",
+    "End of slice: after the 'End of calculations' banner, PDF page 114 holds only the 'Rationale' section ('Rationale for R1': Requirement R1 is risk-based; the Attachment 1 criteria represent short-duration conditions; the phrase 'while maintaining reliable fault protection' is explained). It contains no equations, numeric values or worked examples."
+   ]
+  }
+ ]
+}
