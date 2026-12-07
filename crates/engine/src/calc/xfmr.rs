@@ -49,14 +49,14 @@ mod two_winding;
 
 pub use impedance::{
     transformer_impedance, typical_x_over_r, CurveRange, FieldProblem, FieldRange, ImpedanceError,
-    ImpedanceField, InvalidImpedanceField, TransformerImpedance, TypicalXOverR,
-    TYPICAL_XR_CURVE, TYPICAL_XR_MULTIPLIER_OFAF, TYPICAL_XR_MULTIPLIER_ONAF_BELOW_BOUNDARY,
+    ImpedanceField, InvalidImpedanceField, TransformerImpedance, TypicalXOverR, TYPICAL_XR_CURVE,
+    TYPICAL_XR_MULTIPLIER_OFAF, TYPICAL_XR_MULTIPLIER_ONAF_BELOW_BOUNDARY,
     TYPICAL_XR_MULTIPLIER_ONAF_FROM_BOUNDARY, TYPICAL_XR_MULTIPLIER_ONAN,
     TYPICAL_XR_ONAF_BOUNDARY_MVA,
 };
 pub use three_winding::{
-    star_equivalent, three_winding_impedance, three_winding_voltages, PairImpedance, StarBranch,
-    StarEquivalent, StarVoltageError, StarVoltages, ThreeWindingImpedance,
+    star_equivalent, three_winding_impedance, three_winding_voltages, PairErrors, PairImpedance,
+    StarBranch, StarEquivalent, StarVoltageError, StarVoltages, ThreeWindingImpedance,
     ThreeWindingImpedanceError, WindingPair, STAR_MAX_PASSES, STAR_START_PU, STAR_TOLERANCE_PU,
 };
 pub use two_winding::{
@@ -70,19 +70,26 @@ use super::complex::Complex;
 
 /// An argument of a kernel function of sections 8.4 to 8.6 that cannot be
 /// used. The functions return it instead of a non-finite result.
-///
-/// `argument` is the name of the parameter in the signature of the function
-/// that returned the error (for a complex parameter the name is followed by
-/// `.re` or `.im`).
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum ArgumentError {
     /// The argument is NaN or infinite.
     #[error("the argument `{argument}` is not a finite number")]
-    NotFinite { argument: &'static str },
-    /// The argument is finite but not greater than zero; `value` is the
-    /// value received, in the unit of the argument.
+    NotFinite {
+        /// Name of the parameter in the signature of the function that
+        /// returned the error; for a complex parameter the name is followed
+        /// by `.re` or `.im`.
+        argument: &'static str,
+    },
+    /// The argument is finite but not greater than zero.
     #[error("the argument `{argument}` must be greater than zero, it is {value}")]
-    NotPositive { argument: &'static str, value: f64 },
+    NotPositive {
+        /// Name of the parameter in the signature of the function that
+        /// returned the error.
+        argument: &'static str,
+        /// The value received, in the unit of the argument (MVA for a base,
+        /// per unit for a voltage).
+        value: f64,
+    },
     /// Every argument is finite and in range, but a result or an
     /// intermediate value is not a finite `f64` (overflow), or a quantity
     /// that is divided by is zero after rounding (underflow).
@@ -209,10 +216,19 @@ mod tests {
                     // two steps equal one step: from -> to -> 100 against from -> 100
                     let two_steps = change_base(there, to, 100.0).unwrap();
                     let one_step = change_base(z, from, 100.0).unwrap();
-                    assert!((two_steps.re - one_step.re).abs() <= 4.0 * f64::EPSILON * one_step.re.abs());
-                    assert!((two_steps.im - one_step.im).abs() <= 4.0 * f64::EPSILON * one_step.im.abs());
+                    assert!(
+                        (two_steps.re - one_step.re).abs()
+                            <= 4.0 * f64::EPSILON * one_step.re.abs()
+                    );
+                    assert!(
+                        (two_steps.im - one_step.im).abs()
+                            <= 4.0 * f64::EPSILON * one_step.im.abs()
+                    );
                     // the ohmic value is unchanged: Z_pu / base is invariant
-                    assert!((there.im / to - z.im / from).abs() <= 4.0 * f64::EPSILON * (z.im / from).abs());
+                    assert!(
+                        (there.im / to - z.im / from).abs()
+                            <= 4.0 * f64::EPSILON * (z.im / from).abs()
+                    );
                 }
             }
         }
@@ -223,35 +239,58 @@ mod tests {
         let z = Complex::new(0.0, 0.1);
         assert_eq!(
             change_base(Complex::new(f64::NAN, 0.1), 100.0, 200.0),
-            Err(ArgumentError::NotFinite { argument: "z_pu.re" })
+            Err(ArgumentError::NotFinite {
+                argument: "z_pu.re"
+            })
         );
         assert_eq!(
             change_base(Complex::new(0.0, f64::INFINITY), 100.0, 200.0),
-            Err(ArgumentError::NotFinite { argument: "z_pu.im" })
+            Err(ArgumentError::NotFinite {
+                argument: "z_pu.im"
+            })
         );
         assert_eq!(
             change_base(z, 0.0, 200.0),
-            Err(ArgumentError::NotPositive { argument: "from_base_mva", value: 0.0 })
+            Err(ArgumentError::NotPositive {
+                argument: "from_base_mva",
+                value: 0.0
+            })
         );
         assert_eq!(
             change_base(z, -100.0, 200.0),
-            Err(ArgumentError::NotPositive { argument: "from_base_mva", value: -100.0 })
+            Err(ArgumentError::NotPositive {
+                argument: "from_base_mva",
+                value: -100.0
+            })
         );
         assert_eq!(
             change_base(z, 100.0, 0.0),
-            Err(ArgumentError::NotPositive { argument: "to_base_mva", value: 0.0 })
+            Err(ArgumentError::NotPositive {
+                argument: "to_base_mva",
+                value: 0.0
+            })
         );
         assert_eq!(
             change_base(z, f64::NAN, 200.0),
-            Err(ArgumentError::NotFinite { argument: "from_base_mva" })
+            Err(ArgumentError::NotFinite {
+                argument: "from_base_mva"
+            })
         );
         assert_eq!(
             change_base(z, 100.0, f64::INFINITY),
-            Err(ArgumentError::NotFinite { argument: "to_base_mva" })
+            Err(ArgumentError::NotFinite {
+                argument: "to_base_mva"
+            })
         );
         // finite and positive, but the factor or the result is not representable
-        assert_eq!(change_base(z, 1e-300, 1e300), Err(ArgumentError::NotRepresentable));
-        assert_eq!(change_base(z, 1e300, 1e-300), Err(ArgumentError::NotRepresentable));
+        assert_eq!(
+            change_base(z, 1e-300, 1e300),
+            Err(ArgumentError::NotRepresentable)
+        );
+        assert_eq!(
+            change_base(z, 1e300, 1e-300),
+            Err(ArgumentError::NotRepresentable)
+        );
         assert_eq!(
             change_base(Complex::new(0.0, 1e300), 1.0, 1e300),
             Err(ArgumentError::NotRepresentable)
@@ -270,7 +309,10 @@ mod tests {
         assert!((s.im - 1.499_902_292_86).abs() < 1e-11);
         // zero and negative flows are accepted
         assert_eq!(per_unit_power(0.0, 0.0, 100.0).unwrap(), Complex::ZERO);
-        assert_eq!(per_unit_power(-50.0, -25.0, 100.0).unwrap(), Complex::new(-0.5, -0.25));
+        assert_eq!(
+            per_unit_power(-50.0, -25.0, 100.0).unwrap(),
+            Complex::new(-0.5, -0.25)
+        );
         // per unit and back
         let s = per_unit_power(123.4, 56.7, 89.0).unwrap();
         assert!((s.re * 89.0 - 123.4).abs() < 1e-13 && (s.im * 89.0 - 56.7).abs() < 1e-13);
@@ -288,27 +330,45 @@ mod tests {
         );
         assert_eq!(
             per_unit_power(1.0, 1.0, 0.0),
-            Err(ArgumentError::NotPositive { argument: "base_mva", value: 0.0 })
+            Err(ArgumentError::NotPositive {
+                argument: "base_mva",
+                value: 0.0
+            })
         );
         assert_eq!(
             per_unit_power(1.0, 1.0, -5.0),
-            Err(ArgumentError::NotPositive { argument: "base_mva", value: -5.0 })
+            Err(ArgumentError::NotPositive {
+                argument: "base_mva",
+                value: -5.0
+            })
         );
         assert_eq!(
             per_unit_power(1.0, 1.0, f64::NAN),
-            Err(ArgumentError::NotFinite { argument: "base_mva" })
+            Err(ArgumentError::NotFinite {
+                argument: "base_mva"
+            })
         );
-        assert_eq!(per_unit_power(1e300, 1.0, 1e-300), Err(ArgumentError::NotRepresentable));
+        assert_eq!(
+            per_unit_power(1e300, 1.0, 1e-300),
+            Err(ArgumentError::NotRepresentable)
+        );
     }
 
     #[test]
     fn argument_errors_read_as_plain_sentences() {
         assert_eq!(
-            ArgumentError::NotFinite { argument: "v_hs_pu" }.to_string(),
+            ArgumentError::NotFinite {
+                argument: "v_hs_pu"
+            }
+            .to_string(),
             "the argument `v_hs_pu` is not a finite number"
         );
         assert_eq!(
-            ArgumentError::NotPositive { argument: "base_mva", value: -5.0 }.to_string(),
+            ArgumentError::NotPositive {
+                argument: "base_mva",
+                value: -5.0
+            }
+            .to_string(),
             "the argument `base_mva` must be greater than zero, it is -5"
         );
         assert_eq!(

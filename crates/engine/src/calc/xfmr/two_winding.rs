@@ -34,6 +34,23 @@ pub const STANDARD_ITERATION_TOLERANCE: f64 = 0.01;
 /// Largest number of passes of the standard's iteration (section 8.5).
 pub const STANDARD_ITERATION_MAX_PASSES: u32 = 50;
 
+/// Smallest square of the high-side voltage that both methods accept: below
+/// it the square is not held with full precision (it is close to the
+/// smallest numbers of `f64`), and neither is anything computed from it.
+const V_HS_SQ_MIN: f64 = f64::MIN_POSITIVE / f64::EPSILON;
+
+/// `V_hs^2`, or [`ArgumentError::NotRepresentable`] when it is too large or
+/// too small to be held with full precision (a voltage above about 1e154 or
+/// below about 1e-146 per unit).
+fn high_side_voltage_squared(v_hs_pu: f64) -> Result<f64, ArgumentError> {
+    let square = v_hs_pu * v_hs_pu;
+    if square.is_finite() && square >= V_HS_SQ_MIN {
+        Ok(square)
+    } else {
+        Err(ArgumentError::NotRepresentable)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Exact method
 // ---------------------------------------------------------------------------
@@ -89,16 +106,20 @@ pub enum ExactVoltageError {
     /// The voltage equation has no solution: the transformer cannot carry
     /// the load at that high-side voltage (section 8.5: diagnostic
     /// `voltage-solution-infeasible`, the option is `NotAvailable`).
-    ///
-    /// `a` is `A = S x conj(Z)` and `sum` is `2 Re A + V_hs^2`, in per unit;
-    /// `discriminant` is the value under the square root,
-    /// `sum^2 - 4 |A|^2`. The discriminant is negative, or `sum` is
-    /// negative (which implies a negative discriminant in exact arithmetic).
     #[error(
         "the voltage equation has no solution: the transformer cannot carry the load at the \
          given high-side voltage (value under the square root: {discriminant})"
     )]
-    Infeasible { a: Complex, sum: f64, discriminant: f64 },
+    Infeasible {
+        /// `A = S x conj(Z)`, per unit.
+        a: Complex,
+        /// `2 Re A + V_hs^2`, per unit squared.
+        sum: f64,
+        /// The value under the square root, `sum^2 - 4 |A|^2`. It is
+        /// negative, or `sum` is negative (which implies a negative
+        /// discriminant in exact arithmetic).
+        discriminant: f64,
+    },
 }
 
 /// Low-side voltage of a two-winding GSU, exact method (section 8.5, owner
@@ -138,8 +159,10 @@ pub fn low_side_voltage_exact(
     let z_pu = finite_complex("z_pu.re", "z_pu.im", z_pu)?;
     let v_hs_pu = positive("v_hs_pu", v_hs_pu)?;
 
+    let v_hs_sq = high_side_voltage_squared(v_hs_pu)?;
+
     let a = s_pu * z_pu.conj();
-    let sum = 2.0 * a.re + v_hs_pu * v_hs_pu;
+    let sum = 2.0 * a.re + v_hs_sq;
     let discriminant = sum * sum - 4.0 * a.abs_sq();
     if !(a.is_finite() && sum.is_finite() && discriminant.is_finite()) {
         return Err(ArgumentError::NotRepresentable.into());
@@ -150,7 +173,11 @@ pub fn low_side_voltage_exact(
     // keeps a discriminant that rounding has lifted to zero from being read
     // as a solution.
     if discriminant < 0.0 || sum < 0.0 {
-        return Err(ExactVoltageError::Infeasible { a, sum, discriminant });
+        return Err(ExactVoltageError::Infeasible {
+            a,
+            sum,
+            discriminant,
+        });
     }
 
     let v_ls_sq = (sum + discriminant.sqrt()) / 2.0;
@@ -184,8 +211,7 @@ pub fn low_side_voltage_exact(
                 current_pu,
             })
         }
-        // Only for magnitudes at the limits of f64 (V_hs^2 rounds to zero,
-        // or a quotient overflows).
+        // Only for magnitudes at the limits of f64 (a quotient overflows).
         _ => Err(ArgumentError::NotRepresentable.into()),
     }
 }
@@ -250,13 +276,19 @@ pub struct StandardIteration {
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum IterationFailure {
     /// `|P X / (V_k V_hs)|` is greater than 1: the angle `asin(...)` does
-    /// not exist. `sine` is that quotient.
+    /// not exist.
     #[error("P X / (V_k V_hs) = {sine} is outside -1 to 1, the angle does not exist")]
-    SineOutOfRange { sine: f64 },
+    SineOutOfRange {
+        /// The quotient `P X / (V_k V_hs)`, dimensionless.
+        sine: f64,
+    },
     /// `V_hs^2 cos^2(theta_k) + 4 Q X` is negative: the square root does not
-    /// exist. `radicand` is that value, per unit squared.
+    /// exist.
     #[error("the value under the square root, {radicand}, is negative")]
-    NegativeRadicand { radicand: f64 },
+    NegativeRadicand {
+        /// The value `V_hs^2 cos^2(theta_k) + 4 Q X`, per unit squared.
+        radicand: f64,
+    },
     /// `V_k` is zero: the quotient `P X / (V_k V_hs)` does not exist.
     #[error("the voltage of the previous pass is zero")]
     ZeroVoltage,
@@ -271,25 +303,33 @@ pub enum StandardIterationError {
     Argument(#[from] ArgumentError),
     /// The resistance is not zero. Section 8.5: the iteration is used only
     /// when `R = 0`; the caller then uses the exact method and raises
-    /// `voltage-iteration-exact-used`. `r_pu` is the resistance given, per
-    /// unit.
+    /// `voltage-iteration-exact-used`.
     #[error(
         "the iteration of the standard applies to a pure reactance only; the resistance is \
          {r_pu} per unit"
     )]
-    ResistanceNotZero { r_pu: f64 },
-    /// The equations of pass `pass` have no value. `completed` holds the
-    /// passes carried out before it.
+    ResistanceNotZero {
+        /// The resistance given, per unit.
+        r_pu: f64,
+    },
+    /// The equations of a pass have no value: the option cannot be
+    /// calculated with this method.
     #[error("pass {pass} of the iteration of the standard has no solution: {failure}")]
     Infeasible {
+        /// Number of the pass that has no value, counted from 1.
         pass: u32,
+        /// Which equation of the pass has no value.
         failure: IterationFailure,
+        /// The passes carried out before it, in order.
         completed: Vec<IterationPass>,
     },
     /// The change stayed at or above one percent in every one of the
-    /// [`STANDARD_ITERATION_MAX_PASSES`] passes; `passes` holds them.
+    /// [`STANDARD_ITERATION_MAX_PASSES`] passes.
     #[error("the iteration of the standard did not reach a change below 1 % within its passes")]
-    NotConverged { passes: Vec<IterationPass> },
+    NotConverged {
+        /// Every pass carried out, in order.
+        passes: Vec<IterationPass>,
+    },
 }
 
 /// Low-side voltage of a two-winding GSU by the iteration of the standard
@@ -320,6 +360,16 @@ pub enum StandardIterationError {
 ///
 /// The result holds every pass. It is a voltage magnitude: the iteration of
 /// the standard does not give a complex voltage.
+///
+/// Accuracy. The stopping rule tests the change of one pass, not the
+/// distance to the solution. The passes approach the solution of the exact
+/// method from the side of the 0.95 start: the result is below the exact
+/// voltage when that voltage is above 0.95 per unit (the Option 1b example:
+/// 0.999610 against 0.999615) and above it when the exact voltage is below
+/// 0.95 per unit. With `V_hs = 0.85`, `P` up to 1.2 per unit, `Q` from 0 to
+/// 2 per unit and `X` up to 0.25 per unit the result is between 0.11 %
+/// below and 0.38 % above the exact voltage; outside that region the
+/// difference can be larger.
 pub fn low_side_voltage_standard_iteration(
     s_pu: Complex,
     z_pu: Complex,
@@ -328,6 +378,7 @@ pub fn low_side_voltage_standard_iteration(
     let s_pu = finite_complex("s_pu.re", "s_pu.im", s_pu)?;
     let z_pu = finite_complex("z_pu.re", "z_pu.im", z_pu)?;
     let v_hs_pu = positive("v_hs_pu", v_hs_pu)?;
+    high_side_voltage_squared(v_hs_pu)?;
     if z_pu.re != 0.0 {
         return Err(StandardIterationError::ResistanceNotZero { r_pu: z_pu.re });
     }
@@ -423,13 +474,16 @@ fn iterate(
     // RULE-GAP: section 8.5 limits the iteration to 50 passes and does not
     // say what the result is when the change is still one percent or more
     // after the last pass. No voltage is returned. (No such case was found
-    // in a search over P from 0 to 8 per unit, Q from -4 to 8 per unit and
-    // X from 0.05 to 1 per unit: the iteration stopped within 11 passes or a
-    // pass had no value.)
+    // in a search with V_hs = 0.85 over P from 0 to 8 per unit, Q from -4 to
+    // 8 per unit and X from 0.05 to 0.5 per unit: the iteration stopped
+    // within 11 passes or a pass had no value.)
     Err(StandardIterationError::NotConverged { passes })
 }
 
+// Reference values are written with all the digits of the independent
+// high-precision computation they come from.
 #[cfg(test)]
+#[allow(clippy::excessive_precision)]
 mod tests {
     use super::*;
     use crate::calc::xfmr::{change_base, per_unit_power, transformer_impedance};
@@ -479,19 +533,43 @@ mod tests {
     #[test]
     fn exact_method_on_the_option_1b_example() {
         let (s, z) = example_1b();
-        assert_eq!(z, Complex::new(0.0, 0.1214));
+        assert_eq!(z, Complex::new(0.0, 12.14 / 100.0));
         let v = low_side_voltage_exact(s, z, HIGH_SIDE_VOLTAGE_PU).unwrap();
 
         // Expected values computed independently with 50-digit decimals from
         // the rectangular form of the equation (scratch script
         // expected_2w.py): y = Im(Z conj S) / V_hs,
         // x = [V_hs + sqrt(V_hs^2 - 4 (y^2 - Re(Z conj S)))] / 2.
-        assert!((v.v_ls_abs_pu - 0.999_614_875_184_980_191).abs() < 1e-15, "{}", v.v_ls_abs_pu);
-        assert!((v.v_ls_pu.re - 0.993_464_586_695_392_385).abs() < 1e-15, "{}", v.v_ls_pu.re);
-        assert!((v.v_ls_pu.im - 0.110_715_914_272_685_819).abs() < 1e-15, "{}", v.v_ls_pu.im);
-        assert!((v.angle_deg - 6.359_045_649_310_699).abs() < 1e-12, "{}", v.angle_deg);
-        assert!((v.current_pu.re - 0.911_992_704_058_367_5).abs() < 1e-14, "{:?}", v.current_pu);
-        assert!((v.current_pu.im + 1.181_751_125_991_700_0).abs() < 1e-14, "{:?}", v.current_pu);
+        assert!(
+            (v.v_ls_abs_pu - 0.999_614_875_184_980_191).abs() < 1e-15,
+            "{}",
+            v.v_ls_abs_pu
+        );
+        assert!(
+            (v.v_ls_pu.re - 0.993_464_586_695_392_385).abs() < 1e-15,
+            "{}",
+            v.v_ls_pu.re
+        );
+        assert!(
+            (v.v_ls_pu.im - 0.110_715_914_272_685_819).abs() < 1e-15,
+            "{}",
+            v.v_ls_pu.im
+        );
+        assert!(
+            (v.angle_deg - 6.359_045_649_310_699).abs() < 1e-12,
+            "{}",
+            v.angle_deg
+        );
+        assert!(
+            (v.current_pu.re - 0.911_992_704_058_367_5).abs() < 1e-14,
+            "{:?}",
+            v.current_pu
+        );
+        assert!(
+            (v.current_pu.im + 1.181_751_125_991_700_0).abs() < 1e-14,
+            "{:?}",
+            v.current_pu
+        );
         // Section 8.5: "the exact method gives 0.999615 per unit".
         assert_eq!(format!("{:.6}", v.v_ls_abs_pu), "0.999615");
 
@@ -564,8 +642,15 @@ mod tests {
             .unwrap()
             .z_pu();
             let v = low_side_voltage_exact(s, z, 0.85).unwrap();
-            assert!((v.v_ls_abs_pu - magnitude).abs() < 1e-14, "X/R {x_over_r}: {}", v.v_ls_abs_pu);
-            assert!((v.v_ls_abs_pu - pure - rise).abs() < 1e-12, "X/R {x_over_r}");
+            assert!(
+                (v.v_ls_abs_pu - magnitude).abs() < 1e-14,
+                "X/R {x_over_r}: {}",
+                v.v_ls_abs_pu
+            );
+            assert!(
+                (v.v_ls_abs_pu - pure - rise).abs() < 1e-12,
+                "X/R {x_over_r}"
+            );
             // The voltage rises as X/R falls.
             assert!(v.v_ls_abs_pu > previous, "X/R {x_over_r}");
             previous = v.v_ls_abs_pu;
@@ -666,35 +751,64 @@ mod tests {
                                     feasible += 1;
                                     // The solution satisfies the equation.
                                     assert!(residual(v.v_ls_pu, s, z, v_hs) < 1e-13, "{case}");
-                                    assert!((v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-14, "{case}");
+                                    assert!(
+                                        (v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-14,
+                                        "{case}"
+                                    );
                                     // It is the solution with the larger voltage: the
                                     // product of the two |V|^2 is |A|^2.
-                                    assert!(v.v_ls_sq * v.v_ls_sq >= v.a.abs_sq() * (1.0 - 1e-12), "{case}");
+                                    assert!(
+                                        v.v_ls_sq * v.v_ls_sq >= v.a.abs_sq() * (1.0 - 1e-12),
+                                        "{case}"
+                                    );
                                     // Bisection finds the same voltage. At a double
                                     // root the position of the root is sensitive to
                                     // rounding as its square root.
-                                    let direct = direct.unwrap_or_else(|| panic!("no direct solution: {case}"));
-                                    let tolerance = if v.discriminant > 1e-9 { 1e-12 } else { 1e-6 };
-                                    assert!((v.v_ls_pu - direct).abs() < tolerance, "{case}: {:?} {direct:?}", v.v_ls_pu);
+                                    let direct = direct
+                                        .unwrap_or_else(|| panic!("no direct solution: {case}"));
+                                    let tolerance =
+                                        if v.discriminant > 1e-9 { 1e-12 } else { 1e-6 };
+                                    assert!(
+                                        (v.v_ls_pu - direct).abs() < tolerance,
+                                        "{case}: {:?} {direct:?}",
+                                        v.v_ls_pu
+                                    );
                                     // Newton from a fixed start finds it too.
                                     if v.discriminant > 1e-6 {
-                                        let found = newton(s, z, v_hs).unwrap_or_else(|| panic!("Newton failed: {case}"));
-                                        assert!((v.v_ls_pu - found).abs() < 1e-9, "{case}: {:?} {found:?}", v.v_ls_pu);
+                                        let found = newton(s, z, v_hs)
+                                            .unwrap_or_else(|| panic!("Newton failed: {case}"));
+                                        assert!(
+                                            (v.v_ls_pu - found).abs() < 1e-9,
+                                            "{case}: {:?} {found:?}",
+                                            v.v_ls_pu
+                                        );
                                         by_newton += 1;
                                     }
                                     // The current is conj(S / V) and the angle is that of V.
-                                    assert!((v.current_pu - (s / v.v_ls_pu).conj()).abs() < 1e-14, "{case}");
-                                    assert!((v.angle_deg - v.v_ls_pu.arg_deg()).abs() < 1e-12, "{case}");
+                                    assert!(
+                                        (v.current_pu - (s / v.v_ls_pu).conj()).abs() < 1e-14,
+                                        "{case}"
+                                    );
+                                    assert!(
+                                        (v.angle_deg - v.v_ls_pu.arg_deg()).abs() < 1e-12,
+                                        "{case}"
+                                    );
                                 }
-                                Err(ExactVoltageError::Infeasible { discriminant, sum, .. }) => {
+                                Err(ExactVoltageError::Infeasible {
+                                    discriminant, sum, ..
+                                }) => {
                                     infeasible += 1;
                                     assert!(discriminant < 0.0 || sum < 0.0, "{case}");
                                     // Tolerate a disagreement only where the parabola
                                     // touches zero within rounding.
                                     if let Some(direct) = direct {
                                         let b = z * s.conj();
-                                        let depth = (v_hs / 2.0).powi(2) - (b.im / v_hs).powi(2) + b.re;
-                                        assert!(depth.abs() < 1e-12, "{case}: direct solution {direct:?}");
+                                        let depth =
+                                            (v_hs / 2.0).powi(2) - (b.im / v_hs).powi(2) + b.re;
+                                        assert!(
+                                            depth.abs() < 1e-12,
+                                            "{case}: direct solution {direct:?}"
+                                        );
                                     }
                                 }
                                 Err(other) => panic!("{case}: {other:?}"),
@@ -760,25 +874,40 @@ mod tests {
 
                     // Just below the limit: a solution, close to the double root.
                     let s = direction.scale(limit * (1.0 - 1e-9));
-                    let v = low_side_voltage_exact(s, z, v_hs).unwrap_or_else(|e| panic!("{case}: {e:?}"));
+                    let v = low_side_voltage_exact(s, z, v_hs)
+                        .unwrap_or_else(|e| panic!("{case}: {e:?}"));
                     assert!(residual(v.v_ls_pu, s, z, v_hs) < 1e-12, "{case}");
-                    assert!(v.discriminant >= 0.0 && v.discriminant < 1e-6, "{case}: {}", v.discriminant);
+                    assert!(
+                        v.discriminant >= 0.0 && v.discriminant < 1e-6,
+                        "{case}: {}",
+                        v.discriminant
+                    );
                     let direct = bisection(s, z, v_hs).unwrap();
                     assert!((v.v_ls_pu - direct).abs() < 1e-6, "{case}");
                     // At the limit the two solutions coincide: |V_ls|^2 = |A|.
                     assert!((v.v_ls_sq / v.a.abs() - 1.0).abs() < 1e-3, "{case}");
 
                     // Well below: a solution.
-                    assert!(low_side_voltage_exact(direction.scale(limit * 0.5), z, v_hs).is_ok(), "{case}");
+                    assert!(
+                        low_side_voltage_exact(direction.scale(limit * 0.5), z, v_hs).is_ok(),
+                        "{case}"
+                    );
 
                     // Just above and far above the limit: infeasible.
                     for factor in [1.0 + 1e-9, 1.01, 2.0, 100.0] {
                         let s = direction.scale(limit * factor);
                         match low_side_voltage_exact(s, z, v_hs) {
-                            Err(ExactVoltageError::Infeasible { a, sum, discriminant }) => {
+                            Err(ExactVoltageError::Infeasible {
+                                a,
+                                sum,
+                                discriminant,
+                            }) => {
                                 assert!(discriminant < 0.0 || sum < 0.0, "{case} x {factor}");
                                 assert_eq!(a, s * z.conj());
-                                assert!((sum - (2.0 * a.re + v_hs * v_hs)).abs() < 1e-12 * sum.abs().max(1.0));
+                                assert!(
+                                    (sum - (2.0 * a.re + v_hs * v_hs)).abs()
+                                        < 1e-12 * sum.abs().max(1.0)
+                                );
                             }
                             other => panic!("{case} x {factor}: {other:?}"),
                         }
@@ -795,23 +924,32 @@ mod tests {
         // P X = V_hs^2 / 2, where the angle between the voltages is 45
         // degrees and |V_ls| = V_hs / sqrt(2). With V_hs = 1, X = 0.5, P = 1
         // every number is exact.
-        let v = low_side_voltage_exact(Complex::new(1.0, 0.0), Complex::new(0.0, 0.5), 1.0).unwrap();
+        let v =
+            low_side_voltage_exact(Complex::new(1.0, 0.0), Complex::new(0.0, 0.5), 1.0).unwrap();
         assert_eq!(v.discriminant, 0.0);
         assert_eq!(v.v_ls_sq, 0.5);
         assert_eq!(v.v_ls_pu, Complex::new(0.5, 0.5));
         assert!((v.angle_deg - 45.0).abs() < 1e-13);
         assert!((v.v_ls_abs_pu - 0.5f64.sqrt()).abs() < 1e-16);
         // One part in a million more: infeasible, with the values of the formula.
-        let error = low_side_voltage_exact(Complex::new(1.000_001, 0.0), Complex::new(0.0, 0.5), 1.0).unwrap_err();
+        let error =
+            low_side_voltage_exact(Complex::new(1.000_001, 0.0), Complex::new(0.0, 0.5), 1.0)
+                .unwrap_err();
         match error {
-            ExactVoltageError::Infeasible { a, sum, discriminant } => {
+            ExactVoltageError::Infeasible {
+                a,
+                sum,
+                discriminant,
+            } => {
                 assert_eq!(a, Complex::new(0.0, -0.500_000_5));
                 assert_eq!(sum, 1.0);
                 assert!(discriminant < 0.0 && discriminant > -1e-5);
             }
             other => panic!("{other:?}"),
         }
-        assert!(error.to_string().starts_with("the voltage equation has no solution"));
+        assert!(error
+            .to_string()
+            .starts_with("the voltage equation has no solution"));
         // Reactive Power drawn from the system through the reactance:
         // V_hs^2 + 4 Q X < 0 has no solution.
         assert!(matches!(
@@ -837,7 +975,8 @@ mod tests {
 
         // Reactive Power only through a pure reactance: the angle is zero
         // and V = [V_hs + sqrt(V_hs^2 + 4 Q X)] / 2.
-        let v = low_side_voltage_exact(Complex::new(0.0, 1.5), Complex::new(0.0, 0.1), 0.85).unwrap();
+        let v =
+            low_side_voltage_exact(Complex::new(0.0, 1.5), Complex::new(0.0, 0.1), 0.85).unwrap();
         let expected = (0.85 + (0.85f64 * 0.85 + 4.0 * 1.5 * 0.1).sqrt()) / 2.0;
         assert!((v.v_ls_abs_pu - expected).abs() < 1e-15);
         assert_eq!(v.v_ls_pu.im, 0.0);
@@ -845,21 +984,45 @@ mod tests {
 
         // Real Power in the other direction (into the low side): the low
         // side lags the high side.
-        let v = low_side_voltage_exact(Complex::new(-0.5, 0.0), Complex::new(0.0, 0.1), 1.0).unwrap();
+        let v =
+            low_side_voltage_exact(Complex::new(-0.5, 0.0), Complex::new(0.0, 0.1), 1.0).unwrap();
         assert!(v.angle_deg < 0.0);
-        assert!(residual(v.v_ls_pu, Complex::new(-0.5, 0.0), Complex::new(0.0, 0.1), 1.0) < 1e-15);
+        assert!(
+            residual(
+                v.v_ls_pu,
+                Complex::new(-0.5, 0.0),
+                Complex::new(0.0, 0.1),
+                1.0
+            ) < 1e-15
+        );
     }
 
     #[test]
     fn exact_method_rejects_unusable_arguments() {
         let s = Complex::new(0.8, 1.2);
         let z = Complex::new(0.0, 0.12);
-        let not_finite = |argument| Err(ExactVoltageError::Argument(ArgumentError::NotFinite { argument }));
+        let not_finite = |argument| {
+            Err(ExactVoltageError::Argument(ArgumentError::NotFinite {
+                argument,
+            }))
+        };
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_eq!(low_side_voltage_exact(Complex::new(bad, 1.2), z, 0.85), not_finite("s_pu.re"));
-            assert_eq!(low_side_voltage_exact(Complex::new(0.8, bad), z, 0.85), not_finite("s_pu.im"));
-            assert_eq!(low_side_voltage_exact(s, Complex::new(bad, 0.12), 0.85), not_finite("z_pu.re"));
-            assert_eq!(low_side_voltage_exact(s, Complex::new(0.0, bad), 0.85), not_finite("z_pu.im"));
+            assert_eq!(
+                low_side_voltage_exact(Complex::new(bad, 1.2), z, 0.85),
+                not_finite("s_pu.re")
+            );
+            assert_eq!(
+                low_side_voltage_exact(Complex::new(0.8, bad), z, 0.85),
+                not_finite("s_pu.im")
+            );
+            assert_eq!(
+                low_side_voltage_exact(s, Complex::new(bad, 0.12), 0.85),
+                not_finite("z_pu.re")
+            );
+            assert_eq!(
+                low_side_voltage_exact(s, Complex::new(0.0, bad), 0.85),
+                not_finite("z_pu.im")
+            );
             assert_eq!(low_side_voltage_exact(s, z, bad), not_finite("v_hs_pu"));
         }
         for bad in [0.0, -0.0, -0.85] {
@@ -894,8 +1057,24 @@ mod tests {
     #[test]
     fn exact_method_never_returns_a_non_finite_value() {
         let numbers = [
-            0.0, -0.0, 5e-324, 1e-200, 1e-9, 0.1214, 0.85, 1.0, 1.275, 7.5, 1e9, 1e160, 1e300,
-            f64::MAX, -1e-9, -0.4, -3.0, -1e300,
+            0.0,
+            -0.0,
+            5e-324,
+            1e-200,
+            1e-9,
+            0.1214,
+            0.85,
+            1.0,
+            1.275,
+            7.5,
+            1e9,
+            1e160,
+            1e300,
+            f64::MAX,
+            -1e-9,
+            -0.4,
+            -3.0,
+            -1e300,
         ];
         let mut solved = 0;
         for &p in &numbers {
@@ -903,22 +1082,44 @@ mod tests {
                 for &r in &[0.0, 1e-9, 0.003, 1e200, -0.001] {
                     for &x in &[0.0, 5e-324, 0.1214, 0.5, 1e300, -0.2] {
                         for &v_hs in &[5e-324, 1e-200, 0.85, 1.0, 1e160, f64::MAX] {
-                            match low_side_voltage_exact(Complex::new(p, q), Complex::new(r, x), v_hs) {
+                            match low_side_voltage_exact(
+                                Complex::new(p, q),
+                                Complex::new(r, x),
+                                v_hs,
+                            ) {
                                 Ok(v) => {
                                     solved += 1;
                                     for value in [
-                                        v.a.re, v.a.im, v.sum, v.discriminant, v.v_ls_sq, v.v_ls_abs_pu,
-                                        v.v_ls_pu.re, v.v_ls_pu.im, v.angle_deg, v.current_pu.re,
+                                        v.a.re,
+                                        v.a.im,
+                                        v.sum,
+                                        v.discriminant,
+                                        v.v_ls_sq,
+                                        v.v_ls_abs_pu,
+                                        v.v_ls_pu.re,
+                                        v.v_ls_pu.im,
+                                        v.angle_deg,
+                                        v.current_pu.re,
                                         v.current_pu.im,
                                     ] {
                                         assert!(value.is_finite(), "{p} {q} {r} {x} {v_hs}: {v:?}");
                                     }
                                     assert!(v.v_ls_abs_pu > 0.0 && v.discriminant >= 0.0);
                                 }
-                                Err(ExactVoltageError::Infeasible { a, sum, discriminant }) => {
-                                    assert!(a.is_finite() && sum.is_finite() && discriminant.is_finite());
+                                Err(ExactVoltageError::Infeasible {
+                                    a,
+                                    sum,
+                                    discriminant,
+                                }) => {
+                                    assert!(
+                                        a.is_finite()
+                                            && sum.is_finite()
+                                            && discriminant.is_finite()
+                                    );
                                 }
-                                Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable)) => {}
+                                Err(ExactVoltageError::Argument(
+                                    ArgumentError::NotRepresentable,
+                                )) => {}
                                 Err(other) => panic!("{p} {q} {r} {x} {v_hs}: {other:?}"),
                             }
                         }
@@ -935,7 +1136,11 @@ mod tests {
     fn standard_iteration_on_the_option_1b_example() {
         let (s, z) = example_1b();
         let result = low_side_voltage_standard_iteration(s, z, HIGH_SIDE_VOLTAGE_PU).unwrap();
-        assert_eq!((result.p_pu, result.q_pu, result.x_pu, result.v_hs_pu), (s.re, s.im, 0.1214, 0.85));
+        assert_eq!(
+            (result.p_pu, result.q_pu, result.x_pu, result.v_hs_pu),
+            (s.re, s.im, z.im, 0.85)
+        );
+        assert!((result.x_pu - 0.1214).abs() < 1e-16);
 
         // Expected values computed independently (expected_2w.py), full
         // precision, nothing rounded between steps:
@@ -1028,23 +1233,54 @@ mod tests {
         assert_eq!(result.passes.len(), 2);
         let first = &result.passes[0];
         let second = &result.passes[1];
-        let close = |value: f64, expected: f64| (value - expected).abs() < 1e-11 * expected.abs().max(1.0);
-        assert!(close(first.theta_deg, recomputed("Eq. (14)", "theta_low-side")));
-        assert!(close(first.cos_theta, recomputed("Eq. (15)", "cos(theta_low-side)")));
-        assert!(close(first.cos_theta * first.cos_theta, recomputed("Eq. (15)", "cos^2(theta_low-side)")));
-        assert!(close(4.0 * s.im * z.im, recomputed("Eq. (15)", "4*Q_pu*X_pu")));
+        let close =
+            |value: f64, expected: f64| (value - expected).abs() < 1e-11 * expected.abs().max(1.0);
+        assert!(close(
+            first.theta_deg,
+            recomputed("Eq. (14)", "theta_low-side")
+        ));
+        assert!(close(
+            first.cos_theta,
+            recomputed("Eq. (15)", "cos(theta_low-side)")
+        ));
+        assert!(close(
+            first.cos_theta * first.cos_theta,
+            recomputed("Eq. (15)", "cos^2(theta_low-side)")
+        ));
+        assert!(close(
+            4.0 * s.im * z.im,
+            recomputed("Eq. (15)", "4*Q_pu*X_pu")
+        ));
         assert!(close(
             first.root,
-            recomputed("Eq. (15)", "sqrt(|V_high-side|^2*cos^2(theta_low-side)+4*Q_pu*X_pu)")
+            recomputed(
+                "Eq. (15)",
+                "sqrt(|V_high-side|^2*cos^2(theta_low-side)+4*Q_pu*X_pu)"
+            )
         ));
-        assert!(close(first.v_next_pu, recomputed("Eq. (15)", "|V_low-side|")));
-        assert!(close(second.theta_deg, recomputed("Eq. (16)", "theta_low-side")));
-        assert!(close(second.cos_theta, recomputed("Eq. (17)", "cos(theta_low-side)")));
+        assert!(close(
+            first.v_next_pu,
+            recomputed("Eq. (15)", "|V_low-side|")
+        ));
+        assert!(close(
+            second.theta_deg,
+            recomputed("Eq. (16)", "theta_low-side")
+        ));
+        assert!(close(
+            second.cos_theta,
+            recomputed("Eq. (17)", "cos(theta_low-side)")
+        ));
         assert!(close(
             second.root,
-            recomputed("Eq. (17)", "sqrt(|V_high-side|^2*cos^2(theta_low-side)+4*Q_pu*X_pu)")
+            recomputed(
+                "Eq. (17)",
+                "sqrt(|V_high-side|^2*cos^2(theta_low-side)+4*Q_pu*X_pu)"
+            )
         ));
-        assert!(close(second.v_next_pu, recomputed("Eq. (17)", "|V_low-side|")));
+        assert!(close(
+            second.v_next_pu,
+            recomputed("Eq. (17)", "|V_low-side|")
+        ));
         assert!(close(result.v_ls_abs_pu, 0.999_610_446_229));
         // Eq. (18): V_bus = |V_ls| x 345 kV x 22 / 346.5.
         let v_bus_kv = result.v_ls_abs_pu * 345.0 * (22.0 / 346.5);
@@ -1089,7 +1325,8 @@ mod tests {
         let x = 0.1;
         let run = |v_1: f64| {
             let q = qx_for(v_1, 0.85) / x;
-            low_side_voltage_standard_iteration(Complex::new(0.0, q), Complex::new(0.0, x), 0.85).unwrap()
+            low_side_voltage_standard_iteration(Complex::new(0.0, q), Complex::new(0.0, x), 0.85)
+                .unwrap()
         };
         // Change of the first pass just below one percent: one pass.
         let result = run(0.95 * 1.0099);
@@ -1107,12 +1344,16 @@ mod tests {
         let result = run(0.9405);
         assert_eq!(result.passes.len(), 1);
         let change = result.passes[0].relative_change;
-        assert!(change < 0.01 && (0.95 - result.v_ls_abs_pu) / result.v_ls_abs_pu > 0.01, "{change}");
+        assert!(
+            change < 0.01 && (0.95 - result.v_ls_abs_pu) / result.v_ls_abs_pu > 0.01,
+            "{change}"
+        );
 
         // No load: V_1 = V_hs = 0.85, a change of 10.5 %; the second pass
         // confirms it.
         let result =
-            low_side_voltage_standard_iteration(Complex::ZERO, Complex::new(0.0, 0.1214), 0.85).unwrap();
+            low_side_voltage_standard_iteration(Complex::ZERO, Complex::new(0.0, 0.1214), 0.85)
+                .unwrap();
         assert_eq!(result.passes.len(), 2);
         assert_eq!(result.v_ls_abs_pu, 0.85);
         assert_eq!(result.theta_deg, 0.0);
@@ -1133,7 +1374,8 @@ mod tests {
             (1.2, 2.0, 0.35),
         ] {
             let converged = iterate(p, q, x, 0.85, 0.95, 1e-15, 200).unwrap();
-            let exact = low_side_voltage_exact(Complex::new(p, q), Complex::new(0.0, x), 0.85).unwrap();
+            let exact =
+                low_side_voltage_exact(Complex::new(p, q), Complex::new(0.0, x), 0.85).unwrap();
             assert!(
                 (converged.v_ls_abs_pu - exact.v_ls_abs_pu).abs() < 1e-14,
                 "{p} {q} {x}: {} {}",
@@ -1141,10 +1383,18 @@ mod tests {
                 exact.v_ls_abs_pu
             );
             assert!((converged.theta_deg - exact.angle_deg).abs() < 1e-11);
-            // With the one-percent rule the difference stays small.
+            // With the one-percent rule the difference is small for these
+            // loads (between -2.3e-4 and +1.4e-4 per unit, expected by
+            // explore_iter_error.py); it is not bounded in general, because
+            // the rule tests the change of a pass and not the distance to
+            // the solution.
             let standard =
-                low_side_voltage_standard_iteration(Complex::new(p, q), Complex::new(0.0, x), 0.85).unwrap();
-            assert!((standard.v_ls_abs_pu - exact.v_ls_abs_pu).abs() < 2e-4, "{p} {q} {x}");
+                low_side_voltage_standard_iteration(Complex::new(p, q), Complex::new(0.0, x), 0.85)
+                    .unwrap();
+            assert!(
+                (standard.v_ls_abs_pu - exact.v_ls_abs_pu).abs() < 3e-4,
+                "{p} {q} {x}"
+            );
         }
         // Option 1b example: 8 passes to 1e-15, at 0.9996148751849802.
         let converged = iterate(700.0 / 903.0, 1.275, 0.1214, 0.85, 0.95, 1e-15, 200).unwrap();
@@ -1155,10 +1405,18 @@ mod tests {
     #[test]
     fn standard_iteration_without_a_solution() {
         // P X / (0.95 x 0.85) > 1 in the first pass.
-        let error =
-            low_side_voltage_standard_iteration(Complex::new(1.0, 0.0), Complex::new(0.0, 0.9), 0.85).unwrap_err();
+        let error = low_side_voltage_standard_iteration(
+            Complex::new(1.0, 0.0),
+            Complex::new(0.0, 0.9),
+            0.85,
+        )
+        .unwrap_err();
         match &error {
-            StandardIterationError::Infeasible { pass, failure, completed } => {
+            StandardIterationError::Infeasible {
+                pass,
+                failure,
+                completed,
+            } => {
                 assert_eq!(*pass, 1);
                 assert!(completed.is_empty());
                 match failure {
@@ -1170,11 +1428,17 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        assert!(error.to_string().starts_with("pass 1 of the iteration of the standard has no solution"));
+        assert!(error
+            .to_string()
+            .starts_with("pass 1 of the iteration of the standard has no solution"));
 
         // The same with Real Power in the other direction.
         assert!(matches!(
-            low_side_voltage_standard_iteration(Complex::new(-1.0, 0.0), Complex::new(0.0, 0.9), 0.85),
+            low_side_voltage_standard_iteration(
+                Complex::new(-1.0, 0.0),
+                Complex::new(0.0, 0.9),
+                0.85
+            ),
             Err(StandardIterationError::Infeasible {
                 pass: 1,
                 failure: IterationFailure::SineOutOfRange { .. },
@@ -1183,7 +1447,11 @@ mod tests {
         ));
 
         // Reactive Power drawn from the system: V_hs^2 + 4 Q X < 0.
-        match low_side_voltage_standard_iteration(Complex::new(0.0, -2.0), Complex::new(0.0, 0.2), 0.85) {
+        match low_side_voltage_standard_iteration(
+            Complex::new(0.0, -2.0),
+            Complex::new(0.0, 0.2),
+            0.85,
+        ) {
             Err(StandardIterationError::Infeasible {
                 pass: 1,
                 failure: IterationFailure::NegativeRadicand { radicand },
@@ -1201,7 +1469,11 @@ mod tests {
         let s = Complex::new(2.6, -0.39);
         let z = Complex::new(0.0, 0.1214);
         match low_side_voltage_standard_iteration(s, z, 0.85) {
-            Err(StandardIterationError::Infeasible { pass, failure, completed }) => {
+            Err(StandardIterationError::Infeasible {
+                pass,
+                failure,
+                completed,
+            }) => {
                 assert!(pass > 1, "{pass}");
                 assert_eq!(completed.len() as u32, pass - 1);
                 assert!(matches!(failure, IterationFailure::SineOutOfRange { .. }));
@@ -1252,72 +1524,140 @@ mod tests {
                 }
             }
         }
-        assert!(most_passes >= 3 && most_passes <= 20, "{most_passes}");
+        assert!((3..=20).contains(&most_passes), "{most_passes}");
     }
 
     #[test]
     fn standard_iteration_rejects_unusable_arguments() {
         let s = Complex::new(0.8, 1.2);
         let z = Complex::new(0.0, 0.12);
-        let not_finite =
-            |argument| Err(StandardIterationError::Argument(ArgumentError::NotFinite { argument }));
+        let not_finite = |argument| {
+            Err(StandardIterationError::Argument(ArgumentError::NotFinite {
+                argument,
+            }))
+        };
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_eq!(low_side_voltage_standard_iteration(Complex::new(bad, 1.2), z, 0.85), not_finite("s_pu.re"));
-            assert_eq!(low_side_voltage_standard_iteration(Complex::new(0.8, bad), z, 0.85), not_finite("s_pu.im"));
-            assert_eq!(low_side_voltage_standard_iteration(s, Complex::new(bad, 0.12), 0.85), not_finite("z_pu.re"));
-            assert_eq!(low_side_voltage_standard_iteration(s, Complex::new(0.0, bad), 0.85), not_finite("z_pu.im"));
-            assert_eq!(low_side_voltage_standard_iteration(s, z, bad), not_finite("v_hs_pu"));
+            assert_eq!(
+                low_side_voltage_standard_iteration(Complex::new(bad, 1.2), z, 0.85),
+                not_finite("s_pu.re")
+            );
+            assert_eq!(
+                low_side_voltage_standard_iteration(Complex::new(0.8, bad), z, 0.85),
+                not_finite("s_pu.im")
+            );
+            assert_eq!(
+                low_side_voltage_standard_iteration(s, Complex::new(bad, 0.12), 0.85),
+                not_finite("z_pu.re")
+            );
+            assert_eq!(
+                low_side_voltage_standard_iteration(s, Complex::new(0.0, bad), 0.85),
+                not_finite("z_pu.im")
+            );
+            assert_eq!(
+                low_side_voltage_standard_iteration(s, z, bad),
+                not_finite("v_hs_pu")
+            );
         }
         for bad in [0.0, -0.85] {
             assert_eq!(
                 low_side_voltage_standard_iteration(s, z, bad),
-                Err(StandardIterationError::Argument(ArgumentError::NotPositive {
-                    argument: "v_hs_pu",
-                    value: bad
-                }))
+                Err(StandardIterationError::Argument(
+                    ArgumentError::NotPositive {
+                        argument: "v_hs_pu",
+                        value: bad
+                    }
+                ))
             );
         }
         // Finite arguments whose products are not representable.
         assert_eq!(
-            low_side_voltage_standard_iteration(Complex::new(1e200, 0.0), Complex::new(0.0, 1e200), 0.85),
-            Err(StandardIterationError::Argument(ArgumentError::NotRepresentable))
+            low_side_voltage_standard_iteration(
+                Complex::new(1e200, 0.0),
+                Complex::new(0.0, 1e200),
+                0.85
+            ),
+            Err(StandardIterationError::Argument(
+                ArgumentError::NotRepresentable
+            ))
         );
         assert_eq!(
-            low_side_voltage_standard_iteration(Complex::new(0.0, 1e200), Complex::new(0.0, 1e200), 0.85),
-            Err(StandardIterationError::Argument(ArgumentError::NotRepresentable))
+            low_side_voltage_standard_iteration(
+                Complex::new(0.0, 1e200),
+                Complex::new(0.0, 1e200),
+                0.85
+            ),
+            Err(StandardIterationError::Argument(
+                ArgumentError::NotRepresentable
+            ))
         );
     }
 
     #[test]
     fn standard_iteration_never_returns_a_non_finite_value() {
-        let numbers = [0.0, 5e-324, 1e-200, 1e-9, 0.1214, 0.775, 1.275, 7.5, 1e9, 1e160, f64::MAX, -1e-9, -0.4, -1e300];
+        let numbers = [
+            0.0,
+            5e-324,
+            1e-200,
+            1e-9,
+            0.1214,
+            0.775,
+            1.275,
+            7.5,
+            1e9,
+            1e160,
+            f64::MAX,
+            -1e-9,
+            -0.4,
+            -1e300,
+        ];
         for &p in &numbers {
             for &q in &numbers {
                 for &x in &[0.0, 5e-324, 0.1214, 0.5, 1e300, -0.2] {
                     for &v_hs in &[5e-324, 1e-200, 0.85, 1.0, 1e160, f64::MAX] {
-                        match low_side_voltage_standard_iteration(Complex::new(p, q), Complex::new(0.0, x), v_hs) {
+                        match low_side_voltage_standard_iteration(
+                            Complex::new(p, q),
+                            Complex::new(0.0, x),
+                            v_hs,
+                        ) {
                             Ok(result) => {
-                                assert!(result.v_ls_abs_pu.is_finite() && result.theta_deg.is_finite());
+                                assert!(
+                                    result.v_ls_abs_pu.is_finite() && result.theta_deg.is_finite()
+                                );
                                 assert!(!result.passes.is_empty() && result.passes.len() <= 50);
                                 for pass in &result.passes {
                                     for value in [
-                                        pass.v_start_pu, pass.sine, pass.theta_deg, pass.cos_theta, pass.root,
-                                        pass.v_next_pu, pass.relative_change,
+                                        pass.v_start_pu,
+                                        pass.sine,
+                                        pass.theta_deg,
+                                        pass.cos_theta,
+                                        pass.root,
+                                        pass.v_next_pu,
+                                        pass.relative_change,
                                     ] {
                                         assert!(value.is_finite(), "{p} {q} {x} {v_hs}: {pass:?}");
                                     }
                                 }
                             }
-                            Err(StandardIterationError::Infeasible { failure, completed, .. }) => {
+                            Err(StandardIterationError::Infeasible {
+                                failure, completed, ..
+                            }) => {
                                 match failure {
-                                    IterationFailure::SineOutOfRange { sine } => assert!(sine.is_finite()),
-                                    IterationFailure::NegativeRadicand { radicand } => assert!(radicand.is_finite()),
+                                    IterationFailure::SineOutOfRange { sine } => {
+                                        assert!(sine.is_finite())
+                                    }
+                                    IterationFailure::NegativeRadicand { radicand } => {
+                                        assert!(radicand.is_finite())
+                                    }
                                     IterationFailure::ZeroVoltage => {}
                                 }
                                 assert!(completed.len() < 50);
                             }
-                            Err(StandardIterationError::NotConverged { passes }) => assert_eq!(passes.len(), 50),
-                            Err(StandardIterationError::Argument(ArgumentError::NotRepresentable)) => {}
+                            Err(StandardIterationError::NotConverged { passes }) => {
+                                assert_eq!(passes.len(), 50)
+                            }
+                            Err(StandardIterationError::Argument(
+                                ArgumentError::NotRepresentable,
+                            )) => {}
                             Err(other) => panic!("{p} {q} {x} {v_hs}: {other:?}"),
                         }
                     }

@@ -168,8 +168,8 @@ fn read_curve(lookup_mva: f64) -> (f64, CurveRange, (f64, f64), (f64, f64)) {
         }
         if lookup_mva < upper.0 {
             // Step 2: linear interpolation in log10(MVA).
-            let position = (lookup_mva.log10() - lower.0.log10())
-                / (upper.0.log10() - lower.0.log10());
+            let position =
+                (lookup_mva.log10() - lower.0.log10()) / (upper.0.log10() - lower.0.log10());
             let x_over_r = lower.1 + (upper.1 - lower.1) * position;
             return (x_over_r, CurveRange::Within, *lower, *upper);
         }
@@ -363,13 +363,19 @@ impl FieldRange {
 pub enum FieldProblem {
     /// The value is NaN or infinite.
     NotFinite,
-    /// The value is finite but outside the hard range of the field; `value`
-    /// and `range` are in the unit of the field.
-    OutOfRange { value: f64, range: FieldRange },
+    /// The value is finite but outside the hard range of the field.
+    OutOfRange {
+        /// The value entered, in the unit of the field.
+        value: f64,
+        /// The hard range of the field, in the unit of the field.
+        range: FieldRange,
+    },
     /// The value is within the hard range, but a quantity derived from it
-    /// is too large for `f64` (an MVA base times the cooling multiplier);
-    /// `value` is in the unit of the field.
-    NotRepresentable { value: f64 },
+    /// is too large for `f64` (an MVA base times the cooling multiplier).
+    NotRepresentable {
+        /// The value entered, in the unit of the field.
+        value: f64,
+    },
 }
 
 /// An entered value of the impedance entry that cannot be used (sections 8.4
@@ -412,7 +418,12 @@ impl fmt::Display for ImpedanceError {
         if !self.invalid.is_empty() {
             write!(f, "; not usable:")?;
             for (i, entry) in self.invalid.iter().enumerate() {
-                write!(f, "{} {}", if i == 0 { "" } else { "," }, entry.field.path())?;
+                write!(
+                    f,
+                    "{} {}",
+                    if i == 0 { "" } else { "," },
+                    entry.field.path()
+                )?;
             }
         }
         Ok(())
@@ -439,7 +450,8 @@ pub struct TransformerImpedance {
     /// Ratio of reactance to resistance: as entered (`zAndXOverR`), as read
     /// from the typical curve (`zOnly` with `typicalXOverR`), or
     /// `X% / R%` of the entered values (`rAndX`). `None` when the resistance
-    /// is zero (`pureReactance`, or `rAndX` with `R% = 0`).
+    /// is zero (`pureReactance`, or `rAndX` with `R% = 0`). Greater than zero
+    /// when present.
     pub x_over_r: Option<f64>,
     /// The rule of the table of section 8.4 that produced `r_pu` and `x_pu`.
     pub source: ImpedanceSource,
@@ -554,15 +566,25 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
     let base_mva = findings.usable(ImpedanceField::BaseMva, data.base_mva);
 
     // (R, X, X/R, rule, curve reading) once every input of the entry is usable.
-    type Parts = (f64, f64, Option<f64>, ImpedanceSource, Option<TypicalXOverR>);
+    type Parts = (
+        f64,
+        f64,
+        Option<f64>,
+        ImpedanceSource,
+        Option<TypicalXOverR>,
+    );
     let parts: Option<Parts> = match &data.entry {
-        ImpedanceEntry::RAndX { r_percent, x_percent } => {
+        ImpedanceEntry::RAndX {
+            r_percent,
+            x_percent,
+        } => {
             let r_percent = findings.usable(ImpedanceField::RPercent, *r_percent);
             let x_percent = findings.usable(ImpedanceField::XPercent, *x_percent);
             match (r_percent, x_percent) {
                 (Some(r_percent), Some(x_percent)) => {
+                    // No ratio for R% = 0, nor for a ratio that f64 cannot hold.
                     let ratio = x_percent / r_percent;
-                    let x_over_r = if r_percent > 0.0 && ratio.is_finite() {
+                    let x_over_r = if ratio.is_finite() && ratio > 0.0 {
                         Some(ratio)
                     } else {
                         None
@@ -578,7 +600,10 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
                 _ => None,
             }
         }
-        ImpedanceEntry::ZAndXOverR { z_percent, x_over_r } => {
+        ImpedanceEntry::ZAndXOverR {
+            z_percent,
+            x_over_r,
+        } => {
             let z_percent = findings.usable(ImpedanceField::ZPercent, *z_percent);
             let x_over_r = findings.usable(ImpedanceField::XOverR, *x_over_r);
             match (z_percent, x_over_r) {
@@ -595,7 +620,10 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
                 _ => None,
             }
         }
-        ImpedanceEntry::ZOnly { z_percent, resistance } => {
+        ImpedanceEntry::ZOnly {
+            z_percent,
+            resistance,
+        } => {
             let z_percent = findings.usable(ImpedanceField::ZPercent, *z_percent);
             match resistance {
                 None => {
@@ -732,8 +760,14 @@ mod tests {
     fn constants_equal_the_spec_file() {
         let spec: Value = serde_json::from_str(SPEC).expect("spec/typical-xr.json is valid JSON");
 
-        let curve = spec["medium_curve"].as_array().expect("medium_curve is a list");
-        assert_eq!(curve.len(), TYPICAL_XR_CURVE.len(), "number of curve points");
+        let curve = spec["medium_curve"]
+            .as_array()
+            .expect("medium_curve is a list");
+        assert_eq!(
+            curve.len(),
+            TYPICAL_XR_CURVE.len(),
+            "number of curve points"
+        );
         for (point, &(mva, x_over_r)) in curve.iter().zip(TYPICAL_XR_CURVE.iter()) {
             assert_eq!(point["mva"].as_f64(), Some(mva), "MVA of {point}");
             assert_eq!(point["x_over_r"].as_f64(), Some(x_over_r), "X/R of {point}");
@@ -753,13 +787,24 @@ mod tests {
             .collect();
         let expected = [
             ("ONAN", "all ratings", TYPICAL_XR_MULTIPLIER_ONAN),
-            ("ONAF", "up to 14.9", TYPICAL_XR_MULTIPLIER_ONAF_BELOW_BOUNDARY),
-            ("ONAF", "16 and up", TYPICAL_XR_MULTIPLIER_ONAF_FROM_BOUNDARY),
+            (
+                "ONAF",
+                "up to 14.9",
+                TYPICAL_XR_MULTIPLIER_ONAF_BELOW_BOUNDARY,
+            ),
+            (
+                "ONAF",
+                "16 and up",
+                TYPICAL_XR_MULTIPLIER_ONAF_FROM_BOUNDARY,
+            ),
             ("OFAF", "all ratings", TYPICAL_XR_MULTIPLIER_OFAF),
         ];
         assert_eq!(rows.len(), expected.len(), "number of multiplier rows");
         for (row, (class, rating, factor)) in rows.iter().zip(expected) {
-            assert_eq!((row.0.as_str(), row.1.as_str(), row.2), (class, rating, factor));
+            assert_eq!(
+                (row.0.as_str(), row.1.as_str(), row.2),
+                (class, rating, factor)
+            );
         }
         assert_eq!(TYPICAL_XR_ONAF_BOUNDARY_MVA, 16.0);
 
@@ -768,7 +813,9 @@ mod tests {
         assert_eq!(spec["usage"]["range_mva"][0].as_f64(), Some(first.0));
         assert_eq!(spec["usage"]["range_mva"][1].as_f64(), Some(last.0));
         assert_eq!(spec["usage"]["frequency_hz"].as_f64(), Some(60.0));
-        let interpolation = spec["usage"]["interpolation"].as_str().expect("interpolation");
+        let interpolation = spec["usage"]["interpolation"]
+            .as_str()
+            .expect("interpolation");
         assert!(interpolation.contains("log10(MVA)"), "{interpolation}");
     }
 
@@ -804,12 +851,21 @@ mod tests {
                     .unwrap_or_else(|| panic!("no field rule for {path}"));
                 let range = field.range().expect("numeric field has a range");
                 assert_eq!(spec.min, Some(range.min), "{path} min");
-                assert_eq!(spec.min_inclusive, range.min_inclusive, "{path} min inclusive");
+                assert_eq!(
+                    spec.min_inclusive, range.min_inclusive,
+                    "{path} min inclusive"
+                );
                 assert_eq!(spec.max, range.max, "{path} max");
                 if range.max.is_some() {
-                    assert_eq!(spec.max_inclusive, range.max_inclusive, "{path} max inclusive");
+                    assert_eq!(
+                        spec.max_inclusive, range.max_inclusive,
+                        "{path} max inclusive"
+                    );
                 }
-                assert!(spec.allowed.is_empty(), "{path} has a list of allowed values");
+                assert!(
+                    spec.allowed.is_empty(),
+                    "{path} has a list of allowed values"
+                );
             }
         }
         assert_eq!(ImpedanceField::Resistance.range(), None);
@@ -820,11 +876,27 @@ mod tests {
     fn field_paths_and_kinds() {
         let expected = [
             (ImpedanceField::BaseMva, "baseMva", MissingKind::Value),
-            (ImpedanceField::RPercent, "entry.rPercent", MissingKind::Value),
-            (ImpedanceField::XPercent, "entry.xPercent", MissingKind::Value),
-            (ImpedanceField::ZPercent, "entry.zPercent", MissingKind::Value),
+            (
+                ImpedanceField::RPercent,
+                "entry.rPercent",
+                MissingKind::Value,
+            ),
+            (
+                ImpedanceField::XPercent,
+                "entry.xPercent",
+                MissingKind::Value,
+            ),
+            (
+                ImpedanceField::ZPercent,
+                "entry.zPercent",
+                MissingKind::Value,
+            ),
             (ImpedanceField::XOverR, "entry.xOverR", MissingKind::Value),
-            (ImpedanceField::Resistance, "entry.resistance", MissingKind::Choice),
+            (
+                ImpedanceField::Resistance,
+                "entry.resistance",
+                MissingKind::Choice,
+            ),
             (
                 ImpedanceField::CoolingClass,
                 "entry.resistance.coolingClass",
@@ -888,7 +960,11 @@ mod tests {
             let mva = (lower.0 * upper.0).sqrt();
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
             let mean = (lower.1 + upper.1) / 2.0;
-            assert!((t.x_over_r - mean).abs() < 1e-13, "{mva}: {} vs {mean}", t.x_over_r);
+            assert!(
+                (t.x_over_r - mean).abs() < 1e-13,
+                "{mva}: {} vs {mean}",
+                t.x_over_r
+            );
             assert_eq!(t.range, CurveRange::Within);
             assert_eq!(t.lower_point, lower);
             assert_eq!(t.upper_point, upper);
@@ -910,7 +986,11 @@ mod tests {
         ];
         for (mva, x_over_r) in expected {
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
-            assert!((t.x_over_r - x_over_r).abs() < 1e-12, "{mva}: {}", t.x_over_r);
+            assert!(
+                (t.x_over_r - x_over_r).abs() < 1e-12,
+                "{mva}: {}",
+                t.x_over_r
+            );
             assert!(t.lower_point.0 < mva && mva < t.upper_point.0);
             assert!(t.lower_point.1 < t.x_over_r && t.x_over_r < t.upper_point.1);
         }
@@ -923,9 +1003,15 @@ mod tests {
 
         // At the ends: within the curve, not flagged.
         let t = typical_x_over_r(2.5, CoolingClass::Ofaf).unwrap();
-        assert_eq!((t.x_over_r, t.range, t.out_of_range()), (9.5, CurveRange::Within, false));
+        assert_eq!(
+            (t.x_over_r, t.range, t.out_of_range()),
+            (9.5, CurveRange::Within, false)
+        );
         let t = typical_x_over_r(500.0, CoolingClass::Ofaf).unwrap();
-        assert_eq!((t.x_over_r, t.range, t.out_of_range()), (48.4, CurveRange::Within, false));
+        assert_eq!(
+            (t.x_over_r, t.range, t.out_of_range()),
+            (48.4, CurveRange::Within, false)
+        );
         assert_eq!((t.lower_point, t.upper_point), (last, last));
 
         // Below 2.5 MVA: the first value is held and flagged.
@@ -970,7 +1056,14 @@ mod tests {
             (Onaf, 10.0, 1.33, 13.3, Within, 15.291_420_734_549_082),
             (Onaf, 14.9, 1.33, 19.817, Within, 17.939_290_534_331_55),
             (Onaf, 15.0, 1.33, 19.95, Within, 17.983_468_043_823_89),
-            (Onaf, 15.999, 1.33, 21.278_67, Within, 18.472_135_137_323_637),
+            (
+                Onaf,
+                15.999,
+                1.33,
+                21.278_67,
+                Within,
+                18.472_135_137_323_637,
+            ),
             (Onaf, 16.0, 1.25, 20.0, Within, 18.0),
             (Onaf, 80.0, 1.25, 100.0, Within, 32.2),
             (Onaf, 400.0, 1.25, 500.0, Within, 48.4),
@@ -987,11 +1080,19 @@ mod tests {
             assert_eq!(t.cooling_class, class);
             assert_eq!(t.base_mva, base);
             assert_eq!(t.multiplier, multiplier, "{class:?} {base}");
-            assert!(rel(t.lookup_mva, lookup) < 1e-15, "{class:?} {base}: {}", t.lookup_mva);
+            assert!(
+                rel(t.lookup_mva, lookup) < 1e-15,
+                "{class:?} {base}: {}",
+                t.lookup_mva
+            );
             assert_eq!(t.lookup_mva, base * multiplier);
             assert_eq!(t.range, range, "{class:?} {base}");
             assert_eq!(t.out_of_range(), range != Within);
-            assert!((t.x_over_r - x_over_r).abs() < 1e-12, "{class:?} {base}: {}", t.x_over_r);
+            assert!(
+                (t.x_over_r - x_over_r).abs() < 1e-12,
+                "{class:?} {base}: {}",
+                t.x_over_r
+            );
         }
     }
 
@@ -1005,8 +1106,18 @@ mod tests {
         assert_eq!(above.multiplier, 1.25);
         // The other classes do not depend on the base.
         for base in [0.1, 15.0, 16.0, 17.0, 1000.0] {
-            assert_eq!(typical_x_over_r(base, CoolingClass::Onan).unwrap().multiplier, 1.67);
-            assert_eq!(typical_x_over_r(base, CoolingClass::Ofaf).unwrap().multiplier, 1.0);
+            assert_eq!(
+                typical_x_over_r(base, CoolingClass::Onan)
+                    .unwrap()
+                    .multiplier,
+                1.67
+            );
+            assert_eq!(
+                typical_x_over_r(base, CoolingClass::Ofaf)
+                    .unwrap()
+                    .multiplier,
+                1.0
+            );
         }
         // The larger multiplier gives the larger lookup MVA and X/R.
         assert!(below.x_over_r > at.x_over_r);
@@ -1041,16 +1152,24 @@ mod tests {
         for class in [CoolingClass::Onan, CoolingClass::Onaf, CoolingClass::Ofaf] {
             assert_eq!(
                 typical_x_over_r(0.0, class),
-                Err(ArgumentError::NotPositive { argument: "base_mva", value: 0.0 })
+                Err(ArgumentError::NotPositive {
+                    argument: "base_mva",
+                    value: 0.0
+                })
             );
             assert_eq!(
                 typical_x_over_r(-25.0, class),
-                Err(ArgumentError::NotPositive { argument: "base_mva", value: -25.0 })
+                Err(ArgumentError::NotPositive {
+                    argument: "base_mva",
+                    value: -25.0
+                })
             );
             for base in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
                 assert_eq!(
                     typical_x_over_r(base, class),
-                    Err(ArgumentError::NotFinite { argument: "base_mva" })
+                    Err(ArgumentError::NotFinite {
+                        argument: "base_mva"
+                    })
                 );
             }
         }
@@ -1082,7 +1201,8 @@ mod tests {
 
         // No resistance: a pure reactance, no ratio.
         let z = transformer_impedance(&r_and_x(903.0, 0.0, 12.14)).unwrap();
-        assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (0.0, 0.1214, None));
+        assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (0.0, 12.14 / 100.0, None));
+        assert!((z.x_pu - 0.1214).abs() < 1e-16);
         // Limits of the ranges are accepted.
         let z = transformer_impedance(&r_and_x(1.0, 10.0, 50.0)).unwrap();
         assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (0.1, 0.5, Some(5.0)));
@@ -1093,15 +1213,38 @@ mod tests {
         // (Z %, X/R, R pu, X pu), computed independently (expected_xr.py):
         // R = (Z/100) / sqrt(1 + (X/R)^2), X = R (X/R).
         let expected = [
-            (12.14, 48.4, 0.002_507_729_265_910_795_8, 0.121_374_096_470_082_52),
-            (10.0, 30.0, 0.003_331_483_023_263_848, 0.099_944_490_697_915_44),
-            (6.5, 12.0, 0.005_397_956_190_493_098, 0.064_775_474_285_917_18),
+            (
+                12.14,
+                48.4,
+                0.002_507_729_265_910_795_8,
+                0.121_374_096_470_082_52,
+            ),
+            (
+                10.0,
+                30.0,
+                0.003_331_483_023_263_848,
+                0.099_944_490_697_915_44,
+            ),
+            (
+                6.5,
+                12.0,
+                0.005_397_956_190_493_098,
+                0.064_775_474_285_917_18,
+            ),
             (8.0, 0.75, 0.064, 0.048),
         ];
         for (z_percent, x_over_r, r_pu, x_pu) in expected {
             let z = transformer_impedance(&z_and_ratio(250.0, z_percent, x_over_r)).unwrap();
-            assert!(rel(z.r_pu, r_pu) < 1e-15, "{z_percent} {x_over_r}: {}", z.r_pu);
-            assert!(rel(z.x_pu, x_pu) < 1e-15, "{z_percent} {x_over_r}: {}", z.x_pu);
+            assert!(
+                rel(z.r_pu, r_pu) < 1e-15,
+                "{z_percent} {x_over_r}: {}",
+                z.r_pu
+            );
+            assert!(
+                rel(z.x_pu, x_pu) < 1e-15,
+                "{z_percent} {x_over_r}: {}",
+                z.x_pu
+            );
             assert_eq!(z.x_over_r, Some(x_over_r));
             assert_eq!(z.source, ImpedanceSource::EnteredZAndXOverR);
             assert_eq!(z.typical, None);
@@ -1144,7 +1287,8 @@ mod tests {
         assert_eq!(z.source, ImpedanceSource::PureReactance);
         assert_eq!(z.typical, None);
         assert!(!z.out_of_range());
-        assert_eq!(z.z_pu(), Complex::new(0.0, 0.1214));
+        assert_eq!(z.z_pu(), Complex::new(0.0, 12.14 / 100.0));
+        assert!((z.x_pu - 0.1214).abs() < 1e-16);
     }
 
     #[test]
@@ -1153,10 +1297,46 @@ mod tests {
         // (Z %, base MVA, class, lookup MVA, held, X/R, R pu, X pu), computed
         // independently (expected_xr.py).
         let expected = [
-            (12.14, 903.0, Ofaf, 903.0, true, 48.4, 0.002_507_729_265_910_795_8, 0.121_374_096_470_082_52),
-            (8.0, 45.0, Onaf, 56.25, false, 26.898_230_862_750_573, 0.002_972_120_061_870_076, 0.079_944_771_575_993_82),
-            (5.75, 2.0, Onan, 3.34, false, 10.049_273_838_867_375, 0.005_693_685_964_992_27, 0.057_217_409_414_723_16),
-            (7.0, 12.0, Onaf, 15.96, false, 16.509_713_548_510_106, 0.004_232_171_864_213_182, 0.069_871_945_166_223_64),
+            (
+                12.14,
+                903.0,
+                Ofaf,
+                903.0,
+                true,
+                48.4,
+                0.002_507_729_265_910_795_8,
+                0.121_374_096_470_082_52,
+            ),
+            (
+                8.0,
+                45.0,
+                Onaf,
+                56.25,
+                false,
+                26.898_230_862_750_573,
+                0.002_972_120_061_870_076,
+                0.079_944_771_575_993_82,
+            ),
+            (
+                5.75,
+                2.0,
+                Onan,
+                3.34,
+                false,
+                10.049_273_838_867_375,
+                0.005_693_685_964_992_27,
+                0.057_217_409_414_723_16,
+            ),
+            (
+                7.0,
+                12.0,
+                Onaf,
+                15.96,
+                false,
+                16.509_713_548_510_106,
+                0.004_232_171_864_213_182,
+                0.069_871_945_166_223_64,
+            ),
         ];
         for (z_percent, base, class, lookup, held, x_over_r, r_pu, x_pu) in expected {
             let z = transformer_impedance(&z_only(base, z_percent, typical(class))).unwrap();
@@ -1167,7 +1347,11 @@ mod tests {
             assert!(rel(reading.lookup_mva, lookup) < 1e-15);
             assert_eq!(z.lookup_mva(), Some(reading.lookup_mva));
             assert_eq!(z.out_of_range(), held, "{z_percent} {base}");
-            assert!(rel(reading.x_over_r, x_over_r) < 1e-13, "{}", reading.x_over_r);
+            assert!(
+                rel(reading.x_over_r, x_over_r) < 1e-13,
+                "{}",
+                reading.x_over_r
+            );
             assert_eq!(z.x_over_r, Some(reading.x_over_r));
             assert!(rel(z.r_pu, r_pu) < 1e-13, "{z_percent} {base}: {}", z.r_pu);
             assert!(rel(z.x_pu, x_pu) < 1e-13, "{z_percent} {base}: {}", z.x_pu);
@@ -1196,47 +1380,113 @@ mod tests {
     fn missing_inputs_are_named() {
         use ImpedanceField::*;
         // The default entry: nothing entered, no resistance choice.
-        assert_eq!(missing_of(&ImpedanceData::default()), [BaseMva, ZPercent, Resistance]);
+        assert_eq!(
+            missing_of(&ImpedanceData::default()),
+            [BaseMva, ZPercent, Resistance]
+        );
 
         // rAndX
-        let entry = |r, x| ImpedanceEntry::RAndX { r_percent: r, x_percent: x };
-        assert_eq!(missing_of(&data(None, entry(None, None))), [BaseMva, RPercent, XPercent]);
-        assert_eq!(missing_of(&data(Some(100.0), entry(None, Some(8.0)))), [RPercent]);
-        assert_eq!(missing_of(&data(Some(100.0), entry(Some(0.3), None))), [XPercent]);
-        assert_eq!(missing_of(&data(None, entry(Some(0.3), Some(8.0)))), [BaseMva]);
+        let entry = |r, x| ImpedanceEntry::RAndX {
+            r_percent: r,
+            x_percent: x,
+        };
+        assert_eq!(
+            missing_of(&data(None, entry(None, None))),
+            [BaseMva, RPercent, XPercent]
+        );
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(None, Some(8.0)))),
+            [RPercent]
+        );
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(Some(0.3), None))),
+            [XPercent]
+        );
+        assert_eq!(
+            missing_of(&data(None, entry(Some(0.3), Some(8.0)))),
+            [BaseMva]
+        );
 
         // zAndXOverR
-        let entry = |z, x_over_r| ImpedanceEntry::ZAndXOverR { z_percent: z, x_over_r };
-        assert_eq!(missing_of(&data(None, entry(None, None))), [BaseMva, ZPercent, XOverR]);
-        assert_eq!(missing_of(&data(Some(100.0), entry(None, Some(30.0)))), [ZPercent]);
-        assert_eq!(missing_of(&data(Some(100.0), entry(Some(8.0), None))), [XOverR]);
-        assert_eq!(missing_of(&data(None, entry(Some(8.0), Some(30.0)))), [BaseMva]);
+        let entry = |z, x_over_r| ImpedanceEntry::ZAndXOverR {
+            z_percent: z,
+            x_over_r,
+        };
+        assert_eq!(
+            missing_of(&data(None, entry(None, None))),
+            [BaseMva, ZPercent, XOverR]
+        );
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(None, Some(30.0)))),
+            [ZPercent]
+        );
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(Some(8.0), None))),
+            [XOverR]
+        );
+        assert_eq!(
+            missing_of(&data(None, entry(Some(8.0), Some(30.0)))),
+            [BaseMva]
+        );
 
         // zOnly: the resistance assumption has no default.
-        let entry = |z, resistance| ImpedanceEntry::ZOnly { z_percent: z, resistance };
-        assert_eq!(missing_of(&data(Some(100.0), entry(Some(8.0), None))), [Resistance]);
-        assert_eq!(missing_of(&data(Some(100.0), entry(None, None))), [ZPercent, Resistance]);
+        let entry = |z, resistance| ImpedanceEntry::ZOnly {
+            z_percent: z,
+            resistance,
+        };
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(Some(8.0), None))),
+            [Resistance]
+        );
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(None, None))),
+            [ZPercent, Resistance]
+        );
         let pure = Some(ResistanceAssumption::PureReactance);
-        assert_eq!(missing_of(&data(Some(100.0), entry(None, pure.clone()))), [ZPercent]);
-        assert_eq!(missing_of(&data(None, entry(Some(8.0), pure.clone()))), [BaseMva]);
-        assert_eq!(missing_of(&data(None, entry(None, pure))), [BaseMva, ZPercent]);
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(None, pure.clone()))),
+            [ZPercent]
+        );
+        assert_eq!(
+            missing_of(&data(None, entry(Some(8.0), pure.clone()))),
+            [BaseMva]
+        );
+        assert_eq!(
+            missing_of(&data(None, entry(None, pure))),
+            [BaseMva, ZPercent]
+        );
 
         // zOnly with typical X/R: the cooling class has no default.
-        let no_class = Some(ResistanceAssumption::TypicalXOverR { cooling_class: None });
-        assert_eq!(missing_of(&data(Some(100.0), entry(Some(8.0), no_class.clone()))), [CoolingClass]);
+        let no_class = Some(ResistanceAssumption::TypicalXOverR {
+            cooling_class: None,
+        });
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(Some(8.0), no_class.clone()))),
+            [CoolingClass]
+        );
         assert_eq!(
             missing_of(&data(None, entry(None, no_class))),
             [BaseMva, ZPercent, CoolingClass]
         );
         let with_class = typical(crate::model::CoolingClass::Onan);
-        assert_eq!(missing_of(&data(None, entry(Some(8.0), with_class.clone()))), [BaseMva]);
-        assert_eq!(missing_of(&data(Some(100.0), entry(None, with_class))), [ZPercent]);
+        assert_eq!(
+            missing_of(&data(None, entry(Some(8.0), with_class.clone()))),
+            [BaseMva]
+        );
+        assert_eq!(
+            missing_of(&data(Some(100.0), entry(None, with_class))),
+            [ZPercent]
+        );
     }
 
     fn invalid_of(data: &ImpedanceData) -> Vec<(ImpedanceField, FieldProblem)> {
         let error = transformer_impedance(data).expect_err("the entry is not usable");
         assert!(error.missing.is_empty(), "{error:?}");
-        error.invalid.iter().map(|entry| (entry.field, entry.problem)).collect()
+        error
+            .invalid
+            .iter()
+            .map(|entry| (entry.field, entry.problem))
+            .collect()
     }
 
     fn out_of_range(field: ImpedanceField, value: f64) -> (ImpedanceField, FieldProblem) {
@@ -1262,9 +1512,15 @@ mod tests {
         }
         // Z %: greater than 0, at most 50.
         for z in [0.0, -8.0, 50.000_001, 1214.0] {
-            assert_eq!(invalid_of(&z_and_ratio(100.0, z, 30.0)), [out_of_range(ZPercent, z)]);
+            assert_eq!(
+                invalid_of(&z_and_ratio(100.0, z, 30.0)),
+                [out_of_range(ZPercent, z)]
+            );
             let pure = Some(ResistanceAssumption::PureReactance);
-            assert_eq!(invalid_of(&z_only(100.0, z, pure)), [out_of_range(ZPercent, z)]);
+            assert_eq!(
+                invalid_of(&z_only(100.0, z, pure)),
+                [out_of_range(ZPercent, z)]
+            );
         }
         assert!(transformer_impedance(&z_and_ratio(100.0, 50.0, 30.0)).is_ok());
         // X/R: greater than 0.
@@ -1280,23 +1536,40 @@ mod tests {
         );
         // R %: 0 to 10. X %: greater than 0, at most 50.
         for r in [-0.1, 10.000_001] {
-            assert_eq!(invalid_of(&r_and_x(100.0, r, 8.0)), [out_of_range(RPercent, r)]);
+            assert_eq!(
+                invalid_of(&r_and_x(100.0, r, 8.0)),
+                [out_of_range(RPercent, r)]
+            );
         }
         for x in [0.0, -8.0, 50.5] {
-            assert_eq!(invalid_of(&r_and_x(100.0, 0.3, x)), [out_of_range(XPercent, x)]);
+            assert_eq!(
+                invalid_of(&r_and_x(100.0, 0.3, x)),
+                [out_of_range(XPercent, x)]
+            );
         }
         assert_eq!(
             invalid_of(&r_and_x(100.0, f64::NAN, f64::NAN)),
-            [(RPercent, FieldProblem::NotFinite), (XPercent, FieldProblem::NotFinite)]
+            [
+                (RPercent, FieldProblem::NotFinite),
+                (XPercent, FieldProblem::NotFinite)
+            ]
         );
         // Several at once, in the fixed order.
         assert_eq!(
             invalid_of(&r_and_x(-1.0, 11.0, 0.0)),
-            [out_of_range(BaseMva, -1.0), out_of_range(RPercent, 11.0), out_of_range(XPercent, 0.0)]
+            [
+                out_of_range(BaseMva, -1.0),
+                out_of_range(RPercent, 11.0),
+                out_of_range(XPercent, 0.0)
+            ]
         );
         // A base whose lookup MVA is too large for f64.
         assert_eq!(
-            invalid_of(&z_only(f64::MAX, 8.0, typical(crate::model::CoolingClass::Onan))),
+            invalid_of(&z_only(
+                f64::MAX,
+                8.0,
+                typical(crate::model::CoolingClass::Onan)
+            )),
             [(BaseMva, FieldProblem::NotRepresentable { value: f64::MAX })]
         );
     }
@@ -1307,11 +1580,16 @@ mod tests {
             Some(-5.0),
             ImpedanceEntry::ZOnly {
                 z_percent: None,
-                resistance: Some(ResistanceAssumption::TypicalXOverR { cooling_class: None }),
+                resistance: Some(ResistanceAssumption::TypicalXOverR {
+                    cooling_class: None,
+                }),
             },
         );
         let error = transformer_impedance(&entry).unwrap_err();
-        assert_eq!(error.missing, [ImpedanceField::ZPercent, ImpedanceField::CoolingClass]);
+        assert_eq!(
+            error.missing,
+            [ImpedanceField::ZPercent, ImpedanceField::CoolingClass]
+        );
         assert_eq!(error.invalid.len(), 1);
         assert_eq!(error.invalid[0].field, ImpedanceField::BaseMva);
         assert_eq!(
@@ -1347,7 +1625,9 @@ mod tests {
         let assumptions = [
             None,
             Some(ResistanceAssumption::PureReactance),
-            Some(ResistanceAssumption::TypicalXOverR { cooling_class: None }),
+            Some(ResistanceAssumption::TypicalXOverR {
+                cooling_class: None,
+            }),
             typical(Onan),
             typical(Onaf),
             typical(Ofaf),
@@ -1358,8 +1638,14 @@ mod tests {
             for &first in &numbers {
                 for &second in &numbers {
                     let mut entries = vec![
-                        ImpedanceEntry::RAndX { r_percent: first, x_percent: second },
-                        ImpedanceEntry::ZAndXOverR { z_percent: first, x_over_r: second },
+                        ImpedanceEntry::RAndX {
+                            r_percent: first,
+                            x_percent: second,
+                        },
+                        ImpedanceEntry::ZAndXOverR {
+                            z_percent: first,
+                            x_over_r: second,
+                        },
                     ];
                     for assumption in &assumptions {
                         entries.push(ImpedanceEntry::ZOnly {
@@ -1375,8 +1661,13 @@ mod tests {
                                 assert!(z.r_pu.is_finite() && z.r_pu >= 0.0, "{entry:?}");
                                 assert!(z.x_pu.is_finite() && z.x_pu >= 0.0, "{entry:?}");
                                 assert!(z.r_pu <= 0.5 && z.x_pu <= 0.5);
-                                assert!(z.x_over_r.is_none_or(|ratio| ratio.is_finite() && ratio > 0.0));
-                                assert_eq!(z.typical.is_some(), z.source == ImpedanceSource::TypicalXOverR);
+                                assert!(z
+                                    .x_over_r
+                                    .is_none_or(|ratio| ratio.is_finite() && ratio > 0.0));
+                                assert_eq!(
+                                    z.typical.is_some(),
+                                    z.source == ImpedanceSource::TypicalXOverR
+                                );
                                 if let Some(reading) = z.typical {
                                     assert!(reading.lookup_mva.is_finite());
                                     assert!(reading.x_over_r.is_finite());

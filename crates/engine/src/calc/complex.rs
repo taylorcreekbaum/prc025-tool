@@ -315,7 +315,10 @@ mod tests {
         assert_eq!(Complex::new(2.0, 5.0) / Complex::J, Complex::new(5.0, -2.0));
         // division by a real number is exact part by part
         let z = Complex::new(0.3, -0.7);
-        assert_eq!(z / Complex::from_real(0.85), Complex::new(0.3 / 0.85, -0.7 / 0.85));
+        assert_eq!(
+            z / Complex::from_real(0.85),
+            Complex::new(0.3 / 0.85, -0.7 / 0.85)
+        );
         // z / z = 1 and (a / b) x b = a within rounding
         let b = Complex::new(0.0031, 0.1214);
         assert!(close(b / b, Complex::ONE, 1e-15));
@@ -345,7 +348,10 @@ mod tests {
         );
         assert_eq!(Complex::ZERO.checked_div(a), Some(Complex::ZERO));
         // quotient too large for f64
-        assert_eq!(Complex::new(1e300, 0.0).checked_div(Complex::new(1e-300, 0.0)), None);
+        assert_eq!(
+            Complex::new(1e300, 0.0).checked_div(Complex::new(1e-300, 0.0)),
+            None
+        );
         // non-finite operands
         assert_eq!(Complex::new(f64::NAN, 0.0).checked_div(a), None);
         assert_eq!(a.checked_div(Complex::new(f64::NAN, 1.0)), None);
