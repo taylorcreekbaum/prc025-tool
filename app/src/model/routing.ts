@@ -157,11 +157,32 @@ export function routeHits(path: readonly Point[], avoid: Avoid): Hits {
   return { hard, soft };
 }
 
+/** A bus bar as the router sees it: a line. */
+function isBar(rect: Rect): boolean {
+  return rect.w === 0 || rect.h === 0;
+}
+
+/**
+ * True when a segment runs through a symbol, not merely too close to it. A
+ * bar is a line, so a segment that touches it lies on it or ends on it: a
+ * wire that has to get past a bar crosses it once, at right angles, and
+ * never turns on it or runs along it.
+ */
+function runsThrough(a: Point, b: Point, rect: Rect): boolean {
+  if (!isBar(rect)) return segmentHits(a, b, rect, 0);
+  return (
+    Math.max(a.x, b.x) >= rect.x &&
+    Math.min(a.x, b.x) <= rect.x + rect.w &&
+    Math.max(a.y, b.y) >= rect.y &&
+    Math.min(a.y, b.y) <= rect.y + rect.h
+  );
+}
+
 /** How often a route runs right through a symbol it is not connected to, not merely too close to it. */
 function routeCrossings(path: readonly Point[], avoid: Avoid): number {
   let count = 0;
   for (let index = 0; index + 1 < path.length; index++) {
-    for (const rect of avoid.hard) if (segmentHits(path[index] as Point, path[index + 1] as Point, rect, 0)) count++;
+    for (const rect of avoid.hard) if (runsThrough(path[index] as Point, path[index + 1] as Point, rect)) count++;
   }
   return count;
 }
@@ -178,7 +199,15 @@ function scoreOf(path: readonly Point[], hits: Hits, avoid: Avoid): number {
 interface Blocker {
   rect: Rect;
   clearance: number;
+  /**
+   * A bar that may be crossed at right angles, at a price (see `CROSS_COST`).
+   * Running along it stays out of the question.
+   */
+  crossable?: boolean;
 }
+
+/** What crossing a bar costs in the search: more than the bends of any way round that is worth taking. */
+const CROSS_COST = 4 * BEND_COST;
 
 /** Tiny binary heap of [cost, sequence, state]. */
 class Queue {
@@ -284,11 +313,17 @@ function searchRoute(from: Anchor, to: Anchor, blockers: readonly Blocker[], bou
   const cells = columns * rows;
   const blockedRight = new Uint8Array(cells);
   const blockedDown = new Uint8Array(cells);
-  for (const { rect, clearance } of blockers) {
+  // Bars crossed by a hop (only bars that may be crossed are counted here).
+  const crossedRight = new Uint8Array(cells);
+  const crossedDown = new Uint8Array(cells);
+  for (const { rect, clearance, crossable } of blockers) {
     const x0 = rect.x - clearance;
     const x1 = rect.x + rect.w + clearance;
     const y0 = rect.y - clearance;
     const y1 = rect.y + rect.h + clearance;
+    // A bar that may be crossed: hops across it are counted, hops along it stay blocked.
+    const acrossIsDown = crossable === true && rect.h === 0;
+    const acrossIsRight = crossable === true && rect.h !== 0 && rect.w === 0;
     for (let row = 0; row < rows; row++) {
       const y = ys[row] as number;
       const inside = y > y0 && y < y1;
@@ -296,26 +331,36 @@ function searchRoute(from: Anchor, to: Anchor, blockers: readonly Blocker[], bou
       if (!inside && !below) continue;
       for (let column = 0; column < columns; column++) {
         const x = xs[column] as number;
+        const cell = row * columns + column;
         if (inside && column + 1 < columns && (xs[column + 1] as number) > x0 && x < x1) {
-          blockedRight[row * columns + column] = 1;
+          if (!acrossIsRight) blockedRight[cell] = 1;
+          else if (x < rect.x && (xs[column + 1] as number) >= rect.x) crossedRight[cell] = (crossedRight[cell] as number) + 1;
         }
-        if (below && x > x0 && x < x1) blockedDown[row * columns + column] = 1;
+        if (below && x > x0 && x < x1) {
+          if (!acrossIsDown) blockedDown[cell] = 1;
+          else if (y < rect.y && (ys[row + 1] as number) >= rect.y) crossedDown[cell] = (crossedDown[cell] as number) + 1;
+        }
       }
     }
   }
-  /** True when the hop from a lane crossing in direction 0..3 is free. */
-  const open = (column: number, row: number, direction: number): boolean => {
+  /** The cell whose "right" or "down" entry describes the hop from a lane crossing in direction 0..3. */
+  const hopCell = (column: number, row: number, direction: number): number => {
     switch (direction) {
       case 0:
-        return blockedRight[row * columns + column] === 0;
       case 1:
-        return blockedDown[row * columns + column] === 0;
+        return row * columns + column;
       case 2:
-        return blockedRight[row * columns + column - 1] === 0;
+        return row * columns + column - 1;
       default:
-        return blockedDown[(row - 1) * columns + column] === 0;
+        return (row - 1) * columns + column;
     }
   };
+  /** True when the hop from a lane crossing in direction 0..3 is free. */
+  const open = (column: number, row: number, direction: number): boolean =>
+    (direction % 2 === 0 ? blockedRight : blockedDown)[hopCell(column, row, direction)] === 0;
+  /** Number of bars the hop crosses. */
+  const crossed = (column: number, row: number, direction: number): number =>
+    (direction % 2 === 0 ? crossedRight : crossedDown)[hopCell(column, row, direction)] as number;
 
   const stateOf = (column: number, row: number, direction: number) => (row * columns + column) * 4 + direction;
   const count = cells * 4;
@@ -361,7 +406,7 @@ function searchRoute(from: Anchor, to: Anchor, blockers: readonly Blocker[], bou
       if (!open(column, row, next)) continue;
       const length =
         Math.abs((xs[nextColumn] as number) - (xs[column] as number)) + Math.abs((ys[nextRow] as number) - (ys[row] as number));
-      const total = reached + length + (turn === 0 ? 0 : BEND_COST);
+      const total = reached + length + (turn === 0 ? 0 : BEND_COST) + crossed(column, row, next) * CROSS_COST;
       const target = stateOf(nextColumn, nextRow, next);
       if (total < (cost[target] as number)) {
         cost[target] = total;
@@ -441,9 +486,8 @@ export function routeAround(from: Anchor, to: Anchor, avoid: Avoid): Point[] {
   consider(searchRoute(from, to, [...symbols, ...tags], bounds));
   if (bestHits.hard > 0 && tags.length > 0) consider(searchRoute(from, to, symbols, bounds));
   if (bestHits.hard > 0) {
-    // Something stands right in front of a port: the wire cannot leave the
-    // port, or arrive at it, without coming too close to that. It cannot be
-    // helped, and it is no reason to stop keeping clear of everything else.
+    // There is no way that is clear of every symbol. Two things can be the
+    // reason, and neither is a reason to stop keeping clear of everything else.
     const da = DIRECTIONS[from.side];
     const db = DIRECTIONS[to.side];
     const leads: Array<[Point, Point]> = [
@@ -453,14 +497,28 @@ export function routeAround(from: Anchor, to: Anchor, avoid: Avoid): Point[] {
     const facesPort = ({ rect, clearance }: Blocker) => leads.some(([a, b]) => segmentHits(a, b, rect, clearance));
     const own = symbols.slice(avoid.hard.length);
     const others = symbols.slice(0, avoid.hard.length);
-    if (others.some(facesPort)) {
-      const openTags = tags.filter((tag) => !facesPort(tag));
-      const search = (blockers: Blocker[]) =>
-        searchRoute(from, to, [...blockers, ...own, ...openTags], bounds) ?? searchRoute(from, to, [...blockers, ...own], bounds);
-      // What stands in front of the port may be touched, not crossed ...
-      const touched = others.map((blocker) => (facesPort(blocker) ? { rect: blocker.rect, clearance: 0 } : blocker));
-      // ... unless it leaves no other way.
-      consider(search(touched) ?? search(others.filter((blocker) => !facesPort(blocker))));
+    const openTags = tags.filter((tag) => !facesPort(tag));
+    const search = (blockers: Blocker[]) =>
+      searchRoute(from, to, [...blockers, ...own, ...openTags], bounds) ?? searchRoute(from, to, [...blockers, ...own], bounds);
+
+    // Something stands right in front of a port: the wire cannot leave the
+    // port, or arrive at it, without coming too close to that. It may be
+    // touched, not crossed ...
+    const facing = others.some(facesPort);
+    // (A bar is a line: with no clearance at all a wire could turn on it.)
+    const touched = others.map((blocker) =>
+      facesPort(blocker) ? { rect: blocker.rect, clearance: isBar(blocker.rect) ? 1 : 0 } : blocker,
+    );
+    // ... unless it leaves no other way.
+    if (facing) consider(search(touched) ?? search(others.filter((blocker) => !facesPort(blocker))));
+
+    // A bus bar lies between the two ends and reaches further than the wire
+    // may go to get round it: the wire crosses the bar, once and at right angles.
+    const crossable = (blockers: Blocker[]) =>
+      blockers.map((blocker) => (isBar(blocker.rect) ? { ...blocker, crossable: true } : blocker));
+    if (bestHits.hard > 0 && others.some((blocker) => isBar(blocker.rect))) {
+      consider(search(crossable(others)));
+      if (facing) consider(search(crossable(touched)));
     }
   }
   return best as Point[];

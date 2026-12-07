@@ -178,6 +178,59 @@ describe("routing a wire round what is in the way", () => {
     expect(routeHits(routeWire(from, to), avoid).hard).toBeGreaterThan(0);
   });
 
+  it("crosses a bus bar that reaches too far to go round once, at right angles, and never runs along it", () => {
+    // A CT above a long bar, the relay it is wired to below the bar.
+    const ct = node("ct", "ct", 480, 130);
+    const relay = node("r", "relay", 410, 430);
+    const bar = node("bus", "bus", 100, 290, { size: 900 });
+    const wire = edge("s", ["ct", "s"], ["r", "i"], "signal");
+    const points = wirePolyline([bar, ct, relay], wire)!;
+    expect(orthogonal(points)).toBe(true);
+    expect(points[0]).toEqual(port(ct, "s"));
+    expect(points.at(-1)).toEqual(port(relay, "i"));
+    const line = symbolRect(bar);
+    // No corner of the wire lies on the bar, and exactly one leg passes it: an upright one.
+    expect(points.filter((point) => point.y === line.y)).toEqual([]);
+    const across = points.flatMap((point, index) => {
+      const next = points[index + 1];
+      return next && Math.min(point.y, next.y) < line.y && Math.max(point.y, next.y) > line.y ? [[point, next] as const] : [];
+    });
+    expect(across).toHaveLength(1);
+    expect(across[0]![0].x).toBe(across[0]![1].x);
+  });
+
+  it("still keeps clear of the other symbols when it has to cross a bar", () => {
+    const ct = node("ct", "ct", 480, 130);
+    const relay = node("r", "relay", 410, 430);
+    const bar = node("bus", "bus", 100, 290, { size: 900 });
+    // Stands where the plain route comes down from the CT.
+    const inTheWay = node("ld", "load", 460, 200);
+    const wire = edge("s", ["ct", "s"], ["r", "i"], "signal");
+    const nodes = [bar, ct, relay, inTheWay];
+    const points = wirePolyline(nodes, wire)!;
+    expect(orthogonal(points)).toBe(true);
+    const avoid = avoidFor(ct, relay, [inTheWay]);
+    expect(routeHits(points, avoid).hard).toBe(0);
+    // The bar is crossed once.
+    const line = symbolRect(bar);
+    const legs = points.filter((point, index) => {
+      const next = points[index + 1];
+      return next !== undefined && Math.min(point.y, next.y) <= line.y && Math.max(point.y, next.y) >= line.y;
+    });
+    expect(legs).toHaveLength(1);
+  });
+
+  it("goes round the end of a bar that is short enough rather than across it", () => {
+    const ct = node("ct", "ct", 480, 130);
+    const relay = node("r", "relay", 410, 430);
+    const bar = node("bus", "bus", 420, 290); // 200 long: its left end is within reach
+    const wire = edge("s", ["ct", "s"], ["r", "i"], "signal");
+    const points = wirePolyline([bar, ct, relay], wire)!;
+    expect(crossings(points, bar)).toBe(0);
+    const avoid = avoidFor(ct, relay, [bar]);
+    expect(routeHits(points, avoid).hard).toBe(0);
+  });
+
   it("passes a name tag on the side where the tag is not, when that costs no more", () => {
     // Bus port to bus port with a detour either left or right; the tag of the breaker stands to the right.
     const upper = node("u", "breaker", 400, 40, { name: "CB-UPPER-FEEDER" });

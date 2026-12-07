@@ -21,14 +21,15 @@ export const BUS_BODY_HALF = 5;
 
 /**
  * Stacking order on the canvas (React Flow runs with zIndexMode "manual", so
- * these are the z-indexes as given). Components and buses lie over the wires
- * that end on them, so a press on a bus bar or a symbol always takes the
- * component, also where a selected wire ends on it, and a terminal that
- * already has a wire can start another one. The grips at the ends of a
- * selected wire are drawn in their own layer above everything (see
- * canvas/Overlay.tsx).
+ * these are the z-indexes as given). Components and buses lie over every
+ * wire - those that end on them and those that only cross them - so a press
+ * on a bus bar or a symbol always takes the component, also where a selected
+ * wire ends on it or runs across it, and a terminal that already has a wire
+ * can start another one. A wire is picked up where it is in the open. The
+ * grips at the ends of a selected wire are drawn in their own layer above
+ * everything (see canvas/Overlay.tsx).
  */
-export const LAYER = { powerWire: 0, bus: 1, signalWire: 2, component: 3, overlay: 10 } as const;
+export const LAYER = { powerWire: 0, signalWire: 1, bus: 2, component: 3, overlay: 10 } as const;
 
 export type ComponentNodeData = {
   /** The project node (the document object itself, never a copy). */
