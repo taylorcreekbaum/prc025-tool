@@ -3,7 +3,8 @@
 //! # What the kernel does
 //!
 //! - [`characteristic`] builds the operating region of a phase distance
-//!   element from [`DistanceSettings`] (architecture 12.1): the shape (mho
+//!   element from [`DistanceSettings`](crate::model::DistanceSettings)
+//!   (architecture 12.1): the shape (mho
 //!   in both offset forms, lens or tomato by comparator angle,
 //!   quadrilateral, polygon), then the blinders, then load encroachment.
 //!   Settings that are not entered and settings that cannot be used come
@@ -28,7 +29,7 @@
 //! - **Units.** Every length is in relay ohms (secondary ohms at the relay
 //!   terminals). The caller converts the entered settings first
 //!   (architecture 11.2); [`scaled_settings`] multiplies every length of a
-//!   [`DistanceSettings`] by one factor for that purpose. The `unit` field
+//!   `DistanceSettings` by one factor for that purpose. The `unit` field
 //!   of the settings is not read here.
 //! - **Plane.** `R` is the horizontal axis, `X` the vertical axis, angles
 //!   are in degrees counter-clockwise from the +R axis. The characteristic
@@ -71,10 +72,8 @@ mod ray;
 #[cfg(test)]
 mod tests;
 
-use crate::model::DistanceSettings;
-
 pub use build::{characteristic, scaled_settings};
-pub use outline::{limit_arc, load_ray, plot_clip_radius};
+pub use outline::{limit_arc, limit_point, load_ray, plot_clip_radius};
 
 /// Largest impedance magnitude the kernel evaluates, ohms. Applies to every
 /// length of the settings, to polygon coordinates, to limits and to points.
@@ -99,10 +98,10 @@ pub const LIMIT_ARC_DEG: (f64, f64) = (-30.0, 120.0);
 
 /// Relative length tolerance: two lengths closer than this fraction of the
 /// extent of the shape are the same length.
-pub(crate) const REL_TOL: f64 = 1.0e-12;
+const REL_TOL: f64 = 1.0e-12;
 
 /// Tolerance on the angle limits of the load region, degrees.
-pub(crate) const ANGLE_TOL_DEG: f64 = 1.0e-9;
+const ANGLE_TOL_DEG: f64 = 1.0e-9;
 
 // ---------------------------------------------------------------------------
 // Points
@@ -124,7 +123,7 @@ pub struct Point {
 
 /// A setting of a distance element, with its path in the grammar of
 /// architecture 19.1 relative to the protective element.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DistanceField {
     /// `function.reach`
     Reach,
@@ -402,13 +401,13 @@ pub enum LoadRegionGeometry {
 /// Built by [`characteristic`]; every value in it has been checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Characteristic {
-    pub(crate) shape: build::Shape,
-    pub(crate) blinders: Option<build::BlinderPair>,
-    pub(crate) load: Option<LoadRegionGeometry>,
+    shape: build::Shape,
+    blinders: Option<build::BlinderPair>,
+    load: Option<LoadRegionGeometry>,
     /// Largest distance of a point of the shape as set from the origin,
     /// ohms; the reference of the length tolerance.
-    pub(crate) extent: f64,
-    pub(crate) geometry: ShapeGeometry,
+    extent: f64,
+    geometry: ShapeGeometry,
 }
 
 impl Characteristic {
@@ -455,7 +454,7 @@ impl Characteristic {
     }
 
     /// Length tolerance of this characteristic, ohms.
-    pub(crate) fn tol(&self) -> f64 {
+    fn tol(&self) -> f64 {
         REL_TOL * self.extent
     }
 }

@@ -166,7 +166,8 @@ fn forward_part(lo: f64, hi: f64, tol: f64) -> Option<Span> {
 ///
 /// Centre `-b / (2a)`, radius `g / (2a)` with `g = sqrt(|b|^2 - 4 a c)`.
 /// The form stays well conditioned when the circle is very large (lens with
-/// a small comparator angle), where centre and radius are not.
+/// a comparator angle near 0 or 180 degrees), where centre and radius are
+/// not.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Disc {
     pub a: f64,
@@ -174,23 +175,18 @@ pub(super) struct Disc {
     pub c: f64,
     /// `sqrt(|b|^2 - 4 a c)`: the length of the gradient of `F` on the
     /// circle, so that `F(P) / g` is the distance of a nearby point `P` from
-    /// the circle.
+    /// the circle. Given by the caller, who knows it without cancellation
+    /// (it is the length of the chord `Z_R Z_F` for every shape of
+    /// architecture 12.1).
     pub g: f64,
 }
 
 impl Disc {
-    /// Builds the disc; `None` when it is not a real circle of positive
-    /// radius or a coefficient is not finite.
-    pub(super) fn new(a: f64, b: Point, c: f64) -> Option<Self> {
-        let g2 = b.dot(b) - 4.0 * a * c;
-        if !(a > 0.0 && a.is_finite() && b.is_finite() && c.is_finite() && g2 > 0.0) {
-            return None;
-        }
-        let g = g2.sqrt();
-        if !g.is_finite() {
-            return None;
-        }
-        Some(Self { a, b, c, g })
+    /// Builds the disc; `None` when a coefficient is not finite or `a` or
+    /// `g` is not greater than zero.
+    pub(super) fn new(a: f64, b: Point, c: f64, g: f64) -> Option<Self> {
+        let ok = a > 0.0 && a.is_finite() && b.is_finite() && c.is_finite() && g > 0.0 && g.is_finite();
+        ok.then_some(Self { a, b, c, g })
     }
 
     pub(super) fn value(&self, p: Point) -> f64 {
@@ -222,20 +218,31 @@ impl Disc {
         let a = self.a;
         let b = self.b.dot(u);
         let c = self.c;
-        let disc = b * b - 4.0 * a * c;
-        if disc < 0.0 {
-            // No crossing: the smallest value of F on the line is
-            // -disc / (4a) > 0, at rho = -b / (2a).
-            let f_min = -disc / (4.0 * a);
-            return if f_min <= tol * self.g {
-                let rho = -b / (2.0 * a);
-                forward_part(rho, rho, tol)
-            } else {
-                None
-            };
-        }
+        let discriminant = if c <= 0.0 {
+            // The origin is inside the circle or on it: b^2 - 4ac is a sum
+            // of non-negative terms and has no cancellation. With c = 0
+            // (circle through the origin) the roots are exactly 0 and
+            // -b / a.
+            b * b - 4.0 * a * c
+        } else {
+            // The origin is outside: the ray can pass the circle. With
+            // k = |u x b| = 2a x (distance of the centre from the line of
+            // the ray), b^2 - 4ac = g^2 - k^2, which is formed without
+            // cancellation as (g - k)(g + k).
+            let k = u.cross(self.b).abs();
+            if k > self.g {
+                // The line misses the circle by (k - g) / (2a).
+                return if k - self.g <= 2.0 * a * tol {
+                    let rho = -b / (2.0 * a);
+                    forward_part(rho, rho, tol)
+                } else {
+                    None
+                };
+            }
+            (self.g - k) * (self.g + k)
+        };
         // Roots without cancellation: q carries the larger magnitude.
-        let q = -0.5 * (b + disc.sqrt().copysign(b));
+        let q = -0.5 * (b + discriminant.sqrt().copysign(b));
         let (r1, r2) = if q == 0.0 {
             (0.0, 0.0)
         } else {
