@@ -20,6 +20,57 @@ Owner decisions D1 to D9 are referred to by number where they fix a rule.
 
 ## 1. Scope and applicability
 
+### 1.1 Design principles
+
+These ten statements come first. Each is derived from the owner's design
+guidance of 2026-12-07, and the later sections apply them.
+
+Words used: *the tool* is the engine with its interface; *the engineer* is
+the user; *Table 1* is Table 1 of PRC-025-2, Attachment 1; an *element* is
+one protective element of a relay or trip unit.
+
+1. The tool is a calculation engine for the plant arrangements listed in its
+   scope (section 1.3), with an interface that makes such a plant quick to
+   set up. It does not try to cover every arrangement.
+2. The engineer chooses the compliance approach. The tool calculates it and
+   documents it.
+3. Where the standard leaves a point open and engineers decide it
+   differently, the tool offers a choice (section 22.2). The default is the
+   reading of the standard's own text or worked example; the stricter
+   reading is the other option, and each option says which of the two is
+   the more conservative. The number of choices stays small (four).
+4. An arrangement outside the scope is flagged "not supported", with what
+   the engineer can do next and where to ask for the feature (sections 1.3
+   and 16.3). The tool does not guess.
+5. Whatever the tool determines for an element can be replaced by the
+   engineer, with a reason: the calculation, whether the element is subject
+   to the standard, or an evaluation made outside the tool (section 16.4).
+   The only boundary is the measured quantity: an impedance criterion for a
+   distance element, a current criterion for an overcurrent element.
+6. Safety. A simplification may narrow what the tool evaluates. It never
+   produces a pass, or a number, without showing how it was obtained. The
+   count of compliant elements holds only verdicts the tool determined
+   itself; a result that rests on an override, a statement or an own
+   evaluation, or that is not supported or incomplete, is counted apart
+   (section 17.2).
+7. Every choice, selection made through an input, override, exclusion and
+   assumption in effect is part of every result and of the report, marked as
+   a default of the software or as selected by the engineer, with its origin
+   (text of the standard, worked example, engineering judgement, choice of
+   the engineer). The engineer can add assumptions and add wording to the
+   entries the software made; the software's statement of what was
+   calculated is always printed (section 22).
+8. Flexible inputs come before special rules. A one-off arrangement is
+   handled by how it is drawn, by entered values or by an override, not by a
+   rule of its own.
+9. A value that is not entered is a missing input. No input has a silent
+   default (section 19.3).
+10. The tool checks itself: closed sets of codes, the worked examples of the
+    standard as tests, and tests that keep the rules and the catalogue in
+    step.
+
+### 1.2 Scope and applicability
+
 1. The tool evaluates the settings of load-responsive protective elements
    against PRC-025-2 Attachment 1, Table 1, and produces the evidence asked
    for by Measure M1. [Std] Requirement R1 applies to load-responsive
@@ -34,14 +85,157 @@ Owner decisions D1 to D9 are referred to by number where they fix a rule.
    voltage-controlled (51V-C) overcurrent, and the long-time, short-time and
    instantaneous elements of low-voltage trip units.
 3. The tool does not decide whether a facility is subject to the standard.
-   The user draws the facilities that are. The tool does decide, from the
-   diagram, which elements are outside Table 1 (section 16) and says why.
+   The engineer draws the facilities that are. The tool does decide, from
+   the diagram, which elements are outside Table 1 (section 16) and says
+   why. Where the engineer states that an element is not subject to the
+   standard, the statement is recorded on the element with its reason
+   (override of kind `notSubject`, section 16.4), and the result shows what
+   the tool determines without it.
 4. The tool performs no dynamic simulation, no short-circuit calculation and
    no coordination study. Simulated quantities are inputs with provenance
    (D7).
-5. One switching state of the plant is studied: breakers marked open are
-   open, all others closed. Combinations of generating units in service are
-   covered by operating configurations (section 7).
+5. One switching state of the plant is studied, the state as drawn: a
+   breaker drawn open (`normallyOpen = true`) is open, all others are
+   closed [Tool: register entry `switching-state-as-drawn`, whose state
+   lists the devices drawn open]. No other state is evaluated, and the tool
+   closes no device to see what would change. Combinations of generating
+   units in service are covered by operating configurations (section 7): a
+   unit is taken out of service by a configuration, not by a breaker. A
+   unit that a device drawn open cuts off from every grid symbol is an
+   Error on every enabled element (`generating-unit-not-connected`, section
+   4.1, item 5), and an element whose part behind ends at a device drawn
+   open carries `open-device-bounds-element` (section 5.4, item 3). Another
+   switching state is another study.
+
+### 1.3 Supported arrangements and what is outside
+
+*How a plant is drawn.*
+
+1. One `grid` symbol is the Transmission system at one point of
+   interconnection.
+2. A generating unit is one `syncGenerator` or one `asyncResource` symbol
+   (section 4.1). An asynchronous symbol may stand for many identical units
+   (`unitCount`): one symbol per feeder, or one for the plant.
+3. A GSU is a transformer of role `gsu`, two-winding or three-winding
+   (section 4.2). Exactly one GSU lies between a unit and the grid:
+   `no-gsu-on-path` and `two-gsu-in-series` are Errors (section 5.5,
+   further rules 2 and 3). Collector and interconnection transformers have
+   roles of their own.
+4. A UAT is a transformer of role `uat`. For all topology a UAT is a load:
+   its windings are not joined. The one network of sections 5 to 8 is *the
+   study network*: the plant as drawn, breakers drawn open not conducting,
+   every UAT open (section 5.4, item 1).
+5. Every generating unit must reach a grid symbol on the study network. A
+   unit is taken out of service by an operating configuration, not by an
+   open breaker. One connectivity pass (section 5.4, item 2) finds the
+   units that do not:
+   - a unit that reaches no grid symbol, and reaches none with the UATs
+     joined either (no branch on port `t`, or separated by a device drawn
+     open): `generating-unit-not-connected` (Error, section 4.1, item 5),
+     which concerns every enabled element;
+   - a unit that reaches a grid symbol only with the UATs joined: the "not
+     supported" reason `generation-behind-uat` (below), on every enabled
+     element.
+
+   The pass makes no second evaluation. An element whose part behind has a
+   device drawn open on its boundary carries `open-device-bounds-element`
+   (Warning), which names the device: the state with that device closed is
+   not evaluated.
+6. The relay location is the place of the CTs of the element (sections 5.1
+   and 5.2). Removing those CT branches (the cut) must separate the units
+   the element carries from every grid symbol (outcome `split`, section
+   5.3). *Behind* is the part without a grid symbol. The one case evaluated
+   without a split is an element on one of several export paths (section
+   5.3). CTs on the neutral lead of a unit measure that unit alone (section
+   5.2).
+7. Operating configurations are named sets of units in service together
+   (section 7, D2).
+
+*Arrangements evaluated automatically.* Each arrangement may have UATs, a
+two-winding or three-winding GSU, and relays at the generator terminals, on
+either side of the GSU, on the high-voltage side of a UAT and on the
+Elements that connect the GSU to the Transmission system.
+
+| | Arrangement | Drawn as |
+| --- | --- | --- |
+| (a) | One synchronous unit, GSU, generator tie line | unit, generator bus with the UAT tap, GSU, line, grid |
+| (b) | 1x1 combined cycle, shared generator bus | CTG and STG on one generator bus, one GSU, line, grid |
+| (c) | 1x1 combined cycle, separate GSUs | CTG and STG each with its own GSU; the two high-voltage sides on one bus; one line; grid |
+| (d) | Several units, common high-voltage bus | every unit (or block) with its own GSU; all high-voltage sides on one bus; one line; grid |
+| (e) | Several units, separate interconnections | every unit (or block) with its own GSU and its own line to a grid symbol; no closed tie between the blocks |
+| (f) | 2x1 combined cycle | CTG1 and CTG2 on generator bus A with GSU-A; STG on generator bus B with GSU-B; high-voltage sides on one bus (or separate lines); the operating configurations of the worked example of section 7 |
+| (g) | Asynchronous plant | resources (one symbol per feeder, or one for the plant), collector transformers where present, collector bus with its reactive devices, main transformer of role `gsu`, line, grid |
+| (h) | Hybrid plant | synchronous units and asynchronous resources on one generator bus and GSU, or on separate GSUs with a common high-voltage bus |
+
+A three-winding GSU with a unit on each low-voltage winding is within every
+arrangement: each winding has its own generator zone (section 5.4), the set
+`G` of section 8.5 holds one transformer, and the voltage follows section
+8.6 (D4). The elements whose voltages use that transformer carry the mark
+"extends Table 1" (register entry `three-winding-star-equivalent`, section
+8.6).
+
+Several lines between the plant and the grid (Figure 2 of the Application
+Guidelines), or a closed tie between two blocks of (e): each relay on such a
+path is evaluated for all the generation connected to it, when the choice
+`parallel-export-paths` has its default (section 5.3). The result carries
+the mark "extends Table 1" (section 22).
+
+Check of the scope: in (a) to (h) every cut splits, every generator zone is
+served by one GSU, every unit reaches the grid, and every relay location
+named above falls in rows 4 and 6 to 11 of the table of section 6. No
+arrangement needs an override and none raises a "not supported" reason or
+an Error. This is a test, not only reasoning: one fixture per arrangement,
+each with relays at every location named above (`scope-a-single-unit`,
+`scope-b-1x1-shared-bus`, `scope-c-1x1-separate-gsu`,
+`scope-d-common-hv-bus`, `scope-e-separate-interconnections`,
+`scope-f-2x1`, `scope-g-asynchronous-one-symbol`,
+`scope-g-asynchronous-by-feeder`, `scope-h-hybrid-shared-bus`,
+`scope-h-hybrid-separate-gsu`, `scope-three-winding-gsu-two-units`), and the
+test `scope_arrangements_need_no_flag_and_no_override`. The same files are
+the starting templates of `example_projects()`. A 21 or 51V-C at a UAT and a
+51V-C at the interconnection have no criterion in Table 1 and are flagged in
+any arrangement (`no-table1-criterion`, below).
+
+*Outside the scope.* Each case below gives the status `NotSupported`
+(section 16.3) until an override of the engineer supplies what the reason
+leaves open (section 16.4). In the interface the message is followed by the
+feature-request sentence where the last column says so. The report prints
+the reason and how the engineer resolved it, without the sentence.
+
+| Code | Case | Message to the user | Way forward shown with it | Feature request |
+| --- | --- | --- | --- | --- |
+| `parallel-paths` | The CTs of the element do not separate generation from the grid, and section 5.3 does not evaluate it: transformers in parallel or a mesh on the generator side; or one of several export paths with the choice `parallel-export-paths` set to `notEvaluated`. [Std] Attachment 1, "Multiple Lines": not directly addressed by Table 1. | "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries." | "Set an override with the application and with the generating units, or the criterion, to evaluate it for. On one of several export lines: the compliance choice 'parallel export paths' evaluates every such element for all connected generation. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025." | yes |
+| `parallel-gsu` | Several GSU transformers with different in-service ratios serve the generator zone of the element (section 6, rule 5). | "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio." | "Draw them as one equivalent transformer (the impedance of the parallel combination on one MVA base, the ratio in service) and record this as an assumption, or set an override with the option and the voltage at the relay location." | yes |
+| `no-table1-criterion` | 21 or 51V-C at a UAT; 51V-C at the interconnection (the cells "none" of section 9.2). | "Table 1 has no criterion for this relay type at this location." | "Set an override with the application and the option to use and, where they cannot be derived, the criterion and the voltage; or record your own evaluation." | no: a property of Table 1 |
+| `shared-uat-feeder` | The CTs of a UAT element also supply other transformers, loads or reactive devices (section 6, rule 4). | "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone." | "Set an override with Option 13a and the criterion to use; or, where the current was measured at these current transformers, with Option 13b and that statement as the reason; or record your own evaluation." | yes |
+| `summed-inputs-different-ratio` | The element sums current inputs whose CT ratios differ (section 5.1, item 4). | "This element sums current inputs with different CT ratios. The tool converts a setting through one ratio." | "Enter the element on one current input with the ratio the relay scales the sum to and record this as an assumption, or record your own evaluation." | yes |
+| `generation-behind-uat` | A generating unit reaches the grid only through a UAT (section 5.4, item 2). Raised on every enabled element. | "Generating unit {name} is connected on the low-voltage side of unit auxiliary transformer {name}. The tool treats a unit auxiliary transformer as a load and does not place this unit." | "Remove the unit if it is not a generating unit of the study and record this as an assumption, or give the transformer the role GSU if the unit exports through it." | yes |
+
+The feature-request sentence is built in one place
+(`catalog().featureRequestSentence`, section 16.3) from one constant, the
+contact, which the owner still has to supply: "To ask for this arrangement
+to be supported, contact {contact}." While the contact is empty the
+sentence is empty and nothing is shown. No message of the engine, no
+fixture, no fingerprint and no report contains the sentence. That the
+contact has been filled in is checked by one test marked
+`#[ignore = "release check"]`. It is run only when a release is tagged and
+never fails the normal test run or the continuous-integration build.
+
+The neighbouring case of `parallel-gsu` is not a "not supported" reason:
+several GSU transformers with equal in-service ratios on one generator zone
+(section 6, rule 5). The options that need only the ratio are evaluated, the
+options with a calculated voltage are `notAvailable`, and
+`parallel-flow-not-determined` (Warning) carries this message: "Several GSU
+transformers serve this generator bus. The options with a calculated voltage
+are not evaluated, because the tool does not divide the flow between the
+transformers; the other options are. To use a calculated voltage, draw one
+equivalent transformer with the impedance of the parallel combination on one
+MVA base (two identical transformers: the nameplate percent impedance on the
+sum of the two MVA bases) and record this as an assumption, or enter the
+voltage by an override." Check (method of section 8.5): 903 MVA, 700 MW and
+`Q = 1.5 x 767.55` Mvar give 0.9316 per unit through two identical
+transformers of 12.14 % on 903 MVA each, and 0.9996 per unit when the whole
+flow is put through the impedance of one.
 
 ## 2. Layout and engine contract
 
@@ -62,8 +256,8 @@ types are generated from the Rust types with ts-rs):
 | `new_project()` | Empty project at the current schema version. |
 | `default_components()` | One default-valued component of each of the 13 kinds. |
 | `default_elements()` | One default-valued protective element of each type. |
-| `catalog()` | Options, exclusions, diagnostic codes, status codes, beyond-Table-1 codes, field rules, relay presets, element templates, assumptions register. |
-| `example_projects()` | Built-in examples. |
+| `catalog()` | Options, exclusions, diagnostic codes, status codes, "not supported" codes (`notSupported`, section 16.3), compliance choices (`choices`, section 22.2), the families and derived cells of section 9.2 (`families`, `derivedCells`), the inputs listed in the basis record (`basisInputs`, section 22.3), the register of the software's assumptions (`assumptions`, section 22.1), the feature-request sentence (`featureRequestSentence`, section 16.3), field rules, relay presets, element templates. |
+| `example_projects()` | Built-in examples: one starting template for each supported arrangement of section 1.3 (the scope fixtures named there). |
 | `load_project(json)` | Read a file: migrate, parse, report unknown keys (section 20). |
 | `parse_project(json)`, `normalize_project_json(json)` | The same without the report. |
 | `evaluate(&Project)`, `evaluate_json(json)` | Project in, `Evaluation` out. Total: never fails, never panics. |
@@ -86,10 +280,10 @@ byte for byte, on every platform.
 | Component | Branch | Conducts when |
 | --- | --- | --- |
 | `line` | `a`-`b` | always |
-| `breaker` | `a`-`b` | `normallyOpen` is false |
+| `breaker` | `a`-`b` | `normallyOpen` is false. A breaker with `normallyOpen = true` is a device *drawn open*. |
 | `ct` | `a`-`b` | always |
-| `transformer2W` | `hv`-`lv` | always |
-| `transformer3W` | `w1`, `w2`, `w3` joined to each other | always |
+| `transformer2W` | `hv`-`lv` | its role is not `uat` (item 7) |
+| `transformer3W` | `w1`, `w2`, `w3` joined to each other | its role is not `uat` (item 7) |
 
 4. *Shunts* connect to one node: `grid`, `syncGenerator` and `asyncResource`
    (port `t`), `reactiveDevice`, `load`, and the primary `p` of a `vt`.
@@ -98,8 +292,15 @@ byte for byte, on every platform.
    neutral-side CT (section 5.2).
 6. A *voltage level* is a set of electrical nodes that can be reached from
    one another without passing through a transformer.
-7. *Connected* means joined by conducting branches. An open breaker conducts
-   nothing.
+7. *Connected* means joined by conducting branches. A device drawn open
+   conducts nothing. A transformer of role `uat` conducts nothing either:
+   its windings are not joined, and each winding stays attached to its own
+   node. The network so formed is *the study network* (section 5.4), the
+   one network of sections 5 to 8. *With the UATs joined* names the same
+   network with the windings of every transformer of role `uat` conducting;
+   it is used only where a rule says so (sections 4.2 and 5.4, and rows 1
+   and 2 of section 6). A transformer without a role conducts (its Error:
+   section 4.2).
 
 ### 3.2 Signal wiring
 
@@ -111,7 +312,8 @@ byte for byte, on every platform.
 2. A secondary may feed any number of inputs. Several CT secondaries on one
    current input are paralleled ahead of the relay: the input measures their
    sum with one ratio. Several current inputs named by one element are
-   summed by the relay, each with its own programmed ratio (sections 5.1
+   summed by the relay; their CT ratios must be equal, otherwise the
+   element is not supported (`summed-inputs-different-ratio`, sections 5.1
    and 11.4). A voltage input takes one VT; a second VT on it raises
    `signal-wiring-invalid`.
 3. The signal edges are the only statement of which instrument transformer
@@ -121,7 +323,11 @@ byte for byte, on every platform.
 
 Defects of the drawing are Error diagnostics (section 18) and make the
 elements they concern `Incomplete`. A defect of the drawing never makes an
-element `NotApplicable`.
+element `NotApplicable` by the tool's own determination. The engineer's
+determination comes first: a statement that the element is not subject to
+the standard, an own evaluation, or a self-contained override, which sets
+the Errors of the derivation aside (sections 16.1 and 16.4). The Errors stay
+in the diagnostics of the element.
 
 An edge raises at most one edge diagnostic, the first of these that
 applies:
@@ -141,42 +347,51 @@ not of one edge.
 ### 4.1 Generating units
 
 1. A *generating unit* is a `syncGenerator` or an `asyncResource` symbol.
-   Reactive devices and loads are never generating units.
+   Reactive devices and loads are never generating units. Every generating
+   unit of the project is a unit of the study: none is left out of a count.
 2. Synchronous unit: Real Power basis `MW_b` = `electedMw` when entered,
    otherwise `grossMwReported` [Std: 100 % of the gross MW capability
    reported to the Transmission Planner]. Nameplate Real Power
-   `MW_n = nameplateMva x ratedPf` [Std].
-3. Asynchronous resource: aggregate nameplate `MVA_n = unitMva x unitCount`.
+   `MW_n = nameplateMva x ratedPf` [Std]. An entered `electedMw` is listed
+   in the basis record as a selection made through an input (section 22.3).
+3. Asynchronous resource: one symbol stands for `unitCount` identical
+   units, for one feeder or for the whole plant (section 1.3). Aggregate
+   nameplate `MVA_n = unitMva x unitCount`.
    `unitCount` has no default: not entered is a missing input of every
    option that uses the resource (section 19.3).
    MVA basis `MVA_b = max(MVA_n, reportedMva)` [Tool: Attachment 1 speaks of
    the capability reported to the Transmission Planner, Table 1 of the
    nameplate; the larger is used]. `P = MVA_b x ratedPf`,
    `Q = MVA_b x sin(acos(ratedPf))`, Reactive Power toward the system [Ex].
-4. A generating unit that can reach a grid only by entering a transformer of
-   role UAT at its low-voltage side is *behind a UAT*. It is either a source
-   that is not a generating unit of the study (an emergency diesel generator
-   on the auxiliary bus) or the sign of a wrong transformer role. [Tool] It
-   is left out, that is not counted anywhere (`generation-behind-uat`,
-   Warning), only when both hold: `notCountedBasis` of the unit is entered,
-   and its nameplate (`nameplateMva`; `MVA_b` of an asynchronous resource)
-   does not exceed `maxMva` of that transformer (winding `w1` of a
-   three-winding transformer; with several such transformers, the largest).
-   The Warning is raised on every element whose *behind* (section 5.3,
-   network as drawn) contains the unit, and once in `Evaluation.diagnostics`
-   when no element has. Otherwise `generation-behind-uat-no-basis` (Error)
-   is raised on every element whose *behind* contains the unit: those
-   elements are `Incomplete`, never `NotApplicable`.
-5. A generating unit with no branch connected to its port `t` raises
-   `generating-unit-not-connected` (Error). The Error concerns every enabled
+   An entered `reportedMva` is listed in the basis record as a selection
+   made through an input (section 22.3).
+4. Removed. A generating unit that reaches a grid symbol only through a
+   transformer of role `uat` is no longer left out of the study on a stated
+   basis, and the basis statement on the unit is removed from the model.
+   The arrangement is not supported: the connectivity pass (section 5.4,
+   item 2) raises the reason `generation-behind-uat` on every enabled
+   element (sections 1.3 and 16.3).
+5. Every generating unit must reach a `grid` symbol on the study network.
+   A unit that reaches none, and reaches none with the UATs joined either,
+   raises `generating-unit-not-connected` (Error): it has no branch
+   connected to its port `t`, or it is separated from every grid symbol by a
+   device drawn open or by a connection that is not drawn. The connectivity
+   pass of section 5.4, item 2, finds it. The Error concerns every enabled
    element of the project (scope rule 1 of section 18): a unit that is drawn
    and not connected could belong behind any relay, and no element is
    declared `NotApplicable`, or evaluated with less generation than was
-   drawn, on the strength of a missing connection. The unit is to be
-   connected or removed.
+   drawn, on the strength of a missing connection or of an open device. The
+   message names the devices drawn open on the boundary of the part the
+   unit is in, and the ways out: "take a unit out of service with an
+   operating configuration, close the device, or remove the unit". [Tool] A
+   unit is taken out of service by an operating configuration (section 7),
+   not by an open breaker.
 6. A reactive device contributes `ratedMvar`. Kind `synchronousCondenser`
-   raises `synchronous-condenser-not-addressed` and is otherwise treated like
-   the other kinds [Tool].
+   is treated like the other kinds [Tool: the standard does not address it;
+   register entry `synchronous-condenser-as-static-device`]. No diagnostic
+   is raised: the register entry is listed on every element that has such a
+   device in its part behind (section 5.4). Where the machine is to count
+   for more than its rating, a higher `ratedMvar` is entered.
 7. Loads are never subtracted from generation and never enter a voltage
    calculation (D2).
 
@@ -185,14 +400,16 @@ not of one edge.
 The role is entered by the user. There is no default. A transformer
 without a role raises `transformer-role-missing` (Error) on every element
 that has a node of its `T` (section 5.3) connected to a terminal of that
-transformer in the network as drawn, every transformer conducting and
-whatever lies between them; those elements are `Incomplete`. It is raised
-once in `Evaluation.diagnostics` when no element is so connected. [Tool]
-The role decides what the network is for every one of them: as a `uat` the
-transformer is opened for rules 2 and 3 of section 5.5; as a `gsu` it
-separates the generator side from the interconnection, enters the ratio
-chain and the voltage calculation and decides which lines are plant
-conductors (section 5.4); as `interconnection` or `other` it does neither.
+transformer on the study network with the UATs joined (section 5.4): every
+transformer conducting, whatever its role and whatever lies between them.
+Those elements are `Incomplete`. It is raised once in
+`Evaluation.diagnostics` when no element is so connected. [Tool] The role
+decides what the network is for every one of them: as a `uat` the
+transformer is open on the study network and is a load on each of its
+nodes; as a `gsu` it separates the generator side from the
+interconnection, bounds the generator zones (section 5.4) and enters the
+ratio chain and the voltage calculation; as `interconnection` or `other` it
+does none of these.
 No part of the connected network can be shown to be independent of the role
 without assuming one, so no element connected to the transformer is located
 on a guess: a relay at the generator is `Incomplete` for a transformer
@@ -201,17 +418,22 @@ without a role on the high-voltage bus beside its GSU (fixture
 
 | Role | Meaning | Effect |
 | --- | --- | --- |
-| `gsu` | Generator step-up transformer. | Separates the generator side from the interconnection (section 5.5). Its high-voltage node gives the system nominal voltage of the generator-side options and is where the standard places 0.85 per unit. Its ratio is part of the ratio chain. Its impedance is used by the "b" options. |
-| `uat` | Unit auxiliary transformer needed to keep a unit online. | Relays at its high-voltage terminals are of class UAT (Options 13a, 13b). |
+| `gsu` | Generator step-up transformer, two-winding or three-winding. Exactly one lies between a generating unit and the grid (section 1.3). | Separates the generator side from the interconnection (section 5.5) and bounds the generator zones (section 5.4). Its high-voltage node gives the system nominal voltage of the generator-side options and is where the standard places 0.85 per unit. Its ratio is part of the ratio chain. Its impedance is used by the "b" options. |
+| `uat` | Unit auxiliary transformer needed to keep a unit online. | For all topology it is a load: on the study network its windings are not joined [Tool: register entry `uat-is-a-load`, section 5.4]. Relays at its high-voltage terminals are of class `uat` (Options 13a, 13b); relays on its low-voltage side are of class `uatLowSide`. |
 | `collector` | Unit or pad-mount transformer between a resource and the collector system, on the generator side of the GSU. | Its ratio is part of the ratio chain. Its impedance is not used. |
 | `interconnection` | A further step-up transformer on the system side of the GSU. | Part of the Elements that connect the GSU to the Transmission system. Not part of the ratio chain of generator-side relays. |
-| `other` | Supplies load only. | None. Relays on it normally have no generating unit behind them. |
+| `other` | Supplies load only. | None. A relay at it has no generating unit behind it and is `NotApplicable` by row 5 of section 6. The role is listed in the basis record as a selection made through an input (section 22.3). |
 
-Checks: `two-gsu-in-series`, `no-gsu-on-path`, `transformer-role-suspect`
+Checks: `two-gsu-in-series`, `no-gsu-on-path` (section 5.5, further rules 2
+and 3), `transformer-role-suspect`
 (a generating unit behind a transformer of role `other`; a `collector`
 transformer on the system side of the GSU; a `gsu` whose high-voltage
 winding does not lead to a grid). A transformer of role `other` or
 `collector` with a generating unit behind it is treated as `collector`.
+A generating unit that reaches the grid only through a transformer of role
+`uat` is the "not supported" case `generation-behind-uat` (section 5.4,
+item 2): where the unit exports through that transformer, its role is
+`gsu`.
 
 *Port names and rated voltages.* Port `hv` of a two-winding transformer
 and winding `w1` of a three-winding transformer are its high-voltage side:
@@ -220,52 +442,65 @@ document always mean the port names, never a comparison of voltages. The
 entered voltages must agree with the names: `hvKv` lower than `lvKv`, or
 `w1.ratedKv` lower than `w2.ratedKv` or `w3.ratedKv`, raises
 `transformer-winding-order` (Error). Equal voltages are accepted. The
-Error is raised on every element that has the transformer in its *behind*
-or on its path to the grid (sections 5.3 and 5.5, network as drawn),
-attached to a node of its `T`, or among the transformers of its voltage
-calculation (section 8.5), and once in `Evaluation.diagnostics` when no
-element has. Those elements are `Incomplete`. [Tool] Read by the port
+Error is raised on every element
+
+- that has a terminal of the transformer in its *behind* or in a node of
+  its `T` (section 5.3);
+- that has the transformer on its path to the grid (section 5.5) or among
+  the transformers of its voltage calculation (section 8.5);
+- or, for a transformer of role `uat`, none of whose nodes of `T` reaches a
+  grid symbol on the study network (rows 1 and 2 of section 6), when the
+  transformer has a terminal in a part of the study network, the cut in
+  place, that holds a node of its `T`;
+
+and once in `Evaluation.diagnostics` when no element has. Those elements
+are `Incomplete`. [Tool] Read by the port
 names alone, a unit auxiliary transformer drawn with its high-voltage
 winding on `w2` or on `lv` would put the relay at its terminals in the
 class `uatLowSide` or `noGeneration` and take it out of the study, and a
 GSU drawn the wrong way round would move the 0.85 per unit point to its
 generator side.
 
+`transformer-role-missing` and `transformer-winding-order` are Errors of
+the derivation (section 18): a self-contained override sets them aside
+(section 16.4).
+
 ### 4.3 Lines
 
-`exportOnly = true` (the default) states that the line is used exclusively
-to export energy from the plant (it may also feed plant loads). A relay
-that is on a line with `exportOnly = false` (section 5.4) is outside
-PRC-025: `NotApplicable`, code `transmission-line-prc-023` [Std:
-applicability 4.2.4 and Figure 3]. The flag of a line never removes a relay
-that is applied on a transformer or on a generating unit: a relay with no
-bus drawn between its CTs and such equipment stays in the study
-(`non-export-line-without-bus`, section 5.4). `multiple-export-lines` (Info)
-is raised when one electrical node has export-only lines leading to two
-different grid symbols.
+A `line` is a series conductor with a nominal voltage (`nominalKv`, section
+8.1) and a length for the record. It carries no statement about its use,
+and no rule reads on which side of the GSU it lies: a cable or a bus duct
+on the generator side that is drawn with the line symbol is a conductor
+like any other.
 
-A line on the generator side of a GSU (a *plant conductor*, section 5.4)
-is a series conductor of the plant and not a line in the sense of this
-section: no element is "on" it, its `exportOnly` flag and its `exportBasis`
-are not read, and `line-on-generator-side` (Info) says so on every element
-whose walk passes through it.
+1. Every relay with CTs on a line is in the study and is located by its
+   cut like every other relay (sections 5 and 6): a relay at either end of
+   a generator tie line, for example, is of class `interconnection`.
+2. [Std] Applicability 4.2 and Figure 3: a relay on a Transmission line
+   that is not used exclusively to export energy from the plant is subject
+   to PRC-023 and not to PRC-025. [Tool] Whether that holds for a relay is
+   the engineer's statement, and the tool cannot verify it. It is made on
+   the element, not on the line: an override of kind `notSubject` with
+   `statementType = transmissionLine` and its reason, reference, by and
+   date (section 16.4). The element is then `NotApplicable`, code
+   `not-subject-by-statement`, it is counted in
+   `summary.notApplicableByStatement`, and the result shows what the tool
+   determines without the statement. Until the statement is recorded the
+   element is evaluated.
+3. Self-check of that statement: `statement-on-only-path` (Warning) is
+   raised when the cut of the element splits (section 5.3) with generating
+   units behind. It names the units: "this element is the only connection
+   of {units} to the Transmission system". A line that is the only
+   connection of generation to the grid carries the output of that
+   generation. The Warning uses the split and `B` (section 5.4) and nothing
+   else.
 
-[Tool] `exportOnly = false` is a statement of the entity that takes relays
-out of the study, and the tool cannot verify it. Therefore:
-
-1. `exportBasis` is required when `exportOnly = false`. While it is empty
-   the elements on the line are `Incomplete` (code `inputs-missing`, missing
-   input at `component.exportBasis` of the line), not `NotApplicable`.
-2. `line-declared-not-export-only` (Info) is raised on every element that is
-   `NotApplicable` by the statement. It names the line; the basis is printed
-   with the result. These elements are counted in
-   `summary.notApplicableClaimed`.
-3. `non-export-line-is-only-path` (Warning) is raised on the line and on
-   every element on it when at least one counted generating unit reaches a
-   grid symbol in the network as drawn and reaches none once the branch of
-   the line is removed. A line that is the only connection of generation to
-   the grid carries the output of that generation; the entity is to confirm
-   that it is nevertheless not an export-only line.
+Removed from this section: the statement on the line that it is not used
+exclusively to export energy, with its basis, its location class and its
+diagnostics; and the plant conductor, a line on the generator side that the
+walks passed through. A statement that a file of format 1 made on a line is
+not carried over: the elements on the line are evaluated until the
+statement is recorded on them (section 20.3).
 
 ## 5. Relay location and the cut
 
@@ -287,9 +522,16 @@ out of the study, and the tool cannot verify it. Therefore:
 4. Several inputs named by one element are summed by the relay: for example
    the CTs of the two breakers that feed a line or a transformer from a
    breaker-and-a-half or ring bus, each CT on its own input. Each input has
-   its own CTs and its own programmed ratio, and the installed ratios of
-   different inputs may differ. The CTs of all inputs of one element must
-   have the same connection (`summed-ct-ratio-mismatch`). The first input
+   its own CTs and its own programmed ratio. The CTs of all inputs of one
+   element must have the same connection (`summed-ct-ratio-mismatch`). The
+   installed CT ratios of the inputs must be equal to one another, and so
+   must their programmed CT ratios; two ratios are equal when they differ
+   by no more than one part in a million (the comparison of section 11.3,
+   item 1). Where the installed ratios differ or the programmed ratios
+   differ, the element is `NotSupported`, reason
+   `summed-inputs-different-ratio` (sections 1.3 and 16.3) [Tool: the tool
+   converts a setting through one ratio; how a relay scales inputs of
+   different ratios before it adds them is not modelled]. The first input
    named is the *reference input* of the element; section 11.4 gives the
    conversion of its settings.
 5. The element of a trip unit measures the current through its own breaker.
@@ -332,283 +574,293 @@ out of the study, and the tool cannot verify it. Therefore:
 
 ### 5.3 The two sides
 
-After the cut is made, the network falls into connected parts. A part is a
-*grid part* when it contains a `grid` symbol. `T` is the set of electrical
-nodes that the removed branches touched (for a neutral-side CT: the node of
-port `t` of the unit, and the unit itself as a part of its own).
+The cut is made on the study network (section 5.4, item 1), which then
+falls into connected parts. A part is a *grid part* when it contains a
+`grid` symbol. `T` is the set of electrical nodes that the removed branches
+touched (for a neutral-side CT: the node of port `t` of the unit, and the
+unit itself as a part of its own).
 
 | Outcome | Condition | Consequence |
 | --- | --- | --- |
-| `split` | At least one node of `T` is in a grid part and at least one is in a part that is not a grid part. | *Behind* = the union of the non-grid parts that contain a node of `T`. *Grid-side nodes* = the nodes of `T` in a grid part. |
-| `bothSidesReachGrid` | Every node of `T` is in a grid part. | *Behind* = every node connected to a node of `T`, cut in place, by a path that passes through no node holding a `grid` symbol (below). *Grid-side node* = the relay location node alone. Section 5.5: rules 1 to 3 are tested first (a relay on a line, at a UAT or on the low-voltage side of a UAT), then rules 4, 7 and 8. |
-| `neitherSideReachesGrid` | No node of `T` is in a grid part. | `no-path-to-transmission` (or `no-grid-node` when the project has no grid symbol): `Incomplete`. |
+| `split` | At least one node of `T` is in a grid part and at least one is in a part that is not a grid part. | *Behind* = the union of the non-grid parts that contain a node of `T`. *Grid-side nodes* = the nodes of `T` in a grid part. Rows 4 to 11 of section 6 decide. |
+| `bothSidesReachGrid` | Every node of `T` is in a grid part. | Row 3 of section 6. The rule "the cut does not split" below says whether the element is evaluated and what *behind* then is. |
+| `neitherSideReachesGrid` | No node of `T` is in a grid part. | Rows 1 and 2 of section 6. A node of `T` reaches a grid symbol with the UATs joined, the cut in place: class `uatLowSide`. None does: `no-path-to-transmission` (`no-grid-node` when the project has no grid symbol), `Incomplete`. |
 
-*Behind without a split* [Tool]. In the outcome `bothSidesReachGrid` the
-search for *behind* starts at every node of `T` that holds no `grid` symbol,
-follows the conducting branches with the cut in place, transformers
-included, and stops at every node that holds a `grid` symbol: such a node is
-not part of *behind* and nothing is reached through it. A grid symbol is the
-Transmission system. What is connected to the cut only through it is another
-plant or the system itself, and its units are not generation that the
-Element at the relay exports [Std: Attachment 1 leaves the case of multiple
-lines to the entity; the criterion of Table 1 is the generation of the
-plant]. Two plants on one grid symbol, one of them with two export lines:
-the relays on those lines count the units of their own plant, 954.9 A under
-Option 15a instead of 3342.1 A with the units of the other plant added
-(fixture `v25-two-plants-on-one-grid`). A unit that reaches the cut on a
-path without a grid symbol is behind, whatever other paths it has. The
-element keeps the reason `multiple-lines` or `parallel-paths` (section
-5.5).
+`Derivation.split` reports the outcome, `Derivation.behindNodeIds` the
+diagram nodes with a terminal in *behind*, and `Derivation.gridNodeIds` the
+grid symbols reached from the other side.
 
-*Relay location node* [Tool], one rule for the outcomes `split` and
-`bothSidesReachGrid`, for one CT and for several. With the cut in place,
-for every node `t` of `T`: `g(t)` is the fewest branches on a path from `t`
-to a node that holds a `grid` symbol, and `u(t)` the fewest branches on a
-path from `t` to the node of port `t` of a counted generating unit; a
-distance that does not exist is infinite. The relay location node is the
-node of `T` that lies nearest to the grid relative to the units: the node
-with the smallest `g(t) - u(t)`. A node that reaches a grid and no unit
-ranks before every other node; a node that reaches no grid ranks after
-every other node. Among equals the node with the smaller `g(t)` is taken,
-then the node that comes first in file order. The *file order* of
-electrical nodes is the order of their first terminal: the position of its
-component in `nodes`, then the order of the ports in the component table of
-section 3.1. All nodes of `T` lie in one voltage level (section 5.1,
-item 6), so the rule never chooses between two nominal voltages.
+*Relay location node.* In the outcome `split` it is the grid-side node of
+the cut; where the cut has several grid-side nodes, the first of them in
+file order. The *file order* of electrical nodes is the order of their
+first terminal: the position of its component in `nodes`, then the order of
+the ports in the component table of section 3.1. All nodes of `T` lie in
+one voltage level (section 5.1, item 6), so file order never chooses
+between two nominal voltages. Where an element is evaluated without a split
+(below, and section 16.4 for an override), the relay location node is the
+first node of `T` in file order. The nodes of `T` that are not grid-side
+nodes are its *unit-side nodes*. The nominal voltage (section 8.1), the
+path to the grid (section 5.5), the generator zone (section 5.4), the
+voltage level of the VT (section 5.7) and the place of a simulation
+(section 8.7) are all taken from this one node;
+`Derivation.relayLocationNodeIds` reports it. The earlier rule, which
+ranked the nodes of `T` by their distances to a grid and to a unit, is
+removed: a split gives the node, and the other cases need no ranking.
 
-The nodes of `T` that are not grid-side nodes are its *unit-side nodes*.
-In the outcome `split` the relay location node is always a grid-side node,
-because the nodes outside the grid parts reach no grid. The nominal voltage
-(section 8.1), the path to the grid (section 5.5), the voltage level of the
-VT (section 5.7) and the place of a simulation (section 8.7) are all taken
-from this one node; `Derivation.relayLocationNodeIds` reports it.
+*The cut does not split* (outcome `bothSidesReachGrid`; this is rule 6 of
+section 6). [Std] Attachment 1, "Multiple Lines": several lines that
+connect the GSU to the Transmission system are "not directly addressed by
+the criteria in Table 1"; Figure 2 of the Application Guidelines places the
+relays on such lines under Options 14 to 19.
 
-Examples. A relay on one of two parallel GSU transformers, CTs between the
-generator bus and the transformer: the node on the transformer side has
-the smaller `g - u` and is the relay location node, so the relay is on the
-GSU. A relay at either end of one of two lines between the plant bus and
-the grid: the node on the line side at the plant end, and the node on the
-grid-bus side at the remote end.
+1. *On one of several export paths*: every node of `T` reaches a grid
+   symbol, the cut in place, without passing through a transformer of role
+   `gsu` (one of two generator tie lines; a closed tie between two blocks).
+   The compliance choice `parallel-export-paths` decides
+   (`study.parallelExportPaths`, section 22.2).
+   - Option `allConnectedGeneration` (the default). *Behind* is every node
+     connected to a node of `T`, the cut in place, by a path that passes
+     through no node holding a `grid` symbol. The search starts at every
+     node of `T` that holds no `grid` symbol, follows the conducting
+     branches of the study network, transformers included, and stops at
+     every node that holds a `grid` symbol: such a node is not part of
+     *behind* and nothing is reached through it. The relay location node is
+     the first node of `T` in file order, the class is `interconnection`,
+     and row 5 or row 6 of section 6 and every rule that uses *behind*
+     apply unchanged. The limit is that of the whole generation connected
+     to the element, as with every other path out of service; it is never
+     less restrictive than a share. Units connected only through a grid
+     symbol (another plant on the same grid symbol) are not behind: a grid
+     symbol is the Transmission system, and what is connected to the cut
+     only through it is not generation that the Element at the relay
+     exports. The element lists the basis entry of the choice
+     (`choice:parallel-export-paths`), which extends Table 1: its status
+     carries the mark "extends Table 1" (`ElementResult.extendsTable1`,
+     section 22).
+   - Option `notEvaluated`. `NotSupported`, reason `parallel-paths`
+     (sections 1.3 and 16.3). The engineer names the generation or the
+     criterion by an override: a share, a simulated flow.
+2. *Every other case*: a node of `T` reaches a grid symbol only through a
+   transformer of role `gsu` (the relay is on one of several transformers
+   in parallel, or in a mesh on the generator side). `NotSupported`, reason
+   `parallel-paths`, whatever the choice. The element has no class, no
+   *behind* and no relay location node of the tool's own; an override that
+   lifts the reason supplies them (section 16.4).
 
-### 5.4 The Element the relay is applied on
+This search for *behind* is used for case 1 under `allConnectedGeneration`
+and nowhere else.
 
-A *walk* is made from every node of `T`, with the cut made, for every
-outcome of section 5.3. It follows the series path away from the cut until
-it meets something other than one continuing conductor.
+Examples. A relay at either end of one of two lines between the plant bus
+and the grid is on one of several export paths: under the default it is
+evaluated for every unit of the plant. Two plants on one grid symbol, one
+of them with two export lines: the relays on those lines carry the units of
+their own plant, 954.9 A under Option 15a, and not 3342.1 A with the units
+of the other plant added (fixture `v25-two-plants-on-one-grid`). A relay on
+one of two GSU transformers in parallel, CTs between the generator bus and
+the transformer or at its high-voltage terminals: a node of `T` reaches
+the grid only through a GSU, case 2.
 
-- *Grid-ward walk*: a walk that starts at a grid-side node of `T`
-  (section 5.3).
-- *Unit-ward walk*: a walk that starts at a unit-side node of `T`.
+### 5.4 The study network, the generator zone and the part behind
 
-*What a walk sees.* [Tool]
+The walks that found "the Element the relay is applied on" are removed, and
+with them the rules on what a walk sees and where it ends. The application
+follows from three sets found on one network: the units behind `B`, the
+units of the generator zone `Z` and the part behind (section 6). The
+engineer can replace it by an override (section 16.4).
 
-1. Only conducting branches (section 3.1) are branches for a walk. The
-   removed branches of the cut and a breaker with `normallyOpen = true` do
-   not exist for it, whatever is drawn beyond them: a feeder that is
-   normally open does not make the lead it is connected to a tap.
-   `alternate-configuration-not-evaluated` (section 5.5) reports what
-   closing such a breaker would change.
-2. A `line` is a *plant conductor* when, in the network as drawn, neither
-   of its terminals reaches a `grid` symbol without passing through a
-   transformer of role `gsu`: a cable or a bus duct on the generator side
-   of the GSU that was drawn with the line symbol. A walk passes through a
-   plant conductor as it passes through a CT, and `line-on-generator-side`
-   (Info) is raised on the element and names the line. No walk ends at a
-   plant conductor, so no element is "on" one (section 4.3).
-3. A VT never ends a walk.
-4. A `load` or a `reactiveDevice` ends a unit-ward walk and does not end a
-   grid-ward walk. Beyond such a shunt the current is no longer the
-   current of one unit alone, which is what "at a unit" states; the lead
-   still runs to the GSU and nowhere else, which is what "on the GSU"
-   states. The difference is deliberate: either way the element is kept
-   out of the rows of the generating unit, which for asynchronous
-   generation hold Option 5b (section 6, note 4), unless the drawing shows
-   that it carries one unit and nothing else.
+1. *The study network* is the one network of sections 5 to 8: the cut, the
+   two sides, the classes, the generation behind, the zones, the paths and
+   the ratio chains are all found on it. It is the plant as drawn, with two
+   rules [Tool]:
+   - a breaker drawn open (`normallyOpen = true`) conducts nothing
+     (register entry `switching-state-as-drawn`, whose state lists the
+     devices drawn open; it is marked as selected by the engineer when at
+     least one device is drawn open, section 22.1);
+   - every transformer of role `uat` is open: its windings are not joined,
+     and each winding stays attached to its own node, where the transformer
+     is a load (register entry `uat-is-a-load`).
 
-*Procedure.* The walk stands on a node, which it reached by its *arrival
-branch* (at the start: the removed branches, which no longer exist). The
-*exits* of the node are the conducting branches connected to it other than
-the arrival branch. The first of these rules that applies decides:
+   *With the UATs joined* names the same network with the windings of
+   every transformer of role `uat` conducting. It is used by the
+   connectivity pass (item 2), by rows 1 and 2 of section 6 and by the
+   scope of `transformer-role-missing` (section 4.2), and by nothing else.
 
-| # | At the node | The walk |
-| --- | --- | --- |
-| 1 | a `bus` symbol | ends at the bus |
-| 2 | port `t` of a generating unit | *ends at a unit* when the node holds one generating unit, no other shunt than VTs and no exit; otherwise it ends at the node, as a tap |
-| 3 | a `grid` symbol | ends at the node |
-| 4 | a `load` or a `reactiveDevice`, unit-ward walk only | ends at the node, as a tap |
-| 5 | no exit | ends at the node (a dead end) |
-| 6 | two or more exits | ends at the node, as a tap |
-| 7 | one exit: a breaker, a CT or a plant conductor | passes to the node at the other end of that branch, which becomes the arrival branch |
-| 8 | one exit: a transformer | ends at that terminal of the transformer |
-| 9 | one exit: any other `line` | ends at that terminal of the line |
+   `switching-state-as-drawn` is listed on every element whose cut is
+   made; `uat-is-a-load` on every such element of a project that holds a
+   transformer of role `uat`.
 
-A `bus` symbol always ends a walk, whatever is connected to it and however
-few connections it has: a bus drawn with two connections is still a bus. A
-node that holds a bus symbol is a bus even when a terminal of a line, a
-transformer or a generating unit is connected directly to it.
+   A relay at the high-voltage terminals of a UAT measures the current
+   into that transformer whether or not its low-voltage side is tied to
+   another source. Two UATs with a closed tie between their low-voltage
+   buses are therefore each of class `uat`, each with its own rating under
+   Option 13a and its own measurement under Option 13b; the path through
+   their low-voltage sides is no parallel path of the unit, and the relays
+   on their low-voltage sides are of class `uatLowSide` (fixture
+   `t10c-paralleled-uats`).
+2. *The connectivity pass* is made once for the project, before any element
+   is located. A generating unit *reaches* a grid symbol when the node of
+   its port `t` is connected to a node that holds one.
 
-Rule 2 in words: a node of port `t` that holds anything more than the one
-unit and VTs (a second generating unit, the tap of a UAT, a load, a
-reactive device, a second outgoing branch) is a tap, or a bus when it holds
-a `bus` symbol: the current beyond that node is not the current of one unit
-alone. [Std] Figure 5: the CTs between the tap of the UAT and the GSU carry
-Options 7 to 9, the CTs of the generator itself Options 1 to 3. [Tool] Two
-generating units on one node with one set of CTs toward the GSU (for
-example the two generators of a cross-compound set) are therefore not "at a
-unit": the relay is on the GSU when the grid-ward walk says so, and
-elsewhere on the generator side otherwise; all units behind it are in its
-load either way. Where the entity treats the two machines as one generating
-unit, `appliedOn = generatingUnit` with its basis selects the rows of the
-generating unit (section 6, notes 3 and 5).
+   | The unit reaches a grid symbol | Outcome |
+   | --- | --- |
+   | on the study network | The unit is connected. Nothing is raised. |
+   | not on the study network, but with the UATs joined | The "not supported" reason `generation-behind-uat` on every enabled element (sections 1.3 and 16.3). Its `related` nodes are the unit and the transformers of role `uat` that have a terminal in the part of the study network the unit is in, in file order; the message names the unit and the first of those transformers. |
+   | neither | `generating-unit-not-connected` (Error, section 4.1, item 5), which concerns every enabled element. Its `related` nodes are the breakers drawn open that have exactly one terminal in the part, with the UATs joined, that the unit is in; the message names them. |
 
-For a cut made by neutral-side CTs the unit is a part of its own (section
-5.3): the grid-ward walk starts at the node of its port `t` with that unit
-taken off the node, and there is no unit-ward walk.
+   The pass makes no second evaluation: no state with a device closed, and
+   none with a UAT joined, is calculated. It replaces the earlier
+   comparison of the studied state with the state after closing each open
+   device.
+3. *A device drawn open on the boundary of an element.* Where an element
+   has a *behind* (section 5.3), every breaker drawn open that is not a
+   device of its cut and has one terminal in a node of *behind* and the
+   other in a node outside it is on the boundary of the element.
+   `open-device-bounds-element` (Warning) is raised once on the element and
+   names those devices (`related`, in file order): the state with such a
+   device closed is not evaluated. A trip unit on a breaker drawn open is
+   evaluated like any other: its own breaker is the cut.
+4. *The units behind*, `B`: the generating units that have port `t` in a
+   node of *behind*, and the unit of every neutral-side CT of the cut.
+5. *The generator zone* of a node (the definition section 8.5 uses) is the
+   set of electrical nodes that can be reached from it on the study
+   network, the cut not made, without passing through a transformer of
+   role `gsu`. `Z` is the set of generating units that have port `t` in the
+   generator zone of the relay location node: the units whose output enters
+   the GSU together with what the relay carries. Two comparisons are used:
+   - "`B` equals `Z`": every unit of `Z` is in `B`. The relay carries
+     everything that enters the GSU from that zone.
+   - "`B` is smaller than `Z`": at least one unit of `Z` is not in `B`.
 
-Definitions used below:
-
-- *on the GSU*: a grid-ward walk ends at a low-voltage terminal of a
-  transformer of role `gsu` (`lv`, or the winding of a three-winding GSU
-  that the walk reaches);
-- *at a unit*: there is at least one unit-ward walk and every unit-ward
-  walk ends at a unit, or the cut is made by neutral-side CTs only;
-- *on a line*: a walk of the element ends at a terminal of a `line`, and no
-  walk of the element ends at a terminal of a transformer or at a unit. The
-  definition does not use the outcome of section 5.3: a relay at
-  either end of a line between two buses is on that line whether its cut
-  splits the network or not;
-- *between plant equipment and a line*: a walk of the element ends at a
-  terminal of a `line` and another walk ends at a terminal of a transformer
-  or at a unit, so that no bus is drawn between the two. The relay is then
-  applied on the transformer or the unit, not on the line.
-
-`Derivation.onGsu` and `Derivation.atUnit` report the first two.
-`Derivation.walks` reports every walk: its direction, the nodes it started
-from, what ended it (`bus`, `unit`, `grid`, `tap`, `deadEnd`,
-`transformerTerminal`, `lineTerminal`), the equipment and the port it ended
-at and the breakers, CTs and plant conductors it passed. A consumer shows
-why an application was chosen from these data and never repeats the walk.
-
-[Std] Figure 3: relay R1 at the high-voltage terminals of the GSU is subject
-to PRC-025 (Options 14 to 19) whatever the lines beyond it are; relays R2
-and R3, on lines that are part of the Transmission network beyond the bus,
-are subject to PRC-023. [Tool] Without a bus on the drawing a relay that
-protects such a line cannot be told from the relay that protects the
-transformer: both are kept in the study, and when the line has
-`exportOnly = false` the Warning `non-export-line-without-bus` names the
-line and says that drawing the bus between them separates the two.
-
-`Derivation.appliedOnElement` reports, in this order of preference: the UAT
-(class UAT); the line when the element is on a line; the GSU when on the
-GSU; the generating unit when at a unit; the transformer (a GSU first) or
-generating unit at which a walk ends; the line at which a walk ends;
-otherwise the bus or node where the unit-ward walk ended. A node that holds
-several generating units is reported as that node, never as one of the
-units.
+   On the generator side every unit of `B` is in `Z`, unless further rule 3
+   of section 5.5 raises its Error.
+6. *The part behind* is the equipment in *behind*: every component that has
+   a power terminal in a node of *behind*. A transformer is in the part
+   behind with each winding whose terminal is in such a node; of a
+   transformer of role `uat`, which is open, that is normally one winding.
+   For a cut made by neutral-side CTs alone the part behind is the unit and
+   nothing else. Three tests use it:
+   - *the high-voltage terminal of a UAT*: port `hv` or `w1` of a
+     transformer of role `uat` is in a node of *behind*. Those
+     transformers are *the UATs of the element* (row 4 of section 6);
+   - *the unit alone*: the part behind holds exactly one generating unit
+     and no transformer winding, no load and no reactive device. Buses,
+     lines, breakers, CTs and VTs do not count (row 8 of section 6);
+   - *more than the UAT*: the part behind holds a load, a reactive device,
+     or a transformer winding other than the high-voltage winding of a
+     transformer of role `uat` (section 6, rule 4).
+7. `Derivation` reports what was found: `behindNodeIds` (the units of `B`
+   are the generating units among them), `zoneUnitIds` (the units of `Z`,
+   in file order) and `applicationRule` (the number of the row of the
+   table of section 6 that decided, 1 to 11). A consumer shows why an
+   application was chosen from these data and never repeats the topology
+   rules.
 
 ### 5.5 Location classes
 
-Counted generating units are those of section 4.1. The *path to the grid* is
-the path with the fewest branches from the relay location node to a grid
-symbol, the cut in place; among equals, the one whose nodes come first in
-file order. The classes are decided for the outcomes `split` and
-`bothSidesReachGrid` (`neitherSideReachesGrid` is `Incomplete`, section
-5.3). The first rule that applies gives the class.
+The class of a relay location is given, together with the application, by
+the table of section 6: the first row that applies there decides both. The
+classes in the order of that table:
 
-| # | Class | Condition | Outcome |
+| Class | Row of section 6 | Condition | Outcome |
 | --- | --- | --- | --- |
-| 1 | `transmissionLine` | On a line (section 5.4) with `exportOnly = false`, whatever the outcome of the cut. | `NotApplicable`, `transmission-line-prc-023`. |
-| 2 | `uat` | On the UAT-opened network (below) the cut gives the outcome `split`; the part of its *behind* that is in the voltage level of the cut contains no counted generating unit; at least one transformer of role `uat` is attached to that part by its high-voltage port (`hv`, `w1`). | Application UAT. Those transformers are *the UATs of the element*. When anything else is supplied through the same CTs, further rule 8 applies (`uat-feeder-shared`). |
-| 3 | `uatLowSide` | On the UAT-opened network no node of `T` reaches a grid symbol: every path from the cut to a grid enters a transformer of role `uat` at a low-voltage port. | `NotApplicable`, `low-side-uat`. |
-| 4 | `noGeneration` | No counted generating unit behind. | `NotApplicable`, `no-generating-unit-behind`. |
-| 5 | `generatorSide` | `split`; every path from the relay location node to a grid passes through a transformer of role `gsu`. | Section 6. |
-| 6 | `interconnection` | `split`; the relay location node reaches a grid without passing through a transformer of role `gsu`, and every counted unit behind reaches the cut through one. | Section 6. |
-| 7 | `generatorSide` | `bothSidesReachGrid`; with the cut made, no node of `T` reaches a grid without passing through a transformer of role `gsu`. | Section 6; beyond Table 1, `parallel-paths`. |
-| 8 | `interconnection` | `bothSidesReachGrid`; otherwise. | Section 6; beyond Table 1, `multiple-lines`. |
+| `uatLowSide` | 1 | No node of `T` reaches a grid symbol on the study network, and one does with the UATs joined, the cut in place: the relay is on the low-voltage side of a UAT. | `NotApplicable`, `low-side-uat`. |
+| none | 2 | No node of `T` reaches a grid symbol on the study network, and none does with the UATs joined. | `Incomplete`, `no-path-to-transmission`. |
+| `interconnection`, or none | 3 | The cut does not split. | Section 5.3: `interconnection` for an element on one of several export paths under the option `allConnectedGeneration`; otherwise no class and `NotSupported`, `parallel-paths`. |
+| `uat` | 4 | `split`; `B` is empty; the part behind holds the high-voltage terminal of at least one UAT (section 5.4, item 6). | Application `uat`, Options 13a and 13b. More than the UAT supplied through the same CTs: section 6, rule 4. |
+| `noGeneration` | 5 | `split`, or evaluated without a split; `B` is empty and row 4 does not apply. | `NotApplicable`, `no-generating-unit-behind`. |
+| `interconnection` | 6 | `B` is not empty; the relay location node reaches a grid symbol, the cut in place, without passing through a transformer of role `gsu`. | Section 6. |
+| `generatorSide` | 7 to 11 | `B` is not empty; every path from the relay location node to a grid symbol passes through a transformer of role `gsu`. | Section 6. |
 
-The *UAT-opened network* is the network as drawn with the branch of every
-transformer of role `uat` removed: its windings are not joined, and each
-winding stays attached to its own node. The cut is made on it and its sides
-are formed as in section 5.3. It is used by rules 2 and 3 only; rules 4 to
-8 use the network as drawn, and `Derivation.split` reports the outcome on
-the network as drawn. [Tool] A relay at the high-voltage terminals of a UAT
-measures the current into that transformer whether or not its low-voltage
-side is tied to another source. Two UATs with a closed tie between their
-low-voltage buses are therefore each of class `uat`, each with its own
-rating under Option 13a and its own measurement under Option 13b; the
-parallel path through their low-voltage sides is not a `parallel-paths`
-case, and the relays on their low-voltage sides are of class `uatLowSide`.
+`Derivation.locationClass` reports the class; it is empty where the table
+says "none". The class of a relay on a Transmission line is removed: such
+a relay is located like every other, and the engineer's statement takes it
+out (section 4.3).
 
-Further rules:
+The *path to the grid* is the path with the fewest branches from the relay
+location node to a grid symbol, on the study network with the cut in
+place; among equals, the one whose nodes come first in file order.
 
-1. "At least one counted generating unit behind" is a precondition of the
-   generator-side and interconnection classes (rule 4 comes first). The UAT
-   class is recognised before and independently of the generation behind.
-2. In class 6 a counted unit behind that reaches the cut without passing a
-   transformer of role `gsu` raises `no-gsu-on-path` (`Incomplete`).
-3. Two transformers of role `gsu` in series between a counted unit behind
-   and the grid raise `two-gsu-in-series` (`Incomplete`).
-4. A three-winding transformer of role `gsu` or `collector` between the
-   relay location node and the grid adds the beyond-Table-1 reason
-   `multi-winding-transformer`: its ratio or its star equivalent enters the
-   voltages of the element (sections 8.2 and 8.6). A three-winding
-   transformer between a counted unit behind and the cut does not, because
-   no voltage and no limit of the element uses it (for example an
-   interconnection relay on the high-voltage side of a three-winding GSU:
-   Options 14a to 19 use the nominal voltage at the relay and the output of
-   the units). A three-winding UAT does not (D4).
-5. When, cut in place, the counted units behind reach a grid through two or
-   more different sequences of transformers, the reason `parallel-paths` is
-   added. Every voltage that is obtained from a ratio chain (the "a"
-   options and the options at 1.0 per unit) is the lowest of the voltages
-   obtained along each sequence [Tool]. The calculated ("b") voltages
-   follow section 8.5: one voltage for a parallel group, with the lowest
-   ratio of the group, and no calculated voltage for any other arrangement.
-6. `alternate-configuration-not-evaluated` (Warning) is raised on an element
-   when closing any one breaker marked open would change its set of counted
-   units behind. [Tool] An element that has no counted unit behind it in
-   the studied state (class `noGeneration` or `uatLowSide`) is not declared
-   `NotApplicable` on the strength of an open device: when closing one such
-   breaker would give it a counted unit behind or another class,
-   `generation-behind-open-device` (Error) is raised instead and the element
-   is `Incomplete`, unless `normallyOpenBasis` of that breaker is entered.
-   With the basis the Warning is raised and the basis is printed with it.
-7. An element between plant equipment and a line (section 5.4) is never of
-   class 1; rules 2 to 8 decide. When that line has `exportOnly = false`,
-   `non-export-line-without-bus` (Warning) is raised on the element and
-   names the line.
-8. Shared UAT feeder. In class `uat`, when the part named in rule 2 has,
-   besides the UATs of the element, another transformer attached to it (any
-   role, any port), a `load` or a `reactiveDevice`, the CTs carry more than
-   the current of the UATs. The element keeps the class `uat` and carries
-   the beyond-Table-1 reason `uat-feeder-shared` [Tool: Option 13 is
-   written for the relays of the UAT; the alternative, to find no generation
-   behind such a relay and declare it `NotApplicable`, would remove a relay
-   whose operation trips the unit]. Option 13a is then calculated over the
-   UATs and over every other transformer attached to that part by its
-   high-voltage port (section 9.4), Option 13b is `notAvailable`, and the
-   loads and reactive devices on the feeder are named in the reason; they
-   have no rating in the model and are not part of the limit.
-9. A unit auxiliary transformer is recognised by rules 2 and 3 at its port
-   names only. A transformer of role `uat` whose entered voltages show
-   that its high-voltage winding is on another port is a defect of the
-   model (`transformer-winding-order`, section 4.2): the elements at it are
-   `Incomplete`, they are not relays on the low-voltage side of a UAT.
+There is one network. The second network, on which the two UAT classes
+were decided with the UATs opened while the other classes used the network
+as drawn, is removed: every UAT is open for every rule (section 5.4,
+item 1).
+
+Further rules. The numbers are kept; a rule that was removed says where
+its content went.
+
+1. "At least one generating unit behind" is a precondition of the classes
+   `interconnection` and `generatorSide`: rows 4 and 5 come before rows 6
+   to 11. The class `uat` is recognised only where no generating unit is
+   behind.
+2. In the class `interconnection` a unit of `B` that reaches the cut,
+   within *behind*, without passing through a transformer of role `gsu`
+   raises `no-gsu-on-path` (Error; `Incomplete`).
+3. Two transformers of role `gsu` in series between a unit of `B` and the
+   grid raise `two-gsu-in-series` (Error; `Incomplete`).
+
+   Both are Errors of the derivation (section 18). The message says which
+   role to change. A self-contained override sets them aside (section
+   16.4).
+4. Removed as a review gate. A three-winding transformer of role `gsu` or
+   `collector` on the path from the relay location node to the grid enters
+   the voltages of the element by its ratio or its star equivalent
+   (sections 8.2 and 8.6). The element is evaluated, receives its verdict
+   and carries the register entry `three-winding-star-equivalent`, which
+   extends Table 1 (section 8.6). A three-winding transformer between a
+   unit of `B` and the cut does not enter them, and neither does a
+   three-winding UAT (D4).
+5. Removed. Parallel transformer paths are no longer evaluated at the
+   lowest voltage. An element whose cut does not split on the generator
+   side is `NotSupported`, `parallel-paths` (section 5.3); several GSU
+   transformers on one generator zone are rule 5 of section 6.
+6. Removed. No state with an open device closed is compared with the
+   studied state. In its place: `generating-unit-not-connected` for a unit
+   cut off from every grid symbol (section 4.1, item 5),
+   `open-device-bounds-element` on the elements whose part behind ends at
+   a device drawn open (section 5.4, item 3), and the register entry
+   `switching-state-as-drawn`. The basis statement on an open breaker is
+   removed from the model.
+7. Removed. No rule reads whether a bus is drawn between the CTs of an
+   element and a line: every relay is located by the rows of section 6,
+   and the statement that a relay is on a Transmission line is made on the
+   element (section 4.3).
+8. Removed. A UAT feeder that supplies more than the UAT is no longer
+   evaluated over every transformer on it: `NotSupported`,
+   `shared-uat-feeder` (section 6, rule 4).
+9. A unit auxiliary transformer is recognised by rows 1 and 4 of section 6
+   at its port names only. A transformer of role `uat` whose entered
+   voltages show that its high-voltage winding is on another port is a
+   defect of the model (`transformer-winding-order`, section 4.2): the
+   elements at it are `Incomplete`, they are not relays on the low-voltage
+   side of a UAT.
 
 ### 5.6 Generation behind
 
-1. The generation behind an element is the set of counted generating units
-   in *behind*. The reactive devices in *behind* are listed with it.
-2. Generation type: `synchronous` when all counted units behind are
-   synchronous, `asynchronous` when all are asynchronous, `hybrid`
-   otherwise. Reactive devices do not decide the type.
-3. Reactive devices in the criterion:
+1. The generation behind an element is the set `B` (section 5.4, item 4).
+   The reactive devices in the part behind are listed with it.
+2. Generation type: `synchronous` when all units of `B` are synchronous,
+   `asynchronous` when all are asynchronous, `hybrid` otherwise. Reactive
+   devices do not decide the type.
+3. Reactive devices in the criterion. With an asynchronous unit in service
+   behind the element they are always included [Std]. With synchronous
+   units only, the compliance choice `reactive-devices-with-synchronous`
+   decides (`study.reactiveWithSynchronous`, section 22.2): the rows for
+   synchronous generation (Options 1 to 3, 7 to 9, 14 to 16) name no
+   reactive device, and Table 1 names them in the asynchronous rows only.
 
 | Generation in service behind | Reactive devices |
 | --- | --- |
-| at least one asynchronous unit | included: their `ratedMvar` is added to the asynchronous Reactive Power [Std] |
-| synchronous only, `reactiveWithSynchronous = exclude` | not included; `reactive-device-not-in-synchronous-criterion` (Info) [Tool: literal reading of the synchronous rows] |
-| synchronous only, `reactiveWithSynchronous = addAt130Percent` | included as an asynchronous contribution `j x Mvar`, margin 130 %, vector sum of section 9.4 [Tool] |
+| at least one asynchronous unit | included: their `ratedMvar` is added to the asynchronous Reactive Power [Std]. Not part of the choice. |
+| synchronous only, option `exclude` (the default) | not included. `reactive-device-not-in-synchronous-criterion` (Info) names, on the element, the devices that were left out and the choice. |
+| synchronous only, option `addAt130Percent` (the more conservative) | included as an asynchronous contribution `j x Mvar`, margin 130 %, vector sum of section 9.4. |
+
+4. A selection that is not entered takes the default and is reported as a
+   default of the software; an entered one, also `exclude`, as selected by
+   the engineer (section 22.2). The choice is not calculated twice. Its
+   basis entry (`choice:reactive-devices-with-synchronous`) lists the
+   elements it affected: those with at least one reactive device in the
+   part behind and at least one evaluated configuration in which only
+   synchronous units are in service behind.
 
 ### 5.7 The voltage input
 
@@ -621,170 +873,193 @@ Further rules:
 
 ## 6. Application by location
 
-The application is decided by where the relay is, not by the relay type and
-not by what is behind it alone.
+The application is decided by where the CTs of the element are: by the
+units behind (`B`), the units of the generator zone (`Z`) and the part
+behind, all found on the study network (section 5.4) [Tool: register entry
+`application-by-ct-position`, listed on every element that rows 8 to 11
+decide]. It is not decided by the relay type, with the one exception of
+rule 2. The engineer can replace it (section 16.4).
 
-| Class | Generation behind | Further condition | Application |
-| --- | --- | --- | --- |
-| `uat` | any | | `uat` |
-| `generatorSide` | synchronous | on the GSU and not at a unit | `gsuSync` (Options 7 to 9) |
-| `generatorSide` | synchronous | on the GSU and at a unit | by relay type (note 1): 67 `gsuSync`; every other type `syncGenerator` |
-| `generatorSide` | synchronous | otherwise | `syncGenerator` (Options 1 to 3) |
-| `generatorSide` | asynchronous | on the GSU and not at a unit | `gsuAsync` (Options 10 to 12) |
-| `generatorSide` | asynchronous | on the GSU and at a unit | by relay type (note 1): 51V-R and 51V-C `asyncGenerator`; every other type `gsuAsync` |
-| `generatorSide` | asynchronous | otherwise | `asyncGenerator` (Options 4 to 6) |
-| `generatorSide` | hybrid | on the GSU | `gsuHybrid` |
-| `generatorSide` | hybrid | otherwise | `gsuHybrid`, beyond Table 1 `hybrid-not-at-gsu` |
-| `interconnection` | synchronous | | `interconnectionSync` (Options 14 to 16) |
-| `interconnection` | asynchronous | | `interconnectionAsync` (Options 17 to 19) |
-| `interconnection` | hybrid | | `interconnectionHybrid` |
+The relay location node is the grid-side node of the cut (several: the
+first in file order, section 5.3). *Generator side* means that every path
+from the relay location node to a grid symbol passes through a transformer
+of role `gsu`. "Equals" and "smaller than" are the comparisons of section
+5.4, item 5. The first row that applies decides.
 
-Notes:
+| # | Condition | Class (section 5.5) | Application | Table 1 options |
+| --- | --- | --- | --- | --- |
+| 1 | No node of `T` reaches a grid symbol, the cut in place, and one does with the UATs joined | `uatLowSide` | none: `NotApplicable`, `low-side-uat` | |
+| 2 | No node of `T` reaches a grid symbol at all | none | none: `Incomplete`, `no-path-to-transmission` (`no-grid-node` when the project has no grid symbol) | |
+| 3 | The cut does not split | by rule 6: `interconnection`, or none | by rule 6: row 5 or row 6, or `NotSupported`, `parallel-paths` (section 16.3) | |
+| 4 | `B` is empty and the part behind holds the high-voltage terminal of a UAT | `uat` | `uat` | 13a, 13b |
+| 5 | `B` is empty otherwise | `noGeneration` | none: `NotApplicable`, `no-generating-unit-behind` | |
+| 6 | The relay location node reaches a grid symbol without passing through a transformer of role `gsu` | `interconnection` | `interconnectionSync`, `interconnectionAsync` or `interconnectionHybrid`, by the types in `B` (section 5.6) | 14 to 16; 17 to 19; pairs 14+17, 15+18, 16+19 |
+| 7 | Generator side, `B` holds both types | `generatorSide` | `gsuHybrid` | pairs 7+10, 8+11, 9+12 |
+| 8 | Generator side, `B` synchronous, and one of: every CT of the cut is a neutral-side CT (section 5.2); the part behind is the unit alone (section 5.4, item 6); `B` is smaller than `Z` | `generatorSide` | `syncGenerator` (a 67 whose `B` equals `Z`: `gsuSync`, rule 2) | 1 to 3 (that 67: 9a to 9c) |
+| 9 | Generator side, `B` synchronous, otherwise (`B` equals `Z`: the relay carries everything that enters the GSU) | `generatorSide` | `gsuSync` | 7 to 9 |
+| 10 | Generator side, `B` asynchronous and smaller than `Z` | `generatorSide` | `asyncGenerator` | 4 to 6, Option 5b included |
+| 11 | Generator side, `B` asynchronous and equal to `Z` | `generatorSide` | `gsuAsync` | 10 to 12 |
 
-1. A relay between a single generating unit and its GSU, with nothing else
-   connected between them, is both "on the GSU" and "at a unit": the rows
-   of the generating unit and the rows of the GSU both describe it. [Std]
-   Table 1 has no 67 row for a generating unit (Options 9 and 12 are GSU
-   rows) and no 51V-R or 51V-C row for the GSU (Options 2, 3, 5 and 6 are
-   generating-unit rows); Figure 5 draws them accordingly. [Tool] The
-   application is therefore the one whose row names the relay type: a 67 is
-   evaluated as GSU (`gsuSync`, Options 9a to 9c; `gsuAsync`, Option 12); a
-   51V-R or 51V-C is evaluated as generating unit (`syncGenerator`, Options
-   2a to 2c and 3; `asyncGenerator`, Options 5a and 6). 21, 50, 51 and trip
-   unit elements are named by both sets of rows with the same numbers
-   (Options 1 and 7, 2 and 8, 4 and 10, 5a and 11); they are evaluated as
-   generating unit for synchronous generation and as GSU for asynchronous
-   generation. No such element carries `no-table1-row`.
-   `Derivation.applicationCandidates` lists both applications, the one used
-   first.
-2. [Std] The hybrid rule of Attachment 1 is written for the GSU and the
-   Elements that connect it to the Transmission system. Where both types are
-   behind a relay that is elsewhere on the generator side, the same vector
-   sum is applied by analogy and the result is marked (D6).
-3. `appliedOn` overrides the derived application within the class:
-   `generatingUnit` or `gsu` on the generator side (not for hybrid
-   generation, which has GSU rows only); `interconnection` and `uat` only
-   where they equal the derived class. Any other value raises
-   `applied-on-contradicts-location` (`Incomplete`). The result reports the
-   derived and the resolved application and `applicationSource`.
-   `appliedOnBasis` is required for every value other than `auto`; while it
-   is empty the element is `Incomplete` (code `inputs-missing`). An
-   admissible override raises `application-overridden` (Info) and the basis
-   is printed. An override changes the rows used, never what the relay is
-   on (note 4).
-4. Option 5b exists only for the application `asyncGenerator` and only for
-   an element that is not on the GSU (section 5.4), whatever `appliedOn`
-   says [Tool: through the GSU flows the aggregate of the plant, for which
-   Table 1 gives Option 11 and no capability alternative; the position of
-   the CTs is a fact of the drawing that a choice of rows does not change].
-5. Several generating units on one node are not one generating unit
-   (section 5.4, rule 2). A relay between that node and the GSU is on the
-   GSU and not at a unit: `gsuSync`, `gsuAsync` or `gsuHybrid`, whatever its
-   type, so that a 51V-R or 51V-C there carries `no-table1-row`. A relay
-   between that node and a bus is on the generator side with all those
-   units behind it. The override of note 3 is the way to state that the
-   machines are one generating unit.
+Rules that go with the table:
+
+1. Asynchronous generation is decided by the comparison of `B` with `Z`
+   alone (rows 10 and 11). The tests "neutral-side CTs" and "the unit
+   alone" are for synchronous units only. Option 5b is therefore in the
+   derived cell (section 9.2) only where `B` is smaller than `Z`: on a
+   feeder, never on the relay that carries the whole plant. [Std] Table 1
+   gives the relays on the generator side of the GSU Options 10 to 12 and
+   no capability alternative. The application at the main transformer does
+   not depend on how finely the plant is drawn. Elsewhere Option 5b is
+   reached only by an override with `application = asyncGenerator` and its
+   reason (section 16.4).
+2. One relay type takes another application in one place. A directional
+   overcurrent element (67, instantaneous or time) in row 8 whose `B`
+   equals `Z` is evaluated as `gsuSync`, Options 9a to 9c: a 67 between
+   one synchronous unit and its GSU, on the line side or on the neutral
+   side of the unit, is reported under Options 9a to 9c. [Std] Table 1
+   names the 67 on the generator side only in the GSU rows; the limits
+   equal those of Options 2a to 2c. All other relay types of row 8 keep the
+   unit rows. A 67 in row 8 whose `B` is smaller than `Z` keeps them as
+   well, Options 2a to 2c, and carries the register entry
+   `row-of-nearest-relay-type` (section 9.2). `Derivation.applicationRule`
+   is 8 in both cases.
+3. Row 7 with `B` smaller than `Z` (both types behind a relay that does not
+   carry the whole zone) is calculated by the same vector sum (section 9.4)
+   and carries the register entry `hybrid-sum-away-from-gsu`, which extends
+   Table 1. [Std] The hybrid rule of Attachment 1 is written for the GSU and
+   the Elements that connect it to the Transmission system. [Tool] Away
+   from the GSU it is applied by analogy.
+4. Row 4 with more than the UAT supplied through the same CTs (section 5.4,
+   item 6: the part behind holds a load, a reactive device, or a
+   transformer winding other than the high-voltage winding of a UAT):
+   `NotSupported`, `shared-uat-feeder` (sections 1.3 and 16.3). [Tool]
+   Option 13 is written for the current of the unit auxiliary transformer
+   alone. The element keeps the class `uat`; it does not become
+   `NotApplicable` for want of generation behind it.
+5. Rows 7 to 11 with more than one GSU serving the zone: the set `G` of
+   section 8.5 holds several transformers. Their in-service ratios (section
+   8.3) are compared; two ratios are equal when their relative difference
+   is below one part in a million (the comparison of section 11.3).
+   - Ratios equal: every option that needs only the ratio is evaluated (the
+     "a" and "c" options, Options 3, 4, 5a, 5b, 6, 10, 11, 12). The options
+     with a calculated voltage (1b, 2b, 7b, 8b, 9b) are `notAvailable`, and
+     `parallel-flow-not-determined` (Warning) says why and what to do (its
+     text: section 1.3).
+   - Ratios different: `NotSupported`, `parallel-gsu` (sections 1.3 and
+     16.3). No voltage is referred through a ratio the tool had to pick.
+   - A ratio that cannot be formed because an input of section 8.3 is not
+     entered: the comparison cannot be made, and whether the element is
+     supported is not known. Every option of the element is
+     `missingInputs`, with a required missing input at the tap data of
+     that transformer, and the element is `Incomplete`.
+6. Row 3, the cut does not split: section 5.3 holds the rule. An element
+   on one of several export paths is evaluated for all connected
+   generation under the option `allConnectedGeneration` of the choice
+   `parallel-export-paths`: class `interconnection`, row 5 or row 6, and
+   `Derivation.applicationRule` is that row. Under the option
+   `notEvaluated`, and in every other case without a split, the element is
+   `NotSupported`, `parallel-paths`, and `applicationRule` is 3.
+
+The cell of options for the application and the relay type is given in
+section 9.2. `Derivation` reports `B` (among `behindNodeIds`), `Z`
+(`zoneUnitIds`) and the row used (`applicationRule`).
+
+*Replaced by the engineer.* `elementOverride.application` may name any of
+the nine applications, with a reason (section 16.4). With a selected
+application rows 1 and 5 no longer decide the status, and the generation of
+the criterion then comes from the override. A cross-compound set whose two
+machines are one generating unit is given the unit rows in this way.
+
+Checks.
+
+- Figure 5 of the standard: the CTs at the generator carry the unit alone
+  (row 8, Options 1 to 3); the CTs between the UAT tap and the GSU have the
+  UAT winding in the part behind and `B` equal to `Z` (row 9, Options 7 to
+  9).
+- Arrangement (g), drawn feeder by feeder: a feeder relay has `B` smaller
+  than `Z` (row 10, Options 4 to 6, Option 5b offered); the relay on the
+  low-voltage side of the main transformer has `B` equal to `Z` (row 11,
+  Options 10 to 12, no Option 5b).
+- Arrangement (g), drawn as one symbol: every generator-side relay has `B`
+  equal to `Z` (row 11, Options 10 to 12, no Option 5b). Fixture
+  `vb07-walk-toward-the-gsu` is this case: `gsuAsync`, Option 11 =
+  `1.30 x 120` MVA at 21.905 kV = 4,111.7 A, and a pickup of 3,600 A is
+  `NonCompliant`. The fixtures `scope-g-asynchronous-one-symbol` and
+  `scope-g-asynchronous-by-feeder` hold one plant drawn both ways and
+  assert the same application at the main transformer.
+- Two or more synchronous units on one node with one set of CTs toward the
+  GSU (fixture `vb07-two-units-on-one-node`): the part behind is not one
+  unit alone and `B` equals `Z`: row 9, `gsuSync`, whatever the relay type.
+
+Earlier notes of this section: note 1 (the relay between one unit and its
+GSU) is rule 2 and rows 8 to 11; note 2 (hybrid sum) is rule 3; note 3 (a
+choice of rows on the element, within the class) is replaced by the
+override of the application; note 4 (Option 5b not on the GSU) is rule 1;
+note 5 (several units on one node) is rows 8 and 9.
 
 ## 7. Operating configurations
 
-Owner decision D2.
+Owner decision D2. The engineer enters the configurations the plant runs
+in; the tool evaluates every one of them, lets the most restrictive govern
+each option, and documents the list.
 
 1. `Project.operatingConfigurations` lists named sets of generating units
    that can be in service together. A unit not listed in a configuration is
    out of service in it and contributes neither MW nor Mvar. An
-   `asyncResource` symbol is in or out as a whole.
+   `asyncResource` symbol is in or out as a whole. A unit is taken out of
+   service by a configuration and by nothing else: not by a breaker drawn
+   open (section 4.1, item 5).
 2. Each in-service unit is taken at its full Real Power basis and full
    Reactive Power criterion in every configuration (stated simplification).
-3. The *relevant units* `R` of an element are its counted units behind plus,
-   where its cell of section 9.2 has an option with a calculated ("b")
-   voltage, the units of the calculation of section 8.5: every counted unit
-   on the generator side of the GSU transformer, or transformers, between
-   the element and the grid, whether it is behind the element or not. `R`
-   is formed for each element. The number of unit symbols of the project
-   plays no part: a project with 12 units, 3 of them relevant to an
+3. The *relevant units* `R` of an element are the units of `B` (section
+   5.4) plus, where its cell of section 9.2 has an option with a calculated
+   ("b") voltage, the units of the calculation of section 8.5: every
+   generating unit in the calculation zone of the GSU between the element
+   and the grid, whether it is behind the element or not. For a load the
+   tool takes the units of `B` that are in service; for a calculated
+   voltage it takes the flow of all in-service units of the calculation
+   zone. `R` is formed for each element. The number of unit symbols of the
+   project plays no part: a project with 12 units, 3 of them relevant to an
    element, has `R` of 3 units for that element.
 4. Entered configurations: each is restricted to `R`. A configuration with
-   no unit behind the element in service is not evaluated for the element.
+   no unit of `B` in service is not evaluated for the element.
    Configurations with the same restriction are evaluated once, under the id
    of the first; the names of the others are listed in its note.
    `configuration-unknown-unit` (a listed id is not a generating unit) makes
    every element with generation behind `Incomplete`.
-   `no-configuration-with-unit-behind` makes the element `Incomplete`.
-5. No configuration entered: every combination of generating units is
-   assumed possible. The engine evaluates every subset of `R` that contains
-   at least one unit behind the element, provided `R` has at most
-   `MAX_ENUMERATED_UNITS = 8` units (at most 255 subsets). Order: larger
-   subsets first; among equal sizes, by the positions of the units in the
-   file. Id: `auto:` followed by the node ids joined by `+`; name: the node
+   `no-configuration-with-unit-behind` makes the element `Incomplete`. Both
+   are Errors of the derivation (section 18).
+5. No configuration entered: every combination of the synchronous units of
+   `R` is assumed possible (D2). The asynchronous resource symbols of `R`
+   are taken in service or out of service together, as one group [Tool:
+   Table 1 states the asynchronous criteria for the maximum aggregate at
+   1.0 per unit, Options 4 to 6, 10 to 12 and 17 to 19; register entry
+   `asynchronous-resources-in-service-together`, listed on every element
+   whose `R` holds two or more resource symbols and for which no
+   configuration is entered]. The *members* of `R` are its synchronous
+   units, one member each, and the group of all its resource symbols, one
+   member when `R` holds at least one. The engine evaluates every set of
+   members in which at least one unit of `B` is in service, provided `R`
+   has at most `MAX_ENUMERATED_UNITS = 8` members (at most 255 sets).
+   An asynchronous plant is therefore one case, whatever the number of
+   feeder symbols. A hybrid element is evaluated for every combination of
+   its synchronous units with the resources in and out of service, so the
+   lower calculated voltage without the resources is not missed.
+   Order: the sets with more unit symbols in service first; among equal
+   numbers, by the positions of the units in the file. Id: `auto:` followed
+   by the node ids of the units in service joined by `+`; name: the node
    names joined by ` + `.
-6. No configuration entered and more than 8 relevant units: the subsets are
-   not enumerated, and the engine does not fall back to a reduced set of
-   its own choice. Each option of the element is treated in one of two ways
-   [Tool]:
-
-   a. *Every unit in service.* An option for which the configuration with
-      every unit of `R` in service is the most restrictive of all
-      combinations is evaluated for that configuration alone (id and name
-      as in item 5). `OptionResult.allUnitsOnly` is true, `configurations`
-      holds that one outcome with a note that the other combinations were
-      not calculated, and `all-units-configuration-only` (Info) is raised
-      on the element. These are the options whose voltage is not a
-      calculated ("b") voltage (the "a" options, the options at 1.0 per
-      unit with Option 5b, the options at the line nominal voltage and the
-      simulation options)
-      - of every element that is not a distance element;
-      - of a distance element whose characteristic is a `mho` circle that
-        contains the origin or passes through it and whose centre does not
-        lie behind the origin (forward reach not less than the reverse
-        reach), without blinders and without load encroachment, tested as
-        entered (`direction = towardTransmission`).
-   b. *Not calculated.* Every other option, that is a "b" option of any
-      element and every option of any other distance element, is
-      `missingInputs` with a missing input at `operatingConfigurations` of
-      the project, and `configuration-enumeration-limit` (Warning) is
-      raised on the element. Entering operating configurations makes these
-      options calculable. The element is `Incomplete`, code
-      `inputs-missing`, only when section 10.3 is left without an available
-      option or the elected option is one of these.
-
-   Why (a) gives the result of the full enumeration. The voltage `V` of
-   such an option is the same in every configuration, and each in-service
-   unit adds to `S_c` a vector with `P >= 0` and `Q >= 0` (section 9.4; the
-   simulated Reactive Power of section 8.7 is one value for all
-   configurations or a sum over the in-service units). `|S_c|` therefore
-   never falls when a unit is added: `I_lim` is largest, and the capability
-   sums of Option 5b are largest at every time, with every unit in service;
-   the limit of a 51V-C does not depend on the configuration. Where the
-   voltage itself depends on the units in service (the lowest ratio chain
-   of parallel paths, section 5.5; the lowest `coincidentKv` of rule 3 of
-   section 8.7) it is lowest with every unit in service, which lowers the
-   margin further. For a distance element the margin of section 10.2 is
-   `100 x (1 - |S_c| x rho_max(theta) / V^2)`. For the circle described,
-   with centre `c` and radius `r >= |c|`,
-   `|S_c| x rho_max(theta) = c.S_c + sqrt((c.S_c)^2 + (r^2 - |c|^2) x |S_c|^2)`,
-   where `c.S_c` is the scalar product of the two as vectors. `c` lies in
-   the first quadrant (`mtaDeg` is between 0 and 90 degrees), so both terms
-   grow when a vector of the first quadrant is added to `S_c`, and the
-   margin is smallest with every unit in service. No such statement holds
-   for another characteristic, where the reach depends on the load angle.
-   Example: 20 kV, a synchronous unit of 100 MW (`MW_n` 100 MW) and an
-   asynchronous resource of 300 MVA at 0.95 power factor behind a mho of
-   2.3 ohm at 85 degrees with load encroachment beyond 0.3 ohm up to 40
-   degrees. Both units in service: 567.7 MVA at 31.2 degrees, inside the
-   load region, reach 0.300 ohm against a limit of 0.7046 ohm, margin
-   +57.4 %. The synchronous unit alone: 207.3 MVA at 56.3 degrees, outside
-   the load region, reach 2.0175 ohm against 1.9294 ohm, margin -4.6 %. A
-   calculated ("b") voltage changes with the flow through the transformer
-   together with the load, so that neither the largest nor the smallest set
-   of units is the most restrictive in general.
-
-   D2 asks for every combination. Rule (a) calculates one and gives the
-   option result that all of them would give; the Info diagnostic and
-   `allUnitsOnly` say so on the element (section 23). Fixture
-   `vb18-twelve-feeders`: 12 feeder symbols behind a relay on the low side
-   of the GSU, a 51 and a plain mho evaluated for all feeders in service, a
-   mho with load encroachment left without Option 10 until configurations
-   are entered.
+6. No configuration entered and more than 8 members: the configurations
+   are a required entry. Nothing is enumerated, and the engine does not
+   fall back to a reduced set of its own choice. Every option of the
+   element is `missingInputs` with a required missing input at
+   `operatingConfigurations` of the project, and the element is
+   `Incomplete`, code `inputs-missing`. The message of the missing input
+   offers one action: "add configuration: all units in service (the
+   engineer states that no smaller combination is more restrictive)". The
+   earlier rule, which evaluated some options for every unit in service
+   alone on a proof that this case is the most restrictive, is removed
+   with the mark on the option and the two diagnostics that went with it.
 7. For each option the engine calculates every configuration. The result of
    the option is that of the *most restrictive* configuration: the one with
    the smallest margin (section 10.2); among equals, the first. All
@@ -795,16 +1070,69 @@ Owner decision D2.
 9. Options 13a and 13b do not depend on generation and are evaluated once.
 10. `unit-never-in-service` (Warning): a generating unit that is in service
     in none of the entered configurations. It is raised on every element
-    that has the unit among its counted units behind, and once in
-    `Evaluation.diagnostics` when no element has.
+    that has the unit in `B`, and once in `Evaluation.diagnostics` when no
+    element has.
 11. `aggregate-configuration-not-evaluated` (Warning): configurations are
-    entered and no configuration evaluated for the element has all of its
-    counted units behind in service. `related` lists those units and the
-    message gives the largest number of them in service together. [Tool]
-    The entered list is the entity's statement of what can run together (D2)
-    and is not overruled: no configuration is added. The Warning states that
-    the element was never tested against the whole of the generation behind
-    it, which is the load Table 1 names.
+    entered and no configuration evaluated for the element has all units of
+    `B` in service. `related` lists those units and the message gives the
+    largest number of them in service together. [Tool] The entered list is
+    the engineer's statement of what can run together (D2) and is not
+    overruled: no configuration is added, and only the entered
+    configurations are evaluated. The Warning states that the element was
+    never tested against the whole of the generation behind it, which is
+    the load Table 1 names.
+12. The basis record holds one entry `configurations` (section 22): with
+    configurations entered, the list with the `basis` text of each and the
+    sentence "only the entered configurations were evaluated", marked as
+    selected by the engineer; with none entered, the rule of item 5, marked
+    as a default of the software.
+
+*Worked example: combined cycle* (arrangements (b), (c) and (f) of section
+1.3).
+
+1x1 plants, (b) and (c): the configurations "1x1" = {CTG, STG} and "simple
+cycle" = {CTG}.
+
+2x1 plant, (f): CTG1 and CTG2 on generator bus A with GSU-A, STG on
+generator bus B with GSU-B, the two high-voltage sides on one bus, one
+generator tie line. The plant runs each unit in simple cycle, 1x1 or 2x1:
+"SC-1" = {CTG1}, "SC-2" = {CTG2}, "SC-1+2" = {CTG1, CTG2}, "1x1-1" = {CTG1,
+STG}, "1x1-2" = {CTG2, STG}, "2x1" = {CTG1, CTG2, STG}.
+
+| Relay location (CTs) | Application, options | Load in a configuration | Flow for the "b" voltage | Evaluated in |
+| --- | --- | --- | --- | --- |
+| CTG1 terminals or neutral | `syncGenerator`, 1 to 3 | CTG1 | through GSU-A: CTG1 in SC-1 and 1x1-1; CTG1 + CTG2 in SC-1+2 and 2x1 | SC-1, SC-1+2, 1x1-1, 2x1 |
+| CTG2 terminals or neutral | `syncGenerator`, 1 to 3 | CTG2 | through GSU-A: CTG2 in SC-2 and 1x1-2; CTG1 + CTG2 in SC-1+2 and 2x1 | SC-2, SC-1+2, 1x1-2, 2x1 |
+| Between bus A and GSU-A (low side) | `gsuSync`, 7 to 9 | in-service units of {CTG1, CTG2} | the same units, through GSU-A | all six |
+| GSU-A high side | `interconnectionSync`, 14 to 16 | in-service units of {CTG1, CTG2} | none (nominal or simulated voltage) | all six |
+| STG terminals or neutral | `syncGenerator`, 1 to 3 (a 67: `gsuSync`, 9a to 9c, rule 2 of section 6) | STG | through GSU-B: STG | 1x1-1, 1x1-2, 2x1 |
+| Between bus B and GSU-B (low side) | `gsuSync`, 7 to 9, when a UAT or anything else is tapped behind the CTs; otherwise `syncGenerator`, 1 to 3 (same limits; a 67: 9a to 9c either way) | STG | through GSU-B: STG | 1x1-1, 1x1-2, 2x1 |
+| GSU-B high side | `interconnectionSync`, 14 to 16 | STG | none | 1x1-1, 1x1-2, 2x1 |
+| Generator tie line, either end | `interconnectionSync`, 14 to 16 | every in-service unit: CTG1; CTG2; CTG1 + CTG2; CTG1 + STG; CTG2 + STG; all three | none | all six |
+| High-voltage side of a UAT | `uat`, 13a, 13b | none (item 9) | none | once |
+
+Configurations that are equal for the relevant units of an element are
+evaluated once (item 4). For the CTG1 relay `R` = {CTG1, CTG2}: SC-1 and
+1x1-1 are one case, and so are SC-1+2 and 2x1.
+
+Which configuration governs is not always the largest. For a unit relay on
+a shared GSU the calculated voltage is lowest with that unit alone in
+service: the smaller flow through the transformer gives the smaller rise
+above 0.85 per unit. Example for the CTG1 relay under Option 1b: CTG1 and
+CTG2 each 60 MVA at 0.85 power factor with 50 MW reported; GSU-A 10 % on
+150 MVA, taken as a pure reactance; 13.8 kV at its low-voltage terminals
+for 1.0 per unit. `S_c = 1.15 x (50 + j76.5)` MVA = 105.10 MVA in every
+configuration. CTG1 alone in service: 0.90552 per unit, 12.496 kV, limit
+1.4858 ohm primary. CTG1 and CTG2 in service: 0.95404 per unit, 13.166 kV,
+limit 1.6493 ohm primary. The simple-cycle configurations therefore belong
+in the list.
+Only the entered configurations are evaluated (item 11), and the basis
+record says so (item 12).
+
+Fixture `scope-f-2x1` holds the 2x1 plant with the six configurations
+entered. Fixture `vb18-twelve-feeders` holds 12 feeder symbols behind a
+relay on the low-voltage side of the GSU and no configuration: one case,
+every feeder in service.
 
 ## 8. Voltage basis
 
