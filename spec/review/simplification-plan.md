@@ -1,6 +1,6 @@
 # PRC-025 Loadability Studio: plan for the simplification of the rules
 
-Date: 2026-12-07. Final version after review (review record: section 9).
+Date: 2026-12-07. Final version after review (review record: section 9 of this plan).
 Basis: the owner's design guidance of 2026-12-07, the rules
 (`docs/architecture.md`, 3242 lines, referred to below as "the rules", with
 their section numbers), the model, result and catalogue types under
@@ -17,8 +17,11 @@ section holds 74 numbered points (1 to 74). All 74 are triaged in section 4.
 
 Words used: *the tool* is the engine with its interface; *the engineer* is the
 user; *Table 1* is Table 1 of PRC-025-2, Attachment 1; an *element* is one
-protective element of a relay or trip unit. A section number without "of this
-plan" is a section of the rules.
+protective element of a relay or trip unit. Section numbers: 2.1 to 2.5 and
+3.1 to 3.5 always mean this plan (the rules have no subsections of their
+section 2, and their section 3 is not referred to here). Every other section
+number without "of this plan" is a section of the rules. `T` is the set of
+nodes that the removed CT branches of an element touched (section 5.3).
 
 ---
 
@@ -98,11 +101,18 @@ from the owner's guidance.
    - a unit that reaches a grid symbol only with the UATs joined:
      `generation-behind-uat` ("not supported", section 3.3 of this plan), on
      every enabled element.
+
+   The pass makes no second evaluation. An element whose part behind has a
+   device drawn open on its boundary (one terminal behind, the other not)
+   carries `open-device-bounds-element` (Warning), which names the device:
+   the state with that device closed is not evaluated.
 6. The relay location is the place of the CTs of the element (sections 5.1 and
    5.2). Removing those CT branches (the cut) must separate the units the
    element carries from every grid symbol (outcome `split`, section 5.3).
-   *Behind* is the part without a grid symbol. CTs on the neutral lead of a
-   unit measure that unit alone (section 5.2).
+   *Behind* is the part without a grid symbol. The one case evaluated without
+   a split is an element on one of several export paths (section 2.3, rule
+   6). CTs on the neutral lead of a unit measure that unit alone (section
+   5.2).
 7. Operating configurations are named sets of units in service together
    (section 7, decision D2).
 
@@ -274,8 +284,8 @@ configurations belong in the list. Only the entered configurations are
 evaluated (D2, section 7, item 11); the basis record says so (section 3.4 of
 this plan).
 
-No configuration entered (section 7, item 5, with one change, question 4 of
-section 8):
+No configuration entered (section 7, item 5, with one change, which is
+question 4 to the owner):
 
 1. Every combination of the synchronous units of the relevant units `R` is
    evaluated (D2). The asynchronous resource symbols of `R` are taken in
@@ -290,7 +300,7 @@ section 8):
 3. The bound stays `MAX_ENUMERATED_UNITS = 8`, counted over the synchronous
    units of `R` plus one for the group of resources. Above it the
    configurations are a required entry (missing input at
-   `operatingConfigurations`, element `Incomplete`, point 3 of section 4). The
+   `operatingConfigurations`, element `Incomplete`, point 3 of the triage). The
    message offers one action, "add configuration: all units in service (the
    engineer states that no smaller combination is more restrictive)".
 
@@ -378,7 +388,7 @@ pub struct StudySettings {
 }
 ```
 
-`voltageIteration` is removed (point 23 of section 4).
+`voltageIteration` is removed (point 23 of the triage).
 
 Behaviour:
 
@@ -410,7 +420,8 @@ Per choice: the question, the options with the default marked, the passage of
 the standard, the Table 1 options affected, the tag "default" or "selected by
 the engineer", and a field for the engineer's note (section 3.4 of this
 plan). On an element result the choice in effect is shown with its tag where
-it affected an option. The four choices are listed in section 5.
+it affected an option. The four choices are listed in section 5 of this
+plan.
 
 ### 3.2 Overrides per element
 
@@ -550,7 +561,9 @@ Rules:
    (`DiagnosticInfo.derivation = true` in the catalogue). They stay in the
    diagnostics of the element and are reported under `withoutOverride`; they
    no longer decide its status. An Error on the element's own record (its
-   settings, kind, inputs, CTs and VTs, the override itself) always decides.
+   settings, kind, inputs, CTs and VTs) always decides the status of a
+   calculation, and an invalid override always decides (section 6.2 of this
+   plan, rules 2 and 5 of the procedure).
 8. Without a split. Where the reason `parallel-paths` is lifted and the
    override is not self-contained, the tool has no *behind* and no grid-side
    node. Then: the class is that of the selected application
@@ -884,7 +897,7 @@ apply to it, and the statement in full of every entry that extends Table 1.
 *Extensions of Table 1.* An element with a verdict and at least one entry with
 `extendsTable1` shows the mark "extends Table 1" beside its status
 (`ElementResult.extendsTable1`); `summary.extendedBeyondTable1` counts these
-elements. There is no acceptance step (question 1 of section 8).
+elements. There is no acceptance step (question 1 to the owner).
 
 What the user sees: a panel "Basis" with the same eight groups, a filter by
 element, "Add assumption", and "Edit wording" on every software entry.
@@ -931,9 +944,8 @@ Decisions: KEEP (plain rule of the simple engine), CHOICE (becomes a
 compliance choice), NOT-SUPPORTED (the arrangement is flagged), REMOVE (the
 machinery goes; the case is reached through an override or through inputs),
 MERGE (folded into another rule). Where a point has two parts, the first word
-is the decision counted in section 4.2. "Section 2.3" and "section 3.x" in
-this table are sections of this plan; all other numbers are sections of the
-rules.
+is the decision counted in section 4.2 of this plan. In the column "Touches"
+every number is a section of the rules.
 
 ### 4.1 The 74 points of section 23
 
@@ -1078,7 +1090,7 @@ or in the engineer's documented override.
 | `exportOnly` removed | Every line relay is in the study until the engineer states otherwise. |
 | Statement "not subject" | Reason, reference, by and date required; the result shows what the tool determines without the statement; `statement-on-only-path` warns for a Transmission-line statement on the only connection of generation; counted in `summary.notApplicableByStatement`. |
 | Calculation override | Boundary by measured quantity; reason required, and a reference for every entered number; tool's value and entered value side by side with their ratio; `override-less-restrictive`; the criterion is labelled "margin of Table 1 included"; status text "(override)"; counted apart from the verdicts of the tool. |
-| Self-contained override sets aside Errors of the derivation | The Errors stay in the diagnostics and under `withoutOverride`; an Error on the element's own record always decides; no entered value is ever ignored (`override-invalid`). |
+| Self-contained override sets aside Errors of the derivation | The Errors stay in the diagnostics and under `withoutOverride`; an Error on the element's own record always decides a calculation; no entered value is ever ignored (`override-invalid`). |
 | Own evaluation | Only where the tool gives no verdict; never `Compliant`; shown with the tool's status beside it; counted in `summary.entityEvaluated`. |
 | Not supported | Never `Compliant`; ranks worse than `Compliant` in every roll-up. |
 | More units than the bound, no configuration | `Incomplete` until configurations are entered; the one-action entry states what the engineer asserts by it. |
@@ -1265,7 +1277,7 @@ scenarios keep their meaning.
 | 9.2, 9.3 | The two tables of section 3.2 (families, derived cells); 9.3 is removed |
 | 16 | 16.1 the procedure below; 16.2 status codes; 16.3 "Not supported" (section 3.3); 16.4 "The engineer's determination" (section 3.2) |
 | 17.2 | The counting of section 3.2 |
-| 22 | The basis record: 22.1 the register; 22.2 compliance choices (sections 3.1 and 5); 22.3 selections made through inputs; 22.4 assumptions and notes of the engineer; 22.5 what the report prints |
+| 22 | The basis record: 22.1 the register; 22.2 compliance choices (section 3.1, and section 5 of this plan); 22.3 selections made through inputs; 22.4 assumptions and notes of the engineer; 22.5 what the report prints |
 | 23 | The points that stay, under their numbers, each naming its register id; at the end the 21 points that left and where each went |
 
 *The procedure of section 16.1*, 14 rules, the first that applies. For an
@@ -1275,10 +1287,10 @@ without the override (the result is `withoutOverride`) and with it.
 | # | Condition | Status | `statusCode` |
 | --- | --- | --- | --- |
 | 1 | `enabled` is false | `NotApplicable` (not counted in `summary.total`) | `element-disabled` |
-| 2 | An Error on the element's own record: its settings, kind, inputs, CTs, VTs, exclusion claim or override (`override-invalid`) | `Incomplete` | `model-error` |
-| 3 | A current input cannot be resolved or has no CT; or a required field of the override is empty (section 3.2, rule 5) | `Incomplete` | `inputs-missing` |
-| 4 | Override of kind `notSubject` | `NotApplicable` | `not-subject-by-statement` |
-| 5 | Override of kind `ownEvaluation` (admissible when the procedure without it ends in `Incomplete` or `NotSupported`; otherwise `override-invalid`, rule 2) | `EntityEvaluated` | `own-evaluation` |
+| 2 | The override of the element is invalid (`override-invalid`), or one of its required fields is empty (section 3.2, rule 5) | `Incomplete` | `model-error`; `inputs-missing` |
+| 3 | Override of kind `notSubject` | `NotApplicable` | `not-subject-by-statement` |
+| 4 | Override of kind `ownEvaluation` (admissible when the procedure without it ends in `Incomplete` or `NotSupported`; otherwise `override-invalid`, rule 2) | `EntityEvaluated` | `own-evaluation` |
+| 5 | An Error on the element's own record (its settings, kind, inputs, CTs, VTs, exclusion claim); or a current input cannot be resolved or has no CT | `Incomplete` | `model-error`; `inputs-missing` |
 | 6 | An Error of the derivation concerns the element (section 18, scope rule 1), and the override is not self-contained | `Incomplete` | `model-error` |
 | 7 | The reason `generation-behind-uat` is raised, and the override is not self-contained | `NotSupported` | `not-supported` |
 | 8 | Row 1 of section 2.3, no application selected by an override | `NotApplicable` | `low-side-uat` |
@@ -1289,9 +1301,12 @@ without the override (the result is `withoutOverride`) and with it.
 | 13 | A claimed exclusion lacks a required statement or an input of its check; or the verdict of section 10.3 is `Incomplete` | `Incomplete` | `inputs-missing` |
 | 14 | Otherwise | the verdict: `Compliant` or `NonCompliant` | `meets-option`, `does-not-meet-elected-option`, `meets-no-option` |
 
-Notes: `NotApplicable` always carries a code that names the rule, and a
-defect of the drawing never leads to it: rules 6 and 7 come before rules 8
-and 9 (point 49). Rules 8 to 10 need the class of the location; an element
+Notes: the engineer's statement and own evaluation (rules 3 and 4) come
+before the Errors of rules 5 and 6, so that an element the tool cannot place
+or read is never a dead end; `withoutOverride` shows the status and the
+Errors the tool found. `NotApplicable` always carries a code that names the
+rule, and a defect of the drawing never leads to it by the tool's own
+determination: rules 6 and 7 come before rules 8 and 9 (point 49). Rules 8 to 10 need the class of the location; an element
 without a class (row 3 of section 2.3 that rule 6 there does not evaluate,
 and no application selected by an override) passes on to rule 11. An election
 inside the derived cell (section 3.2, rule 6) is not an override in this
@@ -1370,7 +1385,8 @@ field; the release check of the feature-request contact;
 `study_defaults_follow_the_owner_decisions` rewritten against
 `catalog().choices`; the tests of the format 1 migration retargeted.
 
-*Interface and report* (not part of the batches of section 6.4): dialog
+*Interface and report* (not part of the batches of section 6.4 of this
+plan): dialog
 "Compliance choices"; section "Engineer's determination" in the element
 dialog; panel "Basis"; display of "Not supported" with the way forward and
 the feature-request sentence; report section "Basis of the study".
@@ -1437,7 +1453,8 @@ rules) is written in its final form in batch 1, together with its code table.
    `featureRequestSentence`), `lib.rs` (`evaluate` returns the study-level
    part of the basis record while the engine is not implemented), the
    evaluation sample of `samples.rs`, and the tests of the catalogue
-   (defaults, families, section 23 against the register).
+   (defaults, families, section 23 against the register, the release check
+   of the feature-request contact).
 4. *Fixtures, tests and bindings.* Owns the `expected` blocks that change
    (23 cases), the 21 new fixtures and `example_projects()`, the fixture
    tests (`case_fixtures_follow_the_contract`, the scope test, the basis
@@ -1567,7 +1584,7 @@ a choice over a new rule.
 | F6 | applied | Verdicts by override are counted apart and shown in every roll-up; an election inside the derived cell is not an override; Exclusion 3 holds on a supervised element compliant by override, and says so. |
 | F7 | applied | "Not subject" is a kind of the one override record, with one status code, and the result shows what the tool determines without it. |
 | F8 | applied | Asynchronous resources are in or out of service together when no configuration is entered; put to the owner as question 4 because it narrows D2. |
-| F9 | rejected | The owner has a build that writes format 1 files (note N3). The migration stays and is retargeted (section 6.3). |
+| F9 | rejected | The owner has a build that writes format 1 files (note N3). The migration stays and is retargeted (section 6.3 of this plan). |
 | F10 | applied | The voltage-method choice and the iteration are removed; a choice is listed where it affected a result or was selected; `choice-changes-outcome` for the two choices whose readings are both calculated today; typed `Option` fields in place of a list of strings. |
 | F11 | applied | With equal in-service ratios the reason is on the "b" options only; `NotSupported` only when the ratios differ (section 2.3, rule 5). |
 | F12 | applied | `origin` and `extendsTable1` on every basis entry; the mark beside the status; `summary.extendedBeyondTable1`; question 1 asks only for the mark in place of the gate. |
