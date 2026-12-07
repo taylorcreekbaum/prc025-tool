@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "app.loadabilitystudio.prc025",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run dev:tauri",
     "devUrl": "http://localhost:5173",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
