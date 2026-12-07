@@ -423,7 +423,7 @@ pub fn diagnostics() -> Vec<DiagnosticInfo> {
         ("signal-wiring-invalid", E, "A signal edge does not join a CT secondary to a current input or a VT secondary to a voltage input of a relay."),
         ("relay-input-unknown", E, "An element names a relay input that does not exist or is of the wrong kind, or names one current input twice."),
         ("element-kind-invalid-for-device", E, "A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element."),
-        ("ct-not-in-series", E, "A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node."),
+        ("ct-not-in-series", E, "A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node. The far terminal of a neutral-side CT of a generating unit is exempt."),
         ("summed-ct-ratio-mismatch", E, "CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection."),
         ("ct-vt-different-voltage-level", E, "A transformer lies between the VT and the CTs of an element that uses voltage."),
         ("vt-on-other-bus", I, "The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line."),
@@ -934,7 +934,11 @@ fn template(
             enabled: true,
             setting_group: String::new(),
             function,
-            current_inputs: if on_relay { vec!["i".to_string()] } else { Vec::new() },
+            current_inputs: if on_relay {
+                vec!["i".to_string()]
+            } else {
+                Vec::new()
+            },
             voltage_input: (on_relay && uses_voltage).then(|| "v".to_string()),
             direction,
             scheme: Default::default(),

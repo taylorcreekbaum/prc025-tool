@@ -1,0 +1,286 @@
+{
+  "id": "v02-uat-measurement-below-unit-basis",
+  "title": "UAT on the 345 kV bus; measurement taken at 350 MW of a 700 MW unit",
+  "source": "Findings V-02 and VB-10; review scenario compliance[6] (S7), case (f) applied to case (e)",
+  "notes": "The UAT is connected at the high-voltage bus: no generating unit is at the voltage level of its terminals. The association is entered (associatedUnits = [g1]); the measurement at 350 MW is below the Real Power basis of 700 MW and is not usable (architecture 9.4). Used anyway it gave a 13b limit of 60 A and a pickup of 80 A passed, although it fails 13a (150.6 A).",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "v02-uat-measurement-below-unit-basis"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-u",
+        "name": "CT-U",
+        "component": {
+          "type": "ct",
+          "primaryA": 200.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu",
+        "name": "TU",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 60.0,
+          "hvKv": 345.0,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null,
+          "uatMeasurement": {
+            "currentA": 40.0,
+            "busKv": 348.0,
+            "generatorMw": 350.0,
+            "reference": "Historian tag TU.IA",
+            "date": "2025-07-21"
+          },
+          "associatedUnits": [
+            "g1"
+          ]
+        }
+      },
+      {
+        "id": "bus-aux",
+        "name": "BUS-AUX",
+        "component": {
+          "type": "bus",
+          "nominalKv": 4.16
+        }
+      },
+      {
+        "id": "ld",
+        "name": "LD",
+        "component": {
+          "type": "load",
+          "mva": 20.0
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 200.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "e51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 80.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-u",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-u",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "tu",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-aux",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "bus-aux",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ld",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-u",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "e51": {
+        "locationClass": "uat",
+        "application": "uat",
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "uats": [
+          "tu"
+        ],
+        "measurement": "notUsable",
+        "options": {
+          "13a": {
+            "availability": "available",
+            "limit": 150.6,
+            "unit": "A primary",
+            "met": false
+          },
+          "13b": {
+            "availability": "invalidInputs"
+          }
+        },
+        "diagnostics": [
+          "measurement-not-usable"
+        ]
+      }
+    }
+  }
+}

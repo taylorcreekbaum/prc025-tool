@@ -1,0 +1,259 @@
+{
+  "id": "v01-custom-curve-below-first-point",
+  "title": "Option 5b with a custom curve entered from 2 x pickup upward",
+  "source": "Finding V-01",
+  "notes": "Resource 40 MVA at 21.905 kV = 1054.3 A; capability 1.1 x for 10 s, then 1.0 x. Lowest pickup 855 A. Between 855 A and 1710 A the time of the first point (100 s) is held (architecture 14.1): the element can operate within 900 s at any current above 855 A, so I_op(900 s) = 855 A against 1054.3 A, clearance -18.9 %. Read as 'no operation' below the first point the clearance was +62 % and the element passed with a pickup below the rated current.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "v01-custom-curve-below-first-point"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 50.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 50.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct1",
+        "name": "CT1",
+        "component": {
+          "type": "ct",
+          "primaryA": 1200.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "res",
+        "name": "RES",
+        "component": {
+          "type": "asyncResource",
+          "technology": "batteryStorage",
+          "unitMva": 40.0,
+          "unitCount": 1,
+          "ratedPf": 0.95,
+          "ratedKv": 22.0,
+          "capabilityCurve": {
+            "points": [
+              {
+                "timeS": 0.0,
+                "multiple": 1.1
+              },
+              {
+                "timeS": 10.0,
+                "multiple": 1.0
+              }
+            ],
+            "interpolation": "step",
+            "reference": "Fixture data sheet"
+          }
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 1200.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "e51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 900.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "custom",
+                  "points": [
+                    {
+                      "multiple": 2.0,
+                      "timeS": 100.0
+                    },
+                    {
+                      "multiple": 10.0,
+                      "timeS": 1.0
+                    }
+                  ]
+                }
+              },
+              "currentInputs": [],
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 5.0,
+                "plusPercent": 5.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct1",
+          "port": "b"
+        },
+        "to": {
+          "node": "res",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "e51": {
+        "locationClass": "generatorSide",
+        "application": "asyncGenerator",
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "options": {
+          "5a": {
+            "availability": "available",
+            "limit": 1370.6,
+            "unit": "A primary",
+            "met": false
+          },
+          "5b": {
+            "availability": "available",
+            "met": false,
+            "clearancePercent": -18.9
+          }
+        },
+        "diagnostics": [
+          "custom-curve-starts-above-pickup"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,568 @@
+{
+  "id": "t10c-paralleled-uats",
+  "title": "Two unit auxiliary transformers with a closed tie between their low-voltage buses",
+  "source": "Finding VB-02; review scenario topology T10(c)",
+  "notes": "On the network as drawn no cut splits (the other UAT and the tie close the loop). The UAT classes are decided on the network with every UAT opened (architecture 5.5): CT-A and CT-B are each of class uat with their own 30 MVA transformer, 13a = 1.5 x 30000 / (sqrt(3) x 22) = 1180.9 A; no parallel-paths reason; the generator output never enters. CT-LA on the low-voltage side is uatLowSide.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "T10(c)"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-a",
+        "name": "CT-A",
+        "component": {
+          "type": "ct",
+          "primaryA": 1500.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu-a",
+        "name": "TU-A",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 30.0,
+          "hvKv": 22.0,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ct-la",
+        "name": "CT-LA",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-4a",
+        "name": "BUS-4A",
+        "component": {
+          "type": "bus",
+          "nominalKv": 4.16
+        }
+      },
+      {
+        "id": "52-tie",
+        "name": "52-TIE",
+        "component": {
+          "type": "breaker",
+          "normallyOpen": false
+        }
+      },
+      {
+        "id": "bus-4b",
+        "name": "BUS-4B",
+        "component": {
+          "type": "bus",
+          "nominalKv": 4.16
+        }
+      },
+      {
+        "id": "tu-b",
+        "name": "TU-B",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 30.0,
+          "hvKv": 22.0,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ct-b",
+        "name": "CT-B",
+        "component": {
+          "type": "ct",
+          "primaryA": 1500.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "ld-a",
+        "name": "LD-A",
+        "component": {
+          "type": "load",
+          "mva": 12.0
+        }
+      },
+      {
+        "id": "ld-b",
+        "name": "LD-B",
+        "component": {
+          "type": "load",
+          "mva": 12.0
+        }
+      },
+      {
+        "id": "ra",
+        "name": "RA",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 1500.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "ra-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 1400.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rb",
+        "name": "RB",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 1500.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rb-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 1100.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rla",
+        "name": "RLA",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rla-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 5000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-a",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-a",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu-a",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "tu-a",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-la",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "ct-la",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-4a",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "bus-4a",
+          "port": "p1"
+        },
+        "to": {
+          "node": "52-tie",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p10",
+        "kind": "power",
+        "from": {
+          "node": "52-tie",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-4b",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p11",
+        "kind": "power",
+        "from": {
+          "node": "bus-4b",
+          "port": "p1"
+        },
+        "to": {
+          "node": "tu-b",
+          "port": "lv"
+        }
+      },
+      {
+        "id": "p12",
+        "kind": "power",
+        "from": {
+          "node": "tu-b",
+          "port": "hv"
+        },
+        "to": {
+          "node": "ct-b",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p13",
+        "kind": "power",
+        "from": {
+          "node": "ct-b",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p3"
+        }
+      },
+      {
+        "id": "p14",
+        "kind": "power",
+        "from": {
+          "node": "bus-4a",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ld-a",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p15",
+        "kind": "power",
+        "from": {
+          "node": "bus-4b",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ld-b",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-a",
+          "port": "s"
+        },
+        "to": {
+          "node": "ra",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-b",
+          "port": "s"
+        },
+        "to": {
+          "node": "rb",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-la",
+          "port": "s"
+        },
+        "to": {
+          "node": "rla",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "ra-51": {
+        "split": "bothSidesReachGrid",
+        "locationClass": "uat",
+        "application": "uat",
+        "beyondTable1": [],
+        "uats": [
+          "tu-a"
+        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "13a": {
+            "availability": "available",
+            "limit": 1180.9,
+            "unit": "A primary",
+            "met": true
+          },
+          "13b": {
+            "availability": "missingInputs"
+          }
+        }
+      },
+      "rb-51": {
+        "split": "bothSidesReachGrid",
+        "locationClass": "uat",
+        "application": "uat",
+        "beyondTable1": [],
+        "uats": [
+          "tu-b"
+        ],
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "options": {
+          "13a": {
+            "availability": "available",
+            "limit": 1180.9,
+            "unit": "A primary",
+            "met": false
+          },
+          "13b": {
+            "availability": "missingInputs"
+          }
+        }
+      },
+      "rla-51": {
+        "locationClass": "uatLowSide",
+        "status": "notApplicable",
+        "statusCode": "low-side-uat"
+      }
+    }
+  }
+}

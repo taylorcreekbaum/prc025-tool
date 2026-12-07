@@ -588,11 +588,8 @@ fn v1_file_is_migrated() {
     // Version 1 lens angle 80 (90 = circle, more than 90 = lens) is the
     // comparator limit angle 100 of version 2.
     assert_eq!(distance.comparator_angle_deg, Some(100.0));
-    assert!(loaded
-        .warnings
-        .iter()
-        .any(|w| w.code == "migration-note"
-            && w.path.ends_with("elements[0].function.comparatorAngleDeg")));
+    assert!(loaded.warnings.iter().any(|w| w.code == "migration-note"
+        && w.path.ends_with("elements[0].function.comparatorAngleDeg")));
     assert!(
         matches!(&distance.load_encroachment, Some(LoadEncroachment::ImpedanceArc { reach: Some(r), .. }) if *r == 5.0)
     );
@@ -972,4 +969,564 @@ fn contract_roots_export_to_typescript() {
     assert!(ImpedanceEntry::export_to_string(&cfg)
         .unwrap()
         .contains("zPercent"));
+}
+
+// ---------------------------------------------------------------------------
+// Case fixtures
+// ---------------------------------------------------------------------------
+
+macro_rules! fixtures {
+    ($directory:literal: $($name:literal),* $(,)?) => {
+        &[$(($name, include_str!(concat!("../../tests/fixtures/", $directory, "/", $name, ".json")))),*]
+    };
+}
+
+/// Review cases with the result the rules of docs/architecture.md give for
+/// them. Each file holds `id`, `title`, `source`, `notes`, a version 2
+/// `project` and `expected.elements`, keyed by element id. The expected
+/// numbers were checked by script when the files were written; they are the
+/// acceptance values for the calculation engine. Until the engine exists
+/// this test keeps the files inside the contract: the projects must load
+/// without a warning and every expected name and code must exist.
+const CASES: &[(&str, &str)] = fixtures!("cases":
+    "figure3-line-relays-two-grids",
+    "t10c-paralleled-uats",
+    "t11-neutral-side-ct",
+    "t12-summed-inputs-different-installed-ratios",
+    "t12-summed-inputs-mismatch-on-x",
+    "t14-three-winding-gsu",
+    "t16-gsu-high-side-with-bus",
+    "t16-gsu-high-side-without-bus",
+    "v01-custom-curve-above-last-point",
+    "v01-custom-curve-below-first-point",
+    "v01-custom-curve-exclusion-7",
+    "v02-uat-measurement-below-unit-basis",
+    "v02-uat-measurement-no-association",
+    "v02-uat-measurement-usable",
+);
+
+/// Version 1 files, one per case of the migration (architecture 20.3).
+const V1_CASES: &[(&str, &str)] = fixtures!("v1":
+    "a-lens-angle",
+    "b-blinder",
+    "c-unnamed-ct",
+    "d-unwired-reference",
+    "e-defaults",
+    "f-tap-changers",
+    "g-unknown-keys",
+    "h-supervisor",
+);
+
+fn parse<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> T {
+    serde_json::from_value(value.clone())
+        .unwrap_or_else(|e| panic!("{what}: {value} is not a value of the contract ({e})"))
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|v| v.as_str().expect("a string").to_string())
+        .collect()
+}
+
+#[test]
+fn case_fixtures_follow_the_contract() {
+    use crate::result::{
+        Application, Availability, ExclusionCheck, LocationClass, MeasurementUse, SplitOutcome,
+        Status,
+    };
+    let catalog = catalog();
+    let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code == code);
+    for (name, text) in CASES {
+        let case: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(case["id"], json!(name));
+        for key in ["title", "source", "notes"] {
+            assert!(
+                case[key].as_str().is_some_and(|text| !text.is_empty()),
+                "{name}: {key} is empty"
+            );
+        }
+        let loaded = load_project(&case["project"].to_string()).unwrap();
+        assert_eq!(loaded.warnings, [], "{name}");
+        assert_eq!(loaded.migrated_from, None, "{name}");
+        let project = &loaded.project;
+        // The placeholder engine must accept the project.
+        let _ = evaluate(project);
+
+        let node_ids: BTreeSet<&str> = project.nodes.iter().map(|n| n.id.as_str()).collect();
+        let mut element_ids = BTreeSet::new();
+        let mut input_ids = BTreeSet::new();
+        for node in &project.nodes {
+            match &node.component {
+                Component::Relay(relay) => {
+                    element_ids.extend(relay.elements.iter().map(|e| e.id.as_str()));
+                    input_ids.extend(relay.inputs.iter().map(|i| i.id.as_str()));
+                    for element in &relay.elements {
+                        for input in &element.current_inputs {
+                            assert!(
+                                relay.inputs.iter().any(|i| i.id == *input),
+                                "{name}: element {} names input {input}",
+                                element.id
+                            );
+                        }
+                    }
+                }
+                Component::Breaker(breaker) => {
+                    if let Some(trip_unit) = &breaker.trip_unit {
+                        element_ids.extend(trip_unit.elements.iter().map(|e| e.id.as_str()));
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        let expected = case["expected"]["elements"].as_object().unwrap();
+        assert!(!expected.is_empty(), "{name}");
+        for (element_id, expectation) in expected {
+            let at = format!("{name}, element {element_id}");
+            assert!(element_ids.contains(element_id.as_str()), "{at}: unknown");
+            let mut status = None;
+            for (key, value) in expectation.as_object().unwrap() {
+                match key.as_str() {
+                    "status" => status = Some(parse::<Status>(value, &at)),
+                    "statusCode" => {}
+                    "locationClass" => {
+                        let _: LocationClass = parse(value, &at);
+                    }
+                    "application" => {
+                        let _: Application = parse(value, &at);
+                    }
+                    "split" => {
+                        let _: SplitOutcome = parse(value, &at);
+                    }
+                    "measurement" => {
+                        let _: MeasurementUse = parse(value, &at);
+                    }
+                    "options" => {
+                        for (option, outcome) in value.as_object().unwrap() {
+                            assert!(
+                                catalog.options.iter().any(|o| o.id == *option),
+                                "{at}: option {option}"
+                            );
+                            {
+                                let _: Availability = parse(&outcome["availability"], &at);
+                            };
+                            for key in outcome.as_object().unwrap().keys() {
+                                assert!(
+                                    ["availability", "limit", "unit", "met", "clearancePercent"]
+                                        .contains(&key.as_str()),
+                                    "{at}: option key {key}"
+                                );
+                            }
+                        }
+                    }
+                    "diagnostics" | "diagnosticsAbsent" => {
+                        for code in strings(value) {
+                            assert!(diagnostic(&code), "{at}: diagnostic {code}");
+                        }
+                    }
+                    "diagnosticsAt" => {
+                        for code in value.as_object().unwrap().keys() {
+                            assert!(diagnostic(code), "{at}: diagnostic {code}");
+                        }
+                    }
+                    "beyondTable1" => {
+                        for code in strings(value) {
+                            assert!(
+                                catalog.beyond_table1.iter().any(|b| b.code == code),
+                                "{at}: beyond-Table-1 code {code}"
+                            );
+                        }
+                    }
+                    "uats" | "cutDeviceIds" => {
+                        for id in strings(value) {
+                            assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
+                        }
+                    }
+                    "inputs" => {
+                        for input in value.as_array().unwrap() {
+                            let id = input["inputId"].as_str().unwrap();
+                            assert!(input_ids.contains(id), "{at}: input {id}");
+                            {
+                                let _: crate::result::InputUse = parse(input, &at);
+                            };
+                        }
+                    }
+                    "exclusion" => {
+                        {
+                            let _: ExclusionId = parse(&value["exclusion"], &at);
+                        };
+                        {
+                            let _: ExclusionCheck = parse(&value["check"], &at);
+                        };
+                        assert!(value["effective"].is_boolean(), "{at}");
+                    }
+                    "settings" => assert!(value.is_object(), "{at}"),
+                    other => panic!("{at}: unknown expectation \"{other}\""),
+                }
+            }
+            if let Some(code) = expectation.get("statusCode").and_then(Value::as_str) {
+                let info = catalog
+                    .status_codes
+                    .iter()
+                    .find(|s| s.code == code)
+                    .unwrap_or_else(|| panic!("{at}: status code {code}"));
+                assert_eq!(Some(info.status), status, "{at}: status of {code}");
+            }
+        }
+    }
+}
+
+/// The version 1 file of a migration case, loaded.
+fn v1_case(name: &str) -> LoadedProject {
+    let text = V1_CASES
+        .iter()
+        .find(|(case, _)| *case == name)
+        .unwrap_or_else(|| panic!("no version 1 case {name}"))
+        .1;
+    let loaded = load_project(text).unwrap();
+    assert_eq!(loaded.migrated_from, Some(1), "{name}");
+    // The migrated project is a version 2 file that loads without a word.
+    let again = load_project(&serde_json::to_string(&loaded.project).unwrap()).unwrap();
+    assert_eq!(again.project, loaded.project, "{name}");
+    assert_eq!(again.warnings, [], "{name}");
+    loaded
+}
+
+fn has_warning(loaded: &LoadedProject, code: &str, path: &str) -> bool {
+    loaded
+        .warnings
+        .iter()
+        .any(|w| w.code == code && w.path == path)
+}
+
+fn relay_of<'a>(loaded: &'a LoadedProject, id: &str) -> &'a Relay {
+    match &loaded
+        .project
+        .nodes
+        .iter()
+        .find(|n| n.id == id)
+        .unwrap()
+        .component
+    {
+        Component::Relay(relay) => relay,
+        _ => panic!("{id} is not a relay"),
+    }
+}
+
+fn transformer_of<'a>(loaded: &'a LoadedProject, id: &str) -> &'a Transformer2W {
+    match &loaded
+        .project
+        .nodes
+        .iter()
+        .find(|n| n.id == id)
+        .unwrap()
+        .component
+    {
+        Component::Transformer2W(transformer) => transformer,
+        _ => panic!("{id} is not a two-winding transformer"),
+    }
+}
+
+#[test]
+fn every_v1_case_is_tested() {
+    // One test below per file; a file added without a test fails here.
+    let tested = [
+        "a-lens-angle",
+        "b-blinder",
+        "c-unnamed-ct",
+        "d-unwired-reference",
+        "e-defaults",
+        "f-tap-changers",
+        "g-unknown-keys",
+        "h-supervisor",
+    ];
+    let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
+    assert_eq!(files, tested);
+    for name in tested {
+        let loaded = v1_case(name);
+        assert!(
+            loaded
+                .warnings
+                .iter()
+                .all(|w| w.code == "migration-note" || w.code == "unknown-field"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn v1_lens_angle_is_converted() {
+    let loaded = v1_case("a-lens-angle");
+    let angles: Vec<Option<f64>> = relay_of(&loaded, "r1")
+        .elements
+        .iter()
+        .map(|e| match &e.function {
+            ElementFunction::Distance(d) => d.comparator_angle_deg,
+            _ => panic!(),
+        })
+        .collect();
+    // Version 1: 90 = circle, more than 90 = lens. Version 2: less than 90 =
+    // lens. A version 1 lens of 120 degrees stays a lens.
+    assert_eq!(angles, [Some(60.0), Some(120.0), Some(90.0)]);
+    let path = |i: usize| format!("nodes[0].component.elements[{i}].function.comparatorAngleDeg");
+    assert!(has_warning(&loaded, "migration-note", &path(0)));
+    assert!(has_warning(&loaded, "migration-note", &path(1)));
+    assert!(!has_warning(&loaded, "migration-note", &path(2)));
+}
+
+#[test]
+fn v1_blinder_reach_stays_perpendicular() {
+    let loaded = v1_case("b-blinder");
+    let ElementFunction::Distance(distance) = &relay_of(&loaded, "r1").elements[0].function else {
+        panic!()
+    };
+    let blinders = distance.blinders.as_ref().unwrap();
+    assert_eq!(blinders.measure, BlinderMeasure::Perpendicular);
+    assert_eq!(
+        (blinders.resistive_reach, blinders.angle_deg),
+        (Some(4.0), Some(60.0))
+    );
+}
+
+#[test]
+fn v1_cts_are_never_summed_by_migration() {
+    let loaded = v1_case("c-unnamed-ct");
+    let relay = relay_of(&loaded, "r1");
+    let currents: Vec<&str> = relay
+        .inputs
+        .iter()
+        .filter(|i| matches!(i.config, InputConfig::Current(_)))
+        .map(|i| i.id.as_str())
+        .collect();
+    assert_eq!(currents, ["i", "i2"]);
+    let port = |edge: &str| {
+        let edge = loaded.project.edges.iter().find(|e| e.id == edge).unwrap();
+        (edge.from.node.clone(), edge.to.port.clone())
+    };
+    // Each CT on its own input: the named one on `i`, the other on `i2`.
+    assert_eq!(port("s1"), ("ct1".to_string(), "i".to_string()));
+    assert_eq!(port("s2"), ("ct2".to_string(), "i2".to_string()));
+    assert_eq!(relay.elements[0].current_inputs, ["i"]);
+    // The element that named nothing gets no input: with two inputs version
+    // 2 reports the missing choice instead of guessing.
+    assert!(relay.elements[1].current_inputs.is_empty());
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[2].component.elements[1].currentInputs"
+    ));
+    assert!(loaded
+        .warnings
+        .iter()
+        .any(|w| w.path == "nodes[2].component.inputs" && w.message.contains("\"ct2\"")));
+}
+
+#[test]
+fn v1_references_without_wiring_are_reported() {
+    let loaded = v1_case("d-unwired-reference");
+    let relay = relay_of(&loaded, "r1");
+    let inputs = |id: &str| {
+        relay
+            .elements
+            .iter()
+            .find(|e| e.id == id)
+            .unwrap()
+            .current_inputs
+            .clone()
+    };
+    assert_eq!(inputs("wired"), ["i"]);
+    // The CT that the element named is wired by the migration, with a note.
+    assert_eq!(inputs("unwired"), ["i2"]);
+    let added = loaded
+        .project
+        .edges
+        .iter()
+        .find(|e| e.from.node == "ct9")
+        .expect("a signal edge for the named CT");
+    assert_eq!(added.kind, EdgeKind::Signal);
+    assert_eq!(
+        (
+            added.from.port.as_str(),
+            added.to.node.as_str(),
+            added.to.port.as_str()
+        ),
+        ("s", "r1", "i2")
+    );
+    assert!(loaded
+        .warnings
+        .iter()
+        .any(|w| w.path == "nodes[3].component.inputs" && w.message.contains("\"ct9\"")));
+    // A name that is not a CT of the file is dropped, with a note.
+    for (index, id) in [(2, "ghost"), (3, "wrong-kind")] {
+        assert!(inputs(id).is_empty());
+        assert!(has_warning(
+            &loaded,
+            "migration-note",
+            &format!("nodes[3].component.elements[{index}].currentInputs")
+        ));
+    }
+}
+
+#[test]
+fn v1_defaults_are_written_or_left_open_with_a_note() {
+    let loaded = v1_case("e-defaults");
+    let relay = relay_of(&loaded, "r1");
+    let ElementFunction::Overcurrent(no_family) = &relay.elements[0].function else {
+        panic!()
+    };
+    assert_eq!(
+        no_family.curve.as_ref().unwrap().family,
+        CurveFamily::IeeeVeryInverse
+    );
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[0].component.elements[1].function.curve.definiteTimeS"
+    ));
+    let restraint = |index: usize| match &relay.elements[index].function {
+        ElementFunction::VoltageRestrained(r) => r.restraint.clone(),
+        _ => panic!(),
+    };
+    let points = restraint(2).expect("the version 1 default of 0.25").points;
+    assert_eq!((points[1].voltage_pu, points[1].multiple), (0.25, 0.25));
+    assert_eq!(restraint(3), None);
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[0].component.elements[3].function.restraint"
+    ));
+    // Assumptions of version 1 are left open and reported.
+    let Component::Breaker(breaker) = &loaded.project.nodes[1].component else {
+        panic!()
+    };
+    assert_eq!(breaker.trip_unit.as_ref().unwrap().plug_a, None);
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[1].component.tripUnit.plugA"
+    ));
+    let Component::AsyncResource(resource) = &loaded.project.nodes[2].component else {
+        panic!()
+    };
+    assert_eq!(resource.capability_curve, None);
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[2].component.capabilityCurve"
+    ));
+}
+
+#[test]
+fn v1_tap_changers_assert_nothing() {
+    let loaded = v1_case("f-tap-changers");
+    let detc_note = |index: usize| {
+        has_warning(
+            &loaded,
+            "migration-note",
+            &format!("nodes[{index}].component.detc"),
+        )
+    };
+    // On-load tap changer: whether a de-energised one is fitted is open.
+    let ltc = transformer_of(&loaded, "ltc");
+    assert_eq!(ltc.detc, None);
+    assert!(ltc.ltc.is_some());
+    assert!(detc_note(0));
+    // No tap entered: version 1 used the rated voltage; left open.
+    assert_eq!(transformer_of(&loaded, "no-tap").detc, None);
+    assert!(detc_note(1));
+    // An entered tap is carried over without a note.
+    assert!(matches!(
+        &transformer_of(&loaded, "detc").detc,
+        Some(DetcEntry::Fitted(d)) if d.in_service_kv == Some(337.8)
+    ));
+    assert!(!detc_note(2));
+    // A UAT: its ratio is not used, no note on the tap; Option 13b needs
+    // the association.
+    let uat = transformer_of(&loaded, "uat");
+    assert!(!detc_note(3));
+    assert!(uat.uat_measurement.is_some());
+    assert!(uat.associated_units.is_empty());
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[3].component.associatedUnits"
+    ));
+    assert!(detc_note(4));
+}
+
+#[test]
+fn v1_unknown_keys_of_consumed_objects_are_reported() {
+    let loaded = v1_case("g-unknown-keys");
+    assert!(has_warning(
+        &loaded,
+        "unknown-field",
+        "nodes[0].component.tap.position"
+    ));
+    assert!(has_warning(
+        &loaded,
+        "unknown-field",
+        "nodes[1].component.programmed.frequencyHz"
+    ));
+}
+
+#[test]
+fn v1_supervisor_note_matches_the_claim() {
+    let loaded = v1_case("h-supervisor");
+    let relay = relay_of(&loaded, "r1");
+    let claims: Vec<ExclusionId> = relay
+        .elements
+        .iter()
+        .map(|e| e.exclusion.as_ref().unwrap().exclusion)
+        .collect();
+    assert_eq!(claims, [ExclusionId::E3, ExclusionId::E5, ExclusionId::E3]);
+    assert!(relay
+        .elements
+        .iter()
+        .all(|e| e.scheme == SchemeRole::Standalone));
+    let message = |index: usize| {
+        loaded
+            .warnings
+            .iter()
+            .find(|w| w.path == format!("nodes[0].component.elements[{index}].exclusion"))
+            .unwrap()
+            .message
+            .clone()
+    };
+    assert!(message(0).contains("is now a claim of Exclusion 3"));
+    assert!(message(1).contains("already claims Exclusion 5"));
+    assert!(!message(1).contains("is now a claim"));
+    assert!(message(2).contains("keeps its claim of Exclusion 3"));
+}
+
+/// Section 18 of the architecture and `catalog().diagnostics` are the same
+/// table: same codes, same order, same severities, same conditions.
+#[test]
+fn diagnostics_table_matches_the_architecture() {
+    let start = ARCHITECTURE.find("## 18. Diagnostics").unwrap();
+    let end = ARCHITECTURE.find("## 19. Field paths").unwrap();
+    let rows: Vec<(String, String, String)> = ARCHITECTURE[start..end]
+        .lines()
+        .filter(|line| line.starts_with("| `"))
+        .map(|line| {
+            let cells: Vec<&str> = line.trim_matches('|').split(" | ").map(str::trim).collect();
+            assert_eq!(cells.len(), 3, "{line}");
+            (
+                cells[0].trim_matches('`').to_string(),
+                cells[1].to_string(),
+                cells[2].to_string(),
+            )
+        })
+        .collect();
+    let catalog: Vec<(String, String, String)> = catalog()
+        .diagnostics
+        .into_iter()
+        .map(|d| (d.code, format!("{:?}", d.severity), d.when))
+        .collect();
+    assert_eq!(rows.len(), catalog.len());
+    for (row, entry) in rows.iter().zip(&catalog) {
+        assert_eq!(row, entry);
+    }
 }

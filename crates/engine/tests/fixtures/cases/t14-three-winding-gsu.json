@@ -1,0 +1,368 @@
+{
+  "id": "t14-three-winding-gsu",
+  "title": "Three-winding GSU with two generators: relay on its high-voltage side and relay at a unit",
+  "source": "Review scenario topology T14 (CT-H); finding VB-08",
+  "notes": "CT-H: the three-winding GSU lies between the units and the cut, not between the relay and the grid; Option 15a uses 0.85 x 230 kV and 180 + j216 MVA only, so no multi-winding-transformer reason is raised (architecture 5.5, further rule 4): 954.9 A. CT-1: the transformer is between the relay and the grid and its ratio enters the voltage: 2a at 0.95 x 230 x 13.8 / 230 = 13.11 kV, 8217.1 A, marked beyond Table 1 (D4).",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "T14"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 230.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 230.0
+        }
+      },
+      {
+        "id": "ct-h",
+        "name": "CT-H",
+        "component": {
+          "type": "ct",
+          "primaryA": 1200.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "t3",
+        "name": "T3",
+        "component": {
+          "type": "transformer3W",
+          "role": "gsu",
+          "w1": {
+            "ratedKv": 230.0,
+            "maxMva": 200.0
+          },
+          "w2": {
+            "ratedKv": 13.8,
+            "maxMva": 100.0
+          },
+          "w3": {
+            "ratedKv": 13.8,
+            "maxMva": 100.0
+          },
+          "z12": {
+            "baseMva": 100.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 10.0,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          },
+          "z13": {
+            "baseMva": 100.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 10.0,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          },
+          "z23": {
+            "baseMva": 100.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 10.0,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          },
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ct-1",
+        "name": "CT-1",
+        "component": {
+          "type": "ct",
+          "primaryA": 10000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 100.0,
+          "ratedPf": 0.9,
+          "ratedKv": 13.8,
+          "grossMwReported": 90.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-2",
+        "name": "CT-2",
+        "component": {
+          "type": "ct",
+          "primaryA": 10000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g2",
+        "name": "G2",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 100.0,
+          "ratedPf": 0.9,
+          "ratedKv": 13.8,
+          "grossMwReported": 90.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "rh",
+        "name": "RH",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 1200.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rh-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 1000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 10000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 9000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-h",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct-h",
+          "port": "b"
+        },
+        "to": {
+          "node": "t3",
+          "port": "w1"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "t3",
+          "port": "w2"
+        },
+        "to": {
+          "node": "ct-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "t3",
+          "port": "w3"
+        },
+        "to": {
+          "node": "ct-2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "ct-2",
+          "port": "b"
+        },
+        "to": {
+          "node": "g2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-h",
+          "port": "s"
+        },
+        "to": {
+          "node": "rh",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rh-51": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "beyondTable1": [],
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 954.9,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "r1-51": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1",
+        "beyondTable1": [
+          "multi-winding-transformer"
+        ],
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 8217.1,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      }
+    }
+  }
+}

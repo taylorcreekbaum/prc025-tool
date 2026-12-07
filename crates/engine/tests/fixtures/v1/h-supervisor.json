@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "h-supervisor"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "no-claim",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "scheme": "distanceSupervisor"
+          },
+          {
+            "id": "claims-e5",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "scheme": "distanceSupervisor",
+            "exclusion": {
+              "number": 5,
+              "justification": "Start-up protection"
+            }
+          },
+          {
+            "id": "claims-e3",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "scheme": "distanceSupervisor",
+            "exclusion": {
+              "number": 3,
+              "justification": "Fault detector"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

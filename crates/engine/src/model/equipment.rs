@@ -644,7 +644,10 @@ pub struct Breaker {
 
 /// Current transformer as installed. `a` and `b` are in series with the
 /// power circuit; a CT with only one of them connected, or tapped across a
-/// node, raises `ct-not-in-series` (Error).
+/// node, raises `ct-not-in-series` (Error). The one exception is a
+/// neutral-side CT of a generating unit (one terminal on port `n` of the
+/// unit): its other terminal may be left unconnected, because the neutral
+/// point is not drawn (architecture 5.2).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]

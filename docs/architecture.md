@@ -217,7 +217,10 @@ different grid symbols.
    neutral-side CT disconnects that unit from the node of its port `t`: the
    CT measures that unit and nothing else.
 3. A CT with a primary terminal that is not connected, or with both primary
-   terminals in one electrical node, raises `ct-not-in-series`.
+   terminals in one electrical node, raises `ct-not-in-series`. The one
+   exception is the terminal of a neutral-side CT away from its unit: the
+   neutral point is not drawn, so that terminal may be left unconnected or
+   joined to the far terminals of other neutral-side CTs of the same unit.
 
 ### 5.3 The two sides
 
@@ -327,9 +330,14 @@ Further rules:
 3. Two transformers of role `gsu` in series between a counted unit behind
    and the grid raise `two-gsu-in-series` (`Incomplete`).
 4. A three-winding transformer of role `gsu` or `collector` between the
-   relay location node and the grid, or between a counted unit behind and
-   the cut, adds the beyond-Table-1 reason `multi-winding-transformer`. A
-   three-winding UAT does not (D4).
+   relay location node and the grid adds the beyond-Table-1 reason
+   `multi-winding-transformer`: its ratio or its star equivalent enters the
+   voltages of the element (sections 8.2 and 8.6). A three-winding
+   transformer between a counted unit behind and the cut does not, because
+   no voltage and no limit of the element uses it (for example an
+   interconnection relay on the high-voltage side of a three-winding GSU:
+   Options 14a to 19 use the nominal voltage at the relay and the output of
+   the units). A three-winding UAT does not (D4).
 5. When, cut in place, the counted units behind reach a grid through two or
    more different sequences of transformers, the reason `parallel-paths` is
    added and every voltage is the lowest of the voltages obtained along each
@@ -1401,7 +1409,7 @@ withholds a verdict of its own.
 
 | Code | Case | Calculated |
 | --- | --- | --- |
-| `multi-winding-transformer` | A three-winding GSU or collector transformer between the element or its generation and the grid (sections 5.5, 8.6). | yes |
+| `multi-winding-transformer` | A three-winding GSU or collector transformer between the element and the grid (sections 5.5, 8.6). | yes |
 | `multiple-lines` | Interconnection class without a split (section 5.5, rule 8): all counted units connected to the cut are taken as behind. | yes |
 | `parallel-paths` | Generator side with more than one transformer path to the grid (section 5.5): lowest voltage. | yes |
 | `no-table1-row` | A cell marked † in section 9.2, or a stand-alone instantaneous element at the interconnection (section 9.3). | yes |
@@ -1599,7 +1607,7 @@ Scope of an Error:
 | `signal-wiring-invalid` | Error | A signal edge does not join a CT secondary to a current input or a VT secondary to a voltage input of a relay. |
 | `relay-input-unknown` | Error | An element names a relay input that does not exist or is of the wrong kind, or names one current input twice. |
 | `element-kind-invalid-for-device` | Error | A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element. |
-| `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node. |
+| `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node. The far terminal of a neutral-side CT of a generating unit is exempt. |
 | `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection. |
 | `ct-vt-different-voltage-level` | Error | A transformer lies between the VT and the CTs of an element that uses voltage. |
 | `vt-on-other-bus` | Info | The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line. |

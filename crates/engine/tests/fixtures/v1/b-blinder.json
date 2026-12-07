@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "b-blinder"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "e21",
+            "function": {
+              "type": "distance",
+              "shape": "lens",
+              "reach": 8.0,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85,
+              "blinders": {
+                "resistiveReach": 4.0,
+                "angleDeg": 60
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

@@ -1,0 +1,511 @@
+{
+  "id": "t11-neutral-side-ct",
+  "title": "Neutral-side CT with nothing drawn beyond it; CT directly on the generator terminal; CT between bus and GSU",
+  "source": "Review scenario topology T11 (relay A); finding VB-06",
+  "notes": "CT-N has one terminal on port n of G1 and nothing on the other: it is a neutral-side CT and is exempt from ct-not-in-series (architecture 5.2). It measures G1 and nothing else: application syncGenerator. Option 1a: 0.2795 ohm primary = 6.987 ohm secondary with 25000/5 and 200:1; Option 2a: 42,991 A (V = 0.95 x 345 x 22 / 346.5 = 20.81 kV, S = 700 + j1151.3 MVA). CT-3, between BUS-G and the GSU, is on the GSU and not at a unit: gsuSync, Option 8a, the same number.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "T11"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-3",
+        "name": "CT-3",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-2",
+        "name": "CT-2",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "52-g",
+        "name": "52-G",
+        "component": {
+          "type": "breaker",
+          "normallyOpen": false
+        }
+      },
+      {
+        "id": "ct-1",
+        "name": "CT-1",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-n",
+        "name": "CT-N",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "ra",
+        "name": "RA",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "ra-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 6.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "ra-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rb",
+        "name": "RB",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rb-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rd",
+        "name": "RD",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rd-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-3",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct-3",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-2",
+          "port": "b"
+        },
+        "to": {
+          "node": "52-g",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "52-g",
+          "port": "b"
+        },
+        "to": {
+          "node": "ct-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "ct-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "g1",
+          "port": "n"
+        },
+        "to": {
+          "node": "ct-n",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p2"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-n",
+          "port": "s"
+        },
+        "to": {
+          "node": "ra",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "ra",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-1",
+          "port": "s"
+        },
+        "to": {
+          "node": "rb",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "signal",
+        "from": {
+          "node": "ct-3",
+          "port": "s"
+        },
+        "to": {
+          "node": "rd",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "ra-21": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "cutDeviceIds": [
+          "ct-n"
+        ],
+        "options": {
+          "1a": {
+            "availability": "available",
+            "limit": 0.2795,
+            "unit": "ohm primary"
+          }
+        },
+        "diagnosticsAbsent": [
+          "ct-not-in-series"
+        ]
+      },
+      "ra-51": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 42991.0,
+            "unit": "A primary",
+            "met": true
+          }
+        },
+        "diagnosticsAbsent": [
+          "ct-not-in-series"
+        ],
+        "cutDeviceIds": [
+          "ct-n"
+        ]
+      },
+      "rb-51": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 42991.0,
+            "unit": "A primary",
+            "met": true
+          }
+        },
+        "diagnosticsAbsent": [
+          "ct-not-in-series"
+        ]
+      },
+      "rd-51": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 42991.0,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      }
+    }
+  }
+}

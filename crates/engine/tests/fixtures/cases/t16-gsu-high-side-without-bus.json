@@ -1,0 +1,426 @@
+{
+  "id": "t16-gsu-high-side-without-bus",
+  "title": "The same without a bus symbol: T1 - CT-R1 - 52 - CT-R2 - L1",
+  "source": "Finding VB-01; review scenario topology T16",
+  "notes": "No bus is drawn between the GSU and the line. Both relays are between plant equipment and a line (architecture 5.4): neither is of class transmissionLine, both stay in the study as interconnection relays and carry the Warning non-export-line-without-bus, which names L1.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "T16 without bus"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "l1",
+        "name": "L1",
+        "component": {
+          "type": "line",
+          "nominalKv": 345.0,
+          "exportOnly": false,
+          "exportBasis": "Fixture"
+        }
+      },
+      {
+        "id": "ct-r2",
+        "name": "CT-R2",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "ct-r1",
+        "name": "CT-R1",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "vt-a",
+        "name": "VT-A",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 345000.0,
+          "ratioSecondary": 115.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 3000.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 10.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "r2",
+        "name": "R2",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 3000.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r2-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "52",
+        "name": "52",
+        "component": {
+          "type": "breaker",
+          "normallyOpen": false
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "l1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "l1",
+          "port": "b"
+        },
+        "to": {
+          "node": "ct-r2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-r1",
+          "port": "b"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-r1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-a",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-r2",
+          "port": "s"
+        },
+        "to": {
+          "node": "r2",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "signal",
+        "from": {
+          "node": "vt-a",
+          "port": "s"
+        },
+        "to": {
+          "node": "r2",
+          "port": "v"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct-r2",
+          "port": "b"
+        },
+        "to": {
+          "node": "52",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "52",
+          "port": "b"
+        },
+        "to": {
+          "node": "ct-r1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "vt-a",
+          "port": "p"
+        },
+        "to": {
+          "node": "ct-r1",
+          "port": "a"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "r1-21": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "options": {
+          "14a": {
+            "availability": "available",
+            "limit": 64.64,
+            "unit": "ohm primary"
+          }
+        },
+        "diagnostics": [
+          "non-export-line-without-bus"
+        ]
+      },
+      "r1-51": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        },
+        "diagnostics": [
+          "non-export-line-without-bus"
+        ]
+      },
+      "r2-51": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        },
+        "diagnostics": [
+          "non-export-line-without-bus"
+        ]
+      }
+    }
+  }
+}

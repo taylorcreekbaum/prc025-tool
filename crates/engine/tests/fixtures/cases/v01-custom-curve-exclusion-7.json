@@ -1,0 +1,318 @@
+{
+  "id": "v01-custom-curve-exclusion-7",
+  "title": "Exclusion 7 claimed with a custom curve entered from 2 x pickup upward",
+  "source": "Finding V-01",
+  "notes": "UAT 60 MVA at 13.8 kV, Option 13a limit 3765.3 A = 1.65 times the lowest pickup of 2280 A, below the first point of the curve. The time of the first point (100 s) is used there, which is less than 900 s: the check of Exclusion 7 fails and the element is evaluated (pickup 2400 A against 3765.3 A). Read as 'no operation' the check was verified and the element left the study.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-01 Exclusion 7"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 138.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 138.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 120.0,
+          "hvKv": 138.0,
+          "lvKv": 13.8,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 138.0
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 120.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 13.8
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 110.0,
+          "ratedPf": 0.9,
+          "ratedKv": 13.8,
+          "grossMwReported": 95.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-u",
+        "name": "CT-U",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu",
+        "name": "TU",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 60.0,
+          "hvKv": 13.8,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "bus-aux",
+        "name": "BUS-AUX",
+        "component": {
+          "type": "bus",
+          "nominalKv": 4.16
+        }
+      },
+      {
+        "id": "ld",
+        "name": "LD",
+        "component": {
+          "type": "load",
+          "mva": 20.0
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "e51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 2400.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "custom",
+                  "points": [
+                    {
+                      "multiple": 2.0,
+                      "timeS": 100.0
+                    },
+                    {
+                      "multiple": 10.0,
+                      "timeS": 1.0
+                    }
+                  ]
+                }
+              },
+              "currentInputs": [],
+              "exclusion": {
+                "exclusion": "e7",
+                "justification": "Transformer overload protection",
+                "evidenceReference": "Fixture"
+              },
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 5.0,
+                "plusPercent": 5.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-u",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-u",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "tu",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-aux",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "bus-aux",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ld",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-u",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "e51": {
+        "locationClass": "uat",
+        "application": "uat",
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "exclusion": {
+          "exclusion": "e7",
+          "check": "failed",
+          "effective": false
+        },
+        "options": {
+          "13a": {
+            "availability": "available",
+            "limit": 3765.3,
+            "unit": "A primary",
+            "met": false
+          }
+        },
+        "diagnostics": [
+          "exclusion-check-failed",
+          "custom-curve-starts-above-pickup"
+        ]
+      }
+    }
+  }
+}

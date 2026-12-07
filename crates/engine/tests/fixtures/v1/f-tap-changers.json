@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "f-tap-changers"
+  },
+  "nodes": [
+    {
+      "id": "ltc",
+      "component": {
+        "type": "transformer2W",
+        "role": "gsu",
+        "hvKv": 138,
+        "lvKv": 34.5,
+        "tap": {
+          "kind": "ltc",
+          "side": "lv",
+          "minKv": 31.05,
+          "maxKv": 37.95
+        }
+      }
+    },
+    {
+      "id": "no-tap",
+      "component": {
+        "type": "transformer2W",
+        "role": "gsu",
+        "hvKv": 138,
+        "lvKv": 13.8
+      }
+    },
+    {
+      "id": "detc",
+      "component": {
+        "type": "transformer2W",
+        "role": "gsu",
+        "hvKv": 346.5,
+        "lvKv": 22,
+        "tap": {
+          "kind": "detc",
+          "side": "hv",
+          "inServiceKv": 337.8
+        }
+      }
+    },
+    {
+      "id": "uat",
+      "component": {
+        "type": "transformer2W",
+        "role": "uat",
+        "hvKv": 22,
+        "lvKv": 4.16,
+        "maxMva": 30,
+        "uatMeasurement": {
+          "currentA": 600,
+          "busKv": 21.8,
+          "generatorMw": 700,
+          "reference": "Historian"
+        }
+      }
+    },
+    {
+      "id": "t3",
+      "component": {
+        "type": "transformer3W",
+        "role": "gsu",
+        "w1Kv": 138,
+        "w2Kv": 34.5,
+        "w3Kv": 34.5,
+        "maxMva": 120
+      }
+    }
+  ],
+  "edges": []
+}
