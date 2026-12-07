@@ -28,10 +28,18 @@ pub const TIME_SECONDS_RANGE: ValueRange = ValueRange::NON_NEGATIVE;
 pub enum PickupBoundRule {
     /// Percent of the setting: the factor is `1 - percent/100` for the
     /// lowest pickup and `1 + percent/100` for the highest.
-    Percent { percent: f64 },
+    Percent {
+        /// `minusPercent` for the lowest pickup, `plusPercent` for the
+        /// highest, in percent of the pickup setting.
+        percent: f64,
+    },
     /// Multiple of the setting: the factor is `noTripMultiple` for the
     /// lowest pickup and `mustTripMultiple` for the highest.
-    Band { multiple: f64 },
+    Band {
+        /// `noTripMultiple` or `mustTripMultiple`, in multiples of the
+        /// pickup setting.
+        multiple: f64,
+    },
 }
 
 /// A bound of the pickup current within the manufacturer tolerance, with
@@ -236,12 +244,19 @@ pub enum FastestBasis {
     /// The nominal curve read at `I / I_low` and made faster by the time
     /// tolerance: `max(0, t(I / I_low) x (1 - minusPercent/100) -
     /// minusSeconds)`.
-    TimeTolerance { margin: TimeMargin },
+    TimeTolerance {
+        /// The two parts of the time tolerance, both applied.
+        margin: TimeMargin,
+    },
     /// A `custom` curve with `pointsLower`: the time read from
     /// `pointsLower` at `I / I_pickup`, the time of its first point at
     /// every lower multiple, 0 s above its last point. The time tolerance
     /// is not applied.
-    LowerPoints { lower: CustomCurve },
+    LowerPoints {
+        /// The points of `pointsLower` (multiples of the pickup setting,
+        /// seconds).
+        lower: CustomCurve,
+    },
     /// An element that operates in 0 s at every current above pickup: the
     /// fastest time is 0 s above the lowest pickup, and no time tolerance
     /// is needed.
@@ -265,21 +280,26 @@ pub enum FastestDetail {
     /// The current is at or below the lowest pickup: the element cannot
     /// operate, `t_low` is infinite.
     BelowLowestPickup,
-    /// From the nominal curve and the time tolerance. `multiple` is
-    /// `I / I_low`; `nominal_time_s` is the nominal curve at that
-    /// multiple; `custom` is the reading of a custom curve;
-    /// `limited_at_zero` is true when the tolerance exceeded the time and
-    /// the result was limited to 0 s.
+    /// From the nominal curve and the time tolerance.
     TimeTolerance {
+        /// `I / I_low`: the current as a multiple of the lowest pickup.
         multiple: f64,
+        /// The nominal curve read at `multiple`, in seconds.
         nominal_time_s: f64,
+        /// How a custom curve was read; `None` for the other families.
         custom: Option<CustomReading>,
+        /// The time tolerance applied.
         margin: TimeMargin,
+        /// True when the tolerance exceeded the nominal time and the
+        /// result was limited to 0 s.
         limited_at_zero: bool,
     },
-    /// From `pointsLower`. `multiple` is `I / I_pickup`.
+    /// From `pointsLower`.
     LowerPoints {
+        /// `I / I_pickup`: the current as a multiple of the pickup
+        /// setting.
         multiple: f64,
+        /// How `pointsLower` was read.
         reading: CustomReading,
     },
 }
@@ -320,12 +340,19 @@ pub enum BoundaryPlace {
     /// at every current above it.
     LowestPickup,
     /// Where the fastest characteristic passes through the time.
-    /// `multiple` is the boundary divided by `I_low` (time-tolerance
-    /// basis) or by `I_pickup` (`pointsLower` basis).
-    Crossing { multiple: f64 },
+    Crossing {
+        /// The boundary current divided by `I_low` (time-tolerance
+        /// basis) or by `I_pickup` (`pointsLower` basis).
+        multiple: f64,
+    },
     /// At the last point of a custom curve, above which the element is
-    /// taken to operate without delay. `multiple` as for `Crossing`.
-    AboveLastPoint { multiple: f64 },
+    /// taken to operate without delay.
+    AboveLastPoint {
+        /// The multiple of the last point: of `I_low` on the
+        /// time-tolerance basis, of `I_pickup` on the `pointsLower`
+        /// basis.
+        multiple: f64,
+    },
 }
 
 /// The current `I_op(tau)` of architecture 14.4: the least upper bound of
@@ -337,8 +364,13 @@ pub enum FastestBoundary {
     /// within `tau` at all. `I_op` is unbounded; it is never represented
     /// by a number.
     NeverWithin,
-    /// `I_op(tau) = current`, in the unit of the pickup.
-    At { current: f64, place: BoundaryPlace },
+    /// `I_op(tau) = current`.
+    At {
+        /// The boundary current, in the unit of the pickup.
+        current: f64,
+        /// Where on the fastest characteristic the boundary lies.
+        place: BoundaryPlace,
+    },
 }
 
 impl FastestBoundary {

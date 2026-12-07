@@ -16,16 +16,26 @@ pub enum FamilyEquation {
     /// `definiteTime`: `t = definiteTimeS` for `M > 1`.
     DefiniteTime,
     /// `t = TD x (a / (M^p - 1) + b)`: the IEEE, IEC and SEL families.
-    /// `a` and `b` in seconds per unit of time dial, `p` without unit.
-    InversePower { a: f64, b: f64, p: f64 },
-    /// `t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)`: the GE IAC
-    /// and GE ANSI families. `a`, `b`, `d`, `e` in seconds per unit of time
-    /// dial, `c` in multiples of pickup.
-    Rational {
+    InversePower {
+        /// Constant `a`, in seconds per unit of time dial.
         a: f64,
+        /// Constant `b`, in seconds per unit of time dial.
         b: f64,
+        /// Exponent `p`, without unit.
+        p: f64,
+    },
+    /// `t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)`: the GE IAC
+    /// and GE ANSI families.
+    Rational {
+        /// Constant `A`, in seconds per unit of time dial.
+        a: f64,
+        /// Constant `B`, in seconds per unit of time dial.
+        b: f64,
+        /// Constant `C`, in multiples of pickup.
         c: f64,
+        /// Constant `D`, in seconds per unit of time dial.
         d: f64,
+        /// Constant `E`, in seconds per unit of time dial.
         e: f64,
     },
     /// `i2t`: `t = definiteTimeS x (referenceMultiple / M)^2`.
@@ -81,35 +91,55 @@ pub fn family_equation(family: CurveFamily) -> FamilyEquation {
 #[derive(Debug, Clone, PartialEq)]
 pub enum CurveLaw {
     /// `t = delay_s` for `M > 1`; 0 is instantaneous.
-    DefiniteTime { delay_s: f64 },
-    /// `t = TD x (a / (M^p - 1) + b)`, with `time_dial > 0`, `a > 0`,
-    /// `b >= 0`, `p > 0`.
+    DefiniteTime {
+        /// The delay `definiteTimeS`, in seconds, zero or greater.
+        delay_s: f64,
+    },
+    /// `t = TD x (a / (M^p - 1) + b)`: the IEEE, IEC and SEL families
+    /// with the constants of architecture 14.1, and the `parametric`
+    /// family with the constants entered.
     InversePower {
+        /// The time dial `TD` as entered, greater than 0, without unit.
         time_dial: f64,
+        /// Constant `a`, greater than 0, in seconds per unit of time dial.
         a: f64,
+        /// Constant `b`, zero or greater, in seconds per unit of time
+        /// dial.
         b: f64,
+        /// Exponent `p`, greater than 0, without unit.
         p: f64,
     },
-    /// `t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)`, with
-    /// `time_dial > 0` and the constants of a GE family.
+    /// `t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)` with the
+    /// constants of a GE IAC or GE ANSI family.
     Rational {
+        /// The time dial `TD` as entered, greater than 0, without unit.
         time_dial: f64,
+        /// Constant `A`, in seconds per unit of time dial.
         a: f64,
+        /// Constant `B`, in seconds per unit of time dial.
         b: f64,
+        /// Constant `C`, in multiples of pickup; below 1 in every family.
         c: f64,
+        /// Constant `D`, in seconds per unit of time dial.
         d: f64,
+        /// Constant `E`, in seconds per unit of time dial.
         e: f64,
     },
     /// `t = reference_time_s x (reference_multiple / M)^2`.
     I2t {
+        /// `definiteTimeS`: the time at the reference multiple, in
+        /// seconds, zero or greater.
         reference_time_s: f64,
+        /// `referenceMultiple`: the multiple of pickup at which the time
+        /// is `reference_time_s`, greater than 0.
         reference_multiple: f64,
     },
-    /// Points entered by the user: `nominal` from `points`, `lower` from
-    /// `pointsLower` when it is not empty (the fastest curve, architecture
-    /// 14.2).
+    /// Points entered by the user (family `custom`).
     Points {
+        /// The nominal curve, from `points`.
         nominal: CustomCurve,
+        /// The fastest curve of architecture 14.2, from `pointsLower`;
+        /// `None` when that list is empty.
         lower: Option<CustomCurve>,
     },
 }
@@ -136,9 +166,12 @@ pub enum Operation {
     /// pickup (fastest curve). The operating time is infinite; it is never
     /// represented by a number.
     DoesNotOperate,
-    /// The element operates after `time_s` seconds. Finite, zero or
-    /// greater; 0 is operation without delay.
-    Operates { time_s: f64 },
+    /// The element operates after `time_s` seconds.
+    Operates {
+        /// Operating time in seconds: finite, zero or greater; 0 is
+        /// operation without delay.
+        time_s: f64,
+    },
 }
 
 impl Operation {
