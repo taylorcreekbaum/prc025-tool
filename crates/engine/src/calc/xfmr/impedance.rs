@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-use crate::model::equipment::{CoolingClass, ImpedanceData, ImpedanceEntry, ResistanceAssumption};
+use crate::model::{CoolingClass, ImpedanceData, ImpedanceEntry, ResistanceAssumption};
 use crate::result::{ImpedanceSource, MissingKind};
 
 use super::super::complex::Complex;
@@ -1228,7 +1228,7 @@ mod tests {
             missing_of(&data(None, entry(None, no_class))),
             [BaseMva, ZPercent, CoolingClass]
         );
-        let with_class = typical(crate::model::equipment::CoolingClass::Onan);
+        let with_class = typical(crate::model::CoolingClass::Onan);
         assert_eq!(missing_of(&data(None, entry(Some(8.0), with_class.clone()))), [BaseMva]);
         assert_eq!(missing_of(&data(Some(100.0), entry(None, with_class))), [ZPercent]);
     }
@@ -1296,7 +1296,7 @@ mod tests {
         );
         // A base whose lookup MVA is too large for f64.
         assert_eq!(
-            invalid_of(&z_only(f64::MAX, 8.0, typical(crate::model::equipment::CoolingClass::Onan))),
+            invalid_of(&z_only(f64::MAX, 8.0, typical(crate::model::CoolingClass::Onan))),
             [(BaseMva, FieldProblem::NotRepresentable { value: f64::MAX })]
         );
     }
@@ -1323,7 +1323,7 @@ mod tests {
 
     #[test]
     fn every_combination_gives_a_finite_result_or_a_named_input() {
-        use crate::model::equipment::CoolingClass::{Ofaf, Onaf, Onan};
+        use crate::model::CoolingClass::{Ofaf, Onaf, Onan};
         let numbers = [
             None,
             Some(f64::NAN),

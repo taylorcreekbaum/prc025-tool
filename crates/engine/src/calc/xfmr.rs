@@ -2,7 +2,7 @@
 //!
 //! Content
 //! - [`transformer_impedance`]: `R` and `X` in per unit from the entered
-//!   [`ImpedanceData`](crate::model::equipment::ImpedanceData), for every
+//!   [`ImpedanceData`](crate::model::ImpedanceData), for every
 //!   entry mode of section 8.4, with the typical X/R of IEEE C37.010
 //!   ([`typical_x_over_r`]).
 //! - [`low_side_voltage_exact`] and [`low_side_voltage_standard_iteration`]:
