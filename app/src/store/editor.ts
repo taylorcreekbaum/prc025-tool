@@ -96,8 +96,12 @@ export interface EditorActions {
    * selection. With `modified` the document counts as unsaved from the start.
    */
   loadProject(project: Project, file?: FileInfo, modified?: boolean): void;
-  /** Record that the current document is what is on disk. */
-  markSaved(file: FileInfo): void;
+  /**
+   * Record what is on disk: `saved` is the project that was written (the
+   * current one when omitted). Edits made while the file was being written
+   * stay marked as unsaved.
+   */
+  markSaved(file: FileInfo, saved?: Project): void;
 
   /** Apply a new project as one undo step. Returns false when nothing changed. */
   commit(next: Project, options?: { select?: Selection; coalesce?: string }): boolean;
@@ -232,8 +236,8 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
         });
       },
 
-      markSaved(file) {
-        set((state) => ({ cleanProject: state.project, file }));
+      markSaved(file, saved) {
+        set((state) => ({ cleanProject: saved ?? state.project, file }));
       },
 
       commit(next, options) {

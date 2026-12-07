@@ -38,6 +38,11 @@ export function fitToWindow(): void {
   void flow?.fitView(FIT_OPTIONS);
 }
 
+/** Back to 100 % with the diagram origin at the top-left corner. */
+export function resetView(): void {
+  void flow?.setViewport({ x: 0, y: 0, zoom: 1 }, { duration: 0 });
+}
+
 /** Screen (client) coordinates to diagram coordinates. */
 export function screenToFlow(point: Point): Point {
   return flow ? flow.screenToFlowPosition(point, { snapToGrid: false }) : point;

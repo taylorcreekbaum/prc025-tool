@@ -2,6 +2,7 @@
 // Nothing here is part of the document.
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import type { ExampleProject } from "../engine/bindings";
 import type { ComponentType, PortKind } from "../model/catalog";
 import type { Point } from "../model/geometry";
 
@@ -104,6 +105,8 @@ export interface UiState {
   /** Canvas zoom factor, for the toolbar read-out. */
   zoom: number;
   notice: Notice | null;
+  /** Built-in example projects from the engine (fetched once at start). */
+  examples: readonly ExampleProject[];
 
   setTheme(theme: Theme): void;
   toggleTheme(): void;
@@ -124,6 +127,7 @@ export interface UiState {
   setZoom(zoom: number): void;
   notify(text: string, tone?: Notice["tone"]): void;
   clearNotice(id?: number): void;
+  setExamples(examples: readonly ExampleProject[]): void;
 }
 
 let noticeCounter = 0;
@@ -145,6 +149,7 @@ export const uiStore = createStore<UiState>((set, get) => {
     resultsHeight: Math.max(RESULTS_MIN_HEIGHT, preferences.resultsHeight ?? RESULTS_DEFAULT_HEIGHT),
     zoom: 1,
     notice: null,
+    examples: [],
 
     setTheme(theme) {
       writePreferences({ theme });
@@ -217,6 +222,9 @@ export const uiStore = createStore<UiState>((set, get) => {
     clearNotice(id) {
       const notice = get().notice;
       if (notice && (id === undefined || notice.id === id)) set({ notice: null });
+    },
+    setExamples(examples) {
+      set({ examples });
     },
   };
 });
