@@ -1,0 +1,50 @@
+{
+  "title": "Typical X/R ratio of three-phase power transformers at 60 Hz",
+  "source": {
+    "standard": "IEEE Std C37.010-2016, IEEE Application Guide for AC High-Voltage Circuit Breakers > 1000 Vac Rated on a Symmetrical Current Basis",
+    "clause": "5.3.2 Resistance of system and typical X/R ratio",
+    "figure": "Figure 30 - X/R range for power transformers at 60 Hz (medium curve)",
+    "table": "Table 25 - X/R multiplier based on transformer cooling class",
+    "method": "Points read from the medium curve of Figure 30 by pixel measurement of the figure as published (axes calibrated on the printed gridlines and tick marks). Reading accuracy is about +/-0.2 in X/R. The standard gives this curve as a figure only; these numbers are a digitisation, not values tabulated by IEEE.",
+    "verified_by_user": false
+  },
+  "usage": {
+    "abscissa": "Three-phase transformer MVA on a forced-oil-and-air (OFAF / FOA) basis. Multiply the transformer's MVA rating by the cooling-class factor below to get the MVA to look up.",
+    "interpolation": "Linear in log10(MVA) between points.",
+    "range_mva": [2.5, 500],
+    "outside_range": "Hold the end value and flag the result: the figure does not extend below 2.5 MVA or above about 500 MVA.",
+    "frequency_hz": 60
+  },
+  "cooling_class_multipliers": [
+    { "class": "ONAN", "rating_mva": "all ratings", "factor": 1.67 },
+    { "class": "ONAF", "rating_mva": "up to 14.9", "factor": 1.33 },
+    { "class": "ONAF", "rating_mva": "16 and up", "factor": 1.25 },
+    { "class": "OFAF", "rating_mva": "all ratings", "factor": 1.00 }
+  ],
+  "medium_curve": [
+    { "mva": 2.5, "x_over_r": 9.5 },
+    { "mva": 3, "x_over_r": 9.9 },
+    { "mva": 4, "x_over_r": 10.3 },
+    { "mva": 5, "x_over_r": 11.0 },
+    { "mva": 6, "x_over_r": 11.5 },
+    { "mva": 7.5, "x_over_r": 12.2 },
+    { "mva": 10, "x_over_r": 13.6 },
+    { "mva": 12, "x_over_r": 14.6 },
+    { "mva": 15, "x_over_r": 16.1 },
+    { "mva": 20, "x_over_r": 18.0 },
+    { "mva": 25, "x_over_r": 19.7 },
+    { "mva": 30, "x_over_r": 21.3 },
+    { "mva": 40, "x_over_r": 23.7 },
+    { "mva": 50, "x_over_r": 25.8 },
+    { "mva": 60, "x_over_r": 27.5 },
+    { "mva": 75, "x_over_r": 29.5 },
+    { "mva": 100, "x_over_r": 32.2 },
+    { "mva": 125, "x_over_r": 34.5 },
+    { "mva": 150, "x_over_r": 36.4 },
+    { "mva": 200, "x_over_r": 39.5 },
+    { "mva": 250, "x_over_r": 41.9 },
+    { "mva": 300, "x_over_r": 43.8 },
+    { "mva": 400, "x_over_r": 46.7 },
+    { "mva": 500, "x_over_r": 48.4 }
+  ]
+}
