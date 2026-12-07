@@ -142,6 +142,11 @@ export async function drag(page: Page, from: Point, to: Point, hold?: () => Prom
   await page.mouse.move(to.x, to.y, { steps: 6 });
   if (hold) await hold();
   await page.mouse.up();
+  // The canvas discards a click that arrives in the same instant as the end
+  // of a drag (the drag library lifts that guard with a zero-delay timer). A
+  // hand cannot click that soon, but a test can when the page is busy: wait
+  // until the page has run its pending timers, so the next click counts.
+  await page.evaluate(() => new Promise<void>((resolve) => window.setTimeout(resolve, 0)));
 }
 
 /** Draw a wire between two ports. */

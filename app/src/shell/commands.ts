@@ -187,7 +187,7 @@ async function reportIntegrity(name: string, repairs: readonly string[], warning
   await ui().ask({
     title: repaired ? "The file was repaired" : "The file needs a look",
     message: repaired
-      ? `"${name}" had entries the diagram cannot show as written. They were put right in the open document; the file itself is unchanged until you save.`
+      ? `"${name}" had entries that could not be used as written. They were put right in the open document; the file itself is unchanged until you save.`
       : `"${name}" was opened as it is. Some entries may not be what was meant.`,
     detail: [repaired ? listed(repairs) : "", warnings.length > 0 ? listed(warnings) : ""].filter(Boolean).join("\n"),
     buttons: [{ id: "ok", label: "OK", primary: true }],
