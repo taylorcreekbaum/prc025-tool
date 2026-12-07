@@ -33,8 +33,10 @@ from the owner's guidance.
 2. The engineer chooses the compliance approach. The tool calculates it and
    documents it.
 3. Where the standard leaves a point open and engineers decide it
-   differently, the tool offers a choice with a stated default. It keeps the
-   number of choices small.
+   differently, the tool offers a choice. The default is the reading of the
+   standard's own text or worked example; the stricter reading is the other
+   option, and each option says which of the two is the more conservative.
+   The number of choices stays small (four).
 4. An arrangement outside the scope is flagged "not supported", with what the
    engineer can do next and where to ask for the feature. The tool does not
    guess.
@@ -126,6 +128,12 @@ A three-winding GSU with a unit on each low-voltage winding is within every
 arrangement: each winding has its own generator zone, the set `G` of section
 8.5 holds one transformer, and the voltage follows section 8.6 (D4).
 
+Several lines between the plant and the grid (Figure 2 of the Application
+Guidelines), or a closed tie between two blocks of (e): each relay on such a
+path is evaluated for all the generation connected to it, when the choice
+`parallel-export-paths` has its default (section 2.3, rule 6). The result
+carries the mark "extends Table 1" (section 3.4 of this plan).
+
 ### 2.3 Application at a relay location
 
 This rule replaces the walks of section 5.4 and the table and notes 3, 4 and
@@ -145,7 +153,7 @@ row that applies decides.
 | --- | --- | --- | --- | --- |
 | 1 | No node of the cut reaches a grid, and one does with the UATs joined | `uatLowSide` | none: `NotApplicable`, `low-side-uat` | |
 | 2 | No node of the cut reaches a grid at all | | `Incomplete`, `no-path-to-transmission` | |
-| 3 | The cut does not split | | `NotSupported`, `parallel-paths` (section 3.3 of this plan) | |
+| 3 | The cut does not split | by rule 6 below: `interconnection`, or none | by rule 6 below: row 5 or 6, or `NotSupported`, `parallel-paths` (section 3.3 of this plan) | |
 | 4 | `B` is empty and the part behind holds the high-voltage terminal of a UAT | `uat` | `uat` | 13a, 13b |
 | 5 | `B` is empty otherwise | `noGeneration` | none: `NotApplicable`, `no-generating-unit-behind` | |
 | 6 | The relay location node reaches a grid without passing a GSU | `interconnection` | `interconnectionSync`, `interconnectionAsync` or `interconnectionHybrid`, by the types in `B` | 14 to 16; 17 to 19; pairs |
@@ -184,6 +192,31 @@ Rules that go with the table:
    calculated voltage (1b, 2b, 7b, 8b, 9b) are `notAvailable` and
    `parallel-flow-not-determined` (Warning) says why and what to do. In-service
    ratios different: `NotSupported`, `parallel-gsu`.
+6. Row 3, the cut does not split (section 5.3, outcome `bothSidesReachGrid`).
+   [Std] Attachment 1, "Multiple Lines": several lines that connect the GSU
+   to the Transmission system are "not directly addressed by the criteria in
+   Table 1"; Figure 2 of the Application Guidelines places the relays on such
+   lines under Options 14 to 19.
+   - *On one of several export paths*: every node of `T` reaches a grid
+     symbol, the cut in place, without passing a transformer of role `gsu`
+     (one of two generator tie lines; a closed tie between two blocks). The
+     choice `parallel-export-paths` decides (section 5 of this plan). Option
+     `allConnectedGeneration`: *behind* is every node connected to a node of
+     `T`, the cut in place, by a path that passes no node holding a `grid`
+     symbol (the search of section 5.3, "behind without a split", kept for
+     this case alone). The relay location node is the first node of `T` in
+     file order, the class is `interconnection`, and row 5 or row 6 and every
+     rule that uses *behind* apply unchanged. The limit is that of the whole
+     generation connected to the element, as with every other path out of
+     service; it is never less restrictive than a share. Units connected
+     only through a grid symbol (another plant on the same grid symbol) are
+     not behind. The element lists the basis entry of the choice, which
+     extends Table 1. Option `notEvaluated`: `NotSupported`,
+     `parallel-paths`.
+   - *Every other case*: a node of `T` reaches a grid only through a GSU
+     (the relay is on one of several transformers in parallel, or in a mesh
+     on the generator side). `NotSupported`, `parallel-paths`, whatever the
+     choice.
 
 Check against Figure 5 of the standard: the CTs at the generator carry the
 unit alone (row 8, Options 1 to 3); the CTs between the UAT tap and the GSU
@@ -241,7 +274,7 @@ configurations belong in the list. Only the entered configurations are
 evaluated (D2, section 7, item 11); the basis record says so (section 3.4 of
 this plan).
 
-No configuration entered (section 7, item 5, with one change, question 2 of
+No configuration entered (section 7, item 5, with one change, question 4 of
 section 8):
 
 1. Every combination of the synchronous units of the relevant units `R` is
@@ -279,7 +312,7 @@ engineer resolved it, without the sentence.
 
 | Code | Case | Message to the user | Way forward shown with it | Feature request |
 | --- | --- | --- | --- | --- |
-| `parallel-paths` | The CTs of the element do not separate generation from the grid: transformers or lines in parallel, a closed tie, a ring. [Std] Attachment 1, "Multiple Lines": not directly addressed by Table 1. | "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries." | "Set an override with the application and with the generating units, or the criterion, to evaluate it for. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025." | yes |
+| `parallel-paths` | The CTs of the element do not separate generation from the grid, and rule 6 of section 2.3 does not evaluate it: transformers in parallel or a mesh on the generator side; or one of several export paths with the choice `parallel-export-paths` set to `notEvaluated`. [Std] Attachment 1, "Multiple Lines": not directly addressed by Table 1. | "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries." | "Set an override with the application and with the generating units, or the criterion, to evaluate it for. On one of several export lines: the compliance choice 'parallel export paths' evaluates every such element for all connected generation. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025." | yes |
 | `parallel-gsu` | Several GSU transformers with different in-service ratios serve the generator zone of the element. | "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio." | "Draw them as one equivalent transformer (the impedance of the parallel combination on one MVA base, the ratio in service) and record this as an assumption, or set an override with the option and the voltage at the relay location." | yes |
 | `no-table1-criterion` | 21 or 51V-C at a UAT; 51V-C at the interconnection. | "Table 1 has no criterion for this relay type at this location." | "Set an override with the application and the option to use and, where they cannot be derived, the criterion and the voltage; or record your own evaluation." | no: a property of Table 1 |
 | `shared-uat-feeder` | The CTs of a UAT element also supply other transformers, loads or reactive devices. | "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone." | "Set an override with Option 13a and the criterion to use; or, where the current was measured at these current transformers, with Option 13b and that statement as the reason; or record your own evaluation." | yes |
@@ -326,22 +359,26 @@ pub struct ChoiceOption {
     pub label: String,
     pub statement: String,         // what the tool does under this option, one sentence
     pub origin: AssumptionOrigin,  // standardText | standardWorkedExample | engineeringJudgement
+    pub effect: AssumptionEffect,  // conservative | neutral | lessConservative, against the standard's text or example;
+                                   // the dialog marks the conservative option "more conservative"
+    pub extends_table1: bool,      // true for parallel-export-paths / allConnectedGeneration only
 }
 ```
 
 *Stored selection.* The typed fields of `StudySettings` stay, each as an
-`Option`; the enums `RestraintEvaluation` and `CapabilitySum` keep their
-values:
+`Option`. The enums `RestraintEvaluation`, `CapabilitySum` and
+`ReactiveWithSynchronous` keep their values; `ParallelExportPaths` is new:
 
 ```rust
 pub struct StudySettings {
-    pub restraint_evaluation: Option<RestraintEvaluation>, // atFullVoltage | atCalculatedVoltage
-    pub capability_sum: Option<CapabilitySum>,             // arithmetic | vectorAtRatedPowerFactor
+    pub restraint_evaluation: Option<RestraintEvaluation>,           // atFullVoltage | atCalculatedVoltage
+    pub capability_sum: Option<CapabilitySum>,                       // vectorAtRatedPowerFactor | arithmetic
+    pub reactive_with_synchronous: Option<ReactiveWithSynchronous>,  // exclude | addAt130Percent
+    pub parallel_export_paths: Option<ParallelExportPaths>,          // allConnectedGeneration | notEvaluated
 }
 ```
 
-`voltageIteration` and `reactiveWithSynchronous` are removed (points 23 and 4
-of section 4).
+`voltageIteration` is removed (point 23 of section 4).
 
 Behaviour:
 
@@ -353,23 +390,27 @@ Behaviour:
 2. All choices are study-wide. No choice of this plan needs a selection per
    element; the instrument per element is the override (section 3.2 of this
    plan).
-3. Where both readings of a choice can be calculated for an option, both are
-   (sections 13.1 and 14.3 do this today). When the outcome of the option
-   (met or not met) differs between them, `choice-changes-outcome` (Warning)
-   is raised on the element; it names the choice, the option in effect and
-   both outcomes. It replaces `restrained-pickup-below-limit` and works in
-   both directions.
+3. For `restrained-overcurrent-voltage` and `capability-sum` both readings
+   are calculated for the option (sections 13.1 and 14.3 do this today).
+   When the outcome of the option (met or not met) differs between them,
+   `choice-changes-outcome` (Warning) is raised on the element; it names the
+   choice, the option in effect and both outcomes. It replaces
+   `restrained-pickup-below-limit` and works in both directions. The other
+   two choices are not calculated twice.
 4. A 51V-R under `atFullVoltage` whose restraint data are not entered is
    evaluated like a 51 (section 13.1); `restraint-data-not-entered` (Info)
    says that the pickup at the voltage of the option was not checked, and the
    basis entry of the choice names the element.
+5. Under `reactive-devices-with-synchronous = exclude`,
+   `reactive-device-not-in-synchronous-criterion` (Info, kept) names on the
+   element the devices that were left out (section 5.6).
 
 What the user sees: one dialog "Compliance choices" built from the catalogue.
 Per choice: the question, the options with the default marked, the passage of
 the standard, the Table 1 options affected, the tag "default" or "selected by
 the engineer", and a field for the engineer's note (section 3.4 of this
 plan). On an element result the choice in effect is shown with its tag where
-it affected an option. The two choices are listed in section 5.
+it affected an option. The four choices are listed in section 5.
 
 ### 3.2 Overrides per element
 
@@ -645,7 +686,7 @@ pub struct NotSupportedInfo {
 
 | Code | Raised when | Lifted by a calculation override with |
 | --- | --- | --- |
-| `parallel-paths` | the cut does not split (section 5.3, outcome `bothSidesReachGrid`) | `application` and `unitsBehind` (a generator-side application also `option` and `voltageKv`, rule 8 of section 3.2), or a self-contained override |
+| `parallel-paths` | the cut does not split (section 5.3, outcome `bothSidesReachGrid`) and rule 6 of section 2.3 does not evaluate the element | `application` and `unitsBehind` (a generator-side application also `option` and `voltageKv`, rule 8 of section 3.2), or a self-contained override |
 | `parallel-gsu` | class `generatorSide`, the set `G` of section 8.5 holds more than one transformer and their in-service ratios differ | `option` and `voltageKv` |
 | `no-table1-criterion` | the cell of section 3.2 is "none" | `application` and `option` within the family; generation and voltage as the stages require |
 | `shared-uat-feeder` | class `uat` and the part behind holds a transformer that is not a UAT attached by its high-voltage port, a load or a reactive device | `option` = 13a and `load`; or `option` = 13b, when every UAT of the element has a usable measurement (section 9.4) and the reason states that the current was measured at the CTs of the element |
@@ -823,10 +864,11 @@ is named by a point.
   and the note under "Engineer's wording, written for: {writtenFor}". The
   interface offers "confirm for the current state" (sets `writtenFor`) and
   "delete", and asks for the note again when a choice is changed in the
-  dialog. A note whose entry no longer exists is returned in
-  `Evaluation.orphanNotes`, raises `basis-note-orphan` (Warning) and is
-  printed in an annex. No note is dropped silently and none is printed as
-  current when it is not.
+  dialog. A note whose entry is no longer in effect (the assumption is no
+  longer applied, the choice no longer exists) is returned in
+  `Evaluation.orphanNotes`, raises the same Warning and is printed in an
+  annex. No note is dropped silently and none is printed as current when it
+  is not.
 
 *What the report prints.* A section "Basis of the study": (1) compliance
 choices: question, option in effect, default or selected, origin, engineer's
@@ -853,7 +895,6 @@ element, "Add assumption", and "Edit wording" on every software entry.
 | --- | --- | --- |
 | `uat-is-a-load` | 39 | no |
 | `switching-state-as-drawn` (state: the devices drawn open) | 7 | no |
-| `reactive-devices-not-in-synchronous-criterion` | 4 | no |
 | `synchronous-condenser-as-static-device` | 5 | no |
 | `application-by-ct-position` | 8, 44, 57 | no |
 | `asynchronous-resources-in-service-together` | 3 | no |
@@ -863,8 +904,10 @@ element, "Add assumption", and "Edit wording" on every software entry.
 | `hybrid-sum-away-from-gsu` | 9 | yes |
 | `three-winding-star-equivalent` | 25, 72 | yes: [Std] Attachment 1, a multiple-winding transformer is "not directly addressed by the criteria in Table 1" |
 
-The other entries are written from the points kept in section 4, as section
-22, rule 3 already states.
+A fourth extension of Table 1 is not a register entry but an option of a
+choice: `choice:parallel-export-paths` with `allConnectedGeneration` (point
+11). The other entries are written from the points kept in section 4, as
+section 22, rule 3 already states.
 
 ### 3.5 What these mechanisms replace
 
@@ -875,11 +918,680 @@ The other entries are written from the points kept in section 4, as section
 | `acceptance`, `Acceptance.covers`, `AcceptanceResult`, the four `acceptance-*` diagnostics, `summary.accepted` (section 16.3) | removed. An arrangement the tool calculates gets its verdict and a basis entry, with the mark "extends Table 1" where it applies. An arrangement it does not calculate is `NotSupported` until an override is set. |
 | `Status::ReviewRequired`, `calculatedStatus`, status codes `beyond-table1`, `beyond-table1-not-calculated`, `ratio-mismatch-unverified`, `summary.reviewRequired`, `summary.beyondTable1` | `Status::NotSupported`, status code `not-supported`, `WithoutOverride`, `summary.notSupported`, `summary.extendedBeyondTable1`, the two override counts. |
 | `Status::EntityEvaluated`, code `accepted-entity-evaluation` | kept as a status; reached only through an override of kind `ownEvaluation`, on an element that is `NotSupported` or `Incomplete`; code `own-evaluation`. Display text "Evaluated by the engineer". |
-| `BeyondTable1Code`, `BeyondTable1Reason`, `ElementResult.beyondTable1`, `OptionResult.beyondTable1` | `NotSupportedCode`, `NotSupportedReason`, `ElementResult.notSupported`. The codes `multi-winding-transformer`, `no-table1-row` and `hybrid-not-at-gsu` become register entries with `extendsTable1`; `multiple-lines` joins `parallel-paths`. |
+| `BeyondTable1Code`, `BeyondTable1Reason`, `ElementResult.beyondTable1`, `OptionResult.beyondTable1` | `NotSupportedCode`, `NotSupportedReason`, `ElementResult.notSupported`. The codes `multi-winding-transformer`, `no-table1-row` and `hybrid-not-at-gsu` become register entries with `extendsTable1`; `multiple-lines` becomes the option `allConnectedGeneration` of the choice `parallel-export-paths` (it extends Table 1) or, under the other option, the reason `parallel-paths`. |
 | `notLoadResponsive` and its reference, `tripsGenerator` and its basis, `scheme` and `schemeBasis`, enum `SchemeRole`, `Line.exportOnly`, `Line.exportBasis`, class `transmissionLine`, the status codes `not-load-responsive`, `transmission-line-prc-023`, `does-not-trip-generator`, `comm-supervisor-no-trip-on-loss`, `summary.notApplicableClaimed` (sections 4.3, 9.3, 16.1 rules 4, 5, 8, 10) | override of kind `notSubject` with `statementType`; one status code `not-subject-by-statement`; `summary.notApplicableByStatement`; the result shows what the tool determines without the statement. |
-| `StudySettings.restraintEvaluation`, `.capabilitySum` | the same fields as `Option`, described by `catalog().choices`. `.voltageIteration` and `.reactiveWithSynchronous` are removed. |
+| `StudySettings.restraintEvaluation`, `.capabilitySum`, `.reactiveWithSynchronous` | the same fields as `Option`, described by `catalog().choices`; `.parallelExportPaths` is added; `.voltageIteration` is removed. |
 | Section 22: `Evaluation.assumptions`, `ElementResult.assumptions`, `OptionResult.assumptions` | `Evaluation.basis` and the two `basis` key lists. The type `Assumption` and `catalog().assumptions` stay as the software's part of the record. |
 
 ---
 
-<!-- PART-2 -->
+## 4. Triage
+
+Decisions: KEEP (plain rule of the simple engine), CHOICE (becomes a
+compliance choice), NOT-SUPPORTED (the arrangement is flagged), REMOVE (the
+machinery goes; the case is reached through an override or through inputs),
+MERGE (folded into another rule). Where a point has two parts, the first word
+is the decision counted in section 4.2. "Section 2.3" and "section 3.x" in
+this table are sections of this plan; all other numbers are sections of the
+rules.
+
+### 4.1 The 74 points of section 23
+
+| # | Rule in a few words | Decision | Reason | Touches |
+| --- | --- | --- | --- | --- |
+| 1 | Asynchronous MVA basis: larger of nameplate and reported | KEEP | In scope (g); the standard allows a higher basis, not a lower one. `reportedMva` is listed in the basis record as a selection made through an input | 4.1; `reported-below-nameplate` |
+| 2 | Every in-service unit at full P and Q | KEEP | D2 | 7 item 2 |
+| 3 | No configurations: every combination up to 8 relevant units; above 8 the "all units only" proof | KEEP the enumeration and the bound (D2), with one change: the asynchronous resources of `R` are in or out of service together and count as one (section 2.4, question 4). REMOVE items 6a and 6b: above the bound the configurations are a required entry (missing input at `operatingConfigurations`, `Incomplete`) | The proof is the largest single rule of section 7. A required entry is safe and is the engineer's own statement of how the plant runs. An asynchronous plant is one case | 7 items 5, 6; 10.1; `OptionResult.allUnitsOnly`; `all-units-configuration-only`, `configuration-enumeration-limit`; register entry `asynchronous-resources-in-service-together`; fixture `vb18-twelve-feeders` |
+| 4 | Reactive devices with synchronous generation left out; alternative at 130 % | CHOICE: `reactive-devices-with-synchronous` | A gray area that engineers decide differently; one rule; the setting exists today | 5.6; `StudySettings.reactiveWithSynchronous` (now `Option`); `reactive-device-not-in-synchronous-criterion` (kept) |
+| 5 | Synchronous condenser treated as a static device | KEEP the rule; REMOVE the Warning | One register entry says it (`synchronous-condenser-as-static-device`); a higher `ratedMvar` can be entered | 4.1 item 6; `synchronous-condenser-not-addressed` |
+| 6 | Generating unit behind a UAT left out with a basis | NOT-SUPPORTED: `generation-behind-uat`, on every enabled element | The owner's own example of an edge case | 4.1 item 4; `notCountedBasis` (two types); diagnostics `generation-behind-uat`, `generation-behind-uat-no-basis`; fixture `v11-open-device-and-unit-behind-uat` |
+| 7 | One switching state; an element that would gain generation with an open device closed is flagged or `Incomplete` | REMOVE the what-if, which re-runs the topology for every open device. One state stays (register entry `switching-state-as-drawn`). In its place, with no re-run: a unit cut off from every grid by a device drawn open is `generating-unit-not-connected` (Error, every enabled element, section 2.1 item 5); `open-device-bounds-element` (Warning) on every element whose part behind has a device drawn open on its boundary, naming the device. Reachable: the other state is its own study, or an operating configuration | A unit is taken out of service by a configuration, not by a breaker | 1; 5.5 further rule 6; `alternate-configuration-not-evaluated`, `generation-behind-open-device`; `Breaker.normallyOpenBasis` |
+| 8 | Relay between one unit and its GSU: application by relay type | MERGE: section 2.3, rows 8 to 11 and rules 1 and 2. Synchronous: the unit rows, a 67 the GSU rows (note 1 of section 6 kept for the 67). Asynchronous: by `B` against `Z` alone | Options 1 and 7, 2 and 8, 4 and 10, 5a and 11 give the same limits; Option 5b must not reach the relay that carries the plant | 6 note 1; `Derivation.applicationCandidates`; fixtures `v06-relay-between-unit-and-gsu`, `v16-option-5b-on-the-gsu`, `vb07-walk-toward-the-gsu` |
+| 9 | Hybrid vector sum away from the GSU, marked | KEEP the sum; the mark becomes register entry `hybrid-sum-away-from-gsu`, which extends Table 1 | Hybrid plants are in scope (h) | 6 note 2; `hybrid-not-at-gsu` |
+| 10 | Hybrid: voltage of the synchronous option in every configuration | KEEP | [Std] Attachment 1; conservative with asynchronous units alone | 9.4 |
+| 11 | No split at the interconnection: units reached without a grid symbol are behind; parallel transformer paths: lowest voltage | CHOICE: `parallel-export-paths` for an element on one of several export paths (section 2.3, rule 6). The first sentence of the point is the option `allConnectedGeneration`; the other option flags. The part on parallel transformer paths is NOT-SUPPORTED: `parallel-paths` | [Std] "Multiple Lines" are not directly addressed; Figure 2 places these relays under Options 14 to 19. One search, kept from 5.3 | 5.3 ("behind without a split"); 5.5 rules 7, 8, further rule 5; `multiple-lines`; `StudySettings.parallelExportPaths`; fixtures `v25-two-plants-on-one-grid`, `figure3-line-relays-two-grids` |
+| 12 | Relay types without a row use the nearest row, marked | MERGE: derived-cell table of section 3.2; register entry `row-of-nearest-relay-type` (extends Table 1); a verdict is given | Same measured quantity, same formula; documented and marked in place of a review gate | 9.2 († marks); `no-table1-row` |
+| 13 | No criterion for 21 and 51V-C at a UAT and 51V-C at the interconnection | NOT-SUPPORTED: `no-table1-criterion` | Table 1 has none; D6 | 9.2 (x marks); 16.1 rules 13, 14; fixture `v14-no-criterion-and-delta-cts` |
+| 14 | Trip units use the overcurrent rows | KEEP | [Std] Attachment 1 | 9.2 |
+| 15 | `tripsGenerator = false` read only at a UAT | MERGE: override of kind `notSubject`, `statementType = doesNotTripGenerator` | One record for every statement that takes an element out | 16.1 rule 8, note 1; `tripsGenerator`, `tripsGeneratorBasis`; `trips-generator-flag-ignored` |
+| 16 | Several UATs behind one set of CTs: limits summed | KEEP | Plain sum; in scope | 9.4 |
+| 17 | Option 13b only with a measurement at or above the Real Power basis of `associatedUnits` | KEEP | Self-check against a measurement taken at part load | 9.4; `associatedUnits`; `measurement-not-usable`; fixtures `v02-*` |
+| 18 | Ratio chain through every transformer between relay and GSU; their impedance neglected | KEEP | Numerical method | 8.2, 8.5 |
+| 19 | LTC at the end giving the lowest relay voltage | KEEP | [Std] Attachment 1, "Transformers" | 8.3 |
+| 20 | Absent `ltc` means none; DETC must be stated | KEEP | Principle 9 | 8.3 |
+| 21 | Per-unit convention of the "b" options | KEEP | Worked example | 8.5 |
+| 22 | Flow through the GSU for the "b" voltage | KEEP | D2; needed for (b) and (f) | 8.5 |
+| 23 | `standardOnePercent` iteration | REMOVE. The closed form stands (D5), with register entry `closed-form-calculated-voltage`. Reachable: the hand value of the standard is entered as `elementOverride.voltageKv` | A numerical detail, not a compliance decision: 0.999615 against 0.999610 per unit on the Option 1b example | 8.5; `StudySettings.voltageIteration`, enum `VoltageIteration`, `VoltageMethod::StandardOnePercent`; `voltage-iteration-exact-used` |
+| 24 | Typical X/R curve | KEEP | D3; the resistance selection is listed in the basis record | 8.4 |
+| 25 | Three-winding star equivalent | KEEP | D4; asked for by the owner | 8.6 |
+| 26 | Unit-level field-forcing results summed, lowest coincident voltage | MERGE into point 27: a unit-level result is used only when exactly one synchronous unit is in service behind the element and no transformer lies between; no summing. Several units: the result is entered on the element | The sum of separate simulations is not a simulation of the plant | 8.7 rule 3; `SyncGenerator.fieldForcing` stays |
+| 27 | A simulation is usable only with location, initial MW, reference, date and case | KEEP | D7 | 8.7; `simulation-not-usable` |
+| 28 | Strict comparisons | KEEP | [Std] "less than", "greater than" | 10.2 |
+| 29 | Largest margin governs; ties to the more precise option | KEEP | D1 | 10.3 |
+| 30 | Delta CTs: overcurrent by 1/sqrt(3); distance and voltage-dependent by an entered factor | KEEP | Already a flexible input; listed in the basis record | 11.2; `delta-ct-conversion-*` |
+| 31 | Unverified ratio mismatch: verdict for every combination, `ReviewRequired` when they differ | REMOVE the combinations. In their place one rule: a programmed ratio that differs from an installed ratio of source `unverified` is a missing input at the `basis.source` of that CT or VT (`Incomplete`) until the engineer states the source. With the source stated the installed ratio is used (register entry `installed-ratios-used`) and the mismatch Warnings stay. Question 5 | Up to four verdicts per element for an error of the data; the file itself says nobody confirmed the value the verdict would rest on | 11.3 rule 4; 16.1 rule 17; `RatioAlternative`, `ratioAlternatives`; status code and diagnostic `ratio-mismatch-unverified`; fixture `v19-two-unverified-ratios` |
+| 32 | Distance tested along the load-angle ray; reshaped characteristics flagged | KEEP | Numerical method | 12 |
+| 33 | 51V-R compared at full restraint voltage, or at the option's voltage | CHOICE: `restrained-overcurrent-voltage` | Table 1 does not say at which restraint voltage | 13.1; `StudySettings.restraintEvaluation` (now `Option`); `restrained-pickup-below-limit` becomes `choice-changes-outcome` |
+| 34 | Option 5b: arithmetic or vector sum of the capability currents; curve and tolerance rules; not offered on the GSU | CHOICE: `capability-sum` for the sum; the default becomes the vector sum of the standard's example (question 3). The curve and tolerance rules are kept. "Not on the GSU" merges into section 2.3, rule 1 | The standard's example uses the vector sum; the arithmetic sum is the stricter option | 14; 6 note 4; `StudySettings.capabilitySum` (now `Option`); fixtures `v09-*`, `v16-option-5b-on-the-gsu` |
+| 35 | Exclusions 6 and 7 | KEEP | In scope | 15 |
+| 36 | Curve constants and presets to be verified | KEEP | D9 | 14.1 |
+| 37 | Multiples of the CT rating | KEEP | Numerical method | 11.1 |
+| 38 | A bus always ends a walk; relay between plant equipment and a line | REMOVE. Reachable: every line relay is evaluated; a relay on a Transmission line is taken out by an override of kind `notSubject` (`statementType = transmissionLine`), with `statement-on-only-path` as self-check | The walks are removed (point 56) | 5.4; 5.5 further rule 7; `non-export-line-without-bus`; fixtures `t16-*` |
+| 39 | UAT classes decided with every UAT open | KEEP, widened: every UAT is open for all topology (section 2.1, item 4); register entry `uat-is-a-load` | One network in place of two | 5.5; fixture `t10c-paralleled-uats` |
+| 40 | A custom curve is never read slower than its points | KEEP | Numerical method | 14.1 |
+| 41 | Element summing inputs with different ratios: lowest effective ratio | NOT-SUPPORTED: `summed-inputs-different-ratio`. Summing inputs of equal ratio stays | A relay-specific scaling rule; the engineer models the element on one input and records the assumption | 11.4; diagnostic `summed-inputs-different-ratio`; fixtures `t12-*` |
+| 42 | Migration from file format 1 | KEEP, retargeted to the new model (section 6.3 of this plan) | The owner has a build that writes format 1 files; a later build must open them | 20.3; `migrate.rs`; fixtures `project-v1.json`, `v1/a-` to `j-` |
+| 43 | Relay location node by the smallest `g - u` | MERGE: the grid-side node of the cut; without a split the first node of `T` in file order (section 2.3, rule 6; section 3.2, rule 8) | A split gives the node; the other cases need no ranking | 5.3 |
+| 44 | "At a unit" only when nothing but the unit and VTs | MERGE: section 2.3, row 8, "the unit alone" | Same test, made on the part behind | 5.4 rule 2 |
+| 45 | Parallel GSUs as a current divider within 0.5 % of ratio | NOT-SUPPORTED: `parallel-gsu` when the in-service ratios differ. With equal ratios the options that need only the ratio are evaluated and the "b" options are `notAvailable` (`parallel-flow-not-determined`, kept, reworded). The current divider and the 0.5 % group are removed | The engineer draws one equivalent transformer or enters the voltage; nothing else about such a plant is undetermined | 8.5 ("transformers in parallel"); 10.1; `ParallelGroupUse`, `VoltageBasis.parallelGroup`, `TransformerFlow.share`; fixtures `v04-*`, `vb09-*` |
+| 46 | Distance toward generation tested reversed; no stated direction: both ways | KEEP | Conservative; part of the characteristic test | 9.1, 12.1; `distance-orientation-not-stated` |
+| 47 | No default for unit count, CT connection, 51V voltage unit, nominal voltage basis, distance offset | KEEP | Principle 9 | 19.3 |
+| 48 | Shared UAT feeder: Option 13a over every transformer, marked | NOT-SUPPORTED: `shared-uat-feeder` | Option 13 is written for the UAT alone | 5.5 further rule 8; 9.4; `uat-feeder-shared`; fixture `v12-shared-uat-feeder` |
+| 49 | `NotApplicable` is not reached through a defect | MERGE: the principle stays as a note of section 16.1. Its cases: a unit that reaches no grid (unconnected, or behind a device drawn open) is the Error `generating-unit-not-connected`; a unit behind a UAT is point 6; both are decided before the location rules | | 4.1, 5.5, 16.1 |
+| 50 | A simulation is used only at the place it was taken | KEEP. `remoteEndOfLine` is required when, with the lines removed from the part behind, no GSU high-voltage terminal is reached from the cut; this needs no walk | Guards a reach 44 % too long (section 8.7) | 8.7; `Derivation.simulationLocation` |
+| 51 | `EntityEvaluated` | KEEP, reached only by an override of kind `ownEvaluation`, where the tool gives no verdict (`NotSupported` or `Incomplete`) | D6 asks for a way out that is not a pass | 16.3 rule 5 |
+| 52 | Entered configurations are not extended; Warning when the aggregate is never evaluated | KEEP | D2; the entered list is the engineer's approach | 7 items 10, 11 |
+| 53 | Statements that take an element out need a basis and are counted separately | MERGE: override of kind `notSubject` (reason, reference, by and date required); `summary.notApplicableByStatement`; the result shows what the tool determines without the statement | | 4.3, 6, 16.1; `summary.notApplicableClaimed` |
+| 54 | All CTs of one element in one voltage level | KEEP | A sum across a transformer is the current of no Element | 5.1; `summed-cts-different-voltage-level` |
+| 55 | Neutral-lead CTs measure that unit alone | KEEP | Common at generator relays | 5.2 |
+| 56 | Walk rules: open breaker, plant conductor, load and reactive device | REMOVE. Reachable: the application follows the sets of section 2.3 (register entry `application-by-ct-position`) and can be overridden | Largest rule set of section 5; replaced by set tests on `B`, `Z` and the part behind | 5.4 rules 1 to 9 and definitions; 4.3 (plant conductor); `line-on-generator-side`; `Derivation.walks`, `.onGsu`, `.atUnit`, `.appliedOnElement`, type `WalkEnd`; fixtures `vb07-*` |
+| 57 | Two or more units on one node are not "a unit" | MERGE: section 2.3, rows 8 and 9. A cross-compound set is given the unit rows by an override of the application | | 5.4, 6 note 5 |
+| 58 | Units of the calculation where several GSUs serve one zone; parallel group at the lowest ratio | KEEP the units of the calculation (needed for a three-winding GSU and for (b) and (f)). The parallel group goes with point 45 | | 8.5; 7 item 3 |
+| 59 | The high-voltage side is port `hv` or `w1` | KEEP | Guards the UAT classes | 4.2; `transformer-winding-order` |
+| 60 | 51V-R: the margin is that of the deciding comparison | KEEP | Numerical method | 10.2, 13.1 |
+| 61 | File reading: repeated key, `null`, display values | KEEP | Robust interface | 20.2 |
+| 62 | Kind and curve must agree; stand-alone 50 on the GSU high side is calculated and held for review | KEEP kind and curve. The stand-alone 50 merges into the derived-cell table of section 3.2 and receives a verdict with the mark "extends Table 1"; a supervisory element of a scheme that cannot trip on loss of communications is taken out by an override of kind `notSubject` | The guidelines state that instantaneous elements have the same loadability issue | 9.1, 9.3; `scheme`, `schemeBasis`, enum `SchemeRole`; `scheme-role-ignored`; fixture `v24-kind-and-curve-at-the-interconnection` |
+| 63 | Exclusion 3 | KEEP. `Compliant` of the supervised element holds the exclusion, also when compliant by override (the exclusion result says so); `NotSupported`, `EntityEvaluated` and `NotApplicable` by statement do not | | 15 rules 8, 9 |
+| 64 | Sign of the distance offset | KEEP | | 12.1 |
+| 65 | A transformer without a role makes every connected element `Incomplete` | KEEP | | 4.2; `transformer-role-missing` |
+| 66 | Acceptance: unknown code in `covers` | REMOVE. Not needed: the acceptance is removed and an own evaluation names no code | | 16.3 rule 7; `acceptance-code-unknown` |
+| 67 | Fingerprint ignores swapped ends and bus ports | KEEP | | 21.2 |
+| 68 | Hard ranges | KEEP, with the ranges of the override fields added (section 3.2, rule 9) | | 19.3 |
+| 69 | Option 5b counts under D1 | KEEP | D1 | 10.3, 14.4 |
+| 70 | Exclusions 1, 2, 4, 5 claimed, not verified; Exclusion 8 on the trip unit | KEEP | | 15 |
+| 71 | Plausibility thresholds | KEEP | Self-check; no verdict changes | 18 |
+| 72 | A three-winding GSU or collector transformer between relay and grid puts the element beyond Table 1 | REMOVE the review gate. The element is evaluated by section 8.6 and carries register entry `three-winding-star-equivalent`, which extends Table 1 | The owner asked for the three-winding model | 5.5 further rule 4; 8.6 item 7; `multi-winding-transformer`; fixture `t14-three-winding-gsu` |
+| 73 | File format 2 is unreleased and changed in place | KEEP | | 20.1 |
+| 74 | State of the work: engine and report not implemented | KEEP | | 18, 21.1; `engine-not-implemented` |
+
+### 4.2 Count
+
+| Decision | Points | Count |
+| --- | --- | --- |
+| KEEP | 1 to 3, 5, 9, 10, 14, 16 to 22, 24, 25, 27 to 30, 32, 35 to 37, 39, 40, 42, 46, 47, 50 to 52, 54, 55, 58 to 65, 67 to 71, 73, 74 | 49 |
+| CHOICE | 4, 11, 33, 34 | 4 |
+| NOT-SUPPORTED | 6, 13, 41, 45, 48 | 5 |
+| REMOVE | 7, 23, 31, 38, 56, 66, 72 | 7 |
+| MERGE | 8, 12, 15, 26, 43, 44, 49, 53, 57 | 9 |
+
+Five of the points kept lose a part (3, 5, 9, 58, 62). In section 23 of the
+rules the points that stay keep their numbers; the 21 that leave as rules of
+their own (REMOVE, NOT-SUPPORTED, MERGE) are listed once at its end with
+where each went.
+
+### 4.3 Other rules, statuses, codes and fields that exist only for an arrangement outside the scope
+
+Sections 4 to 18 of the rules, apart from what the points above already name.
+
+| Section | Item | Decision | Reason | Touches |
+| --- | --- | --- | --- | --- |
+| 4.3 | `Line.exportOnly`, `Line.exportBasis`, class `transmissionLine`, rule 1 of 5.5, rule 5 of 16.1 | MERGE: override of kind `notSubject`, `statementType = transmissionLine`, on the element | A line is a conductor with a nominal voltage; whether a relay on it is subject is the engineer's statement | `line-declared-not-export-only`, `non-export-line-is-only-path` (becomes `statement-on-only-path`), `multiple-export-lines`; `LocationClass::TransmissionLine` |
+| 4.3 | Plant conductor: a line on the generator side is passed through and its statement not read | REMOVE | No statement is left on a line | `line-on-generator-side` |
+| 5.3 | Outcome `bothSidesReachGrid` evaluated on the generator side; "behind without a split" in general | NOT-SUPPORTED: `parallel-paths`; the search stays for the one case of section 2.3, rule 6 (point 11) | | `Derivation.split` keeps its three values |
+| 5.4 | The whole section: the Element the relay is applied on, by walks | REMOVE (point 56); replaced by section 2.3 | | `Derivation.walks` and the fields named at point 56 |
+| 5.5 | Rules 2 and 3 on a second, UAT-opened network | MERGE: one network with every UAT open (point 39) | | 5.5 |
+| 5.5 | Further rules 2 and 3: `no-gsu-on-path`, `two-gsu-in-series` | KEEP as Errors of the derivation; a self-contained override sets them aside (section 3.2, rule 7) | Defects of the roles; the message says which role to change | 18; `DiagnosticInfo.derivation` |
+| 5.5 | Further rule 5: parallel transformer paths at the lowest voltage | NOT-SUPPORTED: `parallel-paths`, `parallel-gsu` (points 11, 45) | | 5.5; 8.2 |
+| 6 | Table and notes 1, 3, 4, 5 | MERGE: section 2.3. Note 1 stays for the 67; note 3 (`appliedOn` within the class) becomes the override of the application, any application, boundary by measured quantity | The owner's override | see section 3.5 |
+| 7 | Item 6: proof that "all units in service" is the most restrictive case | REMOVE (point 3) | | 7; 10.1 |
+| 8.1 | Interconnection nominal voltage taken first from "the line the relay is on (section 5.4)" | MERGE: "a `bus` in the relay location node; a `line` with a terminal in that node; a `grid` in that node; then along the path to the grid" | Section 5.4 is removed; the result is the same for every element on a line | 8.1 |
+| 8.5 | Rule 3: several GSUs that are not a parallel group leave the "b" options unavailable | KEEP for equal in-service ratios (`parallel-flow-not-determined`); NOT-SUPPORTED for different ratios (point 45) | | 8.5 |
+| 9.2 | † and x marks | MERGE: derived-cell table of section 3.2 (points 12, 13) | | 9.2 |
+| 9.3 | Scheme roles | MERGE (point 62) | | 9.3; 16.1 rule 10 |
+| 10.3 | `optionOverride` | MERGE: `elementOverride.option` | | 10.3 |
+| 11.3 | Rule 4, verdict per ratio combination | REMOVE (point 31) | | 11.3 |
+| 16.1 | Rules 4, 5, 8, 10: four statements with four pairs of fields | MERGE: override of kind `notSubject`; one status code | | `not-load-responsive-claimed`; four status codes |
+| 16.1 | Rules 13, 14, 16, 17; status `ReviewRequired`; `calculatedStatus` | REMOVE; replaced by `NotSupported` and `WithoutOverride` | | 16.2, 17.1, 17.2 |
+| 16.3 | Acceptance with `covers` | REMOVE; replaced by the override (points 51, 66) | | `acceptance-incomplete`, `acceptance-does-not-cover`, `acceptance-code-unknown`, `acceptance-not-needed` |
+| 17 | `Summary.reviewRequired`, `.beyondTable1`, `.accepted`, `.notApplicableClaimed` | REMOVE; `Summary.notSupported`, `.compliantByOverride`, `.nonCompliantByOverride`, `.notApplicableByStatement`, `.extendedBeyondTable1` added | Principle 6 | 17.2 |
+| 22 | Register as a list of ids per element | MERGE: basis record (section 3.4) | D8 extended | 22 |
+
+Sections 12 to 15 hold nothing that exists only for an arrangement outside the
+scope. They change only where they name a removed status, field or default
+(section 13.1, the study setting and the Warning; section 14.3, the default
+of the sum; section 15, rule 9).
+
+### 4.4 Check against the safety property
+
+Every change ends in a correct result by the simple rule, in a visible flag,
+or in the engineer's documented override.
+
+| Change | What prevents a silent pass or a silently wrong number |
+| --- | --- |
+| Application by the sets `B` and `Z` (section 2.3) | Asynchronous generation is decided by `B` against `Z` alone, so Option 5b is never in the cell of the relay that carries the plant, however the plant is drawn. Two fixtures of one plant (one symbol, feeder by feeder) assert the same application. `Derivation` reports `B`, `Z` and the row used. |
+| Review gates removed for a three-winding GSU, a row of the nearest relay type, a hybrid sum away from the GSU, a stand-alone 50 | The verdict carries the mark "extends Table 1" beside the status; the entry is printed in full on the element page and first in the report; `summary.extendedBeyondTable1` counts the elements. |
+| Element on one of several export paths evaluated for all connected generation | The limit is never less restrictive than a share; the mark "extends Table 1" and the basis entry of the choice are on the element. Under the other option the element is `NotSupported`. |
+| No split anywhere else | `NotSupported`, `parallel-paths`. |
+| Several GSU transformers on one generator zone | Equal ratios: the "b" options are `notAvailable` with a Warning that says why. Different ratios: `NotSupported`, `parallel-gsu`. No voltage is referred through a ratio the tool had to pick. |
+| Ratio combinations removed | A mismatch against an unverified installed ratio is a missing input (`Incomplete`) until the source is stated; afterwards `ct-ratio-mismatch` and `vt-ratio-mismatch` stay on the element. |
+| Open-device what-if removed | A unit that reaches no grid is an Error on every enabled element, never a silent reduction of generation. `open-device-bounds-element` names the device on every element whose part behind ends at it. The basis entry `switching-state-as-drawn` lists every device drawn open and is marked as selected by the engineer. |
+| `exportOnly` removed | Every line relay is in the study until the engineer states otherwise. |
+| Statement "not subject" | Reason, reference, by and date required; the result shows what the tool determines without the statement; `statement-on-only-path` warns for a Transmission-line statement on the only connection of generation; counted in `summary.notApplicableByStatement`. |
+| Calculation override | Boundary by measured quantity; reason required, and a reference for every entered number; tool's value and entered value side by side with their ratio; `override-less-restrictive`; the criterion is labelled "margin of Table 1 included"; status text "(override)"; counted apart from the verdicts of the tool. |
+| Self-contained override sets aside Errors of the derivation | The Errors stay in the diagnostics and under `withoutOverride`; an Error on the element's own record always decides; no entered value is ever ignored (`override-invalid`). |
+| Own evaluation | Only where the tool gives no verdict; never `Compliant`; shown with the tool's status beside it; counted in `summary.entityEvaluated`. |
+| Not supported | Never `Compliant`; ranks worse than `Compliant` in every roll-up. |
+| More units than the bound, no configuration | `Incomplete` until configurations are entered; the one-action entry states what the engineer asserts by it. |
+| Asynchronous resources in service together | Table 1 states the asynchronous criteria for the maximum aggregate at a fixed voltage; a hybrid element is evaluated with the resources in and out of service; entered configurations decide; register entry. |
+| Every UAT open | A generating unit cannot stay unseen behind a UAT: every enabled element is flagged. |
+| Choices | Typed fields; a wrong value does not load. Each entry reads "default of the software" or "selected by the engineer". `choice-changes-outcome` when the stricter reading of a method choice decides the option differently; `restraint-data-not-entered` when the stricter comparison could not be made. |
+| Default of the Option 5b sum changed to the vector sum | It is the method of the standard's example. The arithmetic sum is still calculated and shown, and the Warning is raised when it would decide the option differently. |
+| Iteration of the standard removed | The closed form is D5; the difference is 5 parts in a million on the standard's example; the register entry quotes it. |
+| Unit-level field-forcing results no longer summed | The "c" option is `MissingInputs` until a simulation is entered on the element. |
+| Engineer's notes | A note never replaces the software's statement; a note written for another state is printed as such. |
+| Migration from format 1 | A statement of format 1 that took an element out, or chose its rows, is not carried over: the element is evaluated and a note says so. A migrated study can lose a result and never gains a pass (section 20.3). |
+
+---
+
+## 5. Compliance choices
+
+Four choices, all study-wide. The default is the reading of the standard's
+own text or worked example (the owner's brief: the least conservative, most
+precise option the available information allows); the stricter reading is the
+other option. The exception is the fourth choice, where the diagram allows
+only one calculation and the other option is the flag.
+
+| Id (stored in) | Question as the engineer reads it | Options | Default, and why | More conservative option | Affects |
+| --- | --- | --- | --- | --- | --- |
+| `restrained-overcurrent-voltage` (`study.restraintEvaluation`, point 33) | "A voltage-restrained overcurrent element (51V-R): which pickup is compared with the limit?" | `atFullVoltage`: the pickup setting at 100 % restraint voltage. `atCalculatedVoltage`: the effective pickup at the voltage of the option | `atFullVoltage`. Table 1 states the criterion for the pickup setting, and the Option 2a example of the Application Guidelines treats 50, 51 and 51V-R alike | `atCalculatedVoltage`: the restraint multiplier never exceeds 1 (example of section 10.2: pickup 45,000 A, limit 42,991 A, 0.90 per unit: +4.7 % against -5.8 %) | Options 2a, 2b, 2c, 5a; a 51V-R under Options 8a to 8c, 11, 13a, 13b, 15a, 15b, 18 |
+| `capability-sum` (`study.capabilitySum`, point 34) | "Option 5b: how are the capabilities of the resources and reactive devices behind the element added?" | `vectorAtRatedPowerFactor`: complex powers added, each resource at its rated power factor, reactive devices as Reactive Power. `arithmetic`: the current magnitudes added | `vectorAtRatedPowerFactor`. It is the method of the standard's own Option 5b example (Eq. 71 to 76: 102.0 MW + j83.2 Mvar = 131.6 MVA, 3470 A; printed there as 3473 A from rounded values). This changes today's default (question 3) | `arithmetic`: 3690 A on the same example, 6.35 % higher; the upper bound, reached with every contribution in phase. Both sums stay in the result | Option 5b |
+| `reactive-devices-with-synchronous` (`study.reactiveWithSynchronous`, point 4) | "Static or dynamic reactive devices behind an element that has only synchronous generation behind it: are they part of the criterion?" | `exclude`: left out. `addAt130Percent`: their rated Mvar is added as an asynchronous contribution with the 130 % margin, vector sum of section 9.4 | `exclude`. The rows for synchronous generation (Options 1 to 3, 7 to 9, 14 to 16) name no reactive device; Table 1 names them in the asynchronous rows only | `addAt130Percent` (review data, plant (b) with 20 Mvar on the generator bus: Option 8a rises from 7,704.9 A to 8,687 A) | Options 1a to 1c, 2a to 2c, 7a to 9c, 14a to 16b. With an asynchronous unit in service behind the element the devices are always included [Std]; that is not part of the choice |
+| `parallel-export-paths` (`study.parallelExportPaths`, point 11) | "An element on one of several paths between the GSU and the Transmission system (two generator tie lines, a closed tie between blocks): which generation is it evaluated for?" | `allConnectedGeneration`: all generation connected to the element without passing a grid symbol, as with every other path out of service. `notEvaluated`: the element is flagged "not supported"; the engineer names the generation or the criterion by an override (a share, a simulated flow) | `allConnectedGeneration` (question 2). Figure 2 of the Application Guidelines places these relays under Options 14 to 19; from the one-line diagram alone it is the one criterion that can be calculated; it is never less restrictive than a share. The result extends Table 1 ([Std] Attachment 1, "Multiple Lines") and is marked | `allConnectedGeneration` | Options 14a to 19 for an element whose cut does not split (section 2.3, rule 6) |
+
+Passages recorded in the catalogue (`ChoiceInfo.passage`): Table 1, column
+"Pickup Setting Criteria" of Options 2a to 2c and 5a; Table 1, Option 5b, and
+the Option 5b example of the Application Guidelines; Table 1, Options 1 to 3,
+7 to 9 and 14 to 16, and Attachment 1, "Generators"; Attachment 1, "Multiple
+Lines", and Figure 2 of the Application Guidelines.
+
+Not made a choice, because one plain rule is enough and an input or the
+override covers the rest:
+
+- the method of the calculated voltage (point 23): the closed form stands
+  (D5); the iteration of the standard differs in the sixth digit; a hand
+  value is entered as `elementOverride.voltageKv`;
+- the asynchronous MVA basis (point 1, input `reportedMva`) and the Real
+  Power basis of a synchronous unit (input `electedMw`);
+- the resistance of an impedance entered as Z only (D3): already a required
+  selection per transformer, listed in the basis record;
+- the stand-alone 50 at the interconnection (point 62): a verdict with the
+  mark "extends Table 1"; a supervisory element is taken out by the
+  engineer's statement;
+- a programmed ratio that differs from an unverified installed ratio (point
+  31): the source of the installed ratio is a required entry (question 5).
+
+---
+
+## 6. What is deleted, merged and added
+
+### 6.1 Deleted or merged
+
+Rules (sections of `docs/architecture.md`):
+
+- 4.1: unit behind a UAT left out with a basis (item 4); 4.3: the export-only
+  statement and the plant conductor.
+- 5.3: the `g - u` rule; "behind without a split" stays for section 2.3,
+  rule 6 of this plan alone. 5.4: the whole section. 5.5: rules 1, 7 and 8,
+  further rules 4 to 8, the second network.
+- 6: the table and notes 3, 4 and 5, replaced by section 2.3 of this plan;
+  note 1 stays for the 67.
+- 7: item 6. 8.1: the reference to section 5.4. 8.5: the iteration of the
+  standard and "transformers in parallel". 8.7: the summing of rule 3.
+- 9.2: the † and x marks; 9.3: scheme roles. 10.3: `optionOverride` wording.
+- 11.3: rule 4; 11.4: the effective ratio of summed inputs.
+- 16.1: rules 4, 5, 8, 10, 13, 14, 16, 17; 16.3: the whole section.
+- 22: rewritten as the basis record. 23: 21 of 74 points leave the list as
+  rules of their own.
+
+Statuses: `ReviewRequired` removed, `NotSupported` added; seven stay seven.
+The procedure of section 16.1 goes from 18 rules to 14 (section 6.2 of this
+plan).
+
+Status codes (26 to 21): `beyond-table1`, `beyond-table1-not-calculated`,
+`ratio-mismatch-unverified`, `not-load-responsive`,
+`transmission-line-prc-023`, `does-not-trip-generator` and
+`comm-supervisor-no-trip-on-loss` removed; `accepted-entity-evaluation`
+renamed `own-evaluation`; `not-supported` and `not-subject-by-statement`
+added.
+
+Beyond-Table-1 codes: all 7 removed; 6 not-supported codes take their place
+(section 3.3 of this plan).
+
+Diagnostic codes (94 to 76). Removed, 26: `generation-behind-uat`,
+`generation-behind-uat-no-basis`, `non-export-line-without-bus`,
+`line-declared-not-export-only`, `non-export-line-is-only-path`,
+`line-on-generator-side`, `alternate-configuration-not-evaluated`,
+`generation-behind-open-device`, `multiple-export-lines`,
+`synchronous-condenser-not-addressed`, `configuration-enumeration-limit`,
+`all-units-configuration-only`, `applied-on-contradicts-location`,
+`application-overridden`, `option-override-invalid`, `scheme-role-ignored`,
+`trips-generator-flag-ignored`, `not-load-responsive-claimed`,
+`acceptance-incomplete`, `acceptance-does-not-cover`,
+`acceptance-code-unknown`, `acceptance-not-needed`,
+`ratio-mismatch-unverified`, `summed-inputs-different-ratio`,
+`voltage-iteration-exact-used`, `restrained-pickup-below-limit`. Added, 8:
+`override-invalid` (Error), `override-less-restrictive` (Warning),
+`statement-on-only-path` (Warning), `choice-changes-outcome` (Warning),
+`restraint-data-not-entered` (Info), `open-device-bounds-element` (Warning),
+`basis-note-stale` (Warning), `user-assumption-incomplete` (Warning). Kept
+with a new text: `generating-unit-not-connected` (also a unit behind a device
+drawn open), `parallel-flow-not-determined` (text of section 2.5 of this
+plan), `reactive-device-not-in-synchronous-criterion` (names the choice).
+
+Model fields removed, 16: `ProtectionElement.scheme`, `.schemeBasis`,
+`.appliedOn`, `.appliedOnBasis`, `.tripsGenerator`, `.tripsGeneratorBasis`,
+`.notLoadResponsive`, `.notLoadResponsiveReference`, `.optionOverride`,
+`.acceptance` (10, replaced by the one field `elementOverride`);
+`SyncGenerator.notCountedBasis`, `AsyncResource.notCountedBasis`,
+`Line.exportOnly`, `Line.exportBasis`, `Breaker.normallyOpenBasis` (5);
+`StudySettings.voltageIteration` (1). Types removed from the model:
+`AppliedOn`, `SchemeRole`, `Acceptance`, `VoltageIteration`.
+
+Result fields removed, about 30: `ElementResult.scheme`, `.tripsGenerator`,
+`.calculatedStatus`, `.applicationSource`, `.applicationBasis`,
+`.ratioAlternatives`, `.beyondTable1`, `.acceptance`, `.assumptions`;
+`Derivation.walks`, `.onGsu`, `.atUnit`, `.applicationCandidates`,
+`.appliedOnDerived`, `.appliedOnResolved`, `.appliedOnElement`;
+`OptionResult.beyondTable1`, `.allUnitsOnly`, `.assumptions`;
+`VoltageBasis.parallelGroup`; `TransformerFlow.share`;
+`Summary.reviewRequired`, `.beyondTable1`, `.accepted`,
+`.notApplicableClaimed`; `Evaluation.assumptions`;
+`LocationClass::TransmissionLine`; `VoltageMethod::StandardOnePercent`. Types
+removed: `WalkEnd`, `WalkEndKind`, `RatioAlternative`, `BeyondTable1Reason`,
+`AcceptanceResult`, `ParallelGroupUse`, `ApplicationSource`. Catalogue:
+`Catalog.beyondTable1`, `BeyondTable1Info`.
+
+Fixtures (50 cases under `crates/engine/tests/fixtures/cases`).
+
+- Deleted, 3, because the rule they test is gone and a neighbouring case
+  holds what is left: `t12-summed-inputs-mismatch-on-x`,
+  `t16-gsu-high-side-without-bus`,
+  `vb09-parallel-gsu-ratios-within-tolerance`.
+- Expected result changed, 23: `figure3-line-relays-two-grids` (evaluated
+  for the plant, marked; taken out by the engineer's statement, with what the
+  tool determines beside it), `t12-summed-inputs-different-installed-ratios`
+  (`NotSupported`), `t14-three-winding-gsu` (verdict, marked),
+  `t16-gsu-high-side-with-bus` (statement on the element;
+  `statement-on-only-path`), `v04-parallel-gsu-transformers` ("b" options
+  `notAvailable`, the others evaluated), `v04-parallel-gsu-different-taps`
+  (`NotSupported`, `parallel-gsu`), `v06-relay-between-unit-and-gsu` (same
+  options), `v09-option-5b-arithmetic-sum` and `v09-option-5b-vector-sum`
+  (default of the sum; `choice-changes-outcome`),
+  `v11-generating-unit-not-connected` (new message),
+  `v11-open-device-and-unit-behind-uat` (`generation-behind-uat` on every
+  element), `v12-shared-uat-feeder`, `v14-no-criterion-and-delta-cts`,
+  `v16-option-5b-on-the-gsu` (the feeder relay with `B` equal to `Z` is
+  `gsuAsync`, no Option 5b), `v17-statements-need-a-basis`,
+  `v19-two-unverified-ratios` (`Incomplete` until the source is stated; then
+  +15.3 % with two Warnings), `v24-kind-and-curve-at-the-interconnection`
+  (verdict, marked), `v25-two-plants-on-one-grid` (verdict against 954.9 A,
+  marked; no acceptance), `vb07-load-at-the-unit-terminals`,
+  `vb07-two-units-on-one-node` (the 51V-R receives a verdict under 8a to 8c,
+  marked), `vb07-walk-toward-the-gsu` (same application and the same
+  4,111.7 A, found by the sets of section 2.3), `vb12-51vr-at-full-voltage`
+  (Warning renamed), `vb18-twelve-feeders` (one case, no `allUnitsOnly`).
+- In the other 24 cases only names change. The `project` block of every
+  remaining fixture, of `project-v2.json` and of `spec/examples/S1.json` to
+  `S4.json` is rewritten for the removed and new fields.
+
+Rough size, as an estimate: about 700 lines of the rules are removed and
+about 400 are added (3242 to about 2950); diagnostic codes 94 to 76; status
+codes 26 to 21; sixteen model fields and about thirty result fields go, four
+model fields come; the two-step path "calculated, held for review, accepted"
+disappears.
+
+### 6.2 Added
+
+*Where each part of this plan goes in the rules.* Section numbers of the
+rules stay, so that references in the code, the fixtures and the review
+scenarios keep their meaning.
+
+| Rules | Content after the change |
+| --- | --- |
+| 1 | 1.1 Design principles (section 1 of this plan, first); 1.2 scope and applicability (today's section 1); 1.3 supported arrangements and what is outside (sections 2.1, 2.2, 2.5) |
+| 5.3 to 5.6 | 5.3 the two sides and rule 6 of section 2.3; 5.4 the study network, the connectivity pass, the generator zone and the part behind (replaces the walks); 5.5 the classes as in the table of section 2.3; 5.6 with the choice in place of the study setting |
+| 6 | The table and rules of section 2.3 |
+| 7 | With section 2.4 (the combined cycle table as the worked example; the group of asynchronous resources; the required entry above the bound) |
+| 9.2, 9.3 | The two tables of section 3.2 (families, derived cells); 9.3 is removed |
+| 16 | 16.1 the procedure below; 16.2 status codes; 16.3 "Not supported" (section 3.3); 16.4 "The engineer's determination" (section 3.2) |
+| 17.2 | The counting of section 3.2 |
+| 22 | The basis record: 22.1 the register; 22.2 compliance choices (sections 3.1 and 5); 22.3 selections made through inputs; 22.4 assumptions and notes of the engineer; 22.5 what the report prints |
+| 23 | The points that stay, under their numbers, each naming its register id; at the end the 21 points that left and where each went |
+
+*The procedure of section 16.1*, 14 rules, the first that applies. For an
+element with an override that needs a reason the procedure is run twice:
+without the override (the result is `withoutOverride`) and with it.
+
+| # | Condition | Status | `statusCode` |
+| --- | --- | --- | --- |
+| 1 | `enabled` is false | `NotApplicable` (not counted in `summary.total`) | `element-disabled` |
+| 2 | An Error on the element's own record: its settings, kind, inputs, CTs, VTs, exclusion claim or override (`override-invalid`) | `Incomplete` | `model-error` |
+| 3 | A current input cannot be resolved or has no CT; or a required field of the override is empty (section 3.2, rule 5) | `Incomplete` | `inputs-missing` |
+| 4 | Override of kind `notSubject` | `NotApplicable` | `not-subject-by-statement` |
+| 5 | Override of kind `ownEvaluation` (admissible when the procedure without it ends in `Incomplete` or `NotSupported`; otherwise `override-invalid`, rule 2) | `EntityEvaluated` | `own-evaluation` |
+| 6 | An Error of the derivation concerns the element (section 18, scope rule 1), and the override is not self-contained | `Incomplete` | `model-error` |
+| 7 | The reason `generation-behind-uat` is raised, and the override is not self-contained | `NotSupported` | `not-supported` |
+| 8 | Row 1 of section 2.3, no application selected by an override | `NotApplicable` | `low-side-uat` |
+| 9 | Row 5 of section 2.3, no application selected by an override | `NotApplicable` | `no-generating-unit-behind` |
+| 10 | Direction rules of section 9.1 | `NotApplicable` | `directional-toward-generation`, `directional-away-from-uat` |
+| 11 | The trip unit is non-adjustable, or an exclusion is claimed and holds (section 15) | `Excluded` | `exclusion-8`; `exclusion-1` to `exclusion-7` |
+| 12 | A "not supported" reason is not lifted | `NotSupported` | `not-supported` |
+| 13 | A claimed exclusion lacks a required statement or an input of its check; or the verdict of section 10.3 is `Incomplete` | `Incomplete` | `inputs-missing` |
+| 14 | Otherwise | the verdict: `Compliant` or `NonCompliant` | `meets-option`, `does-not-meet-elected-option`, `meets-no-option` |
+
+Notes: `NotApplicable` always carries a code that names the rule, and a
+defect of the drawing never leads to it: rules 6 and 7 come before rules 8
+and 9 (point 49). Rules 8 to 10 need the class of the location; an element
+without a class (row 3 of section 2.3 that rule 6 there does not evaluate,
+and no application selected by an override) passes on to rule 11. An election
+inside the derived cell (section 3.2, rule 6) is not an override in this
+table.
+
+*Model.* `ElementOverride`, `OverrideKind`, `StatementType`, `EnteredLoad`,
+`ParallelExportPaths`, `UserAssumption`, `BasisNote`;
+`ProtectionElement.elementOverride`; `StudySettings.parallelExportPaths`, the
+three other fields of `StudySettings` as `Option`; `Project.assumptions`,
+`Project.basisNotes`; `Application` moves from the result to the model.
+
+*Result.* `Status::NotSupported`; `NotSupportedReason`; `OverrideResult`,
+`OverriddenField`, `OverrideField`, `WithoutOverride`; `BasisEntry`,
+`BasisKind`, `BasisSource`, `EngineerNote`; `ElementResult.notSupported`,
+`.overrideResult`, `.basis`, `.extendsTable1`; `OptionResult.basis`,
+`.enteredCriterion`; `CalcStep.basis`; `Derivation.zoneUnitIds`,
+`.applicationRule`; `DeviceResult.byOverride`;
+`ExclusionResult.supervisedByOverride`; `Summary.notSupported`,
+`.compliantByOverride`, `.nonCompliantByOverride`,
+`.notApplicableByStatement`, `.extendedBeyondTable1`; `Evaluation.basis`,
+`.orphanNotes`.
+
+*Catalogue.* `choices` (`ChoiceInfo`, `ChoiceOption`, enum `ChoiceId`);
+`notSupported` (`NotSupportedInfo`, enum `NotSupportedCode`);
+`basisInputs` (`BasisInputInfo`); `featureRequestSentence` and the constant
+`FEATURE_REQUEST_CONTACT`; `DiagnosticInfo.derivation`;
+`Assumption.extendsTable1`; the two tables of section 3.2 as data
+(`families`, `derivedCells`), so that the interface limits the option list of
+an override from the same table the engine checks; the register entries of
+section 3.4.
+
+*Field paths* (section 19): `study.restraintEvaluation`,
+`study.capabilitySum`, `study.reactiveWithSynchronous`,
+`study.parallelExportPaths`, `elementOverride.*`, `assumptions[<id>].*`,
+`basisNotes[<entry>]`; hard ranges of section 3.2, rule 9.
+
+*Fixtures*, 21 new, 68 in all. Until the engine exists a fixture is the
+project and the expected result under the rules; its numbers are calculated
+by a script that is independent of the engine and are checked against the
+walk-throughs of the review.
+
+- Scope, one per arrangement, each with relays at every location of section
+  2.2: `scope-a-single-unit`, `scope-b-1x1-shared-bus`,
+  `scope-c-1x1-separate-gsu`, `scope-d-common-hv-bus`,
+  `scope-e-separate-interconnections`, `scope-f-2x1` (the six configurations
+  of section 2.4 entered), `scope-g-asynchronous-one-symbol`,
+  `scope-g-asynchronous-by-feeder` (the same plant; the same application at
+  the main transformer and no Option 5b in its cell, capability curve
+  entered), `scope-h-hybrid-shared-bus`, `scope-h-hybrid-separate-gsu`,
+  `scope-three-winding-gsu-two-units`.
+- Mechanisms: `m01-two-export-lines-all-generation` (Figure 2, default of
+  the choice, marked), `m02-two-export-lines-override` (the choice set to
+  `notEvaluated`; `unitsBehind` by override; expected limits),
+  `m03-self-contained-override-without-gsu` (a unit with no transformer of
+  role `gsu` on its path: "Compliant (override)" with
+  `withoutOverride.status = Incomplete`), `m04-override-21-at-uat` (entered
+  criterion and voltage; labelled as entered), `m05-override-across-families`
+  (an overcurrent option for a distance element: `override-invalid`),
+  `m06-own-evaluation`, `m07-not-subject-on-only-path`,
+  `m08-unit-behind-open-breaker` (Error on every element, in place of a
+  silent reduction), `m09-basis-record` (a default, a selection, a user
+  assumption, a note that is current, one that is stale and one whose entry
+  is gone), `m10-reactive-devices-choice` (both options).
+- The scope fixtures are shipped through `example_projects()` as starting
+  templates.
+
+*Tests.* `scope_arrangements_need_no_flag_and_no_override` (for each scope
+fixture: no "not supported" reason, no override, no Error, and the
+application and options per relay location as in sections 2.3 and 2.4);
+basis keys per element on every fixture, parts 1 to 5 of section 3.4; section
+23 and the register in step (every kept point that affects a number or a
+verdict names a register id or a choice, and every register id is named by a
+point); every option of Table 1 in exactly one family and every derived cell
+inside its family; every choice with exactly one default and one typed
+field; the release check of the feature-request contact;
+`study_defaults_follow_the_owner_decisions` rewritten against
+`catalog().choices`; the tests of the format 1 migration retargeted.
+
+*Interface and report* (not part of the batches of section 6.4): dialog
+"Compliance choices"; section "Engineer's determination" in the element
+dialog; panel "Basis"; display of "Not supported" with the way forward and
+the feature-request sentence; report section "Basis of the study".
+
+### 6.3 File format
+
+The schema version stays 2. Version 2 has not been released and is changed in
+place (section 20.1, point 73); files written by earlier builds of version 2
+exist only as fixtures and examples, which are rewritten.
+
+Format 1 stays readable: the owner has a build of the editor that writes
+format 1 files, and a later build must open them (point 42). The step from
+version 1 (section 20.3, `migrate.rs`) is kept and retargeted. Its principle
+stands: the migrated file means what version 1 read, or a note says where it
+does not; a study can lose a result by migration and never gains a pass. Only
+these rows of the table of section 20.3 change:
+
+| Version 1 | Version 2 after this plan |
+| --- | --- |
+| `study.voltageIteration` (`converged`, `standardOnePercent`) | not carried over. For `standardOnePercent` a `migration-note`: the closed form is used |
+| `study.restraintEvaluation` absent | `atCalculatedVoltage`, as today (what version 1 did); the basis record then shows it as selected |
+| element `optionOverride` | `elementOverride` of kind `calculation` with that `option` (an election; a reason is asked for only when the option is outside the cell the tool derives) |
+| element `appliedOn` other than `auto` | not carried over; `migration-note` on the element: the tool now determines the application from the position of the current transformers; set an override with the application if another is meant |
+| element `tripsGenerator = false` | not carried over; note: the element is evaluated until "not subject to PRC-025" is recorded on it |
+| element `scheme` (supervisor of a communication scheme) | not carried over; note as above. `distanceSupervisor` becomes a claim of Exclusion 3, as today |
+| `line` with `exportOnly = false` | not carried over; note on every element with CTs on a terminal of the line: evaluated until "not subject to PRC-025" is recorded on it |
+
+Every row that is "not carried over" moves the element toward being
+evaluated, never out of the study. All other rows of section 20.3 stand
+(relay inputs, tap changers, curves, defaults written out). The fixtures
+`project-v1.json` and `v1/a-` to `j-` stay; their expected results follow the
+table.
+
+### 6.4 Order of application
+
+Four batches, one after the other. Each ends with `cargo test` passing for
+the workspace default members (`crates/engine`, `crates/report`). The
+calculation engine is not implemented (point 74), so no evaluation code
+changes. A table of the rules that a test keeps in step with the catalogue
+(section 18 against `catalog().diagnostics`; every code documented in the
+rules) is written in its final form in batch 1, together with its code table.
+
+1. *Rules and closed code sets.* Owns `docs/architecture.md` in full
+   (sections 1 to 23, to the layout of section 6.2 of this plan). Owns the
+   code tables of `crates/engine/src/catalog.rs` (`DiagnosticCode`,
+   `StatusCode`, `NotSupportedCode` in place of `BeyondTable1Code`) and
+   `Status` in `result.rs`; a model or result type changes in this batch only
+   as far as a removed or renamed code or status forces it. Owns the code and
+   status names in the `expected` blocks of the fixtures, the deletion of the
+   three fixtures, the code tests of `crates/engine/src/tests/mod.rs`, and
+   the one enum value of `crates/report/src/lib.rs` that names the removed
+   section.
+2. *Model, file format and migration.* Owns `crates/engine/src/model/*.rs`
+   (new and removed fields and types; `Application` moved),
+   `migrate.rs` (section 6.3 of this plan), `fingerprint.rs`, the field
+   specifications and field paths of `catalog.rs`, the `project` block of
+   every fixture, `project-v2.json`, `project-v1.json` and `v1/*.json` with
+   their tests, `spec/examples/S1.json` to `S4.json`, the project sample of
+   `crates/engine/src/tests/samples.rs`.
+3. *Result contract and catalogue content.* Owns `crates/engine/src/result.rs`
+   (section 6.2 of this plan, "Result", and the removals of section 6.1), the
+   content of `catalog.rs` (choices with their defaults, the not-supported
+   table, `basisInputs`, families and derived cells, the register entries,
+   `featureRequestSentence`), `lib.rs` (`evaluate` returns the study-level
+   part of the basis record while the engine is not implemented), the
+   evaluation sample of `samples.rs`, and the tests of the catalogue
+   (defaults, families, section 23 against the register).
+4. *Fixtures, tests and bindings.* Owns the `expected` blocks that change
+   (23 cases), the 21 new fixtures and `example_projects()`, the fixture
+   tests (`case_fixtures_follow_the_contract`, the scope test, the basis
+   keys), `docs/calculation-basis.md` where it names removed machinery, the
+   generated TypeScript bindings (`crates/engine/bindings`, copied to
+   `app/src/engine/bindings` by `scripts/gen-types.mjs`), and the renames the
+   application needs for its type check and unit tests (`app/src/model/status.ts`
+   and its test, `app/src/test/fixtures.ts`, `app/src/shell/StatusBar.tsx`,
+   `app/src/results/ResultsPanel.tsx`, `app/src/boot.ts`, `app/src/store/ui.ts`,
+   `app/src/store/evaluation.test.ts`, `app/src/styles/app.css`). No new
+   interface is built in this batch.
+
+Batches 1 to 3 regenerate `crates/engine/bindings` as a by-product of
+`cargo test`; the copy into the application waits for batch 4, so that the
+application is adapted once.
+
+---
+
+## 7. What does not change
+
+- Numerical methods: nominal voltage, ratio chain and taps (sections 8.1 to
+  8.3; in 8.1 only the reference to section 5.4 is replaced); transformer
+  impedance and typical X/R (8.4, D3); calculated voltage of a two-winding
+  GSU by the closed form (8.5, D5); three-winding star equivalent (8.6, D4);
+  the voltage of every option (8.8); load and limit formulas (9.4); strict
+  comparison and margin (10.2); settings conversion (11.1, 11.2); the
+  distance characteristic test (12); 51V-R and 51V-C (13); time
+  characteristics, tolerances and the Option 5b test (14); exclusions (15);
+  the numerical policy of section 9.4.
+- Worked examples of the standard as tests: `spec/examples/S1.json` to
+  `S4.json` and the checks quoted in the rules (Option 1b: 0.999615 per unit;
+  Option 14b: 26.04 ohm secondary; Option 5b: 3470 A by the vector sum, now
+  the default, and 3690 A by the arithmetic sum).
+- Result contract outside the fields named in section 6: `Quantity`, missing
+  inputs with field paths, `CalcStep` (one field added), plot data,
+  fingerprint, report interface.
+- The self-checks: closed code sets, the catalogue and the rules kept in step
+  by tests, no silent default (principles 9 and 10).
+
+Owner decisions:
+
+| Decision | State |
+| --- | --- |
+| D1 verdict | Unchanged. The elected option is `elementOverride.option`; inside the derived cell it needs no reason and is not counted as an override. Option 5b counts (point 69). |
+| D2 operating configurations | Unchanged for entered configurations, which still decide and are not extended. Reshaped for none entered, in two places: asynchronous resources are in or out of service together (question 4), because Table 1 states their criteria for the maximum aggregate; above the bound of 8 the configurations are a required entry in place of the "all units only" proof (point 3). Reactive devices and loads are still not credited in a calculated voltage. |
+| D3 complex impedance | Unchanged. The resistance selection for an impedance entered as Z only is listed in the basis record. |
+| D4 three-winding GSU | Unchanged. Its result is no longer held for review; it carries the mark "extends Table 1" (point 72). |
+| D5 closed-form low-side voltage | Unchanged, and now the only method: the iteration of the standard's example is removed (point 23). |
+| D6 cells without a criterion | Reshaped (question 1). Before: calculated cases beyond the rows were held as `ReviewRequired` until accepted, and cells without a criterion became `EntityEvaluated` after acceptance. Now: cases the tool calculates receive a verdict with the mark "extends Table 1" and a basis entry; cells without a criterion are `NotSupported` until the engineer sets an override or records an own evaluation; neither of those is counted as a pass determined by the tool. Reason: the guidance asks for a flag, an override and documentation in place of a gate, and asks for the three-winding model. |
+| D7 simulation results as inputs with provenance | Unchanged. Unit-level results are no longer summed (point 26). A criterion or a voltage entered in an override needs its reference in the same way. |
+| D8 assumptions register | Extended into the basis record (section 3.4 of this plan): the register is its software part; choices, selections made through inputs, overrides, exclusions and the engineer's assumptions and notes are added. |
+| D9 licence, platform, presets | Unchanged. |
+
+Consequences that are stated here and not asked, because the guidance or an
+earlier decision settles them:
+
+- An element the tool cannot calculate, for which the engineer records an own
+  evaluation, is shown as "Evaluated by the engineer" and is never counted as
+  compliant (D6).
+- A verdict that rests on the engineer's override is shown as "(override)"
+  and counted apart from the verdicts of the tool (principle 6).
+- A relay on one of several GSU transformers in parallel is flagged and is
+  evaluated through an override; the tool does not divide a flow between
+  transformers.
+- A unit is taken out of service by an operating configuration. A unit cut
+  off from the grid by a breaker drawn open is an Error, not a smaller plant.
+- Files of format 1 stay readable (section 6.3 of this plan).
+- Today's default of the Option 5b sum (arithmetic) gives way to the vector
+  sum of the standard's example, by the owner's brief for defaults; it is
+  part of question 3.
+
+---
+
+## 8. Questions for the owner
+
+Each can be answered in a line. The plan applies the default if no answer
+comes.
+
+1. Elements the tool calculates beyond the literal rows of Table 1 (a
+   three-winding GSU; a row written for another relay type that measures the
+   same quantity, such as a 51V-R on the GSU; a stand-alone 50 at the
+   interconnection; a hybrid sum away from the GSU) receive a verdict with the
+   mark "extends Table 1" and an entry in the basis record, with no
+   acceptance step. Agreed? Default applied: yes (this reshapes D6).
+2. A relay on one of several export lines (Figure 2 of the Application
+   Guidelines): evaluated for all the generation connected to it, marked
+   "extends Table 1", unless the engineer selects otherwise; or flagged "not
+   supported" until the engineer names the generation by an override. Which
+   is the default? Default applied: evaluated for all connected generation.
+3. The defaults of the three method choices follow the standard's own text or
+   worked example, with the stricter reading as the other option: a 51V-R
+   compared at full restraint voltage; Option 5b by the vector sum (3470 A on
+   the standard's example, where today's default gives 3690 A); reactive
+   devices left out of a criterion for synchronous generation only. Agreed?
+   Default applied: yes.
+4. With no operating configuration entered, asynchronous resources are taken
+   in or out of service together: an asynchronous plant is one case, a hybrid
+   plant is the combinations of its synchronous units with the resources in
+   and out. Agreed? Default applied: yes. If not, every feeder symbol is
+   combined as D2 says, and above 8 symbols a configuration must be entered.
+5. A programmed CT or VT ratio differs from an installed ratio that is marked
+   "unverified": no verdict until the engineer states the source of the
+   installed ratio (afterwards a verdict on the installed ratio, with a
+   Warning); or a verdict at once, with the Warning? Default applied: no
+   verdict until the source is stated.
+
+Pending, not a question: the contact for feature requests. It is one constant
+(`FEATURE_REQUEST_CONTACT`, section 3.3 of this plan); while it is empty no
+sentence is shown, and the release check fails.
+
+---
+
+## 9. Review record
+
+Two reviews of the draft (F: for the owner; PE: as a protection engineer) and
+the notes of the orchestrator (N). Where they pulled in opposite directions
+the safety property decided first, then the owner's preference for a flag or
+a choice over a new rule.
+
+| Id | Decision | Reason |
+| --- | --- | --- |
+| F1 | applied | Asynchronous generation is decided by `B` against `Z` alone (section 2.3, rows 10 and 11, rule 1); the 67 keeps the GSU rows (rule 2); two fixtures of one plant. |
+| F2 | applied in part | The connectivity pass and the Error for a unit that reaches no grid are in (section 2.1, item 5). `generation-behind-uat` stays a "not supported" reason, raised on elements: it is the owner's own example of a flag with a feature request; no reason of study scope is left. |
+| F3 | applied | A self-contained override is evaluated from the element's settings and instrument transformers alone; an own evaluation is admissible on `NotSupported` and on `Incomplete` (section 3.2). |
+| F4 | applied in part | The software's statement is always printed and a note never replaces it. `writtenFor` and one Warning stay: the plan must say what happens to a note when the selection changes, and a note printed as current beside another selection would contradict the statement. |
+| F5 | applied | Selections made through inputs are entries of the basis record, from a closed list; every `CalcStep` carries its register ids; the fixtures assert parts 1 to 5. |
+| F6 | applied | Verdicts by override are counted apart and shown in every roll-up; an election inside the derived cell is not an override; Exclusion 3 holds on a supervised element compliant by override, and says so. |
+| F7 | applied | "Not subject" is a kind of the one override record, with one status code, and the result shows what the tool determines without it. |
+| F8 | applied | Asynchronous resources are in or out of service together when no configuration is entered; put to the owner as question 4 because it narrows D2. |
+| F9 | rejected | The owner has a build that writes format 1 files (note N3). The migration stays and is retargeted (section 6.3). |
+| F10 | applied | The voltage-method choice and the iteration are removed; a choice is listed where it affected a result or was selected; `choice-changes-outcome` for the two choices whose readings are both calculated today; typed `Option` fields in place of a list of strings. |
+| F11 | applied | With equal in-service ratios the reason is on the "b" options only; `NotSupported` only when the ratios differ (section 2.3, rule 5). |
+| F12 | applied | `origin` and `extendsTable1` on every basis entry; the mark beside the status; `summary.extendedBeyondTable1`; question 1 asks only for the mark in place of the gate. |
+| F13 | applied | The feature-request sentence is shown in the interface only, not for `no-table1-criterion`, and is empty until the contact is supplied; "Add assumption" on a way forward that changes the model; an override can be copied to other elements. |
+| F14 | applied | Two families by measured quantity; no generation-type check when a criterion is entered; `by` and `date` pre-filled; an entered criterion is labelled as such. |
+| F15 | applied in part | Five questions in place of four. The mark (1) and the asynchronous resources (4) as proposed; format 1 is settled by N3; the Option 5b default follows the owner's brief (N1) and is confirmed within question 3; the defaults of the two added choices and the unverified ratio are asked. |
+| F16 | applied | Eleven scope fixtures, one test over them, and the same files as starting templates. |
+| PE-01 | applied | As F1; `vb07-walk-toward-the-gsu` keeps `gsuAsync` and 4,111.7 A. |
+| PE-02 | applied | A unit that reaches no grid is an Error on every enabled element; `open-device-bounds-element` on every element whose part behind ends at a device drawn open. |
+| PE-03 | applied | Class, relay location node, nominal voltage, voltage and simulation after a lifted `parallel-paths` reason are defined (section 3.2, rule 8); section 8.1 no longer refers to section 5.4; Figure 2 is a fixture in both readings. |
+| PE-04 | applied | `statement-on-only-path` (Warning) for a Transmission-line statement on the only connection of generation. |
+| PE-05 | applied | Section 2.3, rule 2: a 67 between one unit and its GSU is reported under Options 9a to 9c. |
+| PE-06 | applied | A reference is required for an entered criterion or voltage; the fields are named `criterionMw` and `criterionMvar`; `override-less-restrictive` where the tool has its own value. |
+| PE-07 | applied | The way forward states the impedance of the parallel combination on one MVA base, with the 0.9316 and 0.9996 per unit example. |
+| PE-08 | applied | `shared-uat-feeder` is also lifted by Option 13b with a usable measurement and the reason that the current was measured at these CTs. |
+| PE-09 | applied | As F10: not a compliance decision. |
+| PE-10 | applied | A mismatch against an unverified installed ratio is a missing input until the source is stated; one rule in place of the combinations; question 5. |
+| PE-11 | applied | As F6 and F12; the statement of an entry that extends Table 1 is printed in full on the element page. |
+| PE-12 | applied | The one-action entry says what the engineer asserts; the basis entry says that only the entered configurations were evaluated; section 2.4 says which configuration governs a unit relay on a shared GSU. |
+| PE-13 | applied | A 67 under Options 13a and 13b is in the list of rows of the nearest relay type. |
+| PE-14 | applied | `restraint-data-not-entered` (Info) when the comparison at the voltage of the option could not be made. |
+| N1 | applied | Defaults follow the standard's text or worked example; the Option 5b sum defaults to the vector sum; every option states whether it is the more conservative one. |
+| N2 | applied | Two choices added, each one rule: `reactive-devices-with-synchronous` (the existing setting) and `parallel-export-paths` (the search of section 5.3, kept for the interconnection only; transformers in parallel stay flagged). Four choices in all; their defaults are questions 2 and 3. |
+| N3 | applied | As F9. |
+| N4 | applied | Five questions, each on what a user sees or a result says; the contact is a pending item. |
+| N5 | applied | Smallest forms: one override record with three kinds, typed fields for the choices, one Warning for stale and orphan notes, no second calculation for the two added choices; the scope fixtures are kept. |
+
