@@ -344,6 +344,22 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                 "asyncResource" => v2_async_resource(component, &path, notes),
                 "ct" => {
                     component.entry("secondaryA").or_insert_with(|| json!(5.0));
+                    // Version 2 has no default connection (architecture
+                    // 20.3): the version 1 default is written out.
+                    component
+                        .entry("connection")
+                        .or_insert_with(|| json!("wye"));
+                }
+                "line" => {
+                    let not_export_only =
+                        component.get("exportOnly").and_then(Value::as_bool) == Some(false);
+                    if not_export_only {
+                        note(
+                            notes,
+                            format!("{path}.exportBasis"),
+                            "The line is marked as not export-only and file format 1 held no basis for that statement. Relays on the line are not taken out of the study until the basis is entered.",
+                        );
+                    }
                 }
                 "vt" => {
                     component
@@ -615,6 +631,18 @@ fn v2_relay(
 
 /// Protective element (relay or trip unit).
 fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<LoadWarning>) {
+    // An overridden application now needs a basis.
+    if element
+        .get("appliedOn")
+        .and_then(Value::as_str)
+        .is_some_and(|applied_on| applied_on != "auto")
+    {
+        note(
+            notes,
+            format!("{path}.appliedOnBasis"),
+            "The application of the element was chosen by hand and file format 1 held no basis for the choice. Enter why the application derived from the diagram is replaced.",
+        );
+    }
     // Exclusion claim: number -> identifier.
     if let Some(claim) = element.get_mut("exclusion").and_then(Value::as_object_mut) {
         match take(claim, "number")
@@ -742,6 +770,20 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             if let Some(offset) = function.remove("reverseOffset") {
                 function.insert("offset".to_string(), offset);
             }
+            // Version 1 read an offset that was not entered as 0. Version 2
+            // does not: the value is left open (architecture 12.1, 20.3).
+            let shape = function
+                .get("shape")
+                .and_then(Value::as_str)
+                .unwrap_or("mho");
+            let needs_offset = matches!(shape, "mho" | "lens" | "quadrilateral");
+            if needs_offset && function.get("offset").is_none_or(Value::is_null) {
+                note(
+                    notes,
+                    format!("{path}.function.offset"),
+                    "No reverse offset was entered. File format 1 then read it as 0 (a characteristic through the origin); this version does not assume it. Enter the offset of the relay, 0 for a characteristic through the origin.",
+                );
+            }
             // Version 1: 90 = circle, more than 90 = lens. Version 2:
             // comparator limit angle, less than 90 = lens (architecture
             // 12.1). The two are supplementary.
@@ -778,7 +820,17 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
                 load.insert("type".to_string(), json!("impedanceArc"));
             }
         }
+        "voltageControlled" => {
+            // Version 2 has no default unit: the version 1 default is
+            // written out.
+            function
+                .entry("voltageUnit")
+                .or_insert_with(|| json!("secondaryVoltsLineToLine"));
+        }
         "voltageRestrained" => {
+            function
+                .entry("voltageUnit")
+                .or_insert_with(|| json!("secondaryVoltsLineToLine"));
             // An absent key is the version 1 default of 0.25; a key that is
             // present and empty stays "not entered".
             let minimum = match function.remove("minimumMultiplier") {
@@ -955,6 +1007,9 @@ fn v2_transformer3w(
 
 /// Asynchronous resource: capability curve object, reported MVA.
 fn v2_async_resource(resource: &mut Map<String, Value>, path: &str, notes: &mut Vec<LoadWarning>) {
+    // Version 2 has no default number of units: the version 1 default is
+    // written out.
+    resource.entry("unitCount").or_insert_with(|| json!(1));
     let curve = match take(resource, "capabilityCurve") {
         Some(Value::Array(points)) if !points.is_empty() => {
             note(

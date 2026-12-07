@@ -97,7 +97,8 @@ fn defaults_cannot_produce_a_pass() {
             }
             Component::AsyncResource(r) => {
                 assert_eq!((r.unit_mva, r.rated_pf, r.reported_mva), (None, None, None));
-                assert_eq!(r.unit_count, 1);
+                // No silent count of 1 (finding V-08).
+                assert_eq!(r.unit_count, None);
                 // No curve is not a flat 1.0: Option 5b is unavailable.
                 assert_eq!(r.capability_curve, None);
             }

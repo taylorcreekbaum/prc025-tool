@@ -132,17 +132,35 @@ element `NotApplicable`.
    reported to the Transmission Planner]. Nameplate Real Power
    `MW_n = nameplateMva x ratedPf` [Std].
 3. Asynchronous resource: aggregate nameplate `MVA_n = unitMva x unitCount`.
+   `unitCount` has no default: not entered is a missing input of every
+   option that uses the resource (section 19.3).
    MVA basis `MVA_b = max(MVA_n, reportedMva)` [Tool: Attachment 1 speaks of
    the capability reported to the Transmission Planner, Table 1 of the
    nameplate; the larger is used]. `P = MVA_b x ratedPf`,
    `Q = MVA_b x sin(acos(ratedPf))`, Reactive Power toward the system [Ex].
 4. A generating unit that can reach a grid only by entering a transformer of
-   role UAT at its low-voltage side is not counted anywhere and raises
-   `generation-behind-uat`.
-5. A reactive device contributes `ratedMvar`. Kind `synchronousCondenser`
+   role UAT at its low-voltage side is *behind a UAT*. It is either a source
+   that is not a generating unit of the study (an emergency diesel generator
+   on the auxiliary bus) or the sign of a wrong transformer role. [Tool] It
+   is left out, that is not counted anywhere (`generation-behind-uat`,
+   Warning), only when both hold: `notCountedBasis` of the unit is entered,
+   and its nameplate (`nameplateMva`; `MVA_b` of an asynchronous resource)
+   does not exceed `maxMva` of that transformer (winding `w1` of a
+   three-winding transformer; with several such transformers, the largest).
+   Otherwise `generation-behind-uat-no-basis` (Error) is raised on every
+   element whose *behind* (section 5.3, network as drawn) contains the unit:
+   those elements are `Incomplete`, never `NotApplicable`.
+5. A generating unit with no branch connected to its port `t` raises
+   `generating-unit-not-connected` (Error). The Error concerns every enabled
+   element of the project (scope rule 1 of section 18): a unit that is drawn
+   and not connected could belong behind any relay, and no element is
+   declared `NotApplicable`, or evaluated with less generation than was
+   drawn, on the strength of a missing connection. The unit is to be
+   connected or removed.
+6. A reactive device contributes `ratedMvar`. Kind `synchronousCondenser`
    raises `synchronous-condenser-not-addressed` and is otherwise treated like
    the other kinds [Tool].
-6. Loads are never subtracted from generation and never enter a voltage
+7. Loads are never subtracted from generation and never enter a voltage
    calculation (D2).
 
 ### 4.2 Transformer roles
@@ -177,6 +195,23 @@ bus drawn between its CTs and such equipment stays in the study
 (`non-export-line-without-bus`, section 5.4). `multiple-export-lines` (Info)
 is raised when one electrical node has export-only lines leading to two
 different grid symbols.
+
+[Tool] `exportOnly = false` is a statement of the entity that takes relays
+out of the study, and the tool cannot verify it. Therefore:
+
+1. `exportBasis` is required when `exportOnly = false`. While it is empty
+   the elements on the line are `Incomplete` (code `inputs-missing`, missing
+   input at `component.exportBasis` of the line), not `NotApplicable`.
+2. `line-declared-not-export-only` (Info) is raised on every element that is
+   `NotApplicable` by the statement. It names the line; the basis is printed
+   with the result. These elements are counted in
+   `summary.notApplicableClaimed`.
+3. `non-export-line-is-only-path` (Warning) is raised on the line and on
+   every element on it when at least one counted generating unit reaches a
+   grid symbol in the network as drawn and reaches none once the branch of
+   the line is removed. A line that is the only connection of generation to
+   the grid carries the output of that generation; the entity is to confirm
+   that it is nevertheless not an export-only line.
 
 ## 5. Relay location and the cut
 
@@ -231,9 +266,38 @@ port `t` of the unit, and the unit itself as a part of its own).
 
 | Outcome | Condition | Consequence |
 | --- | --- | --- |
-| `split` | At least one node of `T` is in a grid part and at least one is in a part that is not a grid part. | *Behind* = the union of the non-grid parts that contain a node of `T`. *Relay location node* = a node of `T` in a grid part. |
-| `bothSidesReachGrid` | Every node of `T` is in a grid part. | *Behind* = every node connected to the cut, cut in place. Section 5.5: rules 1 to 3 are tested first (a relay on a line, at a UAT or on the low-voltage side of a UAT), then rules 4, 7 and 8. |
+| `split` | At least one node of `T` is in a grid part and at least one is in a part that is not a grid part. | *Behind* = the union of the non-grid parts that contain a node of `T`. *Grid-side nodes* = the nodes of `T` in a grid part. |
+| `bothSidesReachGrid` | Every node of `T` is in a grid part. | *Behind* = every node connected to the cut, cut in place. *Grid-side node* = the relay location node alone. Section 5.5: rules 1 to 3 are tested first (a relay on a line, at a UAT or on the low-voltage side of a UAT), then rules 4, 7 and 8. |
 | `neitherSideReachesGrid` | No node of `T` is in a grid part. | `no-path-to-transmission` (or `no-grid-node` when the project has no grid symbol): `Incomplete`. |
+
+*Relay location node* [Tool], one rule for the outcomes `split` and
+`bothSidesReachGrid`, for one CT and for several. With the cut in place,
+for every node `t` of `T`: `g(t)` is the fewest branches on a path from `t`
+to a node that holds a `grid` symbol, and `u(t)` the fewest branches on a
+path from `t` to the node of port `t` of a counted generating unit; a
+distance that does not exist is infinite. The relay location node is the
+node of `T` that lies nearest to the grid relative to the units: the node
+with the smallest `g(t) - u(t)`. A node that reaches a grid and no unit
+ranks before every other node; a node that reaches no grid ranks after
+every other node. Among equals the node with the smaller `g(t)` is taken,
+then the node that comes first in file order. The *file order* of
+electrical nodes is the order of their first terminal: the position of its
+component in `nodes`, then the order of the ports in the component table of
+section 3.1.
+
+The nodes of `T` that are not grid-side nodes are its *unit-side nodes*.
+In the outcome `split` the relay location node is always a grid-side node,
+because the nodes outside the grid parts reach no grid. The nominal voltage
+(section 8.1), the path to the grid (section 5.5), the voltage level of the
+VT (section 5.7) and the place of a simulation (section 8.7) are all taken
+from this one node; `Derivation.relayLocationNodeIds` reports it.
+
+Examples. A relay on one of two parallel GSU transformers, CTs between the
+generator bus and the transformer: the node on the transformer side has
+the smaller `g - u` and is the relay location node, so the relay is on the
+GSU. A relay at either end of one of two lines between the plant bus and
+the grid: the node on the line side at the plant end, and the node on the
+grid-bus side at the remote end.
 
 ### 5.4 The Element the relay is applied on
 
@@ -250,27 +314,40 @@ few connections it has: a bus drawn with two connections is still a bus. A
 node that holds a bus symbol is a bus even when a terminal of a line, a
 transformer or a generating unit is connected directly to it.
 
-Walks are made for every outcome of section 5.3. For the outcome `split`:
+Walks are made for every outcome of section 5.3:
 
-- *Grid-ward walk*: the walk on the side of the relay location node.
-- *Unit-ward walk*: the walk on the behind side.
+- *Grid-ward walk*: a walk that starts at a grid-side node of `T`
+  (section 5.3).
+- *Unit-ward walk*: a walk that starts at a unit-side node of `T`.
+
+A walk *ends at a unit* only when it reaches the node of port `t` of a
+generating unit and that node holds nothing but the unit, VTs and the
+branch on which the walk arrives: no `bus` symbol, no other shunt and no
+other branch. A node of port `t` that holds anything more (the tap of a
+UAT, a second unit, a reactive device, a second outgoing branch) is a tap,
+or a bus when it holds a `bus` symbol, and the walk ends there as at any
+other tap: the current beyond that node is not the current of the unit
+alone. [Std] Figure 5: the CTs between the tap of the UAT and the GSU carry
+Options 7 to 9, the CTs of the generator itself Options 1 to 3.
 
 Definitions used below:
 
-- *on the GSU*: the grid-ward walk ends at a low-voltage terminal of a
+- *on the GSU*: a grid-ward walk ends at a low-voltage terminal of a
   transformer of role `gsu` (`lv`, or the winding of a three-winding GSU
   that the walk reaches);
-- *at a unit*: the unit-ward walk ends at port `t` of a generating unit, or
-  the cut is made by neutral-side CTs only;
+- *at a unit*: there is at least one unit-ward walk and every unit-ward
+  walk ends at a unit, or the cut is made by neutral-side CTs only;
 - *on a line*: a walk of the element ends at a terminal of a `line`, and no
-  walk of the element ends at a terminal of a transformer or at a generating
-  unit. The definition does not use the outcome of section 5.3: a relay at
+  walk of the element ends at a terminal of a transformer or at a unit. The
+  definition does not use the outcome of section 5.3: a relay at
   either end of a line between two buses is on that line whether its cut
   splits the network or not;
 - *between plant equipment and a line*: a walk of the element ends at a
   terminal of a `line` and another walk ends at a terminal of a transformer
-  or at a generating unit, so that no bus is drawn between the two. The
-  relay is then applied on the transformer or the unit, not on the line.
+  or at a unit, so that no bus is drawn between the two. The relay is then
+  applied on the transformer or the unit, not on the line.
+
+`Derivation.onGsu` and `Derivation.atUnit` report the first two.
 
 [Std] Figure 3: relay R1 at the high-voltage terminals of the GSU is subject
 to PRC-025 (Options 14 to 19) whatever the lines beyond it are; relays R2
@@ -299,7 +376,7 @@ file order. The classes are decided for the outcomes `split` and
 | # | Class | Condition | Outcome |
 | --- | --- | --- | --- |
 | 1 | `transmissionLine` | On a line (section 5.4) with `exportOnly = false`, whatever the outcome of the cut. | `NotApplicable`, `transmission-line-prc-023`. |
-| 2 | `uat` | On the UAT-opened network (below) the cut gives the outcome `split`; the part of its *behind* that is in the voltage level of the cut contains no counted generating unit; at least one transformer is attached to that part and every transformer attached to it has role `uat` and is attached by its high-voltage port (`hv`, `w1`). | Application UAT. Those transformers are *the UATs of the element*. |
+| 2 | `uat` | On the UAT-opened network (below) the cut gives the outcome `split`; the part of its *behind* that is in the voltage level of the cut contains no counted generating unit; at least one transformer of role `uat` is attached to that part by its high-voltage port (`hv`, `w1`). | Application UAT. Those transformers are *the UATs of the element*. When anything else is supplied through the same CTs, further rule 8 applies (`uat-feeder-shared`). |
 | 3 | `uatLowSide` | On the UAT-opened network no node of `T` reaches a grid symbol: every path from the cut to a grid enters a transformer of role `uat` at a low-voltage port. | `NotApplicable`, `low-side-uat`. |
 | 4 | `noGeneration` | No counted generating unit behind. | `NotApplicable`, `no-generating-unit-behind`. |
 | 5 | `generatorSide` | `split`; every path from the relay location node to a grid passes through a transformer of role `gsu`. | Section 6. |
@@ -344,11 +421,29 @@ Further rules:
    sequence [Tool].
 6. `alternate-configuration-not-evaluated` (Warning) is raised on an element
    when closing any one breaker marked open would change its set of counted
-   units behind.
+   units behind. [Tool] An element that has no counted unit behind it in
+   the studied state (class `noGeneration` or `uatLowSide`) is not declared
+   `NotApplicable` on the strength of an open device: when closing one such
+   breaker would give it a counted unit behind or another class,
+   `generation-behind-open-device` (Error) is raised instead and the element
+   is `Incomplete`, unless `normallyOpenBasis` of that breaker is entered.
+   With the basis the Warning is raised and the basis is printed with it.
 7. An element between plant equipment and a line (section 5.4) is never of
    class 1; rules 2 to 8 decide. When that line has `exportOnly = false`,
    `non-export-line-without-bus` (Warning) is raised on the element and
    names the line.
+8. Shared UAT feeder. In class `uat`, when the part named in rule 2 has,
+   besides the UATs of the element, another transformer attached to it (any
+   role, any port), a `load` or a `reactiveDevice`, the CTs carry more than
+   the current of the UATs. The element keeps the class `uat` and carries
+   the beyond-Table-1 reason `uat-feeder-shared` [Tool: Option 13 is
+   written for the relays of the UAT; the alternative, to find no generation
+   behind such a relay and declare it `NotApplicable`, would remove a relay
+   whose operation trips the unit]. Option 13a is then calculated over the
+   UATs and over every other transformer attached to that part by its
+   high-voltage port (section 9.4), Option 13b is `notAvailable`, and the
+   loads and reactive devices on the feeder are named in the reason; they
+   have no rating in the model and are not part of the limit.
 
 ### 5.6 Generation behind
 
@@ -383,8 +478,10 @@ not by what is behind it alone.
 | --- | --- | --- | --- |
 | `uat` | any | | `uat` |
 | `generatorSide` | synchronous | on the GSU and not at a unit | `gsuSync` (Options 7 to 9) |
+| `generatorSide` | synchronous | on the GSU and at a unit | by relay type (note 1): 67 `gsuSync`; every other type `syncGenerator` |
 | `generatorSide` | synchronous | otherwise | `syncGenerator` (Options 1 to 3) |
-| `generatorSide` | asynchronous | on the GSU | `gsuAsync` (Options 10 to 12) |
+| `generatorSide` | asynchronous | on the GSU and not at a unit | `gsuAsync` (Options 10 to 12) |
+| `generatorSide` | asynchronous | on the GSU and at a unit | by relay type (note 1): 51V-R and 51V-C `asyncGenerator`; every other type `gsuAsync` |
 | `generatorSide` | asynchronous | otherwise | `asyncGenerator` (Options 4 to 6) |
 | `generatorSide` | hybrid | on the GSU | `gsuHybrid` |
 | `generatorSide` | hybrid | otherwise | `gsuHybrid`, beyond Table 1 `hybrid-not-at-gsu` |
@@ -394,10 +491,22 @@ not by what is behind it alone.
 
 Notes:
 
-1. A relay between a single synchronous generator and its GSU is both "on
-   the GSU" and "at a unit". It is classed as generating unit, because the
-   generating-unit rows contain the relay types found there (51V-R, 51V-C).
-   The limits of Options 1 and 7, and of 2 and 8, are the same numbers.
+1. A relay between a single generating unit and its GSU, with nothing else
+   connected between them, is both "on the GSU" and "at a unit": the rows
+   of the generating unit and the rows of the GSU both describe it. [Std]
+   Table 1 has no 67 row for a generating unit (Options 9 and 12 are GSU
+   rows) and no 51V-R or 51V-C row for the GSU (Options 2, 3, 5 and 6 are
+   generating-unit rows); Figure 5 draws them accordingly. [Tool] The
+   application is therefore the one whose row names the relay type: a 67 is
+   evaluated as GSU (`gsuSync`, Options 9a to 9c; `gsuAsync`, Option 12); a
+   51V-R or 51V-C is evaluated as generating unit (`syncGenerator`, Options
+   2a to 2c and 3; `asyncGenerator`, Options 5a and 6). 21, 50, 51 and trip
+   unit elements are named by both sets of rows with the same numbers
+   (Options 1 and 7, 2 and 8, 4 and 10, 5a and 11); they are evaluated as
+   generating unit for synchronous generation and as GSU for asynchronous
+   generation. No such element carries `no-table1-row`.
+   `Derivation.applicationCandidates` lists both applications, the one used
+   first.
 2. [Std] The hybrid rule of Attachment 1 is written for the GSU and the
    Elements that connect it to the Transmission system. Where both types are
    behind a relay that is elsewhere on the generator side, the same vector
@@ -408,7 +517,16 @@ Notes:
    where they equal the derived class. Any other value raises
    `applied-on-contradicts-location` (`Incomplete`). The result reports the
    derived and the resolved application and `applicationSource`.
-4. Option 5b exists only for the application `asyncGenerator`.
+   `appliedOnBasis` is required for every value other than `auto`; while it
+   is empty the element is `Incomplete` (code `inputs-missing`). An
+   admissible override raises `application-overridden` (Info) and the basis
+   is printed. An override changes the rows used, never what the relay is
+   on (note 4).
+4. Option 5b exists only for the application `asyncGenerator` and only for
+   an element that is not on the GSU (section 5.4), whatever `appliedOn`
+   says [Tool: through the GSU flows the aggregate of the plant, for which
+   Table 1 gives Option 11 and no capability alternative; the position of
+   the CTs is a fact of the drawing that a choice of rows does not change].
 
 ## 7. Operating configurations
 
@@ -423,7 +541,7 @@ Owner decision D2.
 3. The *relevant units* `R` of an element are its counted units behind plus,
    for the calculated ("b") voltages, every counted unit whose path to the
    grid passes through the GSU transformer of the element's voltage
-   calculation (section 8.5).
+   calculation or through its parallel group (section 8.5).
 4. Entered configurations: each is restricted to `R`. A configuration with
    no unit behind the element in service is not evaluated for the element.
    Configurations with the same restriction are evaluated once, under the id
@@ -451,8 +569,18 @@ Owner decision D2.
 8. Reactive devices have no in-service state: they are included, by the
    rules of section 5.6, in every configuration.
 9. Options 13a and 13b do not depend on generation and are evaluated once.
-10. Unit `unit-never-in-service` (Info): a generating unit that is in
-    service in none of the entered configurations.
+10. `unit-never-in-service` (Warning): a generating unit that is in service
+    in none of the entered configurations. It is raised on every element
+    that has the unit among its counted units behind, and once in
+    `Evaluation.diagnostics` when no element has.
+11. `aggregate-configuration-not-evaluated` (Warning): configurations are
+    entered and no configuration evaluated for the element has all of its
+    counted units behind in service. `related` lists those units and the
+    message gives the largest number of them in service together. [Tool]
+    The entered list is the entity's statement of what can run together (D2)
+    and is not overruled: no configuration is added. The Warning states that
+    the element was never tested against the whole of the generation behind
+    it, which is the load Table 1 names.
 
 ## 8. Voltage basis
 
@@ -573,7 +701,42 @@ Q = 1.50 x sum(MW_n of in-service synchronous units) + sum(MVA_b x sin(acos(pf))
 ```
 
 over the counted units whose path to the grid passes through this
-transformer. Reactive devices and loads are not credited (D2).
+transformer or through its parallel group (below). Reactive devices and
+loads are not credited (D2).
+
+*Transformers in parallel* [Tool: the standard's method is written for one
+transformer]. `G` is the set of transformers of role `gsu` through which
+the counted units of the calculation reach a grid.
+
+1. One transformer: it carries the whole flow `S = P + jQ`.
+2. Several two-winding transformers form a *parallel group* when, with
+   every closed breaker and every CT replaced by a direct connection, their
+   low-voltage terminals are in one node and their high-voltage terminals in
+   another, and their in-service ratios (section 8.3) agree within 0.5 %.
+   The currents divide in inverse proportion to the impedances on a common
+   MVA base (that of the first transformer of the group in file order):
+
+   ```
+   Y_k = 1 / Z_k        S_k = S x conj( Y_k / sum(Y_j) )
+   ```
+
+   Every transformer of the group then gives the same `|V_ls|`, which is
+   that of the whole flow `S` through the impedance `1 / sum(Y_j)`; this
+   impedance replaces `Z` in the methods below, with `N_gsu` of the first
+   transformer. Two identical transformers carry half the flow each.
+   `ConfigurationOutcome.transformerFlows` reports the share and the flow
+   of every transformer.
+3. Any other arrangement (different end nodes, a three-winding transformer
+   among them, ratios that differ by more than 0.5 %): the model does not
+   determine the flow through each transformer. Options 1b, 2b, 7b, 8b and
+   9b are `notAvailable` and `parallel-flow-not-determined` (Warning) is
+   raised; the "a" and "c" options remain.
+
+Check: 903 MVA, 700 MW, `Q = 1.5 x 767.55` Mvar through two identical GSUs
+of 12.14 % on 903 MVA gives 0.9316 per unit (20.406 kV at the standard's
+ratio), against 0.9996 per unit (21.896 kV) when the whole flow is put
+through one of them. The first is used: the lower voltage gives the higher
+current limit and the smaller impedance limit.
 
 *Exact method* (default). With `S = P + jQ`, `V_hs = 0.85`, `A = S x conj(Z)`:
 
@@ -655,13 +818,30 @@ Reactive Power `maxMvar` and the coincident voltage `coincidentKv` from a
    has `fieldForcing`.
 
 None: `MissingInputs`. An entry is usable only when: `maxMvar`,
-`coincidentKv`, `location`, `initialMw`, `reference` and `date` are entered;
-`location` is `generatorBus` for the generator-side options and
-`gsuHighSide` or `remoteEndOfLine` for Options 14b, 15b, 16b; `initialMw` is
+`coincidentKv`, `location`, `initialMw`, `reference`, `date` and `case` are
+entered (D7: the provenance includes the case and configuration
+simulated); `location` is the place of the relay (below); `initialMw` is
 at least the sum of `MW_b` of the in-service synchronous units behind (for
 rule 3: of the unit itself); `configurationId`, when set, names an entered
 configuration. An entry that is not usable makes the option `InvalidInputs`
 and raises `simulation-not-usable`.
+
+*Place of the relay* (`Derivation.simulationLocation`). [Std] The simulated
+Reactive Power and voltage are those at the relay location; the guidelines
+work the example of Options 14b, 15b and 16b once at the high side of the
+GSU and once at the remote end of the line, with different values.
+
+| Options | Required `location` |
+| --- | --- |
+| 1c, 2c, 7c, 8c, 9c | `generatorBus` |
+| 14b, 15b, 16b | `remoteEndOfLine` when every path, cut in place, from the unit-side nodes of `T` (section 5.3) to the high-voltage terminal of a transformer of role `gsu` with counted units of the element behind it passes through the branch of a `line`; `gsuHighSide` otherwise [Tool] |
+
+A result taken at another place is neither converted nor used. On the
+standard's Option 14b example (700 MW, 440.7 Mvar and 351.9 kV simulated
+at the high side of the GSU, CT 2000/5, VT 2000:1) the limit is 26.04 ohm
+secondary; a relay at the remote end of the line, at `0.85 x 345 kV` under
+Option 14a, has 18.08 ohm. Using the high-side result for the remote-end
+relay would allow a reach 44 % longer.
 
 The simulated Reactive Power replaces the 150 % or 120 % term. The Real
 Power is still `sum(MW_b)` and the margin is still 115 %.
@@ -702,11 +882,12 @@ Direction, before any option is looked up:
 
 | Direction | Class | Outcome |
 | --- | --- | --- |
-| `towardGeneration` | generator side, interconnection | `NotApplicable`, `directional-toward-generation` |
+| `towardGeneration`, element other than 21 | generator side, interconnection | `NotApplicable`, `directional-toward-generation` |
+| `towardGeneration`, 21 | generator side, interconnection | the characteristic is examined reversed (section 12.1): `NotApplicable`, `directional-toward-generation`, only when it cannot operate for exported load; otherwise evaluated |
 | `towardGeneration`, `towardTransmission` | UAT | `NotApplicable`, `directional-away-from-uat` |
 | `towardAuxiliaryLoad` | UAT | evaluated |
 | `towardAuxiliaryLoad` | other | `direction-invalid-for-location`, `Incomplete` |
-| `nonDirectional`, `towardTransmission` | generator side, interconnection | evaluated |
+| `nonDirectional`, `towardTransmission` | generator side, interconnection | evaluated (a 21 without a stated direction: in both orientations, section 12.1) |
 
 ### 9.2 Options for every application and element type
 
@@ -739,7 +920,9 @@ Notes:
 3. 51V-R under an overcurrent row marked †: the pickup at full restraint
    voltage is compared (section 13).
 4. An element with reason `no-table1-criterion` has no options. Its status
-   is `ReviewRequired`, code `beyond-table1-not-calculated`.
+   is `ReviewRequired`, code `beyond-table1-not-calculated`, until an
+   effective acceptance is recorded; then `EntityEvaluated`, code
+   `accepted-entity-evaluation` (section 16.3).
 
 ### 9.3 Scheme roles at the interconnection
 
@@ -795,11 +978,13 @@ Limits, with `V` the voltage of the option in kV and `S_c` in MVA:
 | 21 | `Z_lim = V^2 / conj(S_c)` primary ohms; magnitude `V^2/|S_c|`, angle `theta = atan2(Q_c, P_c)` | section 12 |
 | 50, 51, 67, 51V-R, L, S, I | `I_lim = 1000 x |S_c| / (sqrt(3) x V)` primary amperes | pickup greater than `I_lim` |
 | 51V-C (Options 3, 6) | `V_lim = 0.75 x V` with `V = 1.0 x V_nom x ratio chain` | control voltage less than `V_lim` |
-| Option 13a | `I_lim = 1.50 x sum over the UATs of the element of 1000 x maxMva / (sqrt(3) x rated kV of the high-voltage winding)` | pickup greater than `I_lim` |
+| Option 13a | `I_lim = 1.50 x sum over the UATs of the element of 1000 x maxMva / (sqrt(3) x rated kV of the high-voltage winding)`. On a shared feeder (section 5.5, rule 8) the sum also runs over every other transformer attached by its high-voltage port. | pickup greater than `I_lim` |
 | Option 13b | `I_lim = 1.50 x sum over the UATs of the element of uatMeasurement.currentA` | pickup greater than `I_lim` |
 | Option 5b | section 14 | no infringement |
 
-Option 13b is available only when every UAT of the element has
+On a shared feeder (`uat-feeder-shared`) Option 13b is `notAvailable`: the
+measured currents of the UATs are not the current through the CTs [Tool].
+Otherwise Option 13b is available only when every UAT of the element has
 
 1. a measurement with `currentA`, `generatorMw`, `reference` and `date`, and
    at least one generating unit in `associatedUnits`; otherwise
@@ -846,7 +1031,7 @@ one of four states:
 | `available` | Calculated in every configuration evaluated. |
 | `missingInputs` | At least one input is not entered or one connection is not drawn. `missing` lists each with its field path. |
 | `invalidInputs` | The inputs are entered but cannot be used (value out of range, simulation or measurement not usable). `availabilityReason` says which. |
-| `notAvailable` | The option cannot be carried out for this arrangement (no solution of the voltage equations, Option 5b outside the `asyncGenerator` application). |
+| `notAvailable` | The option cannot be carried out for this arrangement (no solution of the voltage equations; flow through parallel transformers not determined, section 8.5; Option 5b outside the `asyncGenerator` application or on the GSU; Option 13b on a shared feeder). |
 
 An option is `available` only when it could be calculated for every
 configuration; a configuration that cannot be calculated is listed with
@@ -970,7 +1155,32 @@ Step 2, relay terminals to primary:
 | current (overcurrent pickup) | delta CTs | `I_pri = I_sec x CTR_i / sqrt(3)`: the balanced line current at which the relay current equals the pickup |
 | voltage | wye or open-delta VT | `V_pri = V_sec x VTR_i / 1000` kV line-to-line |
 | impedance | wye CTs, VT in the same voltage level | `Z_pri = Z_sec x VTR_i / CTR_i` |
-| impedance, or a 51V-R or 51V-C element | delta CTs | not converted: reason `instrument-connection-not-covered`, nothing is calculated |
+| impedance | delta CTs | `Z_pri = k x Z_sec x VTR_i / CTR_i`, the characteristic turned by `angleDeg` (counter-clockwise); `k = deltaCtConversion.factor`, `angleDeg = deltaCtConversion.angleDeg`, both entered |
+| current of a 51V-R or 51V-C element | delta CTs | `I_pri = k x I_sec x CTR_i`; `k = deltaCtConversion.factor`, entered |
+
+[Tool] On delta CTs the relation between the setting of a distance or
+voltage-dependent element and primary quantities depends on how the relay
+forms its measuring loops. The tool does not derive it from the relay type
+and does not assume it. `ProtectionElement.deltaCtConversion` is required
+for such an element: `factor` (greater than 0), `reference`, and for a
+distance element `angleDeg` (0 is a valid entry). What is not entered is a
+required missing input and the element is `Incomplete`; with the entries
+the element is calculated like any other and
+`delta-ct-conversion-entered` (Info) states the values used. This is a
+conversion, not a gap of Table 1: no beyond-Table-1 reason is attached. The
+object on an element that does not need it (wye CTs, a plain overcurrent
+element) is not read (`delta-ct-conversion-not-used`, Info). Examples, for
+orientation only: a distance relay that measures a delta current against a
+line-to-neutral voltage has `k = sqrt(3)` and an angle of +30 or -30
+degrees; one that measures a delta current against the matching
+line-to-line voltage has `k = 1` and angle 0; a 51V relay whose pickup is
+set in amperes of delta current has `k = 1/sqrt(3)`.
+
+The installed CT `connection` has no default: while it is not entered,
+every setting of every element on that CT is a missing input (section
+19.3). The same holds for `voltageUnit` of the voltage settings of 51V-R
+and 51V-C elements and for `nominalVoltageBasis` of a voltage input whose
+nominal voltage a setting refers to.
 
 Trip units, directly in primary amperes:
 
@@ -1058,13 +1268,35 @@ W governs, `ct-ratio-mismatch` on input X only. Installed and programmed W
 ### 12.1 The characteristic
 
 The characteristic is built in relay ohms in the element's forward
-direction; `MTA` is `mtaDeg`, angles are measured from the +R axis. For an
-element directional toward the Transmission system, exported power appears
-at positive R.
+direction; `MTA` is `mtaDeg`, angles are measured from the +R axis. The
+test of section 12.2 is made in the plane in which exported power appears
+at positive R. `direction` decides how the characteristic lies in that
+plane:
+
+| `direction` | Orientation tested |
+| --- | --- |
+| `towardTransmission` | *As entered*: the forward direction of the element is the direction of export. |
+| `towardGeneration` | *Reversed*: every point of the operating region is turned by 180 degrees (`Z` becomes `-Z`), because exported power appears in the reverse direction of the element. What then lies in the load region is its reverse offset and every other part of its shape behind the origin. When the reversed operating region has no point with `R > 0` and `X >= 0`, the element cannot operate for exported power at a lagging power factor, which is the load of every Table 1 option: `NotApplicable`, `directional-toward-generation`. Otherwise it is evaluated like any distance element. A setting needed to build the characteristic that is not entered is a missing input; the element is then `Incomplete`, not `NotApplicable`. |
+| `nonDirectional` | *Both* [Tool]: a distance element has an orientation and it is not stated. The test is made as entered and reversed; for each option the orientation with the larger `rho_max` decides. `distance-orientation-not-stated` (Info) is raised. |
+
+Blinders and load encroachment are part of the characteristic and turn
+with it. `CharacteristicOutcome.orientation` reports the orientation that
+gave `operatingIntervals` and `reachAtLoadAngle`. Example: a mho with
+forward reach 20 ohm, reverse offset 8 ohm and `MTA` 85 degrees, directional
+toward the generating units, reaches 8.37 ohm along the load ray of Option
+1a at 58.7 degrees, beyond the limit of 6.987 ohm of the standard's example.
+
+`offset` is required for the shapes `mho`, `lens` and `quadrilateral`; 0 is
+a valid entry and states a characteristic through the origin (for the
+quadrilateral: no reverse reactive reach). An offset that is not entered is
+a required missing input and is never read as 0: with reach 8.3 ohm and
+`MTA` 85 degrees a reverse offset of 2.5 ohm reaches 7.845 ohm along the ray
+at 58.7 degrees, the same element without offset 7.441 ohm, and the limit
+of Option 1b in the standard's example lies between them (7.735 ohm).
 
 | Shape | Operating region |
 | --- | --- |
-| `mho` | Inside the circle whose diameter runs from `Z_R` to `Z_F` on the line at `MTA`. `forwardReachAndReverseOffset`: `Z_F = reach` at `MTA`, `Z_R = -offset` at `MTA` (`offset` not entered = 0). `diameterAndOffset`: `Z_R = offset` at `MTA` (signed), `Z_F = (offset + reach)` at `MTA`. |
+| `mho` | Inside the circle whose diameter runs from `Z_R` to `Z_F` on the line at `MTA`. `forwardReachAndReverseOffset`: `Z_F = reach` at `MTA`, `Z_R = -offset` at `MTA`. `diameterAndOffset`: `Z_R = offset` at `MTA` (signed), `Z_F = (offset + reach)` at `MTA`. |
 | `lens` | The points `Z` with `|arg((Z_F - Z) / (Z - Z_R))| < comparatorAngleDeg`; `Z_F`, `Z_R` as for the mho. 90 degrees gives the circle. |
 | `quadrilateral` | Between the lines `X = reach` and `X = -offset`, and between the two lines inclined at `MTA` through `(resistiveReach, 0)` and `(-resistiveReach, 0)`. |
 | `polygon` | Inside the polygon `polygon`. |

@@ -59,15 +59,18 @@ fn element(id: &str, label: &str, function: ElementFunction) -> ProtectionElemen
         scheme: SchemeRole::Standalone,
         scheme_basis: String::new(),
         applied_on: AppliedOn::Auto,
+        applied_on_basis: String::new(),
         trips_generator: true,
         trips_generator_basis: String::new(),
         not_load_responsive: String::new(),
+        not_load_responsive_reference: String::new(),
         exclusion: None,
         option_override: None,
         simulations: Vec::new(),
         pickup_tolerance: None,
         time_tolerance: None,
         acceptance: None,
+        delta_ct_conversion: None,
         notes: String::new(),
     }
 }
@@ -293,7 +296,7 @@ pub fn full_project() -> Project {
                     vt_connection: Some(VtConnection::Wye),
                     nominal_voltage: Some(22.0),
                     nominal_voltage_form: NominalVoltageForm::PrimaryKv,
-                    nominal_voltage_basis: VoltageBasisKind::LineToLine,
+                    nominal_voltage_basis: Some(VoltageBasisKind::LineToLine),
                 }),
             },
         ],
@@ -437,6 +440,7 @@ pub fn full_project() -> Project {
             voltage_iteration: VoltageIteration::StandardOnePercent,
             restraint_evaluation: RestraintEvaluation::AtCalculatedVoltage,
             reactive_with_synchronous: ReactiveWithSynchronous::AddAt130Percent,
+            capability_sum: CapabilitySum::VectorAtRatedPowerFactor,
         },
         operating_configurations: vec![
             OperatingConfiguration {
@@ -492,6 +496,7 @@ pub fn full_project() -> Project {
                     capability_reference: s("MOD-025 test report 2024"),
                     capability_date: s("2024-08-14"),
                     field_forcing: Some(simulation(SimulationLocation::GeneratorBus, None)),
+                    not_counted_basis: String::new(),
                 }),
             ),
             node("uat", "UAT1", 80.0, 240.0, Component::Transformer2W(uat)),
@@ -530,6 +535,7 @@ pub fn full_project() -> Project {
                 280.0,
                 Component::Breaker(Breaker {
                     normally_open: false,
+                    normally_open_basis: String::new(),
                     trip_unit: Some(trip_unit),
                 }),
             ),
@@ -540,6 +546,9 @@ pub fn full_project() -> Project {
                 200.0,
                 Component::Breaker(Breaker {
                     normally_open: true,
+                    normally_open_basis: s(
+                        "Key interlock K-12 with 52-PV1, operating procedure OP-7",
+                    ),
                     trip_unit: None,
                 }),
             ),
@@ -551,7 +560,7 @@ pub fn full_project() -> Project {
                 Component::AsyncResource(AsyncResource {
                     technology: AsyncTechnology::SolarPv,
                     unit_mva: Some(2.5),
-                    unit_count: 20,
+                    unit_count: Some(20),
                     rated_pf: Some(0.95),
                     rated_kv: Some(0.6),
                     reported_mva: Some(52.0),
@@ -571,6 +580,7 @@ pub fn full_project() -> Project {
                         interpolation: CurveInterpolation::LogLog,
                         reference: s("Inverter data sheet DS-2500, section 4"),
                     }),
+                    not_counted_basis: String::new(),
                 }),
             ),
             node(
@@ -592,7 +602,7 @@ pub fn full_project() -> Project {
                     primary_a: Some(20000.0),
                     secondary_a: Some(5.0),
                     full_ratio_primary_a: Some(25000.0),
-                    connection: CtConnection::Wye,
+                    connection: Some(CtConnection::Wye),
                     basis: ratio_basis(RatioSource::FieldVerified, "Commissioning report CR-7"),
                 }),
             ),
@@ -605,7 +615,7 @@ pub fn full_project() -> Project {
                     primary_a: Some(2000.0),
                     secondary_a: Some(5.0),
                     full_ratio_primary_a: None,
-                    connection: CtConnection::Delta,
+                    connection: Some(CtConnection::Delta),
                     basis: ratio_basis(RatioSource::Drawing, "E-101"),
                 }),
             ),
@@ -728,6 +738,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             voltage_input: Some(s("v")),
             direction: Direction::TowardTransmission,
             applied_on: AppliedOn::GeneratingUnit,
+            applied_on_basis: s("Relay 21G of the unit protection, drawing E-110"),
             option_override: Some(s("1c")),
             simulations: vec![
                 simulation(SimulationLocation::GeneratorBus, Some("all")),
@@ -752,10 +763,12 @@ fn relay_elements() -> Vec<ProtectionElement> {
         },
         ProtectionElement {
             applied_on: AppliedOn::Gsu,
+            applied_on_basis: s("Transformer backup protection, drawing E-110"),
             ..element("e21q", "21P3", ElementFunction::Distance(quadrilateral))
         },
         ProtectionElement {
             applied_on: AppliedOn::Interconnection,
+            applied_on_basis: s("Line protection, drawing E-120"),
             ..element("e21p", "21P4", ElementFunction::Distance(polygon))
         },
         ProtectionElement {
@@ -864,7 +877,9 @@ fn relay_elements() -> Vec<ProtectionElement> {
         },
         ProtectionElement {
             not_load_responsive: s("Entered for the time-current plot only; ground element."),
+            not_load_responsive_reference: s("Settings file R1-2025-06, group 1"),
             applied_on: AppliedOn::Uat,
+            applied_on_basis: s("Feeder to UAT1, drawing E-130"),
             ..element(
                 "e51c",
                 "51C",
@@ -909,7 +924,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
                     pickup: Some(8.5),
                     unit: CurrentUnit::SecondaryAmps,
                     full_restraint_voltage: Some(66.4),
-                    voltage_unit: VoltageUnit::SecondaryVoltsLineToNeutral,
+                    voltage_unit: Some(VoltageUnit::SecondaryVoltsLineToNeutral),
                     restraint: Some(RestraintCharacteristic {
                         points: vec![
                             RestraintPoint {
@@ -938,6 +953,11 @@ fn relay_elements() -> Vec<ProtectionElement> {
         ProtectionElement {
             current_inputs: vec![s("w2")],
             voltage_input: Some(s("v")),
+            delta_ct_conversion: Some(DeltaCtConversion {
+                factor: Some(0.57735),
+                angle_deg: Some(0.0),
+                reference: s("G60 instruction manual, CT connection"),
+            }),
             ..element(
                 "e51vc",
                 "51V-C",
@@ -945,7 +965,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
                     pickup: Some(3.0),
                     unit: CurrentUnit::SecondaryAmps,
                     control_voltage: Some(72.0),
-                    voltage_unit: VoltageUnit::PercentOfNominal,
+                    voltage_unit: Some(VoltageUnit::PercentOfNominal),
                     curve: Some(curve(CurveFamily::GeIacVeryInverse)),
                 }),
             )
@@ -955,7 +975,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             "51V-C2",
             ElementFunction::VoltageControlled(VoltageControlledSettings {
                 control_voltage: Some(16.0),
-                voltage_unit: VoltageUnit::PrimaryKvLineToLine,
+                voltage_unit: Some(VoltageUnit::PrimaryKvLineToLine),
                 ..VoltageControlledSettings::default()
             }),
         ),
@@ -1071,6 +1091,12 @@ pub fn full_evaluation() -> Evaluation {
             configuration_name: s("G1 alone"),
             in_service_behind: vec![s("g1")],
             in_service_through_transformer: vec![s("g1")],
+            transformer_flows: vec![TransformerFlow {
+                transformer: node_ref("gsu", "T1"),
+                share: 1.0,
+                mw: 710.0,
+                mvar: 1151.3,
+            }],
             load: Some(load.clone()),
             voltage_kv: Some(q(21.896, Unit::Kv, "21.896 kV")),
             voltage_pu: Some(0.99961),
@@ -1123,9 +1149,12 @@ pub fn full_evaluation() -> Evaluation {
         characteristic: Some(CharacteristicOutcome {
             operating_intervals: vec![[0.0, 6.9]],
             reach_at_load_angle: Some(q(6.9, Unit::OhmSecondary, "6.900 ohm sec")),
+            orientation: Some(CharacteristicOrientation::AsEntered),
             clearance_percent: Some(1.6),
             limiting_time_s: Some(10.0),
             limiting_current: Some(q(2646.0, Unit::APrimary, "2646.0 A")),
+            capability_arithmetic: Some(q(2646.0, Unit::APrimary, "2646.0 A")),
+            capability_vector: Some(q(2610.0, Unit::APrimary, "2610.0 A")),
             text: s("Operates on the load-angle ray from 0 to 6.900 ohm sec."),
         }),
         assumptions: vec![s("b-voltage-example-per-unit")],
@@ -1166,10 +1195,15 @@ pub fn full_evaluation() -> Evaluation {
             split: Some(SplitOutcome::Split),
             behind_node_ids: vec![s("j1"), s("g1"), s("uat"), s("aux")],
             grid_node_ids: vec![s("grid")],
+            relay_location_node_ids: vec![s("ct1"), s("gsu")],
             location_class: Some(LocationClass::GeneratorSide),
             generation_type: Some(GenerationType::Synchronous),
+            on_gsu: Some(true),
+            at_unit: Some(false),
+            application_candidates: vec![Application::GsuSync],
             applied_on_derived: Some(AppliedOn::Gsu),
             applied_on_resolved: Some(AppliedOn::GeneratingUnit),
+            simulation_location: Some(SimulationLocation::GeneratorBus),
             applied_on_element: Some(node_ref("gsu", "T1")),
             nominal_kv: Some(q(22.0, Unit::Kv, "22.000 kV")),
             nominal_source: Some(node_ref("j1", "")),
@@ -1204,6 +1238,7 @@ pub fn full_evaluation() -> Evaluation {
         application_basis: s("On the series path of the GSU low-voltage terminals; set to generating unit by the user."),
         uats: vec![UatUse {
             transformer: node_ref("uat", "UAT1"),
+            role: Some(TransformerRole::Uat),
             max_mva: Some(60.0),
             rated_current: Some(q(1574.6, Unit::APrimary, "1574.6 A")),
             associated_units: vec![node_ref("g1", "G1")],
