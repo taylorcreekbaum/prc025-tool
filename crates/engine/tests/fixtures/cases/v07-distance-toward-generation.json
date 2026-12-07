@@ -309,7 +309,9 @@
         "orientation": "reversed",
         "reachAtLoadAngle": 7.414,
         "diagnostics": [
-          "distance-orientation-not-stated",
+          "distance-orientation-not-stated"
+        ],
+        "diagnosticsAbsent": [
           "more-precise-option-fails"
         ],
         "options": {

@@ -147,9 +147,11 @@ element `NotApplicable`.
    and its nameplate (`nameplateMva`; `MVA_b` of an asynchronous resource)
    does not exceed `maxMva` of that transformer (winding `w1` of a
    three-winding transformer; with several such transformers, the largest).
-   Otherwise `generation-behind-uat-no-basis` (Error) is raised on every
-   element whose *behind* (section 5.3, network as drawn) contains the unit:
-   those elements are `Incomplete`, never `NotApplicable`.
+   The Warning is raised on every element whose *behind* (section 5.3,
+   network as drawn) contains the unit, and once in `Evaluation.diagnostics`
+   when no element has. Otherwise `generation-behind-uat-no-basis` (Error)
+   is raised on every element whose *behind* contains the unit: those
+   elements are `Incomplete`, never `NotApplicable`.
 5. A generating unit with no branch connected to its port `t` raises
    `generating-unit-not-connected` (Error). The Error concerns every enabled
    element of the project (scope rule 1 of section 18): a unit that is drawn
@@ -2177,6 +2179,7 @@ where it does not.
 | `ct` without `connection` | `wye`, the version 1 default (version 2 has no default) |
 | `asyncResource` without `unitCount` | 1, the version 1 default (version 2 has no default) |
 | 51V-R, 51V-C without `voltageUnit` | `secondaryVoltsLineToLine`, the version 1 default (version 2 has no default) |
+| relay `programmed` without `nominalVoltageBasis` | `lineToLine` on every voltage input, the version 1 default (version 2 has no default) |
 | distance of shape mho, lens or quadrilateral without `reverseOffset` (version 1 read it as 0) | `offset` not entered (note: enter the offset of the relay, 0 for a characteristic through the origin) |
 | `line` with `exportOnly = false` | unchanged (note: the basis that version 2 requires is missing; relays on the line are not taken out of the study until it is entered) |
 | element with `appliedOn` other than `auto` | unchanged (note: the basis that version 2 requires is missing) |
@@ -2438,8 +2441,8 @@ is to be confirmed by the owner and becomes an entry of the register.
     reactance, a distance offset of 0) is left open and reported;
     file-format defaults of version 1 (role `gsu`, CT secondary 5 A, CT
     connection wye, one unit per asynchronous symbol, voltage settings in
-    secondary volts line-to-line, IEEE very inverse, restraint minimum
-    0.25) are written out (20.3).
+    secondary volts line-to-line, relay nominal voltage line-to-line, IEEE
+    very inverse, restraint minimum 0.25) are written out (20.3).
 
 *Added by the resolution of the verification findings on protection*
 

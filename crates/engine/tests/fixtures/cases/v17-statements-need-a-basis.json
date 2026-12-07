@@ -2,7 +2,7 @@
   "id": "v17-statements-need-a-basis",
   "title": "A line declared not export-only with and without a basis; an element declared not load-responsive with and without evidence",
   "source": "Verification finding V-17",
-  "notes": "L1 is declared not export-only and has a basis: the relay on it is NotApplicable and line-declared-not-export-only is raised; G1 still reaches the grid through L2, so non-export-line-is-only-path is not raised. L2 carries the same statement without a basis: the relay on it is Incomplete until the basis is entered. A statement that an element is not load-responsive needs its evidence reference in the same way. The three elements that are NotApplicable by statement are counted in summary.notApplicableClaimed.",
+  "notes": "L1 is declared not export-only and has a basis: the relay on it is NotApplicable and line-declared-not-export-only is raised; G1 still reaches the grid through L2, so non-export-line-is-only-path is not raised. L2 carries the same statement without a basis: the relay on it is Incomplete until the basis is entered. A statement that an element is not load-responsive needs its evidence reference in the same way. The two elements that are NotApplicable by statement (r0-claimed and r1-51) are counted in summary.notApplicableClaimed; the two without basis or evidence are Incomplete and are not.",
   "project": {
     "schemaVersion": 2,
     "info": {

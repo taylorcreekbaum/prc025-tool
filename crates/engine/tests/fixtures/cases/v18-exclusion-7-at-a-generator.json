@@ -2,7 +2,7 @@
   "id": "v18-exclusion-7-at-a-generator",
   "title": "Exclusion 7 claimed for an overload element at the generator terminals",
   "source": "Verification finding V-18; PRC-025-2 Attachment 1, Exclusion 7",
-  "notes": "The element is at the generator terminals, not on a transformer. The text of Exclusion 7 names no equipment, so the claim is admissible. Check: at the largest option limit, 42,991 A (2a), the element is picked up (30,000 A + 5 %) and its fastest operating time is 1200 s - 5 % = 1140 s, which is 900 s or more: Excluded, check verified.",
+  "notes": "The element is at the generator terminals, not on a transformer. The text of Exclusion 7 names no equipment, so the claim is admissible. Check: at the largest option limit, 42,991 A (2a), the element is picked up (pickup 30,000 A, at most 31,500 A with its tolerance) and its fastest operating time is 1200 s - 5 % = 1140 s, which is 900 s or more: Excluded, check verified.",
   "project": {
     "schemaVersion": 2,
     "info": {

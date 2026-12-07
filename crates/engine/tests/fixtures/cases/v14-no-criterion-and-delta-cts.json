@@ -481,7 +481,15 @@
         "missing": [
           {
             "at": "rg-21",
-            "path": "deltaCtConversion"
+            "path": "deltaCtConversion.factor"
+          },
+          {
+            "at": "rg-21",
+            "path": "deltaCtConversion.angleDeg"
+          },
+          {
+            "at": "rg-21",
+            "path": "deltaCtConversion.reference"
           }
         ],
         "options": {

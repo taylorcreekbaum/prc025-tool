@@ -2,7 +2,7 @@
   "id": "v03-remote-end-relay",
   "title": "Relays at the plant end and at the remote end of an export-only line; a simulation taken at the GSU high side",
   "source": "Verification finding V-03, V-13; PRC-025-2 example for Option 14b",
-  "notes": "Both cuts split the network. CT-P: the node on the line side reaches the grid and no unit, so it is the relay location node; one walk ends at BUS-A, the other at line L1 (export-only): class interconnection. No line lies between CT-P and the high-voltage terminal of T1: a simulation must be located at gsuHighSide, and the entered one is used (14b: 351.9^2 / (1.15 x |700 + j440.7|) = 130.18 ohm primary = 26.04 ohm secondary, the standard's example). CT-R at the remote end: the node on the BUS-R side is the relay location node; every way from CT-R to T1 passes L1, so the required location is remoteEndOfLine and the high-side result is not usable for RR (simulation-not-usable, 14b invalidInputs). 14a and 15a: S = 700 + j921.06 MVA at 0.85 x 345 kV.",
+  "notes": "Both cuts split the network. CT-P: the node on the line side reaches the grid and no unit, so it is the relay location node; one walk ends at BUS-A, the other at line L1 (export-only): class interconnection. No line lies between CT-P and the high-voltage terminal of T1: a simulation must be located at gsuHighSide, and the entered one is used (14b: 351.9^2 / (1.15 x |700 + j440.7|) = 130.18 ohm primary = 26.04 ohm secondary, the standard's example). CT-R at the remote end: the node on the BUS-R side is the relay location node; every way from CT-R to T1 passes L1, so the required location is remoteEndOfLine and the high-side result is not usable for RR (simulation-not-usable, 14b invalidInputs). rp-21-no-case carries the same result without a description of the simulated case: it is not usable either (D7: the provenance includes the case). 14a and 15a: S = 700 + j921.06 MVA at 0.85 x 345 kV.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -191,6 +191,31 @@
                   "reference": "Fixture study",
                   "date": "2026-01-15",
                   "case": "Summer peak, unit at 700 MW, 0.85 per unit at the remote end of L1"
+                }
+              ]
+            },
+            {
+              "id": "rp-21-no-case",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 10.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission",
+              "simulations": [
+                {
+                  "maxMvar": 440.7,
+                  "coincidentKv": 351.9,
+                  "location": "gsuHighSide",
+                  "initialMw": 700.0,
+                  "reference": "Fixture study",
+                  "date": "2026-01-15"
                 }
               ]
             },
@@ -475,6 +500,33 @@
           }
         }
       },
+      "rp-21-no-case": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "simulationLocation": "gsuHighSide",
+        "relayLocationNodeIds": [
+          "ct-p",
+          "l1"
+        ],
+        "beyondTable1": [],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "14a": {
+            "availability": "available",
+            "limit": 64.64,
+            "unit": "ohm primary",
+            "met": true
+          },
+          "14b": {
+            "availability": "invalidInputs"
+          }
+        },
+        "diagnostics": [
+          "simulation-not-usable"
+        ]
+      },
       "rp-51": {
         "locationClass": "interconnection",
         "application": "interconnectionSync",
@@ -506,7 +558,9 @@
         "simulationLocation": "remoteEndOfLine",
         "relayLocationNodeIds": [
           "ct-r",
-          "bus-r"
+          "bus-r",
+          "grid",
+          "vt-r"
         ],
         "beyondTable1": [],
         "status": "compliant",
@@ -533,7 +587,9 @@
         "simulationLocation": "remoteEndOfLine",
         "relayLocationNodeIds": [
           "ct-r",
-          "bus-r"
+          "bus-r",
+          "grid",
+          "vt-r"
         ],
         "beyondTable1": [],
         "status": "compliant",

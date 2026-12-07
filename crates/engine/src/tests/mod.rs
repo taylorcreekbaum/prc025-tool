@@ -930,6 +930,27 @@ fn codes_are_unique_kebab_case_and_documented() {
     }
 }
 
+/// Hard ranges that keep a value from producing a pass (architecture 14.3
+/// and 11.2): a capability multiple is never below 1.0, and the factor of a
+/// delta CT conversion is greater than 0.
+#[test]
+fn hard_ranges_exclude_values_that_would_pass() {
+    let fields = catalog().fields;
+    let spec = |path: &str| {
+        fields
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("no field rule for {path}"))
+    };
+    let multiple = spec("component.capabilityCurve.points[].multiple");
+    assert_eq!((multiple.min, multiple.min_inclusive), (Some(1.0), true));
+    let factor = spec("deltaCtConversion.factor");
+    assert_eq!((factor.min, factor.min_inclusive), (Some(0.0), false));
+    let angle = spec("deltaCtConversion.angleDeg");
+    assert_eq!((angle.min, angle.max), (Some(-180.0), Some(180.0)));
+    assert!(angle.min_inclusive && angle.max_inclusive);
+}
+
 #[test]
 fn field_specs_name_existing_fields() {
     let components: Vec<Value> = default_components()
