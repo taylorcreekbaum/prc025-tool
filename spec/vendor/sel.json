@@ -3670,8 +3670,8 @@
   {
    "model": "SEL-700G",
    "element": "51V voltage-restrained phase time-overcurrent (settings 51VP, 51VC, 51VTD, 51VRS, 51VTC, 51VCA; enabled with EBUP := V or DC_V)",
-   "description": "The pickup 51VP is multiplied by the ratio of the selected phase-to-phase voltage to the nominal voltage setting VNOM_X. Manual text as returned by the search: 'When the generator voltage is 100 percent of the VNOM_X setting, the 51V element operates based on 100 percent of its pickup setting, 51VP.' 'For voltages below 12.5 percent, the relay uses a pickup that is 12.5 percent of the 51VP setting.' Above 1.0 per unit the pickup is not raised. Specification line: linear voltage restraint range 0.125-1.000 per unit of VNOM. The element determines the fault type and selects the phase-to-phase restraint voltage according to the compensation angle 51VCA (0, -30, +30 degrees; 0 for no step-up transformer or no phase shift); it does not operate if the relay cannot determine the fault type. Default torque control 51VTC := NOT LOPX.",
-   "voltage_basis": "phase-phase, per unit of VNOM_X (X-side nominal voltage, entered in primary kV line-to-line; the conversion to relay volts through PTRX is inferred, not read)",
+   "description": "Read in the SEL-700G manual of date code 20150521 [G3], PDF p. 155 (printed 4.51): 'When the generator voltage is 100 percent of the VNOM_X setting, the 51V element operates based on 100 percent of its pickup setting, 51VP. As the generator phase-to-phase voltage drops, the relay decreases the element pickup by a like amount, down to 12.5 percent of nominal phase-to-phase voltage. For voltages below 12.5 percent, the relay uses a pickup that is 12.5 percent of the 51VP setting. The element automatically determines fault type and appropriate phase-to-phase restrain voltage based on the compensation angle setting 51VCA; it will not operate if the relay cannot determine the fault type. This element operates for phase-to-phase and three-phase faults.' and 'When a step-up transformer is present, the generator phase-to-phase voltage is compensated for the phase shift across the transformer. There is no compensation for the voltage drop across the step-up transformer.' Figure 4.30 '51V Element Voltage Restraint Characteristic' (PDF p. 159, printed 4.55): vertical axis '51V Pickup (per unit of 51VP setting)' marked 0.0, 0.125, 0.25, 0.50, 1.00; horizontal axis 'Selected Phase-to-Phase Voltage (per unit of VNOM_X)' marked 0.125, 0.25, 0.50, 1.00; the pickup is constant at 0.125 below 0.125 per unit of voltage, rises on a straight line from (0.125, 0.125) to (1.00, 1.00) and is constant at 1.00 above 1.00 per unit of voltage. Specifications (PDF p. 46, printed 1.16): 'Linear Voltage Restraint Range: 0.125–1.000 per unit of VNOM'. Table 4.9 (PDF p. 155, printed 4.51), Voltage-Restraint TOC (EBUP := V or DC_V): 51VP 'OFF, 2.00–16.00 A' := 8.00 (ranges and defaults for the 5 A input; divide by 5 for the 1 A input); 51VCA '0, -30, 30' := 0; 51VC 'U1–U5, C1–C5' := U2; 51VTD '0.50–15.00' := 3.00; 51VRS := Y; 51VTC := NOT LOPX. The 51V element has no constant-time-adder and no minimum-response setting. Figure 4.29 (PDF p. 158, printed 4.54): inputs of the element are the setting 51VP, |IP| (max. phase), VP (associated phase) and the setting VNOM_X.",
+   "voltage_basis": "Selected phase-to-phase voltage in per unit of the setting VNOM_X (axis title of Figure 4.30, [G3] PDF p. 159). VNOM_X is entered in primary kV line-to-line (Table 4.2, PDF p. 108, printed 4.4: '0.20–1000 kV', default 13.80; 'the VNOM_X and VNOM_Y settings are always in line-to-line primary kV, even when set for a wye configuration', PDF p. 110, printed 4.6). The voltage at the relay terminals that corresponds to 1.0 per unit is Vnom = VNOM_X • 1000/PTRX volts phase-to-phase; the manual prints this relation in the setting calculation of the 51C element on PDF p. 157 (printed 4.53), not in a sentence about the 51V element. The phase-to-phase voltage used is the one the relay selects from the fault type and the compensation angle 51VCA; it is corrected for the phase shift of the step-up transformer only, not for its voltage drop.",
    "points": [
     {
      "voltage_pu": 0.0,
@@ -3689,16 +3689,54 @@
    "sources": [
     "S6",
     "S7",
-    "S8"
+    "S8",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "Instruction manual text [S8], specification line [S7] and application guide AG2015-19 (Figure 2 and test point Iop5 = 0.125 x 51VP) [S6] agree. Same shape as the preset in catalog.rs. Pickup range 51VP: OFF, 2.00-16.00 A secondary on the 5 A model, 0.4-3.2 A on the 1 A model [S6, S7]. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the shape rests on the first researcher's extracts of the instruction manual [S7, S8] and of AG2015-19 [S6]; it was not found again and was not found wrong. Point by point: the three points agree with the quoted sentences (multiplier equal to the voltage in per unit of VNOM_X between 0.125 and 1.0, constant 0.125 below); at 0.85 per unit the multiplier is 0.85. Not confirmed: the statement that the pickup is not raised above 1.0 per unit (it is not a quotation), and the voltage basis (phase-to-phase voltage selected by fault type and 51VCA, per unit of VNOM_X converted through PTRX)."
+   "status": "manual-read",
+   "note": "Instruction manual text [S8], specification line [S7] and application guide AG2015-19 (Figure 2 and test point Iop5 = 0.125 x 51VP) [S6] agree. Same shape as the preset in catalog.rs. Pickup range 51VP: OFF, 2.00-16.00 A secondary on the 5 A model, 0.4-3.2 A on the 1 A model [S6, S7]. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the shape rests on the first researcher's extracts of the instruction manual [S7, S8] and of AG2015-19 [S6]; it was not found again and was not found wrong. Point by point: the three points agree with the quoted sentences (multiplier equal to the voltage in per unit of VNOM_X between 0.125 and 1.0, constant 0.125 below); at 0.85 per unit the multiplier is 0.85. Not confirmed: the statement that the pickup is not raised above 1.0 per unit (it is not a quotation), and the voltage basis (phase-to-phase voltage selected by fault type and 51VCA, per unit of VNOM_X converted through PTRX). Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source. The three points were not changed: they are the corners of Figure 4.30 and agree with the text. Now read and no longer inferred: (1) the pickup is not raised above 1.0 per unit of voltage (Figure 4.30 is flat at 1.00 above 1.00 per unit); (2) the restraint voltage is the selected phase-to-phase voltage per unit of VNOM_X; (3) the floor is 12.5 percent (text, figure and specification line agree). Between the points the multiplier equals the voltage in per unit: 0.85 at 0.85 per unit. Old description and voltage basis are kept under before_manual_reading. Same shape as the preset in catalog.rs. The unit of the full-restraint voltage on this relay is primary kV line-to-line (VNOM_X), not secondary volts as in the preset's voltage_unit; see the entry VNOM_X under nominal_settings. How the reduced pickup enters the time curve is not stated in the SEL-700G manual; the SEL-300G test procedure shows that the multiple of pickup is formed with the voltage-reduced pickup (see the SEL-300G entry).",
+   "before_manual_reading": {
+    "status": "single-source",
+    "description": "The pickup 51VP is multiplied by the ratio of the selected phase-to-phase voltage to the nominal voltage setting VNOM_X. Manual text as returned by the search: 'When the generator voltage is 100 percent of the VNOM_X setting, the 51V element operates based on 100 percent of its pickup setting, 51VP.' 'For voltages below 12.5 percent, the relay uses a pickup that is 12.5 percent of the 51VP setting.' Above 1.0 per unit the pickup is not raised. Specification line: linear voltage restraint range 0.125-1.000 per unit of VNOM. The element determines the fault type and selects the phase-to-phase restraint voltage according to the compensation angle 51VCA (0, -30, +30 degrees; 0 for no step-up transformer or no phase shift); it does not operate if the relay cannot determine the fault type. Default torque control 51VTC := NOT LOPX.",
+    "voltage_basis": "phase-phase, per unit of VNOM_X (X-side nominal voltage, entered in primary kV line-to-line; the conversion to relay volts through PTRX is inferred, not read)"
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 155,
+     "printed_page": "4.51",
+     "what": "51V text (12.5 percent floor), Table 4.9 settings 51VP, 51VCA, 51VC, 51VTD, 51VRS, 51VTC"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 158,
+     "printed_page": "4.54",
+     "what": "Figure 4.29 inputs of the 51V element"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 159,
+     "printed_page": "4.55",
+     "what": "Figure 4.30 restraint characteristic"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 46,
+     "printed_page": "1.16",
+     "what": "Specifications: linear voltage restraint range 0.125–1.000 per unit of VNOM; 51V pickup range and accuracy"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 157,
+     "printed_page": "4.53",
+     "what": "Vnom = VNOM_X • 1000/PTRX (51C setting calculation)"
+    }
+   ]
   },
   {
    "model": "SEL-300G (instruction manuals with date codes 20070607, 20081231, 20211202)",
    "element": "51V voltage-restrained phase time-overcurrent (settings 51VP, 51VC, 51VTD, 51VRS, 51VTC, 51VCA; one of the EBUP backup choices)",
-   "description": "Manual text (2007) as returned by the search: 'The element pickup setting automatically is reduced as the generator phase-phase voltage decreases during a fault.' 'When the generator voltage is 100 percent of the VNOM setting, the 51V element operates based on 100 percent of its pickup setting, 51VP.' The relation is linear: at 50 percent of VNOM the pickup is 50 percent of 51VP. Specification line: 'Voltage Restraint Type: Linear restraint'. The element selects the phase-phase restraint voltage from the fault type and the compensation angle 51VCA (0, -30, +30 degrees) and operates for phase-phase and three-phase faults. Example torque control 51VTC = !60LOP. Floor: the search result for the 2007 manual reports a 0.125 mark on the axes of Figure 2.42 (51V Element Voltage Restraint Characteristic); the sentence that states the floor was not seen in these three editions.",
-   "voltage_basis": "phase-phase, per unit of VNOM (nominal machine voltage in secondary volts line-to-line = generator rated line-to-line voltage / PTR)",
+   "description": "Read in two editions of the SEL-300G manual, which both state a floor of 12.5 percent. Date code 20081231 [G1], PDF p. 83-84 (printed 2-55, 2-56): 'the element pickup setting automatically is reduced as the generator phase-phase voltage decreases during a fault. When the generator voltage is 100 percent of the VNOM setting, the 51V element operates based on 100 percent of its pickup setting, 51VP. As the generator phase-phase voltage drops, the relay decreases the element pickup by a like amount, down to 12.5 percent of nominal phase-phase voltage. For voltages below 12.5 percent, the relay uses a pickup 12.5 percent of the 51VP setting. The element automatically determines fault type and appropriate phase-phase restrain voltage based on the compensation angle setting 51VCA. This element operates for phase-phase and three-phase faults.' Date code 20211202 [G2], PDF p. 87-88 (printed 2-55, 2-56): 'the element pickup setting automatically is reduced as the generator phase-to-phase voltage decreases during a fault. When the generator voltage is 100 percent of the VNOM setting, the 51V element operates based on 100 percent of its pickup setting, 51VP. As the generator phase-to-phase voltage drops, the relay decreases the element pickup by a like amount, down to 12.5 percent of nominal phase-to-phase voltage. For voltages below 12.5 percent, the relay uses a pickup 12.5 percent of the 51VP setting. The element automatically determines fault type and appropriate phase-to-phase restrain voltage based on the compensation angle setting 51VCA. This element operates for phase-to-phase and three-phase faults.' Both editions continue: 'When a step-up transformer is present, the generator phase-phase [20211202: phase-to-phase] voltage is compensated for the phase shift across the transformer. There is no compensation for the voltage drop across the step-up transformer.' Figure 2.42 '51V Element Voltage Restraint Characteristic' ([G1] PDF p. 88, [G2] PDF p. 92, printed 2-60 in both): vertical axis '51V Pickup (per unit of 51VP setting)', horizontal axis 'Selected Phase-Phase Voltage (per unit of VNOM)', both marked 0.125, 0.25, 0.50, 1.00; the pickup is constant at 0.125 below 0.125 per unit of voltage, rises on a straight line from (0.125, 0.125) to (1.00, 1.00) and is constant at 1.00 above 1.00 per unit of voltage. Specifications ([G1] PDF p. 22, [G2] PDF p. 26, printed 1-16 in both): 'Voltage Restraint Type: Linear restraint'. Test procedure ([G2] PDF p. 406-410, printed 7-74 to 7-78): 'The relationship between element pickup current and phase-to-phase voltage is linear. If the phase-to-phase voltage magnitude is 50 percent of VNOM, the actual 51V element pickup current is 50 percent of the set 51VP value.'; 'The 51VP pickup setting is made directly in secondary amperes. However, the actual pickup is adjusted by the ratio of the applied voltage to the nominal voltage'; the timing test applies a reduced voltage Vr with '0.125 < (Vr/VNOM) < 1.0' and test currents equal to (Vr/VNOM) times the multiples of 51VP used at full voltage and states 'These test values will result in the same expected operate times calculated previously in Step 1': the multiple of pickup of the time curve is therefore formed with the voltage-reduced pickup. Settings ([G1] PDF p. 84, [G2] PDF p. 88, printed 2-56): 51VCA '(0, -30, +30 deg)' = 0; 51VP '(2.00–16.00 A {5 A Model}; 0.40–3.20 A {1 A Model})' = 8.00 ([G1] prints the range with 'OFF,' in front); 51VC = U2; 51VTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' = 3.00; 51VRS = Y; 51VTC = !60LOP. Figure 2.41: inputs 51VP, IP (max. phase), VP (associated phase), VNOM.",
+   "voltage_basis": "Selected phase-phase voltage in per unit of the setting VNOM (axis title of Figure 2.42). VNOM is the nominal machine voltage in secondary volts line-to-line: 'Calculate VNOM by dividing the generator rated line-to-line voltage by the phase transformer ratio, PTR' ([G1] PDF p. 34, [G2] PDF p. 38, printed 2-6). The test procedure sets the source to VNOM/1.732 per phase when DELTA_Y = Y and to VNOM when DELTA_Y = D ([G2] PDF p. 407, printed 7-75). The phase-phase voltage is the one the relay selects from the fault type and the compensation angle 51VCA; it is corrected for the phase shift of the step-up transformer only, not for its voltage drop.",
    "points": [
     {
      "voltage_pu": 0.0,
@@ -3722,10 +3760,85 @@
     "S1",
     "S3",
     "S5",
-    "S6"
+    "S6",
+    "G1",
+    "G2"
    ],
-   "status": "conflict",
-   "note": "CONFLICT on the floor with the manual of date code 20020206 [S4], which states 25 percent (next entry). The linear part between the floor and 1.0 per unit is the same in every edition. The 12.5 percent floor of this entry rests on the reported axis mark of Figure 2.42 [S2] and on AG2015-19, which states that its principle applies to the SEL-300G [S6]; it is not confirmed by a sentence of an SEL-300G manual. At the voltages PRC-025 uses (0.85 to 1.0 per unit) both readings give the same multiplier. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). The conflict between a floor of 12.5 percent and a floor of 25 percent is not settled; status conflict kept. The points of this entry agree with the sentences quoted in it."
+   "status": "manual-read-two-documents",
+   "note": "CONFLICT on the floor with the manual of date code 20020206 [S4], which states 25 percent (next entry). The linear part between the floor and 1.0 per unit is the same in every edition. The 12.5 percent floor of this entry rests on the reported axis mark of Figure 2.42 [S2] and on AG2015-19, which states that its principle applies to the SEL-300G [S6]; it is not confirmed by a sentence of an SEL-300G manual. At the voltages PRC-025 uses (0.85 to 1.0 per unit) both readings give the same multiplier. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). The conflict between a floor of 12.5 percent and a floor of 25 percent is not settled; status conflict kept. The points of this entry agree with the sentences quoted in it. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: conflict. The task described the conflict as one between the two SEL-300G editions on disk. That is not what the pages show: both editions on disk (date codes 20081231 and 20211202) print a floor of 12.5 percent, in the text (quoted in the description) and in Figure 2.42; neither prints 25 percent anywhere in the 51V section, the specifications or the 51V test. The 12.5 percent floor of this entry is therefore read in two editions and no longer rests on a reported axis mark. The 25 percent statement belongs to the edition of date code 20020206 (next entry), which is not on disk. The points were not changed: (0.5, 0.5) lies on the straight line and is the example of the test procedure. Now read and no longer inferred: the pickup is not raised above 1.0 per unit (Figure 2.42 is flat at 1.00 above 1.00 per unit); the restraint voltage is the selected phase-phase voltage per unit of VNOM (secondary volts line-to-line). The edition of date code 20070607 named in the model field was not on disk and was not read; its text was not compared. Old description and voltage basis are kept under before_manual_reading. Same shape as the preset in catalog.rs; at the voltages PRC-025 uses (0.85 to 1.0 per unit) the multiplier equals the voltage in per unit. [G2] adds one sentence that [G1] does not have: 'The 51V element in the SEL-300G Relay is intended for applications in which the generator is directly connected to a bus, to the delta side of a delta-wye transformer, or to a wye-wye or delta-delta transformer.' (PDF p. 87, printed 2-55; the revision table of Appendix A lists for date code 20160122 'Section 2—Added a note regarding the 51V element', PDF p. 602, printed A-16).",
+   "before_manual_reading": {
+    "status": "conflict",
+    "description": "Manual text (2007) as returned by the search: 'The element pickup setting automatically is reduced as the generator phase-phase voltage decreases during a fault.' 'When the generator voltage is 100 percent of the VNOM setting, the 51V element operates based on 100 percent of its pickup setting, 51VP.' The relation is linear: at 50 percent of VNOM the pickup is 50 percent of 51VP. Specification line: 'Voltage Restraint Type: Linear restraint'. The element selects the phase-phase restraint voltage from the fault type and the compensation angle 51VCA (0, -30, +30 degrees) and operates for phase-phase and three-phase faults. Example torque control 51VTC = !60LOP. Floor: the search result for the 2007 manual reports a 0.125 mark on the axes of Figure 2.42 (51V Element Voltage Restraint Characteristic); the sentence that states the floor was not seen in these three editions.",
+    "voltage_basis": "phase-phase, per unit of VNOM (nominal machine voltage in secondary volts line-to-line = generator rated line-to-line voltage / PTR)"
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 83,
+     "printed_page": "2-55",
+     "what": "51V text, first part (pickup reduced with phase-phase voltage, down to 12.5 percent)"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 84,
+     "printed_page": "2-56",
+     "what": "51V text, second part; settings 51VCA, 51VP, 51VC, 51VTD, 51VRS, 51VTC"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 88,
+     "printed_page": "2-60",
+     "what": "Figure 2.42 restraint characteristic; Figure 2.41 element inputs"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 87,
+     "printed_page": "2-55",
+     "what": "51V text, first part"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 88,
+     "printed_page": "2-56",
+     "what": "51V text with the 12.5 percent floor; settings"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 92,
+     "printed_page": "2-60",
+     "what": "Figure 2.42 restraint characteristic; Figure 2.41 element inputs"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 406,
+     "printed_page": "7-74",
+     "what": "51V test: linear relation, 50 percent example"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 407,
+     "printed_page": "7-75",
+     "what": "51V test: source voltage VNOM/1.732 (Y) or VNOM (D); pickup adjusted by the ratio of applied to nominal voltage"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 410,
+     "printed_page": "7-78",
+     "what": "51V timing test at reduced voltage, 0.125 < (Vr/VNOM) < 1.0, same expected operate times"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 22,
+     "printed_page": "1-16",
+     "what": "Specifications 51V: Voltage Restraint Type: Linear restraint"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications 51V: Voltage Restraint Type: Linear restraint"
+    }
+   ]
   },
   {
    "model": "SEL-300G (instruction manual with date code 20020206)",
@@ -3751,32 +3864,185 @@
     }
    ],
    "sources": [
-    "S4"
+    "S4",
+    "G1",
+    "G2"
    ],
    "status": "conflict",
-   "note": "CONFLICT with the later editions (previous entry): floor 25 percent here, 12.5 percent there. The document is a third-party mirror of an early manual; whether the floor changed with a firmware revision, or one of the two readings is an error of the search extract, could not be established. Read Figure 2.42 and the 51V text of the manual that matches the relay firmware. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). The conflict between a floor of 12.5 percent and a floor of 25 percent is not settled; status conflict kept. The points of this entry agree with the sentences quoted in it."
+   "note": "CONFLICT with the later editions (previous entry): floor 25 percent here, 12.5 percent there. The document is a third-party mirror of an early manual; whether the floor changed with a firmware revision, or one of the two readings is an error of the search extract, could not be established. Read Figure 2.42 and the 51V text of the manual that matches the relay firmware. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). The conflict between a floor of 12.5 percent and a floor of 25 percent is not settled; status conflict kept. The points of this entry agree with the sentences quoted in it. Manual reading of 2026-12-07 (agent sel-generator). Status conflict kept: the conflict is recorded but could not be settled by reading, because the edition of date code 20020206 is not among the manuals on disk. The two quotations: (a) date code 20020206 [S4], search extract of a third-party mirror, page not known: 'For voltages below 25%, the relay uses a pickup 25% of the 51VP setting.' (b) date code 20081231 [G1], PDF p. 83-84 (printed 2-55, 2-56), and date code 20211202 [G2], PDF p. 88 (printed 2-56), both read on the page: 'For voltages below 12.5 percent, the relay uses a pickup 12.5 percent of the 51VP setting.'; Figure 2.42 of both editions (printed 2-60) has its lower corner at 0.125. What the revision history of [G2] (Appendix A) says between the two dates: firmware R320 and R240 of 20040607 'Enhance 51VC Element (added new setting, 51VCA)' (PDF p. 595-596, printed A-9, A-10); firmware R324 of 20060731 'Improved 51V sensitivity by adding voltage measurement phase compensation introduced by delta-wye step-up transformers. No settings changes.' (PDF p. 592, printed A-6); manual revision 20040607 'Section 2—Revised existing settings and descriptions; added new settings and Relay Word bit information.' and manual revision 20041019 'Section 7—Updated 51V Commissioning Tests.' (PDF p. 604-605, printed A-18, A-19). No entry names a change of the floor. Whether the floor was 25 percent in firmware earlier than R320 or the extract of the 2002 edition is wrong is therefore open. Use: for a relay documented by the manual of date code 20081231 or 20211202 the floor is 12.5 percent (previous entry). The difference concerns only voltages below 25 percent of VNOM and does not affect a PRC-025 evaluation, which uses 0.85 to 1.0 per unit.",
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 83,
+     "printed_page": "2-55",
+     "what": "later edition: 12.5 percent floor (text continues on PDF p. 84, printed 2-56)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 88,
+     "printed_page": "2-56",
+     "what": "later edition: 12.5 percent floor"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 92,
+     "printed_page": "2-60",
+     "what": "Figure 2.42 with the 0.125 corner"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 592,
+     "printed_page": "A-6",
+     "what": "firmware R324 (20060731): improved 51V sensitivity, no settings changes"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 595,
+     "printed_page": "A-9",
+     "what": "firmware R320 (20040607): Enhance 51VC Element (added new setting, 51VCA)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 605,
+     "printed_page": "A-19",
+     "what": "manual revision table, entries 20040607 and 20020206"
+    }
+   ]
   }
  ],
  "voltage_control": [
   {
    "model": "SEL-300G",
-   "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CRS, 51CTC). The 51C element has no control-voltage setting of its own: 'The voltage-controlled phase time-overcurrent element, 51C, operates when its torque-control setting, 51CTC, is equal to logical 1. Typically, the torque-control setting should include the Relay Word bit for an undervoltage element, such as 27PP1.' Example settings in the manual: 51CP = 3.00, 51CC = U2, 51CTD = 3.00, 51CRS = Y, 51CTC = 27PP1*!60LOP, with E27 = Y and 27PP1 = 0.8 x VNOM volts, so that the element is enabled when a phase-to-phase voltage is below 80 percent of nominal and there is no loss of potential. The phase-to-phase undervoltage element uses the minimum of the measured phase-to-phase voltages; its pickup is in secondary volts (reported range OFF, 0.1-200.0 V; one edition lists 0.0-200.0 V). 51CP range: 0.5-16.0 A secondary (5 A model), 0.1-3.2 A (1 A model). The control voltage to be compared with the PRC-025 limit is therefore the pickup of the undervoltage element named in 51CTC.",
+   "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CRS, 51CTC; enabled with EBUP = C). The element has no control-voltage setting of its own. Read in [G1] PDF p. 83 and [G2] PDF p. 87 (printed 2-55 in both): 'The voltage-controlled phase time-overcurrent element, 51C, operates when its torque-control setting, 51CTC, is equal to logical 1. Typically, the torque-control setting should include the Relay Word bit for an undervoltage element, such as 27PP1. This way, the 51C element operates only when a phase-to-phase voltage is less than the 27PP1 setting.' Settings ([G1] PDF p. 84, [G2] PDF p. 88, printed 2-56): 51CP '(0.50–16.00 A {5 A Model}; 0.10–3.20 A {1 A Model})' = 3.00 ([G1] prints the range with 'OFF,' in front); 51CC = U2; 51CTD '(0.50–15.00, U curves) (0.05–1.00, C curves)' = 3.00; 51CRS = Y; 51CTC = 27PP1*!60LOP. Setting calculation ([G1] PDF p. 86, [G2] PDF p. 90, printed 2-58): 'E27 = Y', '27PP1 = 0.8 • VNOM volts', and 'the 51C element is enabled whenever the generator phase-to-phase voltage is less than 80 percent of nominal'. Undervoltage element ([G1] PDF p. 89-90, [G2] PDF p. 93-94, printed 2-61, 2-62): 'The phase-to-phase undervoltage element operates using the minimum of the measured phase-to-phase voltages.'; 'Level 1 Phase-to-Phase U/V Pickup (OFF, 0.1–200.0 V) 27PP1 = 93.5' (the value shown with the setting; 93.5 V is 81.3 percent of the VNOM value 115.0 V shown on printed page 2-6). The pickup is in secondary volts phase-to-phase ('All relay settings are made in secondary quantities', printed 2-9). Specifications ([G1] PDF p. 23, printed 1-17; [G2] PDF p. 26, printed 1-16): 'Phase-to-Phase 27: 0.0–200.0 V', 'Steady-State Pickup Accuracy: ±5%, ±0.1 V'. The control voltage to compare with the PRC-025 limit is therefore the pickup of the undervoltage element named in 51CTC (27PP1 in the manual's example), in secondary volts phase-to-phase, against the minimum phase-to-phase voltage.",
    "sources": [
     "S2",
     "S1",
     "S3",
-    "S5"
+    "S5",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "status": "single-source",
+    "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CRS, 51CTC). The 51C element has no control-voltage setting of its own: 'The voltage-controlled phase time-overcurrent element, 51C, operates when its torque-control setting, 51CTC, is equal to logical 1. Typically, the torque-control setting should include the Relay Word bit for an undervoltage element, such as 27PP1.' Example settings in the manual: 51CP = 3.00, 51CC = U2, 51CTD = 3.00, 51CRS = Y, 51CTC = 27PP1*!60LOP, with E27 = Y and 27PP1 = 0.8 x VNOM volts, so that the element is enabled when a phase-to-phase voltage is below 80 percent of nominal and there is no loss of potential. The phase-to-phase undervoltage element uses the minimum of the measured phase-to-phase voltages; its pickup is in secondary volts (reported range OFF, 0.1-200.0 V; one edition lists 0.0-200.0 V). 51CP range: 0.5-16.0 A secondary (5 A model), 0.1-3.2 A (1 A model). The control voltage to be compared with the PRC-025 limit is therefore the pickup of the undervoltage element named in 51CTC."
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 83,
+     "printed_page": "2-55",
+     "what": "51C operates when 51CTC = 1; undervoltage element such as 27PP1"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 84,
+     "printed_page": "2-56",
+     "what": "settings 51CP, 51CC, 51CTD, 51CRS, 51CTC"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 86,
+     "printed_page": "2-58",
+     "what": "27PP1 = 0.8 • VNOM volts; 80 percent of nominal"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 90,
+     "printed_page": "2-62",
+     "what": "27PP1 range OFF, 0.1–200.0 V, value 93.5"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 87,
+     "printed_page": "2-55",
+     "what": "51C text"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 88,
+     "printed_page": "2-56",
+     "what": "settings 51CP, 51CC, 51CTD, 51CRS, 51CTC"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 90,
+     "printed_page": "2-58",
+     "what": "27PP1 = 0.8 • VNOM volts; 80 percent of nominal"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 93,
+     "printed_page": "2-61",
+     "what": "phase-to-phase undervoltage uses the minimum phase-to-phase voltage"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 94,
+     "printed_page": "2-62",
+     "what": "27PP1 range OFF, 0.1–200.0 V, value 93.5"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications: Phase-to-Phase 27 0.0–200.0 V, accuracy ±5%, ±0.1 V; 51C pickup and timing"
+    }
+   ],
+   "note": "Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source. Nothing had to be corrected; the wording is now quoted from the pages. The two range statements of the first pass are both printed: the setting range is 'OFF, 0.1–200.0 V' and the specification line is '0.0–200.0 V'. '80 percent of nominal' is the manual's setting recommendation (27PP1 = 0.8 • VNOM); the value to compare with the PRC-025 limit is the 27PP1 setting of the relay in volts divided by the nominal secondary voltage, not the words '80 percent'. Old description kept under before_manual_reading."
   },
   {
    "model": "SEL-700G",
-   "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CTC; enabled with EBUP := C or DC_C). The 51C element has no control-voltage setting of its own: the torque-control setting 'should typically include the Relay Word bit for an undervoltage element, such as 27PPX1'. Factory default 51CTC := 27PPX1 AND NOT LOPX; with it the 51C element is enabled whenever the generator voltage is less than 80 percent of nominal and there is no loss-of-potential condition; another undervoltage pickup may be chosen. The manual says the undervoltage element is generally set to 80 percent of the nominal voltage for single-machine buses and 87 percent for multimachine buses. X-side phase-to-phase undervoltage level: OFF, 2.0-300.0 V (DELTAY_X = DELTA) or 2.0-520.0 V (DELTAY_X = WYE), in secondary volts; listed default 27PPX1P := 93.5. Listed defaults 51CP := 3.00, 51CC := U2, 51CTD := 3.20 (3.00 in another copy).",
+   "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CRS, 51CTC; enabled with EBUP := C or DC_C). The element has no control-voltage setting of its own. Read in [G3] PDF p. 155 (printed 4.51): 'The voltage-controlled phase time-overcurrent element, 51C, operates when its torque-control setting, 51CTC, is equal to logical 1. Typically, the torque-control setting should include the Relay Word bit for an undervoltage element, such as 27PPX1. This way, the 51C element operates only when generator terminal voltage is less than 27PPX1P setting.' Table 4.9 (PDF p. 155, printed 4.51), Voltage-Controlled TOC: 51CP 'OFF, 0.50-16.00 A' := 3.00 (5 A input; divide by 5 for the 1 A input); 51CC 'U1–U5, C1–C5' := U2; 51CTD '0.50-15.00' := 3.20 as printed in the table (the setting calculation on PDF p. 157 uses 51CTD = 3.00); 51CRS := Y; 51CTC := 27PPX1 AND NOT LOPX. The 51C element has no constant-time-adder and no minimum-response setting. Setting calculation (PDF p. 157, printed 4.53): '51CTC := 27PPX1 AND NOT LOPX'; 'To enable and set the undervoltage element, set 27PPX1P • 0.8 • Vnom volts where Vnom = VNOM_X • 1000/PTRX' (the relation sign between 27PPX1P and 0.8 is printed as a dot in this copy); 'With the previous settings, the 51C element is enabled whenever the generator voltage is less than 80 percent of nominal, as long as there is no simultaneous loss-of-potential condition. You can choose to use a different undervoltage element pickup setting.' Undervoltage element: Table 4.43 (PDF p. 249, printed 4.145): 'PH-PH UV LEVEL' 'OFF, 2.0–300.0 V' for DELTAY_m := DELTA and 'OFF, 2.0–520.0 V' for DELTAY_m := WYE, factory default 27PPm1P := 93.5 (m = X or Y). Figure 4.101 (PDF p. 251, printed 4.147): the element 27PPm1 compares |VPPminm| ('Minimum Phase-to-Phase Voltage Magnitude secondary') with 27PPm1P; 'All settings in secondary volts.' Specifications (PDF p. 45, printed 1.15): undervoltage accuracy '±5% of setting plus ±2 V'. The control voltage to compare with the PRC-025 limit is therefore the setting 27PPX1P (or the pickup of whichever undervoltage element 51CTC names), in secondary volts phase-to-phase, against the minimum phase-to-phase voltage; the nominal secondary voltage is VNOM_X • 1000/PTRX.",
    "sources": [
     "S8",
-    "S7"
+    "S7",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "status": "single-source",
+    "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CTC; enabled with EBUP := C or DC_C). The 51C element has no control-voltage setting of its own: the torque-control setting 'should typically include the Relay Word bit for an undervoltage element, such as 27PPX1'. Factory default 51CTC := 27PPX1 AND NOT LOPX; with it the 51C element is enabled whenever the generator voltage is less than 80 percent of nominal and there is no loss-of-potential condition; another undervoltage pickup may be chosen. The manual says the undervoltage element is generally set to 80 percent of the nominal voltage for single-machine buses and 87 percent for multimachine buses. X-side phase-to-phase undervoltage level: OFF, 2.0-300.0 V (DELTAY_X = DELTA) or 2.0-520.0 V (DELTAY_X = WYE), in secondary volts; listed default 27PPX1P := 93.5. Listed defaults 51CP := 3.00, 51CC := U2, 51CTD := 3.20 (3.00 in another copy)."
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 155,
+     "printed_page": "4.51",
+     "what": "51C text; Table 4.9 settings 51CP, 51CC, 51CTD, 51CRS, 51CTC"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 157,
+     "printed_page": "4.53",
+     "what": "51CTC := 27PPX1 AND NOT LOPX; 27PPX1P 0.8 • Vnom; Vnom = VNOM_X • 1000/PTRX; 80 percent of nominal"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 249,
+     "printed_page": "4.145",
+     "what": "Table 4.43: 27PPm1P ranges and default 93.5"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 251,
+     "printed_page": "4.147",
+     "what": "Figure 4.101: minimum phase-to-phase voltage; all settings in secondary volts"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 45,
+     "printed_page": "1.15",
+     "what": "Specifications: undervoltage pickup range and accuracy"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 47,
+     "printed_page": "1.17",
+     "what": "Specifications 51C: pickup range, accuracy, time dial, timing accuracy"
+    }
+   ],
+   "note": "Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source. Corrections: (1) the first pass wrote that the manual sets the undervoltage element to 80 percent for single-machine buses and 87 percent for multimachine buses; that sentence was not found in the 51C section of this manual (PDF p. 155-158) and is removed from the description; only the 0.8 • Vnom recommendation is printed there. (2) 51CTD: the table prints 3.20 and the setting calculation 3.00; both are in the same manual, they are not two copies. Open item 14 is answered: the factory default 27PPX1P := 93.5 V is printed in Table 4.43, and with the factory defaults VNOM_X := 13.80 kV and PTRX := 100.00 (Table 4.2, PDF p. 108) Vnom is 138.0 V, so the default is 67.8 percent of nominal, not 80 percent; '80 percent' is the manual's setting recommendation, not a property of the default. The value to compare with the PRC-025 limit is the 27PPX1P setting of the relay in volts divided by VNOM_X • 1000/PTRX. Old description kept under before_manual_reading."
   }
  ],
  "distance": [
