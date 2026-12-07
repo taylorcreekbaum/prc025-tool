@@ -1,4 +1,11 @@
-//! PRC-025-2 generator relay loadability calculation engine (scaffold).
+//! PRC-025-2 generator relay loadability calculation engine.
+//!
+//! Pure functions over a [`model::Project`]: no I/O, no clock, no global
+//! state. The same code runs natively in the desktop shell and as
+//! WebAssembly in the browser build.
+
+pub mod model;
+pub mod result;
 
 /// Engine version string.
 pub fn version() -> &'static str {
