@@ -1,0 +1,1376 @@
+{
+ "id": "beckwith",
+ "vendor": "Beckwith Electric",
+ "models_covered": [
+  "M-3425A",
+  "M-3425",
+  "M-3430",
+  "M-3311A",
+  "M-3310"
+ ],
+ "sources": [
+  {
+   "id": "S1",
+   "title": "M-3425A Generator Protection Instruction Book",
+   "document": "instruction manual (Beckwith Electric document number 800-3425A-IB)",
+   "revision_or_date": "not established: no copy was opened",
+   "url": "not retrieved (www.beckwithelectric.com did not resolve from this session; no other host was tried)",
+   "pages_or_section": "Chapter 2 Application: relay system setup (Nominal Voltage, Nominal Current, V.T. Configuration, Delta-Y Transform, C.T. and V.T. ratios); 21 Phase Distance; 51V Inverse Time Overcurrent with Voltage Control or Voltage Restraint (figure of the voltage restraint characteristic, table of voltage-current pairs). Appendix D Inverse Time Curves (curve sheets, table of operating times against multiple of tap setting, IEC and IEEE equations). Chapter 6 Testing (test procedures of functions 21 and 51V). Section, figure and table numbers were not verified.",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  },
+  {
+   "id": "S2",
+   "title": "M-3425A Generator Protection (specification)",
+   "document": "data sheet / specification (Beckwith Electric M-3425A-SP)",
+   "revision_or_date": "not established: no copy was opened",
+   "url": "not retrieved (www.beckwithelectric.com did not resolve from this session; no other host was tried)",
+   "pages_or_section": "Table of protective functions: columns device number, function, setpoint ranges, increment, accuracy; rows 21 and 51V; footnotes of the table",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  },
+  {
+   "id": "S3",
+   "title": "M-3425 Generator Protection Instruction Book and specification",
+   "document": "instruction manual (800-3425-IB) and specification (M-3425-SP)",
+   "revision_or_date": "not established: no copy was opened",
+   "url": "not retrieved (www.beckwithelectric.com did not resolve from this session; no other host was tried)",
+   "pages_or_section": "Table of protective functions (21, 51V); Chapter 2 Application; Appendix D Inverse Time Curves",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  },
+  {
+   "id": "S4",
+   "title": "M-3311A Transformer Protection Instruction Book and specification",
+   "document": "instruction manual (800-3311A-IB) and specification (M-3311A-SP)",
+   "revision_or_date": "not established: no copy was opened",
+   "url": "not retrieved (www.beckwithelectric.com did not resolve from this session; no other host was tried)",
+   "pages_or_section": "Table of protective functions (51, 51N, 51G: characteristic curves and time dial ranges); appendix of inverse time curves (IEC and IEEE equations); system setup",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  },
+  {
+   "id": "S5",
+   "title": "M-3310 Transformer Protection Relay Instruction Book and specification",
+   "document": "instruction manual (800-3310-IB) and specification (M-3310-SP)",
+   "revision_or_date": "not established: no copy was opened",
+   "url": "not retrieved (www.beckwithelectric.com did not resolve from this session; no other host was tried)",
+   "pages_or_section": "Table of protective functions (51W1, 51W2: characteristic curves and time dial ranges); appendix of inverse time curves",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  },
+  {
+   "id": "S6",
+   "title": "M-3430 Generator Protection Relay Instruction Book and specification",
+   "document": "instruction manual (800-3430-IB) and specification (M-3430-SP)",
+   "revision_or_date": "not established: no copy was opened",
+   "url": "not retrieved (www.beckwithelectric.com did not resolve from this session; no other host was tried)",
+   "pages_or_section": "Table of protective functions (21, 51V); appendix of inverse time curves",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  },
+  {
+   "id": "S7",
+   "title": "IEC 60255-151 (earlier IEC 60255-3) and IEEE Std C37.112-1996, standard inverse-time characteristic equations",
+   "document": "standards",
+   "revision_or_date": "IEC 60255-151:2009; IEEE Std C37.112-1996",
+   "url": "not retrieved (standards were not opened in this session; the constants are those which /home/user/prc025-engine/docs/architecture.md section 14.1 attributes to these standards)",
+   "pages_or_section": "IEC: A, B, C and long-time inverse characteristics. IEEE: Table 1, moderately, very and extremely inverse (the standard writes the equations for a time dial that multiplies the bracket directly)",
+   "access": "not-accessed (cited from recollection; no page and no search extract was read, see open_items[0])"
+  }
+ ],
+ "time_overcurrent_curves": [
+  {
+   "family_id": "beco-definite-time",
+   "name": "Definite Time",
+   "equation": "no equation recalled: the manufacturer defines this curve by a curve sheet and by a table of operating times against multiple of tap setting (Appendix D of the instruction book), not by a formula. Form as recalled: t = TD x f(M), f(M) being the tabulated time at Time Dial 1.0.",
+   "constants": {},
+   "time_dial": {
+    "name": "Time Dial",
+    "min": 0.5,
+    "max": 11.0,
+    "step": 0.1
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [],
+   "sources": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: DEF (IPScom of later relays: BECO Definite Time, recollection). Recollection of [S1] Appendix D: one curve sheet per family with one curve per time dial, and a table that lists the operating time in seconds at Time Dial 1.0 for multiples of tap setting from 1.50 to 20.00, with a note that the time at another time dial is the tabulated time multiplied by the time dial. No table value is stored here because none could be read; values recalled without a document are not reliable to the digits a setting study needs. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Time dial range 0.5 to 11.0 in steps of 0.1 as recalled from [S2]. The time dial range and the four names are those of the Westinghouse CO electromechanical relays (CO-6 definite minimum time, CO-8 inverse, CO-9 very inverse, CO-11 extremely inverse); that the curves follow those relays is an inference, not a statement recalled from the manual. IMPORTANT: as recalled, this is an inverse-time curve family with a time dial (a definite-minimum-time shape: the time falls with rising current at low multiples and is nearly flat at high multiples), not a fixed time delay. It must not be mapped to the tool's `definiteTime` family, which is one fixed time for every M > 1."
+  },
+  {
+   "family_id": "beco-inverse",
+   "name": "Inverse",
+   "equation": "no equation recalled: the manufacturer defines this curve by a curve sheet and by a table of operating times against multiple of tap setting (Appendix D of the instruction book), not by a formula. Form as recalled: t = TD x f(M), f(M) being the tabulated time at Time Dial 1.0.",
+   "constants": {},
+   "time_dial": {
+    "name": "Time Dial",
+    "min": 0.5,
+    "max": 11.0,
+    "step": 0.1
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [],
+   "sources": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: INV (BECO Inverse). Recollection of [S1] Appendix D: one curve sheet per family with one curve per time dial, and a table that lists the operating time in seconds at Time Dial 1.0 for multiples of tap setting from 1.50 to 20.00, with a note that the time at another time dial is the tabulated time multiplied by the time dial. No table value is stored here because none could be read; values recalled without a document are not reliable to the digits a setting study needs. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Time dial range 0.5 to 11.0 in steps of 0.1 as recalled from [S2]. The time dial range and the four names are those of the Westinghouse CO electromechanical relays (CO-6 definite minimum time, CO-8 inverse, CO-9 very inverse, CO-11 extremely inverse); that the curves follow those relays is an inference, not a statement recalled from the manual."
+  },
+  {
+   "family_id": "beco-very-inverse",
+   "name": "Very Inverse",
+   "equation": "no equation recalled: the manufacturer defines this curve by a curve sheet and by a table of operating times against multiple of tap setting (Appendix D of the instruction book), not by a formula. Form as recalled: t = TD x f(M), f(M) being the tabulated time at Time Dial 1.0.",
+   "constants": {},
+   "time_dial": {
+    "name": "Time Dial",
+    "min": 0.5,
+    "max": 11.0,
+    "step": 0.1
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [],
+   "sources": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: VINV (BECO Very Inverse). Recollection of [S1] Appendix D: one curve sheet per family with one curve per time dial, and a table that lists the operating time in seconds at Time Dial 1.0 for multiples of tap setting from 1.50 to 20.00, with a note that the time at another time dial is the tabulated time multiplied by the time dial. No table value is stored here because none could be read; values recalled without a document are not reliable to the digits a setting study needs. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Time dial range 0.5 to 11.0 in steps of 0.1 as recalled from [S2]. The time dial range and the four names are those of the Westinghouse CO electromechanical relays (CO-6 definite minimum time, CO-8 inverse, CO-9 very inverse, CO-11 extremely inverse); that the curves follow those relays is an inference, not a statement recalled from the manual."
+  },
+  {
+   "family_id": "beco-extremely-inverse",
+   "name": "Extremely Inverse",
+   "equation": "no equation recalled: the manufacturer defines this curve by a curve sheet and by a table of operating times against multiple of tap setting (Appendix D of the instruction book), not by a formula. Form as recalled: t = TD x f(M), f(M) being the tabulated time at Time Dial 1.0.",
+   "constants": {},
+   "time_dial": {
+    "name": "Time Dial",
+    "min": 0.5,
+    "max": 11.0,
+    "step": 0.1
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [],
+   "sources": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: EINV (BECO Extremely Inverse). Recollection of [S1] Appendix D: one curve sheet per family with one curve per time dial, and a table that lists the operating time in seconds at Time Dial 1.0 for multiples of tap setting from 1.50 to 20.00, with a note that the time at another time dial is the tabulated time multiplied by the time dial. No table value is stored here because none could be read; values recalled without a document are not reliable to the digits a setting study needs. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Time dial range 0.5 to 11.0 in steps of 0.1 as recalled from [S2]. The time dial range and the four names are those of the Westinghouse CO electromechanical relays (CO-6 definite minimum time, CO-8 inverse, CO-9 very inverse, CO-11 extremely inverse); that the curves follow those relays is an inference, not a statement recalled from the manual."
+  },
+  {
+   "family_id": "iec-inverse",
+   "name": "IEC Inverse (IEC curve 1, standard inverse)",
+   "equation": "t = TD x 0.14 / (M^0.02 - 1)",
+   "constants": {
+    "numerator": 0.14,
+    "exponent_of_M": 0.02
+   },
+   "time_dial": {
+    "name": "Time Dial (IEC curves; the multiplier K of the IEC equation)",
+    "min": 0.05,
+    "max": 1.1,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 8.5971,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 5.0145,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 2.1399,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 1.4853,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 1.1337,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 17.1942,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 10.029,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 4.2797,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 2.9706,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 2.2674,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IECI. The constants are the standard IEC constants [S7]; that the Beckwith manual prints this equation under its IEC curve sheet, with the time dial multiplying the fraction directly and no further scaling, is recollection of [S1] Appendix D. The printed form could not be quoted. No normalisation was applied: as recalled the manual already has the form t = TD x (...). Time dial 0.05 to 1.10 in steps of 0.01 as recalled from [S2]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Same equation as `iecStandardInverse` in architecture.md 14.1. Check values are computed from the equation at a time dial near the middle of the range (0.50) and at 1.00; the manual's curve sheet could not be compared."
+  },
+  {
+   "family_id": "iec-very-inverse",
+   "name": "IEC Very Inverse (IEC curve 2)",
+   "equation": "t = TD x 13.5 / (M - 1)",
+   "constants": {
+    "numerator": 13.5,
+    "exponent_of_M": 1.0
+   },
+   "time_dial": {
+    "name": "Time Dial (IEC curves; the multiplier K of the IEC equation)",
+    "min": 0.05,
+    "max": 1.1,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 13.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 6.75,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 1.6875,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 0.75,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 0.3553,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 27.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 13.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 3.375,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 1.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.7105,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IECVI. The constants are the standard IEC constants [S7]; that the Beckwith manual prints this equation under its IEC curve sheet, with the time dial multiplying the fraction directly and no further scaling, is recollection of [S1] Appendix D. The printed form could not be quoted. No normalisation was applied: as recalled the manual already has the form t = TD x (...). Time dial 0.05 to 1.10 in steps of 0.01 as recalled from [S2]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Same equation as `iecVeryInverse` in architecture.md 14.1. Check values are computed from the equation at a time dial near the middle of the range (0.50) and at 1.00; the manual's curve sheet could not be compared."
+  },
+  {
+   "family_id": "iec-extremely-inverse",
+   "name": "IEC Extremely Inverse (IEC curve 3)",
+   "equation": "t = TD x 80 / (M^2 - 1)",
+   "constants": {
+    "numerator": 80.0,
+    "exponent_of_M": 2.0
+   },
+   "time_dial": {
+    "name": "Time Dial (IEC curves; the multiplier K of the IEC equation)",
+    "min": 0.05,
+    "max": 1.1,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 32.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 13.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 1.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 0.404,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 0.1003,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 64.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 26.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 3.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.8081,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.2005,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IECEI. The constants are the standard IEC constants [S7]; that the Beckwith manual prints this equation under its IEC curve sheet, with the time dial multiplying the fraction directly and no further scaling, is recollection of [S1] Appendix D. The printed form could not be quoted. No normalisation was applied: as recalled the manual already has the form t = TD x (...). Time dial 0.05 to 1.10 in steps of 0.01 as recalled from [S2]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Same equation as `iecExtremelyInverse` in architecture.md 14.1. Check values are computed from the equation at a time dial near the middle of the range (0.50) and at 1.00; the manual's curve sheet could not be compared."
+  },
+  {
+   "family_id": "iec-long-time-inverse",
+   "name": "IEC Long Time Inverse (IEC curve 4)",
+   "equation": "t = TD x 120 / (M - 1)",
+   "constants": {
+    "numerator": 120.0,
+    "exponent_of_M": 1.0
+   },
+   "time_dial": {
+    "name": "Time Dial (IEC curves; the multiplier K of the IEC equation)",
+    "min": 0.05,
+    "max": 1.1,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A",
+    "M-3425",
+    "M-3311A",
+    "M-3310",
+    "M-3430 (not established)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 120.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 60.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 15.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 6.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 3.1579,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 240.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 120.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 30.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 13.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 6.3158,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IECLTI. The constants are the standard IEC constants [S7]; that the Beckwith manual prints this equation under its IEC curve sheet, with the time dial multiplying the fraction directly and no further scaling, is recollection of [S1] Appendix D. The printed form could not be quoted. No normalisation was applied: as recalled the manual already has the form t = TD x (...). Time dial 0.05 to 1.10 in steps of 0.01 as recalled from [S2]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Same equation as `iecLongTimeInverse` in architecture.md 14.1. Check values are computed from the equation at a time dial near the middle of the range (0.50) and at 1.00; the manual's curve sheet could not be compared."
+  },
+  {
+   "family_id": "ieee-moderately-inverse",
+   "name": "IEEE Moderately Inverse",
+   "equation": "t = TD x (1/5) x (0.0515 / (M^0.02 - 1) + 0.114)",
+   "constants": {
+    "A": 0.0515,
+    "B": 0.114,
+    "P": 0.02,
+    "time_dial_scaling": "1/5 (recollection, not confirmed)"
+   },
+   "time_dial": {
+    "name": "Time Dial (IEEE curves)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A (later firmware; the firmware version that added the IEEE curves is not established)",
+    "M-3311A"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.5,
+     "t_s": 9.6585,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.5,
+     "t_s": 5.7049,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.5,
+     "t_s": 2.5325,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.5,
+     "t_s": 1.8101,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.5,
+     "t_s": 1.4221,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 5.0,
+     "t_s": 6.439,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 5.0,
+     "t_s": 3.8032,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 5.0,
+     "t_s": 1.6883,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 5.0,
+     "t_s": 1.2068,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 5.0,
+     "t_s": 0.9481,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S4",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IEEEMI. A, B and P are the constants of IEEE C37.112 [S7]. Form as recalled from the curve sheets of [S1] and [S4]: t = (TD/5) x (A/(M^P - 1) + B), so that Time Dial 5 gives the bracket of the standard; normalised here to t = TD x (1/5) x (...). THE FACTOR 1/5 IS THE UNCERTAIN PART: it is recalled, not read. If the manual prints t = TD x (A/(M^P - 1) + B) instead, every time in check_values is five times larger. architecture.md 14.1 (`ieeeModeratelyInverse`) has no factor 1/5, so one of the two is wrong by a factor of 5 for a Beckwith time dial until the curve sheet is read. Time dial 0.5 to 15.0 in steps of 0.01 as recalled from [S2] and [S4]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Check values are computed from the equation as written here at Time Dial 7.5 (near the middle of the range) and at 5.0; the manual's curve sheet could not be compared."
+  },
+  {
+   "family_id": "ieee-very-inverse",
+   "name": "IEEE Very Inverse",
+   "equation": "t = TD x (1/5) x (19.61 / (M^2 - 1) + 0.491)",
+   "constants": {
+    "A": 19.61,
+    "B": 0.491,
+    "P": 2.0,
+    "time_dial_scaling": "1/5 (recollection, not confirmed)"
+   },
+   "time_dial": {
+    "name": "Time Dial (IEEE curves)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A (later firmware; the firmware version that added the IEEE curves is not established)",
+    "M-3311A"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.5,
+     "t_s": 24.2685,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.5,
+     "t_s": 10.5415,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.5,
+     "t_s": 1.9621,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.5,
+     "t_s": 1.0336,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.5,
+     "t_s": 0.8102,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 5.0,
+     "t_s": 16.179,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 5.0,
+     "t_s": 7.0277,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 5.0,
+     "t_s": 1.3081,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 5.0,
+     "t_s": 0.6891,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 5.0,
+     "t_s": 0.5401,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S4",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IEEEVI. A, B and P are the constants of IEEE C37.112 [S7]. Form as recalled from the curve sheets of [S1] and [S4]: t = (TD/5) x (A/(M^P - 1) + B), so that Time Dial 5 gives the bracket of the standard; normalised here to t = TD x (1/5) x (...). THE FACTOR 1/5 IS THE UNCERTAIN PART: it is recalled, not read. If the manual prints t = TD x (A/(M^P - 1) + B) instead, every time in check_values is five times larger. architecture.md 14.1 (`ieeeVeryInverse`) has no factor 1/5, so one of the two is wrong by a factor of 5 for a Beckwith time dial until the curve sheet is read. Time dial 0.5 to 15.0 in steps of 0.01 as recalled from [S2] and [S4]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Check values are computed from the equation as written here at Time Dial 7.5 (near the middle of the range) and at 5.0; the manual's curve sheet could not be compared."
+  },
+  {
+   "family_id": "ieee-extremely-inverse",
+   "name": "IEEE Extremely Inverse",
+   "equation": "t = TD x (1/5) x (28.2 / (M^2 - 1) + 0.1217)",
+   "constants": {
+    "A": 28.2,
+    "B": 0.1217,
+    "P": 2.0,
+    "time_dial_scaling": "1/5 (recollection, not confirmed)"
+   },
+   "time_dial": {
+    "name": "Time Dial (IEEE curves)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "M-3425A (later firmware; the firmware version that added the IEEE curves is not established)",
+    "M-3311A"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.5,
+     "t_s": 34.0225,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.5,
+     "t_s": 14.2826,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.5,
+     "t_s": 1.945,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.5,
+     "t_s": 0.6098,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.5,
+     "t_s": 0.2886,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 5.0,
+     "t_s": 22.6817,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 5.0,
+     "t_s": 9.5217,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 5.0,
+     "t_s": 1.2967,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 5.0,
+     "t_s": 0.4065,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 5.0,
+     "t_s": 0.1924,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2",
+    "S4",
+    "S7"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Not confirmed by any document in this session. Menu abbreviation as recalled: IEEEEI. A, B and P are the constants of IEEE C37.112 [S7]. Form as recalled from the curve sheets of [S1] and [S4]: t = (TD/5) x (A/(M^P - 1) + B), so that Time Dial 5 gives the bracket of the standard; normalised here to t = TD x (1/5) x (...). THE FACTOR 1/5 IS THE UNCERTAIN PART: it is recalled, not read. If the manual prints t = TD x (A/(M^P - 1) + B) instead, every time in check_values is five times larger. architecture.md 14.1 (`ieeeExtremelyInverse`) has no factor 1/5, so one of the two is wrong by a factor of 5 for a Beckwith time dial until the curve sheet is read. Time dial 0.5 to 15.0 in steps of 0.01 as recalled from [S2] and [S4]. Recollection of [S1]: the curve sheets cover 1.5 to 20 multiples of the tap (pickup) setting, and above 20 multiples the operating time stays at the value for 20 multiples. The operating time between pickup and 1.5 multiples is not stated on the sheets as recalled. Check values are computed from the equation as written here at Time Dial 7.5 (near the middle of the range) and at 5.0; the manual's curve sheet could not be compared."
+  }
+ ],
+ "voltage_restraint": [
+  {
+   "model": "M-3425A",
+   "element": "51V Inverse Time Overcurrent with Voltage Control or Voltage Restraint, voltage restraint (VR) selected",
+   "description": "Recollection of [S1], not confirmed: with voltage restraint selected the tap (pickup) setting is reduced in proportion to the voltage. The figure of the characteristic plots the tap setting in percent of the tap setting at rated voltage against the input voltage in percent of rated voltage: a straight line from 100 percent at 100 percent voltage down to 25 percent at 25 percent voltage, and 25 percent for every lower voltage. The specification [S2] describes the restraint only as linear. Rated voltage is the Nominal Voltage setting. One element per phase, each with its own voltage. As recalled, the manual says that fuse-loss blocking is not wanted in the restraint mode because on a fuse loss the pickup is held at 100 percent. Voltage used per phase element, as recalled from the table of voltage-current pairs in [S1] (not confirmed): generator connected directly (Delta-Y Transform disabled): with V.T. Configuration Line-Line or Line-Ground to Line-Line, Ia with VAB, Ib with VBC, Ic with VCA; with Line-Ground, Ia with (VA - VC)/sqrt(3), Ib with (VB - VA)/sqrt(3), Ic with (VC - VB)/sqrt(3). Generator behind a delta-wye transformer (Delta-Y Transform enabled): with Line-Ground, Ia with VA, Ib with VB, Ic with VC; with Line-Line or Line-Ground to Line-Line, Ia with (VAB - VCA)/sqrt(3), Ib with (VBC - VAB)/sqrt(3), Ic with (VCA - VBC)/sqrt(3). In every case the voltage has the magnitude of the Nominal Voltage setting when the generator is at rated voltage and balanced, so that for a balanced condition the per-unit voltage is the generator terminal voltage divided by the rated voltage that the Nominal Voltage setting represents.",
+   "voltage_basis": "per unit of the Nominal Voltage setting (secondary volts). Phase-phase voltage for a directly connected generator, phase-neutral voltage with the Delta-Y Transform enabled; with V.T. Configuration Line-Ground the Nominal Voltage is a phase-neutral secondary voltage, with Line-Line or Line-Ground to Line-Line a phase-phase secondary voltage. All of it recollection.",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.25
+    },
+    {
+     "voltage_pu": 0.25,
+     "pickup_multiplier": 0.25
+    },
+    {
+     "voltage_pu": 1.0,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Same three points as the preset in catalog.rs, but neither the preset nor this entry rests on a document: the floor of 25 percent is the number to confirm on the figure. The behaviour above 100 percent voltage (taken as multiplier 1.0, that is no increase of the pickup) is an assumption; the figure as recalled ends at 100 percent."
+  },
+  {
+   "model": "M-3425",
+   "element": "51V Inverse Time Overcurrent with Voltage Control or Voltage Restraint, voltage restraint (VR) selected",
+   "description": "Recollection, not confirmed, and weaker than for the M-3425A: same linear restraint characteristic as the M-3425A (the M-3425A is the successor of the M-3425 and the 51V function was carried over).",
+   "voltage_basis": "per unit of the Nominal Voltage setting, as for the M-3425A (recollection)",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.25
+    },
+    {
+     "voltage_pu": 0.25,
+     "pickup_multiplier": 0.25
+    },
+    {
+     "voltage_pu": 1.0,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [
+    "S3"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "To be read from the M-3425 instruction book; do not rely on the carry-over."
+  },
+  {
+   "model": "M-3430",
+   "element": "51V",
+   "description": "Not established. The relay is recalled to have a 51V function with voltage control or voltage restraint; its restraint characteristic was not recalled with any confidence and no document was read.",
+   "voltage_basis": "not established",
+   "points": [],
+   "sources": [
+    "S6"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "No points are given: a guessed characteristic would be worse than none."
+  },
+  {
+   "model": "M-3311A, M-3310",
+   "element": "none",
+   "description": "Recollection, not confirmed: the transformer relays M-3311A and M-3310 have inverse time phase overcurrent functions per winding (51, 51W1, 51W2) without voltage control and without voltage restraint; they have no 51V function.",
+   "voltage_basis": "not applicable",
+   "points": [],
+   "sources": [
+    "S4",
+    "S5"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": ""
+  }
+ ],
+ "voltage_control": [
+  {
+   "model": "M-3425A",
+   "description": "Recollection of [S1] and [S2], not confirmed: with voltage control (VC) selected the 51V element is not active unless the voltage is below the voltage control setpoint; the pickup itself is not changed by the voltage. Setpoint 5.0 to 180.0 V in steps of 0.1 V, in secondary volts of the voltage paired with each phase current (see the voltage-current pairs under voltage_restraint): a phase-neutral value with V.T. Configuration Line-Ground, a phase-phase value with Line-Line or Line-Ground to Line-Line. As recalled, the manual recommends blocking the function on fuse loss in the voltage control mode. The third choice is neither control nor restraint (a plain 51).",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425",
+   "description": "Recollection, not confirmed: as the M-3425A (voltage control setpoint 5.0 to 180.0 V).",
+   "sources": [
+    "S3"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3430",
+   "description": "Not established; no document was read.",
+   "sources": [
+    "S6"
+   ],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "distance": [
+  {
+   "model": "M-3425A",
+   "element": "21 Phase Distance, three zones (21 #1, #2, #3), each with Circle Diameter, Offset, Impedance Angle, Load Encroachment (Angle, R Reach), Time Delay, Overcurrent Supervision; out-of-step blocking",
+   "shapes": [
+    "mho"
+   ],
+   "reach_unit": "secondary ohms. Circle Diameter 0.1 to 100.0 ohms, step 0.1 (0.5 to 500.0 ohms on the 1 A relay). Offset -100.0 to 100.0 ohms, step 0.1 (-500.0 to 500.0 ohms on the 1 A relay). Recollection of [S2].",
+   "offset_convention": "Recollection, not confirmed: the characteristic is a circle whose diameter lies on the line through the origin at the Impedance Angle. Offset is the signed distance from the origin to the near end of that diameter, Circle Diameter the length of the diameter: the diameter runs from Offset to (Offset + Circle Diameter) along the line at the Impedance Angle. Offset 0 gives a circle through the origin; a negative Offset moves the circle back so that it contains the origin (reverse reach equal to the magnitude of the offset, forward reach Diameter minus that magnitude); a positive Offset moves it forward so that the origin lies outside. This is the reading used by `diameterAndOffset` in architecture.md 12.1. The sign convention was not read on the figure of the characteristic or in the test procedure of function 21 and has to be.",
+   "angle_setting": "Impedance Angle, 0 to 90 degrees in steps of 1 degree: the angle of the line on which the diameter lies (the relay characteristic angle). Recollection of [S2].",
+   "direction": "Recollection, not confirmed: applied as system phase-fault backup, looking from the generator toward the step-up transformer and the system. The Delta-Y Transform setting makes the relay use the voltages and currents equivalent to the high-voltage side of a delta-wye step-up transformer. Which CT set (neutral side or line side) supplies function 21 was not established. Time delay 1 to 8160 cycles in steps of 1 cycle (the delay is entered in cycles, not seconds).",
+   "load_encroachment": "Recollection, not confirmed, low confidence on the geometry: per zone a load encroachment blinder with two settings, Angle (1 to 90 degrees) and R Reach (0.1 to 100 ohms secondary). As recalled the zone is blocked for an impedance whose resistance is beyond R Reach and whose angle is within plus or minus the Angle, which is the `resistiveReach` form of architecture.md 12.1. The figure that defines the boundary was not read.",
+   "blinders": "none besides the load encroachment blinder (recollection). Blinders of the out-of-step function 78 are a separate function.",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Further settings recalled from [S2]: overcurrent supervision 0.1 to 20.0 A (0.02 to 4.00 A on the 1 A relay); out-of-step blocking on Zone 1 or Zone 2, Zone 3 then being used to time the swing and not tripping. Under balanced load the element measures the positive-sequence impedance V/I at its VT and CT location whatever the Delta-Y Transform setting (engineering statement, not from the manual)."
+  },
+  {
+   "model": "M-3425",
+   "element": "21 Phase Distance, two zones (21 #1, #2), each with Circle Diameter, Offset, Impedance Angle, Time Delay",
+   "shapes": [
+    "mho"
+   ],
+   "reach_unit": "secondary ohms. Circle Diameter 0.1 to 100.0 ohms, Offset -100.0 to 100.0 ohms (recollection of [S3]).",
+   "offset_convention": "Recollection, not confirmed: the characteristic is a circle whose diameter lies on the line through the origin at the Impedance Angle. Offset is the signed distance from the origin to the near end of that diameter, Circle Diameter the length of the diameter: the diameter runs from Offset to (Offset + Circle Diameter) along the line at the Impedance Angle. Offset 0 gives a circle through the origin; a negative Offset moves the circle back so that it contains the origin (reverse reach equal to the magnitude of the offset, forward reach Diameter minus that magnitude); a positive Offset moves it forward so that the origin lies outside. This is the reading used by `diameterAndOffset` in architecture.md 12.1. The sign convention was not read on the figure of the characteristic or in the test procedure of function 21 and has to be.",
+   "angle_setting": "Impedance Angle, 0 to 90 degrees (recollection)",
+   "direction": "as the M-3425A (recollection)",
+   "load_encroachment": "none recalled: load encroachment, overcurrent supervision and the third zone are recalled as additions of the M-3425A. Not confirmed.",
+   "blinders": "none recalled",
+   "sources": [
+    "S3"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Weaker recollection than for the M-3425A; the number of zones in particular has to be read from the M-3425 specification."
+  },
+  {
+   "model": "M-3430",
+   "element": "21 Phase Distance",
+   "shapes": [
+    "mho"
+   ],
+   "reach_unit": "not established (expected secondary ohms)",
+   "offset_convention": "not established; expected to be circle diameter and offset as on the M-3425",
+   "angle_setting": "not established",
+   "direction": "not established",
+   "load_encroachment": "not established",
+   "blinders": "not established",
+   "sources": [
+    "S6"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Nothing about the M-3430 distance function was recalled with enough confidence to record a number."
+  },
+  {
+   "model": "M-3311A, M-3310",
+   "element": "none",
+   "shapes": [],
+   "reach_unit": "not applicable",
+   "offset_convention": "not applicable",
+   "angle_setting": "not applicable",
+   "direction": "not applicable",
+   "load_encroachment": "not applicable",
+   "blinders": "not applicable",
+   "sources": [
+    "S4",
+    "S5"
+   ],
+   "status": "recollection-not-confirmed",
+   "note": "Recollection, not confirmed: the transformer relays M-3311A and M-3310 have no phase distance function."
+  }
+ ],
+ "pickup_units": [
+  {
+   "model": "M-3425A",
+   "element": "51V Pickup (tap setting at rated voltage). Range as recalled: 0.50 to 12.00 A in steps of 0.01 A (0.10 to 2.40 A on the 1 A relay)",
+   "unit": "secondary A",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "element": "51V Voltage Control setpoint. Range as recalled: 5.0 to 180.0 V in steps of 0.1 V",
+   "unit": "secondary V (phase-neutral with V.T. Configuration Line-Ground, phase-phase with Line-Line or Line-Ground to Line-Line); not one of the unit forms listed in the task",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "element": "21 Circle Diameter and Offset",
+   "unit": "secondary ohms",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "element": "50 Instantaneous Phase Overcurrent pickup. Range as recalled: 0.1 to 240.0 A (0.1 to 48.0 A on the 1 A relay)",
+   "unit": "secondary A",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "element": "51N Inverse Time Neutral Overcurrent pickup. Range as recalled: 0.25 to 12.00 A (0.05 to 2.40 A on the 1 A relay)",
+   "unit": "secondary A",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "element": "46 Negative Sequence Overcurrent pickup",
+   "unit": "percent of the Nominal Current setting (per unit of the generator rated current in secondary amperes)",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "element": "definite time delays of 21, 50 and other functions. Range as recalled: 1 to 8160 cycles",
+   "unit": "cycles of the nominal frequency, not seconds",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425",
+   "element": "51V Pickup, 21 Circle Diameter and Offset",
+   "unit": "secondary A; secondary ohms",
+   "sources": [
+    "S3"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3311A",
+   "element": "51 Inverse Time Phase Overcurrent pickup, one element per winding. Range as recalled: 0.50 to 12.00 A (0.10 to 2.40 A on the 1 A relay)",
+   "unit": "secondary A",
+   "sources": [
+    "S4"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3310",
+   "element": "51W1, 51W2 Inverse Time Phase Overcurrent pickup",
+   "unit": "secondary A (range not recalled)",
+   "sources": [
+    "S5"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3430",
+   "element": "51V Pickup, 21",
+   "unit": "not established (expected secondary A and secondary ohms)",
+   "sources": [
+    "S6"
+   ],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "instrument_transformer_settings": [
+  {
+   "model": "M-3425A",
+   "setting": "C.T. Phase Ratio",
+   "meaning": "Ratio of the phase CTs. As recalled it scales the displayed primary quantities; protection setpoints are entered in secondary quantities and do not depend on it. Range as recalled: 1 to 65500.",
+   "unit_or_form": "ratio to 1 (for example 5000 for 25000:5)",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "C.T. Neutral Ratio",
+   "meaning": "Ratio of the neutral CT. Range as recalled: 1 to 65500.",
+   "unit_or_form": "ratio to 1",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "V.T. Phase Ratio",
+   "meaning": "Ratio of the phase VTs; scales displayed primary voltages. Range as recalled: 1.0 to 6550.0.",
+   "unit_or_form": "ratio to 1",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "V.T. Neutral Ratio",
+   "meaning": "Ratio of the neutral (grounding transformer) VT input. Range as recalled: 1.0 to 6550.0.",
+   "unit_or_form": "ratio to 1",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "V.T. VX Ratio",
+   "meaning": "Ratio of the VT on the VX input (sync check or turn-to-turn fault voltage). Range as recalled: 1.0 to 6550.0.",
+   "unit_or_form": "ratio to 1",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "V.T. Configuration",
+   "meaning": "Line-Line, Line-Ground, or Line-Ground to Line-Line. As recalled: with Line-Ground to Line-Line the relay calculates phase-phase voltages from the phase-neutral inputs and uses them for all voltage functions; the selection is meant for VTs with a nominal secondary of about 69 V phase-neutral, the Nominal Voltage is then entered as the phase-phase value (sqrt(3) times the phase-neutral value) and voltage setpoints are phase-phase values.",
+   "unit_or_form": "selection of three",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "Delta-Y Transform",
+   "meaning": "As recalled: Disable, Delta-AB or Delta-AC. When enabled, functions 21 and 51V use voltages and currents equivalent to the high-voltage side of the delta-wye step-up transformer (see the voltage-current pairs under voltage_restraint). On the M-3425 the setting is recalled as enable or disable only.",
+   "unit_or_form": "selection",
+   "sources": [
+    "S1",
+    "S3"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "Phase Rotation",
+   "meaning": "ABC or ACB (recollection).",
+   "unit_or_form": "selection of two",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3311A",
+   "setting": "C.T. ratio per winding, V.T. ratio, transformer and CT connection",
+   "meaning": "Recalled only in outline: one CT ratio per winding as a ratio to 1, VT ratios as ratios to 1, and a transformer/CT connection selection that sets the phase compensation of the differential function. Names and ranges not recalled.",
+   "unit_or_form": "ratio to 1 (not confirmed)",
+   "sources": [
+    "S4"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3310, M-3430",
+   "setting": "not established",
+   "meaning": "Nothing recalled with enough confidence to record.",
+   "unit_or_form": "not established",
+   "sources": [
+    "S5",
+    "S6"
+   ],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "nominal_settings": [
+  {
+   "model": "M-3425A",
+   "setting": "Nominal Voltage",
+   "meaning": "As recalled from [S1]: the secondary VT voltage when the primary voltage equals the rated generator voltage, entered in volts: rated generator voltage divided by the VT ratio for Line-Line VTs (and for Line-Ground to Line-Line), rated generator voltage divided by (sqrt(3) x VT ratio) for Line-Ground VTs. Range as recalled 50.0 to 140.0 V in steps of 0.1 V. It is the 100 percent voltage of the 51V restraint characteristic and the base of the per-unit and percent settings of the voltage functions (for example 24 volts per hertz).",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "Nominal Current",
+   "meaning": "As recalled from [S1]: the secondary current of the phase CTs at rated generator current, entered in amperes: rated MVA divided by (sqrt(3) x rated kV), divided by the CT ratio. Range as recalled 0.50 to 6.00 A in steps of 0.01 A (0.10 to 1.20 A on the 1 A relay). It is the generator rated current in secondary amperes, not the 1 A or 5 A rating of the relay input; it is the base of percent settings such as function 46. The 51V and 50 pickups are in secondary amperes and do not depend on it.",
+   "sources": [
+    "S1"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "setting": "rated CT secondary current and nominal frequency",
+   "meaning": "As recalled from [S2]: 5 A or 1 A rated current inputs and 60 Hz or 50 Hz are ordering options of the relay; the setting ranges in parentheses in the specification apply to the 1 A relay.",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425",
+   "setting": "Nominal Voltage, Nominal Current",
+   "meaning": "As the M-3425A (recollection, not confirmed).",
+   "sources": [
+    "S3"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3311A",
+   "setting": "Nominal Voltage, Nominal Current",
+   "meaning": "Recalled in outline only: a nominal voltage and a nominal current setting exist and are the base of percent settings; ranges and whether the nominal current is per winding were not recalled.",
+   "sources": [
+    "S4"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3310, M-3430",
+   "setting": "not established",
+   "meaning": "Nothing recalled with enough confidence to record.",
+   "sources": [
+    "S5",
+    "S6"
+   ],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "accuracy": [
+  {
+   "model": "M-3425A",
+   "quantity": "pickup",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 51V Pickup: +/-0.1 A or +/-3 percent (+/-0.02 A or +/-3 percent on the 1 A relay); a footnote of the table says to take the greater of the two accuracy values.",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "quantity": "operate time",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 51V Time Dial: +/-3 cycles or +/-3 percent, with a footnote that for the IEC curves the timing accuracy is +/-5 percent. Whether the percentage for the Beckwith curves is 3 or 5 is not certain.",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "quantity": "pickup",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 51V Voltage Control: +/-0.5 V or +/-0.5 percent.",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "quantity": "pickup",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 21 Circle Diameter and Offset: +/-0.1 ohm or 5 percent (+/-0.5 ohm or 5 percent on the 1 A relay); Impedance Angle: +/-1 degree.",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "quantity": "operate time",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 21 Time Delay: +/-1 cycle or +/-1 percent.",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425A",
+   "quantity": "pickup",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 50 Pickup: +/-0.1 A or +/-3 percent (+/-0.02 A or +/-3 percent on the 1 A relay).",
+   "sources": [
+    "S2"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3311A",
+   "quantity": "pickup",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 51 Pickup: +/-0.1 A or +/-3 percent (+/-0.02 A or +/-3 percent on the 1 A relay).",
+   "sources": [
+    "S4"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3311A",
+   "quantity": "operate time",
+   "statement": "Not read. The wording could not be recorded as printed; what follows is recollection of the specification table and must be replaced by the printed statement: 51 Time Dial: +/-3 cycles or +/-3 percent.",
+   "sources": [
+    "S4"
+   ],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "M-3425, M-3310, M-3430",
+   "quantity": "pickup | operate time",
+   "statement": "Not read and not recalled with enough confidence to record.",
+   "sources": [
+    "S3",
+    "S5",
+    "S6"
+   ],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "open_items": [
+  "NOTHING IN THIS FILE IS CONFIRMED. No web search could be made for this file: the web search budget of the turn (200 calls shared by all agents) was already used up when the first query was sent, and the manufacturer's site www.beckwithelectric.com did not resolve from the session (it is outside the session's allowed network domains, or the address is wrong). No instruction book, specification or search extract was read. Every entry is written from recollection and has the status recollection-not-confirmed; the entries under sources name the documents that hold the data, not documents that were opened, and their access field says so (it is neither of the two values the file format foresees). To settle the file: run the research again with web search available, or allow www.beckwithelectric.com in the session's network settings, or supply the M-3425A instruction book (800-3425A-IB) and specification (M-3425A-SP) as files.",
+  "Beckwith curves Definite Time, Inverse, Very Inverse, Extremely Inverse: no equation is published as far as recalled. The table of operating times at Time Dial 1.0 against multiple of tap setting and the four curve sheets in Appendix D (Inverse Time Curves) of the M-3425A instruction book are needed, with the note that states how the time scales with the time dial. Until then these families can only be entered in the tool as custom curves read from the sheets.",
+  "Whether the Beckwith 'Definite Time' curve is an inverse-time family with a time dial (as recalled) or a fixed delay: Appendix D, first curve sheet.",
+  "IEEE curves: whether the printed equation is t = (TD/5) x (A/(M^P - 1) + B) (as recalled) or t = TD x (A/(M^P - 1) + B); the constants as printed; the time dial range 0.5 to 15.0; the firmware version of the M-3425A from which the IEEE curves exist. Document: Appendix D of the M-3425A instruction book (IEEE curve sheets) and of the M-3311A instruction book.",
+  "IEC curves: the equations as printed under the four IEC curve sheets, and confirmation that the relays offer four IEC curves (inverse, very inverse, extremely inverse, long time inverse) and no short time inverse. Document: Appendix D and the 51V row of the specification.",
+  "Operating time below 1.5 and above 20 multiples of the tap setting (recalled: constant above 20 multiples), and the reset characteristic: 51V section and Appendix D of the instruction book.",
+  "51V voltage restraint: the floor (recalled 25 percent of the tap setting at and below 25 percent voltage), the behaviour above 100 percent voltage, and the table that states which voltage restrains which phase current for each V.T. Configuration and Delta-Y Transform setting. Document: figure of the voltage restraint (51VR) characteristic and the table of voltage-current pairs in the 51V section of the M-3425A instruction book.",
+  "51V voltage control: range (recalled 5.0 to 180.0 V) and whether the setpoint is a phase-neutral or phase-phase secondary voltage for each V.T. Configuration. Document: 51V section and relay system setup section.",
+  "21 phase distance: the sign convention of Offset (recalled: negative offset includes the origin, forward end of the diameter at Offset + Circle Diameter), to be read on the figure of the 21 characteristic and in the test procedure of function 21 (Chapter 6), where the pickup impedance is calculated from diameter and offset; the geometry of the load encroachment blinder (R Reach and Angle); which CT set supplies the function. Document: 21 section and Chapter 6 of the M-3425A instruction book.",
+  "Accuracy statements as printed, including the footnotes of the table (greater of the two values; IEC curve timing): protective functions table of the M-3425A specification. The time accuracy of 51V (3 or 5 percent) is not certain.",
+  "Ranges of Nominal Voltage (recalled 50.0 to 140.0 V), Nominal Current (recalled 0.50 to 6.00 A), C.T. and V.T. ratios, and the printed definitions of the two nominal settings: relay system setup section and the configuration record forms (Appendix A) of the M-3425A instruction book.",
+  "M-3425 (predecessor): number of 21 zones (recalled two), absence of load encroachment, curve list and Delta-Y Transform choices: M-3425 specification and instruction book.",
+  "M-3430: nothing could be recorded. The whole function table (21, 51V, curves, system setup, accuracy) has to be read from the M-3430 instruction book or specification; whether the preset should name this model at all depends on it.",
+  "M-3311A and M-3310: curve list per function, time dial ranges, IEEE equation form, system setup names and ranges, and confirmation that neither relay has a 21 or 51V function: M-3311A and M-3310 specifications and instruction books."
+ ]
+}
