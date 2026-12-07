@@ -14,7 +14,7 @@ import { indexNodes, isBus, portKindOf } from "./geometry";
 
 export type ConnectionCheck =
   | { ok: true; kind: EdgeKind; from: PortRef; to: PortRef }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; /** True when the only objection is that the wire exists already. */ duplicate?: boolean };
 
 const refuse = (reason: string): ConnectionCheck => ({ ok: false, reason });
 
@@ -83,7 +83,7 @@ export function checkConnection(
     const eb = nodes.get(edge.to.node);
     if (!ea || !eb) continue;
     if (pairKey(endKey(ea, edge.from.port), endKey(eb, edge.to.port)) === wanted) {
-      return refuse("These two terminals are already connected.");
+      return { ok: false, reason: "These two terminals are already connected.", duplicate: true };
     }
   }
   return { ok: true, kind, from: first, to: second };

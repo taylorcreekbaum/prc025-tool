@@ -1,6 +1,7 @@
 // The wire shown while a connection is being dragged. It is routed like a
-// finished wire: from the real port position (or the nearest point of a bus
-// bar) to the pointer, or to the target port once the pointer is over one.
+// finished wire, round the symbols in its way: from the real port position
+// (or the nearest point of a bus bar) to the pointer, or to the target port
+// once the pointer is over one. What is shown is the wire that would be made.
 import type { ConnectionLineComponentProps } from "@xyflow/react";
 import type { Side } from "../model/catalog";
 import {
@@ -10,12 +11,13 @@ import {
   pathData,
   portAnchor,
   portKindOf,
-  routeWire,
   wireAnchors,
   type Anchor,
   type Point,
 } from "../model/geometry";
+import { previewRoute } from "../model/routing";
 import { editor } from "../store/editor";
+import { ui } from "../store/ui";
 import type { ComponentFlowNode } from "./derive";
 
 /** Side from which a wire arriving from `from` reaches the free point `to`. */
@@ -35,7 +37,10 @@ export function ConnectionLine({
   toHandle,
   connectionStatus,
 }: ConnectionLineComponentProps<ComponentFlowNode>) {
-  const nodes = indexNodes(editor().project.nodes);
+  // Escape abandoned this wire; the drag itself ends with the next pointer event.
+  if (ui().connectCancelled) return null;
+  const all = editor().project.nodes;
+  const nodes = indexNodes(all);
   const source = nodes.get(fromNode.id);
   if (!source) return null;
   const sourcePort = fromHandle.id ?? "";
@@ -44,6 +49,7 @@ export function ConnectionLine({
 
   let start: Anchor | null = null;
   let end: Anchor | null = null;
+  let joined = false;
   const target = toNode && toHandle ? nodes.get(toNode.id) : undefined;
   // Over a terminal the wire is either accepted or refused. (React Flow only
   // reports "invalid" near the middle of a handle, which a long bus bar is not.)
@@ -53,6 +59,7 @@ export function ConnectionLine({
     if (anchors) {
       start = anchors.from;
       end = anchors.to;
+      joined = true;
     }
   }
   if (!start || !end) {
@@ -63,7 +70,7 @@ export function ConnectionLine({
 
   return (
     <g className={`connection connection-${kind} connection-${state}`} data-testid="connection-line">
-      <path className="connection-path" d={pathData(routeWire(start, end))} />
+      <path className="connection-path" d={pathData(previewRoute(all, start, end, source, joined ? (target ?? null) : null))} />
       <circle className="connection-end" cx={end.x} cy={end.y} r={3} />
     </g>
   );

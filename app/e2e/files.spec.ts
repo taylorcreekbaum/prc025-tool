@@ -1,6 +1,6 @@
 // Project files: save, open, the unsaved-changes guard, bad files, and the
 // crash-recovery draft.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   acceptLeavePrompt,
   chooseFile,
@@ -14,6 +14,14 @@ import {
 } from "./helpers";
 
 const APP = "PRC-025 Loadability Studio";
+
+/** The crash-recovery drafts in storage (one per window that has unsaved work). */
+const drafts = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith("prc025.draft.v1"))
+      .map((key) => localStorage.getItem(key) ?? ""),
+  );
 
 test.beforeEach(async ({ page }) => {
   await openApp(page);
@@ -38,7 +46,8 @@ test("saves a project file and opens it again unchanged", async ({ page }) => {
   expect(JSON.parse(saved.text)).toEqual(built);
   await expect(page.getByTestId("status-modified")).toHaveCount(0);
   await expect(page).toHaveTitle(`Untitled.prc025.json – ${APP}`);
-  await expect(page.getByTestId("notice")).toContainText("Saved Untitled.prc025.json");
+  // A download is not called "saved": the browser decides whether and where the file is kept.
+  await expect(page.getByTestId("notice")).toContainText("Downloaded Untitled.prc025.json");
 
   // The engine reads the file back without changing anything.
   const engine = await nodeEngine();
@@ -94,8 +103,9 @@ test("a file the engine refuses shows its message and leaves the document alone"
   await open("notes.json", "this is not a project");
   await expect(error).toBeVisible();
   await expect(error).toContainText("The file could not be opened");
-  await expect(page.getByTestId("error-dialog-message")).toContainText("notes.json");
-  await expect(page.getByTestId("error-dialog-detail")).toContainText("the project file could not be read");
+  // The headline says what happened; the engine says why (as a sentence).
+  await expect(page.getByTestId("error-dialog-message")).toHaveText('"notes.json" could not be opened.');
+  await expect(page.getByTestId("error-dialog-detail")).toContainText("The project file could not be read");
   await page.getByTestId("error-dialog-ok").click();
   await expect(error).toHaveCount(0);
   expect(await getProject(page)).toEqual(before);
@@ -104,12 +114,14 @@ test("a file the engine refuses shows its message and leaves the document alone"
 
   // Valid JSON that is not a project.
   await open("other.json", JSON.stringify({ nodes: 5 }));
-  await expect(page.getByTestId("error-dialog-detail")).toContainText("the project file could not be read");
+  await expect(page.getByTestId("error-dialog-detail")).toContainText("The project file could not be read");
   await page.keyboard.press("Escape");
   await expect(error).toHaveCount(0);
 
   // A file from a newer version of the tool.
   await open("future.prc025.json", JSON.stringify({ ...before, schemaVersion: 99 }));
+  // A file that is a project, only from a later version, is not called invalid.
+  await expect(page.getByTestId("error-dialog-message")).toHaveText('"future.prc025.json" could not be opened.');
   await expect(page.getByTestId("error-dialog-detail")).toContainText("newer version");
   await page.keyboard.press("Enter");
   await expect(error).toHaveCount(0);
@@ -140,9 +152,25 @@ test("asks before unsaved changes are replaced", async ({ page }) => {
   await page.keyboard.press("Delete");
   expect(await names(page)).toEqual(["GRID1"]);
 
-  // Save, then go on.
+  // Save, then go on. Here the browser is only handed a download (where it
+  // goes, and whether it is kept, is not known), so the document is let go
+  // only when the user says the file is there.
   const saved = await saveVia(page, () => page.getByTestId("unsaved-dialog-save").click());
   expect(JSON.parse(saved.text).nodes).toHaveLength(1);
+  const download = page.getByTestId("download-dialog");
+  await expect(download).toBeVisible();
+  await expect(page.getByTestId("download-dialog-message")).toContainText("Untitled.prc025.json");
+  expect(await names(page)).toEqual(["GRID1"]);
+  // Not sure the download arrived: Cancel keeps the document.
+  await page.getByTestId("download-dialog-cancel").click();
+  await expect(download).toHaveCount(0);
+  expect(await names(page)).toEqual(["GRID1"]);
+  // (The download counted as saving, so New does not ask again.)
+  await placeByClick(page, "load", 300, 200);
+  await page.getByTestId("tool-new").click();
+  await saveVia(page, () => page.getByTestId("unsaved-dialog-save").click());
+  await page.getByTestId("download-dialog-continue").click();
+  await expect(download).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("status-counts")).toHaveText("0 components, 0 wires");
   await expect(page.getByTestId("status-modified")).toHaveCount(0);
@@ -162,10 +190,8 @@ test("offers unsaved work again after the page was closed", async ({ page }) => 
   await placeByClick(page, "bus", 300, 200);
   await connectToBus(page, ["GRID1", "t"], "BUS1", 100);
   const built = await getProject(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("prc025.draft.v1") !== null)).toBe(true);
-  await expect
-    .poll(() => page.evaluate(() => (localStorage.getItem("prc025.draft.v1") ?? "").includes("BUS1")))
-    .toBe(true);
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(1);
+  await expect.poll(() => drafts(page).then((found) => found[0]?.includes("BUS1") ?? false)).toBe(true);
 
   // Restore.
   await page.reload();
@@ -190,7 +216,258 @@ test("offers unsaved work again after the page was closed", async ({ page }) => 
 
   // A saved document leaves no draft behind.
   await placeByClick(page, "load", 300, 80);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("prc025.draft.v1") !== null)).toBe(true);
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(1);
   await saveVia(page, () => page.keyboard.press("Control+s"));
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("prc025.draft.v1"))).toBeNull();
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(0);
+});
+
+test("an edit made just before the page goes away is in the recovered work", async ({ page }) => {
+  acceptLeavePrompt(page);
+  await placeByClick(page, "grid", 300, 80);
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(1);
+
+  // The last edit, and the page is gone before the usual pause has passed.
+  await page.getByTestId("palette-load").click();
+  await page.mouse.click(600, 400);
+  await page.reload();
+  await expect(page.getByTestId("restore-dialog")).toBeVisible();
+  await page.getByTestId("restore-dialog-restore").click();
+  expect(await names(page)).toEqual(["GRID1", "LD1"]);
+});
+
+test("every window keeps its own recovery copy", async ({ page, context }) => {
+  // Window A has unsaved work.
+  await placeByClick(page, "grid", 300, 80);
+  await expect.poll(() => drafts(page).then((found) => found.length)).toBe(1);
+
+  // Window B, opened next to it, is not offered the work of A, which is still open.
+  const second = await context.newPage();
+  await openApp(second);
+  await expect(second.getByTestId("restore-dialog")).toHaveCount(0);
+  // B makes and saves a document of its own: only its own copy comes and goes.
+  await placeByClick(second, "load", 300, 80);
+  await expect.poll(() => drafts(second).then((found) => found.length)).toBe(2);
+  await saveVia(second, () => second.keyboard.press("Control+s"));
+  await expect.poll(() => drafts(second).then((found) => found.length)).toBe(1);
+  expect((await drafts(second))[0]).toContain("GRID1");
+
+  // A goes away without saving. A window opened afterwards is offered its work.
+  await page.close({ runBeforeUnload: false });
+  const third = await context.newPage();
+  await openApp(third);
+  await expect(third.getByTestId("restore-dialog")).toBeVisible();
+  await third.getByTestId("restore-dialog-restore").click();
+  expect(await names(third)).toEqual(["GRID1"]);
+  // The copy now belongs to the window that took it over; B is still not offered it.
+  await expect.poll(() => drafts(third).then((found) => found.length)).toBe(1);
+  await second.reload();
+  await expect(second.getByTestId("status-engine")).toContainText(/Engine \d/);
+  await expect(second.getByTestId("restore-dialog")).toHaveCount(0);
+});
+
+test("a file whose diagram does not hang together is repaired when opened, and says so", async ({ page }) => {
+  // Built with the interface, then damaged as a hand edit or another tool would.
+  await placeByClick(page, "grid", 300, 80);
+  await placeByClick(page, "bus", 300, 200);
+  await connectToBus(page, ["GRID1", "t"], "BUS1", 100);
+  await placeByClick(page, "load", 500, 300);
+  const good = await getProject(page);
+  const [grid, bus, load] = good.nodes as [(typeof good.nodes)[0], (typeof good.nodes)[0], (typeof good.nodes)[0]];
+  const wire = good.edges[0]!;
+  const damaged = {
+    ...good,
+    nodes: [
+      grid,
+      bus,
+      { ...load, id: grid.id }, // the same id twice
+      { ...load, id: "n-extra", name: "", x: 600, y: 300, rotation: 45 }, // no name, impossible rotation
+    ],
+    edges: [
+      wire,
+      { ...wire, id: "e-lost", to: { node: "n-missing", port: "t" } }, // to a component that does not exist
+      { ...wire, id: "e-port", from: { node: grid.id, port: "nope" } }, // from a terminal the grid does not have
+    ],
+  };
+  // The engine itself has nothing against the file.
+  const engine = await nodeEngine();
+  expect(() => engine.normalizeProject(JSON.stringify(damaged))).not.toThrow();
+
+  await chooseFile(
+    page,
+    async () => {
+      await page.getByTestId("tool-open").click();
+      await page.getByTestId("unsaved-dialog-discard").click();
+    },
+    { name: "edited.prc025.json", text: JSON.stringify(damaged) },
+  );
+  const report = page.getByTestId("integrity-dialog");
+  await expect(report).toBeVisible();
+  await expect(report).toContainText("The file was repaired");
+  await expect(page.getByTestId("integrity-dialog-message")).toContainText('"edited.prc025.json"');
+  const detail = page.getByTestId("integrity-dialog-detail");
+  await expect(detail).toContainText("Gave a new id to 1 component whose id was already used by another component (LD1).");
+  await expect(detail).toContainText("Set the rotation of 1 component to a multiple of 90 degrees.");
+  await expect(detail).toContainText("Named 1 component that had no name (LD2).");
+  await expect(detail).toContainText("Removed 2 wires that named components or terminals that do not exist.");
+  await page.getByTestId("integrity-dialog-ok").click();
+  await expect(report).toHaveCount(0);
+
+  // What is shown is what is stored: four components with ids of their own, one wire.
+  const opened = await getProject(page);
+  expect(new Set(opened.nodes.map((node) => node.id)).size).toBe(4);
+  expect(opened.nodes.map((node) => node.name).sort()).toEqual(["BUS1", "GRID1", "LD1", "LD2"]);
+  expect(opened.edges).toEqual([wire]);
+  await expect(page.locator('[data-testid^="node-"]')).toHaveCount(4);
+  await expect(page.locator('[data-testid^="wire-"]')).toHaveCount(1);
+  await expect(page.getByTestId("status-counts")).toHaveText("4 components, 1 wire");
+  // The document differs from the file, so it counts as modified; the file is untouched until saved.
+  await expect(page.getByTestId("status-file")).toContainText("edited.prc025.json");
+  await expect(page.getByTestId("status-modified")).toHaveCount(1);
+
+  // A file that is in order opens without a word.
+  await chooseFile(
+    page,
+    async () => {
+      await page.getByTestId("tool-open").click();
+      await page.getByTestId("unsaved-dialog-discard").click();
+    },
+    { name: "good.prc025.json", text: JSON.stringify(good) },
+  );
+  await expect(page.getByTestId("status-file")).toContainText("good.prc025.json");
+  await expect(report).toHaveCount(0);
+  await expect(page.getByTestId("status-modified")).toHaveCount(0);
+  expect(await getProject(page)).toEqual(good);
+});
+
+test("a project that the engine could not read back is not saved without a warning", async ({ page }) => {
+  await placeByClick(page, "asyncResource", 300, 200);
+  const project = await getProject(page);
+  // A value no dialog of this version writes: a fraction where the engine wants a whole number.
+  const broken = { ...project, nodes: [{ ...project.nodes[0]!, component: { ...project.nodes[0]!.component, unitCount: 2.5 } }] };
+  const engine = await nodeEngine();
+  expect(() => engine.normalizeProject(JSON.stringify(broken))).toThrow();
+  await page.evaluate((next) => window.__prc025!.loadProject(next as never), broken);
+
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.keyboard.press("Control+s");
+  const check = page.getByTestId("save-check-dialog");
+  await expect(check).toBeVisible();
+  await expect(page.getByTestId("save-check-dialog-message")).toContainText("would not open again");
+  await expect(page.getByTestId("save-check-dialog-detail")).not.toBeEmpty();
+  // Enter takes the safe answer.
+  await page.keyboard.press("Enter");
+  await expect(check).toHaveCount(0);
+  expect(downloads).toBe(0);
+
+  // A copy can still be kept on purpose.
+  const saved = await saveVia(page, async () => {
+    await page.keyboard.press("Control+s");
+    await page.getByTestId("save-check-dialog-save").click();
+  });
+  expect(JSON.parse(saved.text)).toEqual(broken);
+});
+
+test("Open works again after the file window was closed without a word from the browser", async ({ page }) => {
+  // Older browsers do not report that the file window was closed without a choice.
+  const first = page.waitForEvent("filechooser");
+  await page.keyboard.press("Control+o");
+  await first; // the file window is open; nothing is chosen
+  // It closes: the page has the focus again, and no file arrives.
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(page.locator('[data-testid="file-input"]')).toHaveCount(0, { timeout: 4000 });
+
+  // New, Open and Save are available again.
+  await placeByClick(page, "grid", 300, 80);
+  const saved = await saveVia(page, () => page.keyboard.press("Control+s"));
+  await page.keyboard.press("Control+n");
+  await expect(page.getByTestId("status-counts")).toHaveText("0 components, 0 wires");
+  await chooseFile(page, () => page.keyboard.press("Control+o"), { name: "again.prc025.json", text: saved.text });
+  await expect(page.getByTestId("status-file")).toContainText("again.prc025.json");
+  expect(await names(page)).toEqual(["GRID1"]);
+});
+
+test("with file pickers: Save in the unsaved-changes question, then the open picker asks for a click of its own", async ({ page }) => {
+  // A project file as Windows Notepad saves it, with a byte order mark in front.
+  await placeByClick(page, "load", 300, 80);
+  const other = `﻿${JSON.stringify(await getProject(page))}`;
+
+  // Chrome and Edge: file pickers. The open picker refuses when the click
+  // that asked for it has been used up by the save picker before it.
+  await page.addInitScript((fileText) => {
+    const record = { saved: [] as string[], opens: 0 };
+    const target = window as unknown as Record<string, unknown>;
+    target.__pickers = record;
+    target.showSaveFilePicker = async (options: { suggestedName?: string }) => ({
+      kind: "file",
+      name: options.suggestedName ?? "saved.prc025.json",
+      createWritable: async () => ({
+        write: async (data: string | Blob) => {
+          record.saved.push(typeof data === "string" ? data : await data.text());
+        },
+        close: async () => undefined,
+      }),
+    });
+    target.showOpenFilePicker = async () => {
+      record.opens++;
+      if (record.opens === 1) throw new DOMException("User activation required.", "NotAllowedError");
+      return [{ kind: "file", name: "other.prc025.json", getFile: async () => ({ name: "other.prc025.json", text: async () => fileText }) }];
+    };
+  }, other);
+  await page.goto("/");
+  await expect(page.getByTestId("status-engine")).toContainText(/Engine \d/);
+  const record = () =>
+    page.evaluate(() => (window as unknown as { __pickers: { saved: string[]; opens: number } }).__pickers);
+
+  await placeByClick(page, "grid", 300, 80);
+  await placeByClick(page, "bus", 300, 200);
+  const mine = await getProject(page);
+  await page.getByTestId("tool-open").click();
+  await page.getByTestId("unsaved-dialog-save").click();
+
+  // Saved through the picker (a real save: no "check the download" question) ...
+  await expect.poll(async () => (await record()).saved.length).toBe(1);
+  expect(JSON.parse((await record()).saved[0]!)).toEqual(mine);
+  await expect(page.getByTestId("download-dialog")).toHaveCount(0);
+  // ... and instead of an error box, a button whose click the picker accepts.
+  const again = page.getByTestId("open-again-dialog");
+  await expect(again).toBeVisible();
+  await expect(page.getByTestId("error-dialog")).toHaveCount(0);
+  expect(await names(page)).toEqual(["BUS1", "GRID1"]);
+  await page.getByTestId("open-again-dialog-choose").click();
+
+  await expect(page.getByTestId("status-file")).toContainText("other.prc025.json");
+  await expect(page.getByTestId("error-dialog")).toHaveCount(0);
+  expect((await record()).opens).toBe(2);
+  // The byte order mark did not stop the file from opening.
+  expect(await names(page)).toEqual(["LD1"]);
+  await expect(page.getByTestId("status-modified")).toHaveCount(0);
+});
+
+test("results and messages belong to the document on screen", async ({ page }) => {
+  await placeByClick(page, "grid", 300, 80);
+  await placeByClick(page, "bus", 300, 200);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("status-evaluating")).toHaveAttribute("data-active", "false");
+  await expect.poll(() => page.evaluate(() => window.__prc025!.getEvaluation() !== null)).toBe(true);
+
+  // An error message goes away with the next change, so it cannot be read as being about it.
+  await page.getByTestId("canvas").focus();
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("notice")).toHaveText("Select exactly two components to connect them.");
+  await placeByClick(page, "load", 500, 300);
+  await expect(page.getByTestId("notice")).toHaveCount(0, { timeout: 2000 });
+
+  // Another document: the results of the one before are gone at once, not when the engine has caught up.
+  await expect.poll(() => page.evaluate(() => window.__prc025!.getEvaluation() !== null)).toBe(true);
+  const stale = await page.evaluate(() => {
+    const hook = window.__prc025!;
+    hook.loadProject({ ...hook.getProject(), nodes: [], edges: [] });
+    return hook.getEvaluation();
+  });
+  expect(stale).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.__prc025!.getEvaluation() !== null)).toBe(true);
 });

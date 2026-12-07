@@ -3385,6 +3385,7 @@ dependencies = [
 name = "prc025-desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "prc025-engine",
  "prc025-report",
  "serde",

@@ -145,6 +145,9 @@ export function deviceNumber(fn: ElementFunction): string {
   }
 }
 
+/** How many device numbers the relay circle shows (see canvas/symbols.tsx). */
+export const RELAY_NUMBERS_IN_SYMBOL = 3;
+
 /** Distinct device numbers of the enabled elements, numbers first, ascending. */
 export function deviceNumbers(elements: readonly ProtectionElement[]): string[] {
   const seen = new Set<string>();
@@ -357,8 +360,12 @@ export const CATALOG: Catalog = {
     ],
     summary: (c) => {
       const count = c.elements.length;
+      // The circle holds three device numbers; a relay with more shows "11"
+      // (multifunction) there and its numbers here.
+      const numbers = deviceNumbers(c.elements);
       return lines(
-        2,
+        3,
+        numbers.length > RELAY_NUMBERS_IN_SYMBOL ? numbers.join(" ") : null,
         joinParts(c.manufacturer.trim() || null, c.model.trim() || null),
         count > 0 ? `${count} element${count === 1 ? "" : "s"}` : null,
       );

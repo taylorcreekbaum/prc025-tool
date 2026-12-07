@@ -1,36 +1,28 @@
 // Desktop file access: native dialogs from the Tauri dialog plugin, file
-// contents through the read/write commands of the desktop shell.
+// contents through the read/write commands of the desktop shell. The logic
+// is in files-tauri-core.ts.
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
-import { baseName, type FileFilter, type FileRef, type OpenedFile, type PlatformFiles, type SavedFile } from "./types";
+import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { createDesktopFiles, toBase64 } from "./files-tauri-core";
+import { baseName, type PlatformFiles } from "./types";
 
-const PROJECT_FILTERS: FileFilter[] = [
-  { name: "PRC-025 Loadability Studio project", extensions: ["prc025.json", "json"] },
-];
-
-export const files: PlatformFiles = {
-  async openProjectFile(): Promise<OpenedFile | null> {
-    const path = await open({ multiple: false, directory: false, filters: PROJECT_FILTERS });
-    if (typeof path !== "string") return null;
-    const text = await invoke<string>("read_text_file", { path });
-    return { name: baseName(path), path, ref: path, text };
+export const files: PlatformFiles = createDesktopFiles({
+  async openDialog(filters) {
+    const path = await open({ multiple: false, directory: false, filters });
+    return typeof path === "string" ? path : null;
   },
-
-  async saveProjectFile(text: string, suggestedName: string, existing?: FileRef): Promise<SavedFile | null> {
-    let path = typeof existing === "string" ? existing : null;
-    if (!path) {
-      path = await save({ defaultPath: suggestedName, filters: PROJECT_FILTERS });
-      if (!path) return null;
-      if (!/\.json$/i.test(path)) path += ".prc025.json";
-    }
-    await invoke("write_text_file", { path, contents: text });
-    return { name: baseName(path), path, ref: path };
-  },
-
-  async saveBinaryFile(bytes: Uint8Array, suggestedName: string, filters: FileFilter[]): Promise<SavedFile | null> {
-    const path = await save({ defaultPath: suggestedName, filters });
-    if (!path) return null;
-    await invoke("write_binary_file", { path, contents: Array.from(bytes) });
-    return { name: baseName(path), path, ref: path };
-  },
-};
+  saveDialog: (defaultPath, filters) => save({ defaultPath, filters }),
+  confirmReplace: (path) =>
+    ask(`"${baseName(path)}" already exists in this folder. Replace it?`, {
+      title: "Save",
+      kind: "warning",
+      okLabel: "Replace",
+      cancelLabel: "Cancel",
+    }),
+  exists: (path) => invoke<boolean>("path_exists", { path }),
+  readText: (path) => invoke<string>("read_text_file", { path }),
+  writeText: (path, contents) => invoke("write_text_file", { path, contents }),
+  // Base64, not an array of numbers: a report of a few megabytes would
+  // otherwise cross the boundary as several times its size in JSON.
+  writeBinary: (path, bytes) => invoke("write_binary_file", { path, contentsBase64: toBase64(bytes) }),
+});

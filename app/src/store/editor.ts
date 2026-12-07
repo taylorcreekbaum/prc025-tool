@@ -44,6 +44,11 @@ export interface FileInfo {
   ref?: FileRef;
 }
 
+export interface PlaceResult {
+  nodeId: string;
+  notice?: string;
+}
+
 export interface SelectionState {
   nodes: ReadonlySet<string>;
   edges: ReadonlySet<string>;
@@ -92,8 +97,9 @@ export interface EditorActions {
   /** Engine defaults and version, once at start. */
   setEngineInfo(defaults: readonly Component[], engineVersion: string): void;
   /**
-   * Replace the document (new, open, example, restore). Clears history and
-   * selection. With `modified` the document counts as unsaved from the start.
+   * Replace the document (new, open, example, restore). Clears history,
+   * selection and the results of the previous document. With `modified` the
+   * document counts as unsaved from the start.
    */
   loadProject(project: Project, file?: FileInfo, modified?: boolean): void;
   /**
@@ -103,7 +109,11 @@ export interface EditorActions {
    */
   markSaved(file: FileInfo, saved?: Project): void;
 
-  /** Apply a new project as one undo step. Returns false when nothing changed. */
+  /**
+   * Apply a new project as one undo step. Returns false when nothing changed.
+   * A gesture that is still open is ended first (as its own step), so a step
+   * can never be swallowed by a drag that lost its end.
+   */
   commit(next: Project, options?: { select?: Selection; coalesce?: string }): boolean;
   /** Start a continuous gesture (drag, resize). */
   beginGesture(): void;
@@ -122,8 +132,12 @@ export interface EditorActions {
   selectAll(): void;
   clearSelection(): void;
 
-  /** Place a new component at a diagram point (inserting or connecting as it lands). */
-  place(type: ComponentType, pointer: Point): string | null;
+  /**
+   * Place a new component at a diagram point (inserting or connecting as it
+   * lands). `null` when nothing could be placed; `notice` when the user
+   * should be told how it went.
+   */
+  place(type: ComponentType, pointer: Point): PlaceResult | null;
   /** Move nodes to new top-left positions (inside a gesture: transient). */
   moveTo(positions: ReadonlyMap<string, Point>): void;
   /** Connect what the moved nodes landed on, then end the gesture. */
@@ -233,6 +247,9 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
           future: [],
           gestureBase: null,
           coalesceKey: null,
+          // Results belong to a document: nothing of the previous one stays on screen.
+          evaluation: null,
+          engineError: null,
         });
       },
 
@@ -241,12 +258,14 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
       },
 
       commit(next, options) {
-        const state = get();
-        if (state.gestureBase) {
-          // A step requested in the middle of a drag joins that gesture.
-          set({ project: next, selection: selectionFrom(options?.select, next, state.selection) });
-          return next !== state.project;
+        if (get().gestureBase) {
+          // A step requested while a gesture is open (a key pressed during a
+          // drag, or a drag whose end never arrived): close the gesture as
+          // its own step first. `next` was derived from the project as it is
+          // now, so it applies on top unchanged.
+          get().endGesture();
         }
+        const state = get();
         if (next === state.project) {
           if (options?.select) set({ selection: selectionFrom(options.select, next, state.selection) });
           return false;
@@ -270,7 +289,9 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
       transient(next) {
         const state = get();
         if (!state.gestureBase) {
-          state.commit(next);
+          // No gesture is open (it was closed by a step taken mid-drag): the
+          // rest of the drag is one more step, not one per frame.
+          state.commit(next, { coalesce: "transient" });
           return;
         }
         if (next !== state.project) set({ project: next });
@@ -363,7 +384,8 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
         if (state.defaults.length === 0) return null;
         const result = placeComponent(state.project, state.defaults, type, pointer);
         state.commit(result.project, { select: result.select });
-        return result.select?.nodes[0] ?? null;
+        const nodeId = result.select?.nodes[0];
+        return nodeId ? { nodeId, notice: result.notice } : null;
       },
 
       moveTo(positions) {

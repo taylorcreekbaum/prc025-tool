@@ -440,6 +440,30 @@ test("copy, cut, paste and duplicate keep internal wires and give new names", as
   expect(new Set(ids).size).toBe(ids.length);
 });
 
+test("cut and paste keeps a name that is still free; a copy gets the next free name", async ({ page }) => {
+  await placeByClick(page, "syncGenerator", 300, 200);
+  const point = await nodePoint(page, "G1");
+  await page.mouse.dblclick(point.x, point.y);
+  await page.getByTestId("field-name").fill("GEN-A");
+  await page.getByTestId("component-dialog-ok").click();
+  expect(await names(page)).toEqual(["GEN-A"]);
+
+  // Cut and paste is a move: the tag stays.
+  await clickNode(page, "GEN-A");
+  await page.keyboard.press("Control+x");
+  expect(await names(page)).toEqual([]);
+  await page.keyboard.press("Control+v");
+  expect(await names(page)).toEqual(["GEN-A"]);
+  // Pasted once more, the name is taken: the copy gets a number of its own.
+  await page.keyboard.press("Control+v");
+  expect(await names(page)).toEqual(["G1", "GEN-A"]);
+  // Copy and paste likewise.
+  await clickNode(page, "GEN-A");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  expect(await names(page)).toEqual(["G1", "G2", "GEN-A"]);
+});
+
 test("dropping a series component on a wire inserts it", async ({ page }) => {
   await placeByClick(page, "grid", 300, 60);
   await placeByClick(page, "bus", 300, 300);

@@ -30,8 +30,8 @@ describe("history: one undo step per gesture", () => {
   it("records a placement as one step and undoes it exactly", () => {
     const s = store();
     const before = s.getState().project;
-    const id = s.getState().place("syncGenerator", { x: 100, y: 100 });
-    expect(id).not.toBeNull();
+    const id = s.getState().place("syncGenerator", { x: 100, y: 100 })?.nodeId;
+    expect(id).toBeDefined();
     expect(steps(s)).toBe(1);
     expect(s.getState().project.nodes).toHaveLength(1);
     expect([...s.getState().selection.nodes]).toEqual([id]);
@@ -265,7 +265,7 @@ describe("history: one undo step per gesture", () => {
 describe("selection", () => {
   it("drops ids that no longer exist after undo", () => {
     const s = store();
-    const id = s.getState().place("grid", { x: 0, y: 0 })!;
+    const id = s.getState().place("grid", { x: 0, y: 0 })!.nodeId;
     expect(s.getState().selection.nodes.has(id)).toBe(true);
     s.getState().undo();
     expect(s.getState().selection.nodes.size).toBe(0);
@@ -365,5 +365,80 @@ describe("cut and paste", () => {
       [600, 400],
     ]);
     expect([...s.getState().selection.nodes]).toEqual(pasted.map((n) => n.id));
+  });
+});
+
+describe("a drag that never reports its end", () => {
+  // The canvas ends a drag without a "drag stop" when the dragged component
+  // disappears under the pointer (Delete pressed mid-drag) or a second touch
+  // arrives. The gesture must not stay open: everything after it would be
+  // folded into it, undo would stop working and no draft would be written.
+  it("is closed as its own step by the next step, which stays a step of its own", () => {
+    const s = store(wired());
+    s.getState().setSelection(["g"], []);
+    s.getState().beginGesture();
+    s.getState().moveTo(new Map([["g", { x: 500, y: 500 }]]));
+    s.getState().deleteSelection(); // no endMove follows
+    expect(s.getState().gestureBase).toBeNull();
+    expect(steps(s)).toBe(2);
+    expect(s.getState().project.nodes.map((n) => n.id)).toEqual(["bus", "cb"]);
+
+    s.getState().undo(); // the deletion
+    expect(s.getState().project.nodes[1]).toMatchObject({ id: "g", x: 500, y: 500 });
+    s.getState().undo(); // the move
+    expect(s.getState().project).toEqual(wired());
+    expect(selectCanUndo(s.getState())).toBe(false);
+  });
+
+  it("does not turn the rest of the drag into one step per frame", () => {
+    const s = store(wired());
+    s.getState().beginGesture();
+    s.getState().moveTo(new Map([["g", { x: 200, y: 200 }]]));
+    s.getState().rotateSelection(); // nothing selected: no step, but the gesture is closed
+    s.getState().setSelection(["cb"], []);
+    s.getState().rotateSelection();
+    const before = steps(s);
+    for (const x of [210, 220, 230, 240]) s.getState().moveTo(new Map([["g", { x, y: 200 }]]));
+    expect(steps(s)).toBe(before + 1);
+    s.getState().endMove(new Set(["g"])); // a late end is harmless
+    expect(steps(s)).toBe(before + 1);
+    expect(s.getState().gestureBase).toBeNull();
+  });
+
+  it("ends without a step when nothing moved", () => {
+    const s = store(wired());
+    s.getState().beginGesture();
+    s.getState().endGesture();
+    s.getState().endGesture(); // ending twice is harmless
+    expect(steps(s)).toBe(0);
+    expect(s.getState().gestureBase).toBeNull();
+  });
+});
+
+describe("results belong to a document", () => {
+  it("are dropped when another document is loaded", () => {
+    const s = store(wired());
+    s.getState().setEvaluation({ elements: [], diagnostics: [] } as unknown as Parameters<
+      ReturnType<EditorStore["getState"]>["setEvaluation"]
+    >[0]);
+    s.getState().setEngineError("the engine stopped");
+    expect(s.getState().engineError).not.toBeNull();
+    s.getState().setEvaluation({ elements: [], diagnostics: [] } as unknown as Parameters<
+      ReturnType<EditorStore["getState"]>["setEvaluation"]
+    >[0]);
+    expect(s.getState().evaluation).not.toBeNull();
+
+    s.getState().loadProject(emptyProject());
+    expect(s.getState().evaluation).toBeNull();
+    expect(s.getState().engineError).toBeNull();
+  });
+});
+
+describe("placing reports how it went", () => {
+  it("returns the new component, and a notice only when there is something to tell", () => {
+    const s = store();
+    const placed = s.getState().place("bus", { x: 100, y: 100 });
+    expect(placed?.nodeId).toBe(s.getState().project.nodes[0]?.id);
+    expect(placed?.notice).toBeUndefined();
   });
 });

@@ -1,23 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { Component, Project } from "../engine/bindings";
 import { defaultComponent, DEFAULTS, edge, element, emptyProject, node, place, project } from "../test/fixtures";
-import { indexNodes, nodePorts, wirePolyline } from "./geometry";
+import { nodePorts } from "./geometry";
+import { wirePolyline } from "./routing";
 import {
   autoConnect,
   connect,
+  connectNearest,
   copyElements,
   createNode,
   deleteElements,
+  elementIds,
   insertOnWire,
   moveNodes,
+  newElementId,
+  NO_ROOM_ON_WIRE,
   pasteClip,
   placeComponent,
+  planAutoConnect,
   reconnect,
   replaceNode,
   resizeBus,
   rotateNodes,
   translateNodes,
 } from "./ops";
+import { symbolRect } from "./routing";
 
 const ids = (p: Project) => p.nodes.map((n) => n.id);
 const result = (r: ReturnType<typeof connect>) => {
@@ -105,7 +112,7 @@ describe("inserting a series component into a wire", () => {
     expect(second).toMatchObject({ kind: "power", from: { node: cb.id, port: "b" }, to: { node: "g", port: "t" } });
     expect(second?.id).not.toBe("w");
     // Both halves are straight vertical runs through the breaker terminals.
-    const nodes = indexNodes(placed.project.nodes);
+    const nodes = placed.project.nodes;
     expect(wirePolyline(nodes, first!)).toEqual([{ x: 100, y: 10 }, { x: 100, y: 130 }]);
     expect(wirePolyline(nodes, second!)).toEqual([{ x: 100, y: 170 }, { x: 100, y: 300 }]);
   });
@@ -147,6 +154,57 @@ describe("inserting a series component into a wire", () => {
     );
     const dropped = placeComponent(signalOnly, DEFAULTS, "breaker", { x: 60, y: 20 });
     expect(dropped.project.edges).toEqual(signalOnly.edges);
+  });
+
+  it("keeps a lead of one grid step at each end of the run, however near the end it is dropped", () => {
+    // The run goes from y=10 (bus) to y=300 (generator terminal); a breaker is 40 long.
+    const top = placeComponent(base, DEFAULTS, "breaker", { x: 100, y: 14 });
+    const cbTop = top.project.nodes.find((n) => n.component.type === "breaker")!;
+    expect(cbTop.y).toBe(20); // 10 below the bar, not on it
+    expect(top.notice).toBeUndefined();
+    const bottom = placeComponent(base, DEFAULTS, "breaker", { x: 100, y: 298 });
+    const cbBottom = bottom.project.nodes.find((n) => n.component.type === "breaker")!;
+    expect(cbBottom.y + 40).toBe(290); // 10 above the generator terminal
+    for (const placed of [top, bottom]) {
+      for (const wire of placed.project.edges) {
+        const line = wirePolyline(placed.project.nodes, wire)!;
+        expect(Math.abs(line[0]!.y - line[line.length - 1]!.y)).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
+
+  it("does not squeeze a component into a run that is too short for it", () => {
+    // Two breakers in line, 40 apart: a third (40 long) needs 60.
+    const upper = node("u", "breaker", 90, 0);
+    const lower = node("l", "breaker", 90, 80);
+    const tight = project([upper, lower], [edge("w", ["u", "b"], ["l", "a"])]);
+    const created = createNode(tight, DEFAULTS, "breaker", { x: 100, y: 60 });
+    expect(insertOnWire(tight, created, { x: 100, y: 60 })).toBe("no-room");
+
+    const placed = placeComponent(tight, DEFAULTS, "breaker", { x: 100, y: 60 });
+    expect(placed.notice).toBe(NO_ROOM_ON_WIRE);
+    // The wire is left whole and the new component is not wired into it.
+    expect(placed.project.edges).toEqual(tight.edges);
+    expect(placed.project.nodes).toHaveLength(3);
+    expect(placed.select?.nodes).toHaveLength(1);
+
+    // With exactly enough room (60) it goes in, with a 10 lead on each side.
+    const roomy = project([upper, node("l", "breaker", 90, 100)], [edge("w", ["u", "b"], ["l", "a"])]);
+    const fits = placeComponent(roomy, DEFAULTS, "breaker", { x: 100, y: 70 });
+    const cb = fits.project.nodes[2]!;
+    expect({ x: cb.x, y: cb.y }).toEqual({ x: 90, y: 50 });
+    expect(fits.notice).toBeUndefined();
+    expect(fits.project.edges).toHaveLength(2);
+  });
+
+  it("does not put the component on top of another symbol", () => {
+    // A long run with a load standing right beside it: a breaker's box would cover the load.
+    const beside = node("ld", "load", 105, 140);
+    const crowded = project([bus, gen, beside], [edge("w", ["bus", "p0"], ["g", "t"])]);
+    expect(symbolRect(beside).x).toBeLessThan(110); // the breaker would reach to x = 110
+    const placed = placeComponent(crowded, DEFAULTS, "breaker", { x: 100, y: 160 });
+    expect(placed.notice).toBe(NO_ROOM_ON_WIRE);
+    expect(placed.project.edges).toEqual(crowded.edges);
   });
 
   it("preserves everything else in the project", () => {
@@ -207,6 +265,23 @@ describe("connecting on drop or move", () => {
     expect(autoConnect(project([cb, g]), new Set(["g"])).edges).toHaveLength(1);
   });
 
+  it("tells beforehand what a drop would connect, and where", () => {
+    const bus = node("bus", "bus", 0, 0);
+    const gen = node("g", "syncGenerator", 80, 10); // terminal at (100, 10): on the bar
+    const base = project([bus, gen]);
+    const plan = planAutoConnect(base, new Set(["g"]));
+    expect(plan.connections).toEqual([
+      { from: { node: "g", port: "t" }, to: { node: "bus", port: "bus" }, at: { x: 100, y: 10 } },
+    ]);
+    expect(plan.project.edges).toMatchObject([{ from: { node: "g", port: "t" }, to: { node: "bus", port: "p0" } }]);
+    expect(autoConnect(base, new Set(["g"])).edges).toMatchObject(plan.project.edges.map(({ from, to }) => ({ from, to })));
+    // Nothing in reach: nothing planned, same project.
+    const far = project([bus, node("g", "syncGenerator", 80, 200)]);
+    const none = planAutoConnect(far, new Set(["g"]));
+    expect(none.connections).toEqual([]);
+    expect(none.project).toBe(far);
+  });
+
   it("returns the same project when nothing lands on anything", () => {
     const p = project([bus, node("g", "syncGenerator", 400, 400)]);
     expect(autoConnect(p, new Set(["g"]))).toBe(p);
@@ -250,7 +325,7 @@ describe("moving, rotating, deleting", () => {
     const all = new Set(ids(feeder));
     const shape = (p: Project) =>
       p.edges.map((e) => {
-        const line = wirePolyline(indexNodes(p.nodes), e) ?? [];
+        const line = wirePolyline(p.nodes, e) ?? [];
         const first = line[0]!;
         const last = line[line.length - 1]!;
         // End-to-end length of each wire, whichever way the group faces.
@@ -288,6 +363,31 @@ describe("moving, rotating, deleting", () => {
     expect(withoutWire.edges.map((e) => e.id)).toEqual(["e2"]);
     expect(deleteElements(base, new Set(), new Set())).toBe(base);
     expect(deleteElements(base, new Set(["missing"]), new Set())).toBe(base);
+  });
+
+  it("clears a protection element's reference to a deleted CT or VT", () => {
+    const relay = node("r", "relay", 0, 300);
+    if (relay.component.type !== "relay") throw new Error("fixture");
+    relay.component = {
+      ...relay.component,
+      elements: [element("el_1", { ct: "ct1", vt: "vt1" }), element("el_2", { ct: "ct2", vt: null })],
+    };
+    const wired = project([node("ct1", "ct", 0, 0), node("ct2", "ct", 100, 0), node("vt1", "vt", 200, 0), relay]);
+
+    const next = deleteElements(wired, new Set(["ct1", "vt1"]), new Set());
+    const elements = next.nodes[1]?.component.type === "relay" ? next.nodes[1].component.elements : [];
+    expect(elements.map((e) => [e.ct, e.vt])).toEqual([
+      [null, null],
+      ["ct2", null],
+    ]);
+    // The element that named nothing removed is the same object; so are untouched nodes.
+    expect(elements[1]).toBe(relay.component.elements[1]);
+    expect(next.nodes[0]).toBe(wired.nodes[1]);
+    // Deleting something else leaves the relay alone.
+    expect(deleteElements(wired, new Set(["ct2"]), new Set()).nodes[2]).not.toBe(relay);
+    expect(deleteElements(wired, new Set(["vt1"]), new Set()).nodes[2]).not.toBe(relay);
+    const unrelated = project([...wired.nodes, node("ld", "load", 300, 0)]);
+    expect(deleteElements(unrelated, new Set(["ld"]), new Set()).nodes[3]).toBe(relay);
   });
 
   it("replaces a node from a dialog and ignores value-equal commits", () => {
@@ -405,6 +505,79 @@ describe("copy and paste", () => {
     const twice = pasteClip(once, clip, { x: 40, y: 40 }).project;
     expect(twice.nodes.slice(6).map((n) => n.name)).toEqual(["G2", "G3"]);
     expect(new Set(ids(twice)).size).toBe(8);
+  });
+});
+
+describe("pasting names", () => {
+  it("keeps the name of a component that was cut, and renames only what would clash", () => {
+    const named = project([node("g", "syncGenerator", 0, 0, { name: "GEN-A" }), node("cb", "breaker", 100, 0)]);
+    const clip = copyElements(named, new Set(["g"]))!;
+    // Cut: the original is gone, so the name is free again.
+    const afterCut = deleteElements(named, new Set(["g"]), new Set());
+    const pastedBack = pasteClip(afterCut, clip, { x: 0, y: 0 });
+    expect(pastedBack.project.nodes.at(-1)?.name).toBe("GEN-A");
+    // Copy: the original still carries the name, the copy gets the next free one.
+    const copied = pasteClip(named, clip, { x: 20, y: 20 });
+    const copyName = copied.project.nodes.at(-1)?.name;
+    expect(copyName).not.toBe("GEN-A");
+    expect(copyName).toMatch(/\S/);
+    // Pasting the cut component twice: the second one cannot keep the name.
+    const twice = pasteClip(pastedBack.project, clip, { x: 40, y: 40 });
+    expect(twice.project.nodes.at(-1)?.name).not.toBe("GEN-A");
+    const names = twice.project.nodes.map((n) => n.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("connecting two components from the keyboard", () => {
+  it("joins the nearest pair of free terminals the rules allow", () => {
+    // A breaker above a transformer: the breaker's lower terminal and the transformer's upper one face each other.
+    const cb = node("cb", "breaker", 90, 0);
+    const tx = node("t", "transformer2W", 80, 120);
+    const base = project([cb, tx]);
+    const joined = result(connectNearest(base, "cb", "t"));
+    expect(joined.project.edges).toHaveLength(1);
+    expect(joined.project.edges[0]).toMatchObject({
+      kind: "power",
+      from: { node: "cb", port: "b" },
+      to: { node: "t", port: "hv" },
+    });
+    // Asked again, the pair is taken: the next nearest free pair is used rather than a second wire on the same terminals.
+    const again = result(connectNearest(joined.project, "cb", "t"));
+    expect(again.project.edges[1]).toMatchObject({ from: { node: "cb", port: "a" }, to: { node: "t", port: "lv" } });
+  });
+
+  it("meets a bus wherever the other component is nearest and names a fresh bus port", () => {
+    const bus = node("bus", "bus", 0, 0);
+    const gen = node("g", "syncGenerator", 80, 100);
+    const joined = result(connectNearest(project([bus, gen]), "g", "bus"));
+    expect(joined.project.edges[0]).toMatchObject({ from: { node: "g", port: "t" }, to: { node: "bus", port: "p0" } });
+  });
+
+  it("says why when nothing can be connected", () => {
+    const gen = node("g", "syncGenerator", 0, 0);
+    const relay = node("r", "relay", 200, 0);
+    const refused = connectNearest(project([gen, relay]), "g", "r");
+    expect("error" in refused && refused.error).toMatch(/\S/);
+    // A power terminal and a secondary terminal are never joined.
+    const bus = node("bus", "bus", 0, 200);
+    const once = result(connectNearest(project([gen, bus]), "g", "bus"));
+    const twice = connectNearest(once.project, "g", "bus");
+    expect("error" in twice && twice.error).toMatch(/already/i);
+    expect("error" in connectNearest(project([gen]), "g", "missing")).toBe(true);
+  });
+});
+
+describe("protection element ids", () => {
+  it("are unique across the whole project and whatever else is named", () => {
+    const relay = node("r", "relay", 0, 0);
+    if (relay.component.type !== "relay") throw new Error("fixture");
+    relay.component = { ...relay.component, elements: [element("el_1"), element("el_2")] };
+    const p = project([relay, node("g", "syncGenerator", 100, 0)]);
+    expect([...elementIds(p.nodes)].sort()).toEqual(["el_1", "el_2"]);
+    const fresh = newElementId(p, ["el_draft"]);
+    expect(fresh.startsWith("el_")).toBe(true);
+    expect(["el_1", "el_2", "el_draft", "r", "g"]).not.toContain(fresh);
   });
 });
 

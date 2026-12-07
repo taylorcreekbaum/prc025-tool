@@ -1,6 +1,9 @@
 // Keyboard shortcuts of the editor. They do not fire while typing in a field
-// or while a dialog is open; plain keys (Delete, R, arrows, Enter) are left
-// to the focused control when a button or menu has the focus.
+// or while a dialog is open; plain keys (Delete, R, arrows, Enter, W, C, Home,
+// End) are left to the focused control when a button or menu has the focus.
+import { cancelConnectionDrag } from "../canvas/bridge";
+import { connectSelectedPair, cycleWires, selectAtEnd, selectInDirection } from "../canvas/keyboard";
+import type { Side } from "../model/catalog";
 import { GRID } from "../model/geometry";
 import { editor } from "../store/editor";
 import { isModalOpen, ui } from "../store/ui";
@@ -38,14 +41,47 @@ function hasTextSelection(): boolean {
   return selection !== null && !selection.isCollapsed && selection.toString().trim() !== "";
 }
 
+/**
+ * Combinations the application owns and the browser also acts on (save the
+ * page, open a file, new window, bookmark). Without a rule they would reach
+ * the browser whenever the editor does not take them.
+ */
+const BROWSER_ALSO = new Set(["s", "o", "n", "d"]);
+
+/**
+ * While a dialog is open or a text field has the focus the editor's file and
+ * duplicate shortcuts do nothing; they must not fall through to the browser
+ * either (Ctrl+S would offer to save the web page). Runs before everything
+ * else; `onKeyDown` then sees the event as handled.
+ */
+function guardBrowserShortcuts(event: KeyboardEvent): void {
+  const mod = IS_MAC ? event.metaKey : event.ctrlKey;
+  if (!mod || event.altKey || !BROWSER_ALSO.has(event.key.toLowerCase())) return;
+  if (isModalOpen() || isTypingTarget(event.target)) event.preventDefault();
+}
+
+const ARROWS: Record<string, { side: Side; dx: number; dy: number }> = {
+  ArrowLeft: { side: "left", dx: -GRID, dy: 0 },
+  ArrowRight: { side: "right", dx: GRID, dy: 0 },
+  ArrowUp: { side: "top", dx: 0, dy: -GRID },
+  ArrowDown: { side: "bottom", dx: 0, dy: GRID },
+};
+
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return;
   if (isModalOpen() || isTypingTarget(event.target)) return;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const mod = IS_MAC ? event.metaKey : event.ctrlKey;
+  // A component is being dragged or a bus resized with the pointer: the
+  // keyboard leaves the diagram alone until the button is released. (A step
+  // taken mid-drag would cut the drag in two, or remove what is being dragged.)
+  const dragging = editor().gestureBase !== null;
 
   if (key === "Escape") {
-    if (ui().placing) ui().setPlacing(null);
+    if (cancelConnectionDrag()) {
+      // The wire that was being drawn is dropped; nothing else changes.
+    } else if (dragging) return;
+    else if (ui().placing) ui().setPlacing(null);
     else if (ui().contextMenu) ui().closeContextMenu();
     else if (!isControlTarget(event.target)) editor().clearSelection();
     else return;
@@ -54,6 +90,10 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (mod && !event.altKey) {
+    if (dragging) {
+      if ("zysoncxvda".includes(key) && key.length === 1) event.preventDefault();
+      return;
+    }
     switch (key) {
       case "z":
         if (event.shiftKey) editor().redo();
@@ -94,8 +134,23 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.ctrlKey || event.metaKey) return;
   if (isControlTarget(event.target)) return;
+  if (dragging) return;
+
+  const arrow = ARROWS[key];
+  if (event.altKey) {
+    // Alt+arrow: move the selection itself, from component to component.
+    if (!arrow) return;
+    selectInDirection(arrow.side, event.shiftKey);
+    event.preventDefault();
+    return;
+  }
+  if (arrow) {
+    editor().nudgeSelection(arrow.dx, arrow.dy, event.repeat);
+    event.preventDefault();
+    return;
+  }
 
   switch (key) {
     case "Delete":
@@ -105,17 +160,17 @@ function onKeyDown(event: KeyboardEvent): void {
     case "r":
       editor().rotateSelection(event.shiftKey ? -90 : 90);
       break;
-    case "ArrowLeft":
-      editor().nudgeSelection(-GRID, 0, event.repeat);
+    case "Home":
+      selectAtEnd("first");
       break;
-    case "ArrowRight":
-      editor().nudgeSelection(GRID, 0, event.repeat);
+    case "End":
+      selectAtEnd("last");
       break;
-    case "ArrowUp":
-      editor().nudgeSelection(0, -GRID, event.repeat);
+    case "w":
+      cycleWires(event.shiftKey);
       break;
-    case "ArrowDown":
-      editor().nudgeSelection(0, GRID, event.repeat);
+    case "c":
+      connectSelectedPair();
       break;
     case "Enter":
       if (!openSelectedProperties()) return;
@@ -128,6 +183,10 @@ function onKeyDown(event: KeyboardEvent): void {
 
 /** Start listening. Returns a function that stops it. */
 export function installShortcuts(): () => void {
+  window.addEventListener("keydown", guardBrowserShortcuts, true);
   window.addEventListener("keydown", onKeyDown);
-  return () => window.removeEventListener("keydown", onKeyDown);
+  return () => {
+    window.removeEventListener("keydown", guardBrowserShortcuts, true);
+    window.removeEventListener("keydown", onKeyDown);
+  };
 }

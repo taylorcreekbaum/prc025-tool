@@ -14,6 +14,7 @@ import {
   BUS_THICKNESS,
   catalogEntry,
   deviceNumbers,
+  RELAY_NUMBERS_IN_SYMBOL,
   type ComponentOf,
   type ComponentType,
 } from "../model/catalog";
@@ -224,9 +225,20 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
             <Lead x1={20} y1={0} x2={20} y2={10} />
             <rect className="sym-line" x={1} y={10} width={38} height={24} />
             <Upright x={20} y={22} rotation={rotation}>
-              <Text x={20} y={22} size={component.kind === "svc" ? 11 : 7.5}>
-                {component.kind === "svc" ? "SVC" : "STATCOM"}
-              </Text>
+              {component.kind === "svc" ? (
+                <Text x={20} y={22} size={11}>
+                  SVC
+                </Text>
+              ) : (
+                <>
+                  <Text x={20} y={17.5} size={9}>
+                    STAT
+                  </Text>
+                  <Text x={20} y={27} size={9}>
+                    COM
+                  </Text>
+                </>
+              )}
             </Upright>
           </>
         );
@@ -288,7 +300,14 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
   },
 };
 
-/** Device function numbers inside the relay circle: one or two lines. */
+/** In the relay circle when it holds more functions than fit: "multifunction device" (IEEE C37.2). */
+export const MULTIFUNCTION_NUMBER = "11";
+
+/**
+ * Device function numbers inside the relay circle, at a size that reads at
+ * 100 %: one, two or three numbers; a relay with more is marked as a
+ * multifunction device and its numbers are listed beside the symbol.
+ */
 function RelayText({ numbers }: { numbers: readonly string[] }) {
   if (numbers.length === 0) {
     return (
@@ -316,17 +335,22 @@ function RelayText({ numbers }: { numbers: readonly string[] }) {
       </>
     );
   }
-  const shown = numbers.length > 4 ? [...numbers.slice(0, 3), `+${numbers.length - 3}`] : numbers;
-  const split = Math.ceil(shown.length / 2);
+  if (numbers.length === RELAY_NUMBERS_IN_SYMBOL) {
+    return (
+      <>
+        <Text x={20} y={15} size={8.5}>
+          {numbers.slice(0, 2).join(" ")}
+        </Text>
+        <Text x={20} y={25} size={8.5}>
+          {numbers[2]}
+        </Text>
+      </>
+    );
+  }
   return (
-    <>
-      <Text x={20} y={15} size={7.5}>
-        {shown.slice(0, split).join(" ")}
-      </Text>
-      <Text x={20} y={25} size={7.5}>
-        {shown.slice(split).join(" ")}
-      </Text>
-    </>
+    <Text x={20} y={20} size={12}>
+      {MULTIFUNCTION_NUMBER}
+    </Text>
   );
 }
 

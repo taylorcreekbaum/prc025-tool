@@ -1,8 +1,9 @@
 // Main toolbar. Every button has an accessible name and a tooltip with its
 // shortcut. Clicking with the mouse does not take the keyboard focus away
 // from the canvas, so Delete, R and the arrow keys keep working.
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { fitToWindow, zoomIn, zoomOut, zoomToActualSize } from "../canvas/bridge";
+import { extraProjectDialogs, subscribeProjectDialogs } from "../dialogs/registry";
 import { editor, selectCanRedo, selectCanUndo, useEditor } from "../store/editor";
 import { ui, useUi } from "../store/ui";
 import { newProject, openExample, openProject, saveProject, saveProjectAs } from "./commands";
@@ -138,6 +139,7 @@ export function Toolbar() {
   const zoom = useUi((state) => state.zoom);
   const minimap = useUi((state) => state.minimap);
   const theme = useUi((state) => state.theme);
+  const moreProjectDialogs = useSyncExternalStore(subscribeProjectDialogs, extraProjectDialogs);
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Main toolbar" data-testid="toolbar">
@@ -223,6 +225,16 @@ export function Toolbar() {
         text="Study settings"
         onClick={() => ui().openDialog({ kind: "studySettings" })}
       />
+      {moreProjectDialogs.map((entry) => (
+        <ToolButton
+          key={entry.slot}
+          id={`project-${entry.slot}`}
+          label={entry.button?.label ?? entry.slot}
+          icon={entry.button?.icon ?? <InfoIcon />}
+          text={entry.button?.label}
+          onClick={() => ui().openDialog({ kind: "project", slot: entry.slot })}
+        />
+      ))}
       <span className="toolbar-spacer" />
       <ToolButton
         id="theme"

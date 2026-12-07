@@ -2,7 +2,9 @@
 //
 // `ResultsPanel` is the frame (header with the summary, collapse button,
 // height handle). `ResultsContent` is what it shows; it receives the latest
-// evaluation and a callback that selects a component and brings it into view.
+// evaluation, a callback that selects a component and brings it into view,
+// and one that opens the properties of a component on the field a finding
+// is about.
 import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { revealNode } from "../canvas/bridge";
 import type { Diagnostic, ElementResult, Evaluation, Project } from "../engine/bindings";
@@ -10,7 +12,7 @@ import { indexNodes } from "../model/geometry";
 import { SEVERITY_LABELS, STATUS_LABELS } from "../model/status";
 import { ChevronDownIcon, ChevronUpIcon } from "../shell/icons";
 import { editor, useEditor } from "../store/editor";
-import { RESULTS_MIN_HEIGHT, ui, useUi } from "../store/ui";
+import { RESULTS_MIN_HEIGHT, resultsMaxHeight, ui, useUi, type DialogFocus } from "../store/ui";
 
 export interface ResultsContentProps {
   /** Latest evaluation; stays on screen while a newer one is running. */
@@ -22,6 +24,11 @@ export interface ResultsContentProps {
   project: Project;
   /** Select a component on the diagram and centre it. Unknown ids are ignored. */
   onRevealNode(nodeId: string): void;
+  /**
+   * Select a component, centre it and open its properties, on the field the
+   * finding is about when `focus` names one. Unknown ids are ignored.
+   */
+  onOpenProperties(nodeId: string, focus?: DialogFocus): void;
 }
 
 /** Select a component and bring it to the middle of the canvas. */
@@ -29,6 +36,19 @@ export function selectAndReveal(nodeId: string): void {
   if (!indexNodes(editor().project.nodes).has(nodeId)) return;
   editor().setSelection([nodeId], []);
   revealNode(nodeId);
+}
+
+/** Where the properties dialog should open for a finding: its field and protection element, if it names any. */
+export function focusOfDiagnostic(diagnostic: Pick<Diagnostic, "field" | "elementId">): DialogFocus | undefined {
+  if (diagnostic.field === null && diagnostic.elementId === null) return undefined;
+  return { field: diagnostic.field ?? undefined, elementId: diagnostic.elementId ?? undefined };
+}
+
+/** Select a component, bring it into view and open its properties (on a field, when `focus` names one). */
+export function openPropertiesAt(nodeId: string, focus?: DialogFocus): void {
+  if (!indexNodes(editor().project.nodes).has(nodeId)) return;
+  selectAndReveal(nodeId);
+  ui().openDialog({ kind: "component", nodeId, focus });
 }
 
 function SummaryCounts({ evaluation }: { evaluation: Evaluation | null }) {
@@ -80,10 +100,12 @@ function DiagnosticRow({
   diagnostic,
   nodeName,
   onReveal,
+  onOpen,
 }: {
   diagnostic: Diagnostic;
   nodeName: string | null;
   onReveal(nodeId: string): void;
+  onOpen(nodeId: string, focus?: DialogFocus): void;
 }) {
   const nodeId = diagnostic.nodeId;
   const content = (
@@ -96,9 +118,26 @@ function DiagnosticRow({
   return (
     <li className="results-diagnostic" data-code={diagnostic.code}>
       {nodeId && nodeName ? (
-        <button type="button" className="results-diagnostic-button" onClick={() => onReveal(nodeId)}>
-          {content}
-        </button>
+        <>
+          <button
+            type="button"
+            className="results-diagnostic-button"
+            title="Show on the diagram. Double-click to open the properties."
+            onClick={() => onReveal(nodeId)}
+            onDoubleClick={() => onOpen(nodeId, focusOfDiagnostic(diagnostic))}
+          >
+            {content}
+          </button>
+          <button
+            type="button"
+            className="results-link results-diagnostic-open"
+            data-testid="diagnostic-open"
+            aria-label={`Open the properties of ${nodeName}`}
+            onClick={() => onOpen(nodeId, focusOfDiagnostic(diagnostic))}
+          >
+            Properties
+          </button>
+        </>
       ) : (
         <div className="results-diagnostic-button">{content}</div>
       )}
@@ -107,7 +146,7 @@ function DiagnosticRow({
 }
 
 /** The inside of the results panel. */
-export function ResultsContent({ evaluation, engineError, project, onRevealNode }: ResultsContentProps) {
+export function ResultsContent({ evaluation, engineError, project, onRevealNode, onOpenProperties }: ResultsContentProps) {
   if (engineError) {
     return (
       <div className="results-message results-error" role="alert" data-testid="results-engine-error">
@@ -163,6 +202,7 @@ export function ResultsContent({ evaluation, engineError, project, onRevealNode 
                 diagnostic={diagnostic}
                 nodeName={diagnostic.nodeId ? (nodes.get(diagnostic.nodeId)?.name ?? null) : null}
                 onReveal={onRevealNode}
+                onOpen={onOpenProperties}
               />
             ))}
           </ul>
@@ -184,8 +224,8 @@ export function ResultsPanel() {
   const project = useEditor((state) => state.project);
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
 
-  const maxHeight = () => Math.max(RESULTS_MIN_HEIGHT, window.innerHeight - 260);
-  const setHeight = (next: number) => ui().setResultsHeight(Math.min(next, maxHeight()));
+  // The store keeps the height within the window (at most half of it).
+  const setHeight = (next: number) => ui().setResultsHeight(next);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -224,6 +264,7 @@ export function ResultsPanel() {
           aria-label="Results panel height"
           aria-valuenow={height}
           aria-valuemin={RESULTS_MIN_HEIGHT}
+          aria-valuemax={resultsMaxHeight()}
           tabIndex={0}
           data-testid="results-resizer"
           onPointerDown={onPointerDown}
@@ -256,6 +297,7 @@ export function ResultsPanel() {
             engineError={engineError}
             project={project}
             onRevealNode={selectAndReveal}
+            onOpenProperties={openPropertiesAt}
           />
         </div>
       )}

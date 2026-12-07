@@ -52,7 +52,10 @@ export function startEvaluation(
   };
 
   const unsubscribe = store.subscribe((state, previous) => {
-    if (state.project !== previous.project) schedule(state.project);
+    // A new project, or results that were dropped while the project stayed
+    // the same object (the same document loaded again).
+    const dropped = state.evaluation === null && previous.evaluation !== null && !state.evaluating;
+    if (state.project !== previous.project || dropped) schedule(state.project);
   });
   schedule(store.getState().project);
 

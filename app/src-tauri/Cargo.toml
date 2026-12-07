@@ -17,5 +17,6 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
+base64 = "0.22"
 prc025-engine.workspace = true
 prc025-report.workspace = true

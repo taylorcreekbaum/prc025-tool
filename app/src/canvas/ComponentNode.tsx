@@ -1,14 +1,14 @@
 // A component on the canvas: symbol, connection handles, name tag with the
 // summary lines, and the status marker from the latest evaluation.
 import { Handle, type NodeProps } from "@xyflow/react";
-import { memo, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { Node } from "../engine/bindings";
 import { BUS_MIN_LENGTH, BUS_ZONE, summaryLines } from "../model/catalog";
 import { busLength, labelSide, nodePorts, nodeSize, normalizeRotation, snap } from "../model/geometry";
 import { STATUS_LABELS, type NodeStatus } from "../model/status";
 import { editor } from "../store/editor";
 import { screenToFlow } from "./bridge";
-import { BUS_HALO, sidePosition, type ComponentFlowNode } from "./derive";
+import { BUS_BODY_HALF, BUS_HALO, sidePosition, type ComponentFlowNode } from "./derive";
 import { ComponentSymbol } from "./symbols";
 
 function StatusMarker({ status }: { status: NodeStatus }) {
@@ -49,11 +49,29 @@ interface ResizeState {
   horizontal: boolean;
 }
 
-/** Connection zone, drag body and the two length grips of a bus. */
+/**
+ * Connection zone, drag body and the two length grips of a bus.
+ *
+ * Across the bar there are three bands: the bar itself and a little around
+ * it moves the bus; the band on either side of that starts a wire (the
+ * pointer and a highlight say which before the button is pressed).
+ */
 function BusParts({ node }: { node: Node }) {
   const size = nodeSize(node);
   const horizontal = size.w >= size.h;
   const resize = useRef<ResizeState | null>(null);
+
+  // A resize that is still going on when the bus disappears (deleted, another
+  // file loaded) must not leave its undo step open.
+  useEffect(
+    () => () => {
+      if (resize.current) {
+        resize.current = null;
+        editor().endGesture();
+      }
+    },
+    [],
+  );
 
   const begin = (end: "start" | "end") => (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -102,6 +120,8 @@ function BusParts({ node }: { node: Node }) {
     else editor().endGesture();
   };
 
+  const half = (horizontal ? size.h : size.w) / 2;
+
   const grip = (end: "start" | "end") => (
     <div
       className={`bus-grip bus-grip-${end} nodrag nopan`}
@@ -111,6 +131,8 @@ function BusParts({ node }: { node: Node }) {
       onPointerMove={move}
       onPointerUp={finish(false)}
       onPointerCancel={finish(true)}
+      // The capture can be lost without an "up" (the window loses the pointer): keep what was dragged so far.
+      onLostPointerCapture={finish(false)}
     />
   );
 
@@ -130,7 +152,15 @@ function BusParts({ node }: { node: Node }) {
             : { left: -BUS_HALO, top: 0, width: size.w + 2 * BUS_HALO, height: size.h }
         }
       />
-      <div className="bus-body" />
+      <div
+        className="bus-body"
+        data-testid={`bus-body-${node.id}`}
+        style={
+          horizontal
+            ? { left: 0, right: 0, top: half - BUS_BODY_HALF, height: 2 * BUS_BODY_HALF }
+            : { top: 0, bottom: 0, left: half - BUS_BODY_HALF, width: 2 * BUS_BODY_HALF }
+        }
+      />
       {grip("start")}
       {grip("end")}
     </>
@@ -146,6 +176,8 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentFlowNode>
   const vertical = size.h > size.w;
   const summary = summaryLines(node.component);
   const wired = connected === "" ? [] : connected.split(",");
+  // The name tag is cut where it would run too far; the tooltip has it in full, with the notes.
+  const tooltip = [node.name, ...summary, node.notes.trim()].filter((line) => line !== "").join("\n");
 
   return (
     <div
@@ -156,7 +188,7 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentFlowNode>
       data-rotation={rotation}
       data-selected={selected ? "true" : "false"}
       style={{ width: size.w, height: size.h }}
-      title={node.notes.trim() === "" ? undefined : node.notes}
+      title={tooltip === "" ? undefined : tooltip}
     >
       <ComponentSymbol component={node.component} rotation={rotation} length={bus ? busLength(node) : undefined} />
       {bus ? (

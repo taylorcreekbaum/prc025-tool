@@ -1,6 +1,8 @@
 //! Desktop shell: exposes the native engine to the web UI and owns file
 //! access. Everything crosses the boundary as JSON strings.
 
+mod files;
+
 #[tauri::command]
 fn engine_version() -> String {
     prc025_engine::version().to_string()
@@ -34,19 +36,27 @@ fn normalize_project_json(project_json: String) -> Result<String, String> {
 /// Read a text file the user picked in an open dialog.
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))
+    files::read_text(&path)
+}
+
+/// True when a file exists at the path (asked before a save replaces a file
+/// the save dialog did not ask about).
+#[tauri::command]
+fn path_exists(path: String) -> bool {
+    files::exists(&path)
 }
 
 /// Write a text file to a path the user picked in a save dialog.
 #[tauri::command]
 fn write_text_file(path: String, contents: String) -> Result<(), String> {
-    std::fs::write(&path, contents).map_err(|e| format!("{path}: {e}"))
+    files::write_atomic(&path, contents.as_bytes())
 }
 
-/// Write a binary file (PDF, spreadsheet) to a path the user picked.
+/// Write a binary file (PDF, spreadsheet) to a path the user picked. The
+/// contents arrive as base64.
 #[tauri::command]
-fn write_binary_file(path: String, contents: Vec<u8>) -> Result<(), String> {
-    std::fs::write(&path, contents).map_err(|e| format!("{path}: {e}"))
+fn write_binary_file(path: String, contents_base64: String) -> Result<(), String> {
+    files::write_atomic(&path, &files::decode_base64(&contents_base64)?)
 }
 
 pub fn run() {
@@ -60,6 +70,7 @@ pub fn run() {
             default_components_json,
             normalize_project_json,
             read_text_file,
+            path_exists,
             write_text_file,
             write_binary_file
         ])

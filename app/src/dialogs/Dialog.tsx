@@ -4,7 +4,13 @@
 //    when it closes; Tab cycles inside the dialog
 //  - Escape cancels; Enter means OK (except in a multi-line text box or on a
 //    button, where Enter keeps its usual meaning)
-//  - OK and Apply are disabled while any field inside reports an invalid entry
+//  - OK and Apply are disabled while any field inside reports an invalid
+//    entry; a tab that holds one is marked, so it is found without opening
+//    every tab
+//  - everything behind the dialog is inert: it cannot be clicked, focused or
+//    reached by a screen reader until the dialog closes
+//  - `initialFocus` opens the dialog on a given field (and its tab), so a
+//    finding in the results can lead straight to the value it is about
 //
 // A dialog edits a draft and commits once: `onOk` (commit and close) or
 // `onApply` (commit and stay open). `onCancel` discards.
@@ -27,6 +33,16 @@ export interface DialogTab {
   id: string;
   label: string;
   content: ReactNode;
+}
+
+/** Where the focus goes when the dialog opens (see `DialogFocus` in store/ui.ts). */
+export interface DialogInitialFocus {
+  /** `field` of an input inside the dialog (the `data-field` attribute the form fields set). */
+  field?: string;
+  /** Restrict the search for `field` to the part of the dialog marked `data-element="<id>"`. */
+  elementId?: string;
+  /** Tab to show first when no field is named or the field is not found. */
+  tab?: string;
 }
 
 export interface DialogProps {
@@ -62,14 +78,18 @@ export interface DialogProps {
   buttons?: ReactNode;
   /** Content without tabs, or content shown above the tabs. */
   children?: ReactNode;
+  /** Field and tab to open on. Read once, when the dialog opens. */
+  initialFocus?: DialogInitialFocus;
 }
 
 interface DialogFormApi {
-  /** Report whether the field with this id currently holds an invalid entry. */
-  setInvalid(fieldId: string, invalid: boolean): void;
+  /** Report whether the field with this id currently holds an invalid entry, and on which tab it is. */
+  setInvalid(fieldId: string, invalid: boolean, tabId: string | null): void;
 }
 
 const DialogFormContext = createContext<DialogFormApi | null>(null);
+/** Id of the tab a field is rendered in, or `null` outside the tabs. */
+const DialogTabContext = createContext<string | null>(null);
 
 /**
  * For form fields: tell the enclosing dialog that this field is (in)valid so
@@ -77,25 +97,74 @@ const DialogFormContext = createContext<DialogFormApi | null>(null);
  */
 export function useFieldValidity(fieldId: string, invalid: boolean): void {
   const form = useContext(DialogFormContext);
+  const tabId = useContext(DialogTabContext);
   // A layout effect: the dialog knows before the next key press (Enter right
   // after the last character must see the up-to-date state).
   useLayoutEffect(() => {
     if (!form) return;
-    form.setInvalid(fieldId, invalid);
-    return () => form.setInvalid(fieldId, false);
-  }, [form, fieldId, invalid]);
+    form.setInvalid(fieldId, invalid, tabId);
+    return () => form.setInvalid(fieldId, false, tabId);
+  }, [form, fieldId, invalid, tabId]);
 }
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
 
 /** Open dialogs, the topmost last. Only the topmost one answers the keyboard. */
 const openDialogs: HTMLElement[] = [];
 
+/**
+ * What the Tab key stops at inside `container`, in order. Elements taken out
+ * of the tab order (`tabindex="-1"`: the tabs that are not selected) are not
+ * part of it, or the first and last stop would be wrong.
+ */
 function focusableIn(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (element) => element.offsetParent !== null || element === document.activeElement,
+    (element) => element.tabIndex >= 0 && (element.offsetParent !== null || element === document.activeElement),
   );
+}
+
+/** True while an input method is composing text: Enter and Escape then belong to it, not to the dialog. */
+function isComposing(event: ReactKeyboardEvent): boolean {
+  return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
+// Everything the application renders lives in #root; dialogs are rendered
+// beside it. While at least one dialog is open, #root is inert.
+let backgroundHolds = 0;
+
+function holdBackground(): () => void {
+  const root = document.getElementById("root");
+  backgroundHolds++;
+  root?.setAttribute("inert", "");
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    backgroundHolds--;
+    if (backgroundHolds === 0) root?.removeAttribute("inert");
+  };
+}
+
+const escapeValue = (value: string) => value.replace(/["\\]/g, "\\$&");
+
+/** The input a focus request points at (it may be on a tab that is not shown yet). */
+function findField(dialog: HTMLElement, focus: DialogInitialFocus): HTMLElement | null {
+  const scope = focus.elementId
+    ? dialog.querySelector<HTMLElement>(`[data-element="${escapeValue(focus.elementId)}"]`)
+    : null;
+  if (focus.field) {
+    const selector = `[data-field="${escapeValue(focus.field)}"]`;
+    const found = scope?.querySelector<HTMLElement>(selector) ?? dialog.querySelector<HTMLElement>(selector);
+    if (found) return found;
+  }
+  if (scope) return scope.querySelector<HTMLElement>(FOCUSABLE) ?? null;
+  return null;
+}
+
+function focusField(element: HTMLElement): void {
+  element.focus();
+  if (element instanceof HTMLInputElement && element.type === "text") element.select();
 }
 
 export function Dialog({
@@ -116,22 +185,28 @@ export function Dialog({
   footerStart,
   buttons,
   children,
+  initialFocus,
 }: DialogProps) {
   const titleId = useId();
   const tabsId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [invalid, setInvalidSet] = useState<ReadonlySet<string>>(() => new Set());
-  const [ownTab, setOwnTab] = useState<string | undefined>(tabs?.[0]?.id);
+  /** Invalid fields: field id -> id of the tab it is on (`null` outside the tabs). */
+  const [invalid, setInvalidMap] = useState<ReadonlyMap<string, string | null>>(() => new Map());
+  const [ownTab, setOwnTab] = useState<string | undefined>(
+    () => (initialFocus?.tab && tabs?.some((tab) => tab.id === initialFocus.tab) ? initialFocus.tab : tabs?.[0]?.id),
+  );
   const currentTab = activeTab ?? ownTab ?? tabs?.[0]?.id;
+  /** Field to focus once its tab has been shown. */
+  const pendingFocus = useRef<HTMLElement | null>(null);
 
   const form = useMemo<DialogFormApi>(
     () => ({
-      setInvalid(fieldId, isInvalid) {
-        setInvalidSet((current) => {
-          if (current.has(fieldId) === isInvalid) return current;
-          const next = new Set(current);
-          if (isInvalid) next.add(fieldId);
+      setInvalid(fieldId, isInvalid, tabId) {
+        setInvalidMap((current) => {
+          if (isInvalid ? current.get(fieldId) === tabId && current.has(fieldId) : !current.has(fieldId)) return current;
+          const next = new Map(current);
+          if (isInvalid) next.set(fieldId, tabId);
           else next.delete(fieldId);
           return next;
         });
@@ -141,24 +216,64 @@ export function Dialog({
   );
 
   const blocked = okDisabled || invalid.size > 0;
+  const invalidTabs = new Set<string>();
+  for (const tabId of invalid.values()) if (tabId !== null) invalidTabs.add(tabId);
+  const otherInvalidTabs = (tabs ?? []).filter((tab) => invalidTabs.has(tab.id) && tab.id !== currentTab);
 
-  // Move focus in on open; give it back on close.
+  const selectTab = useCallback(
+    (id: string) => {
+      setOwnTab(id);
+      onTabChange?.(id);
+    },
+    [onTabChange],
+  );
+
+  // Move focus in on open; give it back on close. Everything behind the
+  // dialog is inert for as long as it is open.
+  const openFocus = useRef(initialFocus);
+  const selectTabRef = useRef(selectTab);
+  selectTabRef.current = selectTab;
   useLayoutEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const release = holdBackground();
     const dialog = dialogRef.current;
     if (dialog) {
-      const preferred =
-        dialog.querySelector<HTMLElement>("[data-autofocus]") ??
-        (bodyRef.current ? focusableIn(bodyRef.current)[0] : undefined) ??
-        dialog.querySelector<HTMLElement>("[data-dialog-ok]") ??
-        dialog;
-      preferred.focus();
-      if (preferred instanceof HTMLInputElement && preferred.type === "text") preferred.select();
+      const request = openFocus.current;
+      const asked = request ? findField(dialog, request) : null;
+      const panel = asked?.closest<HTMLElement>("[data-dialog-panel]");
+      if (asked && panel && panel.hidden) {
+        // The field is on another tab: show the tab, then focus (see below).
+        pendingFocus.current = asked;
+        selectTabRef.current(panel.dataset.dialogPanel ?? "");
+        dialog.focus();
+      } else {
+        const visible = (element: HTMLElement) => element.offsetParent !== null;
+        const body = bodyRef.current;
+        const inBody = body ? focusableIn(body) : [];
+        const preferred =
+          asked ??
+          Array.from(dialog.querySelectorAll<HTMLElement>("[data-autofocus]")).find(visible) ??
+          // The first field, rather than the tab it is on.
+          inBody.find((element) => element.getAttribute("role") !== "tab") ??
+          inBody[0] ??
+          dialog.querySelector<HTMLElement>("[data-dialog-ok]") ??
+          dialog;
+        focusField(preferred);
+      }
     }
     return () => {
+      // The background can take the focus again only once it is no longer inert.
+      release();
       if (previous && previous.isConnected) previous.focus();
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target || target.offsetParent === null) return;
+    pendingFocus.current = null;
+    focusField(target);
+  }, [currentTab]);
 
   // Keys pressed while focus is outside the dialog (after a click on the
   // backdrop, for example) still reach it: Escape cancels, Tab comes back in.
@@ -189,17 +304,12 @@ export function Dialog({
     };
   }, []);
 
-  const selectTab = useCallback(
-    (id: string) => {
-      setOwnTab(id);
-      onTabChange?.(id);
-    },
-    [onTabChange],
-  );
-
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     // Keep keystrokes inside the modal: the canvas shortcuts must not see them.
     event.stopPropagation();
+    // Enter and Escape that confirm or abandon text being composed (Chinese,
+    // Japanese, Korean input) are not answers to the dialog.
+    if (isComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onCancel();
@@ -293,10 +403,17 @@ export function Dialog({
                       aria-controls={`${tabsId}-panel-${tab.id}`}
                       tabIndex={tab.id === currentTab ? 0 : -1}
                       data-testid={`${testId}-tab-${tab.id}`}
+                      data-invalid={invalidTabs.has(tab.id) ? "true" : undefined}
                       onClick={() => selectTab(tab.id)}
                       onKeyDown={onTabKeyDown}
                     >
                       {tab.label}
+                      {invalidTabs.has(tab.id) && (
+                        <>
+                          <span className="dialog-tab-mark" aria-hidden="true" />
+                          <span className="sr-only"> (has an entry to correct)</span>
+                        </>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -307,9 +424,10 @@ export function Dialog({
                     role="tabpanel"
                     className="dialog-tabpanel"
                     aria-labelledby={`${tabsId}-tab-${tab.id}`}
+                    data-dialog-panel={tab.id}
                     hidden={tab.id !== currentTab}
                   >
-                    {tab.content}
+                    <DialogTabContext.Provider value={tab.id}>{tab.content}</DialogTabContext.Provider>
                   </div>
                 ))}
               </>
@@ -320,8 +438,12 @@ export function Dialog({
           <div className="dialog-footer-start">
             {footerStart}
             {invalid.size > 0 && (
-              <span className="dialog-invalid" role="status">
-                Correct the highlighted {invalid.size === 1 ? "field" : "fields"} to continue.
+              <span className="dialog-invalid" role="status" data-testid={`${testId}-invalid`}>
+                Correct the highlighted {invalid.size === 1 ? "field" : "fields"}
+                {otherInvalidTabs.length > 0
+                  ? ` (on the ${otherInvalidTabs.map((tab) => tab.label).join(", ")} ${otherInvalidTabs.length === 1 ? "tab" : "tabs"})`
+                  : ""}{" "}
+                to continue.
               </span>
             )}
           </div>

@@ -8,11 +8,27 @@ import type { Point } from "../model/geometry";
 
 export type Theme = "light" | "dark";
 
+/**
+ * Where a dialog puts the keyboard focus when it opens, so that a finding in
+ * the results can lead straight to the value it is about. The names follow
+ * `Diagnostic` of the engine.
+ */
+export interface DialogFocus {
+  /** Dotted field path on the component (e.g. `zPercent`), matched against the `field` of the dialog's inputs. */
+  field?: string;
+  /** Protection element inside a relay the field belongs to. */
+  elementId?: string;
+  /** Id of the tab to show first, when no field is named or the field is not found. */
+  tab?: string;
+}
+
 /** Which property dialog is open. */
 export type DialogRequest =
-  | { kind: "component"; nodeId: string }
-  | { kind: "projectInfo" }
-  | { kind: "studySettings" };
+  | { kind: "component"; nodeId: string; focus?: DialogFocus }
+  | { kind: "projectInfo"; focus?: DialogFocus }
+  | { kind: "studySettings"; focus?: DialogFocus }
+  /** A project dialog registered under a name of its own (see dialogs/registry.ts). */
+  | { kind: "project"; slot: string; focus?: DialogFocus };
 
 export interface PromptButton {
   id: string;
@@ -61,6 +77,14 @@ interface Preferences {
 const PREFERENCES_KEY = "prc025.ui.v1";
 export const RESULTS_MIN_HEIGHT = 96;
 export const RESULTS_DEFAULT_HEIGHT = 200;
+/** Share of the window height the results panel may take at most. */
+export const RESULTS_MAX_SHARE = 0.5;
+
+/** Largest height of the results panel in the window as it is now. */
+export function resultsMaxHeight(): number {
+  if (typeof window === "undefined") return Number.POSITIVE_INFINITY;
+  return Math.max(RESULTS_MIN_HEIGHT, Math.floor(window.innerHeight * RESULTS_MAX_SHARE));
+}
 
 function readPreferences(): Preferences {
   try {
@@ -99,6 +123,12 @@ export interface UiState {
   connecting: PortKind | null;
   /** Id of the wire whose end is being dragged to another port, or `null`. */
   reconnecting: string | null;
+  /** True from the moment Escape abandons a wire drag until that drag has ended. */
+  connectCancelled: boolean;
+  /** Diagram points where the components being dragged would connect if dropped now. */
+  snapPreview: readonly Point[];
+  /** Latest message for screen readers (what the keyboard just selected or did). */
+  announcement: { id: number; text: string } | null;
   minimap: boolean;
   resultsOpen: boolean;
   resultsHeight: number;
@@ -125,6 +155,10 @@ export interface UiState {
   closeContextMenu(): void;
   setConnecting(kind: PortKind | null): void;
   setReconnecting(edgeId: string | null): void;
+  setConnectCancelled(cancelled: boolean): void;
+  setSnapPreview(points: readonly Point[]): void;
+  /** Say something to screen readers without showing it. */
+  announce(text: string): void;
   toggleMinimap(): void;
   setResultsOpen(open: boolean): void;
   setResultsHeight(height: number): void;
@@ -136,6 +170,8 @@ export interface UiState {
   setFatal(message: string): void;
 }
 
+const NO_POINTS: readonly Point[] = [];
+let announcementCounter = 0;
 let noticeCounter = 0;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -150,6 +186,9 @@ export const uiStore = createStore<UiState>((set, get) => {
     contextMenu: null,
     connecting: null,
     reconnecting: null,
+    connectCancelled: false,
+    snapPreview: NO_POINTS,
+    announcement: null,
     minimap: preferences.minimap ?? false,
     resultsOpen: preferences.resultsOpen ?? true,
     resultsHeight: Math.max(RESULTS_MIN_HEIGHT, preferences.resultsHeight ?? RESULTS_DEFAULT_HEIGHT),
@@ -204,6 +243,23 @@ export const uiStore = createStore<UiState>((set, get) => {
     setReconnecting(edgeId) {
       if (get().reconnecting !== edgeId) set({ reconnecting: edgeId });
     },
+    setConnectCancelled(cancelled) {
+      if (get().connectCancelled !== cancelled) set({ connectCancelled: cancelled });
+    },
+    setSnapPreview(points) {
+      const current = get().snapPreview;
+      if (points.length === 0) {
+        if (current.length > 0) set({ snapPreview: NO_POINTS });
+        return;
+      }
+      const same =
+        points.length === current.length &&
+        points.every((point, index) => point.x === current[index]?.x && point.y === current[index]?.y);
+      if (!same) set({ snapPreview: points });
+    },
+    announce(text) {
+      set({ announcement: { id: ++announcementCounter, text } });
+    },
     toggleMinimap() {
       const minimap = !get().minimap;
       writePreferences({ minimap });
@@ -214,7 +270,7 @@ export const uiStore = createStore<UiState>((set, get) => {
       set({ resultsOpen: open });
     },
     setResultsHeight(height) {
-      const resultsHeight = Math.max(RESULTS_MIN_HEIGHT, Math.round(height));
+      const resultsHeight = Math.max(RESULTS_MIN_HEIGHT, Math.min(resultsMaxHeight(), Math.round(height)));
       writePreferences({ resultsHeight });
       set({ resultsHeight });
     },

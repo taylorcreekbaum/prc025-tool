@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Component } from "../engine/bindings";
 import { defaultComponent, element } from "../test/fixtures";
-import { CATALOG, COMPONENT_TYPES, PALETTE, catalogEntry, deviceNumbers, summaryLines } from "./catalog";
+import {
+  CATALOG,
+  COMPONENT_TYPES,
+  PALETTE,
+  RELAY_NUMBERS_IN_SYMBOL,
+  catalogEntry,
+  deviceNumbers,
+  summaryLines,
+} from "./catalog";
 import { formatNumber } from "./format";
 
 /** Ports exactly as documented on the Component enum in crates/engine/src/model.rs. */
@@ -133,7 +141,7 @@ describe("summary lines", () => {
     ).toEqual(["903 MVA  345/22 kV", "GSU  Z 12.14 %"]);
   });
 
-  it("never returns more than two lines", () => {
+  it("never returns more than two lines (a multifunction relay adds its device numbers, see below)", () => {
     const components: Component[] = [
       { ...defaultComponent("syncGenerator"), nameplateMva: 903, ratedKv: 22, ratedPf: 0.85, grossMwReported: 767.6 },
       { ...defaultComponent("asyncResource"), unitMva: 2.5, unitCount: 40, ratedKv: 0.69 },
@@ -146,8 +154,8 @@ describe("summary lines", () => {
 });
 
 describe("relay device numbers", () => {
-  it("lists the function numbers of enabled elements once each, in order", () => {
-    const elements = [
+  const elements = (() => {
+    return [
       element("a", { function: { type: "voltageRestrained", pickup: null, unit: "secondaryAmps", fullRestraintVoltage: null, voltageUnit: "secondaryVoltsLineToLine", minimumMultiplier: 0.25, curve: null } }),
       element("b", { function: { type: "overcurrent", kind: "instantaneous50", pickup: null, unit: "secondaryAmps", curve: null } }),
       element("c", { function: { type: "distance", shape: "mho", reach: null, reverseOffset: null, resistiveReach: null, unit: "secondaryOhms", mtaDeg: null, lensAngleDeg: null, loadEncroachment: null, blinders: null } }),
@@ -156,9 +164,31 @@ describe("relay device numbers", () => {
       element("f", { function: { type: "distance", shape: "mho", reach: null, reverseOffset: null, resistiveReach: null, unit: "secondaryOhms", mtaDeg: null, lensAngleDeg: null, loadEncroachment: null, blinders: null } }),
       element("g", { enabled: false, function: { type: "voltageControlled", pickup: null, unit: "secondaryAmps", controlVoltage: null, voltageUnit: "secondaryVoltsLineToLine", curve: null } }),
     ];
+  })();
+
+  it("lists the function numbers of enabled elements once each, in order", () => {
     expect(deviceNumbers(elements)).toEqual(["21", "50", "51", "51V", "67"]);
     expect(deviceNumbers([])).toEqual([]);
     expect(deviceNumbers(elements.slice(6))).toEqual([]);
+  });
+});
+
+describe("a relay with more functions than its circle can show", () => {
+  it("lists its device numbers beside the symbol, and only then", () => {
+    const relay = { ...defaultComponent("relay"), manufacturer: "SEL", model: "300G" };
+    const one = element("a");
+    expect(summaryLines({ ...relay, elements: [one] })).toEqual(["SEL  300G", "1 element"]);
+    const many = summaryLines({
+      ...relay,
+      elements: [
+        element("b", { function: { type: "overcurrent", kind: "instantaneous50", pickup: null, unit: "secondaryAmps", curve: null } }),
+        element("d", { function: { type: "overcurrent", kind: "time51", pickup: null, unit: "secondaryAmps", curve: null } }),
+        element("e", { function: { type: "overcurrent", kind: "directionalTime67", pickup: null, unit: "secondaryAmps", curve: null } }),
+        element("l", { function: { type: "overcurrent", kind: "tripUnitLongTime", pickup: null, unit: "secondaryAmps", curve: null } }),
+      ],
+    });
+    expect(many).toEqual(["50 51 67 L", "SEL  300G", "4 elements"]);
+    expect(RELAY_NUMBERS_IN_SYMBOL).toBe(3);
   });
 });
 

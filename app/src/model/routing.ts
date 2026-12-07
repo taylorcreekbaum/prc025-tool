@@ -234,6 +234,9 @@ function lanes(values: number[], low: number, high: number): number[] {
   return [...kept].sort((a, b) => a - b);
 }
 
+/** The search gives up on areas with more lane crossings than this (the wire then takes the simple route). */
+const MAX_SEARCH_CELLS = 120_000;
+
 /**
  * Fewest-bends (then shortest) orthogonal route from the lead of one port to
  * the lead of the other that runs into none of `blockers`, searched on the
@@ -256,21 +259,54 @@ function searchRoute(from: Anchor, to: Anchor, blockers: readonly Blocker[], bou
   const ys = lanes(yValues, bounds.y, bounds.y + bounds.h);
   const columns = xs.length;
   const rows = ys.length;
+  if (columns * rows > MAX_SEARCH_CELLS) return null;
   const startColumn = xs.indexOf(a1.x);
   const startRow = ys.indexOf(a1.y);
   const goalColumn = xs.indexOf(b1.x);
   const goalRow = ys.indexOf(b1.y);
   if (startColumn < 0 || startRow < 0 || goalColumn < 0 || goalRow < 0) return null;
 
-  const stateOf = (column: number, row: number, direction: number) => (row * columns + column) * 4 + direction;
-  const open = (ax: number, ay: number, bx: number, by: number): boolean => {
-    const a = { x: ax, y: ay };
-    const b = { x: bx, y: by };
-    for (const blocker of blockers) if (segmentHits(a, b, blocker.rect, blocker.clearance)) return false;
-    return true;
+  // Which hops between neighbouring lane crossings run into a blocker:
+  // `blockedRight[cell]` for the hop to the next column, `blockedDown[cell]`
+  // for the hop to the next row (same test as `segmentHits`).
+  const cells = columns * rows;
+  const blockedRight = new Uint8Array(cells);
+  const blockedDown = new Uint8Array(cells);
+  for (const { rect, clearance } of blockers) {
+    const x0 = rect.x - clearance;
+    const x1 = rect.x + rect.w + clearance;
+    const y0 = rect.y - clearance;
+    const y1 = rect.y + rect.h + clearance;
+    for (let row = 0; row < rows; row++) {
+      const y = ys[row] as number;
+      const inside = y > y0 && y < y1;
+      const below = row + 1 < rows && (ys[row + 1] as number) > y0 && y < y1;
+      if (!inside && !below) continue;
+      for (let column = 0; column < columns; column++) {
+        const x = xs[column] as number;
+        if (inside && column + 1 < columns && (xs[column + 1] as number) > x0 && x < x1) {
+          blockedRight[row * columns + column] = 1;
+        }
+        if (below && x > x0 && x < x1) blockedDown[row * columns + column] = 1;
+      }
+    }
+  }
+  /** True when the hop from a lane crossing in direction 0..3 is free. */
+  const open = (column: number, row: number, direction: number): boolean => {
+    switch (direction) {
+      case 0:
+        return blockedRight[row * columns + column] === 0;
+      case 1:
+        return blockedDown[row * columns + column] === 0;
+      case 2:
+        return blockedRight[row * columns + column - 1] === 0;
+      default:
+        return blockedDown[(row - 1) * columns + column] === 0;
+    }
   };
 
-  const count = columns * rows * 4;
+  const stateOf = (column: number, row: number, direction: number) => (row * columns + column) * 4 + direction;
+  const count = cells * 4;
   const cost = new Float64Array(count).fill(Number.POSITIVE_INFINITY);
   const parent = new Int32Array(count).fill(-1);
   const queue = new Queue();
@@ -310,12 +346,10 @@ function searchRoute(from: Anchor, to: Anchor, blockers: readonly Blocker[], bou
       const nextColumn = column + (STEP_X[next] as number);
       const nextRow = row + (STEP_Y[next] as number);
       if (nextColumn < 0 || nextColumn >= columns || nextRow < 0 || nextRow >= rows) continue;
-      const ax = xs[column] as number;
-      const ay = ys[row] as number;
-      const bx = xs[nextColumn] as number;
-      const by = ys[nextRow] as number;
-      if (!open(ax, ay, bx, by)) continue;
-      const total = reached + Math.abs(bx - ax) + Math.abs(by - ay) + (turn === 0 ? 0 : BEND_COST);
+      if (!open(column, row, next)) continue;
+      const length =
+        Math.abs((xs[nextColumn] as number) - (xs[column] as number)) + Math.abs((ys[nextRow] as number) - (ys[row] as number));
+      const total = reached + length + (turn === 0 ? 0 : BEND_COST);
       const target = stateOf(nextColumn, nextRow, next);
       if (total < (cost[target] as number)) {
         cost[target] = total;
@@ -500,6 +534,8 @@ export interface EdgeRoute {
 }
 
 interface RouteCacheEntry {
+  /** The node list the entry was last checked against. */
+  nodes: readonly Node[];
   from: Node;
   to: Node;
   near: readonly Node[];
@@ -507,6 +543,14 @@ interface RouteCacheEntry {
 }
 
 const routeCache = new WeakMap<Edge, RouteCacheEntry>();
+
+function samePoints(a: readonly Point[], b: readonly Point[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index++) {
+    if ((a[index] as Point).x !== (b[index] as Point).x || (a[index] as Point).y !== (b[index] as Point).y) return false;
+  }
+  return true;
+}
 
 function sameNodes(a: readonly Node[], b: readonly Node[]): boolean {
   if (a.length !== b.length) return false;
@@ -521,25 +565,34 @@ function sameNodes(a: readonly Node[], b: readonly Node[]): boolean {
  * route can have changed.
  */
 export function edgeRoute(nodes: readonly Node[], edge: Edge): EdgeRoute | null {
+  const cached = routeCache.get(edge);
+  if (cached && cached.nodes === nodes) return cached.route;
   const byId = indexNodes(nodes);
   const from = byId.get(edge.from.node);
   const to = byId.get(edge.to.node);
   if (!from || !to) return null;
-  const cached = routeCache.get(edge);
   const fresh = !cached || cached.from !== from || cached.to !== to;
-  if (!fresh && cached.route === null) return null;
+  if (!fresh && cached.route === null) {
+    cached.nodes = nodes;
+    return null;
+  }
 
   const anchors = fresh ? wireAnchors(from, edge.from.port, to, edge.to.port) : cached.route;
   if (!anchors) {
-    routeCache.set(edge, { from, to, near: [], route: null });
+    routeCache.set(edge, { nodes, from, to, near: [], route: null });
     return null;
   }
   const near = nodesNear(nodes, routeBounds(anchors.from, anchors.to)).filter((node) => node !== from && node !== to);
-  if (!fresh && sameNodes(cached.near, near)) return cached.route;
+  if (!fresh && sameNodes(cached.near, near)) {
+    cached.nodes = nodes;
+    return cached.route;
+  }
 
   const points = routeAround(anchors.from, anchors.to, avoidFor(from, to, near));
-  const route: EdgeRoute = { from: anchors.from, to: anchors.to, points };
-  routeCache.set(edge, { from, to, near, route });
+  // A component moved nearby without changing this route: keep the object.
+  const kept = !fresh && cached.route && samePoints(cached.route.points, points) ? cached.route : null;
+  const route: EdgeRoute = kept ?? { from: anchors.from, to: anchors.to, points };
+  routeCache.set(edge, { nodes, from, to, near, route });
   return route;
 }
 

@@ -12,15 +12,23 @@ import { sameStatus, type NodeStatus } from "../model/status";
 export const PORT_HIT_SIZE = 12;
 /** How far the bus connection zone reaches beyond the bar box on its long sides. */
 export const BUS_HALO = 6;
+/**
+ * Half the thickness of the part of a bus that moves it when dragged: the
+ * drawn bar and a little around it. The rest of the connection zone, on both
+ * sides of it, starts a wire.
+ */
+export const BUS_BODY_HALF = 5;
 
 /**
  * Stacking order on the canvas (React Flow runs with zIndexMode "manual", so
  * these are the z-indexes as given). Components and buses lie over the wires
- * that end on them, so a click on a bus bar takes the bus and a terminal that
- * already has a wire can start another one. A selected wire is raised above
- * everything so the grips at its ends can be taken.
+ * that end on them, so a press on a bus bar or a symbol always takes the
+ * component, also where a selected wire ends on it, and a terminal that
+ * already has a wire can start another one. The grips at the ends of a
+ * selected wire are drawn in their own layer above everything (see
+ * canvas/Overlay.tsx).
  */
-export const LAYER = { powerWire: 0, bus: 1, signalWire: 2, component: 3, selectedWire: 1000 } as const;
+export const LAYER = { powerWire: 0, bus: 1, signalWire: 2, component: 3, overlay: 10 } as const;
 
 export type ComponentNodeData = {
   /** The project node (the document object itself, never a copy). */
@@ -242,7 +250,7 @@ export function createEdgeDeriver(): EdgeDeriver {
                 targetHandle,
                 selected: isSelected,
                 data: { edge },
-                zIndex: isSelected ? LAYER.selectedWire : edge.kind === "signal" ? LAYER.signalWire : LAYER.powerWire,
+                zIndex: edge.kind === "signal" ? LAYER.signalWire : LAYER.powerWire,
               },
             };
       next.set(edge.id, entry);

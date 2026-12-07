@@ -2,13 +2,22 @@
 // title and close guard, keyboard shortcuts, and the test hook of the web build.
 import { engine } from "./engine/api";
 import type { Evaluation, ExampleProject, Project } from "./engine/bindings";
+import { checkProjectIntegrity } from "./model/integrity";
 import { platformWindow } from "./platform/window";
-import { confirmDiscardChanges } from "./shell/commands";
+import { resolveUnsavedChanges } from "./shell/commands";
 import { installShortcuts } from "./shell/shortcuts";
-import { clearDraft, isBlankProject, readDraft, startDraftAutosave } from "./store/draft";
+import {
+  abandonedDrafts,
+  browserLocks,
+  claimDraftKey,
+  clearDraft,
+  isBlankProject,
+  startDraftAutosave,
+  type DraftAutosave,
+} from "./store/draft";
 import { DEFAULT_FILE_NAME, editor, editorStore, selectDirty } from "./store/editor";
 import { startEvaluation } from "./store/evaluation";
-import { ui, uiStore, type Theme } from "./store/ui";
+import { ui, uiStore, type DialogRequest, type Theme } from "./store/ui";
 
 export const APP_NAME = "PRC-025 Loadability Studio";
 
@@ -18,6 +27,14 @@ export interface TestHook {
   /** Replace the document (as "open" does, without the file dialog). */
   loadProject(project: Project): void;
   getEvaluation(): Evaluation | null;
+  /** Show an evaluation as if the engine had returned it (until the project changes next). */
+  setEvaluation(evaluation: Evaluation): void;
+  /** Open a property dialog, as the results panel does for a finding. */
+  openDialog(request: DialogRequest): void;
+  /** Number of undo steps recorded, and whether a drag is recorded as still going on. */
+  history(): { undo: number; redo: number; gestureOpen: boolean };
+  /** The diagram as the standalone SVG the report uses. */
+  diagramSvg(): Promise<string>;
 }
 
 declare global {
@@ -59,37 +76,54 @@ function syncTitle(): void {
   });
 }
 
-/** Offer to restore work that was not saved when the application last closed. */
-async function offerDraft(empty: Project): Promise<void> {
-  const draft = readDraft();
-  if (!draft) return;
-  let project: Project;
+function sessionStore(): Pick<Storage, "getItem" | "setItem"> | null {
   try {
-    project = await engine.normalizeProject(draft.projectJson);
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
   } catch {
-    clearDraft();
-    return;
+    return null;
   }
-  if (isBlankProject(project, empty)) {
-    clearDraft();
-    return;
-  }
-  const saved = draft.savedAt ? new Date(draft.savedAt) : null;
-  const when = saved && !Number.isNaN(saved.getTime()) ? ` from ${saved.toLocaleString()}` : "";
-  const answer = await ui().ask({
-    title: "Restore unsaved work",
-    message: `Unsaved work${when} was found${draft.fileName ? ` ("${draft.fileName}")` : ""}. Restore it?`,
-    buttons: [
-      { id: "restore", label: "Restore", primary: true },
-      { id: "discard", label: "Discard" },
-    ],
-    cancelId: "discard",
-    testId: "restore-dialog",
-  });
-  if (answer === "restore") {
+}
+
+/**
+ * Offer to restore work that was not saved when a window last closed: this
+ * window's own draft (after a reload) and drafts no open window is working on.
+ */
+async function offerDrafts(empty: Project, ownKey: string, autosave: DraftAutosave): Promise<void> {
+  const drafts = await abandonedDrafts(ownKey, undefined, browserLocks());
+  for (const draft of drafts) {
+    let project: Project;
+    try {
+      project = checkProjectIntegrity(await engine.normalizeProject(draft.projectJson)).project;
+    } catch {
+      clearDraft(draft.key);
+      continue;
+    }
+    if (isBlankProject(project, empty)) {
+      clearDraft(draft.key);
+      continue;
+    }
+    const saved = draft.savedAt ? new Date(draft.savedAt) : null;
+    const when = saved && !Number.isNaN(saved.getTime()) ? ` from ${saved.toLocaleString()}` : "";
+    const answer = await ui().ask({
+      title: "Restore unsaved work",
+      message: `Unsaved work${when} was found${draft.fileName ? ` ("${draft.fileName}")` : ""}. Restore it?`,
+      buttons: [
+        { id: "restore", label: "Restore", primary: true },
+        { id: "discard", label: "Discard" },
+      ],
+      cancelId: "discard",
+      testId: "restore-dialog",
+    });
+    if (answer !== "restore") {
+      clearDraft(draft.key);
+      continue;
+    }
     editor().loadProject(project, { name: draft.fileName || DEFAULT_FILE_NAME }, true);
-  } else {
-    clearDraft();
+    // The work now belongs to this window: store it under this window's key
+    // before the copy it came from is removed.
+    autosave.flush();
+    if (draft.key !== ownKey) clearDraft(draft.key);
+    return; // the other drafts, if any, are offered the next time
   }
 }
 
@@ -112,23 +146,54 @@ export async function boot(): Promise<void> {
 
     startEvaluation(editorStore, engine);
     syncTitle();
+
+    const draftKey = await claimDraftKey(sessionStore(), browserLocks());
+    const autosave = startDraftAutosave(editorStore, draftKey);
+    // A window that goes away (closed, reloaded, the tab discarded) gets no
+    // chance to run a timer: bring the draft up to date while it still can.
+    const flushDraft = () => autosave.flush();
+    window.addEventListener("pagehide", flushDraft);
+    window.addEventListener("beforeunload", flushDraft);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flushDraft();
+    });
+
     platformWindow.installCloseGuard({
       isDirty: () => selectDirty(editor()),
-      confirmDiscard: confirmDiscardChanges,
+      confirmDiscard: async () => {
+        const outcome = await resolveUnsavedChanges();
+        if (outcome === "cancelled") return false;
+        // "Do not save" means it: the next start must not offer the work again.
+        if (outcome === "discarded") autosave.discard();
+        return true;
+      },
     });
     installShortcuts();
+
+    // A message about something that went wrong is out of date once the
+    // diagram has changed again.
+    editorStore.subscribe((state, previous) => {
+      if (state.past !== previous.past && ui().notice?.tone === "error") ui().clearNotice();
+    });
 
     if (import.meta.env.MODE === "web") {
       window.__prc025 = {
         getProject: () => editor().project,
         loadProject: (project) => editor().loadProject(project),
         getEvaluation: () => editor().evaluation,
+        setEvaluation: (evaluation) => editor().setEvaluation(evaluation),
+        openDialog: (request) => ui().openDialog(request),
+        history: () => ({
+          undo: editor().past.length,
+          redo: editor().future.length,
+          gestureOpen: editor().gestureBase !== null,
+        }),
+        diagramSvg: async () => (await import("./canvas/export")).diagramSvg(editor().project).svg,
       };
     }
 
     ui().setReady();
-    await offerDraft(empty);
-    startDraftAutosave(editorStore);
+    await offerDrafts(empty, draftKey, autosave);
   } catch (cause) {
     ui().setFatal(cause instanceof Error ? cause.message : String(cause));
   }

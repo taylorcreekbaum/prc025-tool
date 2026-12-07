@@ -20,6 +20,16 @@ export function DialogHost() {
   // it is gone, a context menu item for example), the diagram takes it so the
   // keyboard shortcuts keep working.
   const open = request !== null;
+  // A request nothing can show (the component is gone, the slot is empty)
+  // must not stay behind as an invisible open dialog.
+  const showable =
+    request === null ||
+    (request.kind === "component"
+      ? indexNodes(project.nodes).has(request.nodeId)
+      : getProjectDialog(request.kind === "project" ? request.slot : request.kind) !== undefined);
+  useEffect(() => {
+    if (!showable) close();
+  }, [showable, close]);
   useEffect(() => {
     if (open) return;
     const active = document.activeElement;
@@ -32,9 +42,20 @@ export function DialogHost() {
     const node = indexNodes(project.nodes).get(request.nodeId);
     if (!node) return null;
     const ComponentDialog = getComponentDialog(node.component.type);
-    return <ComponentDialog key={node.id} node={node} project={project} onCommit={commitNode} onClose={close} />;
+    return (
+      <ComponentDialog
+        key={node.id}
+        node={node}
+        project={project}
+        focus={request.focus}
+        onCommit={commitNode}
+        onClose={close}
+      />
+    );
   }
 
-  const ProjectDialog = getProjectDialog(request.kind);
-  return <ProjectDialog key={request.kind} project={project} onCommit={commitProject} onClose={close} />;
+  const slot = request.kind === "project" ? request.slot : request.kind;
+  const ProjectDialog = getProjectDialog(slot);
+  if (!ProjectDialog) return null;
+  return <ProjectDialog key={slot} project={project} focus={request.focus} onCommit={commitProject} onClose={close} />;
 }

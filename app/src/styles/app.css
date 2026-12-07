@@ -179,9 +179,12 @@ p {
   grid-column: 1 / -1;
 }
 
+/* The palette runs the full height between toolbar and status bar, beside
+   the results panel, so that all component kinds are in view without
+   scrolling also in a small window. */
 .palette {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 2 / span 2;
 }
 
 .workspace {
@@ -192,7 +195,11 @@ p {
   min-height: 0;
 }
 
-.results,
+.results {
+  grid-column: 2;
+  min-width: 0;
+}
+
 .statusbar {
   grid-column: 1 / -1;
 }
@@ -322,6 +329,47 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Low windows (a laptop at 1366 x 768 or 1280 x 720, a browser with toolbars):
+   tighter rows, so the thirteen kinds still fit without scrolling. */
+@media (max-height: 800px) {
+  .palette-heading {
+    margin: 7px 4px 3px;
+  }
+
+  .palette-item {
+    height: 32px;
+  }
+
+  .palette-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-height: 680px) {
+  .palette {
+    padding-top: 2px;
+    padding-bottom: 6px;
+  }
+
+  .palette-heading {
+    margin: 4px 4px 2px;
+  }
+
+  .palette-items {
+    gap: 0;
+  }
+
+  .palette-item {
+    height: 29px;
+  }
+
+  .palette-icon {
+    width: 26px;
+    height: 26px;
+  }
 }
 
 /* --- canvas ----------------------------------------------------------------- */
@@ -468,6 +516,16 @@ p {
   pointer-events: none;
 }
 
+/* A line of the name tag is never wider than this (LABEL_MAX_WIDTH in
+   model/routing.ts, which keeps wires clear of the tag); the tooltip of the
+   component has the full text. */
+.cnode-name,
+.cnode-summary {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cnode-name {
   font-weight: 600;
 }
@@ -486,6 +544,7 @@ p {
   right: calc(100% + 9px);
   top: 0;
   height: 100%;
+  align-items: flex-end;
   text-align: right;
 }
 
@@ -493,6 +552,7 @@ p {
   left: -120px;
   right: -120px;
   bottom: calc(100% + 5px);
+  align-items: center;
   text-align: center;
 }
 
@@ -500,6 +560,7 @@ p {
   left: -120px;
   right: -120px;
   top: calc(100% + 5px);
+  align-items: center;
   text-align: center;
 }
 
@@ -622,6 +683,11 @@ p {
   display: none;
 }
 
+/* Outside the bar itself the zone starts a wire: say so under the pointer. */
+.canvas:not(.is-connecting) .port-bus:hover {
+  background: var(--accent-soft);
+}
+
 .port-bus.connectingto {
   background: var(--danger-soft);
   cursor: not-allowed;
@@ -632,9 +698,10 @@ p {
   cursor: crosshair;
 }
 
+/* The part of a bus that moves it: the bar and a little around it (placed
+   by BusParts). The connection zone shows on both sides of it. */
 .bus-body {
   position: absolute;
-  inset: 0;
   z-index: 1;
   cursor: move;
 }
@@ -739,12 +806,43 @@ p {
   opacity: 0.25;
 }
 
+/* Drawn over the diagram, above every component (canvas/Overlay.tsx). */
+.react-flow__viewport-portal {
+  pointer-events: none;
+}
+
+.canvas-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
 .wire-grip {
-  fill: var(--canvas);
-  stroke: var(--accent);
-  stroke-width: 1.5;
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--canvas);
   pointer-events: all;
   cursor: move;
+}
+
+/* Where a component being dragged would be connected if dropped now. */
+.snap-ring {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  pointer-events: none;
 }
 
 .connection-path {
@@ -999,6 +1097,17 @@ p {
   color: var(--text);
 }
 
+/* A tab with an entry to correct. */
+.dialog-tab-mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+  vertical-align: 1px;
+}
+
 .dialog-tab[aria-selected="true"] {
   border-bottom-color: var(--accent);
   color: var(--text);
@@ -1164,10 +1273,21 @@ p {
   color: var(--danger);
 }
 
+.field-warning {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--warning);
+}
+
 .field-hint {
   margin-top: 2px;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* A field without its label row, in a table cell. */
+.field-cell {
+  min-width: 0;
 }
 
 .field-derived {
@@ -1197,6 +1317,8 @@ p {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* Never more than half the window, whatever height was chosen in a larger one. */
+  max-height: 50vh;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -1349,6 +1471,21 @@ p {
 
 button.results-diagnostic-button:hover {
   background: var(--hover);
+}
+
+.results-diagnostic {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.results-diagnostic > .results-diagnostic-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.results-diagnostic-open {
+  flex: none;
 }
 
 .results-diagnostic-node {

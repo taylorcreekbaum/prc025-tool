@@ -27,20 +27,24 @@ import {
 } from "react";
 import { catalogEntry, isComponentType, type ComponentType } from "../model/catalog";
 import { GRID, indexNodes, portKindOf, snap, type Point } from "../model/geometry";
+import { planAutoConnect } from "../model/ops";
 import { checkConnection } from "../model/rules";
 import { buildStatusMap } from "../model/status";
 import { editor, useEditor } from "../store/editor";
 import { ui, useUi } from "../store/ui";
 import { ComponentNode } from "./ComponentNode";
 import { ConnectionLine } from "./ConnectionLine";
+import { CanvasOverlay } from "./Overlay";
 import { WireEdge } from "./WireEdge";
 import {
   currentZoom,
   flowToScreen,
   MAX_ZOOM,
   MIN_ZOOM,
+  placeAt,
   registerFlow,
   screenToFlow,
+  settleViewport,
   type FlowInstance,
 } from "./bridge";
 import { createEdgeDeriver, createNodeDeriver, type ComponentFlowNode, type WireFlowEdge } from "./derive";
@@ -58,20 +62,54 @@ const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
 
 // --- React Flow -> store ------------------------------------------------------
 
+/** Above this many dragged components the "would connect here" rings are not worked out per frame. */
+const SNAP_PREVIEW_LIMIT = 24;
+
+/** True from the start of a component drag until its end has been recorded. */
+let dragOpen = false;
+
+/**
+ * Record the end of a component drag: connect what landed on something and
+ * close the undo step. Safe to call more than once and for a drag that has
+ * already ended, because the canvas does not always say that a drag is over
+ * (see `onNodesChange` and `watchDragEnd`).
+ */
+function finishDrag(movedIds: Iterable<string>): void {
+  dragOpen = false;
+  ui().setSnapPreview([]);
+  editor().endMove(new Set(movedIds));
+}
+
 function onNodesChange(changes: NodeChangeset<ComponentFlowNode>): void {
   const positions = new Map<string, Point>();
   const selections: Array<{ id: string; selected: boolean }> = [];
+  const dropped: string[] = [];
   for (const change of changes) {
     if (change.type === "position") {
       // React Flow reports the free position; the grid is applied here, so a
       // component follows the pointer to the nearest grid point.
       if (change.position) positions.set(change.id, { x: snap(change.position.x), y: snap(change.position.y) });
+      // The last report of a drag. It also comes when the drag was cut short
+      // (a second finger, the component gone) and no "drag stop" follows.
+      if (change.dragging === false) dropped.push(change.id);
     } else if (change.type === "select") {
       selections.push({ id: change.id, selected: change.selected });
     }
   }
   if (selections.length > 0) editor().changeSelection("nodes", selections);
   if (positions.size > 0) editor().moveTo(positions);
+  if (dropped.length > 0) {
+    if (dragOpen) finishDrag(dropped);
+    return;
+  }
+  if (dragOpen && positions.size > 0) {
+    // Show where a drop would connect, before the button is released.
+    ui().setSnapPreview(
+      positions.size > SNAP_PREVIEW_LIMIT
+        ? []
+        : planAutoConnect(editor().project, new Set(positions.keys())).connections.map((connection) => connection.at),
+    );
+  }
 }
 
 function onEdgesChange(changes: EdgeChangeset<WireFlowEdge>): void {
@@ -84,14 +122,37 @@ function onEdgesChange(changes: EdgeChangeset<WireFlowEdge>): void {
 
 const onNodeDragStart: OnNodeDrag<ComponentFlowNode> = () => {
   ui().closeContextMenu();
+  dragOpen = true;
   editor().beginGesture();
 };
 
 const onNodeDragStop: OnNodeDrag<ComponentFlowNode> = (_event, node, nodes) => {
-  const moved = new Set(nodes.map((dragged) => dragged.id));
-  moved.add(node.id);
-  editor().endMove(moved);
+  const moved = new Set((nodes ?? []).map((dragged) => dragged.id));
+  if (node) moved.add(node.id);
+  finishDrag(moved);
 };
+
+/**
+ * Last line of defence for a drag whose end the canvas never reports: when
+ * the pointer is released, or the window loses it, and a drag is still on
+ * record once the canvas has had its turn, the drag is closed here.
+ */
+function watchDragEnd(): () => void {
+  const check = () => {
+    if (!dragOpen) return;
+    window.setTimeout(() => {
+      if (dragOpen) finishDrag(editor().selection.nodes);
+    }, 0);
+  };
+  window.addEventListener("pointerup", check, true);
+  window.addEventListener("pointercancel", check, true);
+  window.addEventListener("blur", check);
+  return () => {
+    window.removeEventListener("pointerup", check, true);
+    window.removeEventListener("pointercancel", check, true);
+    window.removeEventListener("blur", check);
+  };
+}
 
 function isValidConnection(connection: Connection | WireFlowEdge): boolean {
   if (!connection.source || !connection.target) return false;
@@ -104,6 +165,8 @@ function isValidConnection(connection: Connection | WireFlowEdge): boolean {
 }
 
 function onConnect(connection: Connection): void {
+  // Escape abandoned the wire; the release that follows connects nothing.
+  if (ui().connectCancelled) return;
   const message = editor().connect(
     { node: connection.source, port: connection.sourceHandle ?? "" },
     { node: connection.target, port: connection.targetHandle ?? "" },
@@ -119,6 +182,10 @@ const onConnectStart: OnConnectStart = (_event, params) => {
 
 const onConnectEnd: OnConnectEnd = (_event, state) => {
   ui().setConnecting(null);
+  if (ui().connectCancelled) {
+    ui().setConnectCancelled(false);
+    return;
+  }
   // Released over a terminal that the rules refuse: say why.
   if (state.fromNode && state.fromHandle && state.toHandle && state.isValid !== true) {
     const check = checkConnection(
@@ -133,6 +200,11 @@ const onConnectEnd: OnConnectEnd = (_event, state) => {
 
 function onMove(_event: unknown, viewport: Viewport): void {
   ui().setZoom(viewport.zoom);
+}
+
+function onMoveEnd(): void {
+  // Whole-pixel offsets, and exactly 100 % when the zoom ended a hair off it.
+  settleViewport();
 }
 
 function openNodeDialog(_event: ReactMouseEvent, node: ComponentFlowNode): void {
@@ -191,7 +263,7 @@ function PlacementLayer({ type }: { type: ComponentType }) {
       onMouseMove={track}
       onMouseLeave={() => setGhost(null)}
       onClick={(event) => {
-        editor().place(type, screenToFlow({ x: event.clientX, y: event.clientY }));
+        placeAt(type, screenToFlow({ x: event.clientX, y: event.clientY }));
         if (!event.shiftKey) ui().setPlacing(null);
       }}
       onContextMenu={(event) => {
@@ -224,6 +296,7 @@ export function Canvas() {
   const minimap = useUi((state) => state.minimap);
   const connecting = useUi((state) => state.connecting);
   const placing = useUi((state) => state.placing);
+  const announcement = useUi((state) => state.announcement);
   const container = useRef<HTMLDivElement>(null);
 
   const deriveNodes = useMemo(createNodeDeriver, []);
@@ -237,6 +310,7 @@ export function Canvas() {
     ui().setZoom(instance.getZoom());
   }, []);
   useEffect(() => () => registerFlow(null, null), []);
+  useEffect(watchDragEnd, []);
 
   const onDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
     if (!event.dataTransfer.types.includes(PALETTE_DRAG_TYPE)) return;
@@ -248,7 +322,7 @@ export function Canvas() {
     const type = event.dataTransfer.getData(PALETTE_DRAG_TYPE);
     if (!isComponentType(type)) return;
     event.preventDefault();
-    editor().place(type, screenToFlow({ x: event.clientX, y: event.clientY }));
+    placeAt(type, screenToFlow({ x: event.clientX, y: event.clientY }));
     ui().setPlacing(null);
     container.current?.focus({ preventScroll: true });
   };
@@ -285,6 +359,7 @@ export function Canvas() {
         onPaneContextMenu={onPaneContextMenu}
         onPaneClick={onPaneClick}
         onMove={onMove}
+        onMoveEnd={onMoveEnd}
         onInit={onInit}
         connectionMode={ConnectionMode.Loose}
         connectionLineComponent={ConnectionLine}
@@ -311,6 +386,7 @@ export function Canvas() {
       >
         <Background variant={BackgroundVariant.Dots} gap={2 * GRID} size={1} />
         {minimap && <MiniMap pannable zoomable ariaLabel="Overview of the diagram" position="bottom-right" />}
+        <CanvasOverlay />
       </ReactFlow>
       {project.nodes.length === 0 && !placing && (
         <div className="canvas-empty" data-testid="canvas-empty">
@@ -320,9 +396,14 @@ export function Canvas() {
       )}
       {placing && <PlacementLayer type={placing} />}
       <p id="canvas-help" className="sr-only">
-        Arrow keys move the selected components by one grid step. R rotates, Delete removes, Enter opens the
-        properties of the selected component.
+        Alt with an arrow key selects the next component in that direction; with Shift it is added to the selection.
+        Home and End select the first and the last component. W steps through the wires of the selected component.
+        C connects two selected components. Arrow keys move the selection by one grid step, R rotates, Delete removes,
+        Enter opens the properties of the selected component.
       </p>
+      <div className="sr-only" role="status" aria-live="polite" data-testid="canvas-announcement">
+        {announcement?.text ?? ""}
+      </div>
     </div>
   );
 }

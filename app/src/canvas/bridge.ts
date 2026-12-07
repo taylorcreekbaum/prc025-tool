@@ -3,9 +3,10 @@
 // it mounts; every function is a no-op until then.
 import type { ReactFlowInstance } from "@xyflow/react";
 import { catalogEntry, type ComponentType } from "../model/catalog";
-import { indexNodes, nodeCenter, snap, type Point } from "../model/geometry";
+import { indexNodes, nodeCenter, nodeSize, snap, type Point } from "../model/geometry";
 import { freePosition } from "../model/ops";
-import { editor } from "../store/editor";
+import { editor, type PlaceResult } from "../store/editor";
+import { ui } from "../store/ui";
 import type { ComponentFlowNode, WireFlowEdge } from "./derive";
 
 export type FlowInstance = ReactFlowInstance<ComponentFlowNode, WireFlowEdge>;
@@ -32,8 +33,48 @@ export function zoomOut(): void {
   void flow?.zoomOut({ duration: 0 });
 }
 
+/**
+ * 100 %, about the middle of the canvas. The offset is set to whole pixels:
+ * at 100 % a fractional offset would draw every one-pixel line across two
+ * pixels, and the diagram would look soft exactly where it should be crisp.
+ */
 export function zoomToActualSize(): void {
-  void flow?.zoomTo(1, { duration: 0 });
+  if (!flow || !container) return;
+  const { x, y, zoom } = flow.getViewport();
+  const rect = container.getBoundingClientRect();
+  const cx = rect.width / 2;
+  const cy = rect.height / 2;
+  void flow.setViewport(
+    { x: Math.round(cx - (cx - x) / zoom), y: Math.round(cy - (cy - y) / zoom), zoom: 1 },
+    { duration: 0 },
+  );
+}
+
+/** A zoom this close to 100 % is taken to mean 100 %. */
+export const ZOOM_SNAP = 0.02;
+
+/**
+ * The viewport to settle on after the user has panned or zoomed: whole-pixel
+ * offsets, and exactly 100 % when the zoom is within `ZOOM_SNAP` of it.
+ * Returns `null` when the viewport is already settled.
+ */
+export function settledViewport(viewport: { x: number; y: number; zoom: number }): {
+  x: number;
+  y: number;
+  zoom: number;
+} | null {
+  const zoom = Math.abs(viewport.zoom - 1) < ZOOM_SNAP ? 1 : viewport.zoom;
+  const x = Math.round(viewport.x);
+  const y = Math.round(viewport.y);
+  if (zoom === viewport.zoom && x === viewport.x && y === viewport.y) return null;
+  return { x, y, zoom };
+}
+
+/** Apply `settledViewport` to the canvas (after a pan or zoom has ended). */
+export function settleViewport(): void {
+  if (!flow) return;
+  const settled = settledViewport(flow.getViewport());
+  if (settled) void flow.setViewport(settled, { duration: 0 });
 }
 
 export function fitToWindow(): void {
@@ -74,15 +115,64 @@ export function revealNode(nodeId: string): void {
   void flow.setCenter(center.x, center.y, { zoom: flow.getZoom(), duration: 0 });
 }
 
+/** Bring a component into view when it is not fully on screen (keyboard selection). */
+export function ensureVisible(nodeId: string): void {
+  const node = indexNodes(editor().project.nodes).get(nodeId);
+  if (!node || !flow || !container) return;
+  const size = nodeSize(node);
+  const rect = container.getBoundingClientRect();
+  const topLeft = flowToScreen({ x: node.x, y: node.y });
+  const bottomRight = flowToScreen({ x: node.x + size.w, y: node.y + size.h });
+  const margin = 24;
+  const visible =
+    topLeft.x >= rect.left + margin &&
+    topLeft.y >= rect.top + margin &&
+    bottomRight.x <= rect.right - margin &&
+    bottomRight.y <= rect.bottom - margin;
+  // A component larger than the canvas (a long bus) is shown by its middle.
+  if (!visible) revealNode(nodeId);
+}
+
+// --- wire being drawn -----------------------------------------------------------
+
+let cancelConnection: (() => void) | null = null;
+
+/** The canvas registers how to drop the wire that is being drawn (see canvas/Overlay.tsx). */
+export function registerConnectionCancel(cancel: (() => void) | null): void {
+  cancelConnection = cancel;
+}
+
+/**
+ * Abandon the wire that is being drawn or moved to another terminal (Escape).
+ * Returns false when no wire is being drawn.
+ */
+export function cancelConnectionDrag(): boolean {
+  if (!ui().connecting || !cancelConnection) return false;
+  // The drag itself only ends with the next pointer event; until then
+  // nothing it reports may be taken for a connection.
+  ui().setConnectCancelled(true);
+  ui().setConnecting(null);
+  ui().setReconnecting(null);
+  cancelConnection();
+  return true;
+}
+
 /**
  * Place a new component in the middle of the visible canvas (keyboard
  * placement). Repeated placements step aside instead of stacking.
  */
-export function placeAtViewportCenter(type: ComponentType): string | null {
+export function placeAtViewportCenter(type: ComponentType): PlaceResult | null {
   const center = viewportCenter();
   const size = catalogEntry(type).size;
   const corner = freePosition(editor().project, { x: snap(center.x - size.w / 2), y: snap(center.y - size.h / 2) });
-  return editor().place(type, { x: corner.x + size.w / 2, y: corner.y + size.h / 2 });
+  return placeAt(type, { x: corner.x + size.w / 2, y: corner.y + size.h / 2 });
+}
+
+/** Place a new component at a diagram point and say so when it could not go where it was aimed. */
+export function placeAt(type: ComponentType, pointer: Point): PlaceResult | null {
+  const placed = editor().place(type, pointer);
+  if (placed?.notice) ui().notify(placed.notice, "error");
+  return placed;
 }
 
 /** Give keyboard focus to the canvas (after a menu or dialog closes). */

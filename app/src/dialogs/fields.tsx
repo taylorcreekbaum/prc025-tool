@@ -1,5 +1,15 @@
 // Form fields for property dialogs. Every field has a visible label tied to
 // its control, an optional hint and an inline error message.
+//
+// For every field:
+//  - `field` names the value it edits (the dotted path the engine uses in
+//    `Diagnostic.field`, e.g. "zPercent"); a dialog opened on that field
+//    finds it by this name (see `initialFocus` of Dialog)
+//  - `error` is an error the dialog decides (a rule across several fields);
+//    it blocks OK like the field's own errors
+//  - `warning` is shown the same way but blocks nothing
+//  - `bare` drops the label row for use inside a table cell: the label
+//    becomes the accessible name of the control, messages show under it
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFieldValidity } from "./Dialog";
 import { formatNumberInput, parseNumberInput, type NumberRules } from "./number";
@@ -16,6 +26,92 @@ interface CommonFieldProps {
   testId?: string;
   /** Focus this field when the dialog opens. */
   autoFocus?: boolean;
+  /** Dotted path of the value this field edits, as in `Diagnostic.field`. */
+  field?: string;
+  /** Something to check that does not stop the dialog from being confirmed. */
+  warning?: string | null;
+  /** No label row (table cells): the label names the control for assistive technology only. */
+  bare?: boolean;
+}
+
+/** Ids of the texts that describe a control, for `aria-describedby`. */
+function describedBy(
+  id: string,
+  parts: { error?: string | null; warning?: string | null; hint?: ReactNode; unit?: string },
+): string | undefined {
+  const ids: string[] = [];
+  if (parts.unit) ids.push(`${id}-unit`);
+  if (parts.error) ids.push(`${id}-error`);
+  else {
+    if (parts.warning) ids.push(`${id}-warning`);
+    if (parts.hint) ids.push(`${id}-hint`);
+  }
+  return ids.length > 0 ? ids.join(" ") : undefined;
+}
+
+/** The frame of a field: a labelled row, or just the control and its messages in `bare` mode. */
+function FieldFrame({
+  bare,
+  label,
+  id,
+  hint,
+  error,
+  warning,
+  children,
+}: {
+  bare?: boolean;
+  label: string;
+  id: string;
+  hint?: ReactNode;
+  error?: string | null;
+  warning?: string | null;
+  children: ReactNode;
+}) {
+  if (!bare) {
+    return (
+      <FieldRow label={label} htmlFor={id} hint={hint} error={error} warning={warning}>
+        {children}
+      </FieldRow>
+    );
+  }
+  return (
+    <div className={`field-cell${error ? " field-row-invalid" : ""}`}>
+      {children}
+      <FieldMessages id={id} hint={hint} error={error} warning={warning} />
+    </div>
+  );
+}
+
+function FieldMessages({
+  id,
+  hint,
+  error,
+  warning,
+}: {
+  id?: string;
+  hint?: ReactNode;
+  error?: string | null;
+  warning?: string | null;
+}) {
+  return (
+    <>
+      {error && (
+        <div className="field-error" role="alert" id={id ? `${id}-error` : undefined}>
+          {error}
+        </div>
+      )}
+      {warning && !error && (
+        <div className="field-warning" role="status" id={id ? `${id}-warning` : undefined}>
+          {warning}
+        </div>
+      )}
+      {hint && !error && (
+        <div className="field-hint" id={id ? `${id}-hint` : undefined}>
+          {hint}
+        </div>
+      )}
+    </>
+  );
 }
 
 // --- layout -----------------------------------------------------------------
@@ -48,12 +144,14 @@ export function FieldRow({
   htmlFor,
   hint,
   error,
+  warning,
   children,
 }: {
   label: ReactNode;
   htmlFor?: string;
   hint?: ReactNode;
   error?: string | null;
+  warning?: string | null;
   children: ReactNode;
 }) {
   return (
@@ -67,16 +165,7 @@ export function FieldRow({
       )}
       <div className="field-control">
         {children}
-        {error && (
-          <div className="field-error" role="alert" id={htmlFor ? `${htmlFor}-error` : undefined}>
-            {error}
-          </div>
-        )}
-        {hint && !error && (
-          <div className="field-hint" id={htmlFor ? `${htmlFor}-hint` : undefined}>
-            {hint}
-          </div>
-        )}
+        <FieldMessages id={htmlFor} hint={hint} error={error} warning={warning} />
       </div>
     </div>
   );
@@ -133,12 +222,15 @@ export function TextField({
   required,
   maxLength,
   error,
+  field,
+  warning,
+  bare,
 }: TextFieldProps) {
   const id = useId();
   const message = error ?? (required && value.trim() === "" ? "Enter a value." : null);
   useFieldValidity(id, message !== null);
   return (
-    <FieldRow label={label} htmlFor={id} hint={hint} error={message}>
+    <FieldFrame bare={bare} label={label} id={id} hint={hint} error={message} warning={warning}>
       <input
         id={id}
         className="input"
@@ -149,13 +241,15 @@ export function TextField({
         disabled={disabled}
         spellCheck={false}
         autoComplete="off"
+        aria-label={bare ? label : undefined}
         aria-invalid={message !== null}
-        aria-describedby={message ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        aria-describedby={describedBy(id, { error: message, warning, hint })}
         data-testid={testId}
+        data-field={field}
         data-autofocus={autoFocus ? "" : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-    </FieldRow>
+    </FieldFrame>
   );
 }
 
@@ -166,10 +260,23 @@ export interface TextAreaProps extends CommonFieldProps {
   placeholder?: string;
 }
 
-export function TextArea({ label, value, onChange, hint, disabled, testId, autoFocus, rows = 3, placeholder }: TextAreaProps) {
+export function TextArea({
+  label,
+  value,
+  onChange,
+  hint,
+  disabled,
+  testId,
+  autoFocus,
+  rows = 3,
+  placeholder,
+  field,
+  warning,
+  bare,
+}: TextAreaProps) {
   const id = useId();
   return (
-    <FieldRow label={label} htmlFor={id} hint={hint}>
+    <FieldFrame bare={bare} label={label} id={id} hint={hint} warning={warning}>
       <textarea
         id={id}
         className="input textarea"
@@ -177,12 +284,14 @@ export function TextArea({ label, value, onChange, hint, disabled, testId, autoF
         value={value}
         placeholder={placeholder}
         disabled={disabled}
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-label={bare ? label : undefined}
+        aria-describedby={describedBy(id, { warning, hint })}
         data-testid={testId}
+        data-field={field}
         data-autofocus={autoFocus ? "" : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-    </FieldRow>
+    </FieldFrame>
   );
 }
 
@@ -197,9 +306,14 @@ export interface NumberFieldProps extends CommonFieldProps, NumberRules {
    * out-of-range entry: the stored value stays as it was.
    */
   onChange(value: number | null): void;
-  /** Unit shown after the box, e.g. "MVA". */
+  /** Unit shown after the box, e.g. "MVA". It is read out with the field. */
   unit?: string;
   placeholder?: string;
+  /**
+   * Error decided by the dialog (a rule across several fields, for example
+   * "must be below the maximum"). Shown when the entry itself is a valid number.
+   */
+  error?: string | null;
 }
 
 export function NumberField({
@@ -217,6 +331,10 @@ export function NumberField({
   max,
   positive,
   integer,
+  error,
+  field,
+  warning,
+  bare,
 }: NumberFieldProps) {
   const id = useId();
   const rules: NumberRules = { required, min, max, positive, integer };
@@ -234,7 +352,7 @@ export function NumberField({
   }, [value]);
 
   const parsed = parseNumberInput(text, rules);
-  const message = parsed.kind === "invalid" ? parsed.message : null;
+  const message = parsed.kind === "invalid" ? parsed.message : (error ?? null);
   useFieldValidity(id, message !== null);
 
   const change = (next: string) => {
@@ -249,7 +367,7 @@ export function NumberField({
   };
 
   return (
-    <FieldRow label={label} htmlFor={id} hint={hint} error={message}>
+    <FieldFrame bare={bare} label={label} id={id} hint={hint} error={message} warning={warning}>
       <div className="input-with-unit">
         <input
           id={id}
@@ -261,9 +379,11 @@ export function NumberField({
           disabled={disabled}
           spellCheck={false}
           autoComplete="off"
+          aria-label={bare ? label : undefined}
           aria-invalid={message !== null}
-          aria-describedby={message ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          aria-describedby={describedBy(id, { error: message, warning, hint, unit })}
           data-testid={testId}
+          data-field={field}
           data-autofocus={autoFocus ? "" : undefined}
           onChange={(event) => change(event.target.value)}
           onFocus={() => {
@@ -278,12 +398,12 @@ export function NumberField({
           }}
         />
         {unit && (
-          <span className="field-unit" aria-hidden="true">
+          <span className="field-unit" id={`${id}-unit`}>
             {unit}
           </span>
         )}
       </div>
-    </FieldRow>
+    </FieldFrame>
   );
 }
 
@@ -299,6 +419,8 @@ export interface SelectFieldProps<T extends string> extends CommonFieldProps {
   value: T;
   onChange(value: T): void;
   options: ReadonlyArray<SelectOption<T>>;
+  /** Error decided by the dialog (a choice that does not go with another entry). */
+  error?: string | null;
 }
 
 export function SelectField<T extends string>({
@@ -310,17 +432,26 @@ export function SelectField<T extends string>({
   disabled,
   testId,
   autoFocus,
+  error,
+  field,
+  warning,
+  bare,
 }: SelectFieldProps<T>) {
   const id = useId();
+  const message = error ?? null;
+  useFieldValidity(id, message !== null);
   return (
-    <FieldRow label={label} htmlFor={id} hint={hint}>
+    <FieldFrame bare={bare} label={label} id={id} hint={hint} error={message} warning={warning}>
       <select
         id={id}
         className="input select"
         value={value}
         disabled={disabled}
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-label={bare ? label : undefined}
+        aria-invalid={message !== null}
+        aria-describedby={describedBy(id, { error: message, warning, hint })}
         data-testid={testId}
+        data-field={field}
         data-autofocus={autoFocus ? "" : undefined}
         onChange={(event) => onChange(event.target.value as T)}
       >
@@ -330,7 +461,7 @@ export function SelectField<T extends string>({
           </option>
         ))}
       </select>
-    </FieldRow>
+    </FieldFrame>
   );
 }
 
@@ -339,30 +470,50 @@ export interface CheckboxFieldProps extends CommonFieldProps {
   onChange(checked: boolean): void;
 }
 
-export function CheckboxField({ label, checked, onChange, hint, disabled, testId, autoFocus }: CheckboxFieldProps) {
+export function CheckboxField({
+  label,
+  checked,
+  onChange,
+  hint,
+  disabled,
+  testId,
+  autoFocus,
+  field,
+  warning,
+  bare,
+}: CheckboxFieldProps) {
   const id = useId();
+  const box = (
+    <input
+      id={id}
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
+      aria-label={bare ? label : undefined}
+      aria-describedby={describedBy(id, { warning, hint })}
+      data-testid={testId}
+      data-field={field}
+      data-autofocus={autoFocus ? "" : undefined}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+  );
+  if (bare) {
+    return (
+      <div className="field-cell">
+        {box}
+        <FieldMessages id={id} hint={hint} warning={warning} />
+      </div>
+    );
+  }
   return (
     <div className="field-row field-row-checkbox">
       <span className="field-label" aria-hidden="true" />
       <div className="field-control">
         <label className="checkbox" htmlFor={id}>
-          <input
-            id={id}
-            type="checkbox"
-            checked={checked}
-            disabled={disabled}
-            aria-describedby={hint ? `${id}-hint` : undefined}
-            data-testid={testId}
-            data-autofocus={autoFocus ? "" : undefined}
-            onChange={(event) => onChange(event.target.checked)}
-          />
+          {box}
           <span>{label}</span>
         </label>
-        {hint && (
-          <div className="field-hint" id={`${id}-hint`}>
-            {hint}
-          </div>
-        )}
+        <FieldMessages id={id} hint={hint} warning={warning} />
       </div>
     </div>
   );

@@ -2,10 +2,10 @@
 // a new one (sharing what did not change), so the store can keep whole
 // projects as undo steps and React can compare by reference.
 import type { Component, Edge, Node, PortRef, Project, ProtectionElement } from "../engine/bindings";
-import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH, catalogEntry, type ComponentType } from "./catalog";
+import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH, BUS_ZONE, catalogEntry, type ComponentType } from "./catalog";
 import {
+  GRID,
   boundsOf,
-  findPowerWireAt,
   indexNodes,
   isBus,
   nodeCenter,
@@ -21,6 +21,7 @@ import {
 } from "./geometry";
 import { EDGE_ID_PREFIX, ELEMENT_ID_PREFIX, NODE_ID_PREFIX, uniqueId } from "./ids";
 import { nextName, takenNames } from "./naming";
+import { findPowerWireAt, symbolRect } from "./routing";
 import { checkConnection, resolveBusPort } from "./rules";
 
 /** Pointer tolerance for dropping a component onto a wire, diagram units. */
@@ -37,6 +38,8 @@ export interface OpResult {
   project: Project;
   /** What the operation created or would naturally leave selected. */
   select?: Selection;
+  /** Something the user should be told about how the operation went. */
+  notice?: string;
 }
 
 function usedIds(project: Project): Set<string> {
@@ -150,17 +153,33 @@ export function reconnect(
   };
 }
 
+/** A connection that dropping the moved components where they are would make. */
+export interface PlannedConnection {
+  from: PortRef;
+  to: PortRef;
+  /** Where the two terminals meet (the terminal of the component that is not a bus). */
+  at: Point;
+}
+
 /**
- * Connect the free power ports of the nodes that were just dropped or moved:
- * a port that lies on a bus bar is connected to the bus, a port within the
- * snap radius of another free power port is connected to it. Nodes that
- * moved together are not connected to each other.
+ * What `autoConnect` would connect, and the project with those wires added.
+ * A free power port of a moved node that lies on a bus bar is connected to
+ * the bus; one within the snap radius of another free power port is
+ * connected to it. Nodes that moved together are not connected to each other.
  */
-export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Project {
+export function planAutoConnect(
+  project: Project,
+  movedIds: ReadonlySet<string>,
+): { project: Project; connections: PlannedConnection[] } {
   let current = project;
-  const tryConnect = (from: PortRef, to: PortRef) => {
+  const connections: PlannedConnection[] = [];
+  let connected = connectedPortKeys(current.edges);
+  const tryConnect = (from: PortRef, to: PortRef, at: Point) => {
     const added = addEdge(current, from, to);
-    if (added) current = added.project;
+    if (!added) return;
+    current = added.project;
+    connected = connectedPortKeys(current.edges);
+    connections.push({ from, to, at });
   };
 
   for (const movedId of movedIds) {
@@ -173,9 +192,11 @@ export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Pr
         if (other.id === moved.id || movedIds.has(other.id) || isBus(other)) continue;
         for (const port of nodePorts(other)) {
           if (port.kind !== "power") continue;
-          if (connectedPortKeys(current.edges).has(`${other.id}|${port.id}`)) continue;
+          if (connected.has(`${other.id}|${port.id}`)) continue;
           const point = { x: other.x + port.x, y: other.y + port.y };
-          if (pointOnBus(moved, point)) tryConnect({ node: other.id, port: port.id }, { node: moved.id, port: "bus" });
+          if (pointOnBus(moved, point)) {
+            tryConnect({ node: other.id, port: port.id }, { node: moved.id, port: BUS_ZONE }, point);
+          }
         }
       }
       continue;
@@ -183,7 +204,6 @@ export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Pr
 
     for (const port of nodePorts(moved)) {
       if (port.kind !== "power") continue;
-      const connected = connectedPortKeys(current.edges);
       if (connected.has(`${moved.id}|${port.id}`)) continue;
       const point = { x: moved.x + port.x, y: moved.y + port.y };
 
@@ -194,7 +214,7 @@ export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Pr
           if (!pointOnBus(other, point)) continue;
           const segment = busSegment(other);
           const distance = segment.horizontal ? Math.abs(point.y - segment.a.y) : Math.abs(point.x - segment.a.x);
-          if (!best || distance < best.distance) best = { distance, target: { node: other.id, port: "bus" } };
+          if (!best || distance < best.distance) best = { distance, target: { node: other.id, port: BUS_ZONE } };
           continue;
         }
         for (const otherPort of nodePorts(other)) {
@@ -207,18 +227,95 @@ export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Pr
           }
         }
       }
-      if (best) tryConnect({ node: moved.id, port: port.id }, best.target);
+      if (best) tryConnect({ node: moved.id, port: port.id }, best.target, point);
     }
   }
-  return current;
+  return { project: current, connections };
+}
+
+/**
+ * Connect the free power ports of the nodes that were just dropped or moved
+ * (see `planAutoConnect`).
+ */
+export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Project {
+  return planAutoConnect(project, movedIds).project;
+}
+
+/**
+ * Connect two components by their nearest pair of terminals that the rules
+ * allow, preferring terminals that have no wire yet (the keyboard way of
+ * drawing a wire). Returns the reason when no pair can be connected.
+ */
+export function connectNearest(project: Project, firstId: string, secondId: string): OpResult | { error: string } {
+  const nodes = indexNodes(project.nodes);
+  const first = nodes.get(firstId);
+  const second = nodes.get(secondId);
+  if (!first || !second) return { error: "The component no longer exists." };
+  const connected = connectedPortKeys(project.edges);
+
+  interface End {
+    port: string;
+    /** Position of the terminal; `null` for a bus, which is met wherever the other end is nearest. */
+    point: Point | null;
+    used: number;
+  }
+  const ends = (node: Node): End[] =>
+    isBus(node)
+      ? [{ port: BUS_ZONE, point: null, used: 0 }]
+      : nodePorts(node).map((port) => ({
+          port: port.id,
+          point: { x: node.x + port.x, y: node.y + port.y },
+          used: connected.has(`${node.id}|${port.id}`) ? 1 : 0,
+        }));
+
+  let best: { from: PortRef; to: PortRef; used: number; distance: number } | null = null;
+  let reason = "These two components have no terminals that can be connected.";
+  for (const a of ends(first)) {
+    for (const b of ends(second)) {
+      const from: PortRef = { node: first.id, port: a.port };
+      const to: PortRef = { node: second.id, port: b.port };
+      const check = checkConnection(project, from, to);
+      if (!check.ok) {
+        if (check.duplicate) reason = check.reason;
+        continue;
+      }
+      const start = a.point ?? nearestOnBar(first, b.point ?? nodeCenter(second));
+      const end = b.point ?? nearestOnBar(second, start);
+      const distance = Math.hypot(start.x - end.x, start.y - end.y);
+      const used = a.used + b.used;
+      if (!best || used < best.used || (used === best.used && distance < best.distance - 1e-9)) {
+        best = { from, to, used, distance };
+      }
+    }
+  }
+  if (!best) return { error: reason };
+  return connect(project, best.from, best.to);
+}
+
+function nearestOnBar(bus: Node, toward: Point): Point {
+  const { a, b, horizontal } = busSegment(bus);
+  return horizontal
+    ? { x: Math.min(Math.max(toward.x, a.x), b.x), y: a.y }
+    : { x: a.x, y: Math.min(Math.max(toward.y, a.y), b.y) };
+}
+
+/** Told to the user when a series component is dropped on a wire that is too short for it. */
+export const NO_ROOM_ON_WIRE =
+  "This wire is too short to take the component, so it was placed beside the wire instead. Move the components apart and drop it on the wire again.";
+
+function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 /**
  * Insert a two-terminal series component into the power wire under `pointer`:
- * the wire is split in two and the component is turned to lie along it.
- * Returns `null` when the kind is not a series device or no wire is there.
+ * the wire is split in two and the component is turned to lie along it, at
+ * least one grid step from each end of the straight run it lands on.
+ * Returns `null` when the kind is not a series device or no wire is there,
+ * and `"no-room"` when the run is too short for the component or the
+ * component would cover another symbol.
  */
-export function insertOnWire(project: Project, node: Node, pointer: Point): OpResult | null {
+export function insertOnWire(project: Project, node: Node, pointer: Point): OpResult | "no-room" | null {
   const series = catalogEntry(node.component.type).series;
   if (!series) return null;
   const hit = findPowerWireAt(project, pointer, WIRE_HIT_TOLERANCE);
@@ -229,14 +326,35 @@ export function insertOnWire(project: Project, node: Node, pointer: Point): OpRe
   const rotation: Rotation = hit.horizontal ? 270 : 0;
   const turned: Node = { ...node, rotation };
   const size = nodeSize(turned);
+  const a = hit.polyline[hit.index] as Point;
+  const b = hit.polyline[hit.index + 1] as Point;
+
+  // Room along the run: the component and a lead of one grid step at each end.
+  const length = hit.horizontal ? size.w : size.h;
+  const runStart = hit.horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
+  const runEnd = hit.horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+  const first = Math.ceil((runStart + GRID) / GRID) * GRID;
+  const last = Math.floor((runEnd - GRID - length) / GRID) * GRID;
+  if (first > last) return "no-room";
+  const wanted = snap((hit.horizontal ? hit.point.x : hit.point.y) - length / 2);
+  const along = Math.min(Math.max(wanted, first), last);
   const placed: Node = hit.horizontal
-    ? { ...turned, x: snap(hit.point.x - size.w / 2), y: hit.point.y - size.h / 2 }
-    : { ...turned, x: hit.point.x - size.w / 2, y: snap(hit.point.y - size.h / 2) };
+    ? { ...turned, x: along, y: snap(hit.point.y - size.h / 2) }
+    : { ...turned, x: snap(hit.point.x - size.w / 2), y: along };
+
+  // Not on top of another symbol.
+  const box = { x: placed.x, y: placed.y, w: size.w, h: size.h };
+  for (const other of project.nodes) {
+    if (isBus(other)) {
+      const bar = symbolRect(other);
+      if (overlaps(box, { x: bar.x - 1, y: bar.y - 1, w: bar.w + 2, h: bar.h + 2 })) return "no-room";
+    } else if (overlaps(box, symbolRect(other))) {
+      return "no-room";
+    }
+  }
 
   // Which end of the wire does the first terminal face? Walk the polyline:
   // the "from" end of the wire is at index 0.
-  const a = hit.polyline[hit.index] as Point;
-  const b = hit.polyline[hit.index + 1] as Point;
   const forward = hit.horizontal ? b.x >= a.x : b.y >= a.y; // from -> to runs left-to-right / top-to-bottom
   const [firstPort, secondPort] = series;
   const towardFrom = forward ? firstPort : secondPort;
@@ -264,8 +382,9 @@ export function insertOnWire(project: Project, node: Node, pointer: Point): OpRe
 
 /**
  * Place a new component: inserted into the wire under the pointer when it is
- * a series device dropped on a power wire, otherwise added at the pointer
- * and connected where a free power port lands on a bus or another free port.
+ * a series device dropped on a power wire with room for it, otherwise added
+ * at the pointer and connected where a free power port lands on a bus or
+ * another free port.
  */
 export function placeComponent(
   project: Project,
@@ -275,9 +394,15 @@ export function placeComponent(
 ): OpResult {
   const node = createNode(project, defaults, type, pointer);
   const inserted = insertOnWire(project, node, pointer);
-  if (inserted) return inserted;
+  if (inserted && inserted !== "no-room") return inserted;
   const withNode: Project = { ...project, nodes: [...project.nodes, node] };
-  return { project: autoConnect(withNode, new Set([node.id])), select: { nodes: [node.id], edges: [] } };
+  const result: OpResult = {
+    project: autoConnect(withNode, new Set([node.id])),
+    select: { nodes: [node.id], edges: [] },
+  };
+  // Too short a run: the component is placed where it was dropped, the wire is left whole.
+  if (inserted === "no-room") result.notice = NO_ROOM_ON_WIRE;
+  return result;
 }
 
 /** Set node positions (top-left corners). Unknown ids are ignored. */
@@ -362,14 +487,57 @@ export function rotateNodes(project: Project, ids: ReadonlySet<string>, delta: n
   return { ...project, nodes };
 }
 
-/** Remove nodes and wires. Wires attached to a removed node go with it. */
+/** Elements with their CT / VT reference cleared where it names a removed node. Same array when nothing changes. */
+function withoutReferences(
+  elements: readonly ProtectionElement[],
+  removed: (id: string) => boolean,
+): readonly ProtectionElement[] {
+  let changed = false;
+  const next = elements.map((element) => {
+    const ct = element.ct != null && removed(element.ct) ? null : element.ct;
+    const vt = element.vt != null && removed(element.vt) ? null : element.vt;
+    if (ct === element.ct && vt === element.vt) return element;
+    changed = true;
+    return { ...element, ct, vt };
+  });
+  return changed ? next : elements;
+}
+
+/**
+ * A node whose protection elements no longer name a CT / VT for which
+ * `removed` is true (the same node when none did).
+ */
+export function detachReferences(node: Node, removed: (id: string) => boolean): Node {
+  const component = node.component;
+  if (component.type === "relay") {
+    const elements = withoutReferences(component.elements, removed);
+    return elements === component.elements ? node : { ...node, component: { ...component, elements: [...elements] } };
+  }
+  if (component.type === "breaker" && component.tripUnit) {
+    const elements = withoutReferences(component.tripUnit.elements, removed);
+    return elements === component.tripUnit.elements
+      ? node
+      : { ...node, component: { ...component, tripUnit: { ...component.tripUnit, elements: [...elements] } } };
+  }
+  return node;
+}
+
+/**
+ * Remove nodes and wires. Wires attached to a removed node go with it, and a
+ * protection element that named a removed CT or VT falls back to "the one
+ * wired to the relay" instead of pointing at a transformer that is gone.
+ */
 export function deleteElements(project: Project, nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>): Project {
   if (nodeIds.size === 0 && edgeIds.size === 0) return project;
-  const nodes = project.nodes.filter((node) => !nodeIds.has(node.id));
+  const kept = project.nodes.filter((node) => !nodeIds.has(node.id));
   const edges = project.edges.filter(
     (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from.node) && !nodeIds.has(edge.to.node),
   );
-  if (nodes.length === project.nodes.length && edges.length === project.edges.length) return project;
+  if (kept.length === project.nodes.length && edges.length === project.edges.length) return project;
+  const nodes =
+    kept.length === project.nodes.length
+      ? project.nodes
+      : kept.map((node) => detachReferences(node, (id) => nodeIds.has(id)));
   return { ...project, nodes, edges };
 }
 
@@ -453,7 +621,8 @@ function remapComponent(component: Component, nodeIdMap: ReadonlyMap<string, str
   return component;
 }
 
-function elementIds(nodes: readonly Node[]): Set<string> {
+/** Ids of every protection element in the project (relays and breaker trip units). */
+export function elementIds(nodes: readonly Node[]): Set<string> {
   const ids = new Set<string>();
   for (const node of nodes) {
     const component = node.component;
@@ -468,10 +637,18 @@ function elementIds(nodes: readonly Node[]): Set<string> {
   return ids;
 }
 
+/** A new id for a protection element, unlike every element id in the project (for dialogs that add elements). */
+export function newElementId(project: Project, alsoTaken: Iterable<string> = []): string {
+  const taken = elementIds(project.nodes);
+  for (const id of alsoTaken) taken.add(id);
+  return uniqueId(ELEMENT_ID_PREFIX, taken);
+}
+
 /**
- * Paste a clip: new ids for nodes, wires and protective elements, the next
- * free name for every component, wires and CT / VT references remapped to
- * the copies. The copies are shifted by `offset`.
+ * Paste a clip: new ids for nodes, wires and protective elements, wires and
+ * CT / VT references remapped to the copies. A component keeps its name when
+ * no other component has it (a cut and paste is a move); otherwise it gets
+ * the next free name of its kind. The copies are shifted by `offset`.
  */
 export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult {
   if (clip.nodes.length === 0) return { project };
@@ -481,10 +658,15 @@ export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult
   const nodeIdMap = new Map<string, string>();
   for (const node of clip.nodes) nodeIdMap.set(node.id, uniqueId(NODE_ID_PREFIX, ids));
 
+  const nameFor = (node: Node): string => {
+    if (node.name.trim() === "" || names.has(node.name)) return nextName(node.component.type, names);
+    names.add(node.name);
+    return node.name;
+  };
   const nodes: Node[] = clip.nodes.map((node) => ({
     ...structuredClone(node),
     id: nodeIdMap.get(node.id) as string,
-    name: nextName(node.component.type, names),
+    name: nameFor(node),
     x: snap(node.x + offset.x),
     y: snap(node.y + offset.y),
     component: remapComponent(structuredClone(node.component), nodeIdMap, elementIdsTaken),

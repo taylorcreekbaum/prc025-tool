@@ -32,6 +32,11 @@ export interface SavedFile {
   name: string;
   path?: string;
   ref?: FileRef;
+  /**
+   * True when the file was only handed to the browser as a download: it is
+   * not known whether, or where, it was written.
+   */
+  unconfirmed?: boolean;
 }
 
 export interface PlatformFiles {
@@ -53,10 +58,13 @@ export interface PlatformWindow {
   /** Set the window / tab title. */
   setTitle(title: string): void;
   /**
-   * Guard against losing work when the window closes. `isDirty` is asked at
-   * close time; `confirmDiscard` (desktop only) shows the in-app prompt and
-   * resolves true when the user chooses to close anyway. Returns a function
-   * that removes the guard.
+   * Guard against losing work when the window closes or its page is about
+   * to be reloaded. `isDirty` is asked at that time; `confirmDiscard`
+   * (desktop only) shows the in-app prompt and resolves true when the user
+   * chooses to close anyway. The desktop build also keeps the keys and the
+   * menu that would reload the page from doing so: a reload there starts
+   * the application again without asking. Returns a function that removes
+   * the guard.
    */
   installCloseGuard(guard: { isDirty(): boolean; confirmDiscard(): Promise<boolean> }): () => void;
 }

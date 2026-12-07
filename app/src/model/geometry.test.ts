@@ -3,8 +3,6 @@ import { node, project, edge } from "../test/fixtures";
 import { COMPONENT_TYPES } from "./catalog";
 import {
   busAnchor,
-  findPowerWireAt,
-  indexNodes,
   labelSide,
   nearestOnPolyline,
   nodeCenter,
@@ -21,10 +19,10 @@ import {
   simplifyPath,
   snap,
   wireAnchors,
-  wirePolyline,
   type Anchor,
   type Point,
 } from "./geometry";
+import { findPowerWireAt, wirePolyline } from "./routing";
 
 const port = (n: ReturnType<typeof node>, id: string) => {
   const found = nodePorts(n).find((p) => p.id === id);
@@ -183,7 +181,7 @@ describe("bus attachment point", () => {
     const breaker = node("cb", "breaker", 140, 260); // port a at (150, 260)
     const anchors = wireAnchors(breaker, "a", bus, "p0");
     expect(anchors).toEqual({ from: { x: 150, y: 260, side: "top" }, to: { x: 150, y: 210, side: "bottom" } });
-    const nodes = indexNodes([bus, breaker]);
+    const nodes = [bus, breaker];
     expect(wirePolyline(nodes, edge("e", ["cb", "a"], ["bus", "p0"]))).toEqual([
       { x: 150, y: 260 },
       { x: 150, y: 210 },
