@@ -8,8 +8,17 @@
 //!
 //! Display-only keys left out: `savedBy` and `annotations` of the project;
 //! `x`, `y`, `rotation` and `size` of a node; `waypoints` of an edge; `style`
-//! of a bus. Everything else is part of the fingerprint, including names,
-//! references, notes and the order of nodes and elements.
+//! of a bus.
+//!
+//! Two facts of an edge that the rules declare to be without meaning
+//! (architecture 3.1) are brought to one form before hashing:
+//! - the port of an edge end on a `bus` is replaced by the fixed name `p`,
+//!   because all ports of a bus are one terminal whatever their names;
+//! - the two ends of every edge are put in order (by node id, then by port
+//!   name), because an edge has no direction.
+//!
+//! Everything else is part of the fingerprint, including names, references,
+//! notes, the ids of edges and the order of nodes, edges and elements.
 
 use serde_json::Value;
 
@@ -42,10 +51,50 @@ fn strip_layout(project: &mut Value) {
             }
         }
     }
+    let buses: Vec<String> = project
+        .get("nodes")
+        .and_then(Value::as_array)
+        .map(|nodes| {
+            nodes
+                .iter()
+                .filter(|node| node["component"]["type"].as_str() == Some("bus"))
+                .filter_map(|node| node["id"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
     if let Some(edges) = project.get_mut("edges").and_then(Value::as_array_mut) {
         for edge in edges.iter_mut().filter_map(Value::as_object_mut) {
             edge.remove("waypoints");
+            canonical_ends(edge, &buses);
         }
+    }
+}
+
+/// Fixed port name that stands for every port of a bus in the fingerprint.
+const BUS_PORT: &str = "p";
+
+/// Brings the two ends of an edge to one form: bus ports renamed to
+/// [`BUS_PORT`], the ends ordered by node id and then by port name.
+fn canonical_ends(edge: &mut serde_json::Map<String, Value>, buses: &[String]) {
+    let end = |edge: &serde_json::Map<String, Value>, key: &str| -> Option<(String, String)> {
+        let end = edge.get(key)?;
+        let node = end.get("node")?.as_str()?.to_string();
+        let port = if buses.contains(&node) {
+            BUS_PORT.to_string()
+        } else {
+            end.get("port")?.as_str()?.to_string()
+        };
+        Some((node, port))
+    };
+    let (Some(from), Some(to)) = (end(edge, "from"), end(edge, "to")) else {
+        return;
+    };
+    let (first, second) = if to < from { (to, from) } else { (from, to) };
+    for (key, (node, port)) in [("from", first), ("to", second)] {
+        let mut value = serde_json::Map::new();
+        value.insert("node".to_string(), Value::String(node));
+        value.insert("port".to_string(), Value::String(port));
+        edge.insert(key.to_string(), Value::Object(value));
     }
 }
 

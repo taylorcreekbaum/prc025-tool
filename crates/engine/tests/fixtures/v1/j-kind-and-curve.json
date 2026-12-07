@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "j-kind-and-curve"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 1200,
+          "ctSecondaryA": 5,
+          "vtRatio": 2000
+        },
+        "elements": [
+          {
+            "id": "dt-as-51",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "definiteTime",
+                "definiteTimeS": 0.5
+              }
+            }
+          },
+          {
+            "id": "inst-no-family",
+            "function": {
+              "type": "overcurrent",
+              "kind": "instantaneous50",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "timeDial": 3.0
+              }
+            }
+          },
+          {
+            "id": "dir-inst-inverse",
+            "direction": "towardTransmission",
+            "function": {
+              "type": "overcurrent",
+              "kind": "directionalInstantaneous67",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "ieeeExtremelyInverse",
+                "timeDial": 3.0
+              }
+            }
+          },
+          {
+            "id": "inverse-51",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "ieeeVeryInverse",
+                "timeDial": 3.0
+              }
+            }
+          },
+          {
+            "id": "dt-50",
+            "function": {
+              "type": "overcurrent",
+              "kind": "instantaneous50",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "definiteTime",
+                "definiteTimeS": 0.3
+              }
+            }
+          },
+          {
+            "id": "plain-50",
+            "function": {
+              "type": "overcurrent",
+              "kind": "instantaneous50",
+              "pickup": 4.0,
+              "unit": "secondaryAmps"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

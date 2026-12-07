@@ -1109,6 +1109,7 @@ pub fn full_evaluation() -> Evaluation {
             })
             .collect(),
         beyond_table1: vec![BeyondTable1Code::MultiWindingTransformer],
+        all_units_only: false,
         configurations: vec![ConfigurationOutcome {
             configuration_id: s("g1only"),
             configuration_name: s("G1 alone"),

@@ -47,11 +47,20 @@ use ts_rs::TS;
 /// raise comes with one migration step in `crate::migrate`.
 pub const SCHEMA_VERSION: u32 = 2;
 
-/// Largest number of generating-unit symbols for which the engine evaluates
-/// every combination of in-service units when [`Project::operating_configurations`]
-/// is empty (2^8 - 1 = 255 combinations per element at most). Above it the
-/// element is `Incomplete` with diagnostic `configuration-enumeration-limit`
-/// until operating configurations are entered (architecture 7).
+/// Largest number of *relevant units of an element* for which the engine
+/// evaluates every combination of in-service units when
+/// [`Project::operating_configurations`] is empty (2^8 - 1 = 255
+/// combinations per element at most). The relevant units of an element are
+/// its counted generating units behind and, where it has an option with a
+/// calculated voltage, the units of that calculation (architecture 7,
+/// item 3). The bound is counted for each element, never over the unit
+/// symbols of the project.
+///
+/// Above the bound the options for which "every unit in service" is the
+/// most restrictive case are evaluated for that case alone
+/// (`all-units-configuration-only`); every other option is not calculated
+/// (`configuration-enumeration-limit`) until operating configurations are
+/// entered (architecture 7, item 6).
 pub const MAX_ENUMERATED_UNITS: usize = 8;
 
 // ---------------------------------------------------------------------------

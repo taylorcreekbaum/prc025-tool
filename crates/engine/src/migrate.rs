@@ -1122,6 +1122,7 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
     // A curve without a family was an IEEE very inverse curve in version 1
     // (the version 2 default is definite time). Version 1 also allowed a
     // definite delay added to an inverse curve; version 2 has no such term.
+    let mut curve_family: Option<String> = None;
     if let Some(curve) = function.get_mut("curve").and_then(Value::as_object_mut) {
         let family = curve
             .entry("family")
@@ -1129,6 +1130,7 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             .as_str()
             .unwrap_or_default()
             .to_string();
+        curve_family = Some(family.clone());
         let added_delay = curve
             .get("definiteTimeS")
             .and_then(Value::as_f64)
@@ -1156,6 +1158,7 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
                 "directionalTime67" => Some("time51"),
                 _ => None,
             };
+            let kind = plain.unwrap_or(kind).to_string();
             if let Some(plain) = plain {
                 function.insert("kind".to_string(), json!(plain));
                 if non_directional {
@@ -1165,6 +1168,26 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
                         "The element was a directional overcurrent element without a direction. It is read as non-directional; set the direction.",
                     );
                 }
+            }
+            // Version 2 ties the kind to the curve (architecture 9.1): a 50
+            // is instantaneous or definite-time, a 51 is inverse-time.
+            // Nothing is converted, because either the kind or the curve
+            // may be the one that is wrong; the element is `Incomplete`
+            // (`overcurrent-kind-contradicts-curve`) until one is changed.
+            match (kind.as_str(), curve_family.as_deref()) {
+                ("time51", Some("definiteTime")) => note(
+                    notes,
+                    format!("{path}.function.kind"),
+                    "The element is entered as an inverse-time element (51) with a definite-time curve. This version enters a definite-time element as kind 50 with its delay, so the element is not evaluated until the kind or the curve is changed. As a stand-alone 50 on the high side of the GSU it is put up for review, where file format 1 gave it the verdict of a 51.",
+                ),
+                ("instantaneous50", Some(family)) if family != "definiteTime" => note(
+                    notes,
+                    format!("{path}.function.kind"),
+                    &format!(
+                        "The element is entered as an instantaneous or definite-time element (50) with an inverse-time curve ({family}; file format 1 read a curve without a family as ieeeVeryInverse). This version requires the kind and the curve to agree, so the element is not evaluated until the kind is changed to 51 or the curve to definite time."
+                    ),
+                ),
+                _ => {}
             }
         }
         "distance" => {

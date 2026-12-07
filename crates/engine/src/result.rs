@@ -1091,6 +1091,12 @@ pub struct OptionResult {
     /// example a three-winding voltage model).
     pub beyond_table1: Vec<BeyondTable1Code>,
 
+    /// True when no configuration is entered, the element has more than
+    /// `MAX_ENUMERATED_UNITS` relevant units and this option was evaluated
+    /// for every unit in service alone, because that case is the most
+    /// restrictive one for it (architecture 7, item 6). `configurations`
+    /// then holds that one outcome.
+    pub all_units_only: bool,
     /// One outcome per operating configuration evaluated (owner decision
     /// D2). The most restrictive one is the option's result and is the
     /// source of the fields below.

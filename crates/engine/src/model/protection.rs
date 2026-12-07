@@ -392,8 +392,9 @@ pub enum Direction {
     TowardAuxiliaryLoad,
 }
 
-/// Role of an instantaneous overcurrent element in a communication-assisted
-/// scheme (Options 15, 16, 18, 19).
+/// Role of an overcurrent element of kind 50 (instantaneous or
+/// definite-time, directional or not) in a communication-assisted scheme
+/// (Options 15, 16, 18, 19; architecture 9.3).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -471,8 +472,12 @@ pub struct ExclusionClaim {
     #[serde(default)]
     pub evidence_reference: String,
     /// Exclusion 3: id of the distance element this fault detector
-    /// supervises. The exclusion holds only while that element exists, is
-    /// enabled and is `Compliant`.
+    /// supervises. It must name another element that is a distance element
+    /// and is fed from the same current transformers as this one
+    /// (`supervised-element-invalid` otherwise). The exclusion holds only
+    /// while that element is enabled and its status is `Compliant`
+    /// (architecture 15); that this element is employed to supervise it
+    /// rests on `justification`.
     #[serde(default)]
     pub supervised_element: Option<String>,
 }
@@ -494,11 +499,21 @@ pub struct Acceptance {
     /// The entity's analysis or simulation that supports it.
     pub reference: String,
     /// Codes of the beyond-Table-1 reasons the acceptance was given for
-    /// (architecture 16.3). A reason that appears later is not covered.
+    /// (architecture 16.3; the codes of `catalog().beyondTable1`). A reason
+    /// that appears later is not covered. An entry that is not such a code
+    /// covers nothing and raises `acceptance-code-unknown`.
     pub covers: Vec<String>,
 }
 
-/// Manufacturer pickup tolerance.
+/// Manufacturer pickup tolerance (architecture 14.2).
+///
+/// The value on the low side (`minus_percent`, `no_trip_multiple`) decides
+/// Option 5b and the checks of Exclusions 6 and 7. It has no default: while
+/// it is not entered those tests have a missing input, and it is never read
+/// as "no tolerance". An entered 0 (`percent`) or 1 (`band`) states that
+/// the element has no tolerance on the low side. The value on the high side
+/// (`plus_percent`, `must_trip_multiple`) is read only by the upper
+/// tolerance series of the time-current plot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export)]
@@ -527,8 +542,11 @@ pub enum PickupTolerance {
 
 /// Manufacturer tolerance of the operating time, on the fast side. The
 /// shortest operating time is
-/// `t * (1 - minus_percent / 100) - minus_seconds`, each term taken as zero
-/// when not entered; at least one of the two must be entered.
+/// `t * (1 - minus_percent / 100) - minus_seconds`. Both terms are required
+/// wherever the tolerance is read (Option 5b, Exclusions 6 and 7): a term
+/// that is not entered is a missing input and is never read as zero; 0 is
+/// a valid entry for a term the manufacturer does not state (architecture
+/// 14.2).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -578,7 +596,10 @@ pub struct DistanceSettings {
     /// angle; negative values include the origin (reverse reach = -offset,
     /// forward reach = diameter + offset), positive values give a circle
     /// that does not include the origin. Quadrilateral: reverse reactive
-    /// reach, >= 0. Required for the shapes `mho`, `lens` and
+    /// reach, >= 0. A negative value where >= 0 is required raises
+    /// `value-out-of-range` (architecture 19.3): read as entered it would
+    /// take the origin out of the characteristic and shorten the tested
+    /// reach. Required for the shapes `mho`, `lens` and
     /// `quadrilateral`: a reverse offset enlarges the reach along the load
     /// ray, so a value that is not entered is a missing input and is never
     /// read as 0.
@@ -772,9 +793,16 @@ impl Default for OvercurrentSettings {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum OvercurrentKind {
-    /// Instantaneous or definite-time element (50).
+    /// Instantaneous or definite-time element (50): its operating time does
+    /// not depend on the current. `curve` is absent (no intentional delay)
+    /// or has the family `definiteTime`, whose `definite_time_s` is the
+    /// delay.
     Instantaneous50,
-    /// Inverse-time element (51).
+    /// Inverse-time element (51): `curve` is absent or has any family other
+    /// than `definiteTime`. A definite-time element is never entered as a
+    /// 51: the kind and the curve state the same fact, and an entry in
+    /// which they disagree raises `overcurrent-kind-contradicts-curve`
+    /// (architecture 9.1).
     Time51,
     /// Long-time element of a low-voltage trip unit (L).
     TripUnitLongTime,

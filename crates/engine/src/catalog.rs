@@ -519,7 +519,7 @@ code_table! {
     // Operating configurations
     ConfigurationUnknownUnit = "configuration-unknown-unit", Severity::Error, "An operating configuration names a node that is not a generating unit.";
     ConfigurationEmpty = "configuration-empty", Severity::Warning, "An operating configuration has no unit in service; it is ignored.";
-    ConfigurationEnumerationLimit = "configuration-enumeration-limit", Severity::Warning, "No operating configuration is entered and an option that needs every combination of in-service units has more than 8 relevant generating units; the option is not calculated until operating configurations are entered.";
+    ConfigurationEnumerationLimit = "configuration-enumeration-limit", Severity::Warning, "No operating configuration is entered, the element has more than 8 relevant generating units and at least one of its options needs every combination of in-service units; those options are not calculated until operating configurations are entered.";
     AllUnitsConfigurationOnly = "all-units-configuration-only", Severity::Info, "No operating configuration is entered and the element has more than 8 relevant generating units; the options for which all units in service is the most restrictive case are evaluated for that case alone.";
     NoConfigurationWithUnitBehind = "no-configuration-with-unit-behind", Severity::Error, "No entered operating configuration has a generating unit behind the element in service.";
     UnitNeverInService = "unit-never-in-service", Severity::Warning, "A generating unit is in service in none of the entered operating configurations; raised on every element that has the unit behind it.";
@@ -696,6 +696,13 @@ impl Spec {
         self
     }
 
+    /// Value must be greater than `min`.
+    fn above(mut self, min: f64) -> Self {
+        self.0.min = Some(min);
+        self.0.min_inclusive = false;
+        self
+    }
+
     /// Value must be zero or greater.
     fn non_negative(mut self) -> Self {
         self.0.min = Some(0.0);
@@ -749,6 +756,9 @@ pub fn field_specs() -> Vec<FieldSpec> {
         n("syncGenerator", "component.ratedKv", "Rated voltage", "kV").positive().usual(0.4, 30.0),
         n("syncGenerator", "component.grossMwReported", "Reported gross capability", "MW").positive(),
         n("syncGenerator", "component.electedMw", "Elected capability", "MW").positive(),
+        n("syncGenerator", "component.fieldForcing.maxMvar", "Highest Reactive Power during field forcing", "Mvar").positive(),
+        n("syncGenerator", "component.fieldForcing.coincidentKv", "Coincident voltage", "kV").positive(),
+        n("syncGenerator", "component.fieldForcing.initialMw", "Real Power before field forcing", "MW").positive(),
         n("asyncResource", "component.unitMva", "Unit nameplate rating", "MVA").positive(),
         n("asyncResource", "component.unitCount", "Number of units", "").at_least(1.0),
         n("asyncResource", "component.ratedPf", "Rated power factor", "").positive().at_most(1.0).usual(0.8, 1.0),
@@ -767,6 +777,12 @@ pub fn field_specs() -> Vec<FieldSpec> {
         n("transformer2W", "component.uatMeasurement.currentA", "Measured current", "A").positive(),
         n("transformer2W", "component.uatMeasurement.busKv", "Coincident bus voltage", "kV").positive(),
         n("transformer2W", "component.uatMeasurement.generatorMw", "Output of the associated units at measurement", "MW").positive(),
+        n("transformer3W", "component.detc.inServiceKv", "In-service tap voltage", "kV").positive(),
+        n("transformer3W", "component.ltc.minKv", "Lowest tap voltage", "kV").positive(),
+        n("transformer3W", "component.ltc.maxKv", "Highest tap voltage", "kV").positive(),
+        n("transformer3W", "component.uatMeasurement.currentA", "Measured current", "A").positive(),
+        n("transformer3W", "component.uatMeasurement.busKv", "Coincident bus voltage", "kV").positive(),
+        n("transformer3W", "component.uatMeasurement.generatorMw", "Output of the associated units at measurement", "MW").positive(),
         n("line", "component.nominalKv", "Nominal voltage", "kV").positive().usual(0.4, 800.0),
         n("breaker", "component.tripUnit.sensorA", "Sensor rating", "A").positive(),
         n("breaker", "component.tripUnit.plugA", "Rating plug", "A").positive(),
@@ -786,6 +802,11 @@ pub fn field_specs() -> Vec<FieldSpec> {
         n("relay", "component.baseKv", "Base voltage", "kV").positive(),
         n("relay", "component.baseCurrentA", "Base current", "A").positive(),
         e("distance", "function.reach", "Reach or diameter", "").positive(),
+        // The sign rule depends on the shape and on the offset form: a rule
+        // between fields (architecture 19.3, item 4).
+        e("distance", "function.offset", "Offset", ""),
+        e("distance", "function.polygon[].r", "Polygon point, R", ""),
+        e("distance", "function.polygon[].x", "Polygon point, X", ""),
         e("distance", "function.resistiveReach", "Resistive reach", "").positive(),
         e("distance", "function.mtaDeg", "Maximum torque angle", "deg").positive().at_most(90.0).usual(60.0, 90.0),
         e("distance", "function.comparatorAngleDeg", "Comparator limit angle", "deg").positive().below(180.0).usual(60.0, 120.0),
@@ -808,6 +829,16 @@ pub fn field_specs() -> Vec<FieldSpec> {
         e("", "function.curve.timeDial", "Time dial", "").positive(),
         e("", "function.curve.definiteTimeS", "Time delay", "s").non_negative(),
         e("", "function.curve.referenceMultiple", "Reference multiple", "x").positive(),
+        e("", "function.curve.equation.a", "Curve constant a", "s").positive(),
+        e("", "function.curve.equation.b", "Curve constant b", "s").non_negative(),
+        e("", "function.curve.equation.p", "Curve exponent p", "").positive(),
+        e("", "function.curve.points[].timeS", "Operating time", "s").positive(),
+        e("", "function.curve.points[].multiple", "Multiple of pickup", "x").above(1.0),
+        e("", "function.curve.pointsLower[].timeS", "Fastest operating time", "s").positive(),
+        e("", "function.curve.pointsLower[].multiple", "Multiple of pickup", "x").above(1.0),
+        e("", "simulations[].maxMvar", "Simulated highest Reactive Power", "Mvar").positive(),
+        e("", "simulations[].coincidentKv", "Simulated coincident voltage", "kV").positive(),
+        e("", "simulations[].initialMw", "Real Power before field forcing", "MW").positive(),
         e("", "pickupTolerance.minusPercent", "Pickup tolerance, minus", "%").non_negative().below(50.0),
         e("", "pickupTolerance.plusPercent", "Pickup tolerance, plus", "%").non_negative().below(50.0),
         e("", "pickupTolerance.noTripMultiple", "No-trip multiple", "x").positive().usual(0.8, 1.2),

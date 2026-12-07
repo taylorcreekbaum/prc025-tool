@@ -1092,6 +1092,47 @@ fn fingerprint_ignores_layout_and_follows_study_data() {
     renamed.info.revision.push('A');
     assert_ne!(study_fingerprint(&renamed), base);
 
+    // An edge has no direction and all ports of a bus are one terminal
+    // (architecture 3.1): redrawing a connection changes no result and
+    // leaves the fingerprint as it is (finding VB-19).
+    let bus_ids: BTreeSet<&str> = project
+        .nodes
+        .iter()
+        .filter(|node| matches!(node.component, Component::Bus(_)))
+        .map(|node| node.id.as_str())
+        .collect();
+    let mut redrawn = project.clone();
+    let mut bus_ends = 0;
+    for edge in &mut redrawn.edges {
+        std::mem::swap(&mut edge.from, &mut edge.to);
+        for end in [&mut edge.from, &mut edge.to] {
+            if bus_ids.contains(end.node.as_str()) {
+                end.port = format!("other-{}", end.port);
+                bus_ends += 1;
+            }
+        }
+    }
+    assert!(bus_ends > 0, "the sample has edges on a bus");
+    assert_eq!(study_fingerprint(&redrawn), base);
+
+    // The port of any other component is a different terminal, and the id
+    // and the order of the edges stay part of the fingerprint.
+    let mut other_terminal = project.clone();
+    let end = other_terminal
+        .edges
+        .iter_mut()
+        .flat_map(|edge| [&mut edge.from, &mut edge.to])
+        .find(|end| end.port == "hv")
+        .expect("the sample has an edge on a high-voltage port");
+    end.port = "lv".to_string();
+    assert_ne!(study_fingerprint(&other_terminal), base);
+    let mut reordered = project.clone();
+    reordered.edges.reverse();
+    assert_ne!(study_fingerprint(&reordered), base);
+    let mut other_edge_id = project.clone();
+    other_edge_id.edges[0].id.push('x');
+    assert_ne!(study_fingerprint(&other_edge_id), base);
+
     let json = serde_json::to_string(&project).unwrap();
     assert_eq!(study_fingerprint_json(&json).unwrap(), base);
 }
@@ -1294,6 +1335,271 @@ fn field_specs_name_existing_fields() {
     }
 }
 
+/// One step of the address of a value inside a JSON document.
+#[derive(Clone)]
+enum Step {
+    Key(String),
+    Index(usize),
+}
+
+fn value_at<'a>(root: &'a mut Value, pointer: &[Step]) -> &'a mut Value {
+    pointer.iter().fold(root, |value, step| match step {
+        Step::Key(key) => &mut value[key.as_str()],
+        Step::Index(index) => &mut value[*index],
+    })
+}
+
+/// Field path of the contract (architecture 19.1) with `[]` for an index.
+fn spec_path(pointer: &[Step]) -> String {
+    let mut path = String::new();
+    for step in pointer {
+        match step {
+            Step::Key(key) => {
+                if !path.is_empty() {
+                    path.push('.');
+                }
+                path.push_str(key);
+            }
+            Step::Index(_) => path.push_str("[]"),
+        }
+    }
+    path
+}
+
+/// `root` with the value at `pointer` replaced, read as a `T` and written
+/// again, so that every key of the type is present. `None` when `T` does
+/// not accept the replacement.
+fn probed<T>(root: &Value, pointer: &[Step], replacement: Value) -> Option<Value>
+where
+    T: serde::de::DeserializeOwned + serde::Serialize,
+{
+    let mut probe = root.clone();
+    *value_at(&mut probe, pointer) = replacement;
+    let typed: T = serde_json::from_value(probe).ok()?;
+    Some(serde_json::to_value(&typed).unwrap())
+}
+
+/// Collects the paths of every numeric value that a `T` can hold at or
+/// below `pointer`: numbers that are entered, values that are not entered
+/// (`null`) and accept a number, the items of lists, and the fields of
+/// every variant of a tagged object. The type is explored through its
+/// deserialiser, so a field added to the model is found without being
+/// listed here.
+fn numeric_leaves<T>(
+    root: &Value,
+    pointer: &mut Vec<Step>,
+    tags: &BTreeSet<String>,
+    skip: &[&str],
+    switch_variants: bool,
+    out: &mut BTreeSet<String>,
+) where
+    T: serde::de::DeserializeOwned + serde::Serialize,
+{
+    assert!(pointer.len() < 16, "the model is not that deep");
+    let path = spec_path(pointer);
+    if skip.contains(&path.as_str()) {
+        return;
+    }
+    let mut copy = root.clone();
+    let value = value_at(&mut copy, pointer).clone();
+    let number = |replacement: Value, text: Value| {
+        probed::<T>(root, pointer, replacement).is_some() && probed::<T>(root, pointer, text).is_none()
+    };
+    match value {
+        Value::Number(_) => {
+            out.insert(path);
+        }
+        Value::Null => {
+            if number(json!(2), json!("x")) {
+                out.insert(path);
+            } else if let Some(expanded) = probed::<T>(root, pointer, json!({})) {
+                if !value_at(&mut expanded.clone(), pointer).is_null() {
+                    numeric_leaves::<T>(&expanded, pointer, tags, skip, false, out);
+                }
+            } else {
+                for tag in tags {
+                    if let Some(expanded) = probed::<T>(root, pointer, json!({ "type": tag })) {
+                        numeric_leaves::<T>(&expanded, pointer, tags, skip, false, out);
+                    }
+                }
+            }
+        }
+        Value::Object(map) => {
+            if let (true, Some(Value::String(current))) = (switch_variants, map.get("type")) {
+                for tag in tags.iter().filter(|tag| *tag != current) {
+                    if let Some(expanded) = probed::<T>(root, pointer, json!({ "type": tag })) {
+                        numeric_leaves::<T>(&expanded, pointer, tags, skip, false, out);
+                    }
+                }
+            }
+            for key in map.keys() {
+                pointer.push(Step::Key(key.clone()));
+                numeric_leaves::<T>(root, pointer, tags, skip, true, out);
+                pointer.pop();
+            }
+        }
+        Value::Array(items) if items.is_empty() => {
+            if number(json!([2]), json!(["x"])) {
+                out.insert(format!("{path}[]"));
+                return;
+            }
+            let mut candidates = vec![json!([{}])];
+            candidates.extend(tags.iter().map(|tag| json!([{ "type": tag }])));
+            for candidate in candidates {
+                if let Some(expanded) = probed::<T>(root, pointer, candidate) {
+                    pointer.push(Step::Index(0));
+                    numeric_leaves::<T>(&expanded, pointer, tags, skip, false, out);
+                    pointer.pop();
+                }
+            }
+        }
+        Value::Array(items) => {
+            for index in 0..items.len() {
+                pointer.push(Step::Index(index));
+                numeric_leaves::<T>(root, pointer, tags, skip, true, out);
+                pointer.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn type_tags(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(Value::String(tag)) = map.get("type") {
+                out.insert(tag.clone());
+            }
+            map.values().for_each(|v| type_tags(v, out));
+        }
+        Value::Array(items) => items.iter().for_each(|v| type_tags(v, out)),
+        _ => {}
+    }
+}
+
+/// Finding VB-17: `catalog().fields` holds a rule for every numeric input
+/// (architecture 19.3). The numeric values are found by exploring the model
+/// types themselves: every node and element of the sample project and of
+/// the case fixtures, every default component and element template, with
+/// every value that is not entered, every list and every variant opened.
+/// A numeric field added to the model without a rule fails here.
+#[test]
+fn every_numeric_input_has_a_field_spec() {
+    let catalog = catalog();
+    let mut projects = vec![serde_json::to_value(samples::full_project()).unwrap()];
+    for (_, text) in CASES {
+        let case: Value = serde_json::from_str(text).unwrap();
+        let project = load_project(&case["project"].to_string()).unwrap().project;
+        projects.push(serde_json::to_value(project).unwrap());
+    }
+    let mut nodes: Vec<Value> = projects
+        .iter()
+        .flat_map(|project| project["nodes"].as_array().unwrap().clone())
+        .collect();
+    for (index, component) in default_components().iter().enumerate() {
+        nodes.push(json!({ "id": format!("default-{index}"), "component": component }));
+    }
+    let mut elements: Vec<Value> = catalog
+        .element_templates
+        .iter()
+        .map(|template| serde_json::to_value(&template.element).unwrap())
+        .collect();
+    for node in &nodes {
+        for list in [
+            &node["component"]["elements"],
+            &node["component"]["tripUnit"]["elements"],
+        ] {
+            elements.extend(list.as_array().cloned().unwrap_or_default());
+        }
+    }
+    let mut tags = BTreeSet::new();
+    nodes.iter().for_each(|node| type_tags(node, &mut tags));
+    elements.iter().for_each(|element| type_tags(element, &mut tags));
+    // The same content under another id or name is explored once.
+    let distinct = |values: &mut Vec<Value>| {
+        let mut seen = BTreeSet::new();
+        values.retain(|value| {
+            let mut content = value.clone();
+            for key in ["id", "name", "label", "x", "y", "notes"] {
+                content.as_object_mut().unwrap().remove(key);
+            }
+            seen.insert(content.to_string())
+        });
+    };
+    distinct(&mut nodes);
+    distinct(&mut elements);
+
+    // Numbers that are not inputs of the study: the place of the symbol on
+    // the drawing (display-only keys, architecture 20.1). The protective
+    // elements of a node are explored as elements.
+    let node_skip = [
+        "x",
+        "y",
+        "rotation",
+        "size",
+        "component.elements",
+        "component.tripUnit.elements",
+    ];
+    // (true for a node and false for an element, kind, path)
+    let mut found: BTreeSet<(bool, String, String)> = BTreeSet::new();
+    for node in &nodes {
+        let node = probed::<Node>(node, &[], node.clone()).expect("a node of the contract");
+        let kind = node["component"]["type"].as_str().unwrap().to_string();
+        let mut leaves = BTreeSet::new();
+        for key in node.as_object().unwrap().keys() {
+            // The variant of `component` is the kind and is not switched.
+            let mut pointer = vec![Step::Key(key.clone())];
+            numeric_leaves::<Node>(&node, &mut pointer, &tags, &node_skip, false, &mut leaves);
+        }
+        found.extend(leaves.into_iter().map(|path| (true, kind.clone(), path)));
+    }
+    for element in &elements {
+        let element = probed::<ProtectionElement>(element, &[], element.clone())
+            .expect("an element of the contract");
+        let kind = element["function"]["type"].as_str().unwrap().to_string();
+        let mut leaves = BTreeSet::new();
+        for key in element.as_object().unwrap().keys() {
+            let mut pointer = vec![Step::Key(key.clone())];
+            numeric_leaves::<ProtectionElement>(&element, &mut pointer, &tags, &[], false, &mut leaves);
+        }
+        found.extend(leaves.into_iter().map(|path| (false, kind.clone(), path)));
+    }
+    assert!(found.len() > 100, "the exploration found {} values", found.len());
+    // The exploration opens values that are not entered, lists that are
+    // empty and variants that are not selected.
+    for expected in [
+        (true, "syncGenerator", "component.fieldForcing.maxMvar"),
+        (true, "transformer3W", "component.ltc.minKv"),
+        (true, "asyncResource", "component.capabilityCurve.points[].timeS"),
+        (false, "distance", "function.polygon[].r"),
+        (false, "overcurrent", "pickupTolerance.noTripMultiple"),
+        (false, "overcurrent", "simulations[].coincidentKv"),
+    ] {
+        assert!(
+            found.contains(&(expected.0, expected.1.to_string(), expected.2.to_string())),
+            "the exploration did not reach {expected:?}"
+        );
+    }
+    let missing: Vec<String> = found
+        .iter()
+        .filter(|(node, kind, path)| {
+            !catalog.fields.iter().any(|spec| {
+                (spec.scope == FieldScope::Node) == *node
+                    && spec.path == *path
+                    && (spec.kind == *kind || (!*node && spec.kind.is_empty()))
+            })
+        })
+        .map(|(node, kind, path)| {
+            format!("{} {kind} {path}", if *node { "node" } else { "element" })
+        })
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "numeric inputs without a FieldSpec:\n{}",
+        missing.join("\n")
+    );
+}
+
 // ---------------------------------------------------------------------------
 // TypeScript export
 // ---------------------------------------------------------------------------
@@ -1416,6 +1722,7 @@ const V1_CASES: &[(&str, &str)] = fixtures!("v1":
     "g-unknown-keys",
     "h-supervisor",
     "i-no-silent-defaults",
+    "j-kind-and-curve",
 );
 
 fn parse<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> T {
@@ -1717,6 +2024,7 @@ fn every_v1_case_is_tested() {
         "g-unknown-keys",
         "h-supervisor",
         "i-no-silent-defaults",
+        "j-kind-and-curve",
     ];
     let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
     assert_eq!(files, tested);
@@ -2063,6 +2371,69 @@ fn v1_supervisor_note_matches_the_claim() {
     assert!(message(1).contains("already claims Exclusion 5"));
     assert!(!message(1).contains("is now a claim"));
     assert!(message(2).contains("keeps its claim of Exclusion 3"));
+}
+
+/// Findings V-24 and VB-20: version 2 ties the kind of an overcurrent
+/// element to its curve (architecture 9.1). The migration converts
+/// neither, because it cannot know which of the two is wrong; it says that
+/// the element is no longer evaluated as entered, and why.
+#[test]
+fn v1_kind_and_curve_that_disagree_are_reported() {
+    let loaded = v1_case("j-kind-and-curve");
+    let relay = relay_of(&loaded, "r1");
+    let entered = |index: usize| match &relay.elements[index].function {
+        ElementFunction::Overcurrent(o) => (o.kind, o.curve.as_ref().map(|c| c.family)),
+        _ => panic!(),
+    };
+    // Kind and curve are carried over as they were read by version 1.
+    assert_eq!(
+        entered(0),
+        (OvercurrentKind::Time51, Some(CurveFamily::DefiniteTime))
+    );
+    assert_eq!(
+        entered(1),
+        (
+            OvercurrentKind::Instantaneous50,
+            Some(CurveFamily::IeeeVeryInverse)
+        )
+    );
+    assert_eq!(
+        entered(2),
+        (
+            OvercurrentKind::Instantaneous50,
+            Some(CurveFamily::IeeeExtremelyInverse)
+        )
+    );
+    let note = |index: usize| {
+        loaded
+            .warnings
+            .iter()
+            .find(|w| {
+                w.code == "migration-note"
+                    && w.path == format!("nodes[0].component.elements[{index}].function.kind")
+            })
+            .map(|w| w.message.as_str())
+    };
+    assert!(note(0).unwrap().contains("definite-time element as kind 50"));
+    assert!(note(0).unwrap().contains("put up for review"));
+    assert!(note(1).unwrap().contains("ieeeVeryInverse"));
+    assert!(note(2).unwrap().contains("ieeeExtremelyInverse"));
+    // Entries that agree are not commented on.
+    assert_eq!(
+        entered(3),
+        (OvercurrentKind::Time51, Some(CurveFamily::IeeeVeryInverse))
+    );
+    assert_eq!(
+        entered(4),
+        (
+            OvercurrentKind::Instantaneous50,
+            Some(CurveFamily::DefiniteTime)
+        )
+    );
+    assert_eq!(entered(5), (OvercurrentKind::Instantaneous50, None));
+    for index in 3..6 {
+        assert_eq!(note(index), None, "element {index}");
+    }
 }
 
 /// Section 18 of the architecture and `catalog().diagnostics` are the same
