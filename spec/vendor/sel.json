@@ -10177,86 +10177,465 @@
  "distance": [
   {
    "model": "SEL-300G",
-   "element": "21P phase mho distance, Zones 1 and 2 (EBUP = D). Settings Z1R, Z1O, MTA1, Z1CMP, Z1D, Z2R, Z2O, MTA2, Z2CMP, Z2D, 21PTC",
+   "element": "21P phase mho distance, Zones 1 and 2 (EBUP = D); the edition of date code 20211202 calls it 'self-polarized mho distance'. Settings Z1R, Z1O, MTA1, Z1CMP, Z1D, Z2R, Z2O, MTA2, Z2CMP, Z2D, 21PTC, and for the load encroachment MPF, MXLD (with ELE in firmware R320 and later). Relay Word bits 21P1P, 21P1T, 21P2P, 21P2T, ZLOAD.",
    "shapes": [
     "mho"
    ],
-   "reach_unit": "secondary ohms. Z1R: OFF, 0.1-100.0 ohms (5 A model), OFF, 0.5-500.0 ohms (1 A model), example 8.0. Z1O: 0.0-10.0 ohms (5 A model), 0.0-50.0 ohms (1 A model), example 0.0",
-   "offset_convention": "Forward reach and reverse offset: 'Each zone is equipped with settings that define: forward reach in secondary ohms, and offset (or reverse reach) in secondary ohms.' Z1R is the reach toward the system along the maximum torque angle; a positive Z1O extends the characteristic behind the relay ('you may wish to apply a positive offset equal to the generator impedance as backup generator phase-to-phase fault protection'). Reading as a circle whose diameter runs from -Z1O to +Z1R on the line at MTA1: inferred from this wording; the figure of the characteristic was not read.",
-   "angle_setting": "MTA1, MTA2: maximum torque angle, 90 to 45 degrees, example 88. Set to the angle of the transformer plus system impedance defined by the zone reach. Z1CMP, Z2CMP: transformer compensation 0, -30 or +30 degrees for a delta-wye step-up transformer (0 when the element is not set to reach through the transformer).",
-   "direction": "Z1R is the forward reach (forward is toward the system in the wording of the SEL-700G manual; the SEL-300G text found says only 'forward'). Time delays Z1D, Z2D 0.00-400.00 s. Torque control 21PTC, example !3PO (enabled when the generator breaker is closed); loss-of-potential supervision (60LOP) is built into the element logic.",
-   "load_encroachment": "Firmware earlier than R320: MPF, minimum power factor (OFF, 0.98 to 0.50, example 0.80), and MXLD, maximum generator load (0.5 to 3.0 per unit of the generator rating, example 1.2), define a region of the impedance plane in which the three-phase distance elements are blocked (Relay Word bit ZLOAD); MPF = OFF disables it. Firmware R320 and later: enabled with ELE = Y; the settings of that version were not found. The settings ZLF, PLAF, NLAF of the line relays were not found in the SEL-300G manual of date code 20081231.",
-   "blinders": "none found",
+   "reach_unit": "Secondary ohms, positive-sequence impedance. Read in both editions ([G1] date code 20081231, [G2] date code 20211202), printed page 2-11 ([G1] PDF p. 39, [G2] PDF p. 43): 'Zone 1 Phase Distance Reach (OFF, 0.1 to 100.0 ohms) Z1R = 8.0', 'Zone 1 Phase Distance Offset (0.0 to 10.0 ohms) Z1O = 0.0', 'Set Z1R to define the forward (toward the system) phase distance reach, defined in secondary ohms.' Printed page 2-12 ([G1] PDF p. 40, [G2] PDF p. 44): 'Zone 2 Phase Distance Reach (OFF, 0.1 to 100.0 ohms) Z2R = 16.0', 'Zone 2 Phase Distance Offset (0.0 to 10.0 ohms) Z2O = 0.0'. Printed page 2-15 ([G1] PDF p. 43, [G2] PDF p. 47): 'Set the reach (ZnR or ZnC) equal to the apparent positive-sequence impedance calculated by fault study for a three-phase fault at the desired reach limit point on the system. All distance element reaches and offsets are set in secondary ohms.' 1 A model, settings sheets ([G1] PDF p. 298, [G2] PDF p. 302, sheet page 2): Z1R and Z2R '(OFF, 0.1–100.0 Ohms {5 A model}; OFF, 0.5–500.0 Ohms {1 A model})'; Z1O and Z2O '(0.0–10.0 Ohms {5 A model}; 0.0–50.0 Ohms {1 A model})'. Specifications ([G1] PDF p. 21, printed 1-15; [G2] PDF p. 24-25, printed 1-14, 1-15): 5 A Model Reach 0.1–100.0 ohms, Offset 0.0–10.0 ohms; 1 A Model Reach 0.5–500.0 ohms, Offset 0.0–50.0 ohms. Firmware rule printed in both editions on page 2-15: 'Note: For firmware versions lower than R320 (or lower than R240 for older hardware), set the ZnR equal to three times the apparent impedance when ZnCMP = +30 or –30.' The pickup test confirms the unit and the meaning of the reach ([G2] PDF p. 354-356, printed 7-22 to 7-24): balanced three-phase voltages, currents at the angle –MTAn, 'I op = Va / Z1R A secondary' when DELTA_Y = Y and 'I op = Vab / (1.73 ⋅ Z1R) A secondary' when DELTA_Y = D; '% error = ((Va / Itest) – Z1R) / Z1R • 100' for 'DELTA_Y = Y, Z1CMP = 0, +30, or –30'.",
+   "offset_convention": "Forward reach and reverse offset. Text, printed page 2-10 ([G1] PDF p. 38, [G2] PDF p. 42): 'Each zone is equipped with independently settable forward reach, reverse offset, maximum torque angle, step-up transformer compensation, and definite-time delay.' Figure 2.5 'Distance Element Operating Characteristics', printed page 2-17 ([G1] PDF p. 45, [G2] PDF p. 49), seen in both editions: a circle in the R-X plane; a straight line through the origin at the 'Angle of Maximum Reach'; the circle cuts that line at the point marked 'Maximum Reach' in front of the origin and at the point marked 'Offset' behind the origin. The figure prints no equation. Measured in the vector drawing of [G2] (circle fitted to the 202 vertices of the drawn outline, largest radial residual 0.4 pt at a radius of 97.9 pt): the centre of the circle lies on the line of maximum reach within 0.5 pt, so the two marked points are the two ends of a diameter. The characteristic is therefore the circle whose diameter runs from –Z1O to +Z1R along the line at the angle MTA1; with Z1O = 0.0 the circle passes through the origin. Meaning of the offset in the text. [G2] printed 2-11: 'The Z1O setting defines the element offset. When an SEL-300G0 or SEL-300G2 Relay is applied with current transformers located at the terminals of the generator as shown in Figure 5.17 or Figure 5.18, you may wish to apply an offset equal to the generator impedance as backup protection for phase faults in the generator stator. When the element is used to protect for a phase fault external to the generator differential zone, you should apply a small offset such that the origin (zero voltage fault) is included in the tripping zone.' [G1] printed 2-11: 'The Z1O setting defines the element offset. When an SEL-300G0 or SEL-300G2 Relay is applied with current transformers as shown in Figure 5.17 or Figure 5.18, you may wish to apply a positive offset equal to the generator impedance as backup generator phase-to-phase fault protection.' Recommended offsets differ between the editions. [G2] printed 2-16 (PDF p. 48): 'If current transformers are connected near the generator neutral, as in Figure 5.14 and Figure 5.15, and the element is used to protect for a zero voltage fault external to the generator differential zone, set the distance element offsets equal to 10 percent of the generator X′d. If current transformers are located at the terminals of the generator as in Figure 5.17 and Figure 5.18, set the distance element offsets equal to the generator X′d.' [G1] printed 2-15 (PDF p. 43): 'If current transformers are connected near the generator neutral, as in Figure 5.14 and Figure 5.15, set the distance element offsets equal to the generator X′d. If current transformers are connected as in Figure 5.17 and Figure 5.18, a nonzero offset can provide some backup phase fault protection for the generator.' Both: 'Offsets for Zone 1 and Zone 2 should be set equal, unless some special performance characteristic is desired.' (comma only in [G1]).",
+   "angle_setting": "MTA1, MTA2. Printed page 2-11 and 2-12 in both editions: 'Zone 1 Maximum Torque Angle (90 to 45 degrees) MTA1 = 88', 'Set MTA1 equal to the angle of the transformer plus system impedance defined by the Zone 1 reach setting. The relay places the distance element maximum reach along a line at the angle defined by the MTA1 setting.'; 'Zone 2 Maximum Torque Angle (90 to 45 degrees) MTA2 = 88'. Specifications: 'Maximum Torque Angle Range: 90–45°, 1° step'. Transformer compensation Z1CMP, Z2CMP: 'Zone 1 Transformer Compensation Angle (0, –30, +30 degrees) Z1CMP = 0'; 'When the element is not set to reach through the step-up transformer, set Z1CMP = 0. When the element is set to respond to phase faults on the high side of a delta-wye transformer, and the system phase-to-neutral voltage phase angle leads the generator phase-to-neutral voltage phase angle by 30°, set Z1CMP = –30°. When the system phase-to-neutral voltage phase angle lags the generator phase-to-neutral voltage phase angle by 30°, set Z1CMP = +30°.' ([G1] PDF p. 39-40, [G2] PDF p. 44). Figure 2.6 'Zone 1 Mho Element Logic' (printed 2-17): the AB element uses VAB with IAB at 0°; with +30° the pair is VAB – VCA and IA, with –30° the pair is VAB – VBC and –IB; in [G2] these two voltages are printed divided by 3, in [G1] without the divisor (see the note).",
+   "direction": "Forward = toward the system (read in both editions, printed 2-11: 'Set Z1R to define the forward (toward the system) phase distance reach'). Definite-time delays: 'Zone 1 Phase Distance Time Delay (0.00 to 400.00 s) Z1D = 0.00', 'Zone 2 Phase Distance Time Delay (0.00 to 400.00 s) Z2D = 0.00' (printed 2-12). Torque control: '21P Element Torque Control (SELOGIC control equation) 21PTC = !3PO'; 'Note: Loss-of-potential (60LOP) supervision is built into the element logic so it does not need to be added to the 21PTC SELOGIC control equation setting.' Minimum current, Figure 2.6: the comparators of each phase pair use the threshold 0.1 • INOM, with the figure note 'INOM = CT Rating, 1A or 5A'; specifications: 'Minimum Phase Current: 0.5 A' (5 A model), '0.1 A' (1 A model). Figure 2.7 'Mho Distance Element Logic' (printed 2-18; [G1] PDF p. 46, [G2] PDF p. 50): 21P1P = Z1P AND (21PTC AND NOT 60LOP) AND NOT ZLOAD; 21P1T follows after the pickup delay Z1D; the same for Zone 2.",
+   "load_encroachment": "An arc of fixed impedance between two rays, set through MPF and MXLD (form impedanceArc of architecture.md section 12.1). Settings, printed page 2-15 ([G1] PDF p. 42-43, [G2] PDF p. 47): 'Enable Load Encroachment (Y, N) ELE = N — The setting ELE is available in relays with firmware ≥ R320 only.'; 'Minimum Power Factor (OFF, 0.98 to 0.50) MPF = 0.80'; 'Maximum Generator Load (0.5 to 3.0 per unit) MXLD = 1.2'; 'If load encroachment security is desired, set MPF to the minimum rated generator power factor under maximum load conditions. Set the maximum emergency generator power output in per unit of the generator rating. If load encroachment security is not desired, set MPF = OFF to disable the function. Also, you can disable the function by setting ELE = N. When load encroachment is disabled, the ZLOAD Relay Word bit is inactive.' In the list of the mho settings (printed 2-12) the same two settings are printed with 'firmware < R320': there MPF and MXLD belong to the mho settings and no ELE setting exists. Boundary, Figure 2.5 (printed 2-17): the load region lies between a ray at 'Acos (MPF)°' above the R axis and a ray at '-Acos (MPF)°' below it, outside an arc centred on the origin whose radius is printed as 'VNOM / (√3 · INOM · MXLD) Ω Secondary'; the part of the mho circle inside that region is hatched and marked 'Three-Phase Distance Element Blocked'. Logic, Figure 2.8 'Load Encroachment Logic' (printed 2-18): ZLOAD = [ |Z1| > VNOM / (MXLD ⋅ √3 ⋅ INOM) ] AND [ Acos(MPF) > |ang(Z1)| ] AND NOT (MPF = OFF) AND [ 0.125 > |I2| / |I1| ]. Z1 is the positive-sequence impedance (Appendix A of [G2], PDF p. 600, printed A-14: 'Corrected positive-sequence impedance calculation for phase distance load encroachment function'). The function therefore acts only when the negative-sequence current is below 12.5 percent of the positive-sequence current. Text (printed 2-16): 'The relay uses these settings to define a region in the impedance plane where operation of the three-phase elements is prevented.' Worked value with the printed example settings VNOM = 115.0 V, INOM = 5.0 A, MXLD = 1.2, MPF = 0.80: radius = 115.0 / (1.7321 x 5.0 x 1.2) = 11.07 ohm secondary; angles +36.87 and –36.87 degrees (arccos 0.80). This value is calculated here, it is not printed in the manual. The settings ZLF, PLAF, NLAF of the SEL line relays do not exist in the SEL-300G manual; they exist on the SEL-700G (ZLFX, PLAFX, NLAFX).",
+   "blinders": "none (the distance section, printed pages 2-10 to 2-19, was read in full in both editions; it has no blinder setting)",
    "sources": [
     "S1",
     "S2",
-    "S3"
+    "S3",
+    "G1",
+    "G2"
    ],
-   "status": "single-source",
-   "note": "Ranges of Z1R, Z1O and MTA1 agree between the 2008 settings text [S1], the 2007 settings list [S2] and the 2021 specifications [S3]. Minimum phase current 0.5 A (5 A model) [S3]. The exact boundary of the MPF/MXLD load region (arc or straight line, and its base impedance) was not found. Agrees with offsetForm forwardReachAndReverseOffset and impedance unit secondaryOhms of the preset in catalog.rs. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts only; it was not found again and was not found wrong. The three sources are three editions of one instruction manual. How Z1R, Z1O and MTA1 define the circle (diameter from -Z1O to +Z1R on the line at MTA1) is still the first researcher's inference from the wording 'forward reach' and 'offset (or reverse reach)'; neither the manual's figure nor a formula was obtained. Arithmetic of the ranges: the 1 A ranges are five times the 5 A ranges (0.5-500.0 against 0.1-100.0 ohm; 0.0-50.0 against 0.0-10.0 ohm)."
+   "status": "manual-read-two-documents",
+   "note": "Ranges of Z1R, Z1O and MTA1 agree between the 2008 settings text [S1], the 2007 settings list [S2] and the 2021 specifications [S3]. Minimum phase current 0.5 A (5 A model) [S3]. The exact boundary of the MPF/MXLD load region (arc or straight line, and its base impedance) was not found. Agrees with offsetForm forwardReachAndReverseOffset and impedance unit secondaryOhms of the preset in catalog.rs. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts only; it was not found again and was not found wrong. The three sources are three editions of one instruction manual. How Z1R, Z1O and MTA1 define the circle (diameter from -Z1O to +Z1R on the line at MTA1) is still the first researcher's inference from the wording 'forward reach' and 'offset (or reverse reach)'; neither the manual's figure nor a formula was obtained. Arithmetic of the ranges: the 1 A ranges are five times the 5 A ranges (0.5-500.0 against 0.1-100.0 ohm; 0.0-50.0 against 0.0-10.0 ohm). Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source. Read in two editions of the manual, date codes 20081231 [G1] and 20211202 [G2]; text layer and page image of every page listed under manual_pages. What changed in this entry. (1) The circle is no longer an inference: Figure 2.5 was seen in both editions and measured in the vector drawing of [G2]; the diameter runs from –Z1O to +Z1R on the line at MTA1. This is the form forwardReachAndReverseOffset of architecture.md section 12.1 with Z_F = Z1R at MTA1 and Z_R = –Z1O at MTA1; the unit secondaryOhms of the preset in catalog.rs is confirmed ('All distance element reaches and offsets are set in secondary ohms'). (2) The quotation of the old text, 'Each zone is equipped with settings that define: forward reach in secondary ohms, and offset (or reverse reach) in secondary ohms', is not printed in either edition on disk; the sentence printed on page 2-10 is the one quoted under offset_convention. The words 'positive offset equal to the generator impedance as backup generator phase-to-phase fault protection' are printed for Z1O in [G1] only; [G2] has a different text for Z1O (quoted) and keeps 'positive offset' only for Z2O and Z2CO. (3) 'Forward (toward the system)' is printed in the SEL-300G manual itself (the old text had it from the SEL-700G manual only). (4) The load region, which the old text reported as not found, is an arc of radius VNOM/(√3 · INOM · MXLD) ohm secondary between the rays at +arccos(MPF) and –arccos(MPF), valid only while |I2|/|I1| < 0.125, and it blocks the mho element through ZLOAD (Figure 2.7: one ZLOAD input common to Z1P and Z2P). With firmware R320 and later the settings are still MPF and MXLD, enabled with ELE = Y; the old text 'the settings of that version were not found' is replaced. (5) Rule for old firmware: with firmware below R320 (below R240 for older hardware) and ZnCMP = +30 or –30 the manual says to set ZnR to three times the apparent impedance. Appendix A of [G2] (PDF p. 595, printed A-9) lists for firmware R320: 'Mho Distance Element Improvement (settings change–eliminated multiplier of 3)'. Figure 2.6 of [G1] shows the compensated voltages VAB – VCA and VAB – VBC without a divisor; [G2] shows them divided by 3 (revision 20141017, PDF p. 603, printed A-17: 'Revised Figure 2.6: Zone 1 Mho Element Logic to show divide by 3 for the voltages when Z1CMP = ±30°'). A setting file of a relay with firmware below R320 and ZnCMP = ±30 therefore holds a reach three times the impedance the element reaches; the tool has no input for this and the user must divide such a reach by 3 before entering it. (6) Unclear in the manual: which INOM stands in the load radius. Figure 2.6 on the same page defines 'INOM = CT Rating, 1A or 5A' for its 0.1 • INOM threshold; Figures 2.5 and 2.8 use INOM in the load radius without a definition, and the description of the setting INOM (printed 2-6) names the directional power, negative-sequence overcurrent and differential elements as its users, not the load encroachment. Reading used in this entry: the setting INOM (nominal machine current in secondary amperes), because MXLD is entered 'in per unit of the generator rating' and VNOM/(√3 · INOM) is then the rated generator impedance in secondary ohms. This reading is an assumption of the reader, not a statement of the manual; it is listed under open_items. With the example value INOM = 5.0 on a 5 A relay both readings give the same number. (7) Edition difference in the recommended offset for current transformers near the generator neutral: [G1] 'equal to the generator X′d', [G2] 'equal to 10 percent of the generator X′d' when the element is used for a zero voltage fault external to the differential zone. The offset is a user setting; the difference does not change the form of the characteristic. (8) Accuracy and time: see the entries under accuracy. Old values of all changed fields are kept under before_manual_reading.",
+   "before_manual_reading": {
+    "element": "21P phase mho distance, Zones 1 and 2 (EBUP = D). Settings Z1R, Z1O, MTA1, Z1CMP, Z1D, Z2R, Z2O, MTA2, Z2CMP, Z2D, 21PTC",
+    "shapes": [
+     "mho"
+    ],
+    "reach_unit": "secondary ohms. Z1R: OFF, 0.1-100.0 ohms (5 A model), OFF, 0.5-500.0 ohms (1 A model), example 8.0. Z1O: 0.0-10.0 ohms (5 A model), 0.0-50.0 ohms (1 A model), example 0.0",
+    "offset_convention": "Forward reach and reverse offset: 'Each zone is equipped with settings that define: forward reach in secondary ohms, and offset (or reverse reach) in secondary ohms.' Z1R is the reach toward the system along the maximum torque angle; a positive Z1O extends the characteristic behind the relay ('you may wish to apply a positive offset equal to the generator impedance as backup generator phase-to-phase fault protection'). Reading as a circle whose diameter runs from -Z1O to +Z1R on the line at MTA1: inferred from this wording; the figure of the characteristic was not read.",
+    "angle_setting": "MTA1, MTA2: maximum torque angle, 90 to 45 degrees, example 88. Set to the angle of the transformer plus system impedance defined by the zone reach. Z1CMP, Z2CMP: transformer compensation 0, -30 or +30 degrees for a delta-wye step-up transformer (0 when the element is not set to reach through the transformer).",
+    "direction": "Z1R is the forward reach (forward is toward the system in the wording of the SEL-700G manual; the SEL-300G text found says only 'forward'). Time delays Z1D, Z2D 0.00-400.00 s. Torque control 21PTC, example !3PO (enabled when the generator breaker is closed); loss-of-potential supervision (60LOP) is built into the element logic.",
+    "load_encroachment": "Firmware earlier than R320: MPF, minimum power factor (OFF, 0.98 to 0.50, example 0.80), and MXLD, maximum generator load (0.5 to 3.0 per unit of the generator rating, example 1.2), define a region of the impedance plane in which the three-phase distance elements are blocked (Relay Word bit ZLOAD); MPF = OFF disables it. Firmware R320 and later: enabled with ELE = Y; the settings of that version were not found. The settings ZLF, PLAF, NLAF of the line relays were not found in the SEL-300G manual of date code 20081231.",
+    "blinders": "none found",
+    "status": "single-source"
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 38,
+     "printed_page": "2-10",
+     "what": "functional description: forward reach, reverse offset, maximum torque angle, transformer compensation"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 39,
+     "printed_page": "2-11",
+     "what": "EBUP, Z1R, Z1O, MTA1 with ranges and example values; Z1CMP (start)"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 40,
+     "printed_page": "2-12",
+     "what": "Z1CMP, Z1D, Z2R, Z2O, MTA2, Z2CMP, Z2D, MPF and MXLD (firmware < R320), 21PTC, 60LOP note"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 42,
+     "printed_page": "2-14",
+     "what": "ELE"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 43,
+     "printed_page": "2-15",
+     "what": "MPF, MXLD; recommendations; rule of three times for firmware below R320; offset recommendation of this edition"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 44,
+     "printed_page": "2-16",
+     "what": "Z1CMP, Z2CMP recommendation; load region blocks the three-phase elements"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 45,
+     "printed_page": "2-17",
+     "what": "Figure 2.5 characteristic and load region; Figure 2.6 mho element logic (voltages without the divisor 3)"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 46,
+     "printed_page": "2-18",
+     "what": "Figure 2.7 mho distance element logic; Figure 2.8 load encroachment logic"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 21,
+     "printed_page": "1-15",
+     "what": "specifications of the phase distance element (21)"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 298,
+     "printed_page": "settings sheet 2",
+     "what": "ranges of Z1R, Z1O, Z2R, Z2O for the 5 A and the 1 A model"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 42,
+     "printed_page": "2-10",
+     "what": "functional description"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 43,
+     "printed_page": "2-11",
+     "what": "EBUP, Z1R, Z1O, MTA1 with ranges and example values; offset text of this edition"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 44,
+     "printed_page": "2-12",
+     "what": "Z1CMP, Z1D, Z2R, Z2O, MTA2, Z2CMP, Z2D, MPF and MXLD (firmware < R320), 21PTC"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 47,
+     "printed_page": "2-15",
+     "what": "ELE, MPF, MXLD; recommendations; rule of three times for firmware below R320"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 48,
+     "printed_page": "2-16",
+     "what": "offset recommendation (10 percent of X′d, X′d); Z1CMP, Z2CMP; load region blocks the three-phase elements"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 49,
+     "printed_page": "2-17",
+     "what": "Figure 2.5 characteristic and load region (vector drawing measured); Figure 2.6 mho element logic (voltages divided by 3)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 50,
+     "printed_page": "2-18",
+     "what": "Figure 2.7 mho distance element logic; Figure 2.8 load encroachment logic"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 24,
+     "printed_page": "1-14",
+     "what": "specifications: 5 A model reach, offset, impedance accuracy, minimum phase current"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 25,
+     "printed_page": "1-15",
+     "what": "specifications: 1 A model values, maximum torque angle range, pickup time, time-delay accuracy"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 302,
+     "printed_page": "settings sheet 2",
+     "what": "ranges of Z1R, Z1O, Z2R, Z2O for the 5 A and the 1 A model"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 354,
+     "printed_page": "7-22",
+     "what": "pickup test: current angles –MTAn, Iop = Va / Z1R"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 355,
+     "printed_page": "7-23",
+     "what": "pickup test: Iop = Vab / (1.73 Z1R) for DELTA_Y = D"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 356,
+     "printed_page": "7-24",
+     "what": "error equations for Z1CMP = 0, +30 or –30"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 595,
+     "printed_page": "A-9",
+     "what": "firmware R320: mho distance element improvement (eliminated multiplier of 3); compensator distance element added"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 600,
+     "printed_page": "A-14",
+     "what": "two-zone phase distance element added; positive-sequence impedance calculation for load encroachment corrected"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 603,
+     "printed_page": "A-17",
+     "what": "manual revision 20141017: Figure 2.6 revised to show divide by 3 when Z1CMP = ±30°"
+    }
+   ]
   },
   {
    "model": "SEL-300G",
-   "element": "21C compensator distance (EBUP = DC), firmware R320 and later",
+   "element": "21C compensator distance, Zones 1 and 2 (EBUP = DC), firmware R320 and later. Settings Z1C, Z1CO, Z1CD, 50PP1, ZANG1, Z2C, Z2CO, Z2CD, 50PP2, ZANG2, 21CTC; load encroachment ELE, MPF, MXLD. Relay Word bits MPP1P, MABC1P, 21C1P, 21C1T, MPP2P, MABC2P, 21C2P, 21C2T.",
    "shapes": [
-    "compensator distance (phase-to-phase and three-phase units)"
+    "compensator distance: three-phase unit (mho circle with offset) and phase-to-phase unit"
    ],
-   "reach_unit": "not found for the SEL-300G",
-   "offset_convention": "not found for the SEL-300G",
-   "angle_setting": "not found for the SEL-300G",
-   "direction": "not found",
-   "load_encroachment": "not found",
-   "blinders": "not found",
+   "reach_unit": "Secondary ohms, positive-sequence impedance. Printed page 2-13 ([G1] PDF p. 41, [G2] PDF p. 45): 'Zone 1 Compensator Reach (OFF, 0.1 to 100.0 ohms) Z1C = 8.0', 'Zone 1 Compensator Offset (0.0 to 10.0 ohms) Z1CO = 0.0', 'Set Z1C to define the forward (toward the system) phase distance reach, defined in secondary ohms.' Zone 2 ([G1] PDF p. 41-42, [G2] PDF p. 45-46, printed 2-13, 2-14): 'Zone 2 Compensator Reach (OFF, 0.1 to 100.0 ohms) Z2C = 16.0', 'Zone 2 Compensator Offset (0.0 to 10.0 ohms) Z2CO = 0.0'. Settings sheets ([G1] PDF p. 298-299, [G2] PDF p. 302-303): Z1C and Z2C '(OFF, 0.1–100.0 Ohms {5 A model}; OFF, 0.5–500.0 Ohms {1 A model})'; Z1CO and Z2CO '(0.0–10.0 Ohms {5 A model}; 0.0–50.0 Ohms {1 A model})'. Printed page 2-15: 'Set the reach (ZnR or ZnC) equal to the apparent positive-sequence impedance calculated by fault study for a three-phase fault at the desired reach limit point on the system. All distance element reaches and offsets are set in secondary ohms.' The rule of three times the apparent impedance (firmware below R320) names ZnR only; the compensator element exists only from R320 on. No transformer compensation setting: 'Note that the compensator distance elements inherently compensate for the step-up transformer.' (printed 2-16).",
+   "offset_convention": "Forward reach and reverse offset; the offset acts on the three-phase unit only: 'The Z1CO setting defines the element offset for the three-phase faults.' (printed 2-13, both editions). The SEL-300G manual has one characteristic figure for both operating principles, Figure 2.5 'Distance Element Operating Characteristics' (printed 2-17): circle whose diameter runs from the point 'Offset' behind the origin to the point 'Maximum Reach' on the line at the 'Angle of Maximum Reach' (see the 21P entry for the measurement). It prints no separate figure of the phase-to-phase unit; the SEL-700G manual, whose element has the same settings, shows it as a circle through the origin without offset (Figure 4.25, see the SEL-700G entry). Offset text: [G2] printed 2-13 'When an SEL-300G0 or SEL-300G2 Relay is applied with current transformers located at the terminals of the generator as shown in Figure 5.17 or Figure 5.18, you may wish to apply an offset equal to the generator impedance as backup protection for phase faults in the generator stator. When the element is used to protect for a phase fault external to the generator differential zone, you should apply a small offset such that the origin (zero voltage fault) is included in the tripping zone.'; [G1] printed 2-13 '... you may wish to apply a positive offset equal to the generator impedance as backup generator phase fault protection.'",
+   "angle_setting": "ZANG1, ZANG2 (not MTA1, MTA2): 'Zone 1 Pos-Seq Impedance Angle (90 to 45 deg) ZANG1 = 88', 'Set ZANG1 equal to the angle of the transformer plus system impedance defined by the Zone 1 reach setting. The relay places the distance element maximum reach along a line at the angle defined by the ZANG1 setting.' (printed 2-13); 'Zone 2 Pos.-Seq. Impedance Angle (90 to 45 deg) ZANG2 = 85' (printed 2-14; the example value 85 is printed in both editions, while MTA2 of the mho element is 88).",
+   "direction": "Forward = toward the system. Definite-time delays 'Zone 1 Compensator Time Delay (0.00 to 400.00 s) Z1CD = 0.00', 'Zone 2 Compensator Time Delay (0.00 to 400.00 s) Z2CD = 0.00'. Phase-to-phase current fault detector: [G2] 'Zone 1 Phase-to-Phase Current FD (0.5 to 170.0 A) 50PP1 = 0.5', 'Set 50PP1 to its minimum value unless a higher value is required by special condition.' ([G1]: 'Zone 1 Phase-Phase Current FD (0.5 to 170.0 A)'); 50PP2 = 0.5 the same. Torque control '21C Element Torque Control (SELOGIC control equation) 21CTC = !3PO'; 60LOP supervision is built in. Figure 2.9 'Zone 1 Compensator Element Logic' (printed 2-19; [G1] PDF p. 47, [G2] PDF p. 51): three-phase unit 3P1 = (|IAB| > 50PP1 AND |IBC| > 50PP1 AND |ICA| > 50PP1) AND comparator 1 (–0.1 * INOM against ABC1F) AND EBUP = DC AND NOT ZLOAD AND NOT 60LOP; phase-to-phase unit PP1 = (|IAB| > 50PP1 OR |IBC| > 50PP1 OR |ICA| > 50PP1) AND comparator 2 (–0.1 * INOM against PP1F) AND EBUP = DC AND NOT 60LOP. Figure notes: 'INOM is CT rating, 1 A or 5 A.', 'ABC1F and PP1F are values calculated by compensator distance element.' Figure 2.10 'Compensator Distance Element Logic': MABC1P = 21CTC AND 3P1; MPP1P = 21CTC AND PP1; 21C1P = MABC1P OR MPP1P; 21C1T after the delay Z1CD.",
+   "load_encroachment": "The same function as for the mho element (ELE, MPF, MXLD; arc of radius VNOM/(√3 · INOM · MXLD) ohm secondary between +arccos(MPF) and –arccos(MPF); ZLOAD only while |I2|/|I1| < 0.125; see the 21P entry). Figure 2.9 shows that ZLOAD blocks the three-phase unit 3P1 only; the phase-to-phase unit PP1 has no ZLOAD input. Text, printed 2-16: 'The relay uses these settings to define a region in the impedance plane where operation of the three-phase elements is prevented.'",
+   "blinders": "none",
    "sources": [
     "S1",
-    "S2"
+    "S2",
+    "G1",
+    "G2"
    ],
-   "status": "single-source",
-   "note": "Only the existence is confirmed: 'compensator distance elements are implemented in SEL-300G relays with firmware versions R320 and later', enabled with EBUP = DC. Setting names and ranges were not found; they are probably those of the SEL-700G (next entry), which is a recollection. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status single-source kept. Nothing further was obtained."
+   "status": "manual-read-two-documents",
+   "note": "Only the existence is confirmed: 'compensator distance elements are implemented in SEL-300G relays with firmware versions R320 and later', enabled with EBUP = DC. Setting names and ranges were not found; they are probably those of the SEL-700G (next entry), which is a recollection. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status single-source kept. Nothing further was obtained. Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source. Every field of this entry was 'not found' before; the settings are printed in both editions on disk (date codes 20081231 and 20211202), pages 2-13 and 2-14, and are now recorded. The old note's guess that the setting names are those of the SEL-700G is nearly right: the reach, offset, delay and fault-detector settings have the same names (Z1C, Z1CO, Z1CD, 50PP1), the angle setting is ZANG1 on the SEL-300G and Z1ANG on the SEL-700G. The specifications of both editions have one table 'Phase Distance Element (21)' with reach, offset, accuracy and 'Maximum Torque Angle Range' and do not list the compensator element separately. The reach convention equals the form forwardReachAndReverseOffset of architecture.md section 12.1 (Z_F = Z1C at ZANG1, Z_R = –Z1CO at ZANG1) for the three-phase unit; for the phase-to-phase unit the manual defines no offset, so a model of that unit is the same circle with offset 0. The load region restricts the three-phase unit only. How the compensator quantities ABC1F and PP1F are calculated is not printed. Old values are kept under before_manual_reading.",
+   "before_manual_reading": {
+    "element": "21C compensator distance (EBUP = DC), firmware R320 and later",
+    "shapes": [
+     "compensator distance (phase-to-phase and three-phase units)"
+    ],
+    "reach_unit": "not found for the SEL-300G",
+    "offset_convention": "not found for the SEL-300G",
+    "angle_setting": "not found for the SEL-300G",
+    "direction": "not found",
+    "load_encroachment": "not found",
+    "blinders": "not found",
+    "status": "single-source"
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 41,
+     "printed_page": "2-13",
+     "what": "compensator settings Z1C, Z1CO, Z1CD, 50PP1, ZANG1, Z2C, Z2CO"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 42,
+     "printed_page": "2-14",
+     "what": "Z2CO text, Z2CD, 50PP2, ZANG2 = 85, 21CTC, Relay Word bits, ELE"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 44,
+     "printed_page": "2-16",
+     "what": "compensator elements inherently compensate for the step-up transformer"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 45,
+     "printed_page": "2-17",
+     "what": "Figure 2.5"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 47,
+     "printed_page": "2-19",
+     "what": "Figures 2.9 and 2.10 compensator logic"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 298,
+     "printed_page": "settings sheet 2",
+     "what": "Z1C, Z1CO, Z1CD, 50PP1 ranges"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 299,
+     "printed_page": "settings sheet 3",
+     "what": "ZANG1, Z2C, Z2CO, Z2CD, 50PP2, ZANG2 ranges"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 45,
+     "printed_page": "2-13",
+     "what": "compensator settings Z1C, Z1CO, Z1CD, 50PP1, ZANG1, Z2C"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 46,
+     "printed_page": "2-14",
+     "what": "Z2CO, Z2CD, 50PP2, ZANG2 = 85, 21CTC, Relay Word bits"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 48,
+     "printed_page": "2-16",
+     "what": "compensator elements inherently compensate for the step-up transformer"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 49,
+     "printed_page": "2-17",
+     "what": "Figure 2.5"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 51,
+     "printed_page": "2-19",
+     "what": "Figures 2.9 and 2.10 compensator logic"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 302,
+     "printed_page": "settings sheet 2",
+     "what": "Z1C, Z1CO, Z1CD, 50PP1 ranges"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 303,
+     "printed_page": "settings sheet 3",
+     "what": "ZANG1, Z2C, Z2CO, Z2CD, 50PP2, ZANG2 ranges; load encroachment MPF, MXLD (firmware R320 and higher)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 595,
+     "printed_page": "A-9",
+     "what": "firmware R320: Added Compensator Distance Element"
+    }
+   ]
   },
   {
    "model": "SEL-700G",
-   "element": "21C compensator distance, Zones 1 and 2 (EBUP := DC, DC_V or DC_C). Settings Z1C, Z1CO, Z1ANG, Z1CD, Z2C, Z2CO, Z2ANG, Z2CD, 21CTC",
+   "element": "21C compensator distance, Zones 1 and 2 (EBUP := DC, DC_V or DC_C). Settings Z1C, Z1CO, Z1CD, 50PP1, Z1ANG, Z2C, Z2CO, Z2CD, 50PP2, Z2ANG, 21CTC; load encroachment ZLFX, PLAFX, NLAFX. Relay Word bits MABC1P, MPP1P, 21C1P, 21C1T (and Zone 2), ZLOADX.",
    "shapes": [
-    "compensator distance (three-phase unit with offset; phase-to-phase unit)"
+    "compensator distance: three-phase unit (mho circle with offset) and phase-to-phase unit (circle through the origin)"
    ],
-   "reach_unit": "secondary ohms. Z1C: OFF, 0.1-100.0 ohms (5 A; multiply by 5 for 1 A, that is 0.5-500.0 ohms), default 8.0. Z1CO: 0.0-10.0 ohms (5 A), default 0.0",
-   "offset_convention": "Forward reach and offset: 'Z1C sets the forward (toward the system) phase distance reach, defined in secondary ohms.' Z1CO is the offset for three-phase faults. Guidance in the manual: with current transformers at the generator terminals set the offset equal to the generator X'd; with current transformers near the generator neutral set it to 10 percent of X'd; for external faults a small offset keeps the origin inside the tripping zone. The offset therefore extends the three-phase characteristic behind the relay. The geometry of the three-phase unit (a circle from -Z1CO to +Z1C on the line at Z1ANG) is inferred; the figure was not read.",
-   "angle_setting": "Z1ANG, Z2ANG: positive-sequence impedance angle, 45-90 degrees, default 88. 'The relay places the distance element maximum reach along a line at the angle defined by the Z1ANG setting.' A separate transformer compensation setting (Z1CMP) was not found for the SEL-700G.",
-   "direction": "forward = toward the system. Time delays Z1CD, Z2CD 0.00-400.00 s. Torque control 21CTC (the manual suggests NOT 3POX).",
-   "load_encroachment": "Load-encroachment element (Table 4.37) supervises the distance and phase directional elements. Forward load impedance ZLF 0.10-128.00 ohm secondary (5 A), 0.50-640.00 ohm (1 A); positive and negative forward load angles PLAF, NLAF -90.00 to +90.00 degrees; reverse load impedance ZLR 0.10-128.00 ohm; reverse load angles PLAR, NLAR 90.00 to 270.00 degrees. The setting names carry a side suffix (reported: ZLFY, PLAFY, NLAFY, ZLRY, PLARY, NLARY; PLAFX, NLAFX). Reported defaults: ZLFY 6.50 ohm, PLAFY 30, NLAFY -30, ZLRY 6.50 ohm, PLARY 150, NLARY 210. Constraints: PLAFX >= NLAFX; PLARY <= NLARY.",
-   "blinders": "none found",
+   "reach_unit": "Secondary ohms, positive-sequence impedance. Table 4.8 'Compensator Distance Protection Settings' ([G3] PDF p. 151, printed 4.47): Z1 COMP REACH 'OFF, 0.1-100.0 ohms' Z1C := 8.0; Z1 COMP OFFSET '0.0-10.0 ohms' Z1CO := 0.0; Z2 COMP REACH 'OFF, 0.1-100.0 ohms' Z2C := 16.0; Z2 COMP OFFSET '0.0-10.0 ohms' Z2CO := 0.0; footnote a: 'Ranges and default settings shown are for 5 A CT. Multiply by 5 for 1 A rated CTs.' Text: 'Set Z1C to define the forward (toward the system) phase distance reach defined in secondary ohms.' PDF p. 152 (printed 4.48): 'Set the reach (ZnC) equal to the apparent positive-sequence impedance calculated by fault study for a three-phase fault at the targeted reach limit point on the system. All distance element reaches and offsets are set in secondary ohms.' Specifications (PDF p. 46, printed 1.16): 'Reach Pickup Range: 5 A model: 0.1–100.0 ohms, 1 A model: 0.5–500.0 ohms'; 'Offset Range: 5 A model: 0.0–10.0 ohms, 1 A model: 0.0–50.0 ohms'.",
+   "offset_convention": "Forward reach and reverse offset; the offset acts on the three-phase unit only. Text, PDF p. 150 (printed 4.46): 'Each zone is equipped with independently settable forward reach, reverse offset, maximum torque angle, and definite-time delay. The relay uses compensator distance elements consisting of phase-to-phase and three-phase elements.' PDF p. 151: 'The Z1CO setting defines the element offset for the three-phase faults. When the relay has current transformers located at the terminals of the generator, as shown in Figure 2.18, you can apply an offset equal to the generator impedance as backup protection for phase faults in the generator stator. When the element is used to protect for a phase fault external to the generator differential zone, you should apply a small offset to include the origin (zero-voltage fault) in the tripping zone.' PDF p. 152: current transformers near the generator neutral and a zero-voltage fault external to the differential zone, 'set the distance element offsets equal to 10 percent of the generator X'd'; current transformers at the terminals, 'set the distance element offsets equal to the generator X'd'. Figure 4.24 'Three-Phase Distance Element Operating Characteristics' (PDF p. 153, printed 4.49): circle in the R-X plane cut by the line at the 'Angle of Maximum Reach' at the point 'Maximum Reach' in front of the origin and at the point 'Offset' behind it. Measured in the vector drawing (circle fitted to the drawn curve, radius 67.2 pt, residual below 0.03 pt): the centre lies on the line of maximum reach within 0.4 pt; the two marked points are the ends of a diameter (in the drawing 110.7 pt in front of and 23.7 pt behind the origin). The three-phase unit is therefore the circle whose diameter runs from –Z1CO to +Z1C along the line at Z1ANG. Figure 4.25 'Phase-to-Phase Distance Element Operating Characteristics' (same page): circle of the same size through the origin (distance of the centre from the origin 67.1 pt, radius 67.2 pt), diameter along the line at the angle of maximum reach, no offset and no load region. The figures print no equation.",
+   "angle_setting": "Z1ANG, Z2ANG (no MTA1 and no Z1CMP on this relay). Table 4.8: Z1 POS-SEQ ANGLE '45-90 Deg' Z1ANG := 88; Z2 POS-SEQ ANGLE '45-90 Deg' Z2ANG := 88. Text (PDF p. 151): 'Set Z1ANG equal to the angle of the transformer plus system impedance defined by the Zone 1 reach setting. The relay places the distance element maximum reach along a line at the angle defined by the Z1ANG setting.' Specifications (PDF p. 46): 'Maximum Torque Angle Range: 90–45°, 1° step'. The section prints no transformer compensation setting; the settings-calculation list on PDF p. 152 still names the 'Generator step-up transformer connection (only necessary if Zone 1 or Zone 2 mho element is used and set to reach through the transformer)', a sentence taken over from the SEL-300G manual.",
+   "direction": "Forward = toward the system. Table 4.8: Z1 COMP TIME DLY '0.00-400.00 s' Z1CD := 0.00; Z2CD := 0.00; Z1 CURRENT FD '0.50-170 A' 50PP1 := 0.50; Z2 CURRENT FD '0.50-170 A' 50PP2 := 0.50 (footnote b, printed at the Z2 row: 'Range and default setting shown are for 5 A CT. Divide by 5 for 1 A rated CTs.'); 21C ELE TRQCTRL 21CTC := NOT 3POX; 'Set 50PP1 to its minimum value, unless a special condition requires a higher value.' Loss-of-potential (LOPX) supervision is built into the element logic (margin note, PDF p. 152). Figure 4.26 'Zone 1 Compensator Element Logic' (PDF p. 154, printed 4.50): 3P1 = (|IAB| > 50PP1 AND |IBC| > 50PP1 AND |ICA| > 50PP1) AND comparator 1 (–0.1 * INOM against ABC1F) AND EBUP = DC AND NOT ZLOADX AND NOT LOPX; PP1 = (|IAB| > 50PP1 OR |IBC| > 50PP1 OR |ICA| > 50PP1) AND comparator 2 (–0.1 * INOM against PP1F) AND EBUP = DC AND NOT LOPX. Figure notes: 'INOM is CT rating, 1 A or 5 A (X-CTs).', 'ABC1F and PP1F are values calculated by compensator distance element.' Figure 4.27: MABC1P = 21CTC AND 3P1; MPP1P = 21CTC AND PP1; 21C1P = MABC1P OR MPP1P; 21C1T after the delay Z1CD. Specifications: 'Minimum Phase Current: 5 A model: 0.5 A, 1 A model: 0.1 A'.",
+   "load_encroachment": "An arc of set impedance between two set angles (form impedanceArc of architecture.md section 12.1), X side: ZLFX, PLAFX, NLAFX. Table 4.37 'Load-Encroachment Settings' ([G3] PDF p. 237, printed 4.133): FWD LD IMPEDANCE 'OFF, 0.10–128.00 ohm' ZLFX := 6.50; POS-FWD LD ANGLE '–90.00 to 90.00 deg' PLAFX := 30.00; NEG-FWD LD ANGLE '–90.00 to 90.00 deg' NLAFX := -30.00; then for the Y side ELOADY 'Y, N' := N; ZLFY '0.10–128.00 ohm' := 6.50; PLAFY := 30.00; NLAFY := –30.00; REV LD IMPEDANCE ZLRY '0.10–128.00 ohm' := 6.50; POS-REV LD ANGLE '90.00–270.00 deg' PLARY := 150 (printed without decimals); NEG-REV LD ANGLE '90.00–270.00 deg' NLARY := 210.00; footnote: ranges and defaults for 5 A CTs, multiply by 5 for 1 A rated CTs. Settings sheet (PDF p. 384, printed SET.12): 'FWD LD IMPEDANCE (OFF, 0.10–128.00 ohm [5 A IXNOM], 0.50–640.00 ohm [1 A IXNOM]) ZLFX'; 'PLAFX must be greater than or equal to NLAFX'. The X (generator) side has the forward settings ZLFX, PLAFX, NLAFX only and no enable setting other than ZLFX := OFF; the reverse-load settings exist on the Y side only ('The reverse load feature applies to Y side only'). Logic, Figure 4.94 'Load-Encroachment Logic' (PDF p. 238, printed 4.134): ZLOADX (:= ZLOUTX) = [ |Z1X| > ZLFX ] AND [ PLAFX > ∠Z1X > NLAFX ] AND [ I1X > positive-sequence threshold ], with Z1X = V1X / I1X and 'Positive-Sequence Threshold = (Phase Channels Nominal Rating) • (0.1)'. Unlike the SEL-300G there is no condition on |I2|/|I1| in this figure. Effect on the distance element: Figure 4.24 shows the part of the three-phase circle beyond the arc 'ZLFX Ω Secondary' and between the rays PLAFX and NLAFX hatched, 'Three-Phase Distance Element Blocked'; in Figure 4.26 ZLOADX blocks 3P1 only, the phase-to-phase unit PP1 is not blocked. Text (PDF p. 237): 'The relay uses these settings to define a region in the impedance plane where operation of the three-phase elements is prevented.' Worked example of the manual, 'Load-Encroachment Setting Example' (PDF p. 239, printed 4.135: 'Nominal Line-Line Voltage: 230 kV', 'Maximum Forward Load: 800 MVA', 'Power Factor (Forward Load): 0.90 lag to 0.95 lead', 'CT ratio: 2000/5 = 400', 'PT ratio: 134000/67 = 2000', 'The PTs are connected line-to-neutral.'; PDF p. 240, printed 4.136): 66.4 V secondary / 5.03 A secondary = 13.2 Ω secondary, also printed as (line-line voltage in kV)² • CT ratio / (3-phase load in MVA • PT ratio) = 230² • 400 / (800 • 2000) = 13.2 Ω secondary; 'To provide a margin for setting ZLF, multiply by a factor of 0.9: ZLF = 13.2 Ω secondary • 0.9 = 11.90 Ω secondary'; 'Setting PLAF := cos–1 (0.90) = 26°', 'Setting NLAF := cos–1 (0.95) = –18°'. Figure 4.94 shows these as 'Example Settings' of the X side: PLAFX = 26°, NLAFX = –18°, ZLFX = 11.90 Ω sec. Recomputed here: 230² x 400 / (800 x 2000) = 13.225; x 0.9 = 11.90; arccos 0.90 = 25.84 degrees, arccos 0.95 = 18.19 degrees: the printed values are these rounded. PDF p. 241: 'The load-encroachment logic and the settings in the SEL-700G are the same as those in the SEL-321'.",
+   "blinders": "none",
    "sources": [
     "S8",
-    "S7"
+    "S7",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "Two copies of the same instruction manual (manualzz mirror and the 20150521 PDF). The settings table was garbled in the search extract; the pairing of ranges with settings should be checked against the manual. Which load-encroachment settings exist on the X (generator) side was not established. The search found no MTA1 or Z1CMP setting in the SEL-700G manual: its backup distance element is the compensator distance element, whose angle setting is Z1ANG. Agrees with offsetForm forwardReachAndReverseOffset and impedance unit secondaryOhms of the preset in catalog.rs, as far as the wording goes. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status single-source kept. The geometry of the three-phase compensator-distance characteristic with the offset Z1CO is still an inference; neither the manual's figure nor a formula was obtained. Arithmetic of the ranges: the 1 A ranges are five times the 5 A ranges (ZLF 0.50-640.00 against 0.10-128.00 ohm)."
+   "status": "manual-read",
+   "note": "Two copies of the same instruction manual (manualzz mirror and the 20150521 PDF). The settings table was garbled in the search extract; the pairing of ranges with settings should be checked against the manual. Which load-encroachment settings exist on the X (generator) side was not established. The search found no MTA1 or Z1CMP setting in the SEL-700G manual: its backup distance element is the compensator distance element, whose angle setting is Z1ANG. Agrees with offsetForm forwardReachAndReverseOffset and impedance unit secondaryOhms of the preset in catalog.rs, as far as the wording goes. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status single-source kept. The geometry of the three-phase compensator-distance characteristic with the offset Z1CO is still an inference; neither the manual's figure nor a formula was obtained. Arithmetic of the ranges: the 1 A ranges are five times the 5 A ranges (ZLF 0.50-640.00 against 0.10-128.00 ohm). Manual reading of 2026-12-07 (agent sel-generator). Status before this reading: single-source. Read in the SEL-700G manual of date code 20150521 [G3]; one document, hence manual-read. What changed. (1) The pairing of ranges and settings of Table 4.8, garbled in the search extract, is now read from the table; all recorded ranges and defaults were right. 50PP1 and 50PP2 (0.50-170 A, default 0.50) were missing and are added. (2) The geometry is no longer an inference: Figures 4.24 and 4.25 were seen and measured; three-phase unit = circle with diameter from –Z1CO to +Z1C on the line at Z1ANG (form forwardReachAndReverseOffset of architecture.md section 12.1), phase-to-phase unit = circle through the origin with diameter Z1C at Z1ANG. (3) Load encroachment on the X side, which the old note left open: ZLFX, PLAFX, NLAFX exist (defaults 6.50 ohm, 30.00, –30.00); the reverse settings ZLRY, PLARY, NLARY and the enable ELOADY exist on the Y side only. The defaults reported before for the Y side are confirmed. The old constraint 'PLARY <= NLARY' was not looked for; 'PLAFX must be greater than or equal to NLAFX' is printed on the settings sheet. (4) The load region blocks the three-phase unit only. A check of the element against a load point must therefore treat the phase-to-phase unit as not restricted by the load region; for a balanced load only the three-phase unit can operate, which is the PRC-025 case, but the manual does not say so. (5) Angle setting name: Z1ANG, Z2ANG, range 45-90 degrees, default 88 for both zones (the SEL-300G prints 85 for ZANG2). (6) The setting names of the worked example in the manual are printed without the side suffix (ZLF, PLAF, NLAF). Unit secondaryOhms of the preset in catalog.rs confirmed. How ABC1F and PP1F are calculated is not printed. Old values are kept under before_manual_reading.",
+   "before_manual_reading": {
+    "element": "21C compensator distance, Zones 1 and 2 (EBUP := DC, DC_V or DC_C). Settings Z1C, Z1CO, Z1ANG, Z1CD, Z2C, Z2CO, Z2ANG, Z2CD, 21CTC",
+    "shapes": [
+     "compensator distance (three-phase unit with offset; phase-to-phase unit)"
+    ],
+    "reach_unit": "secondary ohms. Z1C: OFF, 0.1-100.0 ohms (5 A; multiply by 5 for 1 A, that is 0.5-500.0 ohms), default 8.0. Z1CO: 0.0-10.0 ohms (5 A), default 0.0",
+    "offset_convention": "Forward reach and offset: 'Z1C sets the forward (toward the system) phase distance reach, defined in secondary ohms.' Z1CO is the offset for three-phase faults. Guidance in the manual: with current transformers at the generator terminals set the offset equal to the generator X'd; with current transformers near the generator neutral set it to 10 percent of X'd; for external faults a small offset keeps the origin inside the tripping zone. The offset therefore extends the three-phase characteristic behind the relay. The geometry of the three-phase unit (a circle from -Z1CO to +Z1C on the line at Z1ANG) is inferred; the figure was not read.",
+    "angle_setting": "Z1ANG, Z2ANG: positive-sequence impedance angle, 45-90 degrees, default 88. 'The relay places the distance element maximum reach along a line at the angle defined by the Z1ANG setting.' A separate transformer compensation setting (Z1CMP) was not found for the SEL-700G.",
+    "direction": "forward = toward the system. Time delays Z1CD, Z2CD 0.00-400.00 s. Torque control 21CTC (the manual suggests NOT 3POX).",
+    "load_encroachment": "Load-encroachment element (Table 4.37) supervises the distance and phase directional elements. Forward load impedance ZLF 0.10-128.00 ohm secondary (5 A), 0.50-640.00 ohm (1 A); positive and negative forward load angles PLAF, NLAF -90.00 to +90.00 degrees; reverse load impedance ZLR 0.10-128.00 ohm; reverse load angles PLAR, NLAR 90.00 to 270.00 degrees. The setting names carry a side suffix (reported: ZLFY, PLAFY, NLAFY, ZLRY, PLARY, NLARY; PLAFX, NLAFX). Reported defaults: ZLFY 6.50 ohm, PLAFY 30, NLAFY -30, ZLRY 6.50 ohm, PLARY 150, NLARY 210. Constraints: PLAFX >= NLAFX; PLARY <= NLARY.",
+    "blinders": "none found",
+    "status": "single-source"
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 150,
+     "printed_page": "4.46",
+     "what": "EBUP choices; distance element description: forward reach, reverse offset, compensator elements"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 151,
+     "printed_page": "4.47",
+     "what": "Table 4.8 settings; texts for Z1C, Z1CO, 50PP1, Z1ANG"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 152,
+     "printed_page": "4.48",
+     "what": "Zone 2 texts; reach = positive-sequence impedance in secondary ohms; offset recommendation"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 153,
+     "printed_page": "4.49",
+     "what": "Figures 4.24 and 4.25 characteristics (vector drawings measured)"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 154,
+     "printed_page": "4.50",
+     "what": "Figures 4.26 and 4.27 logic"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 237,
+     "printed_page": "4.133",
+     "what": "Table 4.37 load-encroachment settings"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 238,
+     "printed_page": "4.134",
+     "what": "Figure 4.94 load-encroachment logic"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 239,
+     "printed_page": "4.135",
+     "what": "worked example: system conditions, CT and PT ratios"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 240,
+     "printed_page": "4.136",
+     "what": "worked example: 13.2 ohm secondary, ZLF = 11.90, PLAF = 26 degrees, NLAF = -18 degrees"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 241,
+     "printed_page": "4.137",
+     "what": "same logic and settings as the SEL-321"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 384,
+     "printed_page": "SET.12",
+     "what": "settings sheet: ZLFX range for 5 A and 1 A, PLAFX >= NLAFX"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 46,
+     "printed_page": "1.16",
+     "what": "specifications: Distance Element (21)"
+    }
+   ]
   },
   {
    "model": "SEL-311C",
-   "element": "21P mho phase distance, Zones 1 to 4 (settings Z1P to Z4P; line impedance Z1MAG, Z1ANG)",
+   "element": "21P mho phase distance, Zones 1 to 4 (enable setting E21P = N, 1 to 4, or 1C to 4C; reach settings Z1P to Z4P; line impedance Z1MAG, Z1ANG)",
    "shapes": [
-    "mho (positive-sequence voltage polarised, expanding)",
-    "quadrilateral phase elements in the SEL-311C-1 (not researched)"
+    "mho, positive-sequence memory-voltage polarised: 'The phase distance elements use positive-sequence voltage polarization for security and to create an expanded mho characteristic.' (PDF p. 63, printed 3.1)",
+    "compensator-distance phase elements, chosen with the suffix C in E21P: 'Compensator distance and positive-sequence polarized distance may not be applied at the same time.' (PDF p. 68, printed 3.6)",
+    "quadrilateral phase elements in the SEL-311C-1 (not researched; not in the manual read)"
    ],
-   "reach_unit": "secondary ohms. Z1P-Z4P: OFF, 0.05 to 64.00 ohm secondary (5 A nominal), OFF, 0.25 to 320.00 ohm secondary (1 A nominal), 0.01 ohm steps",
-   "offset_convention": "No offset setting was found for the mho phase elements. The elements use positive-sequence voltage polarisation with memory ('to create an expanded mho characteristic'), so the static characteristic passes through the origin and the dynamic characteristic expands toward the source. Reach setting = diameter of the static circle along the line angle.",
-   "angle_setting": "No separate maximum torque angle setting was found: the reach is set 'at line angle', the angle of the positive-sequence line impedance Z1ANG. The range of Z1ANG was not found for the SEL-311C (5.00-90 degrees in the SEL-421 [S27], a different relay; a recollection for the SEL-311C).",
-   "direction": "Zones 1 and 2 forward only; Zones 3 and 4 settable forward or reverse. Supervised by phase-to-phase fault detectors 50PP1-50PP4 (0.5-170.00 A P-P secondary, 5 A nominal), by load encroachment, out-of-step blocking and directional logic.",
-   "load_encroachment": "Enabled with ELOAD (= Y or N). ZLF, ZLR: minimum load impedance for maximum load flowing out and in, 0.05-64.00 ohm secondary (5 A nominal), 0.25-320.00 ohm secondary (1 A nominal). PLAF, NLAF: maximum positive and negative load angle forward, -90 to +90 degrees. PLAR, NLAR: maximum positive and negative load angle reverse, +90 to +270 degrees. Example in the manual: ZLF = 11.90 ohm secondary, PLAF = 26 (0.90 lagging), NLAF = -18 (0.95 leading), ZLR = 19.00 ohm secondary, with a factor 0.9 as margin on the load impedance. The logic works on the positive-sequence impedance and blocks the phase distance elements while the impedance is inside a load region.",
+   "reach_unit": "secondary ohms. Z1P–Z4P: 'OFF, 0.05 to 64 Ω sec, 0.01 Ω steps (5 A nominal)', 'OFF, 0.25 to 320 Ω sec, 0.01 Ω steps (1 A nominal)' (Table 3.2, PDF p. 68, printed 3.6; Specifications, PDF p. 34, printed 1.12; settings sheet, PDF p. 327, SET.3: 'OFF, 0.05–64.00 Ω secondary {5 A nom.}; 0.25–320.00 Ω secondary {1 A nom.}'). The reach is the phase-to-phase loop impedance V_PP / I_PP, numerically the positive-sequence impedance: in the test procedure '|VBC| = |IBC| • |ZBC| = |5.0| • |9.36| = 46.8 volts secondary' for Z2P = 9.36 Ω (Equation 13.37, PDF p. 486, printed 13.36). Line impedances are entered in secondary ohms: 'Ω primary • (CTR/PTR) = Ω secondary', PTR for wye-connected PTs (PDF p. 321, printed 9.33).",
+   "offset_convention": "No offset setting exists. The mho phase settings on the settings sheet are E21P, Z1P to Z4P and the fault-detector pickups 50PP1 to 50PP4 only (PDF p. 327, SET.3; Table 3.2, PDF p. 68). Characteristic as printed (PDF p. 64, printed 3.2): Equation 3.1 '0 = Re[(Z • I – V) • Vmem*]', 'in the form of a line drop-compensated voltage and a polarizing (reference) voltage'; Table 3.1, Phase A-B: '|Z| = Re(VAB • VABmem*) / Re(1∠Z • IAB • VABmem*)', 'Z = Impedance measurement at the line angle'; this value is compared with the zone reach setting (Figure 3.4, PDF p. 69, printed 3.7). With the polarising voltage equal to the measured voltage (steady state) Equation 3.1 is the circle |Zapp - Z/2| = |Z|/2: it passes through the origin and its diameter is the reach setting at the line angle (this last step is a derivation by the reader of the manual, not a printed sentence; Figure 3.1 'Positive-Sequence Polarized Mho Element With Reach Equal to Line Impedance', PDF p. 65, printed 3.3, shows the same construction). With memory polarisation the characteristic expands toward the source during a fault; it does not shrink. For the tool: diameter = reach setting, offset = 0.",
+   "angle_setting": "No separate maximum torque angle setting. 'In the SEL-311C, the phase distance element maximum torque angle is defined by the angle of the relay Z1ANG setting.' (PDF p. 487, printed 13.37; example Z1ANG = 83.97°, 'IBC should lag VBC by 83.97°'). Z1ANG: 'Positive-sequence line impedance angle (5.00–90.00 degrees)'; Z1MAG 0.05–255.00 Ω secondary (5 A nominal), 0.25–1275.00 Ω secondary (1 A nominal) (settings sheet, PDF p. 325, SET.1).",
+   "direction": "'Zones 1 and 2 are fixed to operate in the forward direction only. Zones 3 and 4 can be set to operate in either the forward or reverse direction.' (PDF p. 63, printed 3.1); settings DIR3 and DIR4 = F or R (PDF p. 143, printed 4.21; settings sheet PDF p. 335, SET.11). A zone asserts only with its directional element (32QF or F32P for a forward zone) and its phase-to-phase fault detector 50PPn above pickup (Figure 3.4, PDF p. 69): 50PP1–50PP4 '0.50–170.00 A P-P secondary (5 A nominal)', '0.10–34.00 A P-P secondary (1 A nominal)' (Table 3.2, PDF p. 68). The manual speaks of forward and reverse relative to the relay's CT and PT polarity, not of generation or transmission side.",
+   "load_encroachment": "Enabled with ELOAD (= Y or N). Settings (Table 4.1, PDF p. 128, printed 4.6): ZLF (forward minimum load impedance, maximum load flowing out) and ZLR (reverse minimum load impedance, maximum load flowing in): 0.05–64.00 Ω secondary (5 A nominal), 0.25–320.00 Ω secondary (1 A nominal); PLAF and NLAF (maximum positive and negative load angle forward): –90° to +90°; PLAR and NLAR (maximum positive and negative load angle reverse): +90° to +270°. Logic (Figure 4.3, PDF p. 127, printed 4.5): Z1 = V1/I1 (positive sequence); ZLOUT ('Load Out') = |Z1| > ZLF and 'PLAF > ∠Z1 > NLAF'; ZLIN ('Load In') = |Z1| > ZLR and 'NLAR > ∠Z1 > PLAR'; ZLOAD = ZLOUT or ZLIN; the logic works only while the positive-sequence current exceeds 'Positive-Sequence Threshold = (INOM) • (0.1)'. The load regions are therefore two angular sectors OUTSIDE the circles of radius ZLF and ZLR (hatched in Figure 4.3); an impedance smaller than ZLF or ZLR is never treated as load. Effect: 'Relay Word bit ZLOAD is used to block the positive-sequence, voltage-polarized directional element (see Figure 4.15), which may assert for three-phase load. The distance elements, M1P–M4P, will not operate without directional control. Set !ZLOAD in the phase overcurrent torque control equation to block phase overcurrent operation.' (PDF p. 127). The negative-sequence directional element is not blocked, so the mho elements still operate for unbalanced faults inside a load region. PDF p. 484 (printed 13.34): 'If the calculated impedance falls within the set load area, the phase distance elements are blocked from operating. This may result in a phase distance element characteristic that appears to have a bow tie-shaped section missing near the area of the resistive axis.' Worked example (PDF p. 128-129, printed 4.6-4.7; 230 kV, 800 MVA forward, 500 MVA reverse, CT ratio 400, PT ratio 2000): 13.2 Ω secondary x 0.9 = ZLF = 11.90 Ω secondary; 21.1 Ω secondary x 0.9 = ZLR = 19.00 Ω secondary; PLAF = 26° (0.90 lag), NLAF = –18° (0.95 lead), PLAR = 180° – 18° = 162°, NLAR = 180° + 37° = 217°.",
    "blinders": "out-of-step blinders only (not a load blinder); not researched",
    "sources": [
     "S20",
     "S21",
     "S22",
-    "S19"
+    "S19",
+    "L2"
    ],
-   "status": "single-source",
-   "note": "Reach ranges: SEL-311C manual 20070918 [S20], SEL-311C-1 manual 20140730 [S21] and SEL-311L manual [S22]. Load-encroachment ranges: Table 4.1 of the 2007 manual [S20]; the same setting names and ranges are in the SEL-351 family manuals [S19]. The reverse-angle values of the worked example differ between documents (PLAR 143 and NLAR 198 in the SEL-311C manual; 162 and 217 in the SEL-351S and SEL-700G manuals); they are examples, not ranges. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts only; it was not found again and was not found wrong. That the mho phase elements have no offset setting and that the reach is the diameter of the static circle along the line angle Z1ANG are still the first researcher's reading of search extracts (a setting that was not found is not proof that it does not exist); neither the manual's figure nor a formula was obtained. Arithmetic of the worked example: arccos 0.90 = 25.8 degrees (PLAF = 26), arccos 0.95 = 18.2 degrees (NLAF = -18); the 1 A ranges are five times the 5 A ranges."
+   "status": "manual-read",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-311C manual of date code 20070918 [L2] on the page images named in each field. Changes against the first pass: (1) Z1ANG range found: 5.00–90.00 degrees (the first pass had it only as a recollection from the SEL-421). (2) That there is no offset and no separate angle setting is now read on the settings sheet (PDF p. 327) and in the test procedure (PDF p. 487), not inferred from search extracts. (3) Load encroachment: the first pass wrote that the logic 'blocks the phase distance elements while the impedance is inside a load region'; the manual says that ZLOAD blocks the positive-sequence voltage-polarised directional element, without which the mho elements cannot operate for balanced conditions; unbalanced faults are still detected through the negative-sequence directional element. (4) Inconsistency inside the manual: the labels printed in Figure 4.3 (PDF p. 127) are PLAF = 26°, NLAF = –18°, PLAR = 143°, NLAR = 198°, ZLF = 11.90 Ω sec., ZLR = 19.00 Ω sec.; the worked text on PDF p. 129 gives PLAR = 162° and NLAR = 217° for the same example. Both are examples, not ranges; the ranges are those of Table 4.1. Arithmetic of the example checked: 230^2 x 400 / (800 x 2000) = 13.2; 230^2 x 400 / (500 x 2000) = 21.2 (the manual prints 21.1 and 21.1 x 0.9 = 19.00); arccos 0.90 = 25.8°, arccos 0.95 = 18.2°, arccos 0.80 = 36.9°. Accuracy of the reach: see the accuracy list. The SEL-311C has no nominal-voltage setting (searched in the whole manual). [end of manual reading sel-line-feeder] Reach ranges: SEL-311C manual 20070918 [S20], SEL-311C-1 manual 20140730 [S21] and SEL-311L manual [S22]. Load-encroachment ranges: Table 4.1 of the 2007 manual [S20]; the same setting names and ranges are in the SEL-351 family manuals [S19]. The reverse-angle values of the worked example differ between documents (PLAR 143 and NLAR 198 in the SEL-311C manual; 162 and 217 in the SEL-351S and SEL-700G manuals); they are examples, not ranges. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts only; it was not found again and was not found wrong. That the mho phase elements have no offset setting and that the reach is the diameter of the static circle along the line angle Z1ANG are still the first researcher's reading of search extracts (a setting that was not found is not proof that it does not exist); neither the manual's figure nor a formula was obtained. Arithmetic of the worked example: arccos 0.90 = 25.8 degrees (PLAF = 26), arccos 0.95 = 18.2 degrees (NLAF = -18); the 1 A ranges are five times the 5 A ranges.",
+   "values_before_manual_reading_sel_line_feeder": {
+    "reach_unit": "secondary ohms. Z1P-Z4P: OFF, 0.05 to 64.00 ohm secondary (5 A nominal), OFF, 0.25 to 320.00 ohm secondary (1 A nominal), 0.01 ohm steps",
+    "offset_convention": "No offset setting was found for the mho phase elements. The elements use positive-sequence voltage polarisation with memory ('to create an expanded mho characteristic'), so the static characteristic passes through the origin and the dynamic characteristic expands toward the source. Reach setting = diameter of the static circle along the line angle.",
+    "angle_setting": "No separate maximum torque angle setting was found: the reach is set 'at line angle', the angle of the positive-sequence line impedance Z1ANG. The range of Z1ANG was not found for the SEL-311C (5.00-90 degrees in the SEL-421 [S27], a different relay; a recollection for the SEL-311C).",
+    "direction": "Zones 1 and 2 forward only; Zones 3 and 4 settable forward or reverse. Supervised by phase-to-phase fault detectors 50PP1-50PP4 (0.5-170.00 A P-P secondary, 5 A nominal), by load encroachment, out-of-step blocking and directional logic.",
+    "load_encroachment": "Enabled with ELOAD (= Y or N). ZLF, ZLR: minimum load impedance for maximum load flowing out and in, 0.05-64.00 ohm secondary (5 A nominal), 0.25-320.00 ohm secondary (1 A nominal). PLAF, NLAF: maximum positive and negative load angle forward, -90 to +90 degrees. PLAR, NLAR: maximum positive and negative load angle reverse, +90 to +270 degrees. Example in the manual: ZLF = 11.90 ohm secondary, PLAF = 26 (0.90 lagging), NLAF = -18 (0.95 leading), ZLR = 19.00 ohm secondary, with a factor 0.9 as margin on the load impedance. The logic works on the positive-sequence impedance and blocks the phase distance elements while the impedance is inside a load region.",
+    "status": "single-source"
+   },
+   "id_sel_line_feeder": "311c-mho"
   },
   {
-   "model": "SEL-351, SEL-351S, SEL-751",
+   "model": "SEL-351, SEL-751",
    "element": "Load-encroachment logic (no distance element; the logic blocks phase overcurrent and directional elements)",
    "shapes": [
     "load region only"
@@ -10273,7 +10652,27 @@
     "S17"
    ],
    "status": "single-source",
-   "note": "Recorded because a phase overcurrent element supervised by this logic is not a plain overcurrent element at load. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts only; it was not found again and was not found wrong. The ranges agree with those recorded for the SEL-311C (0.05-64.00 ohm at 5 A nominal); the 1 A range is five times the 5 A range with 300 V inputs (0.5-640 against 0.10-128.00 ohm)."
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] The SEL-351S was taken out of this entry and has its own entry read from its manual [L1]. For the SEL-351S the manual prints other ZLF/ZLR ranges (0.10–128.00 Ω secondary for 5 A inputs, 0.50–640.00 Ω for 1 A inputs) than the 0.05–64.00 Ω recorded here, and the sentence quoted under load_encroachment ('...load-encroachment logic blocks the phase overcurrent elements') was not found in the SEL-351S manual of date code 20080103, where the blocking is done by the user's torque-control equation or through the directional element. This entry now covers only the SEL-351 and SEL-751, which were not read (outside the scope of both manual-reading groups); its values are unchanged and still single-source. [end of manual reading sel-line-feeder] Recorded because a phase overcurrent element supervised by this logic is not a plain overcurrent element at load. Check of 2026-12-07 by a second agent. The checker had no web search and no access to any SEL document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts only; it was not found again and was not found wrong. The ranges agree with those recorded for the SEL-311C (0.05-64.00 ohm at 5 A nominal); the 1 A range is five times the 5 A range with 300 V inputs (0.5-640 against 0.10-128.00 ohm).",
+   "id_sel_line_feeder": "351-751-load-encroachment-first-pass"
+  },
+  {
+   "model": "SEL-351S",
+   "id_sel_line_feeder": "351s-load-encroachment",
+   "element": "Load-encroachment logic (the SEL-351S has no phase distance elements). The logic supplies Relay Word bits ZLOUT, ZLIN and ZLOAD",
+   "shapes": [
+    "load region only: two angular sectors outside circles of radius ZLF (forward) and ZLR (reverse) in the positive-sequence impedance plane"
+   ],
+   "reach_unit": "secondary ohms. ZLF, ZLR: '0.10–128.00 Ω secondary (5 A nominal phase current inputs, IA, IB, IC)', '0.50–640.00 Ω secondary (1 A nominal phase current inputs, IA, IB, IC)' (Table 4.2, PDF p. 157, printed 4.5). Conversion: 'Ω primary • (CTR/PTR) = Ω secondary' (PDF p. 425, printed 9.55).",
+   "offset_convention": "not applicable",
+   "angle_setting": "PLAF, NLAF (maximum positive and negative load angle forward): –90° to +90°; PLAR, NLAR (maximum positive and negative load angle reverse): +90° to +270° (Table 4.2, PDF p. 157, printed 4.5)",
+   "direction": "ZLOUT: forward load (load flowing out); ZLIN: reverse load (load flowing in)",
+   "load_encroachment": "Enabled with ELOAD (= Y or N). Logic (Figure 4.2, PDF p. 156, printed 4.4): Z1 = V1/I1; ZLOUT = |Z1| > ZLF and 'PLAF > ∠Z1 > NLAF'; ZLIN = |Z1| > ZLR and 'NLAR > ∠Z1 > PLAR'; 'ZLOAD = ZLOUT + ZLIN'. 'The load-encroachment logic operates only if the positive-sequence current (I1) is greater than the Positive-Sequence Threshold defined in Figure 4.2' (PDF p. 157), which the figure gives as (phase channels nominal rating) • (0.1). Effect on overcurrent elements: not automatic. ZLOAD acts where the user puts it in a torque-control equation, for example '51P1TC = !ZLOAD*!LOP + 50P6' (PDF p. 159, printed 4.7), and 'the “!ZLOAD*!LOP” condition is effectively embedded in the positive-sequence voltage-polarized directional element logic' of Figure 4.21 (PDF p. 160, printed 4.8). A 51P element of the SEL-351S is blocked at load only if its torque control or its directional control contains ZLOAD. Example settings in Figure 4.2: PLAF = 26°, NLAF = –18°, PLAR = 162°, NLAR = 217°, ZLF = 11.90 Ω sec., ZLR = 19.00 Ω sec. (230 kV, 800 MVA forward, 500 MVA reverse, CT ratio 400, PT ratio 2000). 'The load-encroachment logic and settings in the SEL-351S are the same as those in the SEL-321.' (PDF p. 160, printed 4.8)",
+   "blinders": "none",
+   "sources": [
+    "L1"
+   ],
+   "status": "manual-read",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Entry split from the first-pass entry 'SEL-351, SEL-351S, SEL-751' and read in the SEL-351S manual of date code 20080103 [L1] on the page images named. Old value for ZLF/ZLR in the first pass: '0.05-64.00 ohm secondary (5 A nominal phase current inputs); 0.10-128.00 ohm secondary with 300 V voltage inputs; 0.5 to 640.00 ohm secondary (1 A nominal, SEL-351R)'. The SEL-351S manual prints only 0.10–128.00 Ω (5 A) and 0.50–640.00 Ω (1 A): twice the SEL-311C ranges. Old statement 'load-encroachment logic blocks the phase overcurrent elements': not found in this manual; see load_encroachment for what the manual says. [end of manual reading sel-line-feeder]"
   }
  ],
  "pickup_units": [
@@ -10327,51 +10726,107 @@
   },
   {
    "model": "SEL-351S",
-   "element": "51P phase time-overcurrent: 0.25-16.00 A, 0.01 A steps (5 A nominal); 0.05-3.20 A (1 A nominal). Residual-ground: 0.10-16.00 A (5 A nominal)",
+   "element": "Phase time-overcurrent elements 51P1T and 51P2T (operate on the maximum of the A-, B- and C-phase currents): pickup 51P1P, 51P2P 0.25–16.00 A secondary (5 A nominal phase current inputs), 0.05–3.20 A secondary (1 A nominal) (Table 3.1, PDF p. 101, printed 3.17); 0.01 A steps (Specifications, PDF p. 35, printed 1.13). Residual-ground time-overcurrent: 0.10–16.00 A (5 A nominal), 0.02–3.20 A (1 A nominal); neutral channel IN: 0.005–0.640 A (0.2 A nominal IN), 0.005–0.160 A (0.05 A nominal IN) (PDF p. 35).",
    "unit": "secondary A",
    "sources": [
     "S18",
-    "S17"
+    "S17",
+    "L1"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "51P phase time-overcurrent: 0.25-16.00 A, 0.01 A steps (5 A nominal); 0.05-3.20 A (1 A nominal). Residual-ground: 0.10-16.00 A (5 A nominal)",
+    "status": "single-source",
+    "sources": [
+     "S18",
+     "S17"
+    ]
+   },
+   "id_sel_line_feeder": "351s-51-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-351S manual of date code 20080103 [L1]. The first-pass values (0.25-16.00 A and 0.05-3.20 A phase; 0.10-16.00 A residual, 5 A nominal) are confirmed; the 1 A residual range and the neutral-channel ranges were added. Entered in secondary A: 'with the settings 51P1P = 6.00 A, and CTR = 120, setting DP1_0 = ::51P1P will display 720.00 A pri.' (PDF p. 327, printed 7.47; text layer). [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-311C",
-   "element": "Phase-to-phase fault detectors 50PP1-50PP4: 0.5-170.00 A P-P secondary (5 A nominal). Phase and residual fault detectors 50L1-50L4, 50GZ1-50GZ4: 0.5-100.00 A secondary (5 A nominal), 0.1-20.00 A secondary (1 A nominal). Time-overcurrent pickup range not found",
-   "unit": "secondary A",
+   "element": "Phase time-overcurrent element 51PT (operates on the maximum of the A-, B- and C-phase currents): pickup 51PP OFF, 0.25–16.00 A secondary (5 A nominal), OFF, 0.05–3.20 A secondary (1 A nominal) (PDF p. 95, printed 3.33); 0.01 A steps (Specifications, PDF p. 34, printed 1.12). Phase-to-phase fault detectors 50PP1–50PP4 of the mho zones: 0.50–170.00 A P-P secondary (5 A nominal), 0.10–34.00 A P-P secondary (1 A nominal), 0.01 A steps (Table 3.2, PDF p. 68, printed 3.6). Phase and residual current fault detectors of the ground distance zones: 0.5–100.00 A secondary (5 A nominal), 0.1–20.00 A secondary (1 A nominal) (Specifications, PDF p. 34).",
+   "unit": "secondary A (phase-to-phase fault detectors: secondary A of the phase-to-phase current difference)",
    "sources": [
-    "S21"
+    "S21",
+    "L2"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "Phase-to-phase fault detectors 50PP1-50PP4: 0.5-170.00 A P-P secondary (5 A nominal). Phase and residual fault detectors 50L1-50L4, 50GZ1-50GZ4: 0.5-100.00 A secondary (5 A nominal), 0.1-20.00 A secondary (1 A nominal). Time-overcurrent pickup range not found",
+    "unit": "secondary A",
+    "status": "single-source",
+    "sources": [
+     "S21"
+    ]
+   },
+   "id_sel_line_feeder": "311c-51-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-311C manual of date code 20070918 [L2]. First pass: 'Time-overcurrent pickup range not found'; now found (51PP). The fault-detector ranges of the first pass are confirmed. A front-panel example multiplies 51PP = 6.00 A secondary by CTR = 200 to show 1200.00 A primary (PDF p. 250, printed 7.42; text layer). [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-387 (SEL-387-0, -5, -6; taken as the basis for the SEL-387E, which was not confirmed separately)",
-   "element": "Winding and combined-current time-overcurrent pickup (51P1P and so on): 0.5-16.0 A (5 A model), 0.1-3.2 A (1 A model). Winding instantaneous and definite-time: 0.25-100.00 A (5 A), 0.05-20.00 A (1 A)",
-   "unit": "secondary A",
+   "element": "Winding inverse-time pickups 51PnP, 51QnP, 51NnP (n = winding 1 to 4) and combined-winding pickups 51PCmP, 51NCmP (m = 1: W1 + W2; m = 2: W3 + W4): 'Range: 1 A: OFF, (0.1–3.2), A secondary, in 0.01 A steps; 5 A: OFF, (0.5–16), A secondary, in 0.01 A steps' (PDF p. 118, printed 3.64; Specifications, PDF p. 30, printed 1.10: 0.5–16.0 A and 0.1–3.2 A). Instantaneous and definite-time pickups 50PnmP, 50QnmP, 50NnmP: 1 A: OFF, (0.05–20) A secondary; 5 A: OFF, (0.25–100) A secondary, in 0.01 A steps (PDF p. 118). Combined elements: the relay selects 'the greater of the two CT ratios, using this ratio as a common base in calculating the combined secondary current'; the pickup 'is a secondary quantity that the relay calculates by dividing the primary current pickup by the greater of the two CT ratios' (PDF p. 113, printed 3.59; Equations 3.42 to 3.45, PDF p. 113-114).",
+   "unit": "secondary A (combined-winding elements: secondary A on the greater of the two CT ratios)",
    "sources": [
     "S23",
-    "S24"
+    "S24",
+    "L6"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "Winding and combined-current time-overcurrent pickup (51P1P and so on): 0.5-16.0 A (5 A model), 0.1-3.2 A (1 A model). Winding instantaneous and definite-time: 0.25-100.00 A (5 A), 0.05-20.00 A (1 A)",
+    "unit": "secondary A",
+    "status": "single-source",
+    "sources": [
+     "S23",
+     "S24"
+    ]
+   },
+   "id_sel_line_feeder": "387-51-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-387-0, -5, -6 manual of date code 20100324 [L6]. First-pass ranges confirmed; setting names and the rule for the combined elements added. The worked example of the manual (Equation 3.44, PDF p. 114: 51PC1P = 8000 A / 400 = 20 A secondary) lies outside the printed setting range of 0.5–16 A; it is quoted as an illustration of the scaling only. The SEL-387E was not read. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-487E",
-   "element": "Ten unassigned inverse-time elements 51P01-51P10: 0.25-16.00 A secondary, 0.01 A steps (5 A nominal); 0.05-3.20 A secondary (1 A nominal). The operating quantity 51Oxx is selectable (phase, maximum-phase or sequence current, fundamental or rms; example 51O01 = IMAXTF), so the current a pickup refers to depends on 51Oxx",
+   "element": "Ten unassigned inverse-time elements (E51 = N, 1–10). The pickup 51Pnn (51P01 to 51P10) is a math variable: 0.25–16.00 A secondary (5 A nominal), 0.05–3.20 A secondary (1 A nominal), 0.01 A steps (Specifications, PDF p. 52, printed 1.16). The range follows the CT rating of the assigned terminal: 0.25 (lower limit) to 16.0 (upper limit) for a 5 A CT, 0.05 to 3.2 for a 1 A CT; for a combined terminal the first terminal in the order S, T, U, W, X decides (PDF p. 177-178, printed 4.53-4.54). A value outside the range is replaced by the limit and Relay Word bit 51MMnn asserts: 'Because 3.5 exceeds the upper range value of 3.2, the relay clamps the setting at 3.2 and asserts Relay Word bit 51MM01.' (PDF p. 178). The operating quantity 51Onn is selectable (phase, maximum-phase, combined-terminal and sequence currents, fundamental or rms; Table 4.5), so the current a pickup refers to depends on 51Onn.",
    "unit": "secondary A",
    "sources": [
-    "S14"
+    "S14",
+    "L5"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "Ten unassigned inverse-time elements 51P01-51P10: 0.25-16.00 A secondary, 0.01 A steps (5 A nominal); 0.05-3.20 A secondary (1 A nominal). The operating quantity 51Oxx is selectable (phase, maximum-phase or sequence current, fundamental or rms; example 51O01 = IMAXTF), so the current a pickup refers to depends on 51Oxx",
+    "status": "single-source",
+    "sources": [
+     "S14"
+    ]
+   },
+   "id_sel_line_feeder": "487e-51-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-487E manual of date code 20090626 [L5]. First-pass ranges confirmed; the limiting of out-of-range math-variable values was added. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A",
-   "element": "51P, 51G, 51N, 51Q: 0.50-16.00 A, 0.01 A steps (5 A models); 0.10-3.20 A (1 A models); 5.0-160.0 mA (50 mA neutral input); 0.13-2.00 mA (2.5 mA neutral input)",
-   "unit": "secondary A",
+   "element": "Maximum-phase time-overcurrent pickups 51P1P, 51P2P: OFF, 0.50–16.00 A (INOM = 5 A), OFF, 0.10–3.20 A (INOM = 1 A); defaults 6.00 and 1.20 (Table 4.9, PDF p. 103, printed 4.11). Per-phase (51A, 51B, 51C), negative-sequence (51Q), neutral (51N) and residual (51G) elements have their own pickups (Tables 4.8 to 4.12, PDF p. 102-107). Specifications (51P, 51G, 51N, 51Q; PDF p. 39, printed 1.13): 5 A models 0.50–16.00 A, 0.01 A steps; 1 A models 0.10–3.20 A, 0.01 A steps; 50 mA models 5.0–160.0 mA, 0.1 mA steps; 2.5 mA models 0.13–2.00 mA.",
+   "unit": "secondary A (A or mA at the relay terminals)",
    "sources": [
     "S9",
-    "S10"
+    "S10",
+    "L3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "51P, 51G, 51N, 51Q: 0.50-16.00 A, 0.01 A steps (5 A models); 0.10-3.20 A (1 A models); 5.0-160.0 mA (50 mA neutral input); 0.13-2.00 mA (2.5 mA neutral input)",
+    "unit": "secondary A",
+    "status": "single-source",
+    "sources": [
+     "S9",
+     "S10"
+    ]
+   },
+   "id_sel_line_feeder": "751a-51-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]. First-pass ranges confirmed; setting names and defaults added. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751",
@@ -10384,21 +10839,52 @@
   },
   {
    "model": "SEL-787",
-   "element": "51PnP winding phase time-overcurrent (also residual and negative-sequence per winding): OFF, 0.50-16.00 A (5 A model), 0.10-3.20 A (1 A model)",
+   "element": "Winding phase time-overcurrent pickup 51PnP (n = 1, 2): OFF, 0.50–16.00 A (5 A model), OFF, 0.10–3.20 A (1 A model), default OFF; '51P1T and 51P2T respond to the highest of A, B, and C phase currents' (Table 4.9, PDF p. 114, printed 4.34). Specifications for 51P, 51G, 51N, 51Q (PDF p. 37, printed 1.11): 5 A models 0.50–16.00 A, 0.01 A steps; 1 A models 0.10–3.20 A, 0.01 A steps.",
    "unit": "secondary A",
    "sources": [
-    "S12"
+    "S12",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "51PnP winding phase time-overcurrent (also residual and negative-sequence per winding): OFF, 0.50-16.00 A (5 A model), 0.10-3.20 A (1 A model)",
+    "status": "single-source",
+    "sources": [
+     "S12"
+    ]
+   },
+   "id_sel_line_feeder": "787-51-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]. First-pass ranges confirmed. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
-   "element": "87 differential elements: unrestrained pickup 1.0-20.0 and restrained pickup 0.10-1.00 in per unit of TAP (not an overcurrent element; recorded to prevent confusion)",
+   "element": "87 differential elements: 'Unrestrained Pickup Range: 1.0–20.0 in per unit of TAP'; 'Restrained Pickup Range: 0.10–1.00 in per unit of TAP' (Specifications, PDF p. 37, printed 1.11). Not an overcurrent element; recorded to prevent confusion.",
    "unit": "per unit of TAP (multiple of the winding TAP setting, which is in secondary A)",
    "sources": [
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "element": "87 differential elements: unrestrained pickup 1.0-20.0 and restrained pickup 0.10-1.00 in per unit of TAP (not an overcurrent element; recorded to prevent confusion)",
+    "status": "single-source",
+    "sources": [
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-87-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]; first-pass values confirmed. TAPn = MVA • 1000 / (√3 • VWDGn • CTRn) • C (PDF p. 101, printed 4.21); see instrument_transformer_settings. [end of manual reading sel-line-feeder]"
+  },
+  {
+   "id_sel_line_feeder": "387-87-pickup",
+   "model": "SEL-387 (SEL-387-0, -5, -6; taken as the basis for the SEL-387E, which was not confirmed separately)",
+   "element": "87 differential elements: restrained element operating current pickup O87P 'Range: 0.1–1.0 • TAP'; unrestrained element current pickup U87P 'Range: 1.0–20.0, in 0.1 steps • TAP' (PDF p. 65, printed 3.11). Not an overcurrent element; recorded to prevent confusion.",
+   "unit": "multiple of TAP (TAPn in secondary A; see instrument_transformer_settings)",
+   "sources": [
+    "L6"
+   ],
+   "status": "manual-read",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Entry added from the SEL-387 manual [L6]; the first pass had this only for the SEL-787. [end of manual reading sel-line-feeder]"
   }
  ],
  "instrument_transformer_settings": [
@@ -10493,130 +10979,277 @@
   {
    "model": "SEL-351S",
    "setting": "CTR, CTRN, PTR, PTRS",
-   "meaning": "Phase and neutral CT ratios; phase and synchronism-voltage (VS) PT ratios. PTRS is also used when VS carries a broken-delta 3V0 (VSCONN = 3V0)",
-   "unit_or_form": "ratio to 1; ranges not found (a revision note says the CTRN range was extended to 10,000)",
+   "meaning": "Phase (IA, IB, IC) and neutral (IN) CT ratios; phase PT ratio (wye-connected phase or delta-connected phase-to-phase PTs) and synchronism-voltage (VS) PT ratio. PTR and PTRS are also used when VS carries a broken-delta 3V0 (VSCONN = 3V0) (PDF p. 423-424, printed 9.53-9.54)",
+   "unit_or_form": "ratio to 1. CTR 'Phase (IA, IB, IC) Current Transformer Ratio (1–6000)'; CTRN 'Neutral (IN) Current Transformer Ratio (1–10000)'; PTR 'Potential Transformer Ratio (1.00–10000.00)'; PTRS 'Synchronism Voltage (VS) Potential Transformer Ratio (1.00–10000.00)' (settings sheet 1 of 36, PDF p. 429)",
    "sources": [
-    "S19"
+    "S19",
+    "L1"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Phase and neutral CT ratios; phase and synchronism-voltage (VS) PT ratios. PTRS is also used when VS carries a broken-delta 3V0 (VSCONN = 3V0)",
+    "unit_or_form": "ratio to 1; ranges not found (a revision note says the CTRN range was extended to 10,000)",
+    "status": "single-source",
+    "sources": [
+     "S19"
+    ]
+   },
+   "id_sel_line_feeder": "351s-ct-pt",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-351S manual of date code 20080103 [L1]. First pass: 'ranges not found'; now read on the settings sheet. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-311C",
    "setting": "PTRS",
-   "meaning": "Ratio of the transformer on the VS input (also for a zero-sequence voltage source on VS)",
-   "unit_or_form": "ratio to 1; range not found",
+   "meaning": "Ratio of the transformer on the synchronism voltage (VS) input",
+   "unit_or_form": "ratio to 1; 1.00–10000.00 (settings sheet, PDF p. 325, SET.1)",
    "sources": [
-    "S21"
+    "S21",
+    "L2"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Ratio of the transformer on the VS input (also for a zero-sequence voltage source on VS)",
+    "unit_or_form": "ratio to 1; range not found",
+    "status": "single-source",
+    "sources": [
+     "S21"
+    ]
+   },
+   "id_sel_line_feeder": "311c-ptrs",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-311C manual of date code 20070918 [L2]. First pass: 'range not found'. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-311C",
    "setting": "CTR, CTRP, PTR",
-   "meaning": "Phase CT ratio, polarising (IP) CT ratio, phase PT ratio",
-   "unit_or_form": "ratio to 1; names and ranges (CTR and CTRP 1-6000, PTR 1.00-10000.00) are a recollection",
-   "sources": [],
-   "status": "recollection-not-confirmed"
+   "meaning": "Phase (IA, IB, IC) CT ratio; polarising-current (IPOL) CT ratio; phase (VA, VB, VC) PT ratio, wye-connected. Line impedances are converted with 'Ω primary • (CTR/PTR) = Ω secondary' (PDF p. 321, printed 9.33)",
+   "unit_or_form": "ratio to 1; CTR 1–6000; CTRP 1–6000; PTR 1.00–10000.00 (settings sheet, PDF p. 325, SET.1)",
+   "sources": [
+    "L2"
+   ],
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Phase CT ratio, polarising (IP) CT ratio, phase PT ratio",
+    "unit_or_form": "ratio to 1; names and ranges (CTR and CTRP 1-6000, PTR 1.00-10000.00) are a recollection",
+    "status": "recollection-not-confirmed",
+    "sources": []
+   },
+   "id_sel_line_feeder": "311c-ctr-ptr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-311C manual of date code 20070918 [L2]. The first pass had names and ranges as a recollection; they are confirmed as printed. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-387 (basis for the SEL-387E)",
    "setting": "CTR1 to CTR4, MVA, VWDG1 to VWDG4, TAP1 to TAP4",
-   "meaning": "Winding CT ratios; transformer rating and winding line-to-line voltages from which the relay calculates the TAP values",
-   "unit_or_form": "ratio to 1; MVA; kV; TAP in secondary A. Names are a recollection; ranges not found. The SEL-387E adds PTR and voltage settings, not found",
-   "sources": [],
-   "status": "recollection-not-confirmed"
+   "meaning": "Winding CT ratios; maximum transformer capacity and winding line-to-line voltages, from which the relay calculates the TAP values when MVA is not OFF (with MVA = OFF the TAP values are entered directly)",
+   "unit_or_form": "CTR1–CTR4: ratio to 1, 'Range: 1–50000' ('the ratio is 2000/5 or 400. For this example, enter a value of 400'); MVA: 'OFF, 0.2–5000 MVA, in 0.1 MVA steps'; VWDG1–VWDG4: line-to-line kV, 'Range: 1–1000 kV, in 0.01 kV steps'; TAP1–TAP4: '1 A: 0.1–31 A, secondary, in 0.01 A steps; 5 A: 0.5–155 A, secondary, in 0.01 A steps'; 'TAPMAX/TAPMIN must be less than or equal to 7.5' (PDF p. 64, printed 3.10). Equation 3.11 (PDF p. 76, printed 3.22): TAPn = MVA • 1000 / (√3 • VWDGn • CTRn) • C, with C = 1 if WnCT = Y (wye-connected CTs) and C = √3 if WnCT = D (delta-connected CTs); the calculated taps must lie within 0.1 • IN and 31 • IN.",
+   "sources": [
+    "L6"
+   ],
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Winding CT ratios; transformer rating and winding line-to-line voltages from which the relay calculates the TAP values",
+    "unit_or_form": "ratio to 1; MVA; kV; TAP in secondary A. Names are a recollection; ranges not found. The SEL-387E adds PTR and voltage settings, not found",
+    "status": "recollection-not-confirmed",
+    "sources": []
+   },
+   "id_sel_line_feeder": "387-ct-tap",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-387-0, -5, -6 manual of date code 20100324 [L6]. The first pass had the names as a recollection and no ranges. No PT ratio and no nominal-voltage setting exists in this manual (text search for PTR and VNOM: none); the SEL-387E, which has voltage inputs, was not read. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-487E",
-   "setting": "CTRS, CTRT, CTRU, CTRW, CTRX",
-   "meaning": "CT ratios of current terminals S, T, U, W, X. The manual advises ratios that give 0.1 x INOM to 1.0 x INOM A secondary at maximum load and accepts a ratio mismatch of 25:1",
-   "unit_or_form": "ratio to 1; CTRS and CTRT 1-50000 (defaults 60 and 500); ranges of the others not found",
+   "setting": "CTRS, CTRT, CTRU, CTRW, CTRX (CTR[k]); CTCON[k]; CTRY1 to CTRY3",
+   "meaning": "CT ratios of current terminals S, T, U, W, X; CT connection (Y or D) of each terminal; ratios of the single-phase neutral CT inputs",
+   "unit_or_form": "ratio to 1 (primary rating divided by secondary rating): 'Always enter the CTR[k] (k = S, T, U, W, X) setting with reference to a 1 A secondary. For example if the S-winding CT ratio is 600/5 CT, then enter CTRS = 120.' CTR[k] 'Current Trans. Ratio Terminal [k] (1–50000)', default 100; CTCON[k] (Y, D), default Y; CTRY[Ø] (Ø = 1, 2, 3) 1–50000, default 100 (PDF p. 306, printed 6.6). With delta-connected CTs the relay scales the TAP value by √3, 'so always enter the phase CT ratio regardless of the CT connection'.",
    "sources": [
     "S14",
-    "S26"
+    "S26",
+    "L5"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "setting": "CTRS, CTRT, CTRU, CTRW, CTRX",
+    "meaning": "CT ratios of current terminals S, T, U, W, X. The manual advises ratios that give 0.1 x INOM to 1.0 x INOM A secondary at maximum load and accepts a ratio mismatch of 25:1",
+    "unit_or_form": "ratio to 1; CTRS and CTRT 1-50000 (defaults 60 and 500); ranges of the others not found",
+    "status": "single-source",
+    "sources": [
+     "S14",
+     "S26"
+    ]
+   },
+   "id_sel_line_feeder": "487e-ctr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-487E manual of date code 20090626 [L5]. Range 1–50000 confirmed for all five terminals. The first pass gave defaults 60 and 500 for CTRS and CTRT from search extracts; the table on PDF p. 306 prints the default 100 for CTR[k] (defaults of an application example elsewhere in the manual were not looked for). The quoted sentence 'with reference to a 1 A secondary' is followed by an example that divides by the 5 A secondary rating (600/5 = 120); the example is taken as the rule. The text calls the neutral CT settings CTRYA, CTRYB, CTRYC while the table calls them CTRY[Ø] with Ø = 1, 2, 3. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-487E",
-   "setting": "PTRV, PTRZ",
-   "meaning": "PT ratios of voltage terminals V and Z",
-   "unit_or_form": "ratio to 1; names are a recollection, not found in the search",
-   "sources": [],
-   "status": "recollection-not-confirmed"
+   "setting": "PTRV, PTRZ (PTR[n]); PTCON[n]",
+   "meaning": "PT ratios and PT connection of voltage terminals V and Z: 'The relay uses the potential transformer ratio (PTR) to convert measured secondary phase-to-neutral voltages into primary phase-phase voltages for display in the meter report.'",
+   "unit_or_form": "ratio to 1: PTR[n] (n = V, Z) 'Potential Trans. Ratio Terminal [n] (1–10000)', default 2000; PTCON[n] (Y, D), default Y (PDF p. 306, printed 6.6)",
+   "sources": [
+    "L5"
+   ],
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "setting": "PTRV, PTRZ",
+    "meaning": "PT ratios of voltage terminals V and Z",
+    "unit_or_form": "ratio to 1; names are a recollection, not found in the search",
+    "status": "recollection-not-confirmed",
+    "sources": []
+   },
+   "id_sel_line_feeder": "487e-ptr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-487E manual of date code 20090626 [L5]. The first pass had the names PTRV and PTRZ as a recollection; the manual prints PTR[n] with n = V, Z. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A",
    "setting": "CTR, CTRN",
-   "meaning": "Phase and neutral CT ratios",
-   "unit_or_form": "ratio to 1; 1-5000; default 120",
+   "meaning": "Phase and neutral CT ratios (example in the manual: 'Set CTR := 100/5 := 20')",
+   "unit_or_form": "ratio to 1; CTR 1–5000, default 120; CTRN 1–5000, default 120 (Table 4.2, PDF p. 95, printed 4.3; example on PDF p. 96)",
    "sources": [
-    "S9"
+    "S9",
+    "L3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Phase and neutral CT ratios",
+    "unit_or_form": "ratio to 1; 1-5000; default 120",
+    "status": "single-source",
+    "sources": [
+     "S9"
+    ]
+   },
+   "id_sel_line_feeder": "751a-ctr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]; first-pass values confirmed. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A",
    "setting": "PTR, PTRS",
-   "meaning": "Phase PT ratio and synchronism-check PT ratio",
-   "unit_or_form": "ratio to 1; 1.00-10000.00; PTR default 180",
+   "meaning": "Phase PT ratio and synchronism-check (VS input) PT ratio (example in the manual: 'Set PTR := 14400/120 := 120 and DELTA_Y := DELTA')",
+   "unit_or_form": "ratio to 1; PTR 1.00–10000.00, default 180; PTRS 1.00–10000.00, default 180 (Table 4.3, PDF p. 96, printed 4.4)",
    "sources": [
-    "S9"
+    "S9",
+    "L3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Phase PT ratio and synchronism-check PT ratio",
+    "unit_or_form": "ratio to 1; 1.00-10000.00; PTR default 180",
+    "status": "single-source",
+    "sources": [
+     "S9"
+    ]
+   },
+   "id_sel_line_feeder": "751a-ptr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]; first-pass values confirmed, PTRS default added. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A",
    "setting": "DELTA_Y",
-   "meaning": "Connection of the voltage transformers",
-   "unit_or_form": "WYE or DELTA (default DELTA)",
+   "meaning": "Connection of the voltage transformers: 'When phase-to-phase potentials are connected to the relay, set DELTA_Y to DELTA. When phase-to-neutral potentials are connected to the relay, set DELTA_Y to WYE.'",
+   "unit_or_form": "WYE or DELTA, default DELTA (Table 4.3, PDF p. 96, printed 4.4)",
    "sources": [
-    "S9"
+    "S9",
+    "L3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Connection of the voltage transformers",
+    "unit_or_form": "WYE or DELTA (default DELTA)",
+    "status": "single-source",
+    "sources": [
+     "S9"
+    ]
+   },
+   "id_sel_line_feeder": "751a-delta-y",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]; confirmed. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
-   "setting": "CTR1, CTR2",
-   "meaning": "Winding 1 and Winding 2 phase CT ratios (primary rating divided by secondary rating; example 600/5 gives CTR1 := 120)",
-   "unit_or_form": "ratio to 1; 1-5000 in the manual of date code 20090420 (default 100); 1-10000 for 5 A and 1-50000 for 1 A in the later manual, whose revision notes record the extension",
+   "setting": "CTR1, CTR2 (and W1CT, W2CT)",
+   "meaning": "Winding 1 and Winding 2 phase CT ratios (primary rating divided by secondary rating; example 'CTR1 := 600/5 := 120'); W1CT, W2CT give the CT connection (wye or delta)",
+   "unit_or_form": "ratio to 1; CTR1 1–5000, default 100; CTR2 1–5000, default 1000 (Table 4.2, PDF p. 83, printed 4.3; settings sheet, PDF p. 215, SET.1) in the manual of date code 20090420. The first pass reported 1–10000 for 5 A and 1–50000 for 1 A from a search extract of a later manual [S13]; that manual was not read.",
    "sources": [
     "S12",
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "setting": "CTR1, CTR2",
+    "meaning": "Winding 1 and Winding 2 phase CT ratios (primary rating divided by secondary rating; example 600/5 gives CTR1 := 120)",
+    "unit_or_form": "ratio to 1; 1-5000 in the manual of date code 20090420 (default 100); 1-10000 for 5 A and 1-50000 for 1 A in the later manual, whose revision notes record the extension",
+    "status": "single-source",
+    "sources": [
+     "S12",
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-ctr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]; the 2009 values are confirmed and the default of CTR2 was added. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
    "setting": "CTRN1",
    "meaning": "Neutral CT ratio",
-   "unit_or_form": "ratio to 1; 1-5000 (2009, default 120); 1-10000 for 5 A and 1-50000 for 1 A (later manual)",
+   "unit_or_form": "ratio to 1; 1–5000, default 120 (Table 4.3, PDF p. 84, printed 4.4) in the manual of date code 20090420. Later manual (search extract [S13], not read): 1–10000 for 5 A and 1–50000 for 1 A.",
    "sources": [
     "S12",
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "unit_or_form": "ratio to 1; 1-5000 (2009, default 120); 1-10000 for 5 A and 1-50000 for 1 A (later manual)",
+    "status": "single-source",
+    "sources": [
+     "S12",
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-ctrn",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]; confirmed. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
-   "setting": "PTR",
-   "meaning": "Phase PT ratio (hidden when the relay has no voltage inputs)",
-   "unit_or_form": "ratio to 1; 1.00-10000.00",
+   "setting": "PTR (with DELTA_Y and VIWDG)",
+   "meaning": "Phase PT ratio (relays with voltage inputs); DELTA_Y gives the PT connection; VIWDG (1 or 2) names the winding to which the voltage inputs belong",
+   "unit_or_form": "ratio to 1; 1.00–10000.00, default 120.00 (Table 4.3, PDF p. 84, printed 4.4)",
    "sources": [
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "setting": "PTR",
+    "meaning": "Phase PT ratio (hidden when the relay has no voltage inputs)",
+    "unit_or_form": "ratio to 1; 1.00-10000.00",
+    "status": "single-source",
+    "sources": [
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-ptr",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]; the first pass had the range from the later manual [S13] only. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
    "setting": "MVA, VWDG1, VWDG2, TAP1, TAP2",
-   "meaning": "Maximum transformer capacity; winding line-to-line voltages; TAP values calculated from MVA, winding voltage and CT ratio (example TAP1 = 3.14)",
-   "unit_or_form": "MVA; kV line-to-line (WDG2 L-L VOLTS 0.20-1000.00 kV); TAP in secondary A",
+   "meaning": "Maximum transformer capacity; winding line-to-line voltages; TAP values calculated from MVA, winding voltage, CT ratio and CT connection",
+   "unit_or_form": "MVA: OFF, 0.2–5000.0 MVA, default 50.0; VWDG1, VWDG2: line-to-line kV, 0.20–1000.00 kV, defaults 138.00 and 13.80 (Table 4.2, PDF p. 83, printed 4.3). TAPn = MVA • 1000 / (√3 • VWDGn • CTRn) • C, with C = 1 for wye-connected CTs and C = √3 for delta-connected CTs; 'The tap settings are within the range 0.1 • INOMn and 6.2 • INOMn'; 'The ratio TAPMAX/TAPMIN ≤ 7.5' (PDF p. 101, printed 4.21). TAP in secondary A.",
    "sources": [
     "S12",
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Maximum transformer capacity; winding line-to-line voltages; TAP values calculated from MVA, winding voltage and CT ratio (example TAP1 = 3.14)",
+    "unit_or_form": "MVA; kV line-to-line (WDG2 L-L VOLTS 0.20-1000.00 kV); TAP in secondary A",
+    "status": "single-source",
+    "sources": [
+     "S12",
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-mva-tap",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]. First-pass values confirmed; the TAP equation and its limits were added. Check with the defaults: 50 MVA, 138 kV, CTR1 = 100, wye CTs: 50000/(1.732 x 138 x 100) = 2.09 A. [end of manual reading sel-line-feeder]"
   }
  ],
  "nominal_settings": [
@@ -10669,31 +11302,64 @@
   {
    "model": "SEL-351S",
    "setting": "VNOM",
-   "meaning": "'PT nominal voltage (line-to-neutral {wye-connected PTs} or line-to-line {delta-connected PTs}, secondary)'. A range of 0.00-200.00 V was reported from a garbled extract.",
+   "meaning": "'PT Nominal Voltage (line-to-neutral {wye-connected} or line-to-line {delta-connected}) (OFF, 25.00–300.00 V secondary)' (settings sheet 1 of 36, PDF p. 429). 'Relay setting VNOM is the nominal secondary voltage connected to voltage inputs VA-VB-VC-N. For wye-connected PTs, VNOM is a phase-to-neutral secondary voltage value. For open-delta connected PTs, VNOM is a phase-to-phase secondary voltage value.' Examples: 10 kV system, wye-connected PTs 7200:120 V (PTR = 60): VNOM = 10000 V/(√3 • 60) = 96.22 V; 12.5 kV system, open-delta PTs 14000:115 V (PTR = 121.74): VNOM = 12500 V/121.74 = 102.68 V (PDF p. 424, printed 9.54). VNOM = OFF switches off a number of voltage-based features, among them the load-encroachment logic.",
    "sources": [
     "S18",
-    "S17"
+    "S17",
+    "L1"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "'PT nominal voltage (line-to-neutral {wye-connected PTs} or line-to-line {delta-connected PTs}, secondary)'. A range of 0.00-200.00 V was reported from a garbled extract.",
+    "status": "single-source",
+    "sources": [
+     "S18",
+     "S17"
+    ]
+   },
+   "id_sel_line_feeder": "351s-vnom",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-351S manual of date code 20080103 [L1]. Old value: 'A range of 0.00-200.00 V was reported from a garbled extract'; the manual prints OFF, 25.00–300.00 V secondary. The meaning (line-to-neutral for wye PTs, line-to-line for delta PTs, secondary volts) is confirmed. Line settings on the same sheet: Z1MAG 0.10–510.00 Ω secondary (5 A nom.), 0.50–2550.00 Ω secondary (1 A nom.); Z1ANG 50.00–90.00 degrees. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-311C",
-   "setting": "Z1MAG, Z1ANG (and Z0MAG, Z0ANG)",
-   "meaning": "Line impedance settings in secondary ohms and degrees; they take the place of a nominal-voltage setting for the distance elements. Out-of-step logic cannot be used when Z1ANG is less than 45 degrees. A nominal-voltage setting was not found.",
+   "setting": "Z1MAG, Z1ANG (and Z0MAG, Z0ANG); no VNOM setting",
+   "meaning": "Line impedance settings in secondary ohms and degrees: Z1MAG 0.05–255.00 Ω secondary (5 A nominal), 0.25–1275.00 Ω secondary (1 A nominal); Z1ANG 'Positive-sequence line impedance angle (5.00–90.00 degrees)'; Z0ANG 5.00–90.00 degrees (settings sheet, PDF p. 325, SET.1). Z1ANG is also the maximum torque angle of the mho phase elements (PDF p. 487, printed 13.37). The SEL-311C manual of date code 20070918 has no nominal-voltage setting: the settings sheets contain none and a text search for VNOM found none.",
    "sources": [
-    "S20"
+    "S20",
+    "L2"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "setting": "Z1MAG, Z1ANG (and Z0MAG, Z0ANG)",
+    "meaning": "Line impedance settings in secondary ohms and degrees; they take the place of a nominal-voltage setting for the distance elements. Out-of-step logic cannot be used when Z1ANG is less than 45 degrees. A nominal-voltage setting was not found.",
+    "status": "single-source",
+    "sources": [
+     "S20"
+    ]
+   },
+   "id_sel_line_feeder": "311c-line",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-311C manual of date code 20070918 [L2]. The first-pass sentence 'Out-of-step logic cannot be used when Z1ANG is less than 45 degrees' was seen only as a fragment in the text layer of PDF p. 84 and was not re-read. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A",
    "setting": "VNOM",
-   "meaning": "Nominal line voltage, always line-to-line: 'the VNOM setting is always in line-to-line voltage, even when set for a wye configuration'. Range 100-250 V (delta) or 100-440 V (wye) in the manual of date code 20090501; 20-250 V and 20-440 V in the manual of date code 20131025. The numbers indicate secondary volts; the unit basis was not read explicitly. Each range comes from one edition.",
+   "meaning": "Setting prompt 'LINE VOLTAGE': VNOM 100–250 V, 'The line voltage setting range is 100–440 if DELTA_Y := WYE'; default VNOM := 120 (Table 4.3, PDF p. 96, printed 4.4; settings sheet, PDF p. 253, SET.1). 'Note that the VNOM setting is always in line-to-line voltage, even when set for a wye configuration.' (PDF p. 97, printed 4.5).",
    "sources": [
     "S9",
-    "S10"
+    "S10",
+    "L3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Nominal line voltage, always line-to-line: 'the VNOM setting is always in line-to-line voltage, even when set for a wye configuration'. Range 100-250 V (delta) or 100-440 V (wye) in the manual of date code 20090501; 20-250 V and 20-440 V in the manual of date code 20131025. The numbers indicate secondary volts; the unit basis was not read explicitly. Each range comes from one edition.",
+    "status": "single-source",
+    "sources": [
+     "S9",
+     "S10"
+    ]
+   },
+   "id_sel_line_feeder": "751a-vnom",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]. This manual does not print the word 'secondary' next to VNOM; that the value is in secondary volts follows from the range, the unit V and the defaults (VNOM 120 with PTR 180) and is an inference. The ranges 20–250 V and 20–440 V of the manual of date code 20131025 come from the first-pass search extract [S10]; that edition was not read. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A, SEL-787, SEL-700G (specifications)",
@@ -10701,25 +11367,59 @@
    "meaning": "In the specifications INOM is the rated secondary current of the phase input, 1 A or 5 A according to the part number; accuracy statements such as '0.02 x INOM A secondary' refer to it.",
    "sources": [
     "S9",
-    "S10"
+    "S10",
+    "L3",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "single-source",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] SEL-751A [L3] PDF p. 39 (printed 1.13) and SEL-787 [L4] PDF p. 37 (printed 1.11): the specifications use INOM as the rated secondary current of the model ('5 A models', '1 A models'), for example 'Accuracy: ±5% of setting ±0.02 • INOM A secondary (Steady State pickup)'; the SEL-787 TAP limits use INOMn per winding (PDF p. 101). Confirmed for these two models by this agent; the SEL-700G belongs to the other SEL group. The status of this shared entry was not changed by this agent. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
    "setting": "VNOM",
-   "meaning": "Reported from the manual of date code 20090420: 'the rated transformer line-to-line voltage in kV at the protected winding determined by setting VIWDG', that is primary kV. Not checked against the later manual.",
+   "meaning": "Setting prompt 'NOMINAL VOLTAGE', default VNOM := 13.80 (Table 4.3, PDF p. 84, printed 4.4). 'VNOM is the rated transformer line-to-line voltage in kV at the protected winding determined by setting VIWDG.' (PDF p. 84). 'Valid nominal voltage is 100–250 V secondary (l-l) when DELTA_Y is DELTA; it is 100–440 V when DELTA_Y is WYE. Note that the VNOM setting is always in line-to-line primary kV, even when set for a wye configuration.' (PDF p. 85, printed 4.5). So VNOM is in PRIMARY kV line-to-line, unlike the SEL-751A (secondary volts line-to-line) and the SEL-351S (secondary volts, line-to-neutral for wye PTs).",
    "sources": [
-    "S12"
+    "S12",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "meaning": "Reported from the manual of date code 20090420: 'the rated transformer line-to-line voltage in kV at the protected winding determined by setting VIWDG', that is primary kV. Not checked against the later manual.",
+    "status": "single-source",
+    "sources": [
+     "S12"
+    ]
+   },
+   "id_sel_line_feeder": "787-vnom",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]; the first-pass reading (primary kV) is confirmed. The range of the setting is printed in two ways in this manual, see the separate entry 'VNOM (range)'. That the 'valid nominal voltage' in secondary volts is VNOM x 1000 / PTR is the reader's interpretation; the manual does not print the formula. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-487E",
-   "setting": "nominal voltage and current settings",
-   "meaning": "Not found. The SEL-487E has no CT nominal setting in the search results beyond INOM as the input rating (1 A or 5 A).",
-   "sources": [],
-   "status": "recollection-not-confirmed"
+   "setting": "VNOMV, VNOMZ (VNOM[n], n = V, Z)",
+   "meaning": "'VNOM is the nominal system line-to-line voltage in secondary volts.' VNOM[n] 'PT Nominal Voltage (L–L) Term. [n] (30–300 V, sec)', default 110 (PDF p. 306, printed 6.6). No nominal-current setting was found: the 1 A or 5 A rating belongs to the hardware of each current terminal, and the pickup range of a 51 element follows it (PDF p. 177).",
+   "sources": [
+    "L5"
+   ],
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "setting": "nominal voltage and current settings",
+    "meaning": "Not found. The SEL-487E has no CT nominal setting in the search results beyond INOM as the input rating (1 A or 5 A).",
+    "status": "recollection-not-confirmed",
+    "sources": []
+   },
+   "id_sel_line_feeder": "487e-vnom",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-487E manual of date code 20090626 [L5]. First pass: 'Not found'. [end of manual reading sel-line-feeder]"
+  },
+  {
+   "id_sel_line_feeder": "787-vnom-range",
+   "model": "SEL-787",
+   "setting": "VNOM (range)",
+   "meaning": "CONFLICT inside the manual of date code 20090420: Table 4.3 'Voltage Configuration Settings' (PDF p. 84, printed 4.4) prints the range '0.20–10000.00 kV'; the settings sheet (PDF p. 215, SET.1) prints 'NOMINAL VOLTAGE (0.20–1000.00 kV)'. The winding voltages VWDG1 and VWDG2 have 0.20–1000.00 kV in both places.",
+   "sources": [
+    "L4"
+   ],
+   "status": "conflict",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Both quotations read on the page images [L4]. The Modbus register map gives a maximum of 1000 for VNOM (PDF p. 441, printed E.23; text layer). 1000.00 kV is the more likely upper limit, but the manual does not settle it. [end of manual reading sel-line-feeder]"
   }
  ],
  "accuracy": [
@@ -10790,31 +11490,63 @@
   {
    "model": "SEL-351S",
    "quantity": "pickup",
-   "statement": "Pickup: ±0.05 A secondary and ±3% of setting (5 A nominal phase current inputs, IA, IB, IC)",
+   "statement": "Time-overcurrent elements, steady-state pickup accuracy: ±0.05 A secondary and ±3% of setting (5 A nominal phase current inputs IA, IB, IC); ±0.01 A secondary and ±3% of setting (1 A nominal) (PDF p. 102, printed 3.18; Specifications, PDF p. 35, printed 1.13). Neutral channel IN: ±0.005 A and ±3% of setting (0.2 A nominal), ±0.001 A and ±5% of setting (0.05 A nominal) (PDF p. 35).",
    "sources": [
     "S17",
-    "S18"
+    "S18",
+    "L1"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Pickup: ±0.05 A secondary and ±3% of setting (5 A nominal phase current inputs, IA, IB, IC)",
+    "status": "single-source",
+    "sources": [
+     "S17",
+     "S18"
+    ]
+   },
+   "id_sel_line_feeder": "351s-acc-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-351S manual of date code 20080103 [L1]; first-pass value confirmed, 1 A and neutral-channel lines added. Both parts apply together ('and'). [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-351S",
    "quantity": "operate time",
-   "statement": "Curve Timing: ±1.50 cycles and ±4% of curve time for currents between (and including) 2 and 30 multiples of pickup.",
+   "statement": "'Curve Timing: ±1.50 cycles and ±4% of cure time for currents between (and including) 2 and 30 multiples of pickup' (PDF p. 102, printed 3.18; 'cure' is a misprint of 'curve'). Specifications (PDF p. 35, printed 1.13): ±1.50 cycles and ±4% of curve time for current between 2 and 30 multiples of pickup; ±3.50 cycles and ±4% of curve time for the 0.05 A nominal neutral channel.",
    "sources": [
-    "S17"
+    "S17",
+    "L1"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Curve Timing: ±1.50 cycles and ±4% of curve time for currents between (and including) 2 and 30 multiples of pickup.",
+    "status": "single-source",
+    "sources": [
+     "S17"
+    ]
+   },
+   "id_sel_line_feeder": "351s-acc-time",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-351S manual of date code 20080103 [L1]; first-pass value confirmed. Stated range: 2 to 30 multiples of pickup, limits included; no accuracy is stated below 2 or above 30 multiples. Both parts apply together ('and'). [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-311C",
    "quantity": "pickup",
-   "statement": "Mho phase distance, steady-state accuracy: ±5% of setting at line angle for 30 <= SIR <= 60; ±3% of setting at line angle for SIR < 30. Transient Overreach: <5% of setting plus steady-state accuracy. (Manuals of date codes 20070918 and 20120111.)",
+   "statement": "Mho phase distance elements, Zones 1–4: 'Accuracy: ±5% of setting at line angle for 30 ≤ SIR ≤ 60; ±3% of setting at line angle for SIR < 30'; 'Transient Overreach: <5% of setting plus steady-state accuracy' (Table 3.2, PDF p. 68, printed 3.6; Specifications, PDF p. 34, printed 1.12). Manual of date code 20070918.",
    "sources": [
     "S20",
-    "S21"
+    "S21",
+    "L2"
    ],
-   "status": "conflict"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Mho phase distance, steady-state accuracy: ±5% of setting at line angle for 30 <= SIR <= 60; ±3% of setting at line angle for SIR < 30. Transient Overreach: <5% of setting plus steady-state accuracy. (Manuals of date codes 20070918 and 20120111.)",
+    "status": "conflict",
+    "sources": [
+     "S20",
+     "S21"
+    ]
+   },
+   "id_sel_line_feeder": "311c-acc-mho",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read on the page in the SEL-311C manual of date code 20070918 [L2]: this edition prints ±5 % (SIR 30 to 60) and ±3 % (SIR below 30). The status was 'conflict' because a garbled search extract of the SEL-311C-1 manual of date code 20140730 seemed to give ±10 % and ±5 % (next entry); that manual is not on disk and was not read, so the question whether the later SEL-311C-1 has other values stays open. The accuracy is stated at the line angle only; no figure is given for other angles. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-311C",
@@ -10823,99 +11555,216 @@
    "sources": [
     "S21"
    ],
-   "status": "conflict"
+   "status": "conflict",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Not resolved by the manual reading: the SEL-311C manual of date code 20070918 [L2] prints ±5 % for 30 ≤ SIR ≤ 60 and ±3 % for SIR < 30 (PDF p. 68 and p. 34). The SEL-311C-1 manual of date code 20140730 was not available as a file, so this extract could not be checked; status left as it was. [end of manual reading sel-line-feeder]",
+   "id_sel_line_feeder": "311c-acc-mho-2014-extract"
   },
   {
    "model": "SEL-311C",
    "quantity": "operate time",
-   "statement": "Time-overcurrent curve timing: ±1.50 cycles and ±4% of curve time for currents between 2 and 30 multiples of pickup (SEL-311C-1, date code 20140730).",
+   "statement": "Time-overcurrent elements: 'Curve Timing: ±1.50 cycles and ±4% of curve time for currents between (and including) 2 and 30 multiples of pickup' (PDF p. 96, printed 3.34; Specifications, PDF p. 34, printed 1.12). Manual of date code 20070918.",
    "sources": [
-    "S21"
+    "S21",
+    "L2"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Time-overcurrent curve timing: ±1.50 cycles and ±4% of curve time for currents between 2 and 30 multiples of pickup (SEL-311C-1, date code 20140730).",
+    "status": "single-source",
+    "sources": [
+     "S21"
+    ]
+   },
+   "id_sel_line_feeder": "311c-acc-time",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-311C manual of date code 20070918 [L2]; same values as the first-pass extract of the SEL-311C-1 manual of date code 20140730 [S21] (an extract, not a second document read). [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-387 (basis for the SEL-387E)",
    "quantity": "pickup",
-   "statement": "Winding time-overcurrent elements: steady-state pickup accuracy ±3% ±0.10 A (5 A model); transient ±5% ±0.10 A (5 A model).",
+   "statement": "Winding and combined-current time-overcurrent elements, pickup accuracy (A secondary): 5 A model: steady state ±3% ±0.10 A, transient ±5% ±0.10 A; 1 A model: steady state ±3% ±0.02 A, transient ±5% ±0.02 A; for the negative-sequence elements the transient figure is ±6% (Specifications, PDF p. 30, printed 1.10).",
    "sources": [
     "S23",
-    "S24"
+    "S24",
+    "L6"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Winding time-overcurrent elements: steady-state pickup accuracy ±3% ±0.10 A (5 A model); transient ±5% ±0.10 A (5 A model).",
+    "status": "single-source",
+    "sources": [
+     "S23",
+     "S24"
+    ]
+   },
+   "id_sel_line_feeder": "387-acc-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-387-0, -5, -6 manual of date code 20100324 [L6]; first-pass 5 A values confirmed, 1 A values added. The SEL-387E was not read. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-387 (basis for the SEL-387E)",
    "quantity": "operate time",
-   "statement": "Curve timing accuracy: ±4% ±1.5 cycles for current between 2 and 30 multiples of pickup.",
+   "statement": "Curve timing accuracy: ±4% ±1.5 cycles for current between 2 and 30 multiples of pickup. 'Note: For the combined current elements, 30 multiples of pickup is the sum of the currents in the two windings.' Reset: induction-disk reset emulation or 1 cycle linear reset (Specifications, PDF p. 30, printed 1.10).",
    "sources": [
-    "S23"
+    "S23",
+    "L6"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Curve timing accuracy: ±4% ±1.5 cycles for current between 2 and 30 multiples of pickup.",
+    "status": "single-source",
+    "sources": [
+     "S23"
+    ]
+   },
+   "id_sel_line_feeder": "387-acc-time",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-387-0, -5, -6 manual of date code 20100324 [L6]; first-pass value confirmed. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-487E",
    "quantity": "pickup",
-   "statement": "Inverse-time overcurrent elements, steady-state accuracy: ±0.05 A plus ±3% of setting (5 A nominal).",
+   "statement": "Adaptive and combined time-overcurrent elements (51), steady-state pickup accuracy: ±0.05 A plus ±3% of setting (5 A nominal); ±0.01 A plus ±3% of setting (1 A nominal) (Specifications, PDF p. 52, printed 1.16).",
    "sources": [
-    "S14"
+    "S14",
+    "L5"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Inverse-time overcurrent elements, steady-state accuracy: ±0.05 A plus ±3% of setting (5 A nominal).",
+    "status": "single-source",
+    "sources": [
+     "S14"
+    ]
+   },
+   "id_sel_line_feeder": "487e-acc-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-487E manual of date code 20090626 [L5]; first-pass value confirmed, 1 A line added. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-487E",
    "quantity": "operate time",
-   "statement": "Curve timing accuracy: ±1.50 cycles plus ±4% of curve time for current between 2 and 30 multiples of pickup. Curves operate on definite time for current greater than 30 multiples of pickup.",
+   "statement": "'Curve Timing Accuracy: ±1.50 cycles plus ±4% of curve time (for current between 2 and 30 multiples of pickup)'. 'Curves operate on definite time for current greater than 30 multiples of pickup'. Reset: 1 power cycle or electromechanical reset emulation (Specifications, PDF p. 52, printed 1.16).",
    "sources": [
-    "S14"
+    "S14",
+    "L5"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Curve timing accuracy: ±1.50 cycles plus ±4% of curve time for current between 2 and 30 multiples of pickup. Curves operate on definite time for current greater than 30 multiples of pickup.",
+    "status": "single-source",
+    "sources": [
+     "S14"
+    ]
+   },
+   "id_sel_line_feeder": "487e-acc-time",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-487E manual of date code 20090626 [L5]; first-pass value confirmed. The U4 curve of this relay is in conflict (see time_overcurrent_curves, 'U4 (SEL-487E)'), so 'curve time' is not defined for U4 until that is settled. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-751A",
    "quantity": "pickup",
-   "statement": "Accuracy: ±5% of setting ±0.02 • INOM A secondary (given for the 50P, 50G, 50N elements; the search extract reports the same formula in the inverse-time table of the manual of date code 20131025).",
+   "statement": "Inverse-time overcurrent elements (51P, 51G, 51N, 51Q): 'Accuracy: ±5% of setting ±0.02 • INOM A secondary (Steady State pickup)' (Specifications, PDF p. 39, printed 1.13); with INOM = 5 A the fixed part is ±0.10 A, with INOM = 1 A it is ±0.02 A.",
    "sources": [
-    "S10"
+    "S10",
+    "L3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Accuracy: ±5% of setting ±0.02 • INOM A secondary (given for the 50P, 50G, 50N elements; the search extract reports the same formula in the inverse-time table of the manual of date code 20131025).",
+    "status": "single-source",
+    "sources": [
+     "S10"
+    ]
+   },
+   "id_sel_line_feeder": "751a-acc-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3] under the heading of the inverse-time elements; the first pass had the formula from the instantaneous elements and from a later edition. The accuracy of the 50 mA and 2.5 mA neutral inputs was not recorded. [end of manual reading sel-line-feeder]"
   },
   {
-   "model": "SEL-751A, SEL-751",
+   "model": "SEL-751",
    "quantity": "operate time",
    "statement": "Inverse-time overcurrent: ±1.5 cycles, plus ±4% between 2 and 30 multiples of pickup (within rated range of current).",
    "sources": [
     "S11",
     "S10"
    ],
-   "status": "single-source"
+   "status": "single-source",
+   "id_sel_line_feeder": "751-acc-time-first-pass",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] The SEL-751A was taken out of this entry and has its own entry read from its manual [L3]; this entry now covers the SEL-751 only, which was not read. Statement and status unchanged. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
    "quantity": "operate time",
-   "statement": "Inverse-time overcurrent: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (manual of date code 20150130). Time dial US 0.50-15.00, IEC 0.05-1.00, 0.01 steps.",
+   "statement": "Inverse-time overcurrent elements (51P, 51G, 51N, 51Q): 'Accuracy: ±1.5 cycles, ±4% between 2 and 30 multiples of pickup (within rated range of current)'. Time dial US 0.50–15.00, IEC 0.05–1.00, 0.01 steps (Specifications, PDF p. 37, printed 1.11, manual of date code 20090420).",
    "sources": [
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "conflict"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "Inverse-time overcurrent: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (manual of date code 20150130). Time dial US 0.50-15.00, IEC 0.05-1.00, 0.01 steps.",
+    "status": "conflict",
+    "sources": [
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-acc-time",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Conflict resolved by reading the page of the manual of date code 20090420 [L4]: under 'Inverse Time Overcurrent (51P, 51G, 51N, 51Q)' it prints ±1.5 cycles, ±4 %, the same as the first-pass extract of the manual of date code 20150130 [S13]. The line '±5 cycles, ±5% between 2 and 30 multiples of pickup' of the 2009 manual stands under 'Restricted Earth Fault (REF)' (next entry) and does not concern the 51 elements. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
    "quantity": "operate time",
-   "statement": "CONFLICT, to be checked: the search extract of the manual of date code 20090420 reports '±5 cycles, ±5% between 2 and 30 multiples of pickup (within rated range of current)'; it is not certain that this line belongs to the 51 elements.",
+   "statement": "Restricted earth fault (REF) element, NOT the 51 elements: 'ANSI Extremely Inverse TOC Curve (U4 with 0.5 Time Dial)', 'Accuracy: ±5 cycles, ±5% between 2 and 30 multiples of pickup (within rated range of current)' (Specifications, PDF p. 37, printed 1.11, manual of date code 20090420).",
    "sources": [
-    "S12"
+    "S12",
+    "L4"
    ],
-   "status": "conflict"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "CONFLICT, to be checked: the search extract of the manual of date code 20090420 reports '±5 cycles, ±5% between 2 and 30 multiples of pickup (within rated range of current)'; it is not certain that this line belongs to the 51 elements.",
+    "status": "conflict",
+    "sources": [
+     "S12"
+    ]
+   },
+   "id_sel_line_feeder": "787-acc-ref-time",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Old statement: 'CONFLICT, to be checked: the search extract of the manual of date code 20090420 reports ±5 cycles, ±5% between 2 and 30 multiples of pickup (within rated range of current); it is not certain that this line belongs to the 51 elements.' Read on the page [L4]: the line belongs to the REF element. No conflict remains. [end of manual reading sel-line-feeder]"
   },
   {
    "model": "SEL-787",
    "quantity": "pickup",
-   "statement": "87 differential pickup accuracy: ±5% plus ±0.10 A (5 A model), ±5% plus ±0.02 A (1 A model). The 51 pickup accuracy line was not found.",
+   "statement": "Inverse-time overcurrent elements (51P, 51G, 51N, 51Q): 'Accuracy: ±5% of setting ±0.02 • INOM A secondary (Steady State pickup)'. 87 differential pickup accuracy (A secondary): ±5% ±0.10 A (5 A model), ±5% ±0.02 A (1 A model). REF pickup accuracy: ±5% ±0.10 A (5 A model), ±5% ±0.02 A (1 A model) (Specifications, PDF p. 37, printed 1.11).",
    "sources": [
-    "S13"
+    "S13",
+    "L4"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "values_before_manual_reading_sel_line_feeder": {
+    "statement": "87 differential pickup accuracy: ±5% plus ±0.10 A (5 A model), ±5% plus ±0.02 A (1 A model). The 51 pickup accuracy line was not found.",
+    "status": "single-source",
+    "sources": [
+     "S13"
+    ]
+   },
+   "id_sel_line_feeder": "787-acc-pickup",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-787 manual of date code 20090420 [L4]. First pass: 'The 51 pickup accuracy line was not found'; now read. The 87 values of the first pass are confirmed. [end of manual reading sel-line-feeder]"
+  },
+  {
+   "id_sel_line_feeder": "311c-acc-51-pickup",
+   "model": "SEL-311C",
+   "quantity": "pickup",
+   "statement": "Time-overcurrent elements, pickup: ±0.05 A secondary and ±3% of setting (5 A nominal); ±0.01 A secondary and ±3% of setting (1 A nominal) (PDF p. 96, printed 3.34; Specifications, PDF p. 34, printed 1.12). Phase-to-phase fault detectors 50PP1–50PP4: ±0.05 A and ±3% of setting (5 A nominal), ±0.01 A and ±3% of setting (1 A nominal); transient overreach <5% of pickup (Table 3.2, PDF p. 68, printed 3.6).",
+   "sources": [
+    "L2"
+   ],
+   "status": "manual-read",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Entry added from the SEL-311C manual of date code 20070918 [L2]; the first pass had no pickup accuracy for the 51 element. [end of manual reading sel-line-feeder]"
+  },
+  {
+   "id_sel_line_feeder": "751a-acc-time",
+   "model": "SEL-751A",
+   "quantity": "operate time",
+   "statement": "Inverse-time overcurrent elements (51P, 51G, 51N, 51Q): 'Accuracy: ±1.5 cycles, ±4% between 2 and 30 multiples of pickup (within rated range of current)' (Specifications, PDF p. 39, printed 1.13). Time adders 51_CT and 51_MR are not part of this statement (they are assumed zero in the curves, PDF p. 101).",
+   "sources": [
+    "L3"
+   ],
+   "status": "manual-read",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]; the first pass had this in a shared entry 'SEL-751A, SEL-751' from extracts of other documents. [end of manual reading sel-line-feeder]"
   }
  ],
  "open_items": [
