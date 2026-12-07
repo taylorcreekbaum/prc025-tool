@@ -134,6 +134,8 @@ fn defaults_cannot_produce_a_pass() {
             }
             Component::Ct(ct) => {
                 assert_eq!((ct.primary_a, ct.secondary_a), (None, None));
+                // No silent wye connection (finding V-08).
+                assert_eq!(ct.connection, None);
                 assert_eq!(ct.basis.source, RatioSource::Unverified);
             }
             Component::Vt(vt) => assert_eq!((vt.ratio_primary, vt.ratio_secondary), (None, None)),
@@ -145,7 +147,7 @@ fn defaults_cannot_produce_a_pass() {
                     matches!(&relay.inputs[0].config, InputConfig::Current(c) if *c == CurrentInputConfig::default())
                 );
                 assert!(
-                    matches!(&relay.inputs[1].config, InputConfig::Voltage(v) if v.vt_ratio.is_none())
+                    matches!(&relay.inputs[1].config, InputConfig::Voltage(v) if v.vt_ratio.is_none() && v.nominal_voltage_basis.is_none())
                 );
                 assert!(relay.elements.is_empty());
             }
@@ -153,6 +155,57 @@ fn defaults_cannot_produce_a_pass() {
     }
     assert_eq!(TripUnit::default().plug_a, None);
     assert!(!TripUnit::default().non_adjustable);
+
+    // Finding V-08: five values that a calculation reads had a default that
+    // could turn a fail into a pass. A file that does not hold them is read
+    // as "not entered": never as wye CTs, a line-to-line voltage, one unit
+    // or an offset of zero.
+    let ct: Ct = serde_json::from_value(json!({ "primaryA": 25000.0, "secondaryA": 5.0 })).unwrap();
+    assert_eq!(ct.connection, None);
+    let resource: AsyncResource = serde_json::from_value(json!({ "unitMva": 2.5 })).unwrap();
+    assert_eq!(resource.unit_count, None);
+    let input: VoltageInputConfig =
+        serde_json::from_value(json!({ "nominalVoltage": 66.4 })).unwrap();
+    assert_eq!(input.nominal_voltage_basis, None);
+    let controlled: VoltageControlledSettings =
+        serde_json::from_value(json!({ "controlVoltage": 50.0 })).unwrap();
+    assert_eq!(controlled.voltage_unit, None);
+    let restrained: VoltageRestrainedSettings =
+        serde_json::from_value(json!({ "fullRestraintVoltage": 115.0 })).unwrap();
+    assert_eq!(restrained.voltage_unit, None);
+    let distance: DistanceSettings =
+        serde_json::from_value(json!({ "shape": "mho", "reach": 8.3, "mtaDeg": 85.0 })).unwrap();
+    assert_eq!(distance.offset, None);
+    // An explicit zero is an entry.
+    let through_origin: DistanceSettings =
+        serde_json::from_value(json!({ "reach": 8.3, "offset": 0.0 })).unwrap();
+    assert_eq!(through_origin.offset, Some(0.0));
+
+    // A statement that takes an element out of the study has no default
+    // basis, and a conversion the tool cannot derive has no default value.
+    let line: Line = serde_json::from_value(json!({ "exportOnly": false })).unwrap();
+    assert!(line.export_basis.is_empty());
+    let breaker: Breaker = serde_json::from_value(json!({ "normallyOpen": true })).unwrap();
+    assert!(breaker.normally_open_basis.is_empty());
+    let element: ProtectionElement = serde_json::from_value(
+        json!({ "id": "e", "function": { "type": "distance" }, "appliedOn": "generatingUnit",
+                "notLoadResponsive": "Ground element" }),
+    )
+    .unwrap();
+    assert!(element.applied_on_basis.is_empty());
+    assert!(element.not_load_responsive_reference.is_empty());
+    assert_eq!(element.delta_ct_conversion, None);
+    assert_eq!(
+        DeltaCtConversion::default(),
+        DeltaCtConversion {
+            factor: None,
+            angle_deg: None,
+            reference: String::new()
+        }
+    );
+    let simulation = SimulationResult::default();
+    assert!(simulation.case.is_empty() && simulation.location.is_none());
+    assert_eq!(SyncGenerator::default().not_counted_basis, "");
 }
 
 #[test]
@@ -167,9 +220,12 @@ fn study_defaults_follow_the_owner_decisions() {
         study.reactive_with_synchronous,
         ReactiveWithSynchronous::Exclude
     );
+    // The stricter sum of the Option 5b capability is the default (finding
+    // V-09): it cannot pass an element the standard's example would fail.
+    assert_eq!(study.capability_sum, CapabilitySum::Arithmetic);
     assert_eq!(
         serde_json::to_value(&study).unwrap(),
-        json!({ "voltageIteration": "exact", "restraintEvaluation": "atFullVoltage", "reactiveWithSynchronous": "exclude" })
+        json!({ "voltageIteration": "exact", "restraintEvaluation": "atFullVoltage", "reactiveWithSynchronous": "exclude", "capabilitySum": "arithmetic" })
     );
 }
 
@@ -187,7 +243,7 @@ fn element_templates_are_unset_and_distinct() {
         assert_eq!(element.acceptance, None);
         match &element.function {
             ElementFunction::Distance(d) => {
-                assert_eq!((d.reach, d.mta_deg), (None, None));
+                assert_eq!((d.reach, d.mta_deg, d.offset), (None, None, None));
                 assert_eq!(element.direction, Direction::TowardTransmission);
                 assert_eq!(element.voltage_input.as_deref(), Some("v"));
             }
@@ -195,8 +251,11 @@ fn element_templates_are_unset_and_distinct() {
             ElementFunction::VoltageRestrained(v) => {
                 assert_eq!((v.pickup, v.full_restraint_voltage), (None, None));
                 assert_eq!(v.restraint, None);
+                assert_eq!(v.voltage_unit, None);
             }
-            ElementFunction::VoltageControlled(v) => assert_eq!(v.control_voltage, None),
+            ElementFunction::VoltageControlled(v) => {
+                assert_eq!((v.control_voltage, v.voltage_unit), (None, None))
+            }
         }
     }
     // An element as stored needs only an id and a function.
@@ -304,6 +363,14 @@ fn full_project_exercises_every_variant() {
         // capability curve
         "\"capabilityCurve\":{",
         "\"logLog\"",
+        "\"vectorAtRatedPowerFactor\"",
+        // statements with their basis, conversion on delta CTs
+        "\"appliedOnBasis\":\"Relay 21G",
+        "\"notLoadResponsiveReference\":\"Settings file",
+        "\"normallyOpenBasis\":\"Key interlock",
+        "\"deltaCtConversion\":{",
+        "\"connection\":\"delta\"",
+        "\"unitCount\":20",
     ] {
         assert!(
             text.contains(needle),
@@ -854,6 +921,7 @@ fn codes_are_unique_kebab_case_and_documented() {
         "excluded",
         "notApplicable",
         "reviewRequired",
+        "entityEvaluated",
     ] {
         assert!(catalog
             .status_codes
@@ -1004,6 +1072,25 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "v02-uat-measurement-below-unit-basis",
     "v02-uat-measurement-no-association",
     "v02-uat-measurement-usable",
+    "v03-remote-end-relay",
+    "v04-parallel-gsu-different-taps",
+    "v04-parallel-gsu-transformers",
+    "v05-figure5-unit-terminal-with-tap",
+    "v06-relay-between-unit-and-gsu",
+    "v07-distance-toward-generation",
+    "v08-unit-count-not-entered",
+    "v08-values-without-default",
+    "v09-option-5b-arithmetic-sum",
+    "v09-option-5b-vector-sum",
+    "v10-capability-below-rated",
+    "v11-generating-unit-not-connected",
+    "v11-open-device-and-unit-behind-uat",
+    "v12-shared-uat-feeder",
+    "v14-no-criterion-and-delta-cts",
+    "v15-configurations-without-aggregate",
+    "v16-option-5b-on-the-gsu",
+    "v17-statements-need-a-basis",
+    "v18-exclusion-7-at-a-generator",
 );
 
 /// Version 1 files, one per case of the migration (architecture 20.3).
@@ -1016,6 +1103,7 @@ const V1_CASES: &[(&str, &str)] = fixtures!("v1":
     "f-tap-changers",
     "g-unknown-keys",
     "h-supervisor",
+    "i-no-silent-defaults",
 );
 
 fn parse<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> T {
@@ -1035,8 +1123,8 @@ fn strings(value: &Value) -> Vec<String> {
 #[test]
 fn case_fixtures_follow_the_contract() {
     use crate::result::{
-        Application, Availability, ExclusionCheck, LocationClass, MeasurementUse, SplitOutcome,
-        Status,
+        Application, Availability, CharacteristicOrientation, ExclusionCheck, LocationClass,
+        MeasurementUse, SplitOutcome, Status,
     };
     let catalog = catalog();
     let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code == code);
@@ -1093,6 +1181,59 @@ fn case_fixtures_follow_the_contract() {
                 match key.as_str() {
                     "status" => status = Some(parse::<Status>(value, &at)),
                     "statusCode" => {}
+                    "calculatedStatus" => {
+                        let _: Status = parse(value, &at);
+                    }
+                    "simulationLocation" => {
+                        let _: SimulationLocation = parse(value, &at);
+                    }
+                    "applicationCandidates" => {
+                        let candidates: Vec<Application> = parse(value, &at);
+                        assert!(!candidates.is_empty(), "{at}");
+                    }
+                    "onGsu" | "atUnit" => assert!(value.is_boolean(), "{at}: {key}"),
+                    "orientation" => {
+                        let _: CharacteristicOrientation = parse(value, &at);
+                    }
+                    "reachAtLoadAngle" => assert!(value.is_number(), "{at}"),
+                    "transformerShares" => {
+                        let mut sum = 0.0;
+                        for (id, share) in value.as_object().unwrap() {
+                            assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
+                            sum += share.as_f64().unwrap();
+                        }
+                        assert!((sum - 1.0_f64).abs() < 1e-3, "{at}: shares add up to {sum}");
+                    }
+                    "capabilityCurrent" => {
+                        let number = |key: &str| {
+                            value[key]
+                                .as_f64()
+                                .unwrap_or_else(|| panic!("{at}: capabilityCurrent.{key}"))
+                        };
+                        // The arithmetic sum is never below the vector sum.
+                        assert!(number("arithmetic") >= number("vector"), "{at}");
+                        assert!(number("limitingTimeS") > 0.0, "{at}");
+                    }
+                    "missing" => {
+                        for missing in value.as_array().unwrap() {
+                            let id = missing["at"].as_str().unwrap();
+                            assert!(
+                                node_ids.contains(id) || element_ids.contains(id),
+                                "{at}: missing input at {id}"
+                            );
+                            let path = missing["path"].as_str().unwrap();
+                            let root = path.split(['.', '[']).next().unwrap();
+                            let known = if node_ids.contains(id) {
+                                root == "component"
+                            } else {
+                                serde_json::to_value(default_elements()[0].element.clone())
+                                    .unwrap()
+                                    .get(root)
+                                    .is_some()
+                            };
+                            assert!(known, "{at}: missing input path {path}");
+                        }
+                    }
                     "locationClass" => {
                         let _: LocationClass = parse(value, &at);
                     }
@@ -1141,7 +1282,7 @@ fn case_fixtures_follow_the_contract() {
                             );
                         }
                     }
-                    "uats" | "cutDeviceIds" => {
+                    "uats" | "cutDeviceIds" | "relayLocationNodeIds" => {
                         for id in strings(value) {
                             assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
                         }
@@ -1243,6 +1384,7 @@ fn every_v1_case_is_tested() {
         "f-tap-changers",
         "g-unknown-keys",
         "h-supervisor",
+        "i-no-silent-defaults",
     ];
     let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
     assert_eq!(files, tested);
@@ -1417,6 +1559,95 @@ fn v1_defaults_are_written_or_left_open_with_a_note() {
         &loaded,
         "migration-note",
         "nodes[2].component.capabilityCurve"
+    ));
+}
+
+/// Finding V-08: where version 2 dropped a default, the migration writes
+/// the version 1 default out (a file-format default the version 1 study
+/// was calculated with) or leaves the value open with a note (a value
+/// version 1 assumed when nothing was entered).
+#[test]
+fn v1_values_without_default_are_written_or_left_open() {
+    let loaded = v1_case("i-no-silent-defaults");
+    let nodes = &loaded.project.nodes;
+    let relay = relay_of(&loaded, "r1");
+    let offset = |index: usize| match &relay.elements[index].function {
+        ElementFunction::Distance(d) => d.offset,
+        _ => panic!(),
+    };
+    // No offset in the file: left open, with a note. Zero in the file: kept.
+    assert_eq!(offset(0), None);
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[0].component.elements[0].function.offset"
+    ));
+    assert_eq!(offset(1), Some(0.0));
+    assert!(!has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[0].component.elements[1].function.offset"
+    ));
+    // Voltage unit: the version 1 default is written, an entered unit kept.
+    let ElementFunction::VoltageControlled(controlled) = &relay.elements[2].function else {
+        panic!()
+    };
+    assert_eq!(
+        controlled.voltage_unit,
+        Some(VoltageUnit::SecondaryVoltsLineToLine)
+    );
+    let ElementFunction::VoltageRestrained(restrained) = &relay.elements[3].function else {
+        panic!()
+    };
+    assert_eq!(
+        restrained.voltage_unit,
+        Some(VoltageUnit::SecondaryVoltsLineToNeutral)
+    );
+    // An application chosen by hand now needs a basis.
+    assert_eq!(relay.elements[2].applied_on, AppliedOn::GeneratingUnit);
+    assert!(relay.elements[2].applied_on_basis.is_empty());
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[0].component.elements[2].appliedOnBasis"
+    ));
+    assert!(!has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[0].component.elements[3].appliedOnBasis"
+    ));
+    // The programmed nominal voltage basis of version 1 is written out.
+    let basis: Vec<Option<VoltageBasisKind>> = relay
+        .inputs
+        .iter()
+        .filter_map(|input| match &input.config {
+            InputConfig::Voltage(v) => Some(v.nominal_voltage_basis),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(basis, [Some(VoltageBasisKind::LineToLine)]);
+    // CT connection and number of units: the version 1 defaults.
+    let connection = |index: usize| match &nodes[index].component {
+        Component::Ct(ct) => ct.connection,
+        _ => panic!(),
+    };
+    assert_eq!(connection(1), Some(CtConnection::Wye));
+    assert_eq!(connection(2), Some(CtConnection::Delta));
+    let count = |index: usize| match &nodes[index].component {
+        Component::AsyncResource(r) => r.unit_count,
+        _ => panic!(),
+    };
+    assert_eq!((count(3), count(4)), (Some(1), Some(20)));
+    // A line that is not export-only has no basis yet: reported.
+    assert!(has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[5].component.exportBasis"
+    ));
+    assert!(!has_warning(
+        &loaded,
+        "migration-note",
+        "nodes[6].component.exportBasis"
     ));
 }
 

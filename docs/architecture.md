@@ -827,9 +827,11 @@ configuration. An entry that is not usable makes the option `InvalidInputs`
 and raises `simulation-not-usable`.
 
 *Place of the relay* (`Derivation.simulationLocation`). [Std] The simulated
-Reactive Power and voltage are those at the relay location; the guidelines
-work the example of Options 14b, 15b and 16b once at the high side of the
-GSU and once at the remote end of the line, with different values.
+voltage is the "simulated line voltage at the relay location", and "the
+maximum Reactive Power flow and coincident voltage for both the high-side
+of the GSU transformer and remote end of the line are determined by
+simulation" (guidelines, example for Option 14b): the two places have
+different values.
 
 | Options | Required `location` |
 | --- | --- |
@@ -839,9 +841,10 @@ GSU and once at the remote end of the line, with different values.
 A result taken at another place is neither converted nor used. On the
 standard's Option 14b example (700 MW, 440.7 Mvar and 351.9 kV simulated
 at the high side of the GSU, CT 2000/5, VT 2000:1) the limit is 26.04 ohm
-secondary; a relay at the remote end of the line, at `0.85 x 345 kV` under
-Option 14a, has 18.08 ohm. Using the high-side result for the remote-end
-relay would allow a reach 44 % longer.
+secondary. At the remote end of the line, where the simulation holds the
+voltage at `0.85 x 345 kV`, the same Reactive Power gives 18.08 ohm. Using
+the high-side voltage for the remote-end relay would allow a reach 44 %
+longer.
 
 The simulated Reactive Power replaces the 150 % or 120 % term. The Real
 Power is still `sum(MW_b)` and the margin is still 115 %.
@@ -1486,17 +1489,44 @@ static or dynamic reactive devices (Figure A).
    capability curve at time `t` (`step`: the multiple of the last point at
    or before `t`; `logLog`: straight lines between points on log-log axes,
    the first interval as a step).
-3. `I_cap(t) = sum(m_k(t) x I_k) + sum(1000 x ratedMvar / (sqrt(3) x V))`
-   over the reactive devices behind. The sum is arithmetic [Tool: it is the
-   largest current the resources can deliver together].
+3. Two sums over the resources and the reactive devices behind are
+   calculated, and both are reported at the limiting time
+   (`CharacteristicOutcome.capabilityArithmetic`, `capabilityVector`):
+
+   ```
+   I_arith(t) = sum(m_k(t) x I_k) + sum(1000 x ratedMvar / (sqrt(3) x V))
+   S_vec(t)   = sum(m_k(t) x MVA_b,k x (pf_k + j sin(acos(pf_k)))) + j sum(ratedMvar)
+   I_vec(t)   = 1000 x |S_vec(t)| / (sqrt(3) x V)
+   ```
+
+   `I_cap(t)` is the sum selected by `study.capabilitySum`: `arithmetic`
+   (the default) or `vectorAtRatedPowerFactor`. [Ex] The vector sum is the
+   method of the standard's Option 5b example (Eq. 71 to 76): three
+   resources of 40 MVA at 0.85 power factor and 20 Mvar of static
+   compensation give `102.0 MW + j83.2 Mvar = 131.6 MVA` and 3470 A at
+   21.905 kV (the standard prints 3473 A from rounded values); with this
+   setting the example is reproduced. [Tool] The arithmetic sum is the
+   largest current the resources and devices can deliver together whatever
+   their power factors. It is never below the vector sum (3690 A on the
+   example, 6.35 % higher), so the default cannot pass an element that the
+   method of the example fails; it can fail an element that the example
+   would pass, and both currents are shown so that this is visible.
 4. A curve is valid when it has a reference, starts at time 0, has strictly
-   increasing times and non-increasing multiples; otherwise
-   `capability-curve-invalid`.
+   increasing times, non-increasing multiples and no multiple below 1.0;
+   otherwise `capability-curve-invalid` and Option 5b is `invalidInputs`.
+   [Tool] `I_k` is the current of the resource at its MVA basis, which it
+   delivers continuously. A capability below that current would let an
+   element pass that operates at the rated output of the resource (40 MVA,
+   1054 A: a curve that falls to 0.9 gives 949 A and a pickup of 960 A
+   would meet the test). A manufacturer curve on another base is converted
+   to the basis current before it is entered.
 
 ### 14.4 The Option 5b test
 
-Available only when: the application is `asyncGenerator`; the element is an
-overcurrent element; every in-service asynchronous resource behind has a
+Available only when: the application is `asyncGenerator`; the element is
+not on the GSU (section 5.4), whatever `appliedOn` says (section 6, note
+4); the element is an overcurrent element; every in-service asynchronous
+resource behind has a
 valid capability curve; `pickupTolerance` is entered; for a time-delayed
 element `curve` and `timeTolerance` are entered. A missing curve never
 counts as a flat capability.
@@ -1540,8 +1570,14 @@ claim as "claimed, not verified by the tool".
 | 1, 2, 4, 5 | any element | Not checkable. `justification` and `evidenceReference` are required. | Both entered: `Excluded`, check `notCheckable`, `exclusion-not-verified` (Info). Either empty: `Incomplete`, the empty field is a missing input. |
 | 3 | an instantaneous overcurrent element (50) | `supervisedElement` names a distance element of the project; a missing name is a missing input, a name that is not a distance element raises `supervised-element-invalid`. | The named element is enabled and its status is `Compliant`: `Excluded`, check `verified`. Otherwise check `failed`: the element is evaluated as a 50. |
 | 6 | a 51 element, application `syncGenerator`, curve family extremely inverse (`ieeeExtremelyInverse`, `iecExtremelyInverse`, `selU4`, `geIacExtremelyInverse`, `geAnsiExtremelyInverse`, or `parametric` with `p = 2`) | With `I_r = sum of 1000 x nameplateMva / (sqrt(3) x ratedKv)` of the synchronous units behind: (a) `I_low >= 1.15 x I_r`; (b) `t_low(2.18 x I_r) >= 7 s`. Needs the curve, `pickupTolerance` and `timeTolerance` (zero is a valid entry). | Both hold: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
-| 7 | a time-delayed overcurrent element (51, 67 time, long-time, short-time) applied on a transformer: class `uat`, or a walk of section 5.4 ends at a transformer terminal | `t_low(I) >= 900 s` at `I` = the largest `I_lim` among the available options of the element. Needs the curve and both tolerances (zero is a valid entry) and at least one available option. | Holds: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
+| 7 | a time-delayed overcurrent element (51, 67 time, long-time, short-time), wherever it is applied | `t_low(I) >= 900 s` at `I` = the largest `I_lim` among the available options of the element. Needs the curve and both tolerances (zero is a valid entry) and at least one available option. | Holds: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
 | 8 | every element of a trip unit with `nonAdjustable = true` | Statement on the trip unit. | `Excluded`, check `notCheckable`. A claim of Exclusion 8 on an element raises `exclusion-8-not-claimable`. |
+
+[Std] Exclusion 7 reads "Protection systems that detect overloads and are
+designed only to respond in time periods which allow an operator 15
+minutes or greater to respond to overload conditions". It names no
+equipment, so the claim is open to a time-delayed overcurrent element at
+any location; what the tool checks is the time.
 
 Rules:
 
@@ -1579,34 +1615,47 @@ The status of an element is decided by the first rule that applies.
 | --- | --- | --- | --- |
 | 1 | `enabled` is false | `NotApplicable` (not counted in `summary.total`) | `element-disabled` |
 | 2 | An Error diagnostic concerns the element (section 18, scope rule 1) | `Incomplete` | `model-error` |
-| 3 | A current input of the element cannot be resolved or has no CT (section 5.1) | `Incomplete` | `inputs-missing` |
-| 4 | `notLoadResponsive` is not empty | `NotApplicable` | `not-load-responsive` |
-| 5 | Location class `transmissionLine` | `NotApplicable` | `transmission-line-prc-023` |
+| 3 | A current input of the element cannot be resolved or has no CT (section 5.1); or `appliedOn` is not `auto` and `appliedOnBasis` is empty (section 6) | `Incomplete` | `inputs-missing` |
+| 4 | `notLoadResponsive` is not empty (`notLoadResponsiveReference` empty: `Incomplete`, `inputs-missing`) | `NotApplicable`; `not-load-responsive-claimed` (Info) | `not-load-responsive` |
+| 5 | Location class `transmissionLine` (`exportBasis` of the line empty: `Incomplete`, `inputs-missing`; section 4.3) | `NotApplicable`; `line-declared-not-export-only` (Info) | `transmission-line-prc-023` |
 | 6 | Location class `uatLowSide` | `NotApplicable` | `low-side-uat` |
 | 7 | Location class `noGeneration` | `NotApplicable` | `no-generating-unit-behind` |
 | 8 | Class `uat` and `tripsGenerator` is false (`tripsGeneratorBasis` empty: `Incomplete`, `inputs-missing`) | `NotApplicable` | `does-not-trip-generator` |
-| 9 | Direction rules of section 9.1 | `NotApplicable` | `directional-toward-generation`, `directional-away-from-uat` |
+| 9 | Direction rules of section 9.1; for a distance element directional toward generation only when section 12.1 finds that it cannot operate for exported load | `NotApplicable` | `directional-toward-generation`, `directional-away-from-uat` |
 | 10 | Scheme rule of section 9.3 (`schemeBasis` empty: `Incomplete`, `inputs-missing`) | `NotApplicable` | `comm-supervisor-no-trip-on-loss` |
 | 11 | The trip unit is non-adjustable, or an exclusion is claimed and holds (section 15) | `Excluded` | `exclusion-8`; `exclusion-1` to `exclusion-7` |
 | 12 | A claimed exclusion lacks a required statement or an input of its check | `Incomplete` | `inputs-missing` |
-| 13 | The cell of section 9.2 is "x", or the instrument connection is not covered (section 11.2) | `ReviewRequired` | `beyond-table1-not-calculated` |
-| 14 | The verdict of section 10.3 is `Incomplete` | `Incomplete` | `inputs-missing` |
-| 15 | The element has a beyond-Table-1 reason and no effective acceptance (section 16.3) | `ReviewRequired`; `calculatedStatus` = the verdict | `beyond-table1` |
-| 16 | Rule 4 of section 11.3 gives two different verdicts | `ReviewRequired`; `calculatedStatus` = the verdict with the installed ratio | `ratio-mismatch-unverified` |
-| 17 | Otherwise | the verdict: `Compliant` or `NonCompliant` | `meets-option`, `does-not-meet-elected-option`, `meets-no-option` |
+| 13 | The cell of section 9.2 is "x" and no effective acceptance is recorded (section 16.3) | `ReviewRequired` | `beyond-table1-not-calculated` |
+| 14 | The cell of section 9.2 is "x" and an effective acceptance is recorded | `EntityEvaluated` | `accepted-entity-evaluation` |
+| 15 | The verdict of section 10.3 is `Incomplete` | `Incomplete` | `inputs-missing` |
+| 16 | The element has a beyond-Table-1 reason and no effective acceptance (section 16.3) | `ReviewRequired`; `calculatedStatus` = the verdict | `beyond-table1` |
+| 17 | Rule 4 of section 11.3 gives two different verdicts | `ReviewRequired`; `calculatedStatus` = the verdict with the installed ratio | `ratio-mismatch-unverified` |
+| 18 | Otherwise | the verdict: `Compliant` or `NonCompliant` | `meets-option`, `does-not-meet-elected-option`, `meets-no-option` |
 
 Notes:
 
 1. `tripsGenerator = false` is read only in class `uat` [Std: Option 13 is
    limited to relays whose operation causes the associated generator to
    trip]. Elsewhere it has no effect (`trips-generator-flag-ignored`).
-2. Rule 14 comes before rules 15 and 16: missing inputs are resolved
+2. Rule 15 comes before rules 16 and 17: missing inputs are resolved
    before a result is put up for review. `calculatedStatus` is set only by
-   rules 15 and 16.
+   rules 16 and 17.
 3. `NotApplicable` always carries a code that names the rule. A defect of
-   the drawing never leads to it.
+   the drawing never leads to it, and neither does an open device or a
+   statement without its basis: `generating-unit-not-connected`,
+   `generation-behind-uat-no-basis` and `generation-behind-open-device` are
+   Errors (rule 2), and the statements of rules 4, 5, 8 and 10 need their
+   basis.
 4. Worst-first order used for roll-ups: `NonCompliant`, `Incomplete`,
-   `ReviewRequired`, `Compliant`, `Excluded`, `NotApplicable`.
+   `ReviewRequired`, `EntityEvaluated`, `Compliant`, `Excluded`,
+   `NotApplicable`.
+5. `NotApplicable` by a statement of the entity that the tool cannot verify
+   (codes `not-load-responsive`, `transmission-line-prc-023`,
+   `does-not-trip-generator`, `comm-supervisor-no-trip-on-loss`) is counted
+   in `summary.notApplicableClaimed` as well as in `summary.notApplicable`,
+   so that a report shows how many elements left the study by statement.
+6. `EntityEvaluated` is not a verdict of the tool. It is never counted as
+   `Compliant` (`summary.entityEvaluated`).
 
 ### 16.2 Status codes
 
@@ -1619,16 +1668,17 @@ Notes:
 | `model-error` | `Incomplete` | An Error diagnostic concerns the element; it is the first entry of the element's diagnostics. |
 | `exclusion-1` ... `exclusion-8` | `Excluded` | Section 15. |
 | `element-disabled` | `NotApplicable` | The element is not enabled. |
-| `not-load-responsive` | `NotApplicable` | The entity states that the element is not load-responsive. |
+| `not-load-responsive` | `NotApplicable` | The entity states, with evidence, that the element is not load-responsive. |
 | `no-generating-unit-behind` | `NotApplicable` | No counted generating unit behind. |
-| `transmission-line-prc-023` | `NotApplicable` | On a line that is not export-only. |
+| `transmission-line-prc-023` | `NotApplicable` | On a line that the entity declares, with a basis, not to be export-only. |
 | `low-side-uat` | `NotApplicable` | On the low-voltage side of a UAT. |
 | `does-not-trip-generator` | `NotApplicable` | UAT element whose operation does not trip the generator. |
-| `directional-toward-generation` | `NotApplicable` | Directional toward the generating units. |
+| `directional-toward-generation` | `NotApplicable` | Directional toward the generating units; a distance element only when its characteristic cannot operate for exported load. |
 | `directional-away-from-uat` | `NotApplicable` | UAT element directional away from the transformer. |
 | `comm-supervisor-no-trip-on-loss` | `NotApplicable` | Supervises a scheme that cannot trip for loss of communications. |
 | `beyond-table1` | `ReviewRequired` | Calculated for a case Table 1 does not directly address; no effective acceptance. |
-| `beyond-table1-not-calculated` | `ReviewRequired` | No criterion can be derived; nothing is calculated. |
+| `beyond-table1-not-calculated` | `ReviewRequired` | No criterion can be derived; nothing is calculated and no effective acceptance is recorded. |
+| `accepted-entity-evaluation` | `EntityEvaluated` | No criterion can be derived and nothing is calculated; an effective acceptance records the entity's own evaluation. |
 | `ratio-mismatch-unverified` | `ReviewRequired` | The verdict depends on an unverified ratio. |
 
 The individual codes `exclusion-1`, `exclusion-2`, `exclusion-3`,
@@ -1649,8 +1699,8 @@ withholds a verdict of its own.
 | `parallel-paths` | Generator side with more than one transformer path to the grid (section 5.5): lowest voltage. | yes |
 | `no-table1-row` | A cell marked † in section 9.2, or a stand-alone instantaneous element at the interconnection (section 9.3). | yes |
 | `hybrid-not-at-gsu` | Both generation types behind a generator-side relay that is not on the GSU (section 6). | yes |
+| `uat-feeder-shared` | Class `uat` with other transformers, loads or reactive devices supplied through the same CTs (section 5.5, rule 8): Option 13a over every transformer supplied, Option 13b not available. | yes |
 | `no-table1-criterion` | A cell marked x in section 9.2. | no |
-| `instrument-connection-not-covered` | Section 11.2: distance or voltage-dependent element on delta CTs. | no |
 
 Rules:
 
@@ -1666,11 +1716,15 @@ Rules:
 4. With an effective acceptance the status follows the calculation
    (`Compliant` or `NonCompliant`); the report prints the acceptance next to
    the result.
-5. Where nothing is calculated (`no-table1-criterion`,
-   `instrument-connection-not-covered`) an acceptance cannot make the tool
-   state compliance. The status stays `ReviewRequired`, code
-   `beyond-table1-not-calculated`; the acceptance is reported with
-   `effective = true` and printed as the entity's own evaluation.
+5. Where nothing is calculated (`no-table1-criterion`) the tool has no
+   result of its own. Without an effective acceptance the status is
+   `ReviewRequired`, code `beyond-table1-not-calculated`. With an effective
+   acceptance the status is `EntityEvaluated`, code
+   `accepted-entity-evaluation`: the review has its way out (D6), and the
+   way out is not a pass. The acceptance is printed as the entity's own
+   evaluation; the element is counted in `summary.entityEvaluated` and in
+   neither `summary.compliant` nor `summary.accepted`; nowhere does the
+   tool state that the setting meets a criterion.
 6. An acceptance on an element without a reason raises
    `acceptance-not-needed` (Info).
 
@@ -1683,7 +1737,7 @@ Rules:
 | `engineVersion`, `standard`, `schemaVersion`, `inputFingerprint` | What was evaluated, by which engine. |
 | `projectInfo`, `study` | Echo of the identification and of the study settings as evaluated. |
 | `configurations` | Whether configurations were entered or enumerated, the bound, the entered configurations resolved. |
-| `summary` | Counts of enabled elements by status; disabled, beyond Table 1, accepted. |
+| `summary` | Counts of enabled elements by status; disabled, beyond Table 1, accepted; of the `NotApplicable` elements, those that are so by a statement of the entity (`notApplicableClaimed`, section 16.1, note 5). |
 | `devices` | One entry per relay and trip unit (section 17.2). |
 | `elements` | One `ElementResult` per protective element, disabled ones included. |
 | `nodes` | Roll-up per diagram node (section 17.2). |
@@ -1694,8 +1748,10 @@ An `ElementResult` holds: identification and the element's own switches;
 `status`, `statusCode`, `statusReason`, `calculatedStatus`; the `derivation`
 (every current input with its CTs, installed, programmed and effective
 ratio, the reference and the governing input; the voltage input; cut,
-split, behind and grid nodes, class, generation type,
-derived and resolved application, the Element applied on, nominal voltage
+split, behind and grid nodes, the relay location node, class, generation
+type, whether the element is on the GSU and at a unit, the candidate
+applications, the derived and resolved application, the place a simulation
+result must have, the Element applied on, nominal voltage
 and its source, path to the grid, transformers with ratio, tap basis and
 impedance used); `application` with source and basis; `generation` behind;
 `uats` (class `uat`: each unit auxiliary transformer with its rating, its
@@ -1707,12 +1763,15 @@ and provenance); `settings` (every setting converted, section 11);
 `assumptions`; `missing`; plot data; diagnostics.
 
 An `OptionResult` holds: availability and missing inputs; the Table 1 texts;
-one `ConfigurationOutcome` per configuration; for the governing
+one `ConfigurationOutcome` per configuration (for a calculated voltage
+with the flow and share of every GSU transformer); for the governing
 configuration the structured voltage basis (kind, per-unit value, nominal
 voltage and its source node, ratio product and transformers, method,
 iterations, simulation reference), the load, the calculation steps and the
 limit; the compared setting, `pass`, margin; the 51V-R outcome; the
-characteristic outcome (21 and Option 5b); assumptions and notes.
+characteristic outcome (21: operating intervals, reach and the orientation
+tested; Option 5b: clearance, limiting time and the capability current by
+both sums); assumptions and notes.
 
 The user interface and the report present these data. They do not derive,
 recalculate, re-round or re-word them.
@@ -1820,7 +1879,8 @@ Scope of an Error:
    their CTs and VTs, or raised by sections 3 to 7 and 9 while the location,
    application, configurations or options of the element are derived, makes
    the element `Incomplete`, code `model-error`. It is listed in the
-   element's diagnostics, first.
+   element's diagnostics, first. `generating-unit-not-connected` concerns
+   every enabled element (section 4.1).
 2. An Error on a value that only some options use (a transformer impedance,
    a tap, a capability curve, a value of a generating unit) makes those
    options `invalidInputs` (`notAvailable` where the section that raises it
@@ -1847,6 +1907,7 @@ Scope of an Error:
 | `relay-input-unknown` | Error | An element names a relay input that does not exist or is of the wrong kind, or names one current input twice. |
 | `element-kind-invalid-for-device` | Error | A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element. |
 | `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node. The far terminal of a neutral-side CT of a generating unit is exempt. |
+| `generating-unit-not-connected` | Error | A generating unit has no branch connected to its terminal port; the generation behind every element is unknown until the unit is connected or removed. |
 | `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection. |
 | `ct-vt-different-voltage-level` | Error | A transformer lies between the VT and the CTs of an element that uses voltage. |
 | `vt-on-other-bus` | Info | The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line. |
@@ -1856,14 +1917,18 @@ Scope of an Error:
 | `two-gsu-in-series` | Error | Two transformers of role GSU lie in series between the element or its generation and the grid. |
 | `transformer-role-missing` | Error | A transformer on which the classification or the voltage of an element depends has no role. |
 | `transformer-role-suspect` | Warning | The role of a transformer contradicts its position (generation behind a transformer of role other, a collector transformer on the system side of the GSU, a GSU whose high-voltage side does not lead to the grid). |
-| `generation-behind-uat` | Warning | A generating unit is connected behind a unit auxiliary transformer; it is not counted for elements of that transformer. |
+| `generation-behind-uat` | Warning | A generating unit reaches the grid only through a unit auxiliary transformer; with the basis entered on the unit and a nameplate not above the rating of that transformer it is not counted. |
+| `generation-behind-uat-no-basis` | Error | A generating unit reaches the grid only through a unit auxiliary transformer and no basis for leaving it out is entered, or its nameplate exceeds the rating of that transformer; the elements that have it behind them are not evaluated. |
 | `associated-unit-invalid` | Error | A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice. |
 | `non-export-line-without-bus` | Warning | The CTs of the element are between a transformer or a generating unit and a line that is not marked export-only, with no bus drawn between them; the element is evaluated as applied on the transformer or unit. |
+| `line-declared-not-export-only` | Info | The element is on a line that the entity declares not to be export-only; it is outside PRC-025 by that statement, which is printed and is not verified by the tool. |
+| `non-export-line-is-only-path` | Warning | A line declared not export-only is the only connection between generating units and the grid; such a line carries the output of those units. |
 | `tap-winding-invalid` | Error | A tap changer names a winding port that the transformer does not have. |
 | `detc-and-ltc-same-winding` | Info | A de-energised and an on-load tap changer act on the same winding; the on-load range is used. |
 | `voltage-level-inconsistent` | Warning | The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit connected to it. |
 | `nominal-voltage-conflict` | Warning | Two sources of nominal voltage at one electrical node differ; the order of precedence decides. |
 | `alternate-configuration-not-evaluated` | Warning | Closing a normally open breaker would change the generation behind the element; only the studied switching state is evaluated. |
+| `generation-behind-open-device` | Error | Closing a device marked normally open would put a generating unit behind an element that has none in the studied state, and no basis is entered on that device; the element cannot be declared outside the standard. |
 | `multiple-export-lines` | Info | A plant bus has lines to two grid symbols that are both marked export-only. |
 | `aggregate-exceeds-device-rating` | Warning | The current of the generation behind a trip unit, without margin, exceeds its sensor rating. |
 | `synchronous-condenser-not-addressed` | Warning | A reactive device of kind synchronous condenser is behind the element; the standard does not address it and it is treated as a static device. |
@@ -1873,13 +1938,17 @@ Scope of an Error:
 | `configuration-empty` | Warning | An operating configuration has no unit in service; it is ignored. |
 | `configuration-enumeration-limit` | Error | No operating configuration is entered and more than 8 generating units interact with the element; configurations must be entered. |
 | `no-configuration-with-unit-behind` | Error | No entered operating configuration has a generating unit behind the element in service. |
-| `unit-never-in-service` | Info | A generating unit is in service in none of the entered operating configurations. |
+| `unit-never-in-service` | Warning | A generating unit is in service in none of the entered operating configurations; raised on every element that has the unit behind it. |
+| `aggregate-configuration-not-evaluated` | Warning | Operating configurations are entered and none of those evaluated for the element has every generating unit behind it in service; the units left out are named. |
 | **Element set-up** | | |
 | `direction-invalid-for-location` | Error | An element directed toward the auxiliary load is not at a unit auxiliary transformer. |
+| `distance-orientation-not-stated` | Info | A distance element has no stated direction; its characteristic is tested as entered and turned by 180 degrees, and the larger reach along the load ray decides. |
 | `applied-on-contradicts-location` | Error | The application chosen for the element is not admissible for its location. |
+| `application-overridden` | Info | The application derived from the relay location is replaced by the entity's choice; the entered basis is printed. |
 | `option-override-invalid` | Error | The elected option is not an option of the element's application and relay type. |
 | `scheme-role-ignored` | Info | A communication scheme role is set on an element where Table 1 does not use it. |
 | `trips-generator-flag-ignored` | Info | The element is marked as not tripping the generator but is not at a unit auxiliary transformer; the mark has no effect. |
+| `not-load-responsive-claimed` | Info | The entity states that the element is not load-responsive; the statement and its evidence are printed and are not verified by the tool. |
 | `supervised-element-invalid` | Error | An Exclusion 3 claim names a supervised element that does not exist or is not a distance element. |
 | `exclusion-8-not-claimable` | Error | Exclusion 8 is claimed on an element; it is stated on the trip unit as non-adjustable. |
 | `exclusion-not-applicable-to-element` | Error | The claimed exclusion cannot apply to this type of element or location. |
@@ -1892,6 +1961,8 @@ Scope of an Error:
 | `ct-ratio-mismatch` | Warning | The CT ratio programmed for an input differs from the installed ratio. |
 | `vt-ratio-mismatch` | Warning | The VT ratio programmed for an input differs from the installed ratio. |
 | `ct-connection-mismatch` | Warning | The CT connection programmed in the relay differs from the installed connection. |
+| `delta-ct-conversion-entered` | Info | A distance or voltage-dependent element is fed from delta-connected CTs; its settings are converted with the factor and angle entered for it, which the tool does not verify. |
+| `delta-ct-conversion-not-used` | Info | A delta CT conversion is entered on an element that does not need one (wye CTs, or a plain overcurrent element); it is not read. |
 | `ratio-mismatch-unverified` | Warning | A programmed ratio differs from an installed ratio that has no verified basis. |
 | `ratio-basis-unverified` | Info | An installed ratio used by the element has no verified basis. |
 | `summed-inputs-different-ratio` | Info | An element sums current inputs whose programmed CT ratios differ; every input is taken to be scaled by the relay to the ratio of the first input named. |
@@ -1901,17 +1972,18 @@ Scope of an Error:
 | `voltage-basis-inconsistent` | Error | A line-to-neutral voltage setting is entered for an input fed by an open-delta VT. |
 | `restrained-pickup-below-limit` | Warning | A 51V-R element meets the limit at full restraint voltage but its pickup at the option's voltage is below the limit. |
 | `characteristic-reshaped` | Warning | A distance element meets the governing option only by its offset, lens angle, blinders or load encroachment, or has a quadrilateral or polygon shape; the standard cautions that other load levels must be checked. |
-| `capability-curve-invalid` | Error | A capability curve does not start at time 0, has times that do not increase, multiples that increase, or no reference. |
+| `capability-curve-invalid` | Error | A capability curve does not start at time 0, has times that do not increase, multiples that increase or fall below 1.0, or no reference. |
 | `custom-curve-starts-above-pickup` | Warning | The first point of a custom time curve is above 1.1 times pickup; between pickup and that point the time of the first point is used. |
 | `custom-curve-too-short` | Warning | A test needed the operating time of a custom time curve above its last point; the element is taken to operate without delay there. |
 | **Options and verdict** | | |
 | `more-precise-option-fails` | Warning | An available option of higher precision is not met while a simpler option is met. |
 | `elected-option-not-met-other-option-met` | Warning | The elected option is not met while another available option is met. |
-| `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: wrong location, initial MW below the Real Power basis, or an unknown configuration. |
+| `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power basis, or it names an unknown configuration. |
 | `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
 | `voltage-iteration-exact-used` | Info | The standard's 1 % iteration is selected but the transformer impedance has resistance; the exact solution is used. |
 | `voltage-solution-infeasible` | Warning | The calculated-voltage equations have no solution for the load of the option; the option is not available. |
+| `parallel-flow-not-determined` | Warning | The generating units reach the grid through several GSU transformers that are not one parallel group (different end nodes or different ratios); the flow through each is not determined and the calculated-voltage options are not available. |
 | `voltage-solution-not-converged` | Error | The three-winding voltage iteration did not converge within 200 iterations. |
 
 Messages of `load_project` (section 20) are not diagnostics: `unknown-field`
@@ -1983,7 +2055,16 @@ of the only allowed values where there is one.
 2. A value outside the usual range raises `value-unusual` (Warning) and is
    used as entered.
 3. A field that is not entered raises neither; it is a missing input where
-   something needs it.
+   something needs it. No field that a calculation reads has a default
+   standing for a value of the plant or of the relay. In particular these
+   have none and are missing inputs until they are entered: `unitCount` of
+   an asynchronous resource (a count read as 1 understates the plant);
+   `connection` of a CT (delta CTs read as wye overstate every pickup by
+   `sqrt(3)`); `voltageUnit` of the voltage settings of 51V-R and 51V-C
+   elements and `nominalVoltageBasis` of a voltage input (a line-to-neutral
+   value read as line-to-line is `sqrt(3)` too low); `offset` of a distance
+   element of shape `mho`, `lens` or `quadrilateral` (section 12.1). The
+   test `defaults_cannot_produce_a_pass` holds the list.
 4. Rules between fields, raised as `value-out-of-range` at the first field
    named:
 
@@ -1995,6 +2076,8 @@ of the only allowed values where there is one.
 | polygon: at least three points, no edge crossing another | `function.polygon` |
 | pickup band: `noTripMultiple` not greater than `mustTripMultiple` | `pickupTolerance.noTripMultiple` |
 | `resistiveReach` load encroachment and blinders: reach greater than 0 | covered by the field ranges |
+| capability curve: no multiple below 1.0 (section 14.3) | covered by the field range; the curve is then also `capability-curve-invalid` |
+| `deltaCtConversion`: `factor` greater than 0, `angleDeg` from -180 to 180 | covered by the field ranges |
 
 5. Rules between components have their own codes (`elected-below-reported`,
    `capability-curve-invalid`, `tap-winding-invalid`,
@@ -2091,6 +2174,12 @@ where it does not.
 | `asyncResource` `electedMw`, `electedMvar` | `reportedMva = sqrt(MW^2 + Mvar^2)` |
 | trip unit without `plugA` | left empty (note: version 1 used the sensor rating) |
 | `ct` without `secondaryA` | 5 A (what version 1 assumed) |
+| `ct` without `connection` | `wye`, the version 1 default (version 2 has no default) |
+| `asyncResource` without `unitCount` | 1, the version 1 default (version 2 has no default) |
+| 51V-R, 51V-C without `voltageUnit` | `secondaryVoltsLineToLine`, the version 1 default (version 2 has no default) |
+| distance of shape mho, lens or quadrilateral without `reverseOffset` (version 1 read it as 0) | `offset` not entered (note: enter the offset of the relay, 0 for a characteristic through the origin) |
+| `line` with `exportOnly = false` | unchanged (note: the basis that version 2 requires is missing; relays on the line are not taken out of the study until it is entered) |
+| element with `appliedOn` other than `auto` | unchanged (note: the basis that version 2 requires is missing) |
 | `vt` without `ratioSecondary` | 1 |
 
 The notes on tap changers are written for transformers whose ratio is used
@@ -2203,14 +2292,21 @@ is to be confirmed by the owner and becomes an entry of the register.
    left out of the criterion by default; the alternative adds them at 130 %
    (5.6).
 5. A synchronous condenser is treated as a static reactive device (4.1).
-6. A generating unit behind a UAT is not counted (4.1).
+6. A generating unit behind a UAT is left out only with a stated basis and
+   a nameplate not above the rating of the UAT; otherwise the elements that
+   have it behind them are `Incomplete` (4.1, point 49).
 7. One switching state is studied; other states are flagged, not evaluated
-   (1, 5.5).
+   (1, 5.5). An element without generation behind it that would have some
+   with a normally open device closed is `Incomplete` until a basis is
+   entered on the device (5.5, point 49).
 
 *Location and application*
 
-8. A relay between one synchronous generator and its GSU is classed as
-   generating unit (6).
+8. A relay between one generating unit and its GSU, which both sets of
+   rows describe, takes the application whose row names its relay type: 67
+   as GSU; 51V-R and 51V-C as generating unit; 21, 50, 51 and trip units as
+   generating unit for synchronous and as GSU for asynchronous generation,
+   with the same numbers either way (6).
 9. The hybrid vector sum is applied by analogy on the generator side away
    from the GSU, and marked (6).
 10. In a hybrid application the voltage of the synchronous option is used in
@@ -2221,12 +2317,16 @@ is to be confirmed by the owner and becomes an entry of the register.
     lowest voltage is used (5.5, `parallel-paths`).
 12. Relay types without a row at their location use the row of the nearest
     type at the same location and are marked `no-table1-row`: 67 at a
-    generating unit; 51V-R and 51V-C on the GSU; 67 and 51V-R at a UAT;
+    generating unit and 51V-R and 51V-C on the GSU, in both cases only
+    where the relay is not also on the other (point 8); 67 and 51V-R at a
+    UAT;
     51V-R and trip units at the interconnection; a stand-alone 50 or
     instantaneous 67 at the interconnection (9.2, 9.3).
 13. No criterion is derived for 21 and 51V-C at a UAT and for 51V-C at the
-    interconnection; these stay `ReviewRequired` even with an acceptance
-    (9.2, 16.3).
+    interconnection. Nothing is calculated; they are `ReviewRequired` until
+    an effective acceptance is recorded and `EntityEvaluated` afterwards, a
+    status of its own that is never counted as `Compliant` (9.2, 16.3,
+    point 51).
 14. Trip unit elements use the overcurrent rows (9.2).
 15. `tripsGenerator = false` removes an element from Table 1 only at a UAT
     (16.1).
@@ -2252,7 +2352,7 @@ is to be confirmed by the owner and becomes an entry of the register.
 22. Flow through the GSU for the "b" voltage: all in-service units through
     the transformer; asynchronous resources at their MVA basis and rated
     power factor without the 130 % margin; reactive devices and loads not
-    credited (8.5, D2).
+    credited (8.5, D2). GSU transformers in parallel: point 45.
 23. `standardOnePercent`: start 0.95 per unit, change measured against the
     previous value, the value after the stopping pass is the result (8.5).
 24. Typical X/R: the 1.33 / 1.25 boundary of the ONAF multiplier at 16 MVA
@@ -2265,8 +2365,9 @@ is to be confirmed by the owner and becomes an entry of the register.
     voltage, and only where no transformer lies between relay and units
     (8.7).
 27. A simulation is usable only with location, initial MW at or above the
-    Real Power basis, reference and date; a result without a configuration
-    is taken to bound every configuration (8.7).
+    Real Power basis, reference, date and case; a result without a
+    configuration is taken to bound every configuration; the location must
+    be the place of the relay (8.7, point 50).
 
 *Settings and characteristics*
 
@@ -2275,25 +2376,33 @@ is to be confirmed by the owner and becomes an entry of the register.
 29. Largest margin governs among met options; ties go to the more precise
     option (10.3, D1).
 30. Delta-connected CTs: overcurrent pickups are converted with
-    `1/sqrt(3)`; distance and voltage-dependent elements are not covered
-    (11.2).
+    `1/sqrt(3)`; distance and voltage-dependent elements are converted with
+    a factor (and, for distance, an angle) that the entity enters with its
+    reference; the tool neither derives nor verifies it, and without it
+    the element is `Incomplete` (11.2).
 31. A mismatch against an unverified installed ratio is evaluated under both
     ratios (11.3).
 32. Distance elements are tested along the ray of the load angle; for a mho
     through the origin this is the standard's formula. Reshaped
-    characteristics are flagged (12).
+    characteristics are flagged (12). Orientation: point 46.
 33. 51V-R is compared at full restraint voltage by default; the comparison
     at the option's voltage is a study setting. At a step of the restraint
     characteristic the lower multiplier is used (13.1).
-34. Option 5b: arithmetic sum of the capability currents; the curve starts
-    at time 0; a step between points unless the user chooses log-log
-    interpolation; lowest pickup and fastest time of the tolerance band,
-    percentage and fixed time tolerance applied together; the test ends at
-    900 s (14). Custom relay curves: point 40.
+34. Option 5b: the capability currents are added arithmetically by default;
+    the vector sum of the standard's own example is a study setting, and
+    both sums are reported. The default does not reproduce the example
+    (3690 A against 3470 A) and is the stricter of the two. The curve
+    starts at time 0 and has no multiple below 1.0; a step between points
+    unless the user chooses log-log interpolation; lowest pickup and
+    fastest time of the tolerance band, percentage and fixed time tolerance
+    applied together; the test ends at 900 s (14). Option 5b is not offered
+    to an element on the GSU, whatever application is chosen for it (6).
+    Custom relay curves: point 40.
 35. Exclusion 6: full-load current is the rated armature current
     (nameplate MVA at rated voltage); tolerances are required. Exclusion 7:
-    claimable only for an element applied on a transformer; the 15-minute
-    test is made at the largest option limit (15).
+    claimable for a time-delayed overcurrent element at any location, as
+    its text names no equipment; the 15-minute test is made at the largest
+    option limit (15).
 36. SEL and GE curve constants and all relay presets are to be verified
     against the instruction manuals (14.1, D9).
 37. Settings in multiples of the CT rating refer to the rated current of
@@ -2326,6 +2435,60 @@ is to be confirmed by the owner and becomes an entry of the register.
 42. Migration from file format 1: what version 1 assumed without an entry
     (rated tap, no de-energised tap changer beside an on-load one, rating
     plug equal to the sensor, flat capability of 1.0 per unit, pure
-    reactance) is left open and reported; file-format defaults of version 1
-    (role `gsu`, CT secondary 5 A, IEEE very inverse, restraint minimum
+    reactance, a distance offset of 0) is left open and reported;
+    file-format defaults of version 1 (role `gsu`, CT secondary 5 A, CT
+    connection wye, one unit per asynchronous symbol, voltage settings in
+    secondary volts line-to-line, IEEE very inverse, restraint minimum
     0.25) are written out (20.3).
+
+*Added by the resolution of the verification findings on protection*
+
+43. Relay location node: of the nodes the removed CTs touched, the one
+    nearest to the grid relative to the generating units (smallest
+    difference between the number of branches to a grid and to a unit),
+    ties by the shorter way to the grid and then by file order. One rule
+    for a split and for no split, for one CT and for several (5.3).
+44. A relay is "at a unit" only when nothing but the unit and VTs is
+    connected where its unit-ward walk ends; a unit terminal that also
+    carries a tap is a tap (5.4).
+45. GSU transformers in parallel between the same two nodes, with ratios
+    within 0.5 % of each other, share the flow as a current divider and
+    give one calculated voltage. Any other arrangement of several GSU
+    transformers leaves the "b" options unavailable (8.5). The 0.5 % is
+    the ratio tolerance usual for paralleling and is a choice of this tool.
+46. A distance element directional toward the generating units is tested
+    with its characteristic turned by 180 degrees and leaves the study only
+    when that characteristic has no point at positive R and non-negative X.
+    A distance element without a stated direction is tested both ways and
+    the larger reach decides (9.1, 12.1).
+47. No default for the number of units of a resource, the CT connection,
+    the unit of 51V voltage settings, the basis of a relay nominal voltage
+    and the offset of a distance element: each is a missing input until it
+    is entered (19.3).
+48. A unit auxiliary transformer feeder that also supplies other
+    transformers or loads is evaluated under Option 13a over all the
+    transformers it supplies, with Option 13b unavailable, and is marked
+    `uat-feeder-shared` for review (5.5, 9.4). Directly connected loads
+    have no rating in the model and are not in the limit.
+49. `NotApplicable` is not reached through an unconnected generating unit
+    (every element `Incomplete`), a generating unit behind a UAT without a
+    stated basis, or a normally open device without a stated basis (4.1,
+    5.5). The plausibility bound for a unit behind a UAT is the rating of
+    that transformer.
+50. A simulation result is used only at the place it was taken: generator
+    bus, high side of the GSU, or remote end of the line when every way
+    from the relay to a GSU passes a line; a relay with a GSU reachable
+    without a line counts as high side (8.7).
+51. `EntityEvaluated`: where the tool calculates nothing, an effective
+    acceptance ends the review and the element is reported as evaluated by
+    the entity, not as compliant (16.3). The owner decides whether this
+    status is wanted or whether such elements are to stay `ReviewRequired`
+    (decision D6 asks for a way out).
+52. An entered list of operating configurations is not extended. When it
+    never has all units behind an element in service together, a Warning
+    says so and the verdict stands on the entered configurations (7, D2).
+53. Statements that take an element out of the study need a basis and are
+    reported: a line declared not export-only, an element declared not
+    load-responsive (with an evidence reference), an overridden application
+    (4.3, 6, 16.1). Elements that are `NotApplicable` by statement are
+    counted separately.
