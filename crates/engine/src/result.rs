@@ -351,6 +351,20 @@ pub struct InputUse {
     pub mismatch: bool,
     /// True when the installed ratio has no verified basis.
     pub installed_unverified: bool,
+    /// Current inputs in the derivation of an element: the ratio that
+    /// converts the relay current of the element to primary amperes when
+    /// the whole current flows through the CTs of this input,
+    /// `CTR_i x CTR_p,ref / CTR_p` (architecture 11.4). Equal to the
+    /// installed ratio for an element with one input. `None` when a ratio
+    /// is missing, for voltage inputs and in `DeviceResult.inputs`.
+    pub effective_ratio: Option<f64>,
+    /// True for the reference input of the element: the first current input
+    /// it names, whose programmed ratio is the base of its settings.
+    pub reference: bool,
+    /// True for the input whose effective ratio is used for
+    /// `actualPrimary`: the lowest of the element's inputs, the first one
+    /// among equals.
+    pub governs: bool,
 }
 
 /// Roll-up for one node of the diagram.
@@ -496,6 +510,10 @@ pub struct ElementResult {
     pub application_basis: String,
     /// Generation behind the element, all units in service.
     pub generation: Option<GenerationBehind>,
+    /// Class `uat` only: the unit auxiliary transformers of the element
+    /// with the rating, the measurement and the associated units used by
+    /// Options 13a and 13b. Empty for every other class.
+    pub uats: Vec<UatUse>,
     /// Operating configurations evaluated for this element.
     pub configurations: Vec<ConfigurationSummary>,
     /// Every input value used, with its provenance.
@@ -578,13 +596,19 @@ pub enum GenerationType {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Derivation {
-    /// Current input and the CTs wired to it (trip unit: the breaker).
-    pub current_input: Option<InputUse>,
+    /// Current inputs of the element in the order it names them, each with
+    /// the CTs wired to it (trip unit: one entry, the breaker). Empty when
+    /// no input could be resolved.
+    pub current_inputs: Vec<InputUse>,
     /// Voltage input and the VTs wired to it.
     pub voltage_input: Option<InputUse>,
-    /// Node ids of the devices removed to make the cut: every CT of the
-    /// current input, or the breaker of a trip unit.
+    /// Node ids of the devices removed to make the cut: every CT of every
+    /// current input of the element, or the breaker of a trip unit.
     pub cut_device_ids: Vec<String>,
+    /// Outcome of the cut on the network as drawn. The class `uat` and the
+    /// class `uatLowSide` are decided on the network with every unit
+    /// auxiliary transformer opened (architecture 5.5) and can go with
+    /// `bothSidesReachGrid` here.
     pub split: Option<SplitOutcome>,
     /// Nodes on the side of the cut away from the grid.
     pub behind_node_ids: Vec<String>,
@@ -670,6 +694,51 @@ pub struct ImpedanceUsed {
     /// curve and the end value was held.
     pub out_of_range: bool,
     pub text: String,
+}
+
+/// A unit auxiliary transformer of an element of class `uat` and how it
+/// entered Options 13a and 13b (architecture 9.4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UatUse {
+    pub transformer: NodeRef,
+    /// Maximum nameplate rating used by Option 13a, MVA (winding `w1` of a
+    /// three-winding transformer).
+    pub max_mva: Option<f64>,
+    /// Current at that rating and the rated high-voltage winding voltage,
+    /// primary amperes at the relay location.
+    pub rated_current: Option<Quantity>,
+    /// `associatedUnits` of the transformer, as entered.
+    pub associated_units: Vec<NodeRef>,
+    /// Sum of the Real Power basis of the associated units, MW (`MW_b` of
+    /// synchronous units, `MVA_b x ratedPf` of asynchronous resources).
+    /// `None` while no unit is associated or a basis is missing.
+    pub associated_mw: Option<Quantity>,
+    /// `uatMeasurement.currentA` and `uatMeasurement.generatorMw`.
+    pub measured_current: Option<Quantity>,
+    pub measurement_mw: Option<Quantity>,
+    pub measurement: MeasurementUse,
+}
+
+/// Whether the measurement of a unit auxiliary transformer can be used by
+/// Option 13b.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MeasurementUse {
+    /// The transformer has no measurement.
+    NotEntered,
+    /// A value of the measurement, or the associated units, is missing:
+    /// Option 13b is `MissingInputs`.
+    Incomplete,
+    /// `generatorMw` is at least the Real Power basis of the associated
+    /// units: used.
+    Usable,
+    /// `generatorMw` is below that basis, or an associated id is not a
+    /// generating unit: Option 13b is `InvalidInputs`
+    /// (`measurement-not-usable`).
+    NotUsable,
 }
 
 /// Generation behind the element with every unit in service.

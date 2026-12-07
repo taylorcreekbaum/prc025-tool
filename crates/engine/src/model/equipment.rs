@@ -319,6 +319,15 @@ pub struct Transformer2W {
     pub vector_group: String,
     /// Measured loading for Option 13b (unit auxiliary transformers only).
     pub uat_measurement: Option<UatMeasurement>,
+    /// Role `uat` only: node ids of the generating units (`syncGenerator`,
+    /// `asyncResource`) whose auxiliaries this transformer supplies. The
+    /// diagram cannot state this (a unit auxiliary transformer may be fed
+    /// from the generator bus or from the high-voltage bus), so it is
+    /// entered; the engine never derives it. Used only to decide whether
+    /// `uatMeasurement` was taken at a high enough output (architecture
+    /// 9.4): while it is empty Option 13b is `MissingInputs`. Option 13a
+    /// does not need it.
+    pub associated_units: Vec<String>,
 }
 
 /// Role of a transformer in the plant (architecture 4.2).
@@ -509,15 +518,18 @@ pub enum CoolingClass {
 #[ts(export)]
 pub struct UatMeasurement {
     /// Measured current at the high-voltage terminals of the transformer
-    /// with the generator at its maximum gross MW capability, primary
-    /// amperes.
+    /// with the associated generating units at their maximum gross MW
+    /// capability, primary amperes.
     pub current_a: Option<f64>,
     /// Bus voltage coincident with the measurement, line-to-line kV.
     /// Documentation only.
     pub bus_kv: Option<f64>,
-    /// Generator gross MW at the time of the measurement. Option 13b is
-    /// available only when this is at least the Real Power basis of the
-    /// associated unit or units.
+    /// Sum of the gross MW of the associated units
+    /// (`associatedUnits` of the transformer) at the time of the
+    /// measurement. Option 13b is available only when this is at least the
+    /// sum of the Real Power basis of those units (`MW_b` of a synchronous
+    /// unit, `MVA_b x ratedPf` of an asynchronous resource); below it the
+    /// measurement is not usable (`measurement-not-usable`).
     pub generator_mw: Option<f64>,
     /// Source of the measurement (historian tag, test report).
     pub reference: String,
@@ -559,6 +571,8 @@ pub struct Transformer3W {
     /// Measured loading at winding `w1` for Option 13b (unit auxiliary
     /// transformers only).
     pub uat_measurement: Option<UatMeasurement>,
+    /// See [`Transformer2W::associated_units`].
+    pub associated_units: Vec<String>,
 }
 
 /// One winding of a three-winding transformer.

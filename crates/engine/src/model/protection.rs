@@ -211,7 +211,7 @@ pub struct TripUnit {
     /// True when the device has no adjustable settings. This is the only
     /// way to state Exclusion 8: every element of the device is `Excluded`.
     pub non_adjustable: bool,
-    /// Elements of a trip unit have no relay inputs: `current_input` and
+    /// Elements of a trip unit have no relay inputs: `current_inputs` and
     /// `voltage_input` are ignored.
     pub elements: Vec<ProtectionElement>,
 }
@@ -238,11 +238,16 @@ pub struct ProtectionElement {
     #[serde(default)]
     pub setting_group: String,
     pub function: ElementFunction,
-    /// Id of the relay's current input this element measures. `None` on a
-    /// relay with exactly one current input means that input; otherwise the
-    /// element is `Incomplete`.
+    /// Ids of the relay's current inputs this element measures. One id is
+    /// the usual case. Several ids state that the relay sums those inputs
+    /// for this element (a line or transformer relay fed from the CTs of
+    /// two breakers, each on its own input with its own programmed ratio):
+    /// the cut is made by the CTs of all of them and the first id is the
+    /// reference input for settings in secondary amperes (architecture 5.1,
+    /// 11.4). Empty on a relay with exactly one current input means that
+    /// input; otherwise the element is `Incomplete`. Ids must be distinct.
     #[serde(default)]
-    pub current_input: Option<String>,
+    pub current_inputs: Vec<String>,
     /// Id of the relay's voltage input this element measures, with the same
     /// rule. Needed by distance, voltage-restrained and voltage-controlled
     /// elements and by voltage settings.
@@ -763,11 +768,18 @@ pub struct TimeCurve {
     /// `parametric`: constants of `t = TD * (a / (M^p - 1) + b)`.
     pub equation: Option<CurveEquation>,
     /// `custom`: nominal operating time versus multiple of pickup, times
-    /// decreasing as multiples increase.
+    /// decreasing as multiples increase. The points are all that is known
+    /// of the curve and it is never read as slower than they state
+    /// (architecture 14.1): between pickup and the first point the time of
+    /// the first point is used (never "no operation"), above the last point
+    /// the element is taken to operate without delay. The first point
+    /// should therefore be at or just above pickup and the last point above
+    /// the largest current of interest; `custom-curve-starts-above-pickup`
+    /// and `custom-curve-too-short` say when this matters.
     pub points: Vec<CurvePoint>,
     /// `custom`: fastest operating time versus multiple of pickup (lower
-    /// edge of the tolerance band). When empty, `time_tolerance` of the
-    /// element is applied to `points`.
+    /// edge of the tolerance band), read by the same rules. When empty,
+    /// `time_tolerance` of the element is applied to `points`.
     pub points_lower: Vec<CurvePoint>,
 }
 
