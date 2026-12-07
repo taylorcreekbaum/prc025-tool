@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { edge, emptyProject, node, project } from "../test/fixtures";
+import type { AsyncTechnology, Component, Node, ReactiveKind } from "../engine/bindings";
+import { ASYNC_TECHNOLOGY_LABELS, COMPONENT_TYPES, REACTIVE_KIND_LABELS, type ComponentType } from "../model/catalog";
+import { edge, element, emptyProject, node, project } from "../test/fixtures";
 import { wirePolyline } from "../model/routing";
 import { pathData } from "../model/geometry";
 import { diagramSvg, EXPORT_MARGIN } from "./export";
@@ -40,6 +42,64 @@ describe("the diagram as a standalone SVG", () => {
     expect(svg).toContain(">R1<");
     // Text is escaped.
     expect(svg).toContain("G1 &amp; &lt;Unit 1&gt;");
+  });
+
+  it("styles every class its markup uses, for every kind of component in every variant", () => {
+    // A symbol drawn with a class the document does not style would be
+    // painted with the SVG defaults (filled black) outside the application.
+    const variants: Node[] = [];
+    let x = 0;
+    const add = (type: ComponentType, change: (component: Component) => Component = (c) => c) => {
+      for (const rotation of [0, 90] as const) {
+        const placed = node(`n${variants.length}`, type, x, 0, { rotation });
+        variants.push({ ...placed, component: change(placed.component) });
+        x += 200;
+      }
+    };
+    for (const type of COMPONENT_TYPES) add(type);
+    add("breaker", (c) => (c.type === "breaker" ? { ...c, normallyOpen: true } : c));
+    add("breaker", (c) =>
+      c.type === "breaker"
+        ? {
+            ...c,
+            tripUnit: {
+              manufacturer: "",
+              model: "",
+              settingsReference: "",
+              sensorA: null,
+              plugA: null,
+              nonAdjustable: false,
+              elements: [],
+            },
+          }
+        : c,
+    );
+    for (const technology of Object.keys(ASYNC_TECHNOLOGY_LABELS) as AsyncTechnology[]) {
+      add("asyncResource", (c) => (c.type === "asyncResource" ? { ...c, technology } : c));
+    }
+    for (const kind of Object.keys(REACTIVE_KIND_LABELS) as ReactiveKind[]) {
+      add("reactiveDevice", (c) => (c.type === "reactiveDevice" ? { ...c, kind } : c));
+    }
+    add("relay", (c) => (c.type === "relay" ? { ...c, elements: [element("a"), element("b"), element("c")] } : c));
+
+    const first = (type: ComponentType) => variants.find((variant) => variant.component.type === type)!.id;
+    const { svg } = diagramSvg(
+      project(variants, [
+        edge("p", [first("bus"), "p0"], [first("grid"), "t"]),
+        edge("s", [first("ct"), "s"], [first("relay"), "i"], "signal"),
+      ]),
+    );
+    expect((svg.match(/class="sym"/g) ?? []).length).toBe(variants.length);
+    const style = /<style>([^<]*)<\/style>/.exec(svg)?.[1] ?? "";
+    const styled = new Set([...style.matchAll(/\.([A-Za-z][\w-]*)/g)].map((match) => match[1]));
+    const used = new Set(
+      [...svg.matchAll(/class="([^"]*)"/g)].flatMap((match) => (match[1] ?? "").split(/\s+/)).filter((name) => name !== ""),
+    );
+    expect(used.size).toBeGreaterThan(8);
+    expect([...used].filter((name) => !styled.has(name))).toEqual([]);
+    // And nothing that only the application could resolve.
+    expect(svg).not.toContain("var(--");
+    expect(svg).not.toContain("currentcolor;fill:var");
   });
 
   it("frames the drawing with a margin, wherever the diagram lies", () => {
