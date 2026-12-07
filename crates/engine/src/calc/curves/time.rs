@@ -44,7 +44,8 @@ pub enum FamilyEquation {
 pub fn family_equation(family: CurveFamily) -> FamilyEquation {
     use CurveFamily as F;
     let power = |a: f64, b: f64, p: f64| FamilyEquation::InversePower { a, b, p };
-    let rational = |a: f64, b: f64, c: f64, d: f64, e: f64| FamilyEquation::Rational { a, b, c, d, e };
+    let rational =
+        |a: f64, b: f64, c: f64, d: f64, e: f64| FamilyEquation::Rational { a, b, c, d, e };
     match family {
         F::DefiniteTime => FamilyEquation::DefiniteTime,
         F::IeeeModeratelyInverse => power(0.0515, 0.114, 0.02),
@@ -235,12 +236,12 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
                 curve.reference_multiple,
                 ValueRange::POSITIVE,
             );
-            reference_time_s
-                .zip(reference_multiple)
-                .map(|(reference_time_s, reference_multiple)| CurveLaw::I2t {
+            reference_time_s.zip(reference_multiple).map(
+                |(reference_time_s, reference_multiple)| CurveLaw::I2t {
                     reference_time_s,
                     reference_multiple,
-                })
+                },
+            )
         }
         FamilyEquation::Parametric => {
             let time_dial = time_dial(&mut issues);
@@ -330,10 +331,9 @@ pub fn resolve_element_curve(
 ) -> Result<ResolvedCurve, CurveError> {
     match (curve, kind) {
         (Some(curve), _) => resolve_curve(curve),
-        (
-            None,
-            Some(OvercurrentKind::Instantaneous50 | OvercurrentKind::TripUnitInstantaneous),
-        ) => Ok(ResolvedCurve::instantaneous()),
+        (None, Some(OvercurrentKind::Instantaneous50 | OvercurrentKind::TripUnitInstantaneous)) => {
+            Ok(ResolvedCurve::instantaneous())
+        }
         (None, _) => Err(CurveError::of(CurveInput::Curve, Defect::Missing)),
     }
 }
@@ -469,7 +469,10 @@ impl ResolvedCurve {
                 e,
             } => {
                 let x = multiple - c;
-                (time_dial * (a + b / x + d / (x * x) + e / (x * x * x)), None)
+                (
+                    time_dial * (a + b / x + d / (x * x) + e / (x * x * x)),
+                    None,
+                )
             }
             CurveLaw::I2t {
                 reference_time_s,
@@ -523,6 +526,9 @@ fn power_minus_one(multiple: f64, p: f64) -> f64 {
 }
 
 #[cfg(test)]
+// Reference values are quoted with the digits of the 40-digit calculation
+// they come from; the compiler rounds them to the nearest `f64`.
+#[allow(clippy::excessive_precision)]
 pub(super) mod tests {
     use super::*;
     use crate::model::{CurveEquation, CurvePoint};
@@ -1093,7 +1099,10 @@ pub(super) mod tests {
             },
         ];
         let resolved = resolve_curve(&curve).unwrap();
-        assert_eq!(resolved.custom_points_lower().map(|c| c.points().len()), Some(2));
+        assert_eq!(
+            resolved.custom_points_lower().map(|c| c.points().len()),
+            Some(2)
+        );
         assert_eq!(resolved.custom_points().map(|c| c.points().len()), Some(3));
     }
 
@@ -1187,9 +1196,8 @@ pub(super) mod tests {
         // An entered curve is used whatever the kind; a definite-time
         // curve without its time is a missing input even on a 50 element.
         let entered = TimeCurve::default();
-        let error =
-            resolve_element_curve(Some(&entered), Some(OvercurrentKind::Instantaneous50))
-                .unwrap_err();
+        let error = resolve_element_curve(Some(&entered), Some(OvercurrentKind::Instantaneous50))
+            .unwrap_err();
         assert_eq!(
             error.issues()[0].element_path().as_deref(),
             Some("function.curve.definiteTimeS")

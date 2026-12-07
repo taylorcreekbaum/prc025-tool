@@ -78,9 +78,7 @@ impl CustomCurve {
         };
         let mut issues = Issues::new();
         for (index, point) in points.iter().enumerate() {
-            if let Err(defect) =
-                super::error::check_value(point.multiple, ValueRange::above(1.0))
-            {
+            if let Err(defect) = super::error::check_value(point.multiple, ValueRange::above(1.0)) {
                 issues.push(CurveIssue::at_point(
                     input,
                     index,
@@ -437,7 +435,10 @@ mod tests {
             let m = 1.01 * (30.0_f64 / 1.01).powf(step as f64 / steps as f64);
             let (t, _) = c.read(m);
             assert!(t.is_finite() && t >= 0.0);
-            assert!(t <= previous, "time rises at multiple {m}: {previous} -> {t}");
+            assert!(
+                t <= previous,
+                "time rises at multiple {m}: {previous} -> {t}"
+            );
             previous = t;
         }
     }

@@ -82,7 +82,11 @@ impl ResolvedCurve {
     ///
     /// Errors: `time_s` not finite or negative; `pickup` not finite or not
     /// greater than 0; a current that is not representable.
-    pub fn current_for_time(&self, time_s: f64, pickup: f64) -> Result<CurrentBoundary, CurveError> {
+    pub fn current_for_time(
+        &self,
+        time_s: f64,
+        pickup: f64,
+    ) -> Result<CurrentBoundary, CurveError> {
         let pickup = check_argument(CurveInput::Pickup, pickup, ValueRange::POSITIVE)?;
         let boundary = self.multiple_for_time(time_s)?;
         let current = match boundary.multiple() {
@@ -214,6 +218,9 @@ pub(super) fn bisect(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> f
 }
 
 #[cfg(test)]
+// Reference values are quoted with the digits of the 40-digit calculation
+// they come from; the compiler rounds them to the nearest `f64`.
+#[allow(clippy::excessive_precision)]
 mod tests {
     use super::super::time::tests::{custom, definite, dial_curve, i2t, parametric, ALL_FAMILIES};
     use super::super::time::{family_equation, resolve_curve, FamilyEquation};
@@ -275,7 +282,11 @@ mod tests {
         for family in ALL_FAMILIES {
             let curves = match family_equation(family) {
                 FamilyEquation::InversePower { .. } | FamilyEquation::Rational { .. } => {
-                    vec![dial_curve(family, 0.05), dial_curve(family, 1.0), dial_curve(family, 12.0)]
+                    vec![
+                        dial_curve(family, 0.05),
+                        dial_curve(family, 1.0),
+                        dial_curve(family, 12.0),
+                    ]
                 }
                 FamilyEquation::I2t => vec![i2t(10.0, 6.0), i2t(0.2, 1.5)],
                 FamilyEquation::Parametric => vec![
@@ -296,7 +307,10 @@ mod tests {
                     // Bracket: operates within the time at the multiple,
                     // and not at the number just below it.
                     assert!(time(&resolved, multiple) <= time_s, "{family:?} at {asked}");
-                    assert!(time(&resolved, previous(multiple)) > time_s, "{family:?} at {asked}");
+                    assert!(
+                        time(&resolved, previous(multiple)) > time_s,
+                        "{family:?} at {asked}"
+                    );
                     // Round trip. The tolerance allows for the loss of
                     // digits where the time hardly changes with the
                     // multiple (exponent 0.02 at high multiples).
@@ -332,7 +346,10 @@ mod tests {
         assert!(crossing(&curve, 0.21) > 100.0);
         // IEC curves have no limit time: only 0 s has no boundary.
         let curve = resolve_curve(&dial_curve(F::IecExtremelyInverse, 1.0)).unwrap();
-        assert_eq!(curve.multiple_for_time(0.0).unwrap(), TimeBoundary::NeverWithin);
+        assert_eq!(
+            curve.multiple_for_time(0.0).unwrap(),
+            TimeBoundary::NeverWithin
+        );
         assert!(crossing(&curve, 1e-6) > 1000.0);
         // Exponent 0.02: just above the limit time the equation is still
         // slower at the largest representable multiple.
@@ -347,21 +364,42 @@ mod tests {
     fn i2t_boundaries() {
         // 10 s at 6 times pickup: at pickup the time would be 360 s.
         let curve = resolve_curve(&i2t(10.0, 6.0)).unwrap();
-        assert_eq!(curve.multiple_for_time(360.0).unwrap(), TimeBoundary::AtPickup);
-        assert_eq!(curve.multiple_for_time(1e6).unwrap(), TimeBoundary::AtPickup);
+        assert_eq!(
+            curve.multiple_for_time(360.0).unwrap(),
+            TimeBoundary::AtPickup
+        );
+        assert_eq!(
+            curve.multiple_for_time(1e6).unwrap(),
+            TimeBoundary::AtPickup
+        );
         assert!((crossing(&curve, 90.0) - 2.0).abs() < 1e-12);
-        assert_eq!(curve.multiple_for_time(0.0).unwrap(), TimeBoundary::NeverWithin);
+        assert_eq!(
+            curve.multiple_for_time(0.0).unwrap(),
+            TimeBoundary::NeverWithin
+        );
         // A reference time of 0 s: operation without delay everywhere.
         let curve = resolve_curve(&i2t(0.0, 6.0)).unwrap();
-        assert_eq!(curve.multiple_for_time(0.0).unwrap(), TimeBoundary::AtPickup);
+        assert_eq!(
+            curve.multiple_for_time(0.0).unwrap(),
+            TimeBoundary::AtPickup
+        );
     }
 
     #[test]
     fn definite_time_boundaries() {
         let curve = resolve_curve(&definite(0.5)).unwrap();
-        assert_eq!(curve.multiple_for_time(0.4999).unwrap(), TimeBoundary::NeverWithin);
-        assert_eq!(curve.multiple_for_time(0.5).unwrap(), TimeBoundary::AtPickup);
-        assert_eq!(curve.multiple_for_time(30.0).unwrap(), TimeBoundary::AtPickup);
+        assert_eq!(
+            curve.multiple_for_time(0.4999).unwrap(),
+            TimeBoundary::NeverWithin
+        );
+        assert_eq!(
+            curve.multiple_for_time(0.5).unwrap(),
+            TimeBoundary::AtPickup
+        );
+        assert_eq!(
+            curve.multiple_for_time(30.0).unwrap(),
+            TimeBoundary::AtPickup
+        );
         let instantaneous = ResolvedCurve::instantaneous();
         assert_eq!(
             instantaneous.multiple_for_time(0.0).unwrap(),
@@ -388,8 +426,14 @@ mod tests {
         assert_eq!(crossing(&curve, 1.0), 10.0);
         // At or above the time of the first point: the held time applies
         // from pickup on.
-        assert_eq!(curve.multiple_for_time(10.0).unwrap(), TimeBoundary::AtPickup);
-        assert_eq!(curve.multiple_for_time(500.0).unwrap(), TimeBoundary::AtPickup);
+        assert_eq!(
+            curve.multiple_for_time(10.0).unwrap(),
+            TimeBoundary::AtPickup
+        );
+        assert_eq!(
+            curve.multiple_for_time(500.0).unwrap(),
+            TimeBoundary::AtPickup
+        );
         // Below the time of the last point: the step at the last point.
         assert_eq!(
             curve.multiple_for_time(0.5).unwrap(),
@@ -400,7 +444,8 @@ mod tests {
             TimeBoundary::AboveLastPoint { multiple: 10.0 }
         );
         // A flat part: the boundary is where the flat part begins.
-        let flat = resolve_curve(&custom(&[(2.0, 30.0), (3.0, 8.0), (5.0, 8.0), (9.0, 1.0)])).unwrap();
+        let flat =
+            resolve_curve(&custom(&[(2.0, 30.0), (3.0, 8.0), (5.0, 8.0), (9.0, 1.0)])).unwrap();
         assert_eq!(crossing(&flat, 8.0), 3.0);
         // Round trip over a grid of times between the last and the first
         // point.

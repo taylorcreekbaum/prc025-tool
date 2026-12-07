@@ -95,7 +95,10 @@ fn pickup_bound(
     let pickup = issues.checked(CurveInput::Pickup, pickup, ValueRange::POSITIVE);
     let rule = match tolerance {
         None => {
-            issues.push(CurveIssue::new(CurveInput::PickupTolerance, Defect::Missing));
+            issues.push(CurveIssue::new(
+                CurveInput::PickupTolerance,
+                Defect::Missing,
+            ));
             None
         }
         Some(PickupTolerance::Percent {
@@ -535,6 +538,9 @@ impl FastestCharacteristic {
 }
 
 #[cfg(test)]
+// Reference values are quoted with the digits of the 40-digit calculation
+// they come from; the compiler rounds them to the nearest `f64`.
+#[allow(clippy::excessive_precision)]
 mod tests {
     use super::super::time::resolve_curve;
     use super::super::time::tests::{custom, definite, dial_curve};
@@ -592,7 +598,9 @@ mod tests {
         assert_eq!(high.current, 1080.0);
         // Zero is a valid entry.
         assert_eq!(
-            lowest_pickup(1000.0, Some(&percent(0.0, 0.0))).unwrap().current,
+            lowest_pickup(1000.0, Some(&percent(0.0, 0.0)))
+                .unwrap()
+                .current,
             1000.0
         );
     }
@@ -604,7 +612,10 @@ mod tests {
         let low = lowest_pickup(800.0, Some(&tolerance)).unwrap();
         close(low.current, 840.0);
         assert_eq!(low.rule, PickupBoundRule::Band { multiple: 1.05 });
-        close(highest_pickup(800.0, Some(&tolerance)).unwrap().current, 960.0);
+        close(
+            highest_pickup(800.0, Some(&tolerance)).unwrap().current,
+            960.0,
+        );
         // A band below the setting.
         close(
             lowest_pickup(800.0, Some(&band(0.9, 1.1))).unwrap().current,
@@ -694,12 +705,18 @@ mod tests {
             minus_percent: Some(10.0),
             minus_seconds: None,
         };
-        close(time_margin(Some(&only_percent)).unwrap().fastest(13.0), 11.7);
+        close(
+            time_margin(Some(&only_percent)).unwrap().fastest(13.0),
+            11.7,
+        );
         let only_seconds = TimeTolerance {
             minus_percent: None,
             minus_seconds: Some(0.05),
         };
-        close(time_margin(Some(&only_seconds)).unwrap().fastest(13.0), 12.95);
+        close(
+            time_margin(Some(&only_seconds)).unwrap().fastest(13.0),
+            12.95,
+        );
         // Limited at zero: 0.02 x 0.9 - 0.05 < 0.
         assert_eq!(margin.fastest(0.02), 0.0);
         assert_eq!(margin.fastest(0.0), 0.0);
@@ -1163,7 +1180,8 @@ mod tests {
                         assert!(fastest_time(&fastest, current * (1.0 + 1e-9)) <= time_s);
                         match place {
                             BoundaryPlace::LowestPickup => {}
-                            BoundaryPlace::Crossing { .. } | BoundaryPlace::AboveLastPoint { .. } => {
+                            BoundaryPlace::Crossing { .. }
+                            | BoundaryPlace::AboveLastPoint { .. } => {
                                 assert!(fastest_time(&fastest, current * (1.0 - 1e-9)) > time_s);
                             }
                         }
@@ -1184,7 +1202,10 @@ mod tests {
         )
         .unwrap();
         for bad in [-1.0, f64::NAN, f64::INFINITY] {
-            assert!(fastest.time_at(bad).unwrap_err().concerns(CurveInput::Current));
+            assert!(fastest
+                .time_at(bad)
+                .unwrap_err()
+                .concerns(CurveInput::Current));
             assert!(fastest
                 .current_for_time(bad)
                 .unwrap_err()
@@ -1210,14 +1231,32 @@ mod tests {
                 max_inclusive: spec.max_inclusive,
             }
         };
-        assert_eq!(range_of("pickupTolerance.minusPercent"), PICKUP_PERCENT_RANGE);
-        assert_eq!(range_of("pickupTolerance.plusPercent"), PICKUP_PERCENT_RANGE);
-        assert_eq!(range_of("pickupTolerance.noTripMultiple"), PICKUP_MULTIPLE_RANGE);
-        assert_eq!(range_of("pickupTolerance.mustTripMultiple"), PICKUP_MULTIPLE_RANGE);
+        assert_eq!(
+            range_of("pickupTolerance.minusPercent"),
+            PICKUP_PERCENT_RANGE
+        );
+        assert_eq!(
+            range_of("pickupTolerance.plusPercent"),
+            PICKUP_PERCENT_RANGE
+        );
+        assert_eq!(
+            range_of("pickupTolerance.noTripMultiple"),
+            PICKUP_MULTIPLE_RANGE
+        );
+        assert_eq!(
+            range_of("pickupTolerance.mustTripMultiple"),
+            PICKUP_MULTIPLE_RANGE
+        );
         assert_eq!(range_of("timeTolerance.minusPercent"), TIME_PERCENT_RANGE);
         assert_eq!(range_of("timeTolerance.minusSeconds"), TIME_SECONDS_RANGE);
         assert_eq!(range_of("function.curve.timeDial"), ValueRange::POSITIVE);
-        assert_eq!(range_of("function.curve.definiteTimeS"), ValueRange::NON_NEGATIVE);
-        assert_eq!(range_of("function.curve.referenceMultiple"), ValueRange::POSITIVE);
+        assert_eq!(
+            range_of("function.curve.definiteTimeS"),
+            ValueRange::NON_NEGATIVE
+        );
+        assert_eq!(
+            range_of("function.curve.referenceMultiple"),
+            ValueRange::POSITIVE
+        );
     }
 }
