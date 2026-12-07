@@ -232,7 +232,7 @@ port `t` of the unit, and the unit itself as a part of its own).
 | Outcome | Condition | Consequence |
 | --- | --- | --- |
 | `split` | At least one node of `T` is in a grid part and at least one is in a part that is not a grid part. | *Behind* = the union of the non-grid parts that contain a node of `T`. *Relay location node* = a node of `T` in a grid part. |
-| `bothSidesReachGrid` | Every node of `T` is in a grid part. | *Behind* = every node connected to the cut, cut in place. Section 5.5, rules 7 and 8. |
+| `bothSidesReachGrid` | Every node of `T` is in a grid part. | *Behind* = every node connected to the cut, cut in place. Section 5.5: rules 1 to 3 are tested first (a relay on a line, at a UAT or on the low-voltage side of a UAT), then rules 4, 7 and 8. |
 | `neitherSideReachesGrid` | No node of `T` is in a grid part. | `no-path-to-transmission` (or `no-grid-node` when the project has no grid symbol): `Incomplete`. |
 
 ### 5.4 The Element the relay is applied on
@@ -803,8 +803,9 @@ Option 13b is available only when every UAT of the element has
 
 1. a measurement with `currentA`, `generatorMw`, `reference` and `date`, and
    at least one generating unit in `associatedUnits`; otherwise
-   `MissingInputs` (an empty `associatedUnits` is a missing input at
-   `component.associatedUnits`, needed by Option 13b only);
+   `MissingInputs` (an empty `associatedUnits` is a missing input of kind
+   `value` at `component.associatedUnits` of the transformer, needed by
+   Option 13b only and therefore not required for a verdict);
 2. `generatorMw >= sum(MW_b of the associated synchronous units) +
    sum(MVA_b x pf of the associated asynchronous resources)`; otherwise
    `InvalidInputs` with `measurement-not-usable`.
@@ -816,10 +817,11 @@ diagram: a UAT may be connected at the generator bus or at the high-voltage
 bus [Std: guidelines for Option 13], and the units found at the voltage
 level of its terminals are then none, one or several. An id that is not a
 generating unit, or that is named twice, raises `associated-unit-invalid`
-(Error on the transformer; Option 13b is `InvalidInputs`). Option 13a needs
-no association. `ElementResult.uats` reports, for every UAT of the element,
-the rating, the measurement, the associated units, their Real Power basis
-and whether the measurement is usable.
+(Error on the transformer, scope rule 2 of section 18: Option 13b is
+`InvalidInputs` and the element is not made `Incomplete` by it). Option 13a
+needs no association. `ElementResult.uats` reports, for every UAT of the
+element, the rating, the measurement, the associated units, their Real
+Power basis and whether the measurement is usable.
 
 [Std] Table 1, Option 13b: 150 % of the UAT measured current at the
 generator maximum gross MW capability reported to the Transmission Planner.
@@ -1029,8 +1031,8 @@ For an element with the current inputs `k = 1 .. n`, in the order of
    depends on which breakers are closed). The lowest effective ratio is the
    case in which the whole current flows through the input that the relay
    reads highest: it gives the lowest primary pickup and the longest primary
-   reach, so a wrongly programmed input can make the result worse and never
-   better. A current that circulates through two CTs of the element, and
+   reach, which is the least favourable of the readings the entered ratios
+   allow. A current that circulates through two CTs of the element, and
    cancels in the sum only when the ratios are right, is not evaluated.
 4. `programmedPrimary` uses `CTR_p,1`.
 5. Section 11.3 applies to each input separately. `ct-ratio-mismatch`,
@@ -1211,10 +1213,11 @@ the curve is never read as slower than they state:
 2. Above the last point the curve is not extrapolated, and the time of the
    last point is not held, because an inverse-time element is faster there:
    the element is taken to operate without delay (0 s).
-   `custom-curve-too-short` (Warning) is raised when Option 5b or the check
-   of Exclusion 7 read the curve above its last point, and names the
-   multiple that was needed. Entering the curve up to that multiple removes
-   the assumption.
+   `custom-curve-too-short` (Warning) is raised when the current of a test
+   lies above the last point: for Option 5b, `I_cap(just before tau)` at a
+   test time; for the check of Exclusion 7, the current of the check. It
+   names the multiple that was needed. Entering the curve up to that
+   multiple removes the assumption.
 3. `pointsLower` is read by the same rules (section 14.2).
 
 A test can therefore fail because a curve was entered too short, and never
@@ -1457,11 +1460,15 @@ Rules:
 
 An `ElementResult` holds: identification and the element's own switches;
 `status`, `statusCode`, `statusReason`, `calculatedStatus`; the `derivation`
-(inputs and CTs, cut, split, behind and grid nodes, class, generation type,
+(every current input with its CTs, installed, programmed and effective
+ratio, the reference and the governing input; the voltage input; cut,
+split, behind and grid nodes, class, generation type,
 derived and resolved application, the Element applied on, nominal voltage
 and its source, path to the grid, transformers with ratio, tap basis and
 impedance used); `application` with source and basis; `generation` behind;
-the `configurations` evaluated; `inputs` (every value used, with field path
+`uats` (class `uat`: each unit auxiliary transformer with its rating, its
+measurement, the associated units, their Real Power basis and whether the
+measurement is usable, section 9.4); the `configurations` evaluated; `inputs` (every value used, with field path
 and provenance); `settings` (every setting converted, section 11);
 `options` (all options of the cell); `governingOption`, `governingBasis`,
 `optionsMet`, `electedOption`; `beyondTable1` and `acceptance`; `exclusion`;
@@ -1775,7 +1782,10 @@ edited; the engine is the authority.
    "Not entered" (`null`) and zero are different values everywhere.
 3. `schemaVersion` is a whole number of at least 1. It is raised by one
    whenever a file written by the new version would be read differently, or
-   not at all, by the previous one. The current version is 2.
+   not at all, by the previous one. The current version is 2. Version 2
+   has not been released: until its first release it is changed in place
+   (the only version 2 file is the fixture), and from then on every such
+   change raises the number.
 4. `savedBy` names the application and version that wrote the file. It is
    information for support, is written by the shell, and is not part of the
    fingerprint.
