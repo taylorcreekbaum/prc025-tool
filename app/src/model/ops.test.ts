@@ -290,6 +290,31 @@ describe("moving, rotating, deleting", () => {
     expect(deleteElements(base, new Set(["missing"]), new Set())).toBe(base);
   });
 
+  it("clears a protection element's reference to a deleted CT or VT", () => {
+    const relay = node("r", "relay", 0, 300);
+    if (relay.component.type !== "relay") throw new Error("fixture");
+    relay.component = {
+      ...relay.component,
+      elements: [element("el_1", { ct: "ct1", vt: "vt1" }), element("el_2", { ct: "ct2", vt: null })],
+    };
+    const wired = project([node("ct1", "ct", 0, 0), node("ct2", "ct", 100, 0), node("vt1", "vt", 200, 0), relay]);
+
+    const next = deleteElements(wired, new Set(["ct1", "vt1"]), new Set());
+    const elements = next.nodes[1]?.component.type === "relay" ? next.nodes[1].component.elements : [];
+    expect(elements.map((e) => [e.ct, e.vt])).toEqual([
+      [null, null],
+      ["ct2", null],
+    ]);
+    // The element that named nothing removed is the same object; so are untouched nodes.
+    expect(elements[1]).toBe(relay.component.elements[1]);
+    expect(next.nodes[0]).toBe(wired.nodes[1]);
+    // Deleting something else leaves the relay alone.
+    expect(deleteElements(wired, new Set(["ct2"]), new Set()).nodes[2]).not.toBe(relay);
+    expect(deleteElements(wired, new Set(["vt1"]), new Set()).nodes[2]).not.toBe(relay);
+    const unrelated = project([...wired.nodes, node("ld", "load", 300, 0)]);
+    expect(deleteElements(unrelated, new Set(["ld"]), new Set()).nodes[3]).toBe(relay);
+  });
+
   it("replaces a node from a dialog and ignores value-equal commits", () => {
     const g = base.nodes[1]!;
     expect(replaceNode(base, { ...g })).toBe(base);

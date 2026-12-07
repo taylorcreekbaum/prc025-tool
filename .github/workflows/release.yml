@@ -1,23 +1,55 @@
 name: Release
 
-# Push a tag like v0.1.0 to build installers for Windows, macOS and Linux and
-# attach them to a draft GitHub release.
+# Push a tag like v0.1.0 to build the Windows installers and attach them to a
+# draft GitHub release. macOS and Linux installers are built only when the
+# workflow is run by hand on a tag with "all platforms" ticked, because macOS
+# runners use build minutes at ten times the Linux rate on a private repository.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: Also build macOS and Linux installers
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
+    name: Windows installers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install npm packages
+        working-directory: app
+        run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: "PRC-025 Loadability Studio ${{ github.ref_name }}"
+          releaseDraft: true
+          prerelease: false
+
+  other-platforms:
+    name: macOS and Linux installers
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.all_platforms }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            args: ""
           - os: macos-latest
             args: "--target aarch64-apple-darwin"
           - os: macos-latest
