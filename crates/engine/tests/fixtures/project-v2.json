@@ -46,7 +46,8 @@
   "study": {
     "voltageIteration": "standardOnePercent",
     "restraintEvaluation": "atCalculatedVoltage",
-    "reactiveWithSynchronous": "addAt130Percent"
+    "reactiveWithSynchronous": "addAt130Percent",
+    "capabilitySum": "vectorAtRatedPowerFactor"
   },
   "operatingConfigurations": [
     {
@@ -222,7 +223,8 @@
           "date": "2025-11-03",
           "case": "Summer peak, both units",
           "configurationId": null
-        }
+        },
+        "notCountedBasis": ""
       }
     },
     {
@@ -423,6 +425,7 @@
       "component": {
         "type": "breaker",
         "normallyOpen": false,
+        "normallyOpenBasis": "",
         "tripUnit": {
           "manufacturer": "ABB",
           "model": "Ekip Touch",
@@ -459,9 +462,11 @@
               "scheme": "standalone",
               "schemeBasis": "",
               "appliedOn": "auto",
+              "appliedOnBasis": "",
               "tripsGenerator": true,
               "tripsGeneratorBasis": "",
               "notLoadResponsive": "",
+              "notLoadResponsiveReference": "",
               "exclusion": null,
               "optionOverride": null,
               "simulations": [],
@@ -475,6 +480,7 @@
                 "minusSeconds": 0.02
               },
               "acceptance": null,
+              "deltaCtConversion": null,
               "notes": ""
             },
             {
@@ -503,15 +509,18 @@
               "scheme": "standalone",
               "schemeBasis": "",
               "appliedOn": "auto",
+              "appliedOnBasis": "",
               "tripsGenerator": true,
               "tripsGeneratorBasis": "",
               "notLoadResponsive": "",
+              "notLoadResponsiveReference": "",
               "exclusion": null,
               "optionOverride": null,
               "simulations": [],
               "pickupTolerance": null,
               "timeTolerance": null,
               "acceptance": null,
+              "deltaCtConversion": null,
               "notes": ""
             },
             {
@@ -532,15 +541,18 @@
               "scheme": "standalone",
               "schemeBasis": "",
               "appliedOn": "auto",
+              "appliedOnBasis": "",
               "tripsGenerator": true,
               "tripsGeneratorBasis": "",
               "notLoadResponsive": "",
+              "notLoadResponsiveReference": "",
               "exclusion": null,
               "optionOverride": null,
               "simulations": [],
               "pickupTolerance": null,
               "timeTolerance": null,
               "acceptance": null,
+              "deltaCtConversion": null,
               "notes": ""
             }
           ]
@@ -558,6 +570,7 @@
       "component": {
         "type": "breaker",
         "normallyOpen": true,
+        "normallyOpenBasis": "Key interlock K-12 with 52-PV1, operating procedure OP-7",
         "tripUnit": null
       }
     },
@@ -592,7 +605,8 @@
           ],
           "interpolation": "logLog",
           "reference": "Inverter data sheet DS-2500, section 4"
-        }
+        },
+        "notCountedBasis": ""
       }
     },
     {
@@ -662,7 +676,7 @@
         "primaryA": 25000.0,
         "secondaryA": null,
         "fullRatioPrimaryA": null,
-        "connection": "wye",
+        "connection": null,
         "basis": {
           "source": "unverified",
           "reference": ""
@@ -784,9 +798,11 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "generatingUnit",
+            "appliedOnBasis": "Relay 21G of the unit protection, drawing E-110",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": "1c",
             "simulations": [
@@ -824,6 +840,7 @@
                 "multi-winding-transformer"
               ]
             },
+            "deltaCtConversion": null,
             "notes": "Backup distance."
           },
           {
@@ -859,15 +876,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -895,15 +915,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "gsu",
+            "appliedOnBasis": "Transformer backup protection, drawing E-110",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -948,15 +971,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "interconnection",
+            "appliedOnBasis": "Line protection, drawing E-120",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -988,15 +1014,18 @@
             "scheme": "commSchemeSupervisorTripsOnLoss",
             "schemeBasis": "POTT scheme with loss-of-channel trip",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1017,15 +1046,18 @@
             "scheme": "commSchemeSupervisorNoTripOnLoss",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1056,9 +1088,11 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": {
               "exclusion": "e6",
               "justification": "Stator overload element coordinated with C50.13.",
@@ -1077,6 +1111,7 @@
               "minusSeconds": null
             },
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1097,9 +1132,11 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": {
               "exclusion": "e3",
               "justification": "Fault detector for 21P1.",
@@ -1111,6 +1148,7 @@
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1143,15 +1181,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": false,
             "tripsGeneratorBasis": "Trips the auxiliary bus feeder only; see logic diagram L-12.",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1198,15 +1239,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "uat",
+            "appliedOnBasis": "Feeder to UAT1, drawing E-130",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "Entered for the time-current plot only; ground element.",
+            "notLoadResponsiveReference": "Settings file R1-2025-06, group 1",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1259,15 +1303,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1299,15 +1346,22 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": {
+              "factor": 0.57735,
+              "angleDeg": 0.0,
+              "reference": "G60 instruction manual, CT connection"
+            },
             "notes": ""
           },
           {
@@ -1329,15 +1383,18 @@
             "scheme": "standalone",
             "schemeBasis": "",
             "appliedOn": "auto",
+            "appliedOnBasis": "",
             "tripsGenerator": true,
             "tripsGeneratorBasis": "",
             "notLoadResponsive": "",
+            "notLoadResponsiveReference": "",
             "exclusion": null,
             "optionOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
             "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           }
         ]

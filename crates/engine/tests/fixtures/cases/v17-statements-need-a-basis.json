@@ -1,0 +1,495 @@
+{
+  "id": "v17-statements-need-a-basis",
+  "title": "A line declared not export-only with and without a basis; an element declared not load-responsive with and without evidence",
+  "source": "Verification finding V-17",
+  "notes": "L1 is declared not export-only and has a basis: the relay on it is NotApplicable and line-declared-not-export-only is raised; G1 still reaches the grid through L2, so non-export-line-is-only-path is not raised. L2 carries the same statement without a basis: the relay on it is Incomplete until the basis is entered. A statement that an element is not load-responsive needs its evidence reference in the same way. The three elements that are NotApplicable by statement are counted in summary.notApplicableClaimed.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-17 statements"
+    },
+    "nodes": [
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-0",
+        "name": "CT-0",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-a",
+        "name": "BUS-A",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "ct-1",
+        "name": "CT-1",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "l1",
+        "name": "L1",
+        "component": {
+          "type": "line",
+          "nominalKv": 345.0,
+          "exportOnly": false,
+          "exportBasis": "Fixture"
+        }
+      },
+      {
+        "id": "ct-2",
+        "name": "CT-2",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "l2",
+        "name": "L2",
+        "component": {
+          "type": "line",
+          "nominalKv": 345.0,
+          "exportOnly": false
+        }
+      },
+      {
+        "id": "bus-r",
+        "name": "BUS-R",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "r0",
+        "name": "R0",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r0-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            },
+            {
+              "id": "r0-claimed",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 300.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "notLoadResponsive": "Fixture: ground overcurrent element entered for the time-current plot",
+              "notLoadResponsiveReference": "Fixture settings file, group 1"
+            },
+            {
+              "id": "r0-claimed-no-evidence",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 300.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "notLoadResponsive": "Fixture: ground overcurrent element entered for the time-current plot"
+            }
+          ]
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "r2",
+        "name": "R2",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r2-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "g1",
+          "port": "t"
+        },
+        "to": {
+          "node": "t1",
+          "port": "lv"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "hv"
+        },
+        "to": {
+          "node": "ct-0",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct-0",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-a",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-a",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "l1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "l1",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-r",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-a",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "ct-2",
+          "port": "b"
+        },
+        "to": {
+          "node": "l2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "l2",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-r",
+          "port": "p1"
+        }
+      },
+      {
+        "id": "p10",
+        "kind": "power",
+        "from": {
+          "node": "bus-r",
+          "port": "p2"
+        },
+        "to": {
+          "node": "grid",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-0",
+          "port": "s"
+        },
+        "to": {
+          "node": "r0",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-2",
+          "port": "s"
+        },
+        "to": {
+          "node": "r2",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "r0-51": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "r0-claimed": {
+        "status": "notApplicable",
+        "statusCode": "not-load-responsive",
+        "diagnostics": [
+          "not-load-responsive-claimed"
+        ]
+      },
+      "r0-claimed-no-evidence": {
+        "status": "incomplete",
+        "statusCode": "inputs-missing",
+        "missing": [
+          {
+            "at": "r0-claimed-no-evidence",
+            "path": "notLoadResponsiveReference"
+          }
+        ]
+      },
+      "r1-51": {
+        "locationClass": "transmissionLine",
+        "status": "notApplicable",
+        "statusCode": "transmission-line-prc-023",
+        "diagnostics": [
+          "line-declared-not-export-only"
+        ],
+        "diagnosticsAbsent": [
+          "non-export-line-is-only-path"
+        ]
+      },
+      "r2-51": {
+        "locationClass": "transmissionLine",
+        "status": "incomplete",
+        "statusCode": "inputs-missing",
+        "missing": [
+          {
+            "at": "l2",
+            "path": "component.exportBasis"
+          }
+        ]
+      }
+    }
+  }
+}

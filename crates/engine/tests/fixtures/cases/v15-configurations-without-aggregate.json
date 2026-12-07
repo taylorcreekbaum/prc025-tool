@@ -1,0 +1,289 @@
+{
+  "id": "v15-configurations-without-aggregate",
+  "title": "Entered operating configurations that never have all units behind the relay in service",
+  "source": "Verification finding V-15",
+  "notes": "Three 903 MVA units on one GSU; the entered configurations are 'G1 alone' and 'G2 alone'. Each gives the 8a limit of one unit, 42,991 A, and a pickup of 60,000 A is Compliant on the entered configurations (D2: the list is the entity's statement and is not extended). With G1 and G2 together the limit would be 85,982 A. The Warning aggregate-configuration-not-evaluated says that the element was never tested with all units behind it in service; unit-never-in-service names G3.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-15 configurations"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 2709.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 2709.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 80000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "g2",
+        "name": "G2",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "g3",
+        "name": "G3",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 80000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 60000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "g2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p3"
+        },
+        "to": {
+          "node": "g3",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      }
+    ],
+    "operatingConfigurations": [
+      {
+        "id": "c1",
+        "name": "G1 alone",
+        "inService": [
+          "g1"
+        ],
+        "basis": "Fixture"
+      },
+      {
+        "id": "c2",
+        "name": "G2 alone",
+        "inService": [
+          "g2"
+        ],
+        "basis": "Fixture"
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rt-51": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        },
+        "diagnostics": [
+          "aggregate-configuration-not-evaluated",
+          "unit-never-in-service"
+        ]
+      }
+    }
+  }
+}

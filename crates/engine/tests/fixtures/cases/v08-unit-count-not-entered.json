@@ -1,0 +1,224 @@
+{
+  "id": "v08-unit-count-not-entered",
+  "title": "An asynchronous resource without a number of units",
+  "source": "Verification finding V-08",
+  "notes": "The symbol stands for 40 MVA units and does not say how many. Read as one unit the Option 5a limit would be 1,370.6 A and a pickup of 4,000 A would pass; with three units it is 4,112 A. The number of units is a missing input.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-08 unit count"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 150.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 150.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-c",
+        "name": "BUS-C",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-f",
+        "name": "CT-F",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "res",
+        "name": "RES",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 40.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0
+        }
+      },
+      {
+        "id": "rf",
+        "name": "RF",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rf-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-c",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-f",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-f",
+          "port": "b"
+        },
+        "to": {
+          "node": "res",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-f",
+          "port": "s"
+        },
+        "to": {
+          "node": "rf",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rf-51": {
+        "locationClass": "generatorSide",
+        "application": "asyncGenerator",
+        "status": "incomplete",
+        "statusCode": "inputs-missing",
+        "missing": [
+          {
+            "at": "res",
+            "path": "component.unitCount"
+          }
+        ],
+        "options": {
+          "5a": {
+            "availability": "missingInputs"
+          },
+          "5b": {
+            "availability": "missingInputs"
+          }
+        }
+      }
+    }
+  }
+}

@@ -452,14 +452,26 @@
         "locationClass": "transmissionLine",
         "status": "notApplicable",
         "statusCode": "transmission-line-prc-023",
-        "beyondTable1": []
+        "beyondTable1": [],
+        "diagnostics": [
+          "line-declared-not-export-only"
+        ],
+        "diagnosticsAbsent": [
+          "non-export-line-is-only-path"
+        ]
       },
       "r3-51": {
         "split": "bothSidesReachGrid",
         "locationClass": "transmissionLine",
         "status": "notApplicable",
         "statusCode": "transmission-line-prc-023",
-        "beyondTable1": []
+        "beyondTable1": [],
+        "diagnostics": [
+          "line-declared-not-export-only"
+        ],
+        "diagnosticsAbsent": [
+          "non-export-line-is-only-path"
+        ]
       }
     }
   }

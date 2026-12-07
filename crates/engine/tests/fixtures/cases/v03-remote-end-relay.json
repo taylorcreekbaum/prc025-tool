@@ -1,0 +1,555 @@
+{
+  "id": "v03-remote-end-relay",
+  "title": "Relays at the plant end and at the remote end of an export-only line; a simulation taken at the GSU high side",
+  "source": "Verification finding V-03, V-13; PRC-025-2 example for Option 14b",
+  "notes": "Both cuts split the network. CT-P: the node on the line side reaches the grid and no unit, so it is the relay location node; one walk ends at BUS-A, the other at line L1 (export-only): class interconnection. No line lies between CT-P and the high-voltage terminal of T1: a simulation must be located at gsuHighSide, and the entered one is used (14b: 351.9^2 / (1.15 x |700 + j440.7|) = 130.18 ohm primary = 26.04 ohm secondary, the standard's example). CT-R at the remote end: the node on the BUS-R side is the relay location node; every way from CT-R to T1 passes L1, so the required location is remoteEndOfLine and the high-side result is not usable for RR (simulation-not-usable, 14b invalidInputs). 14a and 15a: S = 700 + j921.06 MVA at 0.85 x 345 kV.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-03 remote end"
+    },
+    "nodes": [
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-a",
+        "name": "BUS-A",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "ct-p",
+        "name": "CT-P",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "l1",
+        "name": "L1",
+        "component": {
+          "type": "line",
+          "nominalKv": 345.0,
+          "exportOnly": true,
+          "exportBasis": "Fixture"
+        }
+      },
+      {
+        "id": "ct-r",
+        "name": "CT-R",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-r",
+        "name": "BUS-R",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "vt-p",
+        "name": "VT-P",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 345000.0,
+          "ratioSecondary": 115.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "vt-r",
+        "name": "VT-R",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 345000.0,
+          "ratioSecondary": 115.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "rp",
+        "name": "RP",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 3000.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rp-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 10.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission",
+              "simulations": [
+                {
+                  "maxMvar": 440.7,
+                  "coincidentKv": 351.9,
+                  "location": "gsuHighSide",
+                  "initialMw": 700.0,
+                  "reference": "Fixture study",
+                  "date": "2026-01-15",
+                  "case": "Summer peak, unit at 700 MW, 0.85 per unit at the remote end of L1"
+                }
+              ]
+            },
+            {
+              "id": "rp-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rr",
+        "name": "RR",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 3000.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rr-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 10.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission",
+              "simulations": [
+                {
+                  "maxMvar": 440.7,
+                  "coincidentKv": 351.9,
+                  "location": "gsuHighSide",
+                  "initialMw": 700.0,
+                  "reference": "Fixture study",
+                  "date": "2026-01-15",
+                  "case": "Summer peak, unit at 700 MW, 0.85 per unit at the remote end of L1"
+                }
+              ]
+            },
+            {
+              "id": "rr-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "g1",
+          "port": "t"
+        },
+        "to": {
+          "node": "t1",
+          "port": "lv"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "hv"
+        },
+        "to": {
+          "node": "bus-a",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "bus-a",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-p",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-p",
+          "port": "b"
+        },
+        "to": {
+          "node": "l1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "l1",
+          "port": "b"
+        },
+        "to": {
+          "node": "ct-r",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-r",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-r",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-r",
+          "port": "p1"
+        },
+        "to": {
+          "node": "grid",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "vt-p",
+          "port": "p"
+        },
+        "to": {
+          "node": "bus-a",
+          "port": "p2"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "vt-r",
+          "port": "p"
+        },
+        "to": {
+          "node": "bus-r",
+          "port": "p2"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-p",
+          "port": "s"
+        },
+        "to": {
+          "node": "rp",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-p",
+          "port": "s"
+        },
+        "to": {
+          "node": "rp",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-r",
+          "port": "s"
+        },
+        "to": {
+          "node": "rr",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "signal",
+        "from": {
+          "node": "vt-r",
+          "port": "s"
+        },
+        "to": {
+          "node": "rr",
+          "port": "v"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rp-21": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "simulationLocation": "gsuHighSide",
+        "relayLocationNodeIds": [
+          "ct-p",
+          "l1"
+        ],
+        "beyondTable1": [],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "14a": {
+            "availability": "available",
+            "limit": 64.64,
+            "unit": "ohm primary",
+            "met": true
+          },
+          "14b": {
+            "availability": "available",
+            "limit": 130.18,
+            "unit": "ohm primary",
+            "met": true
+          }
+        }
+      },
+      "rp-51": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "simulationLocation": "gsuHighSide",
+        "relayLocationNodeIds": [
+          "ct-p",
+          "l1"
+        ],
+        "beyondTable1": [],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        }
+      },
+      "rr-21": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "simulationLocation": "remoteEndOfLine",
+        "relayLocationNodeIds": [
+          "ct-r",
+          "bus-r"
+        ],
+        "beyondTable1": [],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "14a": {
+            "availability": "available",
+            "limit": 64.64,
+            "unit": "ohm primary",
+            "met": true
+          },
+          "14b": {
+            "availability": "invalidInputs"
+          }
+        },
+        "diagnostics": [
+          "simulation-not-usable"
+        ]
+      },
+      "rr-51": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "split": "split",
+        "simulationLocation": "remoteEndOfLine",
+        "relayLocationNodeIds": [
+          "ct-r",
+          "bus-r"
+        ],
+        "beyondTable1": [],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        }
+      }
+    }
+  }
+}

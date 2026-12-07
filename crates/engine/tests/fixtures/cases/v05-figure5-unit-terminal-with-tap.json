@@ -1,0 +1,644 @@
+{
+  "id": "v05-figure5-unit-terminal-with-tap",
+  "title": "PRC-025-2 Figure 5: the UAT is tapped at the generator terminals; generator relays on neutral-side CTs",
+  "source": "Verification finding V-05, V-06; PRC-025-2 Figure 5",
+  "notes": "The node of port t of G1 also holds the CT of the UAT feeder: it is a tap, not the terminal of a unit alone (architecture 5.4). CT-T, between that node and the GSU, is therefore on the GSU and not at a unit: gsuSync, Options 7 to 9, as Figure 5 shows; a 67 has its own row there (Option 9a) and a 51V-R has none (no-table1-row). CT-N is a neutral-side CT and measures G1 alone: syncGenerator, Options 1 and 2; a 67 has no row at a generating unit (no-table1-row). CT-U: class uat, 13a = 1.5 x 60000 / (sqrt(3) x 22) = 2361.9 A.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-05 Figure 5"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-n",
+        "name": "CT-N",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "ct-u",
+        "name": "CT-U",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu",
+        "name": "TU",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 60.0,
+          "hvKv": 22.0,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ld-u",
+        "name": "LD-U",
+        "component": {
+          "type": "load",
+          "mva": 40.0
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "rn",
+        "name": "RN",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rn-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 6.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "rn-67",
+              "label": "67",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "direction": "towardTransmission"
+            }
+          ]
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 6.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "rt-67",
+              "label": "67",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "rt-51vr",
+              "label": "51V-R",
+              "function": {
+                "type": "voltageRestrained",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "fullRestraintVoltage": 115.0,
+                "restraint": {
+                  "points": [
+                    {
+                      "voltagePu": 0.0,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 0.25,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 1.0,
+                      "multiple": 1.0
+                    }
+                  ],
+                  "reference": "Fixture"
+                },
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                },
+                "voltageUnit": "secondaryVoltsLineToLine"
+              },
+              "currentInputs": [],
+              "voltageInput": "v"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ru",
+        "name": "RU",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "ru-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 2500.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "g1",
+          "port": "t"
+        },
+        "to": {
+          "node": "ct-u",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-u",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "tu",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ld-u",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "g1",
+          "port": "n"
+        },
+        "to": {
+          "node": "ct-n",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-n",
+          "port": "s"
+        },
+        "to": {
+          "node": "rn",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "rn",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s5",
+        "kind": "signal",
+        "from": {
+          "node": "ct-u",
+          "port": "s"
+        },
+        "to": {
+          "node": "ru",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rn-21": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "atUnit": true,
+        "onGsu": false,
+        "applicationCandidates": [
+          "syncGenerator"
+        ],
+        "cutDeviceIds": [
+          "ct-n"
+        ],
+        "options": {
+          "1a": {
+            "availability": "available",
+            "limit": 0.2795,
+            "unit": "ohm primary",
+            "met": true
+          }
+        }
+      },
+      "rn-67": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "atUnit": true,
+        "onGsu": false,
+        "applicationCandidates": [
+          "syncGenerator"
+        ],
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1",
+        "calculatedStatus": "compliant",
+        "beyondTable1": [
+          "no-table1-row"
+        ],
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "rt-21": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "options": {
+          "7a": {
+            "availability": "available",
+            "limit": 0.2795,
+            "unit": "ohm primary",
+            "met": true
+          }
+        }
+      },
+      "rt-67": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "beyondTable1": [],
+        "options": {
+          "9a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "rt-51vr": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1",
+        "calculatedStatus": "compliant",
+        "beyondTable1": [
+          "no-table1-row"
+        ],
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "ru-51": {
+        "locationClass": "uat",
+        "application": "uat",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "uats": [
+          "tu"
+        ],
+        "beyondTable1": [],
+        "options": {
+          "13a": {
+            "availability": "available",
+            "limit": 2361.9,
+            "unit": "A primary",
+            "met": true
+          },
+          "13b": {
+            "availability": "missingInputs"
+          }
+        }
+      }
+    }
+  }
+}

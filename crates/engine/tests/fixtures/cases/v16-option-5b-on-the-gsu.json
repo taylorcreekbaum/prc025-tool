@@ -1,0 +1,463 @@
+{
+  "id": "v16-option-5b-on-the-gsu",
+  "title": "An application override on a relay that is on the GSU does not open Option 5b",
+  "source": "Verification finding V-16",
+  "notes": "CT-T is between the collector bus and the GSU: on the GSU, application gsuAsync, Option 11 = 4,510.5 A; a pickup of 4,000 A fails. With appliedOn = generatingUnit and its basis the rows of the generating unit are used (application-overridden): Option 5a is the same 4,510.5 A and Option 5b is notAvailable, because the element is on the GSU whatever rows are chosen. Under the earlier rule the capability of 3,690 A at 900 s would have let the 4,000 A pickup pass Option 5b. Without a basis the override leaves the element Incomplete.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-16 override"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 150.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 150.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-c",
+        "name": "BUS-C",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-f",
+        "name": "CT-F",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-p",
+        "name": "BUS-P",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "res",
+        "name": "RES",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 40.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "unitCount": 3,
+          "capabilityCurve": {
+            "points": [
+              {
+                "timeS": 0.0,
+                "multiple": 1.1
+              },
+              {
+                "timeS": 10.0,
+                "multiple": 1.0
+              }
+            ],
+            "interpolation": "step",
+            "reference": "Fixture data sheet"
+          }
+        }
+      },
+      {
+        "id": "c1",
+        "name": "C1",
+        "component": {
+          "type": "reactiveDevice",
+          "kind": "capacitorBank",
+          "ratedMvar": 15.0
+        }
+      },
+      {
+        "id": "c2",
+        "name": "C2",
+        "component": {
+          "type": "reactiveDevice",
+          "kind": "statcom",
+          "ratedMvar": 5.0
+        }
+      },
+      {
+        "id": "rf",
+        "name": "RF",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rf-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 5000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-51-auto",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            },
+            {
+              "id": "rt-51-override",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              },
+              "appliedOn": "generatingUnit",
+              "appliedOnBasis": "Fixture: the entity evaluates this relay as a relay of the aggregation Element"
+            },
+            {
+              "id": "rt-51-no-basis",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              },
+              "appliedOn": "generatingUnit"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-c",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-f",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-f",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-p",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p1"
+        },
+        "to": {
+          "node": "res",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p2"
+        },
+        "to": {
+          "node": "c1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p3"
+        },
+        "to": {
+          "node": "c2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-f",
+          "port": "s"
+        },
+        "to": {
+          "node": "rf",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rt-51-auto": {
+        "locationClass": "generatorSide",
+        "application": "gsuAsync",
+        "onGsu": true,
+        "atUnit": false,
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "options": {
+          "11": {
+            "availability": "available",
+            "limit": 4510.5,
+            "unit": "A primary",
+            "met": false
+          }
+        }
+      },
+      "rt-51-override": {
+        "locationClass": "generatorSide",
+        "application": "asyncGenerator",
+        "onGsu": true,
+        "atUnit": false,
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "diagnostics": [
+          "application-overridden"
+        ],
+        "options": {
+          "5a": {
+            "availability": "available",
+            "limit": 4510.5,
+            "unit": "A primary",
+            "met": false
+          },
+          "5b": {
+            "availability": "notAvailable"
+          }
+        }
+      },
+      "rt-51-no-basis": {
+        "status": "incomplete",
+        "statusCode": "inputs-missing",
+        "missing": [
+          {
+            "at": "rt-51-no-basis",
+            "path": "appliedOnBasis"
+          }
+        ]
+      }
+    }
+  }
+}

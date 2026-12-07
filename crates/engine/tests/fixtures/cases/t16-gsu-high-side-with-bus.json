@@ -2,7 +2,7 @@
   "id": "t16-gsu-high-side-with-bus",
   "title": "GSU high-side relay ahead of a bus and a line that is not export-only (Figure 3, R1 and R2)",
   "source": "Finding VB-01; review scenario topology T16; PRC-025-2 Figure 3",
-  "notes": "A bus symbol always ends a walk (architecture 5.4). CT-R1: the grid-ward walk ends at BUS-A, the unit-ward walk at the high-voltage terminal of T1: class interconnection, Options 14 to 16. CT-R2: one walk ends at BUS-A, the other at line L1 with exportOnly false: on a line, class transmissionLine. Limits: S = 700 + j921.06 MVA at 0.85 x 345 kV.",
+  "notes": "A bus symbol always ends a walk (architecture 5.4). CT-R1: the grid-ward walk ends at BUS-A, the unit-ward walk at the high-voltage terminal of T1: class interconnection, Options 14 to 16. CT-R2: one walk ends at BUS-A, the other at line L1 with exportOnly false: on a line, class transmissionLine. Limits: S = 700 + j921.06 MVA at 0.85 x 345 kV. L1 is the only connection of G1 to the grid and is declared not export-only: the relay on it is NotApplicable by that statement (line-declared-not-export-only) and the Warning non-export-line-is-only-path asks the entity to confirm it.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -146,7 +146,8 @@
                 "shape": "mho",
                 "reach": 10.0,
                 "unit": "secondaryOhms",
-                "mtaDeg": 85.0
+                "mtaDeg": 85.0,
+                "offset": 0.0
               },
               "currentInputs": [],
               "voltageInput": "v",
@@ -406,7 +407,11 @@
       "r2-51": {
         "locationClass": "transmissionLine",
         "status": "notApplicable",
-        "statusCode": "transmission-line-prc-023"
+        "statusCode": "transmission-line-prc-023",
+        "diagnostics": [
+          "line-declared-not-export-only",
+          "non-export-line-is-only-path"
+        ]
       }
     }
   }

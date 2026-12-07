@@ -1,0 +1,527 @@
+{
+  "id": "v14-no-criterion-and-delta-cts",
+  "title": "A distance element at a UAT with and without an acceptance; elements on delta-connected CTs",
+  "source": "Verification finding V-14",
+  "notes": "Table 1 has no criterion for a distance element at a UAT: nothing is calculated. Without an acceptance the status is ReviewRequired (beyond-table1-not-calculated); with an effective acceptance it is EntityEvaluated (accepted-entity-evaluation), which is not Compliant. CT-G is delta-connected. A distance element on it needs the entered conversion: without it the element is Incomplete, with it (factor 1, angle 0) the element is calculated like any other and delta-ct-conversion-entered is raised; neither carries a beyond-Table-1 reason. The plain 51 is converted with 1/sqrt(3): 9.0 A x 5000 / sqrt(3) = 25980.8 A, below the 2a limit.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-14"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-g",
+        "name": "CT-G",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "delta",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-u",
+        "name": "CT-U",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu",
+        "name": "TU",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 60.0,
+          "hvKv": 22.0,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ld-u",
+        "name": "LD-U",
+        "component": {
+          "type": "load",
+          "mva": 40.0
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "ru",
+        "name": "RU",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "ru-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 5.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardAuxiliaryLoad"
+            },
+            {
+              "id": "ru-21-accepted",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 5.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardAuxiliaryLoad",
+              "acceptance": {
+                "acceptedBy": "A. Engineer",
+                "date": "2026-02-01",
+                "justification": "Fixture: reach of the element checked against the auxiliary load by the entity",
+                "reference": "Fixture calculation C-1",
+                "covers": [
+                  "no-table1-criterion"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "rg",
+        "name": "RG",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "delta"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rg-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 6.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "rg-21-converted",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 6.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission",
+              "deltaCtConversion": {
+                "factor": 1.0,
+                "angleDeg": 0.0,
+                "reference": "Fixture instruction manual: delta current against the matching line-to-line voltage"
+              }
+            },
+            {
+              "id": "rg-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 9.0,
+                "unit": "secondaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-g",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-g",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-u",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "ct-u",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "tu",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ld-u",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p3"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-u",
+          "port": "s"
+        },
+        "to": {
+          "node": "ru",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "ru",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "rg",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "rg",
+          "port": "v"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "ru-21": {
+        "locationClass": "uat",
+        "application": "uat",
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1-not-calculated",
+        "beyondTable1": [
+          "no-table1-criterion"
+        ]
+      },
+      "ru-21-accepted": {
+        "locationClass": "uat",
+        "application": "uat",
+        "status": "entityEvaluated",
+        "statusCode": "accepted-entity-evaluation",
+        "beyondTable1": [
+          "no-table1-criterion"
+        ]
+      },
+      "rg-21": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "incomplete",
+        "statusCode": "inputs-missing",
+        "beyondTable1": [],
+        "missing": [
+          {
+            "at": "rg-21",
+            "path": "deltaCtConversion"
+          }
+        ],
+        "options": {
+          "1a": {
+            "availability": "missingInputs"
+          }
+        }
+      },
+      "rg-21-converted": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "beyondTable1": [],
+        "diagnostics": [
+          "delta-ct-conversion-entered"
+        ],
+        "options": {
+          "1a": {
+            "availability": "available",
+            "limit": 0.2795,
+            "unit": "ohm primary",
+            "met": true
+          }
+        }
+      },
+      "rg-51": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": false
+          }
+        }
+      }
+    }
+  }
+}

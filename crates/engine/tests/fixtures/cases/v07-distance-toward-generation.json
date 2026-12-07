@@ -1,0 +1,336 @@
+{
+  "id": "v07-distance-toward-generation",
+  "title": "Distance elements directional toward the generating unit, and one without a stated direction",
+  "source": "Verification finding V-07",
+  "notes": "Load ray of Options 1a and 1b at 58.7 degrees; limits 6.987 and 7.735 ohm secondary (25000/5, 200:1). e21-offset (forward 20 ohm toward the generator, reverse offset 8 ohm, MTA 85): turned by 180 degrees it reaches 8.366 ohm along the load ray and fails both options; it does not leave the study. e21-plain (no offset): turned, the circle has no point at positive R and non-negative X: NotApplicable. e21-nodir (reach 6, offset 7.5, no direction): as entered it reaches 6.069 ohm, turned 7.414 ohm; the larger decides, so 1a fails and 1b is met. A directional overcurrent element toward the generator stays NotApplicable.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-07 reverse distance"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-1",
+        "name": "CT-1",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "e21-offset",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 20.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 8.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardGeneration"
+            },
+            {
+              "id": "e21-plain",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 20.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardGeneration"
+            },
+            {
+              "id": "e21-nodir",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 6.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 7.5
+              },
+              "currentInputs": [],
+              "voltageInput": "v"
+            },
+            {
+              "id": "e67-reverse",
+              "label": "67",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "direction": "towardGeneration"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "v"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "e21-offset": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "orientation": "reversed",
+        "reachAtLoadAngle": 8.366,
+        "options": {
+          "1a": {
+            "availability": "available",
+            "limit": 0.2795,
+            "unit": "ohm primary",
+            "met": false
+          },
+          "1b": {
+            "availability": "available",
+            "limit": 0.3094,
+            "unit": "ohm primary",
+            "met": false
+          }
+        }
+      },
+      "e21-plain": {
+        "status": "notApplicable",
+        "statusCode": "directional-toward-generation"
+      },
+      "e21-nodir": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "orientation": "reversed",
+        "reachAtLoadAngle": 7.414,
+        "diagnostics": [
+          "distance-orientation-not-stated",
+          "more-precise-option-fails"
+        ],
+        "options": {
+          "1a": {
+            "availability": "available",
+            "limit": 0.2795,
+            "unit": "ohm primary",
+            "met": false
+          },
+          "1b": {
+            "availability": "available",
+            "limit": 0.3094,
+            "unit": "ohm primary",
+            "met": true
+          }
+        }
+      },
+      "e67-reverse": {
+        "status": "notApplicable",
+        "statusCode": "directional-toward-generation"
+      }
+    }
+  }
+}
