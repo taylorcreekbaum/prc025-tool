@@ -1,0 +1,9 @@
+/target
+node_modules
+dist
+app/src/engine/wasm-pkg
+app/src-tauri/gen
+app/test-results
+app/playwright-report
+*.log
+.DS_Store

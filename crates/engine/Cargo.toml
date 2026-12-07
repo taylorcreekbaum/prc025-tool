@@ -1,0 +1,11 @@
+[package]
+name = "prc025-engine"
+description = "PRC-025-2 generator relay loadability calculation engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

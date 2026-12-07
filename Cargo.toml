@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/engine", "crates/report", "crates/wasm", "app/src-tauri"]
+default-members = ["crates/engine", "crates/report"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+prc025-engine = { path = "crates/engine" }
+prc025-report = { path = "crates/report" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.release.package.prc025-wasm]
+opt-level = "s"

@@ -1,0 +1,21 @@
+[package]
+name = "prc025-report"
+description = "PRC-025-2 compliance evidence report generation (PDF, XLSX, CSV)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["pdf"]
+# In-process PDF typesetting (Typst). Large; left out of the browser build.
+pdf = ["dep:typst", "dep:typst-layout", "dep:typst-pdf", "dep:typst-assets"]
+
+[dependencies]
+prc025-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+typst = { version = "0.15", optional = true }
+typst-layout = { version = "0.15", optional = true }
+typst-pdf = { version = "0.15", optional = true }
+typst-assets = { version = "0.15", features = ["fonts"], optional = true }
