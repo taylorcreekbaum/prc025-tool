@@ -1,0 +1,3010 @@
+{
+  "standard": "PRC-025-2",
+  "title": "Generator Relay Loadability \u2013 Attachment 1: Relay Settings, Table 1. Relay Loadability Evaluation Criteria",
+  "source": {
+    "document": "NERC Reliability Standard PRC-025-2 (114 pages)",
+    "table_pages": [
+      9,
+      21
+    ],
+    "figure_a_page": 22,
+    "page_numbering": "Page numbers are the printed 'Page N of 114', which equal the PDF page index."
+  },
+  "conventions": [
+    "application, relay_type_text, bus_voltage_text, setting_criteria_text, footnotes, exclusions[].text, attachment_rules[].text, requirement_R1, measure_M1, evidence_retention and vsl are verbatim from the standard, including its punctuation (en dashes, a missing space in '\u2013100%' and '\u2013connected', 'or, and' in Option 2c, 'use, Option 15.' in footnote 7, 'load.)' in the Option 16 application). Line breaks inside table cells are replaced by single spaces and end-of-line hyphenation of 'voltage-restrained', 'inverter-based' and 'communication-assisted' is closed up.",
+    "Superscript footnote reference marks are removed from the verbatim cell texts; the footnote text is in footnotes and its number and attachment point in footnote_refs. Footnote 5 is attached to the 'Bus Voltage' column header and therefore applies to every row; it is given once in bus_voltage_column_footnote, and voltage_basis.uses_gsu_turns_ratio / uses_gsu_impedance say whether it matters for the row.",
+    "application repeats the application-column cell for every option of that cell. relay_type_text likewise.",
+    "All other fields (application_key, relay_kinds, voltage_basis, criteria, cross_option, cross_option_ids, precision_rank, option_group, required_inputs, conditional_inputs, table_page, guidance_pages, examples) are a structured reading of the row, not text of the standard.",
+    "relay_kinds 'LV-trip-unit': no Table 1 row names trip units. Attachment 1 (page 8) says the Relay Type column 'also includes manufacture protective device trip unit designations for long-time delay, short-time delay, and instantaneous (e.g., L, S, and I)' and footnote 1 (page 1) says relays include low voltage protection devices that have adjustable settings. 'LV-trip-unit' is therefore listed on the non-directional phase overcurrent rows on the generator side and on the UAT rows; it is an interpretation (see docs/calculation-basis.md, Open questions).",
+    "relay_kinds '50-supervisory' and '67-supervisory' are the instantaneous overcurrent supervisory elements of current-based, communication-assisted schemes named in Options 15, 16, 18 and 19.",
+    "cross_option is the option number named by the row's footnote ('use Option 14'); the standard names the number without a letter, so cross_option_ids lists every option id under that number.",
+    "precision_rank orders the alternatives of one option_group from the simplest (1) to the most precise; an option with no alternative has rank 1. The standard lets an entity use any one of the alternatives.",
+    "criteria.margin_percent is the percentage applied to the calculated apparent power or current (115, 130 or 150). For Options 3 and 6 it is null and setting_factor_percent_of_bus_voltage carries the 75%. For Option 5b there is no margin.",
+    "voltage_basis.pu is the per-unit value named by the Bus Voltage cell; pu_of says what it is a per unit of. It is null where the voltage is simulated or measured."
+  ],
+  "bus_voltage_column_footnote": {
+    "number": 5,
+    "page": 9,
+    "text": "Calculations using the generator step-up (GSU) transformer turns ratio shall use the actual tap that is applied (i.e., in service) for GSU transformers with de-energized tap changers (DETC). If load tap changers (LTC) are used, the calculations shall reflect the tap that results in the lowest generator bus voltage. When the criterion specifies the use of the GSU transformer\u2019s impedance, the nameplate impedance at the nominal GSU turns ratio shall be used."
+  },
+  "option_groups": [
+    {
+      "group": "1",
+      "alternatives": [
+        "1a",
+        "1b",
+        "1c"
+      ]
+    },
+    {
+      "group": "2",
+      "alternatives": [
+        "2a",
+        "2b",
+        "2c"
+      ]
+    },
+    {
+      "group": "3",
+      "alternatives": [
+        "3"
+      ]
+    },
+    {
+      "group": "4",
+      "alternatives": [
+        "4"
+      ]
+    },
+    {
+      "group": "5",
+      "alternatives": [
+        "5a",
+        "5b"
+      ]
+    },
+    {
+      "group": "6",
+      "alternatives": [
+        "6"
+      ]
+    },
+    {
+      "group": "7",
+      "alternatives": [
+        "7a",
+        "7b",
+        "7c"
+      ]
+    },
+    {
+      "group": "8",
+      "alternatives": [
+        "8a",
+        "8b",
+        "8c"
+      ]
+    },
+    {
+      "group": "9",
+      "alternatives": [
+        "9a",
+        "9b",
+        "9c"
+      ]
+    },
+    {
+      "group": "10",
+      "alternatives": [
+        "10"
+      ]
+    },
+    {
+      "group": "11",
+      "alternatives": [
+        "11"
+      ]
+    },
+    {
+      "group": "12",
+      "alternatives": [
+        "12"
+      ]
+    },
+    {
+      "group": "13",
+      "alternatives": [
+        "13a",
+        "13b"
+      ]
+    },
+    {
+      "group": "14",
+      "alternatives": [
+        "14a",
+        "14b"
+      ]
+    },
+    {
+      "group": "15",
+      "alternatives": [
+        "15a",
+        "15b"
+      ]
+    },
+    {
+      "group": "16",
+      "alternatives": [
+        "16a",
+        "16b"
+      ]
+    },
+    {
+      "group": "17",
+      "alternatives": [
+        "17"
+      ]
+    },
+    {
+      "group": "18",
+      "alternatives": [
+        "18"
+      ]
+    },
+    {
+      "group": "19",
+      "alternatives": [
+        "19"
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "1a",
+      "option_group": "1",
+      "precision_rank": 1,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 0.95,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the gross MW capability reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the gross MW capability reported to the Transmission Planner",
+        "reactive_power": "150% of the MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [],
+      "table_page": 9,
+      "guidance_pages": [
+        38,
+        39
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S1.json",
+          "example_id": "opt-1a",
+          "pdf_pages": [
+            59,
+            60
+          ],
+          "equations": "Eq. (1)-(8)"
+        }
+      ]
+    },
+    {
+      "id": "1b",
+      "option_group": "1",
+      "precision_rank": 2,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer (including the transformer turns ratio and impedance)",
+      "voltage_basis": {
+        "method": "calculated_with_impedance",
+        "pu": 0.85,
+        "location": "generator_bus",
+        "pu_of": "nominal voltage on the high-side terminals of the GSU; the generator bus voltage is calculated through the GSU turns ratio and impedance",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": true
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the gross MW capability reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the gross MW capability reported to the Transmission Planner",
+        "reactive_power": "150% of the MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "gsu_nameplate_mva",
+        "gsu_nameplate_impedance_percent",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [],
+      "table_page": 9,
+      "guidance_pages": [
+        38,
+        39
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S1.json",
+          "example_id": "opt-1b-7b",
+          "pdf_pages": [
+            61,
+            62,
+            63,
+            64,
+            65
+          ],
+          "equations": "Eq. (9)-(23)"
+        }
+      ]
+    },
+    {
+      "id": "1c",
+      "option_group": "1",
+      "precision_rank": 3,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Simulated generator bus voltage coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "generator_bus",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "gsu_high_side_terminals",
+          "text": "0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the gross MW capability reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the gross MW capability reported to the Transmission Planner",
+        "reactive_power": "100% of the maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_generator_side",
+        "simulated_generator_bus_kv",
+        "simulation_report_reference",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [],
+      "table_page": 9,
+      "guidance_pages": [
+        38,
+        39
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S1.json",
+          "example_id": "opt-1c-7c",
+          "pdf_pages": [
+            65,
+            66,
+            67
+          ],
+          "equations": "Eq. (24)-(28)"
+        }
+      ]
+    },
+    {
+      "id": "2a",
+      "option_group": "2",
+      "precision_rank": 1,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50, 51, or 51V-R \u2013 voltage-restrained)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "51V-R",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 0.95,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the gross MW capability reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the gross MW capability reported to the Transmission Planner",
+        "reactive_power": "150% of the MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "voltage_restraint_characteristic",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        },
+        {
+          "input": "pt_ratio",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        }
+      ],
+      "table_page": 10,
+      "guidance_pages": [
+        39,
+        40
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-2a",
+          "pdf_pages": [
+            67,
+            68
+          ],
+          "equations": "Eq. (29)-(35)"
+        }
+      ]
+    },
+    {
+      "id": "2b",
+      "option_group": "2",
+      "precision_rank": 2,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50, 51, or 51V-R \u2013 voltage-restrained)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "51V-R",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer (including the transformer turns ratio and impedance)",
+      "voltage_basis": {
+        "method": "calculated_with_impedance",
+        "pu": 0.85,
+        "location": "generator_bus",
+        "pu_of": "nominal voltage on the high-side terminals of the GSU; the generator bus voltage is calculated through the GSU turns ratio and impedance",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": true
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the gross MW capability reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the gross MW capability reported to the Transmission Planner",
+        "reactive_power": "150% of the MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "gsu_nameplate_mva",
+        "gsu_nameplate_impedance_percent",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "voltage_restraint_characteristic",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        },
+        {
+          "input": "pt_ratio",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        }
+      ],
+      "table_page": 10,
+      "guidance_pages": [
+        39,
+        40
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-2b",
+          "pdf_pages": [
+            69,
+            70,
+            71,
+            72
+          ],
+          "equations": "Eq. (36)-(49)"
+        }
+      ]
+    },
+    {
+      "id": "2c",
+      "option_group": "2",
+      "precision_rank": 3,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50, 51, or 51V-R \u2013 voltage-restrained)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "51V-R",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Simulated generator bus voltage coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "generator_bus",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "gsu_high_side_terminals",
+          "text": "0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the gross MW capability reported to the Transmission Planner or, and (2) Reactive Power output \u2013100% of the maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the gross MW capability reported to the Transmission Planner",
+        "reactive_power": "100% of the maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_generator_side",
+        "simulated_generator_bus_kv",
+        "simulation_report_reference",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "voltage_restraint_characteristic",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        },
+        {
+          "input": "pt_ratio",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        }
+      ],
+      "table_page": 10,
+      "guidance_pages": [
+        39,
+        40
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-2c",
+          "pdf_pages": [
+            73,
+            74
+          ],
+          "equations": "Eq. (50)-(53)"
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "option_group": "3",
+      "precision_rank": 1,
+      "application": "Synchronous generating unit(s), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "sync_generator",
+      "relay_type_text": "Phase time overcurrent relay (e.g., 51V-C) \u2013 voltage controlled (Enabled to operate as a function of voltage)",
+      "relay_kinds": [
+        "51V-C"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "Voltage control setting shall be set less than 75% of the calculated generator bus voltage",
+      "criteria": {
+        "kind": "voltage_setting_less_than",
+        "margin_percent": null,
+        "real_power": null,
+        "reactive_power": null,
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Voltage control (enable) setting shall be less than 75% of the calculated generator bus voltage; no power, current or margin on current is involved",
+        "setting_factor_percent_of_bus_voltage": 75
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "pt_ratio",
+        "voltage_control_setting"
+      ],
+      "conditional_inputs": [],
+      "table_page": 10,
+      "guidance_pages": [
+        40
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-3-6",
+          "pdf_pages": [
+            74,
+            75
+          ],
+          "equations": "Eq. (54)-(55)"
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "option_group": "4",
+      "precision_rank": 1,
+      "application": "Asynchronous generating unit(s) (including inverter-based installations), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "async_generator",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 130% of the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Impedance Z = V^2 / conj(S) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the 130% applies to S (equivalently Z is divided by 1.30)"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [],
+      "table_page": 11,
+      "guidance_pages": [
+        40,
+        41
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-4",
+          "pdf_pages": [
+            75,
+            76,
+            77
+          ],
+          "equations": "Eq. (56)-(63)"
+        }
+      ]
+    },
+    {
+      "id": "5a",
+      "option_group": "5",
+      "precision_rank": 1,
+      "application": "Asynchronous generating unit(s) (including inverter-based installations), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "async_generator",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50, 51, or 51V-R \u2013 voltage-restrained)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "51V-R",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the pickup shall exceed 130% of I"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "voltage_restraint_characteristic",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        },
+        {
+          "input": "pt_ratio",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        }
+      ],
+      "table_page": 11,
+      "guidance_pages": [
+        41,
+        42
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-5a",
+          "pdf_pages": [
+            77,
+            78,
+            79
+          ],
+          "equations": "Eq. (64)-(70)"
+        }
+      ]
+    },
+    {
+      "id": "5b",
+      "option_group": "5",
+      "precision_rank": 2,
+      "application": "Asynchronous generating unit(s) (including inverter-based installations), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "async_generator",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50, 51, or 51V-R \u2013 voltage-restrained)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "51V-R",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The lower tolerance of the overcurrent element tripping characteristic shall not infringe upon the resource capability (including the Mvar output of the resource and any static or dynamic reactive power devices) See Figure A.",
+      "criteria": {
+        "kind": "characteristic_not_infringe",
+        "margin_percent": null,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Resource capability current (no margin) from the aggregate nameplate MVA at rated power factor plus reactive-device Mvar at the option's bus voltage; the lower tolerance (pickup and time) of the tripping characteristic shall not infringe upon it (Figure A)",
+        "figure": "Figure A"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "overcurrent_time_characteristic",
+        "pickup_tolerance",
+        "time_tolerance",
+        "resource_current_capability_curve"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "voltage_restraint_characteristic",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        },
+        {
+          "input": "pt_ratio",
+          "when": "the element is a voltage-restrained overcurrent element (51V-R)"
+        }
+      ],
+      "table_page": 11,
+      "guidance_pages": [
+        42
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-5b",
+          "pdf_pages": [
+            79,
+            80
+          ],
+          "equations": "Eq. (71)-(76)",
+          "note": "The example ends at the capability current; no numeric setting limit is printed."
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "option_group": "6",
+      "precision_rank": 1,
+      "application": "Asynchronous generating unit(s) (including inverter-based installations), including Elements utilized in the aggregation of dispersed power producing resources",
+      "application_key": "async_generator",
+      "relay_type_text": "Phase time overcurrent relay (e.g., 51V-C) \u2013 voltage controlled (Enabled to operate as a function of voltage)",
+      "relay_kinds": [
+        "51V-C"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "Voltage control setting shall be set less than 75% of the calculated generator bus voltage",
+      "criteria": {
+        "kind": "voltage_setting_less_than",
+        "margin_percent": null,
+        "real_power": null,
+        "reactive_power": null,
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Voltage control (enable) setting shall be less than 75% of the calculated generator bus voltage; no power, current or margin on current is involved",
+        "setting_factor_percent_of_bus_voltage": 75
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "pt_ratio",
+        "voltage_control_setting"
+      ],
+      "conditional_inputs": [],
+      "table_page": 11,
+      "guidance_pages": [
+        42
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S2.json",
+          "example_id": "opt-3-6",
+          "pdf_pages": [
+            74,
+            75
+          ],
+          "equations": "Eq. (54)-(55)"
+        }
+      ]
+    },
+    {
+      "id": "7a",
+      "option_group": "7",
+      "precision_rank": 1,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 0.95,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "150% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer, use Option 14."
+      ],
+      "footnote_refs": [
+        {
+          "number": 6,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "14",
+      "cross_option_ids": [
+        "14a",
+        "14b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 12,
+      "guidance_pages": [
+        42,
+        43
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-7a-10",
+          "pdf_pages": [
+            80,
+            81,
+            82,
+            83
+          ],
+          "equations": "Eq. (77)-(88)",
+          "note": "Mixed synchronous (7a) and asynchronous (10) generation; the only worked example of Option 7a."
+        }
+      ]
+    },
+    {
+      "id": "7b",
+      "option_group": "7",
+      "precision_rank": 2,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer (including the transformer turns ratio and impedance)",
+      "voltage_basis": {
+        "method": "calculated_with_impedance",
+        "pu": 0.85,
+        "location": "generator_bus",
+        "pu_of": "nominal voltage on the high-side terminals of the GSU; the generator bus voltage is calculated through the GSU turns ratio and impedance",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": true
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "150% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer, use Option 14."
+      ],
+      "footnote_refs": [
+        {
+          "number": 6,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "14",
+      "cross_option_ids": [
+        "14a",
+        "14b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "gsu_nameplate_mva",
+        "gsu_nameplate_impedance_percent",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 12,
+      "guidance_pages": [
+        42,
+        43
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S1.json",
+          "example_id": "opt-1b-7b",
+          "pdf_pages": [
+            61,
+            62,
+            63,
+            64,
+            65
+          ],
+          "equations": "Eq. (9)-(23)"
+        }
+      ]
+    },
+    {
+      "id": "7c",
+      "option_group": "7",
+      "precision_rank": 3,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Simulated generator bus voltage coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "generator_bus",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "gsu_high_side_terminals",
+          "text": "0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer, use Option 14."
+      ],
+      "footnote_refs": [
+        {
+          "number": 6,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "14",
+      "cross_option_ids": [
+        "14a",
+        "14b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_generator_side",
+        "simulated_generator_bus_kv",
+        "simulation_report_reference",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 12,
+      "guidance_pages": [
+        42,
+        43
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S1.json",
+          "example_id": "opt-1c-7c",
+          "pdf_pages": [
+            65,
+            66,
+            67
+          ],
+          "equations": "Eq. (24)-(28)"
+        }
+      ]
+    },
+    {
+      "id": "8a",
+      "option_group": "8",
+      "precision_rank": 1,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50 or 51)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 0.95,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "150% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer use, Option 15."
+      ],
+      "footnote_refs": [
+        {
+          "number": 7,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "15",
+      "cross_option_ids": [
+        "15a",
+        "15b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 13,
+      "guidance_pages": [
+        43,
+        44
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8a-9a",
+          "pdf_pages": [
+            83,
+            84,
+            85
+          ],
+          "equations": "Eq. (89)-(95)"
+        },
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8a-9a-11-12",
+          "pdf_pages": [
+            88,
+            89,
+            90,
+            91
+          ],
+          "equations": "Eq. (110)-(121)",
+          "note": "Mixed synchronous (8a, 9a) and asynchronous (11, 12) generation."
+        }
+      ]
+    },
+    {
+      "id": "8b",
+      "option_group": "8",
+      "precision_rank": 2,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50 or 51)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer (including the transformer turns ratio and impedance)",
+      "voltage_basis": {
+        "method": "calculated_with_impedance",
+        "pu": 0.85,
+        "location": "generator_bus",
+        "pu_of": "nominal voltage on the high-side terminals of the GSU; the generator bus voltage is calculated through the GSU turns ratio and impedance",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": true
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "150% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer use, Option 15."
+      ],
+      "footnote_refs": [
+        {
+          "number": 7,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "15",
+      "cross_option_ids": [
+        "15a",
+        "15b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "gsu_nameplate_mva",
+        "gsu_nameplate_impedance_percent",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 13,
+      "guidance_pages": [
+        43,
+        44
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8b-9b",
+          "pdf_pages": [
+            85,
+            86,
+            87,
+            88
+          ],
+          "equations": "Eq. (96)-(109)"
+        }
+      ]
+    },
+    {
+      "id": "8c",
+      "option_group": "8",
+      "precision_rank": 3,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50 or 51)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Simulated generator bus voltage coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "generator_bus",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "gsu_high_side_terminals",
+          "text": "0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer use, Option 15."
+      ],
+      "footnote_refs": [
+        {
+          "number": 7,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "15",
+      "cross_option_ids": [
+        "15a",
+        "15b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_generator_side",
+        "simulated_generator_bus_kv",
+        "simulation_report_reference",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 13,
+      "guidance_pages": [
+        43,
+        44
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8c-9c",
+          "pdf_pages": [
+            91,
+            92,
+            93
+          ],
+          "equations": "Eq. (122)-(125)"
+        }
+      ]
+    },
+    {
+      "id": "9a",
+      "option_group": "9",
+      "precision_rank": 1,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase directional overcurrent relay (e.g., 67) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "67"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 0.95 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 0.95,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "150% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer use, Option 16."
+      ],
+      "footnote_refs": [
+        {
+          "number": 8,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "16",
+      "cross_option_ids": [
+        "16a",
+        "16b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 14,
+      "guidance_pages": [
+        44,
+        45
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8a-9a",
+          "pdf_pages": [
+            83,
+            84,
+            85
+          ],
+          "equations": "Eq. (89)-(95)"
+        },
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8a-9a-11-12",
+          "pdf_pages": [
+            88,
+            89,
+            90,
+            91
+          ],
+          "equations": "Eq. (110)-(121)",
+          "note": "Mixed synchronous (8a, 9a) and asynchronous (11, 12) generation."
+        }
+      ]
+    },
+    {
+      "id": "9b",
+      "option_group": "9",
+      "precision_rank": 2,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase directional overcurrent relay (e.g., 67) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "67"
+      ],
+      "bus_voltage_text": "Calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer (including the transformer turns ratio and impedance)",
+      "voltage_basis": {
+        "method": "calculated_with_impedance",
+        "pu": 0.85,
+        "location": "generator_bus",
+        "pu_of": "nominal voltage on the high-side terminals of the GSU; the generator bus voltage is calculated through the GSU turns ratio and impedance",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": true
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 150% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "150% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 150,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer use, Option 16."
+      ],
+      "footnote_refs": [
+        {
+          "number": 8,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "16",
+      "cross_option_ids": [
+        "16a",
+        "16b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "gsu_nameplate_mva",
+        "gsu_nameplate_impedance_percent",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 14,
+      "guidance_pages": [
+        44,
+        45
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8b-9b",
+          "pdf_pages": [
+            85,
+            86,
+            87,
+            88
+          ],
+          "equations": "Eq. (96)-(109)"
+        }
+      ]
+    },
+    {
+      "id": "9c",
+      "option_group": "9",
+      "precision_rank": 3,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to synchronous generators",
+      "application_key": "gsu_genside_sync",
+      "relay_type_text": "Phase directional overcurrent relay (e.g., 67) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "67"
+      ],
+      "bus_voltage_text": "Simulated generator bus voltage coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "generator_bus",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "gsu_high_side_terminals",
+          "text": "0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer use, Option 16."
+      ],
+      "footnote_refs": [
+        {
+          "number": 8,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "16",
+      "cross_option_ids": [
+        "16a",
+        "16b"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_generator_side",
+        "simulated_generator_bus_kv",
+        "simulation_report_reference",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 14,
+      "guidance_pages": [
+        44,
+        45
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8c-9c",
+          "pdf_pages": [
+            91,
+            92,
+            93
+          ],
+          "equations": "Eq. (122)-(125)"
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "option_group": "10",
+      "precision_rank": 1,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to asynchronous generators only (including inverter-based installations)",
+      "application_key": "gsu_genside_async",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 130% of the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Impedance Z = V^2 / conj(S) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the 130% applies to S (equivalently Z is divided by 1.30)"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer, use Option 17."
+      ],
+      "footnote_refs": [
+        {
+          "number": 9,
+          "attached_to": "relay_type"
+        }
+      ],
+      "cross_option": "17",
+      "cross_option_ids": [
+        "17"
+      ],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 15,
+      "guidance_pages": [
+        45,
+        46
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-10",
+          "pdf_pages": [
+            93,
+            94,
+            95
+          ],
+          "equations": "Eq. (126)-(133)"
+        },
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-7a-10",
+          "pdf_pages": [
+            80,
+            81,
+            82,
+            83
+          ],
+          "equations": "Eq. (77)-(88)",
+          "note": "Mixed synchronous (7a) and asynchronous (10) generation; the only worked example of Option 7a."
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "option_group": "11",
+      "precision_rank": 1,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to asynchronous generators only (including inverter-based installations)",
+      "application_key": "gsu_genside_async",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50 or 51)",
+      "relay_kinds": [
+        "50",
+        "51",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer for overcurrent relays installed on the low-side",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the pickup shall exceed 130% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer, use Option 18."
+      ],
+      "footnote_refs": [
+        {
+          "number": 10,
+          "attached_to": "relay_type"
+        }
+      ],
+      "cross_option": "18",
+      "cross_option_ids": [
+        "18"
+      ],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 15,
+      "guidance_pages": [
+        46,
+        47
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-11-12",
+          "pdf_pages": [
+            95,
+            96,
+            97
+          ],
+          "equations": "Eq. (134)-(140)"
+        },
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8a-9a-11-12",
+          "pdf_pages": [
+            88,
+            89,
+            90,
+            91
+          ],
+          "equations": "Eq. (110)-(121)",
+          "note": "Mixed synchronous (8a, 9a) and asynchronous (11, 12) generation."
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "option_group": "12",
+      "precision_rank": 1,
+      "application": "Relays installed on generator-side of the Generator step-up transformer(s) connected to asynchronous generators only (including inverter-based installations)",
+      "application_key": "gsu_genside_async",
+      "relay_type_text": "Phase directional overcurrent relay (e.g., 67) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "67"
+      ],
+      "bus_voltage_text": "Generator bus voltage corresponding to 1.0 per unit of the high-side nominal voltage times the turns ratio of the generator step-up transformer",
+      "voltage_basis": {
+        "method": "turns_ratio",
+        "pu": 1.0,
+        "location": "generator_bus",
+        "pu_of": "high-side nominal voltage, reflected to the generator bus by the GSU turns ratio (impedance excluded)",
+        "uses_gsu_turns_ratio": true,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the pickup shall exceed 130% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the high-side of the GSU transformer, use Option 19."
+      ],
+      "footnote_refs": [
+        {
+          "number": 11,
+          "attached_to": "relay_type"
+        }
+      ],
+      "cross_option": "19",
+      "cross_option_ids": [
+        "19"
+      ],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "gsu_high_side_nominal_kv",
+        "gsu_turns_ratio_in_service",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 15,
+      "guidance_pages": [
+        47,
+        48
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-11-12",
+          "pdf_pages": [
+            95,
+            96,
+            97
+          ],
+          "equations": "Eq. (134)-(140)"
+        },
+        {
+          "vector_file": "spec/examples/S3.json",
+          "example_id": "opt-8a-9a-11-12",
+          "pdf_pages": [
+            88,
+            89,
+            90,
+            91
+          ],
+          "equations": "Eq. (110)-(121)",
+          "note": "Mixed synchronous (8a, 9a) and asynchronous (11, 12) generation."
+        }
+      ]
+    },
+    {
+      "id": "13a",
+      "option_group": "13",
+      "precision_rank": 1,
+      "application": "Unit auxiliary transformer(s) (UAT)",
+      "application_key": "uat",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50 or 51) applied at the high-side terminals of the UAT, for which operation of the relay will cause the associated generator to trip",
+      "relay_kinds": [
+        "50",
+        "51",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "1.0 per unit of the winding nominal voltage of the unit auxiliary transformer",
+      "voltage_basis": {
+        "method": "uat_winding_nominal",
+        "pu": 1.0,
+        "location": "uat_winding",
+        "pu_of": "winding nominal voltage of the unit auxiliary transformer",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 150% of the calculated current derived from the unit auxiliary transformer maximum nameplate MVA rating",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 150,
+        "real_power": null,
+        "reactive_power": null,
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current calculated from the unit auxiliary transformer maximum nameplate MVA rating at 1.0 per unit of the UAT winding nominal voltage"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "uat_max_nameplate_mva",
+        "uat_winding_nominal_kv",
+        "relay_trips_generator",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [],
+      "table_page": 16,
+      "guidance_pages": [
+        48,
+        49,
+        50
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-13a-13b",
+          "pdf_pages": [
+            97
+          ],
+          "equations": "Eq. (141)-(143)",
+          "note": "Only Option 13a is worked numerically."
+        }
+      ]
+    },
+    {
+      "id": "13b",
+      "option_group": "13",
+      "precision_rank": 2,
+      "application": "Unit auxiliary transformer(s) (UAT)",
+      "application_key": "uat",
+      "relay_type_text": "Phase overcurrent relay (e.g., 50 or 51) applied at the high-side terminals of the UAT, for which operation of the relay will cause the associated generator to trip",
+      "relay_kinds": [
+        "50",
+        "51",
+        "LV-trip-unit"
+      ],
+      "bus_voltage_text": "Unit auxiliary transformer bus voltage corresponding to the measured current",
+      "voltage_basis": {
+        "method": "measured",
+        "pu": null,
+        "location": "uat_winding",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 150% of the unit auxiliary transformer measured current at the generator maximum gross MW capability reported to the Transmission Planner",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 150,
+        "real_power": null,
+        "reactive_power": null,
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Unit auxiliary transformer measured current at the generator maximum gross MW capability reported to the Transmission Planner"
+      },
+      "footnotes": [],
+      "footnote_refs": [],
+      "cross_option": null,
+      "cross_option_ids": [],
+      "required_inputs": [
+        "uat_measured_current_a",
+        "uat_measurement_record",
+        "sync_gross_mw_reported",
+        "relay_trips_generator",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [],
+      "table_page": 16,
+      "guidance_pages": [
+        48,
+        49,
+        50
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-13a-13b",
+          "pdf_pages": [
+            97
+          ],
+          "equations": "Eq. (141)-(143)",
+          "note": "Only Option 13a is worked numerically."
+        }
+      ]
+    },
+    {
+      "id": "14a",
+      "option_group": "14",
+      "precision_rank": 1,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013 connected to synchronous generators",
+      "application_key": "interconnect_sync",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "0.85 per unit of the line nominal voltage at the relay location",
+      "voltage_basis": {
+        "method": "line_nominal",
+        "pu": 0.85,
+        "location": "relay_location_line",
+        "pu_of": "line nominal voltage at the relay location",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 120% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "120% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 120,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 7."
+      ],
+      "footnote_refs": [
+        {
+          "number": 12,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "7",
+      "cross_option_ids": [
+        "7a",
+        "7b",
+        "7c"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "line_nominal_kv",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 16,
+      "guidance_pages": [
+        50,
+        51
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-14a",
+          "pdf_pages": [
+            98,
+            99,
+            100
+          ],
+          "equations": "Eq. (144)-(151)"
+        }
+      ]
+    },
+    {
+      "id": "14b",
+      "option_group": "14",
+      "precision_rank": 2,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013 connected to synchronous generators",
+      "application_key": "interconnect_sync",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "Simulated line voltage at the relay location coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "relay_location_line",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "remote_end_of_line",
+          "text": "0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 115% of: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Impedance Z = V^2 / conj(S) with S = P + jQ at the option's bus voltage; the 115% applies to S (equivalently Z is divided by 1.15)"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 7."
+      ],
+      "footnote_refs": [
+        {
+          "number": 12,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "7",
+      "cross_option_ids": [
+        "7a",
+        "7b",
+        "7c"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_at_relay_location",
+        "simulated_line_kv_at_relay_location",
+        "simulation_report_reference",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 16,
+      "guidance_pages": [
+        50,
+        51
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-14b",
+          "pdf_pages": [
+            100,
+            101,
+            102,
+            103
+          ],
+          "equations": "Eq. (152)-(156)"
+        }
+      ]
+    },
+    {
+      "id": "15a",
+      "option_group": "15",
+      "precision_rank": 1,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed at the remote end of the line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013 connected to synchronous generators",
+      "application_key": "interconnect_sync",
+      "relay_type_text": "Phase instantaneous overcurrent supervisory element (e.g., 50) \u2013 associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications and/or phase time overcurrent relay (e.g., 51)",
+      "relay_kinds": [
+        "50-supervisory",
+        "51"
+      ],
+      "bus_voltage_text": "0.85 per unit of the line nominal voltage at the relay location",
+      "voltage_basis": {
+        "method": "line_nominal",
+        "pu": 0.85,
+        "location": "relay_location_line",
+        "pu_of": "line nominal voltage at the relay location",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 120% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "120% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 120,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 8."
+      ],
+      "footnote_refs": [
+        {
+          "number": 13,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "8",
+      "cross_option_ids": [
+        "8a",
+        "8b",
+        "8c"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "line_nominal_kv",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "scheme_trips_on_loss_of_communications",
+          "when": "the element is an instantaneous overcurrent supervisory element of a current-based, communication-assisted scheme"
+        },
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 17,
+      "guidance_pages": [
+        52,
+        53
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-15a-16a",
+          "pdf_pages": [
+            103,
+            104,
+            105,
+            106
+          ],
+          "equations": "Eq. (157)-(170)",
+          "note": "Two cases: high-side of the GSU, Eq. (157)-(163); remote end of the line, Eq. (164)-(170)."
+        }
+      ]
+    },
+    {
+      "id": "15b",
+      "option_group": "15",
+      "precision_rank": 2,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed at the remote end of the line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013 connected to synchronous generators",
+      "application_key": "interconnect_sync",
+      "relay_type_text": "Phase instantaneous overcurrent supervisory element (e.g., 50) \u2013 associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications and/or phase time overcurrent relay (e.g., 51)",
+      "relay_kinds": [
+        "50-supervisory",
+        "51"
+      ],
+      "bus_voltage_text": "Simulated line voltage at the relay location coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "relay_location_line",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "remote_end_of_line",
+          "text": "0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 8."
+      ],
+      "footnote_refs": [
+        {
+          "number": 13,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "8",
+      "cross_option_ids": [
+        "8a",
+        "8b",
+        "8c"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_at_relay_location",
+        "simulated_line_kv_at_relay_location",
+        "simulation_report_reference",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "scheme_trips_on_loss_of_communications",
+          "when": "the element is an instantaneous overcurrent supervisory element of a current-based, communication-assisted scheme"
+        },
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 17,
+      "guidance_pages": [
+        52,
+        53
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-15b-16b",
+          "pdf_pages": [
+            107,
+            108,
+            109
+          ],
+          "equations": "Eq. (171)-(174)"
+        }
+      ]
+    },
+    {
+      "id": "16a",
+      "option_group": "16",
+      "precision_rank": 1,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed at the remote end of the line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant load.) \u2013connected to synchronous generators",
+      "application_key": "interconnect_sync",
+      "relay_type_text": "Phase directional instantaneous overcurrent supervisory element (e.g., 67) \u2013 associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications directional toward the Transmission system and/or phase directional time overcurrent relay (e.g., 67) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "67-supervisory",
+        "67"
+      ],
+      "bus_voltage_text": "0.85 per unit of the line nominal voltage at the relay location",
+      "voltage_basis": {
+        "method": "line_nominal",
+        "pu": 0.85,
+        "location": "relay_location_line",
+        "pu_of": "line nominal voltage at the relay location",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013 120% of the aggregate generation MW value, derived from the generator nameplate MVA rating at rated power factor",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "120% of the aggregate generation MW value derived from the generator nameplate MVA rating at rated power factor",
+        "reactive_factor_percent_of_mw": 120,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 9."
+      ],
+      "footnote_refs": [
+        {
+          "number": 14,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "9",
+      "cross_option_ids": [
+        "9a",
+        "9b",
+        "9c"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "sync_nameplate_mva",
+        "sync_rated_pf",
+        "line_nominal_kv",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "scheme_trips_on_loss_of_communications",
+          "when": "the element is an instantaneous overcurrent supervisory element of a current-based, communication-assisted scheme"
+        },
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 18,
+      "guidance_pages": [
+        53,
+        54
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-15a-16a",
+          "pdf_pages": [
+            103,
+            104,
+            105,
+            106
+          ],
+          "equations": "Eq. (157)-(170)",
+          "note": "Two cases: high-side of the GSU, Eq. (157)-(163); remote end of the line, Eq. (164)-(170)."
+        }
+      ]
+    },
+    {
+      "id": "16b",
+      "option_group": "16",
+      "precision_rank": 2,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed at the remote end of the line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant load.) \u2013connected to synchronous generators",
+      "application_key": "interconnect_sync",
+      "relay_type_text": "Phase directional instantaneous overcurrent supervisory element (e.g., 67) \u2013 associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications directional toward the Transmission system and/or phase directional time overcurrent relay (e.g., 67) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "67-supervisory",
+        "67"
+      ],
+      "bus_voltage_text": "Simulated line voltage at the relay location coincident with the highest Reactive Power output achieved during field-forcing in response to a 0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing",
+      "voltage_basis": {
+        "method": "simulated",
+        "pu": null,
+        "location": "relay_location_line",
+        "pu_of": null,
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false,
+        "simulation_precondition": {
+          "pu": 0.85,
+          "location": "remote_end_of_line",
+          "text": "0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing"
+        }
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 115% of the calculated current derived from: (1) Real Power output \u2013 100% of the aggregate generation gross MW reported to the Transmission Planner, and (2) Reactive Power output \u2013100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 115,
+        "real_power": "100% of the aggregate generation gross MW reported to the Transmission Planner",
+        "reactive_power": "100% of the aggregate generation maximum gross Mvar output during field-forcing as determined by simulation",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = P + jQ at the option's bus voltage; the pickup shall exceed 115% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 9."
+      ],
+      "footnote_refs": [
+        {
+          "number": 14,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "9",
+      "cross_option_ids": [
+        "9a",
+        "9b",
+        "9c"
+      ],
+      "required_inputs": [
+        "sync_gross_mw_reported",
+        "simulated_max_mvar_at_relay_location",
+        "simulated_line_kv_at_relay_location",
+        "simulation_report_reference",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "scheme_trips_on_loss_of_communications",
+          "when": "the element is an instantaneous overcurrent supervisory element of a current-based, communication-assisted scheme"
+        },
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 18,
+      "guidance_pages": [
+        53,
+        54
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-15b-16b",
+          "pdf_pages": [
+            107,
+            108,
+            109
+          ],
+          "equations": "Eq. (171)-(174)"
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "option_group": "17",
+      "precision_rank": 1,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed on the remote end of line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013connected to asynchronous generators only (including inverter-based installations)",
+      "application_key": "interconnect_async",
+      "relay_type_text": "Phase distance relay (e.g., 21) \u2013 directional toward the Transmission system",
+      "relay_kinds": [
+        "21"
+      ],
+      "bus_voltage_text": "1.0 per unit of the line nominal voltage at the relay location",
+      "voltage_basis": {
+        "method": "line_nominal",
+        "pu": 1.0,
+        "location": "relay_location_line",
+        "pu_of": "line nominal voltage at the relay location",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The impedance element shall be set less than the calculated impedance derived from 130% of the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "impedance_less_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Impedance Z = V^2 / conj(S) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the 130% applies to S (equivalently Z is divided by 1.30)"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 10."
+      ],
+      "footnote_refs": [
+        {
+          "number": 15,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "10",
+      "cross_option_ids": [
+        "10"
+      ],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "line_nominal_kv",
+        "ct_ratio",
+        "pt_ratio",
+        "impedance_element_characteristic",
+        "impedance_reach_setting",
+        "relay_mta_deg",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 19,
+      "guidance_pages": [
+        54
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-17",
+          "pdf_pages": [
+            109,
+            110,
+            111
+          ],
+          "equations": "Eq. (175)-(182)"
+        }
+      ]
+    },
+    {
+      "id": "18",
+      "option_group": "18",
+      "precision_rank": 1,
+      "application": "Relays installed on the high-side of the GSU transformer, including, relays installed on the remote end of the line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013 connected to asynchronous generators only (including inverter-based installations)",
+      "application_key": "interconnect_async",
+      "relay_type_text": "Phase instantaneous overcurrent supervisory element (e.g., 50) \u2013 associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications and/or Phase time overcurrent relay (e.g., 51)",
+      "relay_kinds": [
+        "50-supervisory",
+        "51"
+      ],
+      "bus_voltage_text": "1.0 per unit of the line nominal voltage at the relay location",
+      "voltage_basis": {
+        "method": "line_nominal",
+        "pu": 1.0,
+        "location": "relay_location_line",
+        "pu_of": "line nominal voltage at the relay location",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the pickup shall exceed 130% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 11."
+      ],
+      "footnote_refs": [
+        {
+          "number": 16,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "11",
+      "cross_option_ids": [
+        "11"
+      ],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "line_nominal_kv",
+        "ct_ratio",
+        "overcurrent_pickup_setting"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "scheme_trips_on_loss_of_communications",
+          "when": "the element is an instantaneous overcurrent supervisory element of a current-based, communication-assisted scheme"
+        },
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 20,
+      "guidance_pages": [
+        55
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-18-19",
+          "pdf_pages": [
+            111,
+            112,
+            113
+          ],
+          "equations": "Eq. (183)-(189)"
+        }
+      ]
+    },
+    {
+      "id": "19",
+      "option_group": "19",
+      "precision_rank": 1,
+      "application": "Relays installed on the high-side of the GSU transformer, including relays installed on the remote end of the line, for Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) \u2013connected to asynchronous generators only (including inverter-based installations)",
+      "application_key": "interconnect_async",
+      "relay_type_text": "Phase directional instantaneous overcurrent supervisory element (e.g., 67) \u2013 associated with current-based, communication-assisted schemes where the scheme is capable of tripping for loss of communications directional toward the Transmission system and/or Phase directional time overcurrent relay (e.g., 67)",
+      "relay_kinds": [
+        "67-supervisory",
+        "67"
+      ],
+      "bus_voltage_text": "1.0 per unit of the line nominal voltage at the relay location",
+      "voltage_basis": {
+        "method": "line_nominal",
+        "pu": 1.0,
+        "location": "relay_location_line",
+        "pu_of": "line nominal voltage at the relay location",
+        "uses_gsu_turns_ratio": false,
+        "uses_gsu_impedance": false
+      },
+      "setting_criteria_text": "The overcurrent element shall be set greater than 130% of the calculated current derived from the maximum aggregate nameplate MVA output at rated power factor (including the Mvar output of any static or dynamic reactive power devices)",
+      "criteria": {
+        "kind": "overcurrent_greater_than",
+        "margin_percent": 130,
+        "real_power": "MW of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x rated power factor)",
+        "reactive_power": "Mvar of the maximum aggregate nameplate MVA output at rated power factor (sum of nameplate MVA x sin(acos(rated power factor))) plus the Mvar output of any static or dynamic reactive power devices",
+        "reactive_factor_percent_of_mw": null,
+        "basis": "Current I = |S| / (sqrt(3) x V) with S = aggregate nameplate MVA at rated power factor plus reactive-device Mvar, at the option's bus voltage; the pickup shall exceed 130% of I"
+      },
+      "footnotes": [
+        "If the relay is installed on the generator-side of the GSU transformer, use Option 12."
+      ],
+      "footnote_refs": [
+        {
+          "number": 17,
+          "attached_to": "application"
+        }
+      ],
+      "cross_option": "12",
+      "cross_option_ids": [
+        "12"
+      ],
+      "required_inputs": [
+        "async_unit_nameplate_mva",
+        "async_unit_count",
+        "async_rated_pf",
+        "reactive_device_mvar",
+        "line_nominal_kv",
+        "ct_ratio",
+        "overcurrent_pickup_setting",
+        "element_direction"
+      ],
+      "conditional_inputs": [
+        {
+          "input": "scheme_trips_on_loss_of_communications",
+          "when": "the element is an instantaneous overcurrent supervisory element of a current-based, communication-assisted scheme"
+        },
+        {
+          "input": "generation_of_the_other_type_behind_the_relay",
+          "when": "synchronous and asynchronous generation are combined behind the relay (Attachment 1 vector-sum rule)"
+        }
+      ],
+      "table_page": 21,
+      "guidance_pages": [
+        55,
+        56
+      ],
+      "examples": [
+        {
+          "vector_file": "spec/examples/S4.json",
+          "example_id": "opt-18-19",
+          "pdf_pages": [
+            111,
+            112,
+            113
+          ],
+          "equations": "Eq. (183)-(189)"
+        }
+      ]
+    }
+  ],
+  "input_definitions": {
+    "sync_gross_mw_reported": "Per synchronous unit behind the relay: maximum gross Real Power capability in MW as reported to the Transmission Planner (the maximum of any seasonal values; the Generator Owner may elect a higher value). Aggregated by summation.",
+    "sync_nameplate_mva": "Per synchronous unit behind the relay: generator nameplate MVA rating.",
+    "sync_rated_pf": "Per synchronous unit behind the relay: rated power factor of the nameplate MVA rating.",
+    "simulated_max_mvar_generator_side": "Highest gross Mvar output achieved during field-forcing, from simulation, on the generator (low-voltage) side of the GSU, for the generation behind the relay.",
+    "simulated_generator_bus_kv": "Simulated generator bus voltage coincident with the highest Mvar output, as line-to-line kV (or per unit with its kV base stated).",
+    "simulated_max_mvar_at_relay_location": "Highest Mvar flow achieved during field-forcing at the relay location (high-side of the GSU or remote end of the line), from simulation with 0.85 per unit of the line nominal voltage at the remote end of the line prior to field-forcing.",
+    "simulated_line_kv_at_relay_location": "Simulated line voltage at the relay location coincident with the highest Mvar, as line-to-line kV (or per unit of the line nominal voltage).",
+    "simulation_report_reference": "Identification of the simulation report that supplies the simulated values (evidence under Measure M1).",
+    "async_unit_nameplate_mva": "Nameplate MVA of each asynchronous generating unit (or inverter) behind the relay.",
+    "async_unit_count": "Number of asynchronous units of that rating behind the relay.",
+    "async_rated_pf": "Rated power factor of the asynchronous unit nameplate MVA rating.",
+    "reactive_device_mvar": "Mvar output of every static or dynamic reactive power device that contributes to the power flow through the relay.",
+    "resource_current_capability_curve": "Option 5b: maximum current capability of the asynchronous resource and applicable equipment behind the element (including reactive devices), as current versus duration where the capability is time-dependent.",
+    "gsu_high_side_nominal_kv": "High-side nominal (system) voltage of the GSU transformer, line-to-line kV.",
+    "gsu_turns_ratio_in_service": "GSU turns ratio = low-side kV / high-side kV of the tap in service (DETC), or of the tap that results in the lowest generator bus voltage (LTC).",
+    "gsu_nameplate_mva": "MVA rating on which the GSU nameplate impedance is expressed.",
+    "gsu_nameplate_impedance_percent": "GSU nameplate impedance in percent at the nominal turns ratio.",
+    "line_nominal_kv": "Line nominal voltage at the relay location, line-to-line kV.",
+    "uat_max_nameplate_mva": "Unit auxiliary transformer maximum nameplate MVA rating.",
+    "uat_winding_nominal_kv": "Nominal line-to-line voltage of the UAT winding at which the relay is applied (high-side terminals).",
+    "uat_measured_current_a": "UAT current measured with the generator at its maximum gross MW capability reported to the Transmission Planner, primary amperes at the relay location.",
+    "uat_measurement_record": "Record of the measurement: date, generator gross MW and UAT bus voltage at the time of measurement.",
+    "relay_trips_generator": "Whether operation of the UAT relay will cause the associated generator to trip (immediately or consequentially).",
+    "ct_ratio": "Ratio (primary A / secondary A) of the current transformer supplying the element.",
+    "pt_ratio": "Ratio (primary V / secondary V) of the potential transformer supplying the element.",
+    "impedance_element_characteristic": "Shape of the phase distance characteristic (e.g., mho through the origin) and any load-encroachment, blinder or offset settings.",
+    "impedance_reach_setting": "Reach setting of the phase distance element.",
+    "relay_mta_deg": "Maximum torque angle (characteristic angle) of the phase distance element.",
+    "element_direction": "Direction of the element: toward the Transmission system, toward the generator, or non-directional.",
+    "overcurrent_pickup_setting": "Pickup setting of the phase overcurrent element.",
+    "overcurrent_time_characteristic": "Time-current characteristic of the overcurrent element (curve, time dial, definite times).",
+    "pickup_tolerance": "Manufacturer pickup tolerance of the overcurrent element (lower tolerance is used).",
+    "time_tolerance": "Manufacturer timing tolerance of the overcurrent element (lower tolerance is used).",
+    "voltage_control_setting": "Voltage setting below which a voltage-controlled (51V-C) element is enabled.",
+    "voltage_restraint_characteristic": "How the pickup of a voltage-restrained (51V-R) element varies with voltage.",
+    "scheme_trips_on_loss_of_communications": "Whether the current-based, communication-assisted scheme is capable of tripping for loss of communications.",
+    "generation_of_the_other_type_behind_the_relay": "Data of the other generator type (synchronous or asynchronous) when both are behind the relay."
+  },
+  "figure_a": {
+    "page": 22,
+    "caption": "Figure A",
+    "note": "This figure is for demonstration of Option 5b and does not mandate a specific type of protective curve or device manufacturer.",
+    "labels": [
+      "Overload Area Exclusion 7",
+      "Option 5b \u2013 The lower tolerance of the overcurrent element tripping characteristic shall not infringe on the resource capability",
+      "Protective Element Time Tolerance",
+      "Protective Element Operate Area",
+      "Protective Element Pick Tolerance",
+      "Asynchronous Resource Capability",
+      "Protective Element Non Operate Area"
+    ],
+    "axes": {
+      "x": "Current",
+      "y": "Time (s)",
+      "y_ticks": [
+        ".01",
+        "0.1",
+        "1",
+        "10",
+        "100",
+        "900",
+        "1000"
+      ]
+    }
+  },
+  "exclusions": [
+    {
+      "number": 1,
+      "text": "Any relay elements that are in service only during start up."
+    },
+    {
+      "number": 2,
+      "text": "Load-responsive protective relay elements that are armed only when the generator is disconnected from the system, (e.g., non-directional overcurrent elements used in conjunction with inadvertent energization schemes, and open breaker flashover schemes)."
+    },
+    {
+      "number": 3,
+      "text": "Phase fault detector relay elements employed to supervise other load-responsive phase distance elements (e.g., in order to prevent false operation in the event of a loss of potential) provided the distance element is set in accordance with the criteria outlined in the standard."
+    },
+    {
+      "number": 4,
+      "text": "Protective relay elements that are only enabled when other protection elements fail (e.g., overcurrent elements that are only enabled during loss of potential conditions)."
+    },
+    {
+      "number": 5,
+      "text": "Protective relay elements used only for Remedial Action Schemes that are subject to one or more requirements in a NERC or Regional Reliability Standard."
+    },
+    {
+      "number": 6,
+      "text": "Protection systems that detect generator overloads that are designed to coordinate with the generator short time capability by utilizing an extremely inverse characteristic set to operate no faster than 7 seconds at 218% of full load current (e.g., rated armature current), and prevent operation below 115% of full-load current."
+    },
+    {
+      "number": 7,
+      "text": "Protection systems that detect overloads and are designed only to respond in time periods which allow an operator 15 minutes or greater to respond to overload conditions."
+    },
+    {
+      "number": 8,
+      "text": "Low voltage protection devices that do not have adjustable settings."
+    }
+  ],
+  "exclusions_lead": "The following protection systems are excluded from the requirements of this standard:",
+  "exclusions_page": 7,
+  "exclusion_footnotes": [
+    {
+      "number": 4,
+      "attached_to": "Exclusion 6",
+      "text": "IEEE C37.102-2006, \u201cGuide for AC Generator Protection,\u201d Section 4.1.1.2."
+    }
+  ],
+  "attachment_rules": {
+    "introduction": {
+      "page": 6,
+      "text": "This standard does not require the Generator Owner, Transmission Owner, or Distribution Provider to use any of the protective functions listed in Table 1. Each Generator Owner, Transmission Owner, and Distribution Provider that applies load-responsive protective relays on their respective Elements listed in 4.2, Facilities, shall use one of the following Options in Table 1, Relay Loadability Evaluation Criteria (\u201cTable 1\u201d), to set each load-responsive protective relay element according to its application and relay type. The bus voltage is based on the criteria for the various applications listed in Table 1."
+    },
+    "synchronous_capability_basis": {
+      "page": 6,
+      "text": "Synchronous generator relay setting criteria values are derived from the unit\u2019s maximum gross Real Power capability, in megawatts (MW), as reported to the Transmission Planner, and the unit\u2019s Reactive Power capability, in megavoltampere-reactive (Mvar), is determined by calculating the MW value based on the unit\u2019s nameplate megavoltampere (MVA) rating at rated power factor."
+    },
+    "asynchronous_capability_basis": {
+      "page": 6,
+      "text": "Asynchronous generator relay setting criteria values (including inverter-based installations) are derived from the site\u2019s aggregate maximum complex power capability, in MVA, as reported to the Transmission Planner, including the Mvar output of any static or dynamic reactive power devices."
+    },
+    "seasonal_capability": {
+      "page": 6,
+      "text": "If different seasonal capabilities are reported, the maximum capability shall be used for the purposes of this standard as a minimum requirement.",
+      "note": "Printed twice: once for synchronous and once for asynchronous generators."
+    },
+    "higher_capability_allowed": {
+      "page": 6,
+      "text": "The Generator Owner may base settings on a capability that is higher than what is reported to the Transmission Planner.",
+      "note": "Printed twice: once for synchronous and once for asynchronous generators."
+    },
+    "hybrid_vector_sum": {
+      "page": 6,
+      "text": "For applications where synchronous and asynchronous generator types are combined on a generator step-up transformer or on Elements that connect the generator step-up (GSU) transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads), the setting criteria shall be determined by vector summing the setting criteria of each generator type, and using the bus voltage for the given synchronous generator application and relay type."
+    },
+    "detc_ltc_tap_rule": {
+      "page": 6,
+      "text": "Calculations using the GSU transformer turns ratio shall use the actual tap that is applied (i.e., in service) for GSU transformers with de-energized tap changers (DETC). If load tap changers (LTC) are used, the calculations shall reflect the tap that results in the lowest generator bus voltage."
+    },
+    "nameplate_impedance_rule": {
+      "page": 6,
+      "text": "When the criterion specifies the use of the GSU transformer\u2019s impedance, the nameplate impedance at the nominal GSU transformer turns ratio shall be used."
+    },
+    "multiple_winding_caveat": {
+      "page": [
+        6,
+        7
+      ],
+      "text": "Applications that use more complex topology, such as generators connected to a multiple winding transformer, are not directly addressed by the criteria in Table 1. These topologies can result in complex power flows, and may require simulation to avoid overly conservative assumptions to simplify the calculations. Entities with these topologies should set their relays in such a way that they do not operate for the conditions being addressed in this standard."
+    },
+    "multiple_lines_caveat": {
+      "page": 7,
+      "text": "Applications that use more complex topology, such as multiple lines that connect the generator step-up (GSU) transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant (except that Elements may also supply generating plant loads) are not directly addressed by the criteria in Table 1. These topologies can result in complex power flows, and it may require simulation to avoid overly conservative assumptions to simplify the calculations. Entities with these topologies should set their relays in such a way that they do not operate for the conditions being addressed in this standard."
+    }
+  },
+  "applicability": {
+    "page": 1,
+    "functional_entities": [
+      {
+        "number": "4.1.1",
+        "text": "Generator Owner that applies load-responsive protective relays at the terminals of the Elements listed in 4.2, Facilities."
+      },
+      {
+        "number": "4.1.2",
+        "text": "Transmission Owner that applies load-responsive protective relays at the terminals of the Elements listed in 4.2, Facilities."
+      },
+      {
+        "number": "4.1.3",
+        "text": "Distribution Provider that applies load-responsive protective relays at the terminals of the Elements listed in 4.2, Facilities."
+      }
+    ],
+    "facilities_lead": "The following Elements associated with Bulk Electric System (BES) generating units and generating plants, including those generating units and generating plants identified as Blackstart Resources in the Transmission Operator\u2019s system restoration plan:",
+    "facilities": [
+      {
+        "number": "4.2.1",
+        "text": "Generating unit(s)."
+      },
+      {
+        "number": "4.2.2",
+        "text": "Generator step-up (i.e., GSU) transformer(s)."
+      },
+      {
+        "number": "4.2.3",
+        "text": "Unit auxiliary transformer(s) (UAT) that supply overall auxiliary power necessary to keep generating unit(s) online."
+      },
+      {
+        "number": "4.2.4",
+        "text": "Elements that connect the GSU transformer(s) to the Transmission system that are used exclusively to export energy directly from a BES generating unit or generating plant, except that Elements may also supply generating plant loads."
+      },
+      {
+        "number": "4.2.5",
+        "text": "Elements utilized in the aggregation of dispersed power producing resources."
+      }
+    ],
+    "footnotes": [
+      {
+        "number": 1,
+        "attached_to": "load-responsive protective relays (4.1.1 to 4.1.3)",
+        "text": "Relays include low voltage protection devices that have adjustable settings."
+      },
+      {
+        "number": 2,
+        "attached_to": "4.2.3",
+        "text": "These transformers are variably referred to as station power, unit auxiliary transformer(s) (UAT), or station service transformer(s) used to provide overall auxiliary power to the generator station when the generator is running. Loss of these transformers will result in removing the generator from service. Refer to the PRC-025-2 Guidelines and Technical Basis for more detailed information concerning unit auxiliary transformers."
+      }
+    ]
+  },
+  "requirement_R1": "Each Generator Owner, Transmission Owner, and Distribution Provider shall apply settings that are in accordance with PRC-025-2 \u2013 Attachment 1: Relay Settings, on each load-responsive protective relay while maintaining reliable fault protection. [Violation Risk Factor: High] [Time Horizon: Long-Term Planning]",
+  "requirement_R1_page": 2,
+  "measure_M1": "For each load-responsive protective relay, each Generator Owner, Transmission Owner, and Distribution Provider shall have evidence (e.g., summaries of calculations, spreadsheets, simulation reports, or setting sheets) that settings were applied in accordance with PRC-025-2 \u2013 Attachment 1: Relay Settings.",
+  "measure_M1_page": 2,
+  "evidence_retention": {
+    "page": 3,
+    "section": "C.1.2",
+    "introduction": "The following evidence retention period(s) identify the period of time an entity is required to retain specific evidence to demonstrate compliance. For instances where the evidence retention period specified below is shorter than the time since the last audit, the Compliance Enforcement Authority may ask an entity to provide other evidence to show that it was compliant for the full time period since the last audit.",
+    "lead": "The applicable entity shall keep data or evidence to show compliance as identified below unless directed by its Compliance Enforcement Authority to retain specific evidence for a longer period of time as part of an investigation:",
+    "items": [
+      "The Generator Owner, Transmission Owner, and Distribution Provider shall retain evidence of Requirement R1 and Measure M1 for the most recent three calendar years.",
+      "If a Generator Owner, Transmission Owner, or Distribution Provider is found non-compliant, it shall keep information related to the non-compliance until mitigation is complete and approved or for the time specified above, whichever is longer."
+    ],
+    "text": "The following evidence retention period(s) identify the period of time an entity is required to retain specific evidence to demonstrate compliance. For instances where the evidence retention period specified below is shorter than the time since the last audit, the Compliance Enforcement Authority may ask an entity to provide other evidence to show that it was compliant for the full time period since the last audit. The applicable entity shall keep data or evidence to show compliance as identified below unless directed by its Compliance Enforcement Authority to retain specific evidence for a longer period of time as part of an investigation: \u2022 The Generator Owner, Transmission Owner, and Distribution Provider shall retain evidence of Requirement R1 and Measure M1 for the most recent three calendar years. \u2022 If a Generator Owner, Transmission Owner, or Distribution Provider is found non-compliant, it shall keep information related to the non-compliance until mitigation is complete and approved or for the time specified above, whichever is longer."
+  },
+  "vsl": {
+    "page": 4,
+    "R1": {
+      "lower": "N/A",
+      "moderate": "N/A",
+      "high": "N/A",
+      "severe": "The Generator Owner, Transmission Owner, and Distribution Provider did not apply settings in accordance with PRC-025-2 \u2013 Attachment 1: Relay Settings, on an applied load-responsive protective relay."
+    }
+  }
+}

@@ -96,6 +96,8 @@ export interface UiState {
   contextMenu: ContextMenuState | null;
   /** Kind of the port a wire is being dragged from, or `null`. */
   connecting: PortKind | null;
+  /** Id of the wire whose end is being dragged to another port, or `null`. */
+  reconnecting: string | null;
   minimap: boolean;
   resultsOpen: boolean;
   resultsHeight: number;
@@ -115,6 +117,7 @@ export interface UiState {
   openContextMenu(menu: ContextMenuState): void;
   closeContextMenu(): void;
   setConnecting(kind: PortKind | null): void;
+  setReconnecting(edgeId: string | null): void;
   toggleMinimap(): void;
   setResultsOpen(open: boolean): void;
   setResultsHeight(height: number): void;
@@ -136,6 +139,7 @@ export const uiStore = createStore<UiState>((set, get) => {
     prompt: null,
     contextMenu: null,
     connecting: null,
+    reconnecting: null,
     minimap: preferences.minimap ?? false,
     resultsOpen: preferences.resultsOpen ?? true,
     resultsHeight: Math.max(RESULTS_MIN_HEIGHT, preferences.resultsHeight ?? RESULTS_DEFAULT_HEIGHT),
@@ -183,6 +187,9 @@ export const uiStore = createStore<UiState>((set, get) => {
     },
     setConnecting(kind) {
       if (get().connecting !== kind) set({ connecting: kind });
+    },
+    setReconnecting(edgeId) {
+      if (get().reconnecting !== edgeId) set({ reconnecting: edgeId });
     },
     toggleMinimap() {
       const minimap = !get().minimap;
