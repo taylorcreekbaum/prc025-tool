@@ -28,6 +28,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { findField } from "./focus";
 
 export interface DialogTab {
   id: string;
@@ -35,11 +36,20 @@ export interface DialogTab {
   content: ReactNode;
 }
 
-/** Where the focus goes when the dialog opens (see `DialogFocus` in store/ui.ts). */
+/** Where the focus goes when the dialog opens (see `DialogFocus` in store/ui.ts, and focus.ts for the search). */
 export interface DialogInitialFocus {
-  /** `field` of an input inside the dialog (the `data-field` attribute the form fields set). */
+  /**
+   * `field` of an input inside the dialog (the `data-field` attribute the
+   * form fields set): the dotted path on the component, as the engine gives
+   * it in a finding.
+   */
   field?: string;
-  /** Restrict the search for `field` to the part of the dialog marked `data-element="<id>"`. */
+  /**
+   * Look for `field` first in the part of the dialog marked
+   * `data-element="<id>"`; there a field may also be marked with its path
+   * within the element. Without `field`, or when the field is not there, the
+   * first control of that part gets the focus.
+   */
   elementId?: string;
   /** Tab to show first when no field is named or the field is not found. */
   tab?: string;
@@ -146,22 +156,6 @@ function holdBackground(): () => void {
   };
 }
 
-const escapeValue = (value: string) => value.replace(/["\\]/g, "\\$&");
-
-/** The input a focus request points at (it may be on a tab that is not shown yet). */
-function findField(dialog: HTMLElement, focus: DialogInitialFocus): HTMLElement | null {
-  const scope = focus.elementId
-    ? dialog.querySelector<HTMLElement>(`[data-element="${escapeValue(focus.elementId)}"]`)
-    : null;
-  if (focus.field) {
-    const selector = `[data-field="${escapeValue(focus.field)}"]`;
-    const found = scope?.querySelector<HTMLElement>(selector) ?? dialog.querySelector<HTMLElement>(selector);
-    if (found) return found;
-  }
-  if (scope) return scope.querySelector<HTMLElement>(FOCUSABLE) ?? null;
-  return null;
-}
-
 function focusField(element: HTMLElement): void {
   element.focus();
   if (element instanceof HTMLInputElement && element.type === "text") element.select();
@@ -239,7 +233,7 @@ export function Dialog({
     const dialog = dialogRef.current;
     if (dialog) {
       const request = openFocus.current;
-      const asked = request ? findField(dialog, request) : null;
+      const asked = request ? findField<HTMLElement>(dialog, request, FOCUSABLE) : null;
       const panel = asked?.closest<HTMLElement>("[data-dialog-panel]");
       if (asked && panel && panel.hidden) {
         // The field is on another tab: show the tab, then focus (see below).

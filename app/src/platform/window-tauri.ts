@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { isReloadShortcut, wantsNativeContextMenu } from "./reload";
+import { installReloadGuard } from "./reload";
 import type { PlatformWindow } from "./types";
 
 export const platformWindow: PlatformWindow = {
@@ -27,23 +27,16 @@ export const platformWindow: PlatformWindow = {
       }
     });
 
-    // The web view would reload the page on F5 or Ctrl+R, and from the
-    // "Reload" entry of its own context menu: the application would start
-    // again and the document would be gone without a question. Neither is
-    // offered. (Capture phase, so it also holds while a dialog is open.)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (isReloadShortcut(event)) event.preventDefault();
-    };
-    const onContextMenu = (event: MouseEvent) => {
-      if (!wantsNativeContextMenu(event.target)) event.preventDefault();
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("contextmenu", onContextMenu);
+    // The web view would reload the page on F5 or Ctrl+R and from the
+    // "Reload" entry of its own context menu, and it would open a file
+    // dropped on the window in place of the page: the application would
+    // start again, or be gone, and the document with it, without a question.
+    // None of these is offered.
+    const removeReloadGuard = installReloadGuard(window);
 
     return () => {
       void unlisten.then((off) => off());
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("contextmenu", onContextMenu);
+      removeReloadGuard();
     };
   },
 };

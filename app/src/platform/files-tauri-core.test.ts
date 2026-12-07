@@ -47,6 +47,13 @@ describe("completing the name typed in a save dialog", () => {
     expect(completePath("/work.json/plant", PROJECT_FILTERS)).toBe("/work.json/plant.prc025.json");
   });
 
+  it("finishes an extension that was typed in part", () => {
+    expect(completePath("/work/plant.prc025", PROJECT_FILTERS)).toBe("/work/plant.prc025.json");
+    expect(completePath("/work/plant.PRC025", PROJECT_FILTERS)).toBe("/work/plant.PRC025.json");
+    // A file called just ".prc025" has no name yet: it gets the whole extension.
+    expect(completePath("/work/.prc025", PROJECT_FILTERS)).toBe("/work/.prc025.prc025.json");
+  });
+
   it("uses the first extension of the filters given, and leaves the path alone without filters", () => {
     const pdf = [{ name: "PDF document", extensions: ["pdf"] }];
     expect(completePath("/out/report", pdf)).toBe("/out/report.pdf");
@@ -73,6 +80,13 @@ describe("saving on the desktop", () => {
     expect(io.disk.get("/work/plant.prc025.json")).toBe("old");
     // "No" went back to the dialog, proposing the completed name.
     expect(io.proposals).toEqual(["Untitled.prc025.json", "/work/plant.prc025.json"]);
+  });
+
+  it("asks as well when the name typed stops halfway through the extension", async () => {
+    const io = fake(["/work/plant.prc025", null], [false], ["/work/plant.prc025.json"]);
+    expect(await createDesktopFiles(io).saveProjectFile("new", "Untitled.prc025.json")).toBeNull();
+    expect(io.asked).toEqual(["/work/plant.prc025.json"]);
+    expect(io.disk.get("/work/plant.prc025.json")).toBe("old");
   });
 
   it("replaces it when the user says so, and asks nothing when the dialog already did", async () => {

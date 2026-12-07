@@ -177,6 +177,26 @@ export async function wirePoint(page: Page, edgeId: string, fraction = 0.5): Pro
     }, fraction);
 }
 
+/** The whole of a drawn wire as points on screen, at most `spacing` screen pixels apart (one round trip). */
+export async function wireTrace(page: Page, edgeId: string, spacing = 2): Promise<Point[]> {
+  return page
+    .getByTestId(`wire-${edgeId}`)
+    .locator("path.wire-path")
+    .evaluate((element, apart) => {
+      const path = element as SVGPathElement;
+      const matrix = path.getScreenCTM();
+      if (!matrix) throw new Error("The wire is not drawn.");
+      const total = path.getTotalLength();
+      const count = Math.max(1, Math.ceil((total * matrix.a) / apart));
+      const points: Array<{ x: number; y: number }> = [];
+      for (let index = 0; index <= count; index++) {
+        const point = path.getPointAtLength((total * index) / count);
+        points.push({ x: point.x * matrix.a + matrix.e, y: point.y * matrix.d + matrix.f });
+      }
+      return points;
+    }, spacing);
+}
+
 /** Corner points of a drawn wire, in diagram coordinates, from its first end to its second. */
 export async function wirePoints(page: Page, edgeId: string): Promise<Array<[number, number]>> {
   const d = (await page.getByTestId(`wire-${edgeId}`).locator("path.wire-path").getAttribute("d")) ?? "";

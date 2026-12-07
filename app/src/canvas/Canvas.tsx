@@ -24,6 +24,7 @@ import {
   useState,
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
+  type RefObject,
 } from "react";
 import { catalogEntry, isComponentType, type ComponentType } from "../model/catalog";
 import { GRID, indexNodes, portKindOf, snap, type Point } from "../model/geometry";
@@ -310,6 +311,41 @@ function PlacementLayer({ type }: { type: ComponentType }) {
 
 // --- canvas -------------------------------------------------------------------
 
+/**
+ * True while the diagram has the focus and was reached with the keyboard (the
+ * Tab key, or a dialog or menu closed after it) with no press of the pointer
+ * since. Then the focus frame and the key hints are shown; to someone working
+ * with the mouse they would only be in the way.
+ */
+function useKeyboardFocus(container: RefObject<HTMLDivElement | null>): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    let byKeyboard = false;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") byKeyboard = true;
+    };
+    const onPointerDown = () => {
+      byKeyboard = false;
+      setShown(false);
+    };
+    const onFocus = () => setShown(byKeyboard);
+    const onBlur = () => setShown(false);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    element.addEventListener("focus", onFocus);
+    element.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      element.removeEventListener("focus", onFocus);
+      element.removeEventListener("blur", onBlur);
+    };
+  }, [container]);
+  return shown;
+}
+
 export function Canvas() {
   const project = useEditor((state) => state.project);
   const selection = useEditor((state) => state.selection);
@@ -320,6 +356,7 @@ export function Canvas() {
   const placing = useUi((state) => state.placing);
   const announcement = useUi((state) => state.announcement);
   const container = useRef<HTMLDivElement>(null);
+  const keyboardFocus = useKeyboardFocus(container);
 
   const deriveNodes = useMemo(createNodeDeriver, []);
   const deriveEdges = useMemo(createEdgeDeriver, []);
@@ -352,7 +389,7 @@ export function Canvas() {
   return (
     <div
       ref={container}
-      className={`canvas${connecting ? ` is-connecting connecting-${connecting}` : ""}${placing ? " is-placing" : ""}`}
+      className={`canvas${connecting ? ` is-connecting connecting-${connecting}` : ""}${placing ? " is-placing" : ""}${keyboardFocus ? " has-keyboard-focus" : ""}`}
       data-testid="canvas"
       tabIndex={0}
       role="application"
@@ -423,14 +460,16 @@ export function Canvas() {
         C connects two selected components. Arrow keys move the selection by one grid step, R rotates, Delete removes,
         Enter opens the properties of the selected component.
       </p>
-      {/* The same in short, for the eye: shown while the diagram has the keyboard focus (see app.css). */}
-      <p className="canvas-keys" data-testid="canvas-keys" aria-hidden="true">
-        {KEY_HINTS.map(([keys, does]) => (
-          <span key={keys}>
-            <kbd>{keys}</kbd> {does}
-          </span>
-        ))}
-      </p>
+      {/* The same in short, for the eye, while the diagram is worked on from the keyboard. */}
+      {keyboardFocus && !placing && (
+        <p className="canvas-keys" data-testid="canvas-keys" aria-hidden="true">
+          {KEY_HINTS.map(([keys, does]) => (
+            <span key={keys}>
+              <kbd>{keys}</kbd> {does}
+            </span>
+          ))}
+        </p>
+      )}
       <div className="sr-only" role="status" aria-live="polite" data-testid="canvas-announcement">
         {announcement?.text ?? ""}
       </div>

@@ -35,8 +35,17 @@ test("the selection moves from component to component, and wires are reached, wi
   await page.keyboard.press("Escape");
   expect(await selectedNames(page)).toEqual([]);
 
-  // From here on only the keyboard is used. The diagram is one tab stop.
-  await page.getByTestId("canvas").focus();
+  // From here on only the keyboard is used. The diagram is one tab stop; a
+  // frame shows that it has the focus, and the keys that work on it are listed.
+  const keys = page.getByTestId("canvas-keys");
+  await expect(keys).toHaveCount(0);
+  await page.getByTestId("results-resizer").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByTestId("canvas")).toBeFocused();
+  await expect(page.getByTestId("canvas")).toHaveClass(/has-keyboard-focus/);
+  await expect(keys).toBeVisible();
+  await expect(keys).toContainText("Alt+Arrow select the next component");
+  await expect(keys).toContainText("W its wires");
   await page.keyboard.press("Home");
   expect(await selectedNames(page)).toEqual(["GRID1"]);
   await expect(announcement(page)).toHaveText("Grid GRID1 selected, 1 wire attached.");
@@ -61,8 +70,12 @@ test("the selection moves from component to component, and wires are reached, wi
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("component-dialog")).toBeVisible();
   await expect(page.getByTestId("field-name")).toHaveValue("LD1");
+  await expect(keys).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("component-dialog")).toHaveCount(0);
+  // Back on the diagram, still by keyboard.
+  await expect(page.getByTestId("canvas")).toBeFocused();
+  await expect(keys).toBeVisible();
 
   // Shift+Alt+arrow adds to the selection; C connects the two selected components.
   await page.keyboard.press("Alt+ArrowLeft");
@@ -103,6 +116,12 @@ test("the selection moves from component to component, and wires are reached, wi
   await page.keyboard.press("Delete");
   expect(await wires(page)).toEqual(["GRID1.t-BUS1.*"]);
   expect(await names(page)).toEqual(["BUS1", "G1", "GRID1", "LD1"]);
+
+  // With the mouse the frame and the key list are not needed, and go.
+  await clickNode(page, "LD1");
+  await expect(page.getByTestId("canvas")).toBeFocused();
+  await expect(page.getByTestId("canvas")).not.toHaveClass(/has-keyboard-focus/);
+  await expect(keys).toHaveCount(0);
 });
 
 test("keys pressed in the middle of a drag leave the drag alone, and the drag stays one undo step", async ({ page }) => {

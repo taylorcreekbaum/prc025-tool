@@ -25,7 +25,8 @@ export interface DesktopIo {
  * The path to write when the user typed a name without a known extension:
  * the first extension of the first filter is added ("plant" becomes
  * "plant.prc025.json"). A name that already ends in one of the extensions is
- * kept as typed.
+ * kept as typed, and one that ends in the first part of a two-part extension
+ * gets the rest ("plant.prc025" becomes "plant.prc025.json").
  */
 export function completePath(path: string, filters: readonly FileFilter[]): string {
   const extensions = filters.flatMap((filter) => filter.extensions).filter((extension) => extension !== "");
@@ -33,6 +34,11 @@ export function completePath(path: string, filters: readonly FileFilter[]): stri
   if (first === undefined) return path;
   const name = baseName(path).toLowerCase();
   if (extensions.some((extension) => name.endsWith(`.${extension.toLowerCase()}`))) return path;
+  const parts = first.split(".");
+  for (let typed = parts.length - 1; typed > 0; typed--) {
+    const begun = `.${parts.slice(0, typed).join(".").toLowerCase()}`;
+    if (name.endsWith(begun) && name.length > begun.length) return `${path}.${parts.slice(typed).join(".")}`;
+  }
   return `${path}.${first}`;
 }
 

@@ -17,10 +17,19 @@ import {
   placeByClick,
   placeByDrag,
   saveVia,
+  toScreen,
   waitForEvaluation,
   wirePoints,
+  wireTrace,
   wires,
 } from "./helpers";
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 test("builds a small plant one-line, saves it and the engine accepts it unchanged", async ({ page }) => {
   await openApp(page);
@@ -90,6 +99,31 @@ test("builds a small plant one-line, saves it and the engine accepts it unchange
       const [x0, y0] = points[index - 1]!;
       const [x1, y1] = points[index]!;
       expect(x0 === x1 || y0 === y1, `diagonal segment in wire ${edge.id}`).toBe(true);
+    }
+  }
+  // No wire passes through, or along the edge of, a symbol it is not connected
+  // to, or through the name of another component: the drawing shows the
+  // connections that exist and no others.
+  const zoom = ((await toScreen(page, 100, 0)).x - (await toScreen(page, 0, 0)).x) / 100;
+  const reach = 3 * zoom;
+  const drawn = new Map<string, { symbol: Box; name: Box | null }>();
+  for (const node of project.nodes) {
+    const element = page.getByTestId(`node-${node.id}`);
+    drawn.set(node.id, { symbol: (await element.boundingBox())!, name: await element.locator(".cnode-name").boundingBox() });
+  }
+  const within = (point: { x: number; y: number }, box: Box, margin: number) =>
+    point.x > box.x - margin &&
+    point.x < box.x + box.width + margin &&
+    point.y > box.y - margin &&
+    point.y < box.y + box.height + margin;
+  for (const edge of project.edges) {
+    const trace = await wireTrace(page, edge.id);
+    const ends = [edge.from.node, edge.to.node].map((id) => project.nodes.find((node) => node.id === id)!.name).join("-");
+    for (const node of project.nodes) {
+      if (node.id === edge.from.node || node.id === edge.to.node) continue;
+      const { symbol, name } = drawn.get(node.id)!;
+      expect(trace.filter((point) => within(point, symbol, reach)), `wire ${ends} at the symbol of ${node.name}`).toEqual([]);
+      if (name) expect(trace.filter((point) => within(point, name, 0)), `wire ${ends} at the name of ${node.name}`).toEqual([]);
     }
   }
   // The main circuit is one straight vertical line.

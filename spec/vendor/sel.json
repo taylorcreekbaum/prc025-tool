@@ -1,0 +1,2127 @@
+{
+ "id": "sel",
+ "vendor": "Schweitzer Engineering Laboratories (SEL)",
+ "models_covered": [
+  "SEL-300G",
+  "SEL-700G",
+  "SEL-351",
+  "SEL-351S",
+  "SEL-311C",
+  "SEL-387E (through the SEL-387-0, -5, -6 documents)",
+  "SEL-487E",
+  "SEL-751",
+  "SEL-751A",
+  "SEL-787"
+ ],
+ "sources": [
+  {
+   "id": "S1",
+   "title": "SEL-300G Multifunction Generator Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20081231",
+   "url": "https://docs.ips.us/docs/W1003549.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 2 Relay Element Settings (phase distance settings Z1R, Z1O, MTA1, Z1CMP, Z1D, MPF, MXLD, 21PTC; 51C and 51V settings, Figure 2.40 51CT element, Figure 2.42 51V Element Voltage Restraint Characteristic); general data settings CTR, CTRN, PTR, PTRN, PTRS, VNOM, INOM, DELTA_Y",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S2",
+   "title": "SEL-300G Multifunction Generator Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20070607",
+   "url": "http://www.tasker.us/source/sel/300g_im_07_06_manual.pdf",
+   "pages_or_section": "Section 2: voltage-controlled and voltage-restrained time-overcurrent elements (pp. 2-55 to 2-60, Figure 2.42 on p. 2-60); example settings; phase distance settings",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S3",
+   "title": "SEL-300G Multifunction Generator Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20211202",
+   "url": "https://www.globalpowerinc.com/public/assets/library-tech/inst-manuals/relays/sel/sel-relay-im/sel-300g_im_20211202.pdf",
+   "pages_or_section": "Section 1 Specifications (phase distance element, 51V, 51C); Section 2 (Z1O, phase distance description, Figure 2.42)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S4",
+   "title": "SEL-300G Multifunction Generator Relay Instruction Manual (third-party mirror)",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20020206",
+   "url": "https://dokumen.tips/documents/sel-300g-multifunction-generator-relay-instruction-2019-02-11-sel-300g-multifunction.html",
+   "pages_or_section": "Section 2: 51V element description (voltage restraint, floor of the pickup)",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S5",
+   "title": "SEL-300G Generator Relay Instruction Manual (third-party mirror, date code not identified)",
+   "document": "instruction manual",
+   "revision_or_date": "not identified",
+   "url": "https://manualzz.com/doc/23212496/sel--300g-generator-relay-instruction-manual",
+   "pages_or_section": "51V description (100 percent and 50 percent of VNOM), 51VCA, 27PP1, 51C torque control",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S6",
+   "title": "SEL Application Guide AG2015-19, 51V element of the SEL-700G (listed by SEL as 'Testing the SEL-700G 51V Element'; states that the principle also applies to the SEL-300G)",
+   "document": "application guide",
+   "revision_or_date": "date code 20150507",
+   "url": "https://www.globalpowerinc.com/assets/library-tech/inst-manuals/relays/sel/sel-relay-app-guide/sel-51V_appGuide2015-19_20150507.pdf",
+   "pages_or_section": "51V settings (EBUP, 51VP, 51VC, 51VTD, 51VRS, 51VTC, 51VCA); Figure 2 pickup scaling; test table (Iop5 = 0.125 x 51VP); Appendix C Tables 11 and 12 restraint voltages",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S7",
+   "title": "SEL-700G Generator and Intertie Protection Relays Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20150521",
+   "url": "https://na.eventscloud.com/file_uploads/efd5f81bc6a337b1ee824729195c6a3f_SEL700G.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 4: backup protection (EBUP, compensator distance Z1C, Z1CO, Z1ANG, Z1CD, 21CTC), 51V and 51C, load encroachment (Table 4.37), Tables 4.25 and 4.26 curve equations (p. 4.97), Figure 4.30 51V Element Voltage Restraint Characteristic",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S8",
+   "title": "SEL-700G Generator and Intertie Protection Relays Instruction Manual (third-party mirrors, date codes 2014 and 20150521)",
+   "document": "instruction manual",
+   "revision_or_date": "date codes 2014 and 20150521",
+   "url": "https://manualzz.com/doc/33164217/sel-700g-instruction-manual",
+   "pages_or_section": "Section 4: 51V text (12.5 percent floor), 51VCA, 51C torque control, compensator distance settings table, load-encroachment settings table, configuration settings (CTRX, CTRY, CTRN, PTRX, PTRS, PTRN, VNOM_X, INOM, DELTAY_X); also https://www.manualzz.com/doc/o/q2hng/",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S9",
+   "title": "SEL-751A Feeder Protection Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20090501",
+   "url": "https://docs.ips.us/docs/W1002253.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 4 Tables 4.13 and 4.14 (pp. 4.16-4.17), Figures 4.13-4.17; settings CTR, CTRN, PTR, PTRS, VNOM, DELTA_Y",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S10",
+   "title": "SEL-751A Feeder Protection Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20131025",
+   "url": "https://na.eventscloud.com/file_uploads/ca10df13289f3aea46251408f8e11c6e_SEL751A.pdf",
+   "pages_or_section": "Section 1 Specifications (instantaneous and inverse-time overcurrent); VNOM range",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S11",
+   "title": "SEL-751 Feeder Protection Relay Data Sheet",
+   "document": "data sheet",
+   "revision_or_date": "not identified",
+   "url": "https://docs.ips.us/docs/W1002252.pdf",
+   "pages_or_section": "Specifications: inverse-time overcurrent pickup range and timing accuracy; load encroachment",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S12",
+   "title": "SEL-787 Transformer Protection Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20090420",
+   "url": "https://docs.ips.us/docs/W1002256.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 4: CTR1, CTRN1, MVA, VWDGn, TAP, VNOM; 51PnP, 51PnC, 51PnTD, 51PnRS; Tables 4.14 and 4.15 (p. 4.38), Figures 4.19-4.28",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S13",
+   "title": "SEL-787 Transformer Protection Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20150130",
+   "url": "https://na.eventscloud.com/file_uploads/d6f9d026e83ad402d90b49e8b5df0ec9_SEL787.pdf",
+   "pages_or_section": "Section 1 Specifications; settings ranges of CT ratios, WDG2 L-L VOLTS, PHASE PT RATIO; firmware history note on the CT ratio range",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S14",
+   "title": "SEL-487E Relay Current Differential and Voltage Protection Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20090626",
+   "url": "https://docs.ips.us/docs/W1003551.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 4: inverse-time overcurrent elements (E51, 51O01, 51P01, 51C01, 51TD01, 51RS01), Tables 4.3 and 4.4 (from p. 4.48); CT ratio selection",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S15",
+   "title": "SEL-587Z High-Impedance Differential Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20090305",
+   "url": "https://docs.ips.us/docs/W1002249.pdf",
+   "pages_or_section": "Section 3: Tables 3.4 and 3.5 (p. 3.20), time-dial ranges",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S16",
+   "title": "SEL-501-2 Dual Overcurrent Relay Instruction Manual; SEL-501/501-1 Dual Universal Overcurrent Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "not identified",
+   "url": "https://docs.ips.us/docs/W1002242.pdf",
+   "pages_or_section": "Section 3: Time-Overcurrent Element Operate/Reset Curve Equations; specifications; second document at https://docs.ips.us/docs/W1002258.pdf",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S17",
+   "title": "SEL-351S Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20080103",
+   "url": "https://www.rose-hulman.edu/~rostamko/ece472/handouts/351S_Manual.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 3 time-overcurrent elements; Section 4 load encroachment; Section 9 Tables 9.3 and 9.4, Figures 9.1-9.10",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S18",
+   "title": "SEL-351S Protection System Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20171023",
+   "url": "https://na.eventscloud.com/file_uploads/8d035ede9c2f9511fc3cb88ed79ea745_SEL351S.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 9 time-overcurrent curves; VNOM description",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S19",
+   "title": "SEL-351 Instruction Manual; SEL-351A, -1 Instruction Manual; SEL-351R Recloser Control Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "SEL-351 not identified; SEL-351A date code 20080213; SEL-351R date code 20090113",
+   "url": "https://docs.ips.us/docs/W1002232.pdf",
+   "pages_or_section": "Load-encroachment logic settings (ZLF, ZLR, PLAF, NLAF, PLAR, NLAR, ELOAD) and worked example; time-dial ranges; further documents at https://docs.ips.us/docs/W1002233.pdf and https://docs.ips.us/docs/W1002235.pdf",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S20",
+   "title": "SEL-311C Relay Protection and Automation System Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20070918",
+   "url": "https://www.rose-hulman.edu/~rostamko/ece472/handouts/SEL311C.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 3 mho phase distance elements; Section 4 Table 4.1 Load-Encroachment Logic Settings Ranges and example",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S21",
+   "title": "SEL-311C-1 Transmission Protection System Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date codes 20120111 and 20140730",
+   "url": "https://na.eventscloud.com/file_uploads/bceb38a24b26a313017b3a76fa068ef1_SEL311C.pdf",
+   "pages_or_section": "Section 1 Specifications; Section 3 distance elements; Section 9 Tables 9.4 and 9.5 (p. 9.5); 20120111 copy at https://na.eventscloud.com/file_uploads/b2aa6cc41705e16aefd809c72b790543_4_SEL_311C-1_IM_20120111.pdf",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S22",
+   "title": "SEL-311L-1, -7 Relay Protection and Automation System Instruction Manual (states that the SEL-311L contains the protection features of the SEL-311C)",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20090205",
+   "url": "https://docs.ips.us/docs/W1002230.pdf",
+   "pages_or_section": "Section 1 Specifications (mho phase distance reach ranges); Section 4 Table 4.17, Figure 4.38",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S23",
+   "title": "SEL-387-0, -5, -6 Relay Current Differential and Overcurrent Relay Instruction Manual",
+   "document": "instruction manual",
+   "revision_or_date": "date code 20100324",
+   "url": "https://na.eventscloud.com/file_uploads/f199a80c111d312d954c61fb022761a7_5_SEL_387-0-5-6_IM_20100324.pdf",
+   "pages_or_section": "Section 1 Specifications (winding time-overcurrent elements); Section 3 curve figures",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S24",
+   "title": "SEL-387 Current Differential and Overcurrent Relay Data Sheet",
+   "document": "data sheet",
+   "revision_or_date": "date code 20170601",
+   "url": "https://www.pesin.com.ph/sites/default/files/product-file/387_ds_20170601.pdf",
+   "pages_or_section": "Specifications: time-overcurrent pickup ranges, curves",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S25",
+   "title": "OPAL-RT HYPERSIM documentation, '51 - Inverse Time Overcurrent (1-ph)'; OPAL-RT ARTEMiS documentation, '50/51 - Overcurrent Relay' (third party; states that its US coefficients are the values used by SEL relays)",
+   "document": "third-party software documentation",
+   "revision_or_date": "read from search results in December 2026",
+   "url": "https://opal-rt.atlassian.net/wiki/spaces/PDOCHS/pages/149620841/51-+Inverse+Time+Overcurrent+1-ph",
+   "pages_or_section": "Table of curve coefficients (columns A, B, P, K, Tr, Q); second page at https://opal-rt.atlassian.net/wiki/spaces/PArtemis/pages/140247352/5051+-+Overcurrent+Relay",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S26",
+   "title": "SEL Application Guide AG2010-09 (cited for the SEL-487E CT ratio setting range; the search result did not name the guide unambiguously)",
+   "document": "application guide",
+   "revision_or_date": "date code 20150622",
+   "url": "https://na.eventscloud.com/file_uploads/aed63aa3aaa969796648402644f9ddfa_AG2010-09_20150622.pdf",
+   "pages_or_section": "Settings table with CTRS and CTRT",
+   "access": "search-snippet-only"
+  },
+  {
+   "id": "S27",
+   "title": "SEL-421 Relay Protection and Automation System Instruction Manual (a different relay; cited only for comparison)",
+   "document": "instruction manual",
+   "revision_or_date": "date codes 20111215 and 20130627",
+   "url": "https://na.eventscloud.com/file_uploads/40a1be3c64294c7fcbe045c8ec724dda_SEL421IM.pdf",
+   "pages_or_section": "Line configuration settings (Z1ANG)",
+   "access": "search-snippet-only"
+  }
+ ],
+ "time_overcurrent_curves": [
+  {
+   "family_id": "U1",
+   "name": "U.S. Moderately Inverse Curve: U1",
+   "equation": "t = TD x (0.0226 + 0.0104 / (M^0.02 - 1))",
+   "constants": {
+    "A_constant_term": 0.0226,
+    "B_numerator": 0.0104,
+    "p_exponent": 0.02,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.0226 + 0.0104/(M^0.02 - 1))",
+    "reset_numerator_tr": 1.08,
+    "reset_form": "tr = TD x 1.08 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S14]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 10.0741,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 5.949,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 2.639,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 1.8854,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 1.4805,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 1.2999,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 0.7676,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.3405,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.2433,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.191,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S14",
+    "S9",
+    "S15",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "As printed (fragment of SEL-487E Table 4.3): 'Tp | TD | 0.0226 | 0.0104 / M0.02 | 1 / 1.08', that is tp = TD x (0.0226 + 0.0104/(M^0.02 - 1)) and tr = TD x 1.08/(1 - M^2). The same constants appear in the SEL-751A and SEL-587Z tables, and in the OPAL-RT table (A = 0.0226, B = 0.0104, P = 0.02), which was found with a query that did not contain the numbers. Identical to selU1 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "U2",
+   "name": "U.S. Inverse Curve: U2",
+   "equation": "t = TD x (0.180 + 5.95 / (M^2 - 1))",
+   "constants": {
+    "A_constant_term": 0.18,
+    "B_numerator": 5.95,
+    "p_exponent": 2,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.180 + 5.95/(M^2 - 1))",
+    "reset_numerator_tr": 5.95,
+    "reset_form": "tr = TD x 5.95 / (1 - M^2), M < 1",
+    "reset_status": "recollection-not-confirmed"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 38.285,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 16.7658,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 3.3164,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 1.8608,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 1.5106,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.94,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 2.1633,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.4279,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.2401,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.1949,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S15",
+    "S16",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "As reported from the SEL-501 manual: time dial times (0.180 + 5.95/(M^2 - 1)); the SEL-587Z table shows the same pair, and the OPAL-RT table gives A = 0.180, B = 5.95, P = 2 (query without the numbers). The reset constant 5.95 was not seen in any search result and is a recollection. Identical to selU2 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "U3",
+   "name": "U.S. Very Inverse Curve: U3",
+   "equation": "t = TD x (0.0963 + 3.88 / (M^2 - 1))",
+   "constants": {
+    "A_constant_term": 0.0963,
+    "B_numerator": 3.88,
+    "p_exponent": 2,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.0963 + 3.88/(M^2 - 1))",
+    "reset_numerator_tr": 3.88,
+    "reset_form": "tr = TD x 3.88 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 24.8023,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 10.7697,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 1.9992,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 1.0501,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 0.8217,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 3.2003,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.3896,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.258,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.1355,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.106,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S15",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "As printed (fragment of SEL-587Z Table 3.4): 'tp | TD | 0.0963 3.88 M2 | 1'. OPAL-RT row: 'US (U3) | Very Inverse | 0.0963 | 3.88 | 2 | 0 | 3.88 | 2'. Identical to selU3 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "U4",
+   "name": "U.S. Extremely Inverse Curve: U4",
+   "equation": "t = TD x (0.0352 + 5.67 / (M^2 - 1))",
+   "constants": {
+    "A_constant_term": 0.0352,
+    "B_numerator": 5.67,
+    "p_exponent": 2,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.0352 + 5.67/(M^2 - 1))",
+    "reset_numerator_tr": 5.67,
+    "reset_form": "tr = TD x 5.67 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 35.4268,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 14.9203,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 2.1037,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 0.7167,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 0.3829,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.5712,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.9252,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2714,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0925,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0494,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S9",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "As printed (fragment of SEL-751A Table 4.13): 'tp | TD | 0.0352 / 5.67'; the SEL-787 Table 4.14 shows the same pair. OPAL-RT row: 'US (U4) | Extremely Inverse | 0.0352 | 5.67 | 2 | 0 | 5.67 | 2'. Identical to selU4 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "U5",
+   "name": "U.S. Short-Time Inverse Curve: U5",
+   "equation": "t = TD x (0.00262 + 0.00342 / (M^0.02 - 1))",
+   "constants": {
+    "A_constant_term": 0.00262,
+    "B_numerator": 0.00342,
+    "p_exponent": 0.02,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.00262 + 0.00342/(M^0.02 - 1))",
+    "reset_numerator_tr": 0.323,
+    "reset_form": "tr = TD x 0.323 / (1 - M^2), M < 1",
+    "reset_status": "recollection-not-confirmed"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 3.2755,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 1.919,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 0.8305,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 0.5827,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 0.4496,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 0.4227,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 0.2476,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.1072,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0752,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.058,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S12",
+    "S9",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "The SEL-787 Table 4.14 and the SEL-751A Table 4.13 show 0.00262 and 0.00342 for U5 (Short-Time Inverse). OPAL-RT row: 'US (U5) Short-time Inverse 0.00262 | 0.00342 | 0.02'; the exponent 0.02 was seen only there. The reset constant 0.323 was not seen in any search result and is a recollection. Identical to selU5 in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "C1",
+   "name": "IEC Class A Curve (Standard Inverse): C1",
+   "equation": "t = TD x 0.14 / (M^0.02 - 1)",
+   "constants": {
+    "A_constant_term": 0,
+    "B_numerator": 0.14,
+    "p_exponent": 0.02,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.14/(M^0.02 - 1))",
+    "reset_numerator_tr": 13.5,
+    "reset_form": "tr = TD x 13.5 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.05,
+    "max": 1.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 8.5971,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 5.0145,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 2.1399,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 1.4853,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 1.1337,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 17.1942,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 10.029,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 4.2797,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 2.9706,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 2.2674,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S16",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "SEL-501-2 fragment: constant 0.14 with exponent 0.02 for C1. OPAL-RT row: 'IEC (C1) | Standard Inverse | 0 | 0.14 | 0.02 | 0 | 13.5 | 2'. Identical to iecStandardInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "C2",
+   "name": "IEC Class B Curve (Very Inverse): C2",
+   "equation": "t = TD x 13.5 / (M - 1)",
+   "constants": {
+    "A_constant_term": 0,
+    "B_numerator": 13.5,
+    "p_exponent": 1,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (13.5/(M - 1))",
+    "reset_numerator_tr": 47.3,
+    "reset_form": "tr = TD x 47.3 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.05,
+    "max": 1.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 13.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 6.75,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 1.6875,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 0.75,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 0.3553,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 27.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 13.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 3.375,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 1.5,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.7105,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S16",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "SEL-501-2 fragment of the C2 operating-time equation contains 13.5 (the fragment was garbled; the exponent 1 is from OPAL-RT). OPAL-RT row: C2 '0 / 13.5 / 1 / 0 / 47.3 / 2'. Identical to iecVeryInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "C3",
+   "name": "IEC Class C Curve (Extremely Inverse): C3",
+   "equation": "t = TD x 80.0 / (M^2 - 1)",
+   "constants": {
+    "A_constant_term": 0,
+    "B_numerator": 80.0,
+    "p_exponent": 2,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (80.0/(M^2 - 1))",
+    "reset_numerator_tr": 80.0,
+    "reset_form": "tr = TD x 80.0 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.05,
+    "max": 1.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 32.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 13.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 1.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 0.404,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 0.1003,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 64.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 26.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 3.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.8081,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.2005,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S16",
+    "S25"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "SEL-501-2 fragment: constant 80.0 with exponent 2 for C3. OPAL-RT row: C3 '0 / 80 / 2 / 0 / 80 / 2'. Identical to iecExtremelyInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "C4",
+   "name": "IEC Long-Time Inverse Curve: C4",
+   "equation": "t = TD x 120.0 / (M - 1)",
+   "constants": {
+    "A_constant_term": 0,
+    "B_numerator": 120.0,
+    "p_exponent": 1,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (120.0/(M - 1))",
+    "reset_numerator_tr": 120.0,
+    "reset_form": "tr = TD x 120.0 / (1 - M), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.05,
+    "max": 1.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787",
+    "SEL-387 (SEL-387E not confirmed separately)"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 120.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 60.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 15.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 6.6667,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 3.1579,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 240.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 120.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 30.0,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 13.3333,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 6.3158,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S25"
+   ],
+   "status": "single-source",
+   "note": "No fragment of an SEL manual showed the C4 constants; the SEL manuals only confirm that C4 is the long-time inverse curve [S23, S9]. OPAL-RT row: C4 '0 / 120 / 1 / 0 / 120 / 1' (reset exponent 1, unlike the other curves). The constants agree with recollection and with iecLongTimeInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  },
+  {
+   "family_id": "C5",
+   "name": "IEC Short-Time Inverse Curve: C5",
+   "equation": "t = TD x 0.05 / (M^0.04 - 1)",
+   "constants": {
+    "A_constant_term": 0,
+    "B_numerator": 0.05,
+    "p_exponent": 0.04,
+    "manufacturer_form_reconstructed_from_table_fragments": "tp = TD • (0.05/(M^0.04 - 1))",
+    "reset_numerator_tr": 4.85,
+    "reset_form": "tr = TD x 4.85 / (1 - M^2), M < 1",
+    "reset_status": "single-source [S25]"
+   },
+   "time_dial": {
+    "name": "time dial; setting names end in TD, for example 51VTD, 51CTD, 51NTD, 51GTD (SEL-300G), 51P1TD or 51PnTD (SEL-351, SEL-751A, SEL-787, SEL-700G), 51TD01 (SEL-487E)",
+    "min": 0.05,
+    "max": 1.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-300G",
+    "SEL-700G",
+    "SEL-351",
+    "SEL-351S",
+    "SEL-311C",
+    "SEL-487E",
+    "SEL-751A",
+    "SEL-787"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 0.5,
+     "t_s": 1.529,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 0.5,
+     "t_s": 0.8892,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 0.5,
+     "t_s": 0.376,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 0.5,
+     "t_s": 0.2591,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 0.5,
+     "t_s": 0.1964,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 3.0579,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.7785,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.7519,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.5183,
+     "from": "computed from the equation"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.3928,
+     "from": "computed from the equation"
+    }
+   ],
+   "sources": [
+    "S25"
+   ],
+   "status": "single-source",
+   "note": "No fragment of an SEL manual showed the C5 constants. OPAL-RT row: C5 '0 / 0.05 / 0.04 / 0 / 4.85 / 2'; a second third-party table of relay curve constants gives the same K = 0.05 and exponent 0.04. The SEL-501-2 manual is reported with four IEC curves only (C1 to C4) [S16]; C5 is listed for the SEL-351S [S17], SEL-700G [S7], SEL-751A [S9], SEL-787 [S12] and SEL-487E [S14]; for the SEL-387 the search results disagree on whether C5 exists [S23, S24]. The constants agree with recollection and with iecShortTimeInverse in architecture.md 14.1. tp is the operating time in seconds, TD the time-dial setting, M the applied multiple of pickup current (M > 1). No normalisation was needed: the manufacturer's form is already t = TD x (...), with no time-dial scaling factor. The instruction manuals print these curves as log-log figures and equation tables; no table of operating times was found, so the check values could not be compared with printed times. The published equations assume the constant time adder and the minimum response time (settings 51_CT and 51_MR on the SEL-700G, SEL-751A and SEL-787) are zero [S7, S9, S12]. SEL-487E: 'Curves operate on definite time for current greater than 30 multiples of pickup' [S14]; the SEL-501-2 manual states definite time above 30 times pickup or above 16 times nominal current [S16]. Time-dial ranges (US 0.50-15.00, IEC 0.05-1.00, steps of 0.01) are reported for the SEL-300G [S1], SEL-700G [S7], SEL-351S [S18], SEL-311C-1 [S21], SEL-387 [S23], SEL-487E [S14], SEL-751A [S10], SEL-787 [S13] and SEL-587Z [S15]. Curve selection U1-U5 and C1-C5 is reported for: SEL-300G 51N, 51G, 51V and 51C (example 51VC = U2) [S1, S2]; SEL-700G (Tables 4.25, 4.26) [S7]; SEL-351S (Tables 9.3, 9.4) [S17]; SEL-311C-1 (Tables 9.4, 9.5) [S21]; SEL-387 [S23, S24]; SEL-487E (Tables 4.3, 4.4) [S14]; SEL-751A (Tables 4.13, 4.14) [S9]; SEL-787 (Tables 4.14, 4.15) [S12]. The SEL-751A and SEL-787 manuals state that the curves conform to IEEE C37.112-1996. The equation tables themselves were not read page by page: the constants were taken from text fragments of the tables returned by the search tool."
+  }
+ ],
+ "voltage_restraint": [
+  {
+   "model": "SEL-700G",
+   "element": "51V voltage-restrained phase time-overcurrent (settings 51VP, 51VC, 51VTD, 51VRS, 51VTC, 51VCA; enabled with EBUP := V or DC_V)",
+   "description": "The pickup 51VP is multiplied by the ratio of the selected phase-to-phase voltage to the nominal voltage setting VNOM_X. Manual text as returned by the search: 'When the generator voltage is 100 percent of the VNOM_X setting, the 51V element operates based on 100 percent of its pickup setting, 51VP.' 'For voltages below 12.5 percent, the relay uses a pickup that is 12.5 percent of the 51VP setting.' Above 1.0 per unit the pickup is not raised. Specification line: linear voltage restraint range 0.125-1.000 per unit of VNOM. The element determines the fault type and selects the phase-to-phase restraint voltage according to the compensation angle 51VCA (0, -30, +30 degrees; 0 for no step-up transformer or no phase shift); it does not operate if the relay cannot determine the fault type. Default torque control 51VTC := NOT LOPX.",
+   "voltage_basis": "phase-phase, per unit of VNOM_X (X-side nominal voltage, entered in primary kV line-to-line; the conversion to relay volts through PTRX is inferred, not read)",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.125
+    },
+    {
+     "voltage_pu": 0.125,
+     "pickup_multiplier": 0.125
+    },
+    {
+     "voltage_pu": 1.0,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [
+    "S6",
+    "S7",
+    "S8"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Instruction manual text [S8], specification line [S7] and application guide AG2015-19 (Figure 2 and test point Iop5 = 0.125 x 51VP) [S6] agree. Same shape as the preset in catalog.rs. Pickup range 51VP: OFF, 2.00-16.00 A secondary on the 5 A model, 0.4-3.2 A on the 1 A model [S6, S7]."
+  },
+  {
+   "model": "SEL-300G (instruction manuals with date codes 20070607, 20081231, 20211202)",
+   "element": "51V voltage-restrained phase time-overcurrent (settings 51VP, 51VC, 51VTD, 51VRS, 51VTC, 51VCA; one of the EBUP backup choices)",
+   "description": "Manual text (2007) as returned by the search: 'The element pickup setting automatically is reduced as the generator phase-phase voltage decreases during a fault.' 'When the generator voltage is 100 percent of the VNOM setting, the 51V element operates based on 100 percent of its pickup setting, 51VP.' The relation is linear: at 50 percent of VNOM the pickup is 50 percent of 51VP. Specification line: 'Voltage Restraint Type: Linear restraint'. The element selects the phase-phase restraint voltage from the fault type and the compensation angle 51VCA (0, -30, +30 degrees) and operates for phase-phase and three-phase faults. Example torque control 51VTC = !60LOP. Floor: the search result for the 2007 manual reports a 0.125 mark on the axes of Figure 2.42 (51V Element Voltage Restraint Characteristic); the sentence that states the floor was not seen in these three editions.",
+   "voltage_basis": "phase-phase, per unit of VNOM (nominal machine voltage in secondary volts line-to-line = generator rated line-to-line voltage / PTR)",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.125
+    },
+    {
+     "voltage_pu": 0.125,
+     "pickup_multiplier": 0.125
+    },
+    {
+     "voltage_pu": 0.5,
+     "pickup_multiplier": 0.5
+    },
+    {
+     "voltage_pu": 1.0,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [
+    "S2",
+    "S1",
+    "S3",
+    "S5",
+    "S6"
+   ],
+   "status": "conflict",
+   "note": "CONFLICT on the floor with the manual of date code 20020206 [S4], which states 25 percent (next entry). The linear part between the floor and 1.0 per unit is the same in every edition. The 12.5 percent floor of this entry rests on the reported axis mark of Figure 2.42 [S2] and on AG2015-19, which states that its principle applies to the SEL-300G [S6]; it is not confirmed by a sentence of an SEL-300G manual. At the voltages PRC-025 uses (0.85 to 1.0 per unit) both readings give the same multiplier."
+  },
+  {
+   "model": "SEL-300G (instruction manual with date code 20020206)",
+   "element": "51V voltage-restrained phase time-overcurrent",
+   "description": "Text reported from this edition: the element pickup setting automatically is reduced as the generator phase voltage decreases during a fault; 'For voltages below 25%, the relay uses a pickup 25% of the 51VP setting.' If the phase voltage magnitude is 50% of nominal, the actual 51V element pickup current is 50% of the set 51VP value. The search result reports characteristic points at 0.25, 0.50 and 1.00 per unit.",
+   "voltage_basis": "the edition writes 'phase voltage' in per cent of nominal and defines VNOM as the nominal phase-to-phase voltage; which voltage the firmware of that date uses was not established",
+   "points": [
+    {
+     "voltage_pu": 0.0,
+     "pickup_multiplier": 0.25
+    },
+    {
+     "voltage_pu": 0.25,
+     "pickup_multiplier": 0.25
+    },
+    {
+     "voltage_pu": 0.5,
+     "pickup_multiplier": 0.5
+    },
+    {
+     "voltage_pu": 1.0,
+     "pickup_multiplier": 1.0
+    }
+   ],
+   "sources": [
+    "S4"
+   ],
+   "status": "conflict",
+   "note": "CONFLICT with the later editions (previous entry): floor 25 percent here, 12.5 percent there. The document is a third-party mirror of an early manual; whether the floor changed with a firmware revision, or one of the two readings is an error of the search extract, could not be established. Read Figure 2.42 and the 51V text of the manual that matches the relay firmware."
+  }
+ ],
+ "voltage_control": [
+  {
+   "model": "SEL-300G",
+   "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CRS, 51CTC). The 51C element has no control-voltage setting of its own: 'The voltage-controlled phase time-overcurrent element, 51C, operates when its torque-control setting, 51CTC, is equal to logical 1. Typically, the torque-control setting should include the Relay Word bit for an undervoltage element, such as 27PP1.' Example settings in the manual: 51CP = 3.00, 51CC = U2, 51CTD = 3.00, 51CRS = Y, 51CTC = 27PP1*!60LOP, with E27 = Y and 27PP1 = 0.8 x VNOM volts, so that the element is enabled when a phase-to-phase voltage is below 80 percent of nominal and there is no loss of potential. The phase-to-phase undervoltage element uses the minimum of the measured phase-to-phase voltages; its pickup is in secondary volts (reported range OFF, 0.1-200.0 V; one edition lists 0.0-200.0 V). 51CP range: 0.5-16.0 A secondary (5 A model), 0.1-3.2 A (1 A model). The control voltage to be compared with the PRC-025 limit is therefore the pickup of the undervoltage element named in 51CTC.",
+   "sources": [
+    "S2",
+    "S1",
+    "S3",
+    "S5"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-700G",
+   "description": "51C voltage-controlled phase time-overcurrent element (settings 51CP, 51CC, 51CTD, 51CTC; enabled with EBUP := C or DC_C). The 51C element has no control-voltage setting of its own: the torque-control setting 'should typically include the Relay Word bit for an undervoltage element, such as 27PPX1'. Factory default 51CTC := 27PPX1 AND NOT LOPX; with it the 51C element is enabled whenever the generator voltage is less than 80 percent of nominal and there is no loss-of-potential condition; another undervoltage pickup may be chosen. The manual says the undervoltage element is generally set to 80 percent of the nominal voltage for single-machine buses and 87 percent for multimachine buses. X-side phase-to-phase undervoltage level: OFF, 2.0-300.0 V (DELTAY_X = DELTA) or 2.0-520.0 V (DELTAY_X = WYE), in secondary volts; listed default 27PPX1P := 93.5. Listed defaults 51CP := 3.00, 51CC := U2, 51CTD := 3.20 (3.00 in another copy).",
+   "sources": [
+    "S8",
+    "S7"
+   ],
+   "status": "single-source"
+  }
+ ],
+ "distance": [
+  {
+   "model": "SEL-300G",
+   "element": "21P phase mho distance, Zones 1 and 2 (EBUP = D). Settings Z1R, Z1O, MTA1, Z1CMP, Z1D, Z2R, Z2O, MTA2, Z2CMP, Z2D, 21PTC",
+   "shapes": [
+    "mho"
+   ],
+   "reach_unit": "secondary ohms. Z1R: OFF, 0.1-100.0 ohms (5 A model), OFF, 0.5-500.0 ohms (1 A model), example 8.0. Z1O: 0.0-10.0 ohms (5 A model), 0.0-50.0 ohms (1 A model), example 0.0",
+   "offset_convention": "Forward reach and reverse offset: 'Each zone is equipped with settings that define: forward reach in secondary ohms, and offset (or reverse reach) in secondary ohms.' Z1R is the reach toward the system along the maximum torque angle; a positive Z1O extends the characteristic behind the relay ('you may wish to apply a positive offset equal to the generator impedance as backup generator phase-to-phase fault protection'). Reading as a circle whose diameter runs from -Z1O to +Z1R on the line at MTA1: inferred from this wording; the figure of the characteristic was not read.",
+   "angle_setting": "MTA1, MTA2: maximum torque angle, 90 to 45 degrees, example 88. Set to the angle of the transformer plus system impedance defined by the zone reach. Z1CMP, Z2CMP: transformer compensation 0, -30 or +30 degrees for a delta-wye step-up transformer (0 when the element is not set to reach through the transformer).",
+   "direction": "Z1R is the forward reach (forward is toward the system in the wording of the SEL-700G manual; the SEL-300G text found says only 'forward'). Time delays Z1D, Z2D 0.00-400.00 s. Torque control 21PTC, example !3PO (enabled when the generator breaker is closed); loss-of-potential supervision (60LOP) is built into the element logic.",
+   "load_encroachment": "Firmware earlier than R320: MPF, minimum power factor (OFF, 0.98 to 0.50, example 0.80), and MXLD, maximum generator load (0.5 to 3.0 per unit of the generator rating, example 1.2), define a region of the impedance plane in which the three-phase distance elements are blocked (Relay Word bit ZLOAD); MPF = OFF disables it. Firmware R320 and later: enabled with ELE = Y; the settings of that version were not found. The settings ZLF, PLAF, NLAF of the line relays were not found in the SEL-300G manual of date code 20081231.",
+   "blinders": "none found",
+   "sources": [
+    "S1",
+    "S2",
+    "S3"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Ranges of Z1R, Z1O and MTA1 agree between the 2008 settings text [S1], the 2007 settings list [S2] and the 2021 specifications [S3]. Minimum phase current 0.5 A (5 A model) [S3]. The exact boundary of the MPF/MXLD load region (arc or straight line, and its base impedance) was not found. Agrees with offsetForm forwardReachAndReverseOffset and impedance unit secondaryOhms of the preset in catalog.rs."
+  },
+  {
+   "model": "SEL-300G",
+   "element": "21C compensator distance (EBUP = DC), firmware R320 and later",
+   "shapes": [
+    "compensator distance (phase-to-phase and three-phase units)"
+   ],
+   "reach_unit": "not found for the SEL-300G",
+   "offset_convention": "not found for the SEL-300G",
+   "angle_setting": "not found for the SEL-300G",
+   "direction": "not found",
+   "load_encroachment": "not found",
+   "blinders": "not found",
+   "sources": [
+    "S1",
+    "S2"
+   ],
+   "status": "single-source",
+   "note": "Only the existence is confirmed: 'compensator distance elements are implemented in SEL-300G relays with firmware versions R320 and later', enabled with EBUP = DC. Setting names and ranges were not found; they are probably those of the SEL-700G (next entry), which is a recollection."
+  },
+  {
+   "model": "SEL-700G",
+   "element": "21C compensator distance, Zones 1 and 2 (EBUP := DC, DC_V or DC_C). Settings Z1C, Z1CO, Z1ANG, Z1CD, Z2C, Z2CO, Z2ANG, Z2CD, 21CTC",
+   "shapes": [
+    "compensator distance (three-phase unit with offset; phase-to-phase unit)"
+   ],
+   "reach_unit": "secondary ohms. Z1C: OFF, 0.1-100.0 ohms (5 A; multiply by 5 for 1 A, that is 0.5-500.0 ohms), default 8.0. Z1CO: 0.0-10.0 ohms (5 A), default 0.0",
+   "offset_convention": "Forward reach and offset: 'Z1C sets the forward (toward the system) phase distance reach, defined in secondary ohms.' Z1CO is the offset for three-phase faults. Guidance in the manual: with current transformers at the generator terminals set the offset equal to the generator X'd; with current transformers near the generator neutral set it to 10 percent of X'd; for external faults a small offset keeps the origin inside the tripping zone. The offset therefore extends the three-phase characteristic behind the relay. The geometry of the three-phase unit (a circle from -Z1CO to +Z1C on the line at Z1ANG) is inferred; the figure was not read.",
+   "angle_setting": "Z1ANG, Z2ANG: positive-sequence impedance angle, 45-90 degrees, default 88. 'The relay places the distance element maximum reach along a line at the angle defined by the Z1ANG setting.' A separate transformer compensation setting (Z1CMP) was not found for the SEL-700G.",
+   "direction": "forward = toward the system. Time delays Z1CD, Z2CD 0.00-400.00 s. Torque control 21CTC (the manual suggests NOT 3POX).",
+   "load_encroachment": "Load-encroachment element (Table 4.37) supervises the distance and phase directional elements. Forward load impedance ZLF 0.10-128.00 ohm secondary (5 A), 0.50-640.00 ohm (1 A); positive and negative forward load angles PLAF, NLAF -90.00 to +90.00 degrees; reverse load impedance ZLR 0.10-128.00 ohm; reverse load angles PLAR, NLAR 90.00 to 270.00 degrees. The setting names carry a side suffix (reported: ZLFY, PLAFY, NLAFY, ZLRY, PLARY, NLARY; PLAFX, NLAFX). Reported defaults: ZLFY 6.50 ohm, PLAFY 30, NLAFY -30, ZLRY 6.50 ohm, PLARY 150, NLARY 210. Constraints: PLAFX >= NLAFX; PLARY <= NLARY.",
+   "blinders": "none found",
+   "sources": [
+    "S8",
+    "S7"
+   ],
+   "status": "single-source",
+   "note": "Two copies of the same instruction manual (manualzz mirror and the 20150521 PDF). The settings table was garbled in the search extract; the pairing of ranges with settings should be checked against the manual. Which load-encroachment settings exist on the X (generator) side was not established. The search found no MTA1 or Z1CMP setting in the SEL-700G manual: its backup distance element is the compensator distance element, whose angle setting is Z1ANG. Agrees with offsetForm forwardReachAndReverseOffset and impedance unit secondaryOhms of the preset in catalog.rs, as far as the wording goes."
+  },
+  {
+   "model": "SEL-311C",
+   "element": "21P mho phase distance, Zones 1 to 4 (settings Z1P to Z4P; line impedance Z1MAG, Z1ANG)",
+   "shapes": [
+    "mho (positive-sequence voltage polarised, expanding)",
+    "quadrilateral phase elements in the SEL-311C-1 (not researched)"
+   ],
+   "reach_unit": "secondary ohms. Z1P-Z4P: OFF, 0.05 to 64.00 ohm secondary (5 A nominal), OFF, 0.25 to 320.00 ohm secondary (1 A nominal), 0.01 ohm steps",
+   "offset_convention": "No offset setting was found for the mho phase elements. The elements use positive-sequence voltage polarisation with memory ('to create an expanded mho characteristic'), so the static characteristic passes through the origin and the dynamic characteristic expands toward the source. Reach setting = diameter of the static circle along the line angle.",
+   "angle_setting": "No separate maximum torque angle setting was found: the reach is set 'at line angle', the angle of the positive-sequence line impedance Z1ANG. The range of Z1ANG was not found for the SEL-311C (5.00-90 degrees in the SEL-421 [S27], a different relay; a recollection for the SEL-311C).",
+   "direction": "Zones 1 and 2 forward only; Zones 3 and 4 settable forward or reverse. Supervised by phase-to-phase fault detectors 50PP1-50PP4 (0.5-170.00 A P-P secondary, 5 A nominal), by load encroachment, out-of-step blocking and directional logic.",
+   "load_encroachment": "Enabled with ELOAD (= Y or N). ZLF, ZLR: minimum load impedance for maximum load flowing out and in, 0.05-64.00 ohm secondary (5 A nominal), 0.25-320.00 ohm secondary (1 A nominal). PLAF, NLAF: maximum positive and negative load angle forward, -90 to +90 degrees. PLAR, NLAR: maximum positive and negative load angle reverse, +90 to +270 degrees. Example in the manual: ZLF = 11.90 ohm secondary, PLAF = 26 (0.90 lagging), NLAF = -18 (0.95 leading), ZLR = 19.00 ohm secondary, with a factor 0.9 as margin on the load impedance. The logic works on the positive-sequence impedance and blocks the phase distance elements while the impedance is inside a load region.",
+   "blinders": "out-of-step blinders only (not a load blinder); not researched",
+   "sources": [
+    "S20",
+    "S21",
+    "S22",
+    "S19"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Reach ranges: SEL-311C manual 20070918 [S20], SEL-311C-1 manual 20140730 [S21] and SEL-311L manual [S22]. Load-encroachment ranges: Table 4.1 of the 2007 manual [S20]; the same setting names and ranges are in the SEL-351 family manuals [S19]. The reverse-angle values of the worked example differ between documents (PLAR 143 and NLAR 198 in the SEL-311C manual; 162 and 217 in the SEL-351S and SEL-700G manuals); they are examples, not ranges."
+  },
+  {
+   "model": "SEL-351, SEL-351S, SEL-751",
+   "element": "Load-encroachment logic (no distance element; the logic blocks phase overcurrent and directional elements)",
+   "shapes": [
+    "load region only"
+   ],
+   "reach_unit": "secondary ohms. ZLF, ZLR: 0.05-64.00 ohm secondary (5 A nominal phase current inputs); 0.10-128.00 ohm secondary with 300 V voltage inputs; 0.5 to 640.00 ohm secondary (1 A nominal, SEL-351R)",
+   "offset_convention": "not applicable",
+   "angle_setting": "PLAF, NLAF -90 to +90 degrees; PLAR, NLAR +90 to +270 degrees",
+   "direction": "forward (load out) and reverse (load in) regions",
+   "load_encroachment": "Enabled with ELOAD (= Y or N). 'When the measured positive-sequence load impedance (Z1) resides in a region defined by the load-encroachment settings, load-encroachment logic blocks the phase overcurrent elements.'",
+   "blinders": "none",
+   "sources": [
+    "S19",
+    "S11",
+    "S17"
+   ],
+   "status": "confirmed-two-sources",
+   "note": "Recorded because a phase overcurrent element supervised by this logic is not a plain overcurrent element at load."
+  }
+ ],
+ "pickup_units": [
+  {
+   "model": "SEL-300G",
+   "element": "51V pickup 51VP: 2.0-16.0 A (5 A model), 0.4-3.2 A (1 A model); the manual advises a setting above the largest generator phase current expected at full voltage without a fault",
+   "unit": "secondary A",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "element": "51C pickup 51CP: 0.5-16.0 A (5 A model), 0.1-3.2 A (1 A model)",
+   "unit": "secondary A",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "element": "51N neutral and 51G residual time-overcurrent (enabled with E51 = Y; curves U1-U5, C1-C5); pickup range not found",
+   "unit": "secondary A",
+   "sources": [
+    "S2",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "element": "51V pickup 51VP: OFF, 2.00-16.00 A (5 A model), 0.4-3.2 A (1 A model)",
+   "unit": "secondary A",
+   "sources": [
+    "S6",
+    "S7"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-700G",
+   "element": "51C pickup 51CP (default 3.00) and 51P, 51G, 51N, 51Q inverse-time elements: 'Pickup Setting Range, A Secondary'; numeric ranges not found",
+   "unit": "secondary A",
+   "sources": [
+    "S7",
+    "S8"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-351S",
+   "element": "51P phase time-overcurrent: 0.25-16.00 A, 0.01 A steps (5 A nominal); 0.05-3.20 A (1 A nominal). Residual-ground: 0.10-16.00 A (5 A nominal)",
+   "unit": "secondary A",
+   "sources": [
+    "S18",
+    "S17"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-311C",
+   "element": "Phase-to-phase fault detectors 50PP1-50PP4: 0.5-170.00 A P-P secondary (5 A nominal). Phase and residual fault detectors 50L1-50L4, 50GZ1-50GZ4: 0.5-100.00 A secondary (5 A nominal), 0.1-20.00 A secondary (1 A nominal). Time-overcurrent pickup range not found",
+   "unit": "secondary A",
+   "sources": [
+    "S21"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-387 (SEL-387-0, -5, -6; taken as the basis for the SEL-387E, which was not confirmed separately)",
+   "element": "Winding and combined-current time-overcurrent pickup (51P1P and so on): 0.5-16.0 A (5 A model), 0.1-3.2 A (1 A model). Winding instantaneous and definite-time: 0.25-100.00 A (5 A), 0.05-20.00 A (1 A)",
+   "unit": "secondary A",
+   "sources": [
+    "S23",
+    "S24"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-487E",
+   "element": "Ten unassigned inverse-time elements 51P01-51P10: 0.25-16.00 A secondary, 0.01 A steps (5 A nominal); 0.05-3.20 A secondary (1 A nominal). The operating quantity 51Oxx is selectable (phase, maximum-phase or sequence current, fundamental or rms; example 51O01 = IMAXTF), so the current a pickup refers to depends on 51Oxx",
+   "unit": "secondary A",
+   "sources": [
+    "S14"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A",
+   "element": "51P, 51G, 51N, 51Q: 0.50-16.00 A, 0.01 A steps (5 A models); 0.10-3.20 A (1 A models); 5.0-160.0 mA (50 mA neutral input); 0.13-2.00 mA (2.5 mA neutral input)",
+   "unit": "secondary A",
+   "sources": [
+    "S9",
+    "S10"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-751",
+   "element": "51 elements: 0.25-24.00 A (5 A models)",
+   "unit": "secondary A",
+   "sources": [
+    "S11"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-787",
+   "element": "51PnP winding phase time-overcurrent (also residual and negative-sequence per winding): OFF, 0.50-16.00 A (5 A model), 0.10-3.20 A (1 A model)",
+   "unit": "secondary A",
+   "sources": [
+    "S12"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-787",
+   "element": "87 differential elements: unrestrained pickup 1.0-20.0 and restrained pickup 0.10-1.00 in per unit of TAP (not an overcurrent element; recorded to prevent confusion)",
+   "unit": "per unit of TAP (multiple of the winding TAP setting, which is in secondary A)",
+   "sources": [
+    "S13"
+   ],
+   "status": "single-source"
+  }
+ ],
+ "instrument_transformer_settings": [
+  {
+   "model": "SEL-300G",
+   "setting": "CTR",
+   "meaning": "Phase (IA, IB, IC) CT ratio",
+   "unit_or_form": "ratio to 1; 1-10000 (5 A models), 1-50000 (1 A models); example 100",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "setting": "CTRN",
+   "meaning": "Neutral (IN) CT ratio",
+   "unit_or_form": "ratio to 1; 1-10000",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "setting": "CTRD",
+   "meaning": "CT ratio of the differential (87) current inputs",
+   "unit_or_form": "ratio to 1; range not found",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SEL-300G",
+   "setting": "PTR, PTRN, PTRS",
+   "meaning": "Phase, neutral and synchronism-voltage PT ratios",
+   "unit_or_form": "ratio to 1 ('enter these settings as a ratio to one'); 1.00-10000.00 each",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "setting": "DELTA_Y",
+   "meaning": "Whether the relay potentials come from an open-delta or a wye connection",
+   "unit_or_form": "D or Y (reported default Y)",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "setting": "CTRX, CTRY",
+   "meaning": "Phase CT ratios of the X-side and Y-side current inputs",
+   "unit_or_form": "ratio to 1 (primary rating divided by secondary rating; example 2000/5 = 400); reported range 1-10000; defaults CTRX := 500, CTRY := 500",
+   "sources": [
+    "S8"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "setting": "CTRN",
+   "meaning": "Neutral CT ratio",
+   "unit_or_form": "ratio to 1; reported range 1-10000; default 100",
+   "sources": [
+    "S8"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "setting": "PTRX, PTRY, PTRS, PTRN",
+   "meaning": "PT ratios of the X-side, Y-side, synchronism and neutral voltage inputs ('Set the PTRs equal to their respective VT ratio')",
+   "unit_or_form": "ratio to 1; 1.00-10000.00; defaults 100.00; example PTRX := 14400/120 := 120",
+   "sources": [
+    "S8"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "setting": "DELTAY_X",
+   "meaning": "Connection of the X-side voltage transformers",
+   "unit_or_form": "WYE or DELTA (default WYE)",
+   "sources": [
+    "S8"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-351S",
+   "setting": "CTR, CTRN, PTR, PTRS",
+   "meaning": "Phase and neutral CT ratios; phase and synchronism-voltage (VS) PT ratios. PTRS is also used when VS carries a broken-delta 3V0 (VSCONN = 3V0)",
+   "unit_or_form": "ratio to 1; ranges not found (a revision note says the CTRN range was extended to 10,000)",
+   "sources": [
+    "S19"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-311C",
+   "setting": "PTRS",
+   "meaning": "Ratio of the transformer on the VS input (also for a zero-sequence voltage source on VS)",
+   "unit_or_form": "ratio to 1; range not found",
+   "sources": [
+    "S21"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-311C",
+   "setting": "CTR, CTRP, PTR",
+   "meaning": "Phase CT ratio, polarising (IP) CT ratio, phase PT ratio",
+   "unit_or_form": "ratio to 1; names and ranges (CTR and CTRP 1-6000, PTR 1.00-10000.00) are a recollection",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SEL-387 (basis for the SEL-387E)",
+   "setting": "CTR1 to CTR4, MVA, VWDG1 to VWDG4, TAP1 to TAP4",
+   "meaning": "Winding CT ratios; transformer rating and winding line-to-line voltages from which the relay calculates the TAP values",
+   "unit_or_form": "ratio to 1; MVA; kV; TAP in secondary A. Names are a recollection; ranges not found. The SEL-387E adds PTR and voltage settings, not found",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SEL-487E",
+   "setting": "CTRS, CTRT, CTRU, CTRW, CTRX",
+   "meaning": "CT ratios of current terminals S, T, U, W, X. The manual advises ratios that give 0.1 x INOM to 1.0 x INOM A secondary at maximum load and accepts a ratio mismatch of 25:1",
+   "unit_or_form": "ratio to 1; CTRS and CTRT 1-50000 (defaults 60 and 500); ranges of the others not found",
+   "sources": [
+    "S14",
+    "S26"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-487E",
+   "setting": "PTRV, PTRZ",
+   "meaning": "PT ratios of voltage terminals V and Z",
+   "unit_or_form": "ratio to 1; names are a recollection, not found in the search",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  },
+  {
+   "model": "SEL-751A",
+   "setting": "CTR, CTRN",
+   "meaning": "Phase and neutral CT ratios",
+   "unit_or_form": "ratio to 1; 1-5000; default 120",
+   "sources": [
+    "S9"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A",
+   "setting": "PTR, PTRS",
+   "meaning": "Phase PT ratio and synchronism-check PT ratio",
+   "unit_or_form": "ratio to 1; 1.00-10000.00; PTR default 180",
+   "sources": [
+    "S9"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A",
+   "setting": "DELTA_Y",
+   "meaning": "Connection of the voltage transformers",
+   "unit_or_form": "WYE or DELTA (default DELTA)",
+   "sources": [
+    "S9"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-787",
+   "setting": "CTR1, CTR2",
+   "meaning": "Winding 1 and Winding 2 phase CT ratios (primary rating divided by secondary rating; example 600/5 gives CTR1 := 120)",
+   "unit_or_form": "ratio to 1; 1-5000 in the manual of date code 20090420 (default 100); 1-10000 for 5 A and 1-50000 for 1 A in the later manual, whose revision notes record the extension",
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-787",
+   "setting": "CTRN1",
+   "meaning": "Neutral CT ratio",
+   "unit_or_form": "ratio to 1; 1-5000 (2009, default 120); 1-10000 for 5 A and 1-50000 for 1 A (later manual)",
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-787",
+   "setting": "PTR",
+   "meaning": "Phase PT ratio (hidden when the relay has no voltage inputs)",
+   "unit_or_form": "ratio to 1; 1.00-10000.00",
+   "sources": [
+    "S13"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-787",
+   "setting": "MVA, VWDG1, VWDG2, TAP1, TAP2",
+   "meaning": "Maximum transformer capacity; winding line-to-line voltages; TAP values calculated from MVA, winding voltage and CT ratio (example TAP1 = 3.14)",
+   "unit_or_form": "MVA; kV line-to-line (WDG2 L-L VOLTS 0.20-1000.00 kV); TAP in secondary A",
+   "sources": [
+    "S12",
+    "S13"
+   ],
+   "status": "single-source"
+  }
+ ],
+ "nominal_settings": [
+  {
+   "model": "SEL-300G",
+   "setting": "VNOM",
+   "meaning": "Nominal machine voltage in secondary volts line-to-line: 80.0-140.0 V (3-wire delta voltage input), 80.0-208.0 V l-l (4-wire wye voltage input). 'Calculate VNOM by dividing the generator rated line-to-line voltage by the phase transformer ratio, PTR'; example 13.8 kV with PTR = 120 gives VNOM = 115. Used by the volts/hertz, voltage-restrained overcurrent and directional power elements.",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "setting": "INOM",
+   "meaning": "Nominal machine current in secondary amperes: 1.0-10.0 A (5 A models), 0.2-2.0 A (1 A models), example 5.0; calculated from the generator MVA, rated kV and CTR. It is a setting, not the rating of the current input.",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "setting": "FNOM",
+   "meaning": "Nominal frequency; with VNOM it defines the volts/hertz base.",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "setting": "VNOM_X",
+   "meaning": "X-side nominal voltage in PRIMARY kV line-to-line (default 13.80 kV; reported range 0.20-1000 kV; example VNOM_X := 13.8 with PTRX := 120). With PTRX and FNOM it defines the nominal machine voltage; the 51V restraint is in per unit of VNOM_X.",
+   "sources": [
+    "S8",
+    "S6"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-700G",
+   "setting": "INOM",
+   "meaning": "Nominal machine current in secondary amperes: INOM = MVA x 1000 / (1.732 x kV x CTRX); example 30 MVA, 13.8 kV, CTRX = 400 gives 3.1 A. Range 1.0-10.0 A for 5 A models (default 5.0). Used by the negative-sequence overcurrent and differential elements. In the specifications of the same relay 'INOM' also denotes the rating of the current input (1 A or 5 A).",
+   "sources": [
+    "S8"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-351S",
+   "setting": "VNOM",
+   "meaning": "'PT nominal voltage (line-to-neutral {wye-connected PTs} or line-to-line {delta-connected PTs}, secondary)'. A range of 0.00-200.00 V was reported from a garbled extract.",
+   "sources": [
+    "S18",
+    "S17"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-311C",
+   "setting": "Z1MAG, Z1ANG (and Z0MAG, Z0ANG)",
+   "meaning": "Line impedance settings in secondary ohms and degrees; they take the place of a nominal-voltage setting for the distance elements. Out-of-step logic cannot be used when Z1ANG is less than 45 degrees. A nominal-voltage setting was not found.",
+   "sources": [
+    "S20"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A",
+   "setting": "VNOM",
+   "meaning": "Nominal line voltage, always line-to-line: 'the VNOM setting is always in line-to-line voltage, even when set for a wye configuration'. Range 100-250 V (delta) or 100-440 V (wye) in the manual of date code 20090501; 20-250 V and 20-440 V in the manual of date code 20131025. The numbers indicate secondary volts; the unit basis was not read explicitly. Each range comes from one edition.",
+   "sources": [
+    "S9",
+    "S10"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A, SEL-787, SEL-700G (specifications)",
+   "setting": "INOM (not a setting on the SEL-751A and SEL-787)",
+   "meaning": "In the specifications INOM is the rated secondary current of the phase input, 1 A or 5 A according to the part number; accuracy statements such as '0.02 x INOM A secondary' refer to it.",
+   "sources": [
+    "S9",
+    "S10"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-787",
+   "setting": "VNOM",
+   "meaning": "Reported from the manual of date code 20090420: 'the rated transformer line-to-line voltage in kV at the protected winding determined by setting VIWDG', that is primary kV. Not checked against the later manual.",
+   "sources": [
+    "S12"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-487E",
+   "setting": "nominal voltage and current settings",
+   "meaning": "Not found. The SEL-487E has no CT nominal setting in the search results beyond INOM as the input rating (1 A or 5 A).",
+   "sources": [],
+   "status": "recollection-not-confirmed"
+  }
+ ],
+ "accuracy": [
+  {
+   "model": "SEL-300G",
+   "quantity": "pickup",
+   "statement": "51V and 51C, steady-state pickup accuracy: ±0.05 A, ±3% (5 A model); ±0.01 A, ±3% (1 A model). (Wording as reported by the search extract of Section 1, not read from the page.)",
+   "sources": [
+    "S1"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "quantity": "operate time",
+   "statement": "51V and 51C timing: ±4%, ±25 ms at 60 Hz for |I| between 2 and 20 multiples of pickup. Voltage Restraint Type: Linear restraint.",
+   "sources": [
+    "S1",
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-300G",
+   "quantity": "pickup",
+   "statement": "Phase distance element: Steady-state impedance accuracy ±5%, ±0.1 ohm; minimum phase current 0.5 A (manual of date code 20211202; reach 0.1-100.0 ohms and offset 0.0-10.0 ohms in the same table).",
+   "sources": [
+    "S3"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "quantity": "pickup",
+   "statement": "Instantaneous/definite-time overcurrent (50): ±5% of setting plus ±0.02 • INOM A secondary. The inverse-time (51) pickup accuracy line was not found; in the SEL-751A manual the same formula is given for the 51 elements.",
+   "sources": [
+    "S7"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "quantity": "operate time",
+   "statement": "Inverse-time overcurrent: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (within rated range of current).",
+   "sources": [
+    "S7"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "quantity": "pickup",
+   "statement": "Phase distance (compensator) element: steady-state impedance accuracy ±5% plus ±0.1 ohm (5 A model). 51V: linear voltage restraint range 0.125-1.000 per unit of VNOM; no accuracy figure found for 51V.",
+   "sources": [
+    "S7"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-700G",
+   "quantity": "operate time",
+   "statement": "Phase distance definite-time delay: ±0.1% plus ±0.25 cycle.",
+   "sources": [
+    "S7"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-351S",
+   "quantity": "pickup",
+   "statement": "Pickup: ±0.05 A secondary and ±3% of setting (5 A nominal phase current inputs, IA, IB, IC)",
+   "sources": [
+    "S17",
+    "S18"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-351S",
+   "quantity": "operate time",
+   "statement": "Curve Timing: ±1.50 cycles and ±4% of curve time for currents between (and including) 2 and 30 multiples of pickup.",
+   "sources": [
+    "S17"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-311C",
+   "quantity": "pickup",
+   "statement": "Mho phase distance, steady-state accuracy: ±5% of setting at line angle for 30 <= SIR <= 60; ±3% of setting at line angle for SIR < 30. Transient Overreach: <5% of setting plus steady-state accuracy. (Manuals of date codes 20070918 and 20120111.)",
+   "sources": [
+    "S20",
+    "S21"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "SEL-311C",
+   "quantity": "pickup",
+   "statement": "CONFLICT, to be checked: the search extract of the SEL-311C-1 manual of date code 20140730 appears to give ±5% for SIR below 30 and ±10% for SIR 30-60 (5 A nominal); the extract was garbled.",
+   "sources": [
+    "S21"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "SEL-311C",
+   "quantity": "operate time",
+   "statement": "Time-overcurrent curve timing: ±1.50 cycles and ±4% of curve time for currents between 2 and 30 multiples of pickup (SEL-311C-1, date code 20140730).",
+   "sources": [
+    "S21"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-387 (basis for the SEL-387E)",
+   "quantity": "pickup",
+   "statement": "Winding time-overcurrent elements: steady-state pickup accuracy ±3% ±0.10 A (5 A model); transient ±5% ±0.10 A (5 A model).",
+   "sources": [
+    "S23",
+    "S24"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-387 (basis for the SEL-387E)",
+   "quantity": "operate time",
+   "statement": "Curve timing accuracy: ±4% ±1.5 cycles for current between 2 and 30 multiples of pickup.",
+   "sources": [
+    "S23"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-487E",
+   "quantity": "pickup",
+   "statement": "Inverse-time overcurrent elements, steady-state accuracy: ±0.05 A plus ±3% of setting (5 A nominal).",
+   "sources": [
+    "S14"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-487E",
+   "quantity": "operate time",
+   "statement": "Curve timing accuracy: ±1.50 cycles plus ±4% of curve time for current between 2 and 30 multiples of pickup. Curves operate on definite time for current greater than 30 multiples of pickup.",
+   "sources": [
+    "S14"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A",
+   "quantity": "pickup",
+   "statement": "Accuracy: ±5% of setting ±0.02 • INOM A secondary (given for the 50P, 50G, 50N elements; the search extract reports the same formula in the inverse-time table of the manual of date code 20131025).",
+   "sources": [
+    "S10"
+   ],
+   "status": "single-source"
+  },
+  {
+   "model": "SEL-751A, SEL-751",
+   "quantity": "operate time",
+   "statement": "Inverse-time overcurrent: ±1.5 cycles, plus ±4% between 2 and 30 multiples of pickup (within rated range of current).",
+   "sources": [
+    "S11",
+    "S10"
+   ],
+   "status": "confirmed-two-sources"
+  },
+  {
+   "model": "SEL-787",
+   "quantity": "operate time",
+   "statement": "Inverse-time overcurrent: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (manual of date code 20150130). Time dial US 0.50-15.00, IEC 0.05-1.00, 0.01 steps.",
+   "sources": [
+    "S13"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "SEL-787",
+   "quantity": "operate time",
+   "statement": "CONFLICT, to be checked: the search extract of the manual of date code 20090420 reports '±5 cycles, ±5% between 2 and 30 multiples of pickup (within rated range of current)'; it is not certain that this line belongs to the 51 elements.",
+   "sources": [
+    "S12"
+   ],
+   "status": "conflict"
+  },
+  {
+   "model": "SEL-787",
+   "quantity": "pickup",
+   "statement": "87 differential pickup accuracy: ±5% plus ±0.10 A (5 A model), ±5% plus ±0.02 A (1 A model). The 51 pickup accuracy line was not found.",
+   "sources": [
+    "S13"
+   ],
+   "status": "single-source"
+  }
+ ],
+ "open_items": [
+  "No document could be opened in this session: the hosts of the manuals were not reachable, so every entry rests on text extracts returned by the search tool for the documents listed under sources (access = search-snippet-only). A status of confirmed-two-sources means that extracts of two documents (in some cases two editions of one manual) agree, not that a page was read. Full instruction manuals are hosted at docs.ips.us, na.eventscloud.com, www.globalpowerinc.com and www.rose-hulman.edu (URLs under sources); reading them directly would settle most of the items below. SEL's own site (selinc.com) holds the current revisions.",
+  "SEL-300G 51V floor: 12.5 percent (axis mark of Figure 2.42 in the manual of date code 20070607; AG2015-19) against 25 percent (text of the manual of date code 20020206). Settle with Figure 2.42 and the 51V text of the SEL-300G instruction manual that matches the relay firmware (for example date code 20211202, pp. 2-55 to 2-60), and with the firmware revision history in Appendix A. The difference affects only voltages below 25 percent of nominal.",
+  "Curve equation tables were not read page by page. U2 and U5 reset constants (5.95 and 0.323) are recollections; C4 and C5 operating constants are confirmed only by a third-party table. Settle with one table of 'Equations Associated With U.S. Curves' and 'Equations Associated With IEC Curves', for example SEL-351S manual Section 9 (Tables 9.3 and 9.4), SEL-700G manual p. 4.97 (Tables 4.25 and 4.26) or SEL-787 manual p. 4.38 (Tables 4.14 and 4.15). The curve section of the SEL-300G manual itself was located (figure 'U.S. Moderately Inverse Curve: U1') but its equations were not extracted.",
+  "No table of operating times is printed in the manuals found (the curves are log-log figures), so the computed check values could not be compared with printed times.",
+  "SEL-387E: no SEL-387E instruction manual text was obtained. Pickup ranges, accuracy and curves are those of the SEL-387-0, -5, -6 manual and the SEL-387 data sheet. Settle with the SEL-387E instruction manual (Section 1 Specifications, Section 3 overcurrent elements, settings sheets) for 51PnP ranges, CTRn, PTR, VNOM or equivalent, and the curve list.",
+  "SEL-487E: PT ratio and nominal-voltage setting names and ranges, and the CT ratio ranges of terminals U, W and X, were not found. Settle with the SEL-487E instruction manual, Section 'Settings' (Group and Global settings).",
+  "SEL-311C: range of Z1ANG, names and ranges of CTR, CTRP and PTR, confirmation that the mho phase elements have no offset setting, and the steady-state accuracy in the manual of date code 20140730. Settle with the SEL-311C-1 instruction manual Section 3 (distance elements), Section 1 (Specifications) and the settings sheets.",
+  "SEL-700G: (a) geometry of the three-phase compensator-distance characteristic with offset Z1CO, to be read from the figure in Section 4; (b) which load-encroachment settings exist for the X side and their exact names (Table 4.37); (c) numeric pickup ranges and pickup accuracy of 51P, 51G, 51N, 51Q and 51C; (d) whether 27PPX1P and the other voltage pickups are in secondary volts in every firmware; (e) that VNOM_X range is 0.20-1000 kV (the settings table was garbled).",
+  "SEL-300G: (a) the load-encroachment settings of firmware R320 and later (ELE = Y) and the exact boundary of the MPF/MXLD region of earlier firmware; (b) setting names and ranges of the compensator distance elements (EBUP = DC); (c) the figure of the mho characteristic that shows how Z1O is applied; (d) pickup ranges of 51N and 51G; (e) CTRD.",
+  "SEL-787: unit of VNOM (primary kV in the 2009 manual; to be checked in the current manual) and the timing accuracy of the 51 elements (two different statements in two editions).",
+  "SEL-751 (the model without the A suffix): only the data sheet was found (pickup 0.25-24.00 A for 5 A models). Its instruction manual should be read for VNOM (primary or secondary) and the setting ranges.",
+  "The preset in catalog.rs names the SEL-400G, which was not part of this research. Its setting units (the SEL-400 series uses different setting names) were not examined.",
+  "Recollection, not confirmed by any search result: IEC 60255-151 defines only the standard inverse, very inverse and extremely inverse IEC curves (types A, B, C); the long-time inverse (120/(M-1)) and short-time inverse (0.05/(M^0.04-1)) curves come from older British practice and manufacturers' use. architecture.md 14.1 attributes all five to IEC 60255-151; the constants are not affected."
+ ]
+}
