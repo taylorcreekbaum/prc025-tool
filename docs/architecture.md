@@ -1175,9 +1175,9 @@ that is entered:
 
 None entered: every option that needs it is `missingInputs`; the missing
 input names a bus at the relay location. No rule reads which line a relay
-"is on": the earlier first source, the line that a walk found the relay
-to be applied on, is removed with the walks (section 5.4). For an element
-on a line the order above gives the same voltage.
+"is on" (section 5.4). For an element on a line the order above gives the
+nominal voltage of that line, unless a bus in the same node states
+another; the two then raise `nominal-voltage-conflict` (below).
 
 Two sources at one node that differ raise `nominal-voltage-conflict`; the
 order above decides, and among sources of one kind the first in file
@@ -1501,7 +1501,7 @@ paths the nodes of `T` that hold no `grid` symbol. The high-voltage
 terminal of a GSU is reached when a node connected to a start node in
 what remains holds port `hv` or `w1` of a transformer of role `gsu`. No
 start node, or no such terminal: `remoteEndOfLine`. This is one search on
-*behind*; it needs no walk, and no rule reads what lies along the way.
+*behind*; no rule reads what lies along the way.
 
 A result taken at another place is neither converted nor used. On the
 standard's Option 14b example (700 MW, 440.7 Mvar and 351.9 kV simulated
@@ -2049,9 +2049,9 @@ the element is calculated like any other and
 `delta-ct-conversion-entered` (Info) states the values used. This is a
 conversion, not a gap of Table 1: no "not supported" reason is raised and
 nothing extends Table 1. The entered factor is listed in the basis record
-as a selection made through an input (section 22.3). The
-object on an element that does not need it (wye CTs, a plain overcurrent
-element) is not read (`delta-ct-conversion-not-used`, Info). Examples, for
+as a selection made through an input (section 22.3). The object on an
+element that does not need it (wye CTs, a plain overcurrent element) is
+not read (`delta-ct-conversion-not-used`, Info). Examples, for
 orientation only: a distance relay that measures a delta current against a
 line-to-neutral voltage has `k = sqrt(3)` and an angle of +30 or -30
 degrees; one that measures a delta current against the matching
@@ -2484,9 +2484,9 @@ static or dynamic reactive devices (Figure A).
    reverse.
 
    A field that is not entered takes the default and is reported as
-   "default of the software"; an entered value, also `vectorAtRatedPowerFactor`,
-   is reported as "selected by the engineer". Both sums are reported at
-   the limiting time of the sum in effect
+   "default of the software"; an entered value, also
+   `vectorAtRatedPowerFactor`, is reported as "selected by the engineer".
+   Both sums are reported at the limiting time of the sum in effect
    (`CharacteristicOutcome.capabilityArithmetic`, `capabilityVector`).
    The basis entry `choice:capability-sum` lists every element with a
    calculated Option 5b.
@@ -2625,7 +2625,7 @@ Rules:
    | The supervised element is `Compliant` | `ExclusionResult.supervisedByOverride` |
    | --- | --- |
    | by the tool's own derivation, an elected option inside the derived cell included (section 10.3), also when its basis holds an entry that extends Table 1 (`ElementResult.extendsTable1`) | `false` |
-   | by an override of kind `calculation` with a reason (section 16.4) | `true`; `checkDetail` says "the supervised element is compliant by the engineer's override" and names the reason |
+   | with an override of kind `calculation` that needs its reason (section 16.4): the verdict is counted as compliant by override (section 17.2) | `true`; `checkDetail` says "the supervised element is compliant by the engineer's override" and quotes the reason |
 
    Every other status fails the check: `NonCompliant`; `Incomplete`;
    `NotSupported` (the tool calculated nothing for the distance element);
