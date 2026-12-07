@@ -271,33 +271,79 @@ pub enum Defect {
     /// The value is not a finite number (NaN or infinite).
     NotFinite,
     /// The value is outside the range it must lie in.
-    OutOfRange { value: f64, allowed: ValueRange },
+    OutOfRange {
+        /// The value entered, in the unit of its field.
+        value: f64,
+        /// The range the value must lie in, in the same unit.
+        allowed: ValueRange,
+    },
     /// A list has fewer points than the rule requires.
-    TooFewPoints { found: usize, required: usize },
+    TooFewPoints {
+        /// Number of points entered.
+        found: usize,
+        /// Smallest number of points the rule accepts.
+        required: usize,
+    },
     /// Custom curve: the multiple of this point is not greater than the
     /// multiple of the point before it (unsorted or duplicate points).
-    MultipleNotIncreasing { previous: f64, value: f64 },
+    MultipleNotIncreasing {
+        /// Multiple of pickup of the point before.
+        previous: f64,
+        /// Multiple of pickup of this point.
+        value: f64,
+    },
     /// Custom curve: the time of this point is greater than the time of
     /// the point before it.
-    TimeIncreasing { previous: f64, value: f64 },
+    TimeIncreasing {
+        /// Time of the point before, in seconds.
+        previous: f64,
+        /// Time of this point, in seconds.
+        value: f64,
+    },
     /// Restraint characteristic: the voltage of this point is lower than
     /// the voltage of the point before it.
-    VoltageDecreasing { previous: f64, value: f64 },
+    VoltageDecreasing {
+        /// Voltage of the point before, per unit of the full restraint
+        /// voltage.
+        previous: f64,
+        /// Voltage of this point, on the same base.
+        value: f64,
+    },
     /// Restraint characteristic: the multiple of this point is lower than
     /// the multiple of the point before it.
-    MultipleDecreasing { previous: f64, value: f64 },
+    MultipleDecreasing {
+        /// Pickup multiple of the point before (fraction of the pickup
+        /// setting).
+        previous: f64,
+        /// Pickup multiple of this point.
+        value: f64,
+    },
     /// Pickup band: `noTripMultiple` is greater than `mustTripMultiple`.
-    AboveMustTrip { no_trip: f64, must_trip: f64 },
+    AboveMustTrip {
+        /// `noTripMultiple` as entered, multiple of the pickup setting.
+        no_trip: f64,
+        /// `mustTripMultiple` as entered, multiple of the pickup setting.
+        must_trip: f64,
+    },
     /// Custom curve: `pointsLower` states a longer time than `points` at
-    /// this multiple of pickup (times in seconds).
+    /// a multiple of pickup.
     SlowerThanNominal {
+        /// Multiple of pickup at which the two lists were compared.
         multiple: f64,
+        /// Time read from `pointsLower` there, in seconds.
         lower_time_s: f64,
+        /// Time read from `points` there, in seconds.
         nominal_time_s: f64,
     },
     /// A sampling range whose last multiple is not greater than its first,
     /// or a time window whose highest time is not greater than its lowest.
-    NotAboveStart { start: f64, value: f64 },
+    NotAboveStart {
+        /// The first multiple of the range, or the lowest time of the
+        /// window in seconds.
+        start: f64,
+        /// The value that must be greater than `start`.
+        value: f64,
+    },
     /// The result of the calculation is not a finite number (overflow of
     /// the equation with the values entered).
     NotRepresentable,

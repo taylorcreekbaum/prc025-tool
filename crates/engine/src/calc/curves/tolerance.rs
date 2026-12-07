@@ -384,6 +384,13 @@ impl FastestCharacteristic {
                 lower: lower.clone(),
             })
         } else if curve.is_instantaneous() {
+            // RULE-GAP: architecture 14.4 asks for the time tolerance of a
+            // "time-delayed" element and does not define the term. Read
+            // here: an element that operates in 0 s (no curve on an
+            // instantaneous element, or a definite time entered as 0 s) is
+            // not time-delayed; its fastest time is 0 s whatever the
+            // tolerance. Every other curve, a definite time above 0 s
+            // included, needs the time tolerance.
             Some(FastestBasis::Instantaneous)
         } else {
             match time_margin(time_tolerance) {

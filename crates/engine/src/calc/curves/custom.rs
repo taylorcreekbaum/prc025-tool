@@ -22,21 +22,34 @@ const SLOWER_THAN_NOMINAL_MARGIN: f64 = 1e-9;
 pub enum CustomReading {
     /// The multiple is below the first point: the time of the first point
     /// is held (rule 1). The read is outside the entered points.
-    BelowFirstPoint { first: CurvePoint },
+    BelowFirstPoint {
+        /// The first point of the list (multiple of pickup, seconds).
+        first: CurvePoint,
+    },
     /// The multiple is the multiple of an entered point: its time.
-    AtPoint { index: usize, point: CurvePoint },
+    AtPoint {
+        /// Position of the point in the list, counted from 0.
+        index: usize,
+        /// The point (multiple of pickup, seconds).
+        point: CurvePoint,
+    },
     /// The multiple lies between two consecutive points: a straight line
-    /// between them on log-log axes. `lower_index` is the position of
-    /// `lower` in the list, counted from 0.
+    /// between them on log-log axes.
     Between {
+        /// Position of `lower` in the list, counted from 0.
         lower_index: usize,
+        /// The point below the multiple (multiple of pickup, seconds).
         lower: CurvePoint,
+        /// The point above the multiple (multiple of pickup, seconds).
         upper: CurvePoint,
     },
     /// The multiple is above the last point: the element is taken to
     /// operate without delay, 0 s (rule 2). The read is outside the
     /// entered points.
-    AboveLastPoint { last: CurvePoint },
+    AboveLastPoint {
+        /// The last point of the list (multiple of pickup, seconds).
+        last: CurvePoint,
+    },
 }
 
 impl CustomReading {

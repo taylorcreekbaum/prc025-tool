@@ -300,6 +300,18 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
                 .map(|(nominal, lower)| CurveLaw::Points { nominal, lower })
         }
     };
+    if let Some(law) = &law {
+        // The time the law approaches at large multiples (`TD x b`) must
+        // be a finite number: a `parametric` curve with a very large time
+        // dial and constant `b` is refused here, so that every resolved
+        // curve has a finite limit time.
+        if !limit_time_of(law).is_finite() {
+            issues.push(CurveIssue::new(
+                CurveInput::TimeDial,
+                Defect::NotRepresentable,
+            ));
+        }
+    }
     issues.finish(
         law.map(|law| ResolvedCurve {
             family: curve.family,
@@ -307,6 +319,17 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
         }),
         CurveInput::Curve,
     )
+}
+
+/// Time in seconds that `law` approaches as the multiple grows without
+/// bound (see [`ResolvedCurve::limit_time_s`]).
+fn limit_time_of(law: &CurveLaw) -> f64 {
+    match law {
+        CurveLaw::DefiniteTime { delay_s } => *delay_s,
+        CurveLaw::InversePower { time_dial, b, .. } => time_dial * b,
+        CurveLaw::Rational { time_dial, a, .. } => time_dial * a,
+        CurveLaw::I2t { .. } | CurveLaw::Points { .. } => 0.0,
+    }
 }
 
 /// Range accepted for `equation.a` of a `parametric` curve (see the
@@ -388,14 +411,11 @@ impl ResolvedCurve {
     /// of pickup grows without bound: `TD x b` and `TD x A` for the
     /// equation families, the delay of a definite-time curve, 0 s for
     /// `i2t` and for a `custom` curve (0 s above its last point). An
-    /// equation family is slower than this at every multiple.
+    /// equation family is slower than this at every multiple. Always a
+    /// finite number, zero or greater: [`resolve_curve`] refuses a curve
+    /// for which the product is not representable.
     pub fn limit_time_s(&self) -> f64 {
-        match &self.law {
-            CurveLaw::DefiniteTime { delay_s } => *delay_s,
-            CurveLaw::InversePower { time_dial, b, .. } => time_dial * b,
-            CurveLaw::Rational { time_dial, a, .. } => time_dial * a,
-            CurveLaw::I2t { .. } | CurveLaw::Points { .. } => 0.0,
-        }
+        limit_time_of(&self.law)
     }
 
     /// Operating time at the multiple of pickup `multiple = I / I_pickup`
@@ -1161,6 +1181,23 @@ pub(super) mod tests {
         assert!(resolved.time_at(2.0).is_err());
         let resolved = resolve_curve(&i2t(0.0, 1e200)).unwrap();
         assert_eq!(resolved.time_at(2.0).unwrap().operation.time_s(), Some(0.0));
+        // A parametric curve whose limit time TD x b is not representable
+        // is refused when it is resolved.
+        let error = resolve_curve(&parametric(1.5, 1.0, f64::MAX, 2.0)).unwrap_err();
+        assert_eq!(
+            error.issues(),
+            [CurveIssue {
+                input: CurveInput::TimeDial,
+                index: None,
+                coordinate: None,
+                defect: Defect::NotRepresentable
+            }]
+        );
+        assert!(!error.is_missing_only());
+        // The same constants with a time dial that keeps the product
+        // finite are accepted: 0.5 x MAX is representable.
+        let resolved = resolve_curve(&parametric(0.5, 1.0, f64::MAX, 2.0)).unwrap();
+        assert_eq!(resolved.limit_time_s(), 0.5 * f64::MAX);
     }
 
     #[test]

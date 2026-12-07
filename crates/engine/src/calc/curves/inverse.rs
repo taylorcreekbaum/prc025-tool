@@ -25,12 +25,18 @@ pub enum TimeBoundary {
     /// The curve passes through `tau` at `multiple` (greater than 1):
     /// slower below it, `tau` or faster from it on. For the equation
     /// families `t(multiple) = tau` to the last representable digit.
-    Crossing { multiple: f64 },
+    Crossing {
+        /// The boundary, multiple of pickup.
+        multiple: f64,
+    },
     /// Custom curve, `tau` shorter than the time of the last point: the
     /// boundary is the multiple of the last point, above which the element
     /// is taken to operate without delay (architecture 14.1, rule 2). The
     /// curve does not pass through `tau`; it steps past it.
-    AboveLastPoint { multiple: f64 },
+    AboveLastPoint {
+        /// The multiple of pickup of the last point of the list read.
+        multiple: f64,
+    },
 }
 
 impl TimeBoundary {

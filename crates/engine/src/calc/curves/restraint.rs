@@ -22,21 +22,37 @@ pub const RESTRAINT_MIN_POINTS: usize = 2;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RestraintRegion {
     /// Below the voltage of the first point: its multiple is held.
-    BelowFirstPoint { first: RestraintPoint },
+    BelowFirstPoint {
+        /// The first point (voltage in per unit of the full restraint
+        /// voltage, multiple of the pickup setting).
+        first: RestraintPoint,
+    },
     /// Above the voltage of the last point: its multiple is held.
-    AboveLastPoint { last: RestraintPoint },
+    AboveLastPoint {
+        /// The last point (per-unit voltage, multiple of the pickup
+        /// setting).
+        last: RestraintPoint,
+    },
     /// At the voltage of a single point: its multiple.
-    AtPoint { point: RestraintPoint },
+    AtPoint {
+        /// The point (per-unit voltage, multiple of the pickup setting).
+        point: RestraintPoint,
+    },
     /// At a voltage that two or more points share (a step): the lower
-    /// multiple applies. `lower` and `upper` are the first and the last
-    /// point at that voltage.
+    /// multiple applies.
     AtStep {
+        /// The first point entered at that voltage; its multiple is the
+        /// lower one and is the multiplier.
         lower: RestraintPoint,
+        /// The last point entered at that voltage.
         upper: RestraintPoint,
     },
     /// Between two consecutive points: a straight line between them.
     Between {
+        /// The point below the voltage (per-unit voltage, multiple of
+        /// the pickup setting).
         lower: RestraintPoint,
+        /// The point above the voltage.
         upper: RestraintPoint,
     },
 }
@@ -201,6 +217,11 @@ impl RestraintCurve {
         if at_or_below > below {
             // One or more points at exactly this voltage. The first has
             // the lowest multiple.
+            // RULE-GAP: architecture 19.3 says that two points at one
+            // voltage are a step and is silent on three or more. They are
+            // accepted: the multiples do not decrease, so the lower
+            // multiple at the voltage is that of the first of them, and
+            // the line above the voltage starts from the last.
             let lower = self.points.get(below).copied().unwrap_or(self.first);
             let upper = self
                 .points

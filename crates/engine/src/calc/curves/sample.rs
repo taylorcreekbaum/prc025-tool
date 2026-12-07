@@ -41,6 +41,14 @@ pub struct SampleGrid {
     /// until the straight line between neighbours on log-log axes is
     /// within `d` of the curve in `ln(t)` at the middle of every interval
     /// (0.01 is 1 % of the time). The base points are kept.
+    ///
+    /// RULE-GAP: architecture 17.5 fixes an inverse curve at 60 currents
+    /// equally spaced in `log(I)`. Near pickup the curve bends so sharply
+    /// on log-log axes that straight lines between those points lie up to
+    /// 16 % above it (IEEE very inverse between 1.03 and 1.096 times
+    /// pickup). [`SampleGrid::PLOT`] is the rule as written, without
+    /// refinement; the refinement is offered for the layer above to
+    /// choose. It affects the drawing only, never a verdict.
     pub refinement: Option<f64>,
 }
 
@@ -223,6 +231,13 @@ pub fn sample_nominal(
 /// at the time of its first point starts at `from_multiple` times `I_low`
 /// and the points are at their multiples of `I_pickup`.
 ///
+/// RULE-GAP: architecture 17.5 gives the range of an inverse curve as
+/// 1.03 to 40 times "the pickup" and says that the `lowerTolerance`
+/// series is drawn with the lowest pickup. Read here as 1.03 to 40 times
+/// `I_low`, so that the series shows the part between `I_low` and the
+/// setting, where the fastest characteristic operates and the nominal one
+/// does not. It affects the drawing only.
+///
 /// Errors: an invalid `grid`; a current that is not representable.
 pub fn sample_fastest(
     fastest: &FastestCharacteristic,
@@ -339,6 +354,15 @@ fn step(base: f64, delay_s: f64, grid: &SampleGrid) -> Result<SampledCurve, Curv
 /// `scale`: the horizontal line before the first point, the points, and
 /// the vertical line after the last point (architecture 17.5 and 14.1).
 /// `time` reads the curve at a multiple of `scale`.
+///
+/// RULE-GAP: architecture 17.5 describes the series for a range that
+/// contains the whole list of points. Read here for the other cases: a
+/// range that begins after the first point or ends before the last one
+/// begins or ends on the curve at that multiple; after the vertical line
+/// at the last point nothing more is drawn, as written; a range that lies
+/// wholly above the last point, where the element is taken to operate
+/// without delay, is drawn as a horizontal line at the lowest time, as an
+/// instantaneous element is. It affects the drawing only.
 fn custom(
     points: &CustomCurve,
     from: f64,
@@ -388,6 +412,15 @@ fn custom(
 /// time from where the curve passes it. With `drop_after_last` a vertical
 /// line down to the lowest time follows the last knot. Currents are
 /// `multiple x scale`.
+///
+/// RULE-GAP: architecture 17.5 says the times are "limited to the range
+/// 0.01 s to 1000 s" and does not say how. Read here as follows. Above
+/// 1000 s the curve is cut, and the series begins at the point where the
+/// curve passes 1000 s: a horizontal line at 1000 s would show an
+/// operating time the element does not have. Below 0.01 s the curve is
+/// drawn at 0.01 s, with a point where the curve passes 0.01 s: this is
+/// how the same section draws an instantaneous element and the 0 s above
+/// the last point of a custom curve. It affects the drawing only.
 fn trace(
     knots: &[f64],
     scale: f64,
