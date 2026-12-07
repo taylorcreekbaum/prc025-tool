@@ -1,7 +1,9 @@
 //! A project and an evaluation that use every structure of the contract.
 //! The values are plausible but they are test data, not a worked example.
 
-use crate::catalog::{Assumption, AssumptionEffect, AssumptionOrigin};
+use crate::catalog::{
+    Assumption, AssumptionEffect, AssumptionOrigin, BeyondTable1Code, DiagnosticCode, StatusCode,
+};
 use crate::model::*;
 use crate::result::*;
 
@@ -1044,7 +1046,7 @@ pub fn full_evaluation() -> Evaluation {
     };
     let diagnostic = Diagnostic {
         severity: Severity::Warning,
-        code: s("ct-ratio-mismatch"),
+        code: DiagnosticCode::CtRatioMismatch,
         message: s("Input IW2 is programmed 5000:1 and CT1 is installed 20000:5."),
         at: Some(at_node("r1", "component.inputs[1].config.ctPrimaryA")),
         related: vec![at_node("ct1", "component.primaryA")],
@@ -1052,6 +1054,7 @@ pub fn full_evaluation() -> Evaluation {
     let missing = MissingInput {
         at: at_node("uat", "component.maxMva"),
         kind: MissingKind::Value,
+        port: None,
         expects: s("MVA, maximum nameplate rating"),
         node_name: s("UAT1"),
         description: s("Enter the maximum nameplate rating of UAT1."),
@@ -1094,9 +1097,18 @@ pub fn full_evaluation() -> Evaluation {
         missing: vec![missing.clone()],
         elected: false,
         governing: true,
-        bus_voltage_text: s("Calculated generator bus voltage corresponding to 0.85 per unit nominal voltage on the high-side terminals of the generator step-up transformer"),
-        setting_criteria_text: s("The impedance element shall be set less than the calculated impedance derived from 115% of ..."),
-        beyond_table1: vec![s("multi-winding-transformer")],
+        rows: crate::catalog::options()
+            .into_iter()
+            .filter(|o| o.id == "1b")
+            .map(|o| Table1Row {
+                option: o.id,
+                application_text: o.application_text,
+                relay_type_text: o.relay_type_text,
+                bus_voltage_text: o.bus_voltage_text,
+                setting_criteria_text: o.setting_criteria_text,
+            })
+            .collect(),
+        beyond_table1: vec![BeyondTable1Code::MultiWindingTransformer],
         configurations: vec![ConfigurationOutcome {
             configuration_id: s("g1only"),
             configuration_name: s("G1 alone"),
@@ -1187,7 +1199,7 @@ pub fn full_evaluation() -> Evaluation {
         trips_generator: true,
         setting_group: s("1"),
         status: Status::ReviewRequired,
-        status_code: s("beyond-table1"),
+        status_code: StatusCode::BeyondTable1,
         status_reason: s("Calculated for a case Table 1 does not directly address; no effective acceptance is recorded."),
         calculated_status: Some(Status::Compliant),
         derivation: Some(Derivation {
@@ -1211,6 +1223,26 @@ pub fn full_evaluation() -> Evaluation {
             relay_location_node_ids: vec![s("ct1"), s("gsu")],
             location_class: Some(LocationClass::GeneratorSide),
             generation_type: Some(GenerationType::Synchronous),
+            walks: vec![
+                WalkEnd {
+                    direction: WalkDirection::GridWard,
+                    start_node_ids: vec![s("ct1"), s("gsu")],
+                    end: WalkEndKind::TransformerTerminal,
+                    ended_at: Some(node_ref("gsu", "T1")),
+                    port: Some(s("lv")),
+                    end_node_ids: vec![s("ct1"), s("gsu")],
+                    passed: Vec::new(),
+                },
+                WalkEnd {
+                    direction: WalkDirection::UnitWard,
+                    start_node_ids: vec![s("ct1"), s("j1")],
+                    end: WalkEndKind::Tap,
+                    ended_at: None,
+                    port: None,
+                    end_node_ids: vec![s("j1"), s("g1"), s("uat")],
+                    passed: vec![node_ref("cb1", "52G")],
+                },
+            ],
             on_gsu: Some(true),
             at_unit: Some(false),
             application_candidates: vec![Application::GsuSync],
@@ -1293,7 +1325,7 @@ pub fn full_evaluation() -> Evaluation {
             reactive_devices: vec![ReactiveSummary {
                 node_id: s("cap"),
                 name: s("C1"),
-                kind: s("STATCOM"),
+                kind: ReactiveKind::Statcom,
                 rated_mvar: Some(q(12.0, Unit::Mvar, "12.00 Mvar")),
             }],
             reactive_devices_included: true,
@@ -1331,8 +1363,22 @@ pub fn full_evaluation() -> Evaluation {
         governing_basis: Some(GoverningBasis::LargestMargin),
         options_met: vec![s("1a"), s("1b")],
         elected_option: None,
+        ratio_alternatives: vec![
+            RatioAlternative {
+                programmed_taken_for: Vec::new(),
+                status: Status::Compliant,
+                governing_option: Some(s("1b")),
+                margin_percent: Some(q(4.9, Unit::Percent, "+4.9 %")),
+            },
+            RatioAlternative {
+                programmed_taken_for: vec![s("w2")],
+                status: Status::NonCompliant,
+                governing_option: Some(s("1b")),
+                margin_percent: Some(q(-18.9, Unit::Percent, "-18.9 %")),
+            },
+        ],
         beyond_table1: vec![BeyondTable1Reason {
-            code: s("multi-winding-transformer"),
+            code: BeyondTable1Code::MultiWindingTransformer,
             text: s("A three-winding transformer of role GSU lies between the element and the Transmission system."),
             reference: s("PRC-025-2 Attachment 1, Multiple-winding transformers"),
             accepted: false,
@@ -1342,9 +1388,10 @@ pub fn full_evaluation() -> Evaluation {
             date: s("2026-01-20"),
             justification: s("Reviewed."),
             reference: s("Calculation C-204"),
-            covers: vec![s("multi-winding-transformer")],
+            covers: vec![s("multi-winding-transformer"), s("three-winding")],
+            unknown_codes: vec![s("three-winding")],
             effective: false,
-            uncovered: vec![s("parallel-paths")],
+            uncovered: vec![BeyondTable1Code::ParallelPaths],
             incomplete_fields: vec![s("justification")],
         }),
         exclusion: Some(ExclusionResult {
@@ -1355,6 +1402,22 @@ pub fn full_evaluation() -> Evaluation {
             evidence_reference: s("SS-87T rev 4, sheet 12"),
             check: ExclusionCheck::Failed,
             check_detail: s("Operates in 6.83 s at 218 % of rated armature current; at least 7 s is required."),
+            supervised_element: Some(SupervisedElement {
+                element_id: s("e21"),
+                at: Some(InputRef {
+                    target: RefTarget::Element,
+                    node_id: Some(s("r1")),
+                    element_id: Some(s("e21")),
+                    edge_id: None,
+                    path: String::new(),
+                }),
+                element_label: s("21P1"),
+                device_id: s("r1"),
+                device_name: s("87T"),
+                valid: true,
+                status: Some(Status::ReviewRequired),
+                status_code: Some(StatusCode::BeyondTable1),
+            }),
             effective: false,
         }),
         assumptions: vec![s("b-voltage-example-per-unit")],
@@ -1455,7 +1518,7 @@ pub fn full_evaluation() -> Evaluation {
         }],
         diagnostics: vec![Diagnostic {
             severity: Severity::Info,
-            code: s("unit-never-in-service"),
+            code: DiagnosticCode::UnitNeverInService,
             message: s("PV1 is in service in no operating configuration."),
             at: Some(InputRef {
                 target: RefTarget::Project,

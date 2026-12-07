@@ -44,7 +44,10 @@ fn empty_project_round_trips_and_evaluates() {
         MAX_ENUMERATED_UNITS
     );
     assert_eq!(eval.diagnostics.len(), 1);
-    assert_eq!(eval.diagnostics[0].code, "engine-not-implemented");
+    assert_eq!(
+        eval.diagnostics[0].code,
+        crate::catalog::DiagnosticCode::EngineNotImplemented
+    );
 }
 
 #[test]
@@ -1436,7 +1439,7 @@ fn case_fixtures_follow_the_contract() {
         MeasurementUse, SplitOutcome, Status,
     };
     let catalog = catalog();
-    let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code == code);
+    let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code.as_str() == code);
     for (name, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();
         assert_eq!(case["id"], json!(name));
@@ -1606,7 +1609,7 @@ fn case_fixtures_follow_the_contract() {
                     "beyondTable1" => {
                         for code in strings(value) {
                             assert!(
-                                catalog.beyond_table1.iter().any(|b| b.code == code),
+                                catalog.beyond_table1.iter().any(|b| b.code.as_str() == code),
                                 "{at}: beyond-Table-1 code {code}"
                             );
                         }
@@ -1642,7 +1645,7 @@ fn case_fixtures_follow_the_contract() {
                 let info = catalog
                     .status_codes
                     .iter()
-                    .find(|s| s.code == code)
+                    .find(|s| s.code.as_str() == code)
                     .unwrap_or_else(|| panic!("{at}: status code {code}"));
                 assert_eq!(Some(info.status), status, "{at}: status of {code}");
             }
@@ -2084,7 +2087,7 @@ fn diagnostics_table_matches_the_architecture() {
     let catalog: Vec<(String, String, String)> = catalog()
         .diagnostics
         .into_iter()
-        .map(|d| (d.code, format!("{:?}", d.severity), d.when))
+        .map(|d| (d.code.to_string(), format!("{:?}", d.severity), d.when))
         .collect();
     assert_eq!(rows.len(), catalog.len());
     for (row, entry) in rows.iter().zip(&catalog) {
