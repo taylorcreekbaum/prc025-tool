@@ -1,0 +1,634 @@
+{
+ "id": "vb18-twelve-feeders",
+ "title": "Twelve feeder symbols and no operating configuration: the options that all units in service govern are evaluated, the others wait for configurations",
+ "source": "Finding VB-18; architecture 7 items 5 and 6; owner decision D2",
+ "notes": "A wind plant drawn as 12 feeders of 10 x 2.5 MVA at 0.95 pf on a 34.5 kV collector bus, GSU 138/34.5 kV, relay on the low side of the GSU (application gsuAsync). No operating configuration is entered and the elements have 12 relevant units, more than the bound of 8: the 4095 combinations are not enumerated. Option 11 (51): I_lim = 1.30 x 300 MVA / (sqrt(3) x 34.500 kV) = 6526.6 A with every feeder in service; any other combination has a smaller apparent power at the same voltage and a lower limit, so this case is the most restrictive and is evaluated alone. The pickup of 8000 A meets it (+22.6 %). Option 10 (21): |Z_lim| = 3.0519 ohm primary = 16.2769 ohm secondary at 18.19 deg. The plain mho through the origin (12 ohm secondary at 80 deg) reaches 5.6697 ohm secondary on the load ray (+65.2 %); for such a circle the product of apparent power and reach on the load ray is largest with every unit in service, so it is evaluated for that case alone. With load encroachment the reach depends on the load angle and a combination of fewer units can be the less favourable one: Option 10 is not calculated until operating configurations are entered, and the element is Incomplete.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "vb18-twelve-feeders"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 138.0
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 320.0,
+     "hvKv": 138.0,
+     "lvKv": 34.5,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 138.0
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 320.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 9.0,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ct-t",
+    "name": "CT-T",
+    "component": {
+     "type": "ct",
+     "primaryA": 8000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "bus-c",
+    "name": "BUS-C",
+    "component": {
+     "type": "bus",
+     "nominalKv": 34.5
+    }
+   },
+   {
+    "id": "vt-c",
+    "name": "VT-C",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 34500.0,
+     "ratioSecondary": 115.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "f01",
+    "name": "Feeder 1",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f02",
+    "name": "Feeder 2",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f03",
+    "name": "Feeder 3",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f04",
+    "name": "Feeder 4",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f05",
+    "name": "Feeder 5",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f06",
+    "name": "Feeder 6",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f07",
+    "name": "Feeder 7",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f08",
+    "name": "Feeder 8",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f09",
+    "name": "Feeder 9",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f10",
+    "name": "Feeder 10",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f11",
+    "name": "Feeder 11",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f12",
+    "name": "Feeder 12",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "rt",
+    "name": "RT",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 8000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 300.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "rt-51",
+       "label": "rt-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "rt-21",
+       "label": "rt-21",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 12.0,
+        "unit": "secondaryOhms",
+        "mtaDeg": 80.0,
+        "offset": 0.0
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      },
+      {
+       "id": "rt-21-load-encroachment",
+       "label": "rt-21-load-encroachment",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 12.0,
+        "unit": "secondaryOhms",
+        "mtaDeg": 80.0,
+        "offset": 0.0,
+        "loadEncroachment": {
+         "type": "impedanceArc",
+         "reach": 4.0,
+         "positiveAngleDeg": 30.0,
+         "negativeAngleDeg": -30.0
+        }
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct-t",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct-t",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-c",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "vt-c",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-c",
+     "port": "pv"
+    }
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p1"
+    },
+    "to": {
+     "node": "f01",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p2"
+    },
+    "to": {
+     "node": "f02",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p3"
+    },
+    "to": {
+     "node": "f03",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p8",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p4"
+    },
+    "to": {
+     "node": "f04",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p9",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p5"
+    },
+    "to": {
+     "node": "f05",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p10",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p6"
+    },
+    "to": {
+     "node": "f06",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p11",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p7"
+    },
+    "to": {
+     "node": "f07",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p12",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p8"
+    },
+    "to": {
+     "node": "f08",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p13",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p9"
+    },
+    "to": {
+     "node": "f09",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p14",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p10"
+    },
+    "to": {
+     "node": "f10",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p15",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p11"
+    },
+    "to": {
+     "node": "f11",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p16",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p12"
+    },
+    "to": {
+     "node": "f12",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s17",
+    "kind": "signal",
+    "from": {
+     "node": "ct-t",
+     "port": "s"
+    },
+    "to": {
+     "node": "rt",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s18",
+    "kind": "signal",
+    "from": {
+     "node": "vt-c",
+     "port": "s"
+    },
+    "to": {
+     "node": "rt",
+     "port": "v"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "rt-51": {
+    "locationClass": "generatorSide",
+    "application": "gsuAsync",
+    "onGsu": true,
+    "atUnit": false,
+    "walks": [
+     {
+      "direction": "gridWard",
+      "end": "transformerTerminal",
+      "endedAt": "t1",
+      "port": "lv"
+     },
+     {
+      "direction": "unitWard",
+      "end": "bus",
+      "endedAt": "bus-c"
+     }
+    ],
+    "unitsBehind": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "options": {
+     "11": {
+      "availability": "available",
+      "limit": 6526.6,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 22.6,
+      "allUnitsOnly": true,
+      "configurations": 1
+     }
+    },
+    "diagnostics": [
+     "all-units-configuration-only"
+    ],
+    "diagnosticsAbsent": [
+     "configuration-enumeration-limit"
+    ]
+   },
+   "rt-21": {
+    "application": "gsuAsync",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "reachAtLoadAngle": 5.6697,
+    "options": {
+     "10": {
+      "availability": "available",
+      "limit": 3.0519,
+      "unit": "ohm primary",
+      "met": true,
+      "marginPercent": 65.2,
+      "allUnitsOnly": true,
+      "configurations": 1
+     }
+    },
+    "diagnostics": [
+     "all-units-configuration-only"
+    ],
+    "diagnosticsAbsent": [
+     "configuration-enumeration-limit"
+    ]
+   },
+   "rt-21-load-encroachment": {
+    "application": "gsuAsync",
+    "status": "incomplete",
+    "statusCode": "inputs-missing",
+    "options": {
+     "10": {
+      "availability": "missingInputs",
+      "allUnitsOnly": false,
+      "configurations": 0
+     }
+    },
+    "missing": [
+     {
+      "at": "project",
+      "path": "operatingConfigurations"
+     }
+    ],
+    "diagnostics": [
+     "configuration-enumeration-limit"
+    ],
+    "diagnosticsAbsent": [
+     "all-units-configuration-only"
+    ]
+   }
+  }
+ }
+}

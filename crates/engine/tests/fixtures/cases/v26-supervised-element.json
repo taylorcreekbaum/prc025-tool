@@ -1,0 +1,477 @@
+{
+ "id": "v26-supervised-element",
+ "title": "Exclusion 3: the supervised element is a distance element on the same current transformers, and the check covers the proviso only",
+ "source": "Findings V-26 and VB-21; architecture 15; PRC-025-2 Attachment 1, Exclusion 3; the standard's Option 1a example",
+ "notes": "Relay R1 at the terminals of the unit carries two distance elements: 21 reaches 5.917 ohm secondary on the load ray and meets Option 1a (limit 6.9865 ohm secondary); 21-long reaches 8.517 ohm and meets neither Option 1a nor Option 1b (7.735 ohm secondary in the standard's example). A fault detector that names the compliant 21 on its own CTs is Excluded; the tool has checked the proviso (the distance element is set in accordance with the standard) and says that the supervision itself rests on the justification. One that names the non-compliant 21 fails the check and is evaluated as a 50: 11 A secondary on 25000/5 is 55000 A against 42991.2 A (Option 2a). A claim that names the element itself, an overcurrent element, or a distance element fed from other CTs (relay R2 on the high side of the GSU names the 21 of R1) is a defect of the model: Exclusion 3 is for fault detectors employed to supervise the distance element, and a compliant 21 elsewhere in the plant excludes nothing.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "v26-supervised-element"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "ct2",
+    "name": "CT2",
+    "component": {
+     "type": "ct",
+     "primaryA": 3000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 346.5,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ct1",
+    "name": "CT1",
+    "component": {
+     "type": "ct",
+     "primaryA": 25000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "vt1",
+    "name": "VT1",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 24000.0,
+     "ratioSecondary": 120.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "g1",
+    "name": "G1",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "r1",
+    "name": "R1",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 25000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 200.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "r1-21",
+       "label": "r1-21",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 6.6,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "offset": 0.0
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      },
+      {
+       "id": "r1-21-long",
+       "label": "r1-21-long",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 9.5,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "offset": 0.0
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      },
+      {
+       "id": "r1-51",
+       "label": "r1-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 11.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "r1-50-fd",
+       "label": "r1-50-fd",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 11.0,
+        "unit": "secondaryAmps"
+       },
+       "currentInputs": [],
+       "exclusion": {
+        "exclusion": "e3",
+        "justification": "Fixture: fault detector that supervises the distance element against loss of potential",
+        "evidenceReference": "Fixture logic diagram",
+        "supervisedElement": "r1-21"
+       }
+      },
+      {
+       "id": "r1-50-fd-long",
+       "label": "r1-50-fd-long",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 11.0,
+        "unit": "secondaryAmps"
+       },
+       "currentInputs": [],
+       "exclusion": {
+        "exclusion": "e3",
+        "justification": "Fixture: fault detector that supervises the distance element against loss of potential",
+        "evidenceReference": "Fixture logic diagram",
+        "supervisedElement": "r1-21-long"
+       }
+      },
+      {
+       "id": "r1-50-self",
+       "label": "r1-50-self",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 11.0,
+        "unit": "secondaryAmps"
+       },
+       "currentInputs": [],
+       "exclusion": {
+        "exclusion": "e3",
+        "justification": "Fixture: fault detector that supervises the distance element against loss of potential",
+        "evidenceReference": "Fixture logic diagram",
+        "supervisedElement": "r1-50-self"
+       }
+      },
+      {
+       "id": "r1-50-names-51",
+       "label": "r1-50-names-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 11.0,
+        "unit": "secondaryAmps"
+       },
+       "currentInputs": [],
+       "exclusion": {
+        "exclusion": "e3",
+        "justification": "Fixture: fault detector that supervises the distance element against loss of potential",
+        "evidenceReference": "Fixture logic diagram",
+        "supervisedElement": "r1-51"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "r2",
+    "name": "R2",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 3000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "r2-50-other-cts",
+       "label": "r2-50-other-cts",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 3000.0,
+        "unit": "primaryAmps"
+       },
+       "currentInputs": [],
+       "exclusion": {
+        "exclusion": "e3",
+        "justification": "Fixture: fault detector that supervises the distance element against loss of potential",
+        "evidenceReference": "Fixture logic diagram",
+        "supervisedElement": "r1-21"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "ct2",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct1",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct1",
+     "port": "b"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "vt1",
+     "port": "p"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "ct2",
+     "port": "b"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "s6",
+    "kind": "signal",
+    "from": {
+     "node": "ct1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r1",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s7",
+    "kind": "signal",
+    "from": {
+     "node": "vt1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r1",
+     "port": "v"
+    }
+   },
+   {
+    "id": "s8",
+    "kind": "signal",
+    "from": {
+     "node": "ct2",
+     "port": "s"
+    },
+    "to": {
+     "node": "r2",
+     "port": "i"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "r1-21": {
+    "application": "syncGenerator",
+    "status": "compliant",
+    "statusCode": "meets-option"
+   },
+   "r1-21-long": {
+    "status": "nonCompliant",
+    "statusCode": "meets-no-option"
+   },
+   "r1-50-fd": {
+    "status": "excluded",
+    "statusCode": "exclusion-3",
+    "exclusion": {
+     "exclusion": "e3",
+     "check": "verified",
+     "effective": true
+    },
+    "supervisedElement": {
+     "elementId": "r1-21",
+     "valid": true,
+     "status": "compliant"
+    },
+    "diagnostics": [
+     "exclusion-3-supervision-not-verified"
+    ]
+   },
+   "r1-50-fd-long": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "exclusion": {
+     "exclusion": "e3",
+     "check": "failed",
+     "effective": false
+    },
+    "supervisedElement": {
+     "elementId": "r1-21-long",
+     "valid": true,
+     "status": "nonCompliant"
+    },
+    "diagnostics": [
+     "exclusion-check-failed"
+    ],
+    "diagnosticsAbsent": [
+     "exclusion-3-supervision-not-verified"
+    ],
+    "options": {
+     "2a": {
+      "availability": "available",
+      "limit": 42991.2,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 27.9
+     }
+    }
+   },
+   "r1-50-self": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "supervised-element-invalid"
+    ],
+    "supervisedElement": {
+     "elementId": "r1-50-self",
+     "valid": false
+    }
+   },
+   "r1-50-names-51": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "supervised-element-invalid"
+    ],
+    "supervisedElement": {
+     "elementId": "r1-51",
+     "valid": false
+    }
+   },
+   "r2-50-other-cts": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "supervised-element-invalid"
+    ],
+    "supervisedElement": {
+     "elementId": "r1-21",
+     "valid": false
+    }
+   }
+  }
+ }
+}

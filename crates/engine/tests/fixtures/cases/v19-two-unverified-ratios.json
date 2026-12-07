@@ -1,0 +1,320 @@
+{
+ "id": "v19-two-unverified-ratios",
+ "title": "A distance element with an unverified mismatch on its CT ratio and on its VT ratio: four combinations, and a mixed one decides",
+ "source": "Finding V-19; architecture 11.3 item 4; the standard's Option 1a example (700 MW, 903 MVA, 0.85 pf, 22 kV, GSU 346.5/22 kV)",
+ "notes": "CT1 is drawn 25000/5 and VT1 24000:120, both without a verified basis; the relay is programmed 20000/5 and 180. Option 1a (elected): S = 1549.54 MVA at 58.70 deg, V = 20.8095 kV, |Z_lim| = 0.27946 ohm primary. The mho (6.6 ohm secondary at 85 deg, through the origin) reaches 5.9168 ohm secondary on the load ray. Z_pri = Z_sec x VTR / CTR: installed and installed 0.23667 ohm (+15.3 %), CT programmed 0.29584 ohm (-5.9 %), VT programmed 0.21301 ohm (+23.8 %), both programmed 0.26626 ohm (+4.7 %). Forming the verdict twice (all installed, all programmed) finds two passes; the combination in which only the CT ratio is the programmed one fails. The verdicts differ: ReviewRequired, calculatedStatus = the verdict with the installed ratios. The 51 (11 A secondary) uses the CT ratio only: 55000 A and 44000 A against I_lim = 42991.2 A (Option 2a), met in both combinations, so its verdict stands with the Warning.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "v19-two-unverified-ratios"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 346.5,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ct1",
+    "name": "CT1",
+    "component": {
+     "type": "ct",
+     "primaryA": 25000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "unverified",
+      "reference": ""
+     }
+    }
+   },
+   {
+    "id": "vt1",
+    "name": "VT1",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 24000.0,
+     "ratioSecondary": 120.0,
+     "connection": "wye",
+     "basis": {
+      "source": "unverified",
+      "reference": ""
+     }
+    }
+   },
+   {
+    "id": "g1",
+    "name": "G1",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "r1",
+    "name": "R1",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 20000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 180.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "r1-21",
+       "label": "r1-21",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 6.6,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "offset": 0.0
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "optionOverride": "1a"
+      },
+      {
+       "id": "r1-51",
+       "label": "r1-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 11.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct1",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct1",
+     "port": "b"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "vt1",
+     "port": "p"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s5",
+    "kind": "signal",
+    "from": {
+     "node": "ct1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r1",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s6",
+    "kind": "signal",
+    "from": {
+     "node": "vt1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r1",
+     "port": "v"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "r1-21": {
+    "application": "syncGenerator",
+    "status": "reviewRequired",
+    "statusCode": "ratio-mismatch-unverified",
+    "calculatedStatus": "compliant",
+    "options": {
+     "1a": {
+      "availability": "available",
+      "limit": 0.2795,
+      "unit": "ohm primary",
+      "met": true,
+      "marginPercent": 15.3,
+      "rows": [
+       "1a"
+      ]
+     }
+    },
+    "ratioAlternatives": [
+     {
+      "programmedTakenFor": [],
+      "status": "compliant",
+      "governingOption": "1a",
+      "marginPercent": 15.3
+     },
+     {
+      "programmedTakenFor": [
+       "i"
+      ],
+      "status": "nonCompliant",
+      "governingOption": "1a",
+      "marginPercent": -5.9
+     },
+     {
+      "programmedTakenFor": [
+       "v"
+      ],
+      "status": "compliant",
+      "governingOption": "1a",
+      "marginPercent": 23.8
+     },
+     {
+      "programmedTakenFor": [
+       "i",
+       "v"
+      ],
+      "status": "compliant",
+      "governingOption": "1a",
+      "marginPercent": 4.7
+     }
+    ],
+    "diagnostics": [
+     "ct-ratio-mismatch",
+     "vt-ratio-mismatch",
+     "ratio-mismatch-unverified"
+    ]
+   },
+   "r1-51": {
+    "application": "syncGenerator",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "options": {
+     "2a": {
+      "availability": "available",
+      "limit": 42991.2,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 27.9
+     }
+    },
+    "ratioAlternatives": [
+     {
+      "programmedTakenFor": [],
+      "status": "compliant"
+     },
+     {
+      "programmedTakenFor": [
+       "i"
+      ],
+      "status": "compliant"
+     }
+    ],
+    "diagnostics": [
+     "ct-ratio-mismatch",
+     "ratio-mismatch-unverified"
+    ],
+    "diagnosticsAbsent": [
+     "vt-ratio-mismatch"
+    ]
+   }
+  }
+ }
+}

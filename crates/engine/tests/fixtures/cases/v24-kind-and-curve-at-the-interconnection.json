@@ -1,0 +1,324 @@
+{
+ "id": "v24-kind-and-curve-at-the-interconnection",
+ "title": "A definite-time overcurrent element is entered in one way, as a 50 with its delay, and has one status",
+ "source": "Findings V-24 and VB-20; architecture 9.1 and 9.3; PRC-025-2 Table 1 Option 15a and the guidelines for Options 15a and 15b",
+ "notes": "Relay on the high side of the GSU of a 700 MW, 903 MVA unit. Option 15a: S = 1.15 x (700 + j921.06) MVA at 0.85 x 345 kV gives I_lim = 2619.3 A; every element is set at 3000 A. A 50 with a delay of 0.5 s that trips by itself is named by no row of Table 1 (the row names the instantaneous element as the supervisory element of a communication-assisted scheme): the limit of the row is calculated and the element is put up for review (no-table1-row). The same relay entered as a 51 with a definite-time curve would have received the verdict of the 51 row; that entry is refused (overcurrent-kind-contradicts-curve), and so is a 50 with an inverse-time curve. The inverse-time 51 and the supervisory 50 of a scheme that trips on loss of communications are rows of Table 1.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "v24-kind-and-curve-at-the-interconnection"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "bus-a",
+    "name": "BUS-A",
+    "component": {
+     "type": "bus",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "ct-h",
+    "name": "CT-H",
+    "component": {
+     "type": "ct",
+     "primaryA": 3000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 346.5,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "g1",
+    "name": "G1",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "rh",
+    "name": "RH",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 3000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "rh-50-definite-time",
+       "label": "rh-50-definite-time",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 3000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "definiteTime",
+         "definiteTimeS": 0.5
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "rh-51-definite-time",
+       "label": "rh-51-definite-time",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 3000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "definiteTime",
+         "definiteTimeS": 0.5
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "rh-50-inverse",
+       "label": "rh-50-inverse",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 3000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "rh-51-inverse",
+       "label": "rh-51-inverse",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 3000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "rh-50-supervisor",
+       "label": "rh-50-supervisor",
+       "function": {
+        "type": "overcurrent",
+        "kind": "instantaneous50",
+        "pickup": 3000.0,
+        "unit": "primaryAmps"
+       },
+       "currentInputs": [],
+       "scheme": "commSchemeSupervisorTripsOnLoss"
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "bus-a",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "bus-a",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-h",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct-h",
+     "port": "b"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s5",
+    "kind": "signal",
+    "from": {
+     "node": "ct-h",
+     "port": "s"
+    },
+    "to": {
+     "node": "rh",
+     "port": "i"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "rh-50-definite-time": {
+    "locationClass": "interconnection",
+    "application": "interconnectionSync",
+    "status": "reviewRequired",
+    "statusCode": "beyond-table1",
+    "calculatedStatus": "compliant",
+    "beyondTable1": [
+     "no-table1-row"
+    ],
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 2619.3,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 14.5,
+      "rows": [
+       "15a"
+      ]
+     }
+    }
+   },
+   "rh-51-definite-time": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "overcurrent-kind-contradicts-curve"
+    ],
+    "diagnosticsAt": {
+     "overcurrent-kind-contradicts-curve": [
+      "function.kind"
+     ]
+    }
+   },
+   "rh-50-inverse": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "overcurrent-kind-contradicts-curve"
+    ],
+    "diagnosticsAt": {
+     "overcurrent-kind-contradicts-curve": [
+      "function.kind"
+     ]
+    }
+   },
+   "rh-51-inverse": {
+    "application": "interconnectionSync",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "beyondTable1": [],
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 2619.3,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 14.5
+     },
+     "15b": {
+      "availability": "missingInputs"
+     }
+    }
+   },
+   "rh-50-supervisor": {
+    "application": "interconnectionSync",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "beyondTable1": [],
+    "diagnosticsAbsent": [
+     "overcurrent-kind-contradicts-curve"
+    ],
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 2619.3,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 14.5
+     }
+    }
+   }
+  }
+ }
+}

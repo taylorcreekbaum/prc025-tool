@@ -209,6 +209,40 @@ fn defaults_cannot_produce_a_pass() {
     let simulation = SimulationResult::default();
     assert!(simulation.case.is_empty() && simulation.location.is_none());
     assert_eq!(SyncGenerator::default().not_counted_basis, "");
+
+    // Finding V-20: the tolerances on the side that favours Option 5b and
+    // the checks of Exclusions 6 and 7 have no default. A tolerance entered
+    // without its low-side value, or a time tolerance with one of its two
+    // terms, holds "not entered" there, never zero.
+    let percent: PickupTolerance =
+        serde_json::from_value(json!({ "type": "percent", "plusPercent": 5.0 })).unwrap();
+    assert_eq!(
+        percent,
+        PickupTolerance::Percent {
+            minus_percent: None,
+            plus_percent: Some(5.0)
+        }
+    );
+    let band: PickupTolerance =
+        serde_json::from_value(json!({ "type": "band", "mustTripMultiple": 1.2 })).unwrap();
+    assert_eq!(
+        band,
+        PickupTolerance::Band {
+            no_trip_multiple: None,
+            must_trip_multiple: Some(1.2)
+        }
+    );
+    let time: TimeTolerance = serde_json::from_value(json!({ "minusPercent": 5.0 })).unwrap();
+    assert_eq!((time.minus_percent, time.minus_seconds), (Some(5.0), None));
+    assert_eq!(TimeTolerance::default(), TimeTolerance { minus_percent: None, minus_seconds: None });
+    // An explicit zero is an entry and states "no tolerance".
+    let none: TimeTolerance =
+        serde_json::from_value(json!({ "minusPercent": 0.0, "minusSeconds": 0.0 })).unwrap();
+    assert_eq!((none.minus_percent, none.minus_seconds), (Some(0.0), Some(0.0)));
+    for template in default_elements() {
+        assert_eq!(template.element.pickup_tolerance, None, "{}", template.id);
+        assert_eq!(template.element.time_tolerance, None, "{}", template.id);
+    }
 }
 
 #[test]
@@ -1709,6 +1743,14 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "vb11-uat-high-voltage-winding-on-the-wrong-port",
     "vb12-51vr-at-calculated-voltage",
     "vb12-51vr-at-full-voltage",
+    "v19-two-unverified-ratios",
+    "v20-tolerance-not-entered",
+    "v21-negative-offset",
+    "v24-kind-and-curve-at-the-interconnection",
+    "v25-two-plants-on-one-grid",
+    "v26-supervised-element",
+    "vb18-twelve-feeders",
+    "vb21-diagnostic-scope",
 );
 
 /// Version 1 files, one per case of the migration (architecture 20.3).
@@ -1790,6 +1832,19 @@ fn case_fixtures_follow_the_contract() {
             }
         }
 
+        // Diagnostics expected somewhere in the evaluation, on an element
+        // or in `Evaluation.diagnostics`, and diagnostics expected nowhere.
+        if let Some(anywhere) = case["expected"].get("anywhere") {
+            for (key, codes) in anywhere.as_object().unwrap() {
+                assert!(["diagnostics", "diagnosticsAbsent"].contains(&key.as_str()), "{name}");
+                for code in strings(codes) {
+                    assert!(diagnostic(&code), "{name}: diagnostic {code}");
+                }
+            }
+        }
+        for key in case["expected"].as_object().unwrap().keys() {
+            assert!(["elements", "anywhere"].contains(&key.as_str()), "{name}: {key}");
+        }
         let expected = case["expected"]["elements"].as_object().unwrap();
         assert!(!expected.is_empty(), "{name}");
         for (element_id, expectation) in expected {
@@ -1837,12 +1892,15 @@ fn case_fixtures_follow_the_contract() {
                         for missing in value.as_array().unwrap() {
                             let id = missing["at"].as_str().unwrap();
                             assert!(
-                                node_ids.contains(id) || element_ids.contains(id),
+                                id == "project" || node_ids.contains(id) || element_ids.contains(id),
                                 "{at}: missing input at {id}"
                             );
                             let path = missing["path"].as_str().unwrap();
                             let root = path.split(['.', '[']).next().unwrap();
-                            let known = if node_ids.contains(id) {
+                            let known = if id == "project" {
+                                // Target `project` (architecture 19.2).
+                                serde_json::to_value(project).unwrap().get(root).is_some()
+                            } else if node_ids.contains(id) {
                                 root == "component"
                             } else {
                                 serde_json::to_value(default_elements()[0].element.clone())
@@ -1886,10 +1944,29 @@ fn case_fixtures_follow_the_contract() {
                                         "restraintVoltagePu",
                                         "restraintMultiplier",
                                         "effectivePickup",
+                                        "allUnitsOnly",
+                                        "configurations",
+                                        "rows",
                                     ]
                                     .contains(&key.as_str()),
                                     "{at}: option key {key}"
                                 );
+                                match key.as_str() {
+                                    // `OptionResult.allUnitsOnly` and the
+                                    // number of configuration outcomes.
+                                    "allUnitsOnly" => assert!(expected.is_boolean(), "{at}"),
+                                    "configurations" => assert!(expected.is_u64(), "{at}"),
+                                    // Ids of `OptionResult.rows`.
+                                    "rows" => {
+                                        for row in strings(expected) {
+                                            assert!(
+                                                catalog.options.iter().any(|o| o.id == row),
+                                                "{at}: Table 1 row {row}"
+                                            );
+                                        }
+                                    }
+                                    _ => {}
+                                }
                                 // The margin has the sign of the outcome
                                 // (architecture 10.2).
                                 if key == "marginPercent" {
@@ -1945,6 +2022,82 @@ fn case_fixtures_follow_the_contract() {
                         assert!(value["effective"].is_boolean(), "{at}");
                     }
                     "settings" => assert!(value.is_object(), "{at}"),
+                    // `Derivation.walks` (architecture 5.4).
+                    "walks" => {
+                        for walk in value.as_array().unwrap() {
+                            {
+                                let _: crate::result::WalkDirection = parse(&walk["direction"], &at);
+                            };
+                            {
+                                let _: crate::result::WalkEndKind = parse(&walk["end"], &at);
+                            };
+                            if let Some(id) = walk.get("endedAt").and_then(Value::as_str) {
+                                assert!(node_ids.contains(id), "{at}: walk ends at {id}");
+                            }
+                        }
+                    }
+                    // The counted generating units behind the element.
+                    "unitsBehind" => {
+                        for id in strings(value) {
+                            let unit = project.nodes.iter().find(|n| n.id == id);
+                            assert!(
+                                unit.is_some_and(|n| matches!(
+                                    n.component,
+                                    Component::SyncGenerator(_) | Component::AsyncResource(_)
+                                )),
+                                "{at}: {id} is not a generating unit"
+                            );
+                        }
+                    }
+                    // `ElementResult.ratioAlternatives` (architecture 11.3).
+                    "ratioAlternatives" => {
+                        let alternatives = value.as_array().unwrap();
+                        // 2^n combinations, the first with every installed
+                        // ratio as drawn.
+                        assert!(alternatives.len().is_power_of_two(), "{at}");
+                        assert!(alternatives.len() >= 2, "{at}");
+                        assert_eq!(alternatives[0]["programmedTakenFor"], json!([]), "{at}");
+                        let mut seen = BTreeSet::new();
+                        for alternative in alternatives {
+                            let inputs = strings(&alternative["programmedTakenFor"]);
+                            for input in &inputs {
+                                assert!(input_ids.contains(input.as_str()), "{at}: input {input}");
+                            }
+                            assert!(seen.insert(inputs), "{at}: a combination is listed twice");
+                            let verdict: Status = parse(&alternative["status"], &at);
+                            assert!(
+                                matches!(verdict, Status::Compliant | Status::NonCompliant),
+                                "{at}"
+                            );
+                            if let Some(margin) = alternative.get("marginPercent") {
+                                assert_eq!(
+                                    margin.as_f64().unwrap() > 0.0,
+                                    verdict == Status::Compliant,
+                                    "{at}: margin and verdict of a combination"
+                                );
+                            }
+                        }
+                    }
+                    // `ExclusionResult.supervisedElement` (architecture 15).
+                    "supervisedElement" => {
+                        let id = value["elementId"].as_str().unwrap();
+                        assert!(value["valid"].is_boolean(), "{at}");
+                        if value["valid"] == json!(true) {
+                            assert!(element_ids.contains(id), "{at}: element {id}");
+                            let _: Status = parse(&value["status"], &at);
+                        } else {
+                            assert!(value.get("status").is_none(), "{at}");
+                        }
+                    }
+                    // `AcceptanceResult.unknownCodes` (architecture 16.3).
+                    "unknownAcceptanceCodes" => {
+                        for code in strings(value) {
+                            assert!(
+                                !catalog.beyond_table1.iter().any(|b| b.code.as_str() == code),
+                                "{at}: {code} is a beyond-Table-1 code"
+                            );
+                        }
+                    }
                     other => panic!("{at}: unknown expectation \"{other}\""),
                 }
             }
@@ -2434,6 +2587,112 @@ fn v1_kind_and_curve_that_disagree_are_reported() {
     for index in 3..6 {
         assert_eq!(note(index), None, "element {index}");
     }
+}
+
+/// Finding V-28: the catalogue carries the four text columns of every row
+/// of Table 1 exactly as `spec/table1.json` holds them, and an option
+/// result carries them as rows, so that the evidence shows the row applied.
+#[test]
+fn table1_texts_match_the_specification() {
+    let spec: Value = serde_json::from_str(include_str!("../../../../spec/table1.json")).unwrap();
+    let rows = spec["options"].as_array().unwrap();
+    let options = catalog().options;
+    assert_eq!(rows.len(), options.len());
+    for (row, option) in rows.iter().zip(&options) {
+        assert_eq!(row["id"], json!(option.id));
+        assert_eq!(row["application"], json!(option.application_text), "{}", option.id);
+        assert_eq!(row["relay_type_text"], json!(option.relay_type_text), "{}", option.id);
+        assert_eq!(row["bus_voltage_text"], json!(option.bus_voltage_text), "{}", option.id);
+        assert_eq!(
+            row["setting_criteria_text"],
+            json!(option.setting_criteria_text),
+            "{}",
+            option.id
+        );
+        assert!(!option.application_text.is_empty() && !option.relay_type_text.is_empty());
+    }
+    // Options 15a and 18 name the instantaneous element only as the
+    // supervisory element of a communication-assisted scheme (architecture
+    // 9.3 rests on this wording).
+    for id in ["15a", "15b", "18"] {
+        let option = options.iter().find(|o| o.id == id).unwrap();
+        assert!(option.relay_type_text.starts_with(
+            "Phase instantaneous overcurrent supervisory element (e.g., 50) – associated with current-based, communication-assisted schemes"
+        ));
+        // Option 18 prints "Phase" with a capital letter.
+        assert!(option.relay_type_text.contains("hase time overcurrent relay (e.g., 51)"));
+    }
+    // The sample result carries the row of its option, all four columns.
+    let evaluation = samples::full_evaluation();
+    let option = &evaluation.elements[0].options[0];
+    assert_eq!(option.rows.len(), 1);
+    let row = &option.rows[0];
+    let info = options.iter().find(|o| o.id == option.option).unwrap();
+    assert_eq!(row.option, info.id);
+    assert_eq!(
+        (&row.application_text, &row.relay_type_text, &row.bus_voltage_text, &row.setting_criteria_text),
+        (&info.application_text, &info.relay_type_text, &info.bus_voltage_text, &info.setting_criteria_text)
+    );
+}
+
+/// Finding V-29: the workspace declares the MIT licence (owner decision D9)
+/// and the licence text is in the repository beside the manifest.
+#[test]
+fn licence_file_accompanies_the_declared_licence() {
+    let manifest = include_str!("../../../../Cargo.toml");
+    assert!(manifest.contains("license = \"MIT\""));
+    let licence = include_str!("../../../../LICENSE");
+    assert!(licence.starts_with("MIT License"));
+    assert!(licence.contains("Permission is hereby granted, free of charge"));
+    assert!(licence.contains("The above copyright notice and this permission notice shall be included"));
+}
+
+/// Finding VB-16: every code is a value of a closed, exported type, and the
+/// type and the catalogue table come from one list.
+#[test]
+fn codes_are_closed_sets() {
+    use crate::catalog::{BeyondTable1Code, DiagnosticCode, StatusCode};
+    let catalog = catalog();
+    let listed: Vec<DiagnosticCode> = catalog.diagnostics.iter().map(|d| d.code).collect();
+    assert_eq!(listed, DiagnosticCode::ALL);
+    let listed: Vec<StatusCode> = catalog.status_codes.iter().map(|s| s.code).collect();
+    assert_eq!(listed, StatusCode::ALL);
+    let listed: Vec<BeyondTable1Code> = catalog.beyond_table1.iter().map(|b| b.code).collect();
+    assert_eq!(listed, BeyondTable1Code::ALL);
+    // The JSON form is the kebab-case code, and nothing else is accepted.
+    assert_eq!(
+        serde_json::to_value(DiagnosticCode::CtRatioMismatch).unwrap(),
+        json!("ct-ratio-mismatch")
+    );
+    assert_eq!(DiagnosticCode::CtRatioMismatch.to_string(), "ct-ratio-mismatch");
+    assert_eq!(
+        serde_json::from_value::<StatusCode>(json!("beyond-table1")).unwrap(),
+        StatusCode::BeyondTable1
+    );
+    assert_eq!(
+        serde_json::from_value::<BeyondTable1Code>(json!("no-table1-row")).unwrap(),
+        BeyondTable1Code::NoTable1Row
+    );
+    assert!(serde_json::from_value::<DiagnosticCode>(json!("not-a-code")).is_err());
+    assert!(serde_json::from_value::<StatusCode>(json!("ct-ratio-mismatch")).is_err());
+    for code in DiagnosticCode::ALL {
+        assert_eq!(serde_json::to_value(code).unwrap(), json!(code.as_str()));
+    }
+    // The TypeScript side sees the same closed sets.
+    let cfg = ts_rs::Config::default();
+    let declaration = DiagnosticCode::decl(&cfg);
+    assert!(declaration.contains("\"all-units-configuration-only\""), "{declaration}");
+    assert!(StatusCode::decl(&cfg).contains("\"ratio-mismatch-unverified\""));
+    assert!(BeyondTable1Code::decl(&cfg).contains("\"uat-feeder-shared\""));
+    // The typed fields of the result.
+    let evaluation = samples::full_evaluation();
+    let element = &evaluation.elements[0];
+    assert_eq!(element.status_code, StatusCode::BeyondTable1);
+    assert_eq!(element.beyond_table1[0].code, BeyondTable1Code::MultiWindingTransformer);
+    let text = serde_json::to_value(element).unwrap();
+    assert_eq!(text["statusCode"], json!("beyond-table1"));
+    assert_eq!(text["options"][0]["beyondTable1"], json!(["multi-winding-transformer"]));
+    assert_eq!(text["generation"]["reactiveDevices"][0]["kind"], json!("statcom"));
 }
 
 /// Section 18 of the architecture and `catalog().diagnostics` are the same

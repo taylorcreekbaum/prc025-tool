@@ -1,0 +1,456 @@
+{
+ "id": "v25-two-plants-on-one-grid",
+ "title": "Two plants on one grid symbol: the relays on the two export lines of plant A do not count the units of plant B",
+ "source": "Findings V-25 and VB-21; architecture 5.3 (outcome bothSidesReachGrid) and 16.3; PRC-025-2 Attachment 1, multiple lines",
+ "notes": "Plant A (180 MW reported, 200 MVA at 0.9 pf) exports over two lines to the grid symbol; plant B (450 MW, 500 MVA at 0.9 pf) over a third line to the same symbol. Removing CT-A1 does not split the network. Behind = every node connected to the cut without passing a node that holds a grid symbol: plant A alone. Option 15a at 0.85 x 230 kV: plant A gives I_lim = 954.9 A, and the pickup of 960 A meets it (+0.5 %). With every connected unit counted, plant B would be added through the grid symbol and the limit would be 3342.1 A (-71.3 %), a criterion that is not that of the plant. The element stays beyond Table 1 (multiple-lines). An acceptance that names the reason takes effect; an entry of covers that is not a reason code is reported (acceptance-code-unknown) and covers nothing.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "v25-two-plants-on-one-grid"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 230.0
+    }
+   },
+   {
+    "id": "la1",
+    "name": "LA1",
+    "component": {
+     "type": "line",
+     "nominalKv": 230.0,
+     "exportOnly": true
+    }
+   },
+   {
+    "id": "la2",
+    "name": "LA2",
+    "component": {
+     "type": "line",
+     "nominalKv": 230.0,
+     "exportOnly": true
+    }
+   },
+   {
+    "id": "ct-a1",
+    "name": "CT-A1",
+    "component": {
+     "type": "ct",
+     "primaryA": 1200.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "bus-a",
+    "name": "BUS-A",
+    "component": {
+     "type": "bus",
+     "nominalKv": 230.0
+    }
+   },
+   {
+    "id": "t-a",
+    "name": "T-A",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 200.0,
+     "hvKv": 230.0,
+     "lvKv": 18.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 230.0
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 200.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "g-a",
+    "name": "G-A",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 200.0,
+     "ratedPf": 0.9,
+     "ratedKv": 18.0,
+     "grossMwReported": 180.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "lb",
+    "name": "LB",
+    "component": {
+     "type": "line",
+     "nominalKv": 230.0,
+     "exportOnly": true
+    }
+   },
+   {
+    "id": "t-b",
+    "name": "T-B",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 500.0,
+     "hvKv": 230.0,
+     "lvKv": 20.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 230.0
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 500.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "g-b",
+    "name": "G-B",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 500.0,
+     "ratedPf": 0.9,
+     "ratedKv": 20.0,
+     "grossMwReported": 450.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "ra",
+    "name": "RA",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 1200.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "ra-51",
+       "label": "ra-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "ra-51-accepted",
+       "label": "ra-51-accepted",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": [],
+       "acceptance": {
+        "acceptedBy": "A. Engineer",
+        "date": "2026-02-01",
+        "justification": "Fixture: both lines of plant A are export-only and the criterion of plant A applies",
+        "reference": "Fixture calculation C-2",
+        "covers": [
+         "multiple-lines",
+         "several-lines"
+        ]
+       }
+      },
+      {
+       "id": "ra-51-misspelt",
+       "label": "ra-51-misspelt",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": [],
+       "acceptance": {
+        "acceptedBy": "A. Engineer",
+        "date": "2026-02-01",
+        "justification": "Fixture: both lines of plant A are export-only and the criterion of plant A applies",
+        "reference": "Fixture calculation C-2",
+        "covers": [
+         "multiple-line"
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "la1",
+     "port": "b"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "la2",
+     "port": "b"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "la1",
+     "port": "a"
+    },
+    "to": {
+     "node": "ct-a1",
+     "port": "b"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "ct-a1",
+     "port": "a"
+    },
+    "to": {
+     "node": "bus-a",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "la2",
+     "port": "a"
+    },
+    "to": {
+     "node": "bus-a",
+     "port": "p1"
+    }
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "bus-a",
+     "port": "p2"
+    },
+    "to": {
+     "node": "t-a",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "t-a",
+     "port": "lv"
+    },
+    "to": {
+     "node": "g-a",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p8",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "lb",
+     "port": "b"
+    }
+   },
+   {
+    "id": "p9",
+    "kind": "power",
+    "from": {
+     "node": "lb",
+     "port": "a"
+    },
+    "to": {
+     "node": "t-b",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p10",
+    "kind": "power",
+    "from": {
+     "node": "t-b",
+     "port": "lv"
+    },
+    "to": {
+     "node": "g-b",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s11",
+    "kind": "signal",
+    "from": {
+     "node": "ct-a1",
+     "port": "s"
+    },
+    "to": {
+     "node": "ra",
+     "port": "i"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "ra-51": {
+    "locationClass": "interconnection",
+    "application": "interconnectionSync",
+    "split": "bothSidesReachGrid",
+    "beyondTable1": [
+     "multiple-lines"
+    ],
+    "unitsBehind": [
+     "g-a"
+    ],
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 954.9,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 0.5
+     }
+    },
+    "status": "reviewRequired",
+    "statusCode": "beyond-table1",
+    "calculatedStatus": "compliant"
+   },
+   "ra-51-accepted": {
+    "locationClass": "interconnection",
+    "application": "interconnectionSync",
+    "split": "bothSidesReachGrid",
+    "beyondTable1": [
+     "multiple-lines"
+    ],
+    "unitsBehind": [
+     "g-a"
+    ],
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 954.9,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 0.5
+     }
+    },
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "diagnostics": [
+     "acceptance-code-unknown"
+    ],
+    "diagnosticsAbsent": [
+     "acceptance-does-not-cover"
+    ],
+    "unknownAcceptanceCodes": [
+     "several-lines"
+    ]
+   },
+   "ra-51-misspelt": {
+    "locationClass": "interconnection",
+    "application": "interconnectionSync",
+    "split": "bothSidesReachGrid",
+    "beyondTable1": [
+     "multiple-lines"
+    ],
+    "unitsBehind": [
+     "g-a"
+    ],
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 954.9,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 0.5
+     }
+    },
+    "status": "reviewRequired",
+    "statusCode": "beyond-table1",
+    "calculatedStatus": "compliant",
+    "diagnostics": [
+     "acceptance-code-unknown",
+     "acceptance-does-not-cover"
+    ],
+    "unknownAcceptanceCodes": [
+     "multiple-line"
+    ]
+   }
+  }
+ }
+}

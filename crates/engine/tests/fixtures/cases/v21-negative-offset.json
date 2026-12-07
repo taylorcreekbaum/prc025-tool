@@ -1,0 +1,288 @@
+{
+ "id": "v21-negative-offset",
+ "title": "A negative offset where the form states a reverse reach is out of range; the signed form accepts it",
+ "source": "Finding V-21; architecture 12.1 and 19.3 item 4; the standard's Option 1a example",
+ "notes": "Three distance elements on the arrangement of the standard's Option 1a example (limit 6.9865 ohm secondary at 58.70 deg). In the form forwardReachAndReverseOffset the offset is a reach behind the origin and is not negative; -2.5 read as entered would put Z_R on the forward side, take the origin out of the circle and shorten the reach on the load ray from 7.441 ohm (offset 0) to 6.480 ohm: value-out-of-range at function.offset, element Incomplete. The same holds for the reverse reactive reach of a quadrilateral. In the form diameterAndOffset the offset is signed: diameter 10.8 ohm and offset -2.5 ohm are a circle from -2.5 to +8.3 ohm on the 85 degree line, which contains the origin and reaches 7.845 ohm on the load ray.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "v21-negative-offset"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 346.5,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ct1",
+    "name": "CT1",
+    "component": {
+     "type": "ct",
+     "primaryA": 25000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "vt1",
+    "name": "VT1",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 24000.0,
+     "ratioSecondary": 120.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "g1",
+    "name": "G1",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "r1",
+    "name": "R1",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 25000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 200.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "r1-21-negative-reverse-offset",
+       "label": "r1-21-negative-reverse-offset",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 8.3,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "offset": -2.5,
+        "offsetForm": "forwardReachAndReverseOffset"
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      },
+      {
+       "id": "r1-21-diameter-and-offset",
+       "label": "r1-21-diameter-and-offset",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 10.8,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "offset": -2.5,
+        "offsetForm": "diameterAndOffset"
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      },
+      {
+       "id": "r1-21-quadrilateral",
+       "label": "r1-21-quadrilateral",
+       "function": {
+        "type": "distance",
+        "shape": "quadrilateral",
+        "reach": 8.3,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "offset": -1.0,
+        "resistiveReach": 4.0
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct1",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct1",
+     "port": "b"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "vt1",
+     "port": "p"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s5",
+    "kind": "signal",
+    "from": {
+     "node": "ct1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r1",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s6",
+    "kind": "signal",
+    "from": {
+     "node": "vt1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r1",
+     "port": "v"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "r1-21-negative-reverse-offset": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "value-out-of-range"
+    ],
+    "diagnosticsAt": {
+     "value-out-of-range": [
+      "function.offset"
+     ]
+    }
+   },
+   "r1-21-quadrilateral": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "value-out-of-range"
+    ],
+    "diagnosticsAt": {
+     "value-out-of-range": [
+      "function.offset"
+     ]
+    }
+   },
+   "r1-21-diameter-and-offset": {
+    "application": "syncGenerator",
+    "diagnosticsAbsent": [
+     "value-out-of-range"
+    ],
+    "reachAtLoadAngle": 7.845,
+    "options": {
+     "1a": {
+      "availability": "available",
+      "limit": 0.2795,
+      "unit": "ohm primary",
+      "met": false,
+      "marginPercent": -12.3
+     }
+    }
+   }
+  }
+ }
+}

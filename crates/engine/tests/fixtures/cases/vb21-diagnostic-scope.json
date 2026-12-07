@@ -1,0 +1,354 @@
+{
+ "id": "vb21-diagnostic-scope",
+ "title": "A transformer without a role concerns every element connected to it; an edge raises one edge diagnostic",
+ "source": "Finding VB-21; architecture 3.3 and 4.2",
+ "notes": "Transformer T-X on the 345 kV bus beside the GSU has no role. As a unit auxiliary transformer it would be opened for the classes of section 5.5, as an interconnection transformer or a second GSU it would change the paths that the classes and the voltages are read from: until the role is entered the location of no element connected to it is known, on the high side of the GSU (RH) or at the generator (RG, connected to it through the GSU). Both are Incomplete; neither is evaluated on a guess. The signal edge from CT-H to port z of RH names a port the relay does not have: it raises edge-dangling and nothing else, although a signal edge that ends on something that is not an input is also what signal-wiring-invalid describes.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "vb21-diagnostic-scope"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "bus-h",
+    "name": "BUS-H",
+    "component": {
+     "type": "bus",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "ct-h",
+    "name": "CT-H",
+    "component": {
+     "type": "ct",
+     "primaryA": 3000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 346.5,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ct-g",
+    "name": "CT-G",
+    "component": {
+     "type": "ct",
+     "primaryA": 25000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "g1",
+    "name": "G1",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null
+    }
+   },
+   {
+    "id": "t-x",
+    "name": "T-X",
+    "component": {
+     "type": "transformer2W",
+     "role": null,
+     "maxMva": 50.0,
+     "hvKv": 345.0,
+     "lvKv": 13.8,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 345.0
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 50.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 8.0,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ld",
+    "name": "LD",
+    "component": {
+     "type": "load",
+     "mva": 30.0
+    }
+   },
+   {
+    "id": "rh",
+    "name": "RH",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 3000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "rh-51",
+       "label": "rh-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 3000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      }
+     ]
+    }
+   },
+   {
+    "id": "rg",
+    "name": "RG",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 25000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "rg-51",
+       "label": "rg-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 11.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "bus-h",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "bus-h",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-h",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct-h",
+     "port": "b"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct-g",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "ct-g",
+     "port": "b"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "bus-h",
+     "port": "p2"
+    },
+    "to": {
+     "node": "t-x",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "t-x",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ld",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s8",
+    "kind": "signal",
+    "from": {
+     "node": "ct-h",
+     "port": "s"
+    },
+    "to": {
+     "node": "rh",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s9",
+    "kind": "signal",
+    "from": {
+     "node": "ct-g",
+     "port": "s"
+    },
+    "to": {
+     "node": "rg",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s10",
+    "kind": "signal",
+    "from": {
+     "node": "ct-h",
+     "port": "s"
+    },
+    "to": {
+     "node": "rh",
+     "port": "z"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "rh-51": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "transformer-role-missing"
+    ]
+   },
+   "rg-51": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "transformer-role-missing"
+    ]
+   }
+  },
+  "anywhere": {
+   "diagnostics": [
+    "edge-dangling",
+    "transformer-role-missing"
+   ],
+   "diagnosticsAbsent": [
+    "signal-wiring-invalid",
+    "edge-kind-mismatch"
+   ]
+  }
+ }
+}

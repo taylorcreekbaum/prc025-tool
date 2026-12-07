@@ -1,0 +1,439 @@
+{
+ "id": "v20-tolerance-not-entered",
+ "title": "A tolerance entered without its low-side value is a missing input of Option 5b and of the exclusion checks, never zero",
+ "source": "Finding V-20; architecture 14.2, 14.4 and 15",
+ "notes": "Feeder relay of three 40 MVA resources at 0.85 pf (application asyncGenerator, not on the GSU). Option 5a: 1.30 x 120 MVA at 21.905 kV gives I_lim = 4111.7 A; the pickup of 5000 A meets it, so each element is Compliant by Option 5a (D1). Option 5b reads the lowest pickup and the fastest time. Entered without minusPercent, without noTripMultiple, or with one of the two terms of the time tolerance, Option 5b is missingInputs with the path of the value that is not entered; read as zero, the absent value would raise the lowest pickup or the fastest time and favour the test. An entered zero is a value: rf-51-zero has Option 5b available. A claim of Exclusion 7 whose check lacks the low-side tolerance leaves the element Incomplete.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "v20-tolerance-not-entered"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "bus-h",
+    "name": "BUS-H",
+    "component": {
+     "type": "bus",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 150.0,
+     "hvKv": 346.5,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 150.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "bus-c",
+    "name": "BUS-C",
+    "component": {
+     "type": "bus",
+     "nominalKv": 22.0
+    }
+   },
+   {
+    "id": "ct-f",
+    "name": "CT-F",
+    "component": {
+     "type": "ct",
+     "primaryA": 5000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "bus-p",
+    "name": "BUS-P",
+    "component": {
+     "type": "bus",
+     "nominalKv": 22.0
+    }
+   },
+   {
+    "id": "res",
+    "name": "RES",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 40.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "unitCount": 3,
+     "capabilityCurve": {
+      "points": [
+       {
+        "timeS": 0.0,
+        "multiple": 1.1
+       },
+       {
+        "timeS": 10.0,
+        "multiple": 1.0
+       }
+      ],
+      "interpolation": "step",
+      "reference": "Fixture data sheet"
+     }
+    }
+   },
+   {
+    "id": "rf",
+    "name": "RF",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 5000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "rf-51-no-minus",
+       "label": "rf-51-no-minus",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": [],
+       "pickupTolerance": {
+        "type": "percent",
+        "plusPercent": 5.0
+       },
+       "timeTolerance": {
+        "minusPercent": 0.0,
+        "minusSeconds": 0.0
+       }
+      },
+      {
+       "id": "rf-51-band-no-low",
+       "label": "rf-51-band-no-low",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": [],
+       "pickupTolerance": {
+        "type": "band",
+        "mustTripMultiple": 1.2
+       },
+       "timeTolerance": {
+        "minusPercent": 0.0,
+        "minusSeconds": 0.0
+       }
+      },
+      {
+       "id": "rf-51-time-one-term",
+       "label": "rf-51-time-one-term",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": [],
+       "pickupTolerance": {
+        "type": "percent",
+        "minusPercent": 5.0,
+        "plusPercent": 5.0
+       },
+       "timeTolerance": {
+        "minusPercent": 5.0
+       }
+      },
+      {
+       "id": "rf-51-zero",
+       "label": "rf-51-zero",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": [],
+       "pickupTolerance": {
+        "type": "percent",
+        "minusPercent": 0.0,
+        "plusPercent": 0.0
+       },
+       "timeTolerance": {
+        "minusPercent": 0.0,
+        "minusSeconds": 0.0
+       }
+      },
+      {
+       "id": "rf-51-e7",
+       "label": "rf-51-e7",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "definiteTime",
+         "definiteTimeS": 1200.0
+        }
+       },
+       "currentInputs": [],
+       "pickupTolerance": {
+        "type": "percent",
+        "plusPercent": 5.0
+       },
+       "timeTolerance": {
+        "minusPercent": 0.0,
+        "minusSeconds": 0.0
+       },
+       "exclusion": {
+        "exclusion": "e7",
+        "justification": "Fixture: overload protection with a delay of 20 minutes",
+        "evidenceReference": "Fixture"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "bus-h",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "bus-h",
+     "port": "p1"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-c",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-f",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "ct-f",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-p",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "bus-p",
+     "port": "p1"
+    },
+    "to": {
+     "node": "res",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s7",
+    "kind": "signal",
+    "from": {
+     "node": "ct-f",
+     "port": "s"
+    },
+    "to": {
+     "node": "rf",
+     "port": "i"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "rf-51-no-minus": {
+    "application": "asyncGenerator",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "options": {
+     "5a": {
+      "availability": "available",
+      "limit": 4111.7,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 21.6
+     },
+     "5b": {
+      "availability": "missingInputs"
+     }
+    },
+    "missing": [
+     {
+      "at": "rf-51-no-minus",
+      "path": "pickupTolerance.minusPercent"
+     }
+    ]
+   },
+   "rf-51-band-no-low": {
+    "application": "asyncGenerator",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "options": {
+     "5a": {
+      "availability": "available",
+      "limit": 4111.7,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 21.6
+     },
+     "5b": {
+      "availability": "missingInputs"
+     }
+    },
+    "missing": [
+     {
+      "at": "rf-51-band-no-low",
+      "path": "pickupTolerance.noTripMultiple"
+     }
+    ]
+   },
+   "rf-51-time-one-term": {
+    "application": "asyncGenerator",
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "options": {
+     "5a": {
+      "availability": "available",
+      "limit": 4111.7,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 21.6
+     },
+     "5b": {
+      "availability": "missingInputs"
+     }
+    },
+    "missing": [
+     {
+      "at": "rf-51-time-one-term",
+      "path": "timeTolerance.minusSeconds"
+     }
+    ]
+   },
+   "rf-51-zero": {
+    "application": "asyncGenerator",
+    "options": {
+     "5a": {
+      "availability": "available",
+      "limit": 4111.7,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 21.6
+     },
+     "5b": {
+      "availability": "available"
+     }
+    }
+   },
+   "rf-51-e7": {
+    "status": "incomplete",
+    "statusCode": "inputs-missing",
+    "missing": [
+     {
+      "at": "rf-51-e7",
+      "path": "pickupTolerance.minusPercent"
+     }
+    ]
+   }
+  }
+ }
+}
