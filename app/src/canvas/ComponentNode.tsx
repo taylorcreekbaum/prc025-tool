@@ -1,7 +1,7 @@
 // A component on the canvas: symbol, connection handles, name tag with the
 // summary lines, and the status marker from the latest evaluation.
 import { Handle, type NodeProps } from "@xyflow/react";
-import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { Node } from "../engine/bindings";
 import { BUS_MIN_LENGTH, BUS_ZONE, summaryLines } from "../model/catalog";
 import { busLength, labelSide, nodePorts, nodeSize, normalizeRotation, snap } from "../model/geometry";
@@ -38,6 +38,30 @@ function StatusMarker({ status }: { status: NodeStatus }) {
       )}
     </div>
   );
+}
+
+/**
+ * A click on a terminal that has wires selects those wires. A wire as short
+ * as one grid step lies wholly under the two terminals it joins, so this is
+ * the only place where the mouse can take hold of it. A click on a free
+ * terminal is left alone and selects the component, as anywhere else on it.
+ */
+function selectWiresAt(nodeId: string, port: string, event: ReactMouseEvent): void {
+  const ids = editor()
+    .project.edges.filter(
+      (edge) => (edge.from.node === nodeId && edge.from.port === port) || (edge.to.node === nodeId && edge.to.port === port),
+    )
+    .map((edge) => edge.id);
+  if (ids.length === 0) return;
+  event.stopPropagation();
+  if (event.shiftKey || event.ctrlKey || event.metaKey) {
+    editor().changeSelection(
+      "edges",
+      ids.map((id) => ({ id, selected: true })),
+    );
+  } else {
+    editor().setSelection([], ids);
+  }
 }
 
 interface ResizeState {
@@ -146,6 +170,7 @@ function BusParts({ node }: { node: Node }) {
         data-testid={`handle-${node.id}-${BUS_ZONE}`}
         data-kind="power"
         aria-label={`${node.name}: bus connection zone`}
+        title="Drag from here to draw a wire. Drag the bar itself to move the bus."
         style={
           horizontal
             ? { left: 0, top: -BUS_HALO, width: size.w, height: size.h + 2 * BUS_HALO }
@@ -206,6 +231,7 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentFlowNode>
             aria-label={`${node.name}: ${port.label}`}
             title={port.label}
             style={{ left: port.x, top: port.y }}
+            onClick={(event) => selectWiresAt(id, port.id, event)}
           />
         ))
       )}

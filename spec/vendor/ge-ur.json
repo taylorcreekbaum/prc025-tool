@@ -171,6 +171,15 @@
    "url": "https://gevernova.com/grid-solutions/multilin/notes/ref/product_ansi.pdf",
    "pages_or_section": "row 51V Voltage Restraint Overcurrent",
    "access": "search-snippet-only"
+  },
+  {
+   "id": "S19",
+   "title": "IS 3231 (Part 3/Sec 2):1987, Electrical Relays for Power System Protection, Part 3 Requirements for Particular Group of Relays, Section 2 Dependent Specified Time Measuring Relays (Bureau of Indian Standards; its foreword states that assistance was derived from IEC Publication 255-4 (1976) and BS 142: Section 3.2: 1983)",
+   "document": "national standard (not a GE document; added by the checker for the constants k and a of the curve types A, B and C only)",
+   "revision_or_date": "1987, reaffirmed 2001",
+   "url": "https://law.resource.org/pub/in/bis/S05/is.3231.3.2.1987.pdf",
+   "pages_or_section": "Clause 2.1.2, p. 5: t = k / ((G/Gb)^a - 1); table of k and a for Types A, B, C; note 'Type A above corresponds to normal inverse characteristic'. Clauses 2.2.2.1 and 5.3.1: effective range of the characteristic quantity 2 to 20 times the basic value",
+   "access": "read by the checker (page 5 rendered from the PDF, and the text layer). The PDF is the copy that the checker of sel.json downloaded from this URL on 2026-12-07 (sha256 125738ea6df276a6b4b0d2fec7c92916315b2a3102be50f48ca548c06122e9cd); it was not downloaded a second time"
   }
  ],
  "time_overcurrent_curves": [
@@ -274,8 +283,8 @@
     "S13",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00005 s); the 6 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (52.8653 s) to 30 (0.8456 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants A, B and p not found again: IEEE C37.112 and the GE manuals could not be obtained. ge-sr.json (GE 8 Series), beckwith.json and architecture.md 14.1 hold the same A, B and p, but there they are recollection, not a document, and do not count as a second source. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. The constants rest on the first researcher's search extracts of the UR manuals listed under sources. Plausibility of the reset constants (arithmetic of the checker, not a confirmation): the tr recorded for IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the tr recorded for the IEEE moderately, very and extremely inverse curves (4.85, 21.6, 29.1); a wrong digit in one of the six would break this regularity. tr is not used for an operating time."
   },
   {
    "family_id": "ieee_very_inv",
@@ -383,8 +392,8 @@
     "S13",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00003 s); the 7 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (191.8081 s) to 30 (0.5128 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants A, B and p not found again: IEEE C37.112 and the GE manuals could not be obtained. ge-sr.json (GE 8 Series), beckwith.json and architecture.md 14.1 hold the same A, B and p, but there they are recollection, not a document, and do not count as a second source. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. The constants rest on the first researcher's search extracts of the UR manuals listed under sources. Plausibility of the reset constants (arithmetic of the checker, not a confirmation): the tr recorded for IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the tr recorded for the IEEE moderately, very and extremely inverse curves (4.85, 21.6, 29.1); a wrong digit in one of the six would break this regularity. tr is not used for an operating time."
   },
   {
    "family_id": "ieee_ext_inv",
@@ -492,8 +501,8 @@
     "S13",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. It is reconstructed here from the printed list of variables ('T = operate time (in seconds), TDM = Multiplier setting, I = input current, Ipickup = Pickup Current setting, A, B, p = constants, tr = characteristic constant') as T = TDM x [ A / ((I/Ipickup)^p - 1) + B ], and checked numerically against the printed trip-time table. Normalisation: M = I/Ipickup and TD = TDM; the multiplier applies directly, with no scaling of the time dial (the manual states that all times for a multiplier of 10 are 10 times those for a multiplier of 1, and that a multiplier of zero gives an instantaneous response at all currents above pickup). Reset (RESET = Timed), from recollection of the typeset equation, not legible in the snippets: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual states that the IEEE shapes conform to the IEEE C37.112-1996 curve classifications. Comparison with the printed trip-time table: 7 of 7 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00001 s); the 7 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (275.2437 s) to 30 (0.1531 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants A, B and p not found again: IEEE C37.112 and the GE manuals could not be obtained. ge-sr.json (GE 8 Series), beckwith.json and architecture.md 14.1 hold the same A, B and p, but there they are recollection, not a document, and do not count as a second source. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. The constants rest on the first researcher's search extracts of the UR manuals listed under sources. Plausibility of the reset constants (arithmetic of the checker, not a confirmation): the tr recorded for IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the tr recorded for the IEEE moderately, very and extremely inverse curves (4.85, 21.6, 29.1); a wrong digit in one of the six would break this regularity. tr is not used for an operating time."
   },
   {
    "family_id": "iec_a",
@@ -585,10 +594,11 @@
     "S14",
     "S9",
     "S13",
-    "S15"
+    "S15",
+    "S19"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC standard inverse shape. Comparison with the printed trip-time table: 5 of 5 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC standard inverse shape. Comparison with the printed trip-time table: 5 of 5 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00004 s); the 5 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (143.4016 s) to 30 (1.9889 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2, p. 5 [S19], read by the checker, gives t = k / ((G/Gb)^a - 1) with k = 0.14 and a = 0.02 for Type A, equal to K and E here. Its foreword names IEC Publication 255-4 (1976) and BS 142: Section 3.2: 1983 as its basis, which matches the GE name 'IEC Curve A (BS142)'. ge-sr.json (extracts of the 750/760, 869 and F650 manuals) and sel.json (curve C1) record the same K and E. Status confirmed-two-sources is kept for K and E on this basis (UR manual extracts and the standard [S19]). Still resting on the first researcher's search extracts only: that the UR applies these constants unchanged with the multiplier TDM (supported by the values recorded as printed), the range and step of the multiplier, and tr. tr is not in [S19]; sel.json records 13.5 for the SEL relay against 9.7 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. Plausibility of the reset constants (arithmetic of the checker, not a confirmation): the tr recorded for IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the tr recorded for the IEEE moderately, very and extremely inverse curves (4.85, 21.6, 29.1); a wrong digit in one of the six would break this regularity. tr is not used for an operating time."
   },
   {
    "family_id": "iec_b",
@@ -674,10 +684,11 @@
     "S14",
     "S9",
     "S13",
-    "S15"
+    "S15",
+    "S19"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC very inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC very inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00001 s); the 4 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (270.0000 s) to 30 (0.4655 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2, p. 5 [S19], read by the checker, gives t = k / ((G/Gb)^a - 1) with k = 13.5 and a = 1.0 for Type B, equal to K and E here. Its foreword names IEC Publication 255-4 (1976) and BS 142: Section 3.2: 1983 as its basis, which matches the GE name 'IEC Curve B (BS142)'. ge-sr.json (extracts of the 750/760, 869 and F650 manuals) and sel.json (curve C2) record the same K and E. Status confirmed-two-sources is kept for K and E on this basis (UR manual extracts and the standard [S19]). Still resting on the first researcher's search extracts only: that the UR applies these constants unchanged with the multiplier TDM (supported by the values recorded as printed), the range and step of the multiplier, and tr. tr is not in [S19]; sel.json records 47.3 for the SEL relay against 43.2 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. Plausibility of the reset constants (arithmetic of the checker, not a confirmation): the tr recorded for IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the tr recorded for the IEEE moderately, very and extremely inverse curves (4.85, 21.6, 29.1); a wrong digit in one of the six would break this regularity. tr is not used for an operating time."
   },
   {
    "family_id": "iec_c",
@@ -763,10 +774,11 @@
     "S14",
     "S9",
     "S13",
-    "S15"
+    "S15",
+    "S19"
    ],
    "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC extremely inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. This is the IEC extremely inverse shape. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00003 s); the 4 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (780.4878 s) to 30 (0.0890 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Operating-time constants found independently: IS 3231 (Part 3/Sec 2):1987, clause 2.1.2, p. 5 [S19], read by the checker, gives t = k / ((G/Gb)^a - 1) with k = 80.0 and a = 2.0 for Type C, equal to K and E here. Its foreword names IEC Publication 255-4 (1976) and BS 142: Section 3.2: 1983 as its basis, which matches the GE name 'IEC Curve C (BS142)'. ge-sr.json (extracts of the 750/760, 869 and F650 manuals) and sel.json (curve C3) record the same K and E. Status confirmed-two-sources is kept for K and E on this basis (UR manual extracts and the standard [S19]). Still resting on the first researcher's search extracts only: that the UR applies these constants unchanged with the multiplier TDM (supported by the values recorded as printed), the range and step of the multiplier, and tr. tr is not in [S19]; sel.json records 80.0 for the SEL relay against 58.2 here, so reset constants are manufacturer data and cannot be cross-checked between manufacturers. Plausibility of the reset constants (arithmetic of the checker, not a confirmation): the tr recorded for IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the tr recorded for the IEEE moderately, very and extremely inverse curves (4.85, 21.6, 29.1); a wrong digit in one of the six would break this regularity. tr is not used for an operating time."
   },
   {
    "family_id": "iec_short_inv",
@@ -842,8 +854,8 @@
     "S13",
     "S15"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. The constants were reported from the F60 table (S12) and as identical in the T35, T60, M60 and G30 tables (S14, S9, S13). No UR trip-time row of this curve appeared in the search results; the two printed values used for comparison come from the 750/760 manual (S15), which uses the same constants. Comparison with the printed trip-time table: 2 of 2 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table (columns K, E, tr) and from recollection as T = TDM x [ K / ((I/Ipickup)^E - 1) ], and checked numerically against printed trip-time values. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipickup)^2) ]. The manual heads the table 'IEC (BS) inverse time curve constants'. The constants were reported from the F60 table (S12) and as identical in the T35, T60, M60 and G30 tables (S14, S9, S13). No UR trip-time row of this curve appeared in the search results; the two printed values used for comparison come from the 750/760 manual (S15), which uses the same constants. Comparison with the printed trip-time table: 2 of 2 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 0.4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00003 s); the 2 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (25.5949 s) to 30 (0.3431 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again: IS 3231 (Part 3/Sec 2):1987 [S19], read by the checker, standardises only Types A, B and C and has no short inverse curve. ge-sr.json (extracts of the 750/760, 869 and F650 manuals) and sel.json (curve C5, one third-party source) record the same K = 0.05 and E = 0.04; these are search extracts of other researchers, not documents read by the checker, and do not count as a second source. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. tr: sel.json records 4.85 for the SEL curve against 0.5 here (manufacturer data, not comparable)."
   },
   {
    "family_id": "iac_ext_inv",
@@ -947,8 +959,8 @@
     "S11",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 6 of 6 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00003 s); the 6 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (14.2486 s) to 30 (0.0278 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again by the checker. A second retrieval by another researcher exists: ge-sr.json records the same A, B, C, D and E, returned by a query that contained no numbers, from the IAC table of the 745 manual and from the tables 'GE type IAC inverse time curve constants' of the C60, C70, L60, G60 and D90Plus manuals (ge-sr.json, sources S10 and S14). The 745, C70 and D90Plus manuals are not among the sources of this file. That retrieval is again a search extract and was not read by the checker, so by the rule of this check it does not count as a second source; of the entries lowered in this check these constants are nevertheless the best supported. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. tr is recorded in this file only."
   },
   {
    "family_id": "iac_very_inv",
@@ -1034,8 +1046,8 @@
     "S11",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00004 s); the 3 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (8.7822 s) to 30 (0.1155 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again by the checker. A second retrieval by another researcher exists: ge-sr.json records the same A, B, C, D and E, returned by a query that contained no numbers, from the IAC table of the 745 manual and from the tables 'GE type IAC inverse time curve constants' of the C60, C70, L60, G60 and D90Plus manuals (ge-sr.json, sources S10 and S14). The 745, C70 and D90Plus manuals are not among the sources of this file. That retrieval is again a search extract and was not read by the checker, so by the rule of this check it does not count as a second source; of the entries lowered in this check these constants are nevertheless the best supported. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. tr is recorded in this file only."
   },
   {
    "family_id": "iac_inverse",
@@ -1127,8 +1139,8 @@
     "S11",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00005 s); the 4 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (9.4326 s) to 30 (0.2369 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again by the checker. A second retrieval by another researcher exists: ge-sr.json records the same A, B, C, D and E, returned by a query that contained no numbers, from the IAC table of the 745 manual and from the tables 'GE type IAC inverse time curve constants' of the C60, C70, L60, G60 and D90Plus manuals (ge-sr.json, sources S10 and S14). The 745, C70 and D90Plus manuals are not among the sources of this file. That retrieval is again a search extract and was not read by the checker, so by the rule of this check it does not count as a second source; of the entries lowered in this check these constants are nevertheless the best supported. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. tr is recorded in this file only."
   },
   {
    "family_id": "iac_short_inv",
@@ -1220,8 +1232,8 @@
     "S11",
     "S14"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form: the typeset equation was not legible in the search snippets. Reconstructed from the printed constants table ('GE type IAC inverse time curve constants', columns A, B, C, D, E, tr; 'A, B, C, D, E = predefined constants') and from recollection as T = TDM x [ A + B/((I/Ipkp) - C) + D/((I/Ipkp) - C)^2 + E/((I/Ipkp) - C)^3 ], and checked numerically against printed trip-time values; the check depends on all five constants and on the signs of D and E. Normalisation: M = I/Ipickup and TD = TDM, no scaling. Reset (Timed), from recollection: T_RESET = TDM x [ tr / (1 - (I/Ipkp)^2) ]. Comparison with the printed trip-time table: 4 of 4 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 4, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00004 s); the 4 values recorded as printed in the manuals agree with the equation to the printed precision (three decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (0.4570 s) to 30 (0.0449 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Constants not found again by the checker. A second retrieval by another researcher exists: ge-sr.json records the same A, B, C, D and E, returned by a query that contained no numbers, from the IAC table of the 745 manual and from the tables 'GE type IAC inverse time curve constants' of the C60, C70, L60, G60 and D90Plus manuals (ge-sr.json, sources S10 and S14). The 745, C70 and D90Plus manuals are not among the sources of this file. That retrieval is again a search extract and was not read by the checker, so by the rule of this check it does not count as a second source; of the entries lowered in this check these constants are nevertheless the best supported. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. tr is recorded in this file only."
   },
   {
    "family_id": "i2t",
@@ -1302,8 +1314,8 @@
     "S14",
     "S15"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed form as reported by the search results: T = TDM x 100 / (I/Ipickup)^2 (operate time in seconds). Reset (Timed), from recollection: T_RESET = TDM x 100 / (I/Ipickup)^-2. Normalisation: M = I/Ipickup and TD = TDM, no scaling. The setting is a multiplier, not a time at a reference multiple: the operating time at M = 1 would be 100 x TDM seconds. The printed table rows are TDM = 0.01, 0.10, 1.00, 10.00, 100.00 and 600.00. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 1, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only."
+   "status": "single-source",
+   "note": "Printed form as reported by the search results: T = TDM x 100 / (I/Ipickup)^2 (operate time in seconds). Reset (Timed), from recollection: T_RESET = TDM x 100 / (I/Ipickup)^-2. Normalisation: M = I/Ipickup and TD = TDM, no scaling. The setting is a multiplier, not a time at a reference multiple: the operating time at M = 1 would be 100 x TDM seconds. The printed table rows are TDM = 0.01, 0.10, 1.00, 10.00, 100.00 and 600.00. Comparison with the printed trip-time table: 3 of 3 printed values found in the search results agree with the equation to the printed precision. The first five check values are computed at TD = 1, a middle row of the printed table. Printed table columns are multiples 1.5, 2.0, 3.0 ... 10.0 of pickup; 20 x pickup is not in the table and its check value is computed only. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00004 s); the 3 values recorded as printed in the manuals agree with the equation to the printed precision (two decimals). With TD = 1 the time is positive and falls strictly as M rises from 1.05 (90.7029 s) to 30 (0.1111 s), tested in steps of 0.01, and also from 1.001 to 1.05 in steps of 0.001; the curve is therefore monotonic and positive for every time dial. The printed values were taken from the first researcher's record; the checker did not see the tables. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Equation and numerator 100 not found again; ge-sr.json holds the same form for the 8 Series from recollection only. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong. Arithmetic: at M = 1 the equation gives 100 x TDM seconds; the tool's i2t family (definiteTimeS x (referenceMultiple / M)^2) gives the same times with definiteTimeS = 100 x TDM and referenceMultiple = 1."
   },
   {
    "family_id": "definite_time",
@@ -1361,8 +1373,8 @@
     "S14",
     "S5"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Printed text as reported from the G30, M60 and T35 manuals: 'The Definite Time curve shape operates as soon as the pickup level is exceeded for a specified period of time. The base definite time curve delay is in seconds. The curve multiplier of 0.00 to 600.00 makes this delay adjustable from instantaneous to 600.00 seconds in steps of 10 ms.' The typeset equation was garbled in the snippets; from recollection it reads 'T = TDM in seconds, when I > Ipickup' and 'T_RESET = TDM in seconds'. Normalisation: none needed. There is no trip-time table for this curve."
+   "status": "single-source",
+   "note": "Printed text as reported from the G30, M60 and T35 manuals: 'The Definite Time curve shape operates as soon as the pickup level is exceeded for a specified period of time. The base definite time curve delay is in seconds. The curve multiplier of 0.00 to 600.00 makes this delay adjustable from instantaneous to 600.00 seconds in steps of 10 ms.' The typeset equation was garbled in the snippets; from recollection it reads 'T = TDM in seconds, when I > Ipickup' and 'T_RESET = TDM in seconds'. Normalisation: none needed. There is no trip-time table for this curve. Check of 2026-12-07 by a second agent. Numeric check: the 5 computed check values recompute from the recorded constants within rounding (largest difference 0.00000 s). The time is constant and positive for every M above 1. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). The quoted sentence and the range were not found again. Status changed from confirmed-two-sources to single-source for this reason alone: it was not found again by the checker. Nothing was found wrong."
   },
   {
    "family_id": "flexcurve",
@@ -1399,7 +1411,7 @@
     "S14"
    ],
    "status": "single-source",
-   "note": "Confirmed by the search results: the FlexCurves hold times to reset/operate at pickup levels 0.00 to 0.98 and 1.03 to 20.00 (S6), each time 0 to 65535 ms in steps of 1; the relay interpolates linearly between points, and the manual recommends similar times at 0.98 and 1.03 (S10). A FlexCurve can be initialised from a standard curve or from a recloser curve and then edited, and imported from or exported to a CSV file. The equation with TDM was seen only in garbled form (M60 and D60 pages); from recollection it reads 'T = TDM x [FlexCurve Time at (I/Ipickup)] when I >= 1.03 x Ipickup' and 'T_RESET = TDM x [FlexCurve Time at (I/Ipickup)] when I <= 0.98 x Ipickup'. The number of points (recollection: 40 reset and 80 operate points) was not confirmed. No equation exists for a FlexCurve; the programmed points are the curve. No check values are given for that reason."
+   "note": "Confirmed by the search results: the FlexCurves hold times to reset/operate at pickup levels 0.00 to 0.98 and 1.03 to 20.00 (S6), each time 0 to 65535 ms in steps of 1; the relay interpolates linearly between points, and the manual recommends similar times at 0.98 and 1.03 (S10). A FlexCurve can be initialised from a standard curve or from a recloser curve and then edited, and imported from or exported to a CSV file. The equation with TDM was seen only in garbled form (M60 and D60 pages); from recollection it reads 'T = TDM x [FlexCurve Time at (I/Ipickup)] when I >= 1.03 x Ipickup' and 'T_RESET = TDM x [FlexCurve Time at (I/Ipickup)] when I <= 0.98 x Ipickup'. The number of points (recollection: 40 reset and 80 operate points) was not confirmed. No equation exists for a FlexCurve; the programmed points are the curve. No check values are given for that reason. Check of 2026-12-07 by a second agent. The curve has no equation; no numeric check is possible. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Nothing was found again; status single-source kept. The checker's own recollection of the equation differs from the one given above in one point: 'T = TDM x [FlexCurve Time at (I/Ipickup)] when (I/Ipickup) >= 1.00' (not 1.03), reset when (I/Ipickup) <= 0.98. Neither version is confirmed; the difference concerns only currents between 1.00 and 1.03 times pickup, below the first programmed operate point. Arithmetic: 40 reset points and 80 operate points would be 120 points per curve (recollection, not confirmed)."
   },
   {
    "family_id": "recloser_curves",
@@ -1429,7 +1441,7 @@
     "S14"
    ],
    "status": "single-source",
-   "note": "As reported from the T60 and L60 manuals: 41 recloser curve types are supported; multiplier and adder settings affect only the curve portion; the manuals plot curves GE101 to GE106 and give a composite example on curve GE111 with MRT = 200 ms and HCT at 8 times pickup. The complete list of curve names and the ranges of the multiplier and adder were not found; the zeros in time_dial are placeholders, not ranges. Whether a recloser curve is offered in a given model and firmware was not checked model by model."
+   "note": "As reported from the T60 and L60 manuals: 41 recloser curve types are supported; multiplier and adder settings affect only the curve portion; the manuals plot curves GE101 to GE106 and give a composite example on curve GE111 with MRT = 200 ms and HCT at 8 times pickup. The complete list of curve names and the ranges of the multiplier and adder were not found; the zeros in time_dial are placeholders, not ranges. Whether a recloser curve is offered in a given model and firmware was not checked model by model. Check of 2026-12-07 by a second agent. The curve has no equation; no numeric check is possible. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Nothing was found again; status single-source kept. The zeros under time_dial remain placeholders and must not be read as a range."
   }
  ],
  "voltage_restraint": [
@@ -1448,8 +1460,8 @@
     "S13",
     "S11"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Confirmed: the range 0.1 to 0.9 of VT nominal, the word 'linear', the voltage basis and the per-phase voltages. Not confirmed: the multiplier values. The Phase TOC page with this text was found for the G60 (S1), G30 (S13), T60 (S10), D60 (S11), F60 (S12) and L90 (S6)."
+   "status": "single-source",
+   "note": "Confirmed: the range 0.1 to 0.9 of VT nominal, the word 'linear', the voltage basis and the per-phase voltages. Not confirmed: the multiplier values. The Phase TOC page with this text was found for the G60 (S1), G30 (S13), T60 (S10), D60 (S11), F60 (S12) and L90 (S6). Check of 2026-12-07 by a second agent. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: the entry rests on the first researcher's search extracts of the manuals listed under sources; it was not found again and was not found wrong. Two remarks on the content. (1) Voltage basis for a Wye bank: 'sqrt(3) times the PHASE VT SECONDARY setting' is an inference from two extracts (the axis label 'Phase-Phase Voltage / VT Nominal Phase-phase Voltage' and the rule that the setting is entered phase-to-neutral for a Wye bank); no extract states it in these words. Arithmetic of the printed example: (13800 / 14400) x 120 = 115.0 V and 115.0 / sqrt(3) = 66.4 V, so both ways of entering the setting describe the same nominal phase-phase voltage of 115 V. (2) The specification limits the linear relationship to 0.1 < V < 0.9 of VT nominal. A straight line continued to 1.0 per unit would have been stated as a range up to 1.0; the wording therefore indicates that the characteristic changes at 0.9 per unit, but it gives neither the multiplier above 0.9 nor the multiplier below 0.1 (see the next entry)."
   },
   {
    "model": "G60, G30, T60, D60, L90, F60 (UR series)",
@@ -1484,7 +1496,7 @@
     "S10"
    ],
    "status": "recollection-not-confirmed",
-   "note": "The sources listed contain the figure; none of its points could be read through the search results. Three things are unconfirmed: (1) that the multiplier equals the per-unit voltage between 0.1 and 0.9 (the specification says only 'fixed linear relationship'); (2) the floor of 0.1 below 0.1 per unit; (3) the step to 1.0 above 0.9 per unit. Item (3) decides the pickup between 0.9 and 1.0 per unit: with the step the multiplier at 0.95 per unit is 1.0, with a straight line continued to 1.0 it would be 0.95. The figure 'Phase TOC voltage restraint characteristic' in the Phase TOC section of the G60 instruction manual (Figure 5-37 in the L90 copy S6, Figure 5-151 in the T60 copy S10) settles all three."
+   "note": "The sources listed contain the figure; none of its points could be read through the search results. Three things are unconfirmed: (1) that the multiplier equals the per-unit voltage between 0.1 and 0.9 (the specification says only 'fixed linear relationship'); (2) the floor of 0.1 below 0.1 per unit; (3) the step to 1.0 above 0.9 per unit. Item (3) decides the pickup between 0.9 and 1.0 per unit: with the step the multiplier at 0.95 per unit is 1.0, with a straight line continued to 1.0 it would be 0.95. The figure 'Phase TOC voltage restraint characteristic' in the Phase TOC section of the G60 instruction manual (Figure 5-37 in the L90 copy S6, Figure 5-151 in the T60 copy S10) settles all three. Check of 2026-12-07 by a second agent. The shape could NOT be confirmed point by point: the figure was not obtained (no web search, GE hosts not reachable). Status recollection-not-confirmed kept; the checker's recollection of the figure is the same as the researcher's and is no second source. Point by point: (0.1, 0.1) and (0.9, 0.9) lie at the two ends of the range named in the specification, but that the multiplier equals the per-unit voltage between them (slope 1 through the origin) is stated in no extract; (0, 0.1), (0.9, 1.0) and (1.0, 1.0) rest on recollection only. For another GE family, ge-sr.json records one confirmed point of the SR489 characteristic, (0.4, 0.4), from a worked example printed with its figure; that is a different relay and is no evidence for the UR. Consequence for a loadability study: with the step the pickup is the full setting at every voltage of 0.9 per unit and above; without it the pickup at 0.95 per unit would be 0.95 times the setting. Until the figure is read, only the comparison at full restraint voltage (the pickup setting itself) is independent of these points."
   }
  ],
  "voltage_control": [
@@ -1526,8 +1538,8 @@
     "S16",
     "S17"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Confirmed by two or more manuals: setting names, the options of DIR and SHAPE, reach in secondary ohms, the angle ranges, the quoted sentence on the non-directional offset mho, and 'three zones of phase distance protection are provided' for the G60 (S3; three backup phase distance elements in the brochure S17). From recollection, not confirmed: the comparator equations; that the steady-state boundary of a Forward zone is the circle through the origin with diameter REACH at RCA (the memory polarisation enlarges it only during faults); that the reverse end of the offset mho lies at REV REACH at the angle REV REACH RCA + 180 deg. The reach range differs between revisions (250.00 or 500.00 ohms maximum). Other settings found: PHS DIST Z1 XFMR VOL CONNECTION and PHS DIST Z1 XFMR CUR CONNECTION (None, Dy1, Dy3, Dy5, Dy7, Dy9, Dy11, Yd1, Yd3, ...: location of the VTs and CTs relative to a delta-wye transformer the zone looks through; G60 chapter 'Phase distance through power transformers'); PHS DIST Z1 SUPV (line-to-line current supervision, 0.050 to 30.000 pu, default 0.200 pu); PHS DIST Z1 VOLT LEVEL (0.000 to 5.000 pu); PHS DIST Z1 DELAY (0.000 to 65.535 s; one T60 result gives 0.150 to 65.535 s). The specification wording 'mho (memory polarized or offset) or quad (memory polarized or non-directional), selectable individually per zone' was found only under the ground distance heading of the L60 manual."
+   "status": "single-source",
+   "note": "Confirmed by two or more manuals: setting names, the options of DIR and SHAPE, reach in secondary ohms, the angle ranges, the quoted sentence on the non-directional offset mho, and 'three zones of phase distance protection are provided' for the G60 (S3; three backup phase distance elements in the brochure S17). From recollection, not confirmed: the comparator equations; that the steady-state boundary of a Forward zone is the circle through the origin with diameter REACH at RCA (the memory polarisation enlarges it only during faults); that the reverse end of the offset mho lies at REV REACH at the angle REV REACH RCA + 180 deg. The reach range differs between revisions (250.00 or 500.00 ohms maximum). Other settings found: PHS DIST Z1 XFMR VOL CONNECTION and PHS DIST Z1 XFMR CUR CONNECTION (None, Dy1, Dy3, Dy5, Dy7, Dy9, Dy11, Yd1, Yd3, ...: location of the VTs and CTs relative to a delta-wye transformer the zone looks through; G60 chapter 'Phase distance through power transformers'); PHS DIST Z1 SUPV (line-to-line current supervision, 0.050 to 30.000 pu, default 0.200 pu); PHS DIST Z1 VOLT LEVEL (0.000 to 5.000 pu); PHS DIST Z1 DELAY (0.000 to 65.535 s; one T60 result gives 0.150 to 65.535 s). The specification wording 'mho (memory polarized or offset) or quad (memory polarized or non-directional), selectable individually per zone' was found only under the ground distance heading of the L60 manual. Check of 2026-12-07 by a second agent. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: setting names, options and ranges rest on the first researcher's search extracts only; they were not found again and were not found wrong. How the settings define the circle was NOT confirmed with the manual's figure or formula and remains recollection, as stated above: (a) Forward or Reverse zone: static circle through the origin whose diameter is REACH at the angle RCA; (b) Non-directional zone: circle on the diameter from the reverse end (REV REACH at the angle REV REACH RCA + 180 deg) to the forward end (REACH at RCA); when REV REACH RCA differs from RCA the two ends and the origin do not lie on one line. The tool must not treat (a) or (b) as verified. Equally unconfirmed and not part of the geometry above (recollection of the checker): the directional supervision of a Forward or Reverse zone (DIR RCA, DIR COMP LIMIT) limits the zone to a sector around DIR RCA, which is a half plane when DIR COMP LIMIT is 90 deg and narrower below 90 deg. Leaving it out gives a larger operating region, which errs on the safe side in a loadability test."
   },
   {
    "model": "G60, T60, D60, L90",
@@ -1548,8 +1560,8 @@
     "S11",
     "S3"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Setting names, ranges and the quoted sentence were reported from the L60, L90, T60, D60 and G60 manuals. The exact geometry (where the blinder angle is measured, tilt of the reactance line) is in figures that could not be read."
+   "status": "single-source",
+   "note": "Setting names, ranges and the quoted sentence were reported from the L60, L90, T60, D60 and G60 manuals. The exact geometry (where the blinder angle is measured, tilt of the reactance line) is in figures that could not be read. Check of 2026-12-07 by a second agent. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: setting names, ranges and the quoted sentence rest on the first researcher's search extracts only; they were not found again and were not found wrong. The geometry is still not confirmed. Recollection of the checker (chapter on the theory of operation of the distance elements; not a source): each blinder setting is the intercept on the resistive axis and the blinder is the straight line through that point at the blinder RCA; the reactance boundary is the straight line through the point REACH at RCA, perpendicular to the RCA direction when COMP LIMIT is 90 deg, so it is a line of constant X only for RCA = 90 deg. Neither the figure nor the formula was obtained."
   },
   {
    "model": "D60, L90, T60, F60 (also L60, D30). G60 and G30: not confirmed",
@@ -1573,8 +1585,8 @@
     "S16",
     "S4"
    ],
-   "status": "confirmed-two-sources",
-   "note": "Confirmed: setting names, ranges, units, the quoted sentences and the specification (see accuracy). Not confirmed: the geometry of the load region. The wording 'resistive reach' suggests a boundary at R = REACH, but whether the inner boundary is a line of constant R or an arc of constant |Z|, and whether the region exists on both sides, is only in the figure. Availability in the G60: the only evidence is an entry 'Load Enchroachment' in the element list of the G60 Modbus appendix (S4), which may be a list common to the UR family; no G60 settings page or FlexLogic operand row for the element was found. Treat as not available in the G60 and G30 until the manual is checked."
+   "status": "single-source",
+   "note": "Confirmed: setting names, ranges, units, the quoted sentences and the specification (see accuracy). Not confirmed: the geometry of the load region. The wording 'resistive reach' suggests a boundary at R = REACH, but whether the inner boundary is a line of constant R or an arc of constant |Z|, and whether the region exists on both sides, is only in the figure. Availability in the G60: the only evidence is an entry 'Load Enchroachment' in the element list of the G60 Modbus appendix (S4), which may be a list common to the UR family; no G60 settings page or FlexLogic operand row for the element was found. Treat as not available in the G60 and G30 until the manual is checked. Check of 2026-12-07 by a second agent. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Status changed from confirmed-two-sources to single-source: setting names, ranges, quoted sentences and the specification rest on the first researcher's search extracts only; they were not found again and were not found wrong. The geometry of the load region and the availability in the G60 and G30 are still not confirmed."
   },
   {
    "model": "F60, G30",
@@ -1591,7 +1603,7 @@
     "S13"
    ],
    "status": "single-source",
-   "note": "The F60 device tables found (several revisions) list 50/51/67 functions and no 21P; the G30 device tables and brochure found list no 21P. This is absence of evidence in the pages returned by the search, not a positive statement by GE."
+   "note": "The F60 device tables found (several revisions) list 50/51/67 functions and no 21P; the G30 device tables and brochure found list no 21P. This is absence of evidence in the pages returned by the search, not a positive statement by GE. Check of 2026-12-07 by a second agent. The checker had no web search and could open no GE document (see the entry 'Check of 2026-12-07' under open_items). Status single-source kept. Nothing further was obtained; the entry is still absence of evidence."
   }
  ],
  "pickup_units": [
@@ -1606,7 +1618,7 @@
     "S14",
     "S10"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1618,7 +1630,7 @@
     "S14",
     "S1"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1649,7 +1661,7 @@
     "S11",
     "S4"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, T60, D60, L90",
@@ -1660,7 +1672,7 @@
     "S7",
     "S4"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "D60, L90, T60, F60",
@@ -1672,7 +1684,7 @@
     "S11",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1685,7 +1697,7 @@
     "S1",
     "S11"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   }
  ],
  "instrument_transformer_settings": [
@@ -1700,7 +1712,7 @@
     "S2",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1712,7 +1724,7 @@
     "S7",
     "S2"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1724,7 +1736,7 @@
     "S7",
     "S2"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1735,7 +1747,7 @@
     "S12",
     "S7"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1749,7 +1761,7 @@
     "S13",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1763,7 +1775,7 @@
     "S13",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1776,7 +1788,7 @@
     "S12",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1788,7 +1800,7 @@
     "S14",
     "S7"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1799,7 +1811,7 @@
     "S3",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1810,7 +1822,7 @@
     "S3",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, T60, D60, L90",
@@ -1822,7 +1834,7 @@
     "S4",
     "S10"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   }
  ],
  "nominal_settings": [
@@ -1837,7 +1849,7 @@
     "S13",
     "S14"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1849,7 +1861,7 @@
     "S14",
     "S1"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60, G30, T60, D60, L90, F60",
@@ -1882,7 +1894,7 @@
     "S7",
     "S12"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "UR series (text found in the L60 and F60 manuals)",
@@ -1892,7 +1904,7 @@
     "S7",
     "S12"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "UR series (text found in the L60 and F60 manuals)",
@@ -1902,7 +1914,7 @@
     "S7",
     "S12"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "G60 and other UR manuals of the 7.x generation",
@@ -1923,7 +1935,7 @@
     "S3",
     "S12"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   },
   {
    "model": "UR series",
@@ -1972,11 +1984,11 @@
     "S14",
     "S6"
    ],
-   "status": "confirmed-two-sources"
+   "status": "single-source"
   }
  ],
  "open_items": [
-  "No manual page could be opened: www.manualslib.com and www.gevernova.com do not resolve from this session (they have to be allowed in the session's network settings). Every value in this file comes from search-result summaries of mirror copies, cross-checked between manuals and, for the curves, against printed trip-time values. Before release, each value should be read once in the GE instruction manual of the installed firmware (for the G60: publication 1601-0110, for example revision AE1 for product version 7.41x).",
+  "No manual page could be opened: www.manualslib.com and www.gevernova.com do not resolve from this session (they have to be allowed in the session's network settings). Every value in this file comes from search-result summaries of mirror copies, cross-checked between manuals and, for the curves, against printed trip-time values. Before release, each value should be read once in the GE instruction manual of the installed firmware (for the G60: publication 1601-0110, for example revision AE1 for product version 7.41x). After the check of 2026-12-07 the statuses have the meaning stated in the entry 'Check of 2026-12-07' further down this list.",
   "Phase TOC voltage restraint characteristic: the multiplier values are in a figure (drawing 818784A4.CDR) and could not be read. Unconfirmed: multiplier equal to the per-unit voltage between 0.1 and 0.9; floor 0.1 below 0.1 per unit; step to 1.0 above 0.9 per unit. The figure 'Phase TOC voltage restraint characteristic' in the Phase TOC section of the G60 manual settles it. The step decides the pickup between 0.9 and 1.0 per unit voltage.",
   "Typeset curve equations (IEEE, IEC, IAC, I2t, definite time, FlexCurve) and the reset equations were not legible in the snippets. The operate equations are confirmed numerically (every printed table value found agrees with the computed value); the reset equations are recollection. The section 'Inverse time overcurrent curve characteristics' of any UR manual settles it.",
   "Behaviour of the curves above 20 times pickup is not stated in the snippets (the FlexCurve tables end at 20.00 and the newer accuracy statement is recalled as covering 1.03 to 20 x pickup). The check values at M = 20 are computed from the equation only.",
@@ -1989,6 +2001,11 @@
   "Revisions of the mirror copies S2, S4, S5 and of the non-G60 manuals were not identified. Setting ranges differ between revisions (phase distance reach 250.00 or 500.00 ohms; number of zones of the T60).",
   "L90: phase distance is listed as function 21P; the number of zones (5 in the brochure) and the settings were not read from an L90 manual page. F60 and G30: no phase distance function was found in the device tables returned by the search.",
   "Per-unit base of NEUTRAL TOC1 PICKUP (phase CT nominal) and of GROUND TOC1 PICKUP (ground CT nominal) rests on recollection or indirect evidence. Whether delta-connected CTs are provided for in the CT bank settings was not found.",
-  "NOMINAL FREQUENCY range: 25 to 60 Hz in one result, 50 or 60 Hz only in another."
+  "NOMINAL FREQUENCY range: 25 to 60 Hz in one result, 50 or 60 Hz only in another.",
+  "Check of 2026-12-07 (second agent). Result: the independent check could not be carried out for the GE-specific data. The run's limit of web searches was reached before this check started (the first four queries were refused). The manufacturer's hosts www.gevernova.com and www.gegridsolutions.com do not resolve from the session (tested by the checker); www.manualslib.com was reported as not reachable by the first researcher and was not tried again. The two hosts that the checker of sel.json found reachable (law.resource.org, a collection of standards, and www.nerc.com) are not a source of GE manuals. No GE document was searched for or opened by the checker. What the checker did: (1) recomputed all 65 computed check values (largest difference 0.00005 s) and compared the 55 values recorded as printed in the manuals with the equations (all agree to the printed precision); (2) tested the 12 curves that have an equation in M for a positive, strictly falling time from M = 1.05 to 30 in steps of 0.01 and from 1.001 to 1.05 in steps of 0.001 (all pass; no curve goes negative or rises anywhere in that range); (3) compared the constants with ge-sr.json, sel.json, beckwith.json and architecture.md 14.1: K and E of IEC A, B, C and short inverse are equal in ge-sr.json and sel.json; A to E of the four IAC curves are equal in ge-sr.json; A, B and p of the three IEEE curves are equal in ge-sr.json and beckwith.json, where they are recollection; all agree with architecture.md 14.1; (4) read IS 3231 (Part 3/Sec 2):1987 [S19], which confirms k and the exponent of the curve types A, B and C; (5) checked the arithmetic recorded in this file ((13800 / 14400) x 120 = 115.0 V; 115.0 / sqrt(3) = 66.4 V; I2t time at M = 1 equal to 100 x TDM; half a cycle = 8.33 ms at 60 Hz and 10.0 ms at 50 Hz; operating times 60/50 = 1.2 times longer at 50 Hz). No number was found wrong and no number was changed. Meaning of the statuses after this check: confirmed-two-sources = found again independently by the checker in a document it read (only K and E of IEC Curve A, B and C); single-source = rests on the first researcher's search extracts only, whatever the number of manuals those extracts came from. 38 entries were changed from confirmed-two-sources to single-source for this reason alone, not because a doubt was found: time_overcurrent_curves: IEEE Moderately Inverse | IEEE Very Inverse | IEEE Extremely Inverse | IEC Short Inverse | IAC Extremely Inverse | IAC Very Inverse | IAC Inverse | IAC Short Inverse | I2t | Definite Time; voltage_restraint: PHASE TOC1 voltage restraint: text, voltage basis and per-phase voltages; distance: PHS DIST Z1, shape Mho | PHS DIST Z1, shape Quad | LOAD ENCROACHMENT; pickup_units: PHASE TOC1 PICKUP | per-unit base of a source that sums two CT banks | PHS DIST Z1 REACH, PHS DIST Z1 REV REACH, PHS DIST Z1 QUAD RGT BLD, PHS DIST Z1 QUAD LFT BLD | PHS DIST Z1 SUPV (current supervision of the zone) | LOAD ENCROACHMENT REACH; LOAD ENCROACHMENT MIN VOLT | voltage settings in pu (for example PHS DIST Z1 VOLT LEVEL, phase undervoltage pickup) and the voltage axis of the Phase TOC voltage restraint; instrument_transformer_settings: PHASE CT F1 PRIMARY | PHASE CT F1 SECONDARY | GROUND CT F1 PRIMARY | GROUND CT F1 SECONDARY | PHASE VT F5 CONNECTION | PHASE VT F5 SECONDARY | PHASE VT F5 RATIO | AUXILIARY VT F5 CONNECTION | AUXILIARY VT F5 SECONDARY | AUXILIARY VT F5 RATIO | PHS DIST Z1 XFMR VOL CONNECTION, PHS DIST Z1 XFMR CUR CONNECTION; nominal_settings: PHASE VT F5 SECONDARY (with PHASE VT F5 CONNECTION and PHASE VT F5 RATIO) | PHASE CT F1 PRIMARY / PHASE CT F1 SECONDARY; accuracy: pickup (PHASE/NEUTRAL/GROUND TOC) [UR series (text found in the L60 and F60 manuals)] | dropout (PHASE/NEUTRAL/GROUND TOC) [UR series (text found in the L60 and F60 manuals)] | operate time (PHASE/NEUTRAL/GROUND TOC) [UR series (text found in the L60 and F60 manuals)] | voltage restraint of Phase TOC [G60, F60 (UR series)] | load encroachment [D30, L90 (UR series)]. For the sections that have no note field (pickup_units, instrument_transformer_settings, nominal_settings, accuracy) this list is the only record of the change. The check has to be repeated when searches are available again or the manual hosts are allowed.",
+  "IAC curve constants: two separate retrievals exist (this file: G60, T60, L60, D60, T35 extracts, with 17 values recorded as printed that agree with the equation; ge-sr.json: 745, C60, C70, L60, G60, D90Plus extracts, query without numbers), and both give the same A to E. Neither was read on a page by anyone. One reading of the table 'GE type IAC inverse time curve constants' and of one row of each IAC trip-time table settles the four curves.",
+  "Reset constants tr (IEEE 4.85, 21.6, 29.1; IEC 9.7, 43.2, 58.2, 0.5; IAC 6.008, 4.678, 0.99, 0.222) and the reset equations were not checked against any document. The values of IEC Curve A, B and C (9.7, 43.2, 58.2) are exactly twice the three IEEE values, which speaks against a wrong digit in these six but confirms nothing; no such test exists for the other five. They are not used for an operating time.",
+  "Points where the checker's own recollection adds to or differs from the first researcher's (recollection on both sides, nothing confirmed): (1) FlexCurve operate equation applies 'when (I/Ipickup) >= 1.00', not 1.03; (2) quadrilateral: blinder setting = intercept on the resistive axis, reactance line through REACH at RCA and perpendicular to the RCA direction; (3) directional supervision (DIR RCA, DIR COMP LIMIT) limits a Forward or Reverse zone to a sector around DIR RCA. The phase distance section and the chapter on the theory of operation of the distance elements in the G60 or D60 manual settle all three.",
+  "Behaviour above 20 times pickup, addition of the check: IS 3231 (Part 3/Sec 2):1987 [S19], clauses 2.2.2.1 and 5.3.1, declares the time accuracy of curve types A, B and C only between 2 and 20 times the basic value; it says nothing about what a relay does above 20 times. The numeric test of the equations up to M = 30 shows only that the formulas stay positive and falling there, not that the UR follows them."
  ]
 }

@@ -222,19 +222,20 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
       case "statcom":
         return (
           <>
-            <Lead x1={20} y1={0} x2={20} y2={10} />
-            <rect className="sym-line" x={1} y={10} width={38} height={24} />
-            <Upright x={20} y={22} rotation={rotation}>
+            {/* The box is as good as square, so the upright text has room in it however the symbol is turned. */}
+            <Lead x1={20} y1={0} x2={20} y2={8} />
+            <rect className="sym-line" x={3} y={8} width={34} height={31} />
+            <Upright x={20} y={23.5} rotation={rotation}>
               {component.kind === "svc" ? (
-                <Text x={20} y={22} size={11}>
+                <Text x={20} y={23.5} size={11}>
                   SVC
                 </Text>
               ) : (
                 <>
-                  <Text x={20} y={17.5} size={9}>
+                  <Text x={20} y={18.5} size={9}>
                     STAT
                   </Text>
-                  <Text x={20} y={27} size={9}>
+                  <Text x={20} y={28.5} size={9}>
                     COM
                   </Text>
                 </>
@@ -305,8 +306,8 @@ export const MULTIFUNCTION_NUMBER = "11";
 
 /**
  * Device function numbers inside the relay circle, at a size that reads at
- * 100 %: one, two or three numbers; a relay with more is marked as a
- * multifunction device and its numbers are listed beside the symbol.
+ * 100 %: one number, or two, one above the other; a relay with more is marked
+ * as a multifunction device and its numbers are listed beside the symbol.
  */
 function RelayText({ numbers }: { numbers: readonly string[] }) {
   if (numbers.length === 0) {
@@ -323,7 +324,7 @@ function RelayText({ numbers }: { numbers: readonly string[] }) {
       </Text>
     );
   }
-  if (numbers.length === 2) {
+  if (numbers.length <= RELAY_NUMBERS_IN_SYMBOL) {
     return (
       <>
         <Text x={20} y={14.5} size={10}>
@@ -331,18 +332,6 @@ function RelayText({ numbers }: { numbers: readonly string[] }) {
         </Text>
         <Text x={20} y={25.5} size={10}>
           {numbers[1]}
-        </Text>
-      </>
-    );
-  }
-  if (numbers.length === RELAY_NUMBERS_IN_SYMBOL) {
-    return (
-      <>
-        <Text x={20} y={15} size={8.5}>
-          {numbers.slice(0, 2).join(" ")}
-        </Text>
-        <Text x={20} y={25} size={8.5}>
-          {numbers[2]}
         </Text>
       </>
     );

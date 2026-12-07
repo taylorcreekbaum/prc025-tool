@@ -145,8 +145,28 @@ export function deviceNumber(fn: ElementFunction): string {
   }
 }
 
-/** How many device numbers the relay circle shows (see canvas/symbols.tsx). */
-export const RELAY_NUMBERS_IN_SYMBOL = 3;
+/**
+ * How many device numbers the relay circle shows (see canvas/symbols.tsx).
+ * Two, one above the other, is what still reads at 100 %; a third would have
+ * to be written too small.
+ */
+export const RELAY_NUMBERS_IN_SYMBOL = 2;
+
+/**
+ * Longest "manufacturer model" text that is written in that order. A longer
+ * one is written model first: the name tag cuts a line that is too wide at
+ * its end, and the model says more about a relay than the maker's full name.
+ */
+export const RELAY_MAKER_MAX_LENGTH = 28;
+
+/** Manufacturer and model of a relay as one line of its name tag. */
+export function relayMakerLine(manufacturer: string, model: string): string | null {
+  const maker = manufacturer.trim();
+  const type = model.trim();
+  const usual = joinParts(maker || null, type || null);
+  if (usual === null || maker === "" || type === "" || usual.length <= RELAY_MAKER_MAX_LENGTH) return usual;
+  return joinParts(type, maker);
+}
 
 /** Distinct device numbers of the enabled elements, numbers first, ascending. */
 export function deviceNumbers(elements: readonly ProtectionElement[]): string[] {
@@ -360,13 +380,13 @@ export const CATALOG: Catalog = {
     ],
     summary: (c) => {
       const count = c.elements.length;
-      // The circle holds three device numbers; a relay with more shows "11"
+      // The circle holds two device numbers; a relay with more shows "11"
       // (multifunction) there and its numbers here.
       const numbers = deviceNumbers(c.elements);
       return lines(
         3,
         numbers.length > RELAY_NUMBERS_IN_SYMBOL ? numbers.join(" ") : null,
-        joinParts(c.manufacturer.trim() || null, c.model.trim() || null),
+        relayMakerLine(c.manufacturer, c.model),
         count > 0 ? `${count} element${count === 1 ? "" : "s"}` : null,
       );
     },

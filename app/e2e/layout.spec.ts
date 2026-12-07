@@ -1,5 +1,6 @@
 // Small windows and exact zoom: what must stay visible, and what must stay sharp.
 import { expect, test, type Page } from "@playwright/test";
+import type { Node, ProtectionElement } from "../src/engine/bindings";
 import { nodeByName, nodePoint, openApp, placeByClick, getProject, names } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -76,4 +77,110 @@ test("at 100 % the diagram sits on whole pixels", async ({ page }) => {
   // Nothing in the document changed.
   expect((await nodeByName(page, "BUS1")).x).toBe((await getProject(page)).nodes[1]!.x);
   expect(await names(page)).toEqual(["BUS1", "GRID1", "T1"]);
+});
+
+test("symbol text reads at 100 %: relay numbers, a long maker name and the reactive devices", async ({ page }) => {
+  await page.getByTestId("results-toggle").click();
+  const relay = await placeByClick(page, "relay", 300, 200);
+  const device = await placeByClick(page, "reactiveDevice", 300, 400);
+  if (relay.component.type !== "relay" || device.component.type !== "reactiveDevice") throw new Error("unexpected kinds");
+  const relayComponent = relay.component;
+  const deviceComponent = device.component;
+  const base = await getProject(page);
+
+  const overcurrent = (id: string, kind: "instantaneous50" | "time51" | "directionalTime67"): ProtectionElement => ({
+    id,
+    label: "",
+    enabled: true,
+    function: { type: "overcurrent", kind, pickup: null, unit: "secondaryAmps", curve: null },
+    ct: null,
+    vt: null,
+    direction: "nonDirectional",
+    scheme: "standalone",
+    appliedOn: "auto",
+    tripsGenerator: true,
+    exclusion: null,
+    optionOverride: null,
+    simulation: null,
+    tolerancePercent: null,
+  });
+  const kinds = ["instantaneous50", "time51", "directionalTime67"] as const;
+  const relays: Node[] = [1, 2, 3].map((count) => ({
+    ...relay,
+    id: `n_relay_${count}`,
+    name: `R${count}`,
+    x: 200 + count * 260,
+    y: 100,
+    component: {
+      ...relayComponent,
+      manufacturer: count === 3 ? "Schweitzer Engineering Laboratories" : "SEL",
+      model: count === 3 ? "SEL-700G1+" : "300G",
+      elements: kinds.slice(0, count).map((kind, index) => overcurrent(`el_${count}_${index}`, kind)),
+    },
+  }));
+  const devices: Node[] = (["svc", "statcom"] as const).flatMap((kind, column) =>
+    ([0, 90, 180, 270] as const).map((rotation, row) => ({
+      ...device,
+      id: `n_device_${kind}_${rotation}`,
+      name: `C-${kind}-${rotation}`,
+      x: 300 + column * 300,
+      y: 240 + row * 120,
+      rotation,
+      component: { ...deviceComponent, kind },
+    })),
+  );
+  await page.evaluate((project) => window.__prc025!.loadProject(project), { ...base, nodes: [...relays, ...devices] });
+  await page.getByTestId("tool-zoom-reset").click();
+  await page.mouse.move(5, 5);
+
+  const symbolText = (id: string) =>
+    page.getByTestId(`node-${id}`).evaluate((node) => {
+      const texts = [...node.querySelectorAll("text.sym-text")] as SVGTextElement[];
+      const outline = node.querySelector("svg circle, svg rect")!.getBoundingClientRect();
+      return {
+        lines: texts.map((text) => text.textContent ?? ""),
+        sizes: texts.map((text) => Number.parseFloat(getComputedStyle(text).fontSize)),
+        // How far the text stays inside the outline it is written in (negative: it sticks out).
+        margin: Math.min(
+          ...texts.flatMap((text) => {
+            const box = text.getBoundingClientRect();
+            return [box.left - outline.left, outline.right - box.right, box.top - outline.top, outline.bottom - box.bottom];
+          }),
+        ),
+      };
+    });
+  const tagLines = (id: string) =>
+    page.getByTestId(`node-${id}`).evaluate((node) =>
+      [...node.querySelectorAll(".cnode-name, .cnode-summary")].map((line) => ({
+        text: line.textContent ?? "",
+        width: line.getBoundingClientRect().width,
+      })),
+    );
+
+  // One or two device numbers are written in the circle, large enough to read.
+  const one = await symbolText("n_relay_1");
+  expect(one.lines).toEqual(["50"]);
+  const two = await symbolText("n_relay_2");
+  expect(two.lines).toEqual(["50", "51"]);
+  expect(Math.min(...one.sizes, ...two.sizes)).toBeGreaterThanOrEqual(10);
+  expect(Math.min(one.margin, two.margin)).toBeGreaterThanOrEqual(1);
+  expect((await tagLines("n_relay_2")).map((line) => line.text)).toEqual(["R2", "SEL  300G", "2 elements"]);
+
+  // From three on the circle says "multifunction" and every number is listed beside it.
+  const three = await symbolText("n_relay_3");
+  expect(three.lines).toEqual(["11"]);
+  expect(Math.min(...three.sizes)).toBeGreaterThanOrEqual(10);
+  const tag = await tagLines("n_relay_3");
+  expect(tag[1]!.text).toBe("50 51 67");
+  // The long maker line is cut at the limit, with the model still in view; the tooltip has it in full.
+  expect(tag[2]!.text).toBe("SEL-700G1+  Schweitzer Engineering Laboratories");
+  expect(Math.max(...tag.map((line) => line.width))).toBeLessThanOrEqual(180.5);
+  await expect(page.getByTestId("node-n_relay_3")).toHaveAttribute("title", /SEL-700G1\+ {2}Schweitzer Engineering Laboratories/);
+
+  // SVC and STATCOM: the text stays clear of its box however the symbol is turned.
+  for (const node of devices) {
+    const text = await symbolText(node.id);
+    expect(text.lines.join(""), node.name).toBe(node.name.includes("svc") ? "SVC" : "STATCOM");
+    expect(text.margin, node.name).toBeGreaterThanOrEqual(2);
+  }
 });

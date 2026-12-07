@@ -110,6 +110,7 @@ test("a wire starts anywhere beside a bus bar; on the bar itself the bus is move
   const beside = await toScreen(page, bus.x + 60, bus.y + 10 + 9);
   await page.mouse.move(beside.x, beside.y);
   await expect(page.getByTestId(`handle-${bus.id}-bus`)).toHaveCSS("cursor", "crosshair");
+  await expect(page.getByTestId(`handle-${bus.id}-bus`)).toHaveAttribute("title", /draw a wire/);
   await drag(page, beside, await portPoint(page, "LD1", "t"));
   expect(await wires(page)).toEqual(["BUS1.*-LD1.t"]);
   const after = await nodeByName(page, "BUS1");
@@ -149,6 +150,24 @@ test("rings show, before the drop, where a dragged component will be connected",
     await expect(rings).toHaveCount(0);
   });
   expect(await wires(page)).toEqual(["LD1.t-BUS1.*"]);
+
+  // The other way round: a bus dragged by its bar onto a free terminal shows
+  // the ring there before it is let go, and one undo takes back move and wire.
+  await placeByClick(page, "bus", 800, 100);
+  await placeByClick(page, "vt", 1000, 400);
+  const before = await getProject(page);
+  const bar = await busPoint(page, "BUS2", 100);
+  const terminal = await portPoint(page, "VT1", "p");
+  await drag(page, bar, terminal, async () => {
+    await expect(rings).toHaveCount(1);
+    const ring = (await rings.boundingBox())!;
+    expect(Math.abs(ring.x + ring.width / 2 - terminal.x)).toBeLessThan(2);
+    expect(Math.abs(ring.y + ring.height / 2 - terminal.y)).toBeLessThan(2);
+  });
+  await expect(rings).toHaveCount(0);
+  expect(await wires(page)).toEqual(["LD1.t-BUS1.*", "VT1.p-BUS2.*"]);
+  await page.keyboard.press("Control+z");
+  expect(await getProject(page)).toEqual(before);
 });
 
 test("selected wires do not get in the way of dragging what they are attached to", async ({ page }) => {
@@ -193,6 +212,61 @@ test("selected wires do not get in the way of dragging what they are attached to
   expect(await getProject(page)).toEqual(before);
 });
 
+test("a wire that has to pass a long bus crosses the bar once, and the bar stays on top of it", async ({ page }) => {
+  // A bus that reaches too far to go round, a current transformer above it and a relay below.
+  await placeByClick(page, "bus", 500, 300);
+  await page.evaluate(() => {
+    const hook = window.__prc025!;
+    const project = hook.getProject();
+    hook.loadProject({ ...project, nodes: project.nodes.map((node) => ({ ...node, x: 100, size: 900 })) });
+  });
+  await placeByClick(page, "ct", 500, 150);
+  await placeByClick(page, "relay", 430, 450);
+  await connectPorts(page, ["CT1", "s"], ["R1", "i"]);
+  expect(await wires(page)).toEqual(["CT1.s-R1.i"]);
+  const before = await getProject(page);
+  const [wire] = before.edges;
+  const bus = await nodeByName(page, "BUS1");
+  const barY = bus.y + 10;
+
+  // No corner on the bar and no leg along it: one leg passes it, at right angles.
+  const points = await wirePoints(page, wire!.id);
+  expect(isOrthogonal(points)).toBe(true);
+  expect(points.filter((point) => point[1] === barY)).toEqual([]);
+  const passing = points.flatMap((point, index) => {
+    const previous = points[index - 1];
+    return previous && (previous[1] - barY) * (point[1] - barY) < 0 ? [[previous, point] as const] : [];
+  });
+  expect(passing).toHaveLength(1);
+  const [above, below] = passing[0]!;
+  expect(above[0]).toBe(below[0]);
+  expect(above[0]).toBeGreaterThan(bus.x);
+  expect(above[0]).toBeLessThan(bus.x + (bus.size ?? 0));
+  // And it still keeps off the two symbols.
+  const samples = await wireSamples(page, wire!.id);
+  expect(inside(samples, await symbolBox(page, "CT1"))).toBe(0);
+  expect(inside(samples, await symbolBox(page, "R1"))).toBe(0);
+
+  // Where they cross, the bar is on top: with everything selected, a press there drags the selection.
+  const crossing = await toScreen(page, above[0], barY);
+  await page.keyboard.press("Control+a");
+  await expect(page.getByTestId(`wire-${wire!.id}`)).toHaveAttribute("data-selected", "true");
+  const onTop = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest("[data-testid]")?.getAttribute("data-testid") ?? "",
+    [crossing.x, crossing.y],
+  );
+  expect(onTop).toBe(`bus-body-${bus.id}`);
+  await drag(page, crossing, { x: crossing.x + 60, y: crossing.y + 40 });
+  const after = await getProject(page);
+  for (const node of before.nodes) {
+    const moved = after.nodes.find((candidate) => candidate.id === node.id)!;
+    expect([moved.name, moved.x, moved.y]).toEqual([node.name, node.x + 60, node.y + 40]);
+  }
+  expect(after.edges).toEqual(before.edges);
+  await page.keyboard.press("Control+z");
+  expect(await getProject(page)).toEqual(before);
+});
+
 test("a series component dropped on a wire that is too short for it is placed beside the wire", async ({ page }) => {
   await placeByClick(page, "grid", 300, 60);
   await placeByClick(page, "bus", 300, 130);
@@ -228,6 +302,59 @@ test("a series component dropped on a wire that is too short for it is placed be
   await page.getByTestId("palette-breaker").click();
   await page.mouse.click(half.x, half.y);
   await expect.poll(() => wires(page)).toEqual(["52-1.b-BUS1.*", "GRID1.t-52-1.a"]);
+});
+
+test("a click on a terminal selects the wire that ends there, however short the wire is", async ({ page }) => {
+  // A breaker in a gap of 60: the two wires that are left are one grid step
+  // long and lie wholly under the terminals they join.
+  await placeByClick(page, "grid", 300, 60);
+  await placeByClick(page, "bus", 300, 140);
+  await connectToBus(page, ["GRID1", "t"], "BUS1", 100);
+  const whole = (await getProject(page)).edges[0]!;
+  const half = await wirePoint(page, whole.id, 0.5);
+  await page.getByTestId("palette-breaker").click();
+  await page.mouse.click(half.x, half.y);
+  await expect.poll(() => wires(page)).toEqual(["52-1.b-BUS1.*", "GRID1.t-52-1.a"]);
+  const project = await getProject(page);
+  for (const edge of project.edges) {
+    const [from, to] = await wirePoints(page, edge.id);
+    expect(Math.abs(from![0] - to![0]) + Math.abs(from![1] - to![1])).toBe(10);
+  }
+  const breaker = await nodeByName(page, "52-1");
+  const upper = project.edges.find((edge) => edge.to.node === breaker.id)!;
+  const lower = project.edges.find((edge) => edge.from.node === breaker.id)!;
+  const selectedWires = () =>
+    page
+      .locator('[data-testid^="wire-"][data-selected="true"]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid")).sort());
+
+  // A click on the terminal: the wire on it, not the component.
+  await page.keyboard.press("Escape");
+  const a = await portPoint(page, "52-1", "a");
+  await page.mouse.click(a.x, a.y);
+  expect(await selectedWires()).toEqual([`wire-${upper.id}`]);
+  expect(await selectedNames(page)).toEqual([]);
+  // With Shift the wire on the other terminal is added.
+  const b = await portPoint(page, "52-1", "b");
+  await page.keyboard.down("Shift");
+  await page.mouse.click(b.x, b.y);
+  await page.keyboard.up("Shift");
+  expect(await selectedWires()).toEqual([`wire-${upper.id}`, `wire-${lower.id}`].sort());
+
+  // So such a wire can be deleted on its own.
+  await page.mouse.click(a.x, a.y);
+  await page.keyboard.press("Delete");
+  expect(await wires(page)).toEqual(["52-1.b-BUS1.*"]);
+  expect(await names(page)).toEqual(["52-1", "BUS1", "GRID1"]);
+
+  // A terminal without a wire: the click selects the component, as before.
+  await page.keyboard.press("Escape");
+  await page.mouse.click(a.x, a.y);
+  expect(await selectedNames(page)).toEqual(["52-1"]);
+  // And a wire is still drawn from a terminal that already has one.
+  await placeByClick(page, "load", 450, 250);
+  await connectPorts(page, ["52-1", "b"], ["LD1", "t"]);
+  expect(await wires(page)).toEqual(["52-1.b-BUS1.*", "52-1.b-LD1.t"]);
 });
 
 test("Escape abandons a wire that is being drawn or moved", async ({ page }) => {

@@ -6,6 +6,7 @@ import {
   COMPONENT_TYPES,
   PALETTE,
   RELAY_NUMBERS_IN_SYMBOL,
+  relayMakerLine,
   catalogEntry,
   deviceNumbers,
   summaryLines,
@@ -188,7 +189,27 @@ describe("a relay with more functions than its circle can show", () => {
       ],
     });
     expect(many).toEqual(["50 51 67 L", "SEL  300G", "4 elements"]);
-    expect(RELAY_NUMBERS_IN_SYMBOL).toBe(3);
+    // Two numbers are written in the circle; from three on they are listed beside it.
+    expect(RELAY_NUMBERS_IN_SYMBOL).toBe(2);
+    const overcurrent = (id: string, kind: "instantaneous50" | "time51" | "directionalTime67") =>
+      element(id, { function: { type: "overcurrent", kind, pickup: null, unit: "secondaryAmps", curve: null } });
+    const two = [overcurrent("b", "instantaneous50"), overcurrent("d", "time51")];
+    expect(summaryLines({ ...relay, elements: two })).toEqual(["SEL  300G", "2 elements"]);
+    const three = [...two, overcurrent("e", "directionalTime67")];
+    expect(summaryLines({ ...relay, elements: three })).toEqual(["50 51 67", "SEL  300G", "3 elements"]);
+  });
+
+  it("writes the model first when maker and model together are too long for the name tag", () => {
+    expect(relayMakerLine("SEL", "300G")).toBe("SEL  300G");
+    expect(relayMakerLine(" GE Multilin ", "745")).toBe("GE Multilin  745");
+    expect(relayMakerLine("Schweitzer Engineering Laboratories", "SEL-700G1+")).toBe(
+      "SEL-700G1+  Schweitzer Engineering Laboratories",
+    );
+    // One of the two alone is written as it is, however long.
+    expect(relayMakerLine("Schweitzer Engineering Laboratories", "")).toBe("Schweitzer Engineering Laboratories");
+    expect(relayMakerLine("", "")).toBeNull();
+    const relay = { ...defaultComponent("relay"), manufacturer: "Schweitzer Engineering Laboratories", model: "SEL-700G1+" };
+    expect(summaryLines(relay)).toEqual(["SEL-700G1+  Schweitzer Engineering Laboratories"]);
   });
 });
 

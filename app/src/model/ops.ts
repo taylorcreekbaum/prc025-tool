@@ -310,7 +310,7 @@ function nearestOnBar(bus: Node, toward: Point): Point {
 
 /** Told to the user when a series component is dropped on a wire that is too short for it. */
 export const NO_ROOM_ON_WIRE =
-  "This wire is too short to take the component, so it was placed beside the wire instead. Move the components apart and drop it on the wire again.";
+  "This wire is too short to take the component, so it was placed beside the wire and is not connected. To put it in this circuit, move the components apart, delete it, and place a new one on the wire.";
 
 function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
