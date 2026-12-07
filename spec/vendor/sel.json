@@ -9375,6 +9375,412 @@
      "above_30_multiples_of_pickup": "Not stated in the text. Figures 3.30 to 3.33 and 3.35 to 3.39 draw each curve from 1.5 to 30 multiples and continue it as a horizontal line to M = 100; Figure 3.34 (U5) stops at 20 multiples. Timing accuracy is stated for 2 to 30 multiples; 'For the combined current elements, 30 multiples of pickup is the sum of the currents in the two windings.' (PDF p. 30, printed 1.10) [L6]."
     }
    }
+  },
+  {
+   "family_id": "U4 (SEL-487E)",
+   "name": "U.S. Extremely Inverse Curve: U4, as documented for the SEL-487E",
+   "equation": "CONFLICT inside the SEL-487E manual (date code 20090626): Table 4.3 prints t = TD x (0.02434 + 5.64 / (M^2 - 1)); the U4 plot of Figure 4.39 follows t = TD x (0.0352 + 5.67 / (M^2 - 1)). No constant is given as valid in this entry.",
+   "constants": {
+    "A_constant_term": null,
+    "B_numerator": null,
+    "p_exponent": 2,
+    "manufacturer_form_reconstructed_from_table_fragments": "not used: read on the page, see manufacturer_form_as_printed",
+    "reset_numerator_tr": null,
+    "reset_form": "as printed in Table 4.3: T_R = TD x 5.64 / (1 - M^2); in conflict in the same way as the operating equation (the other SEL manuals print 5.67)",
+    "reset_status": "conflict",
+    "manufacturer_form_as_printed": {
+     "SEL-487E [L5] PDF p. 172 (printed 4.48), Table 4.3 'US Operate and Reset Curve Equations', row U4 (Extremely Inverse)": "T_p = TD • (0.02434 + 5.64/(M^2 – 1))",
+     "typography": "Built-up fraction inside the bracket, exponent 2 as superscript; written here on one line. Read on the page image at 260 dpi and in the text layer ('Tp = TD • ( 0.02434 + ...', '5.64')."
+    },
+    "reset_form_as_printed": {
+     "SEL-487E [L5] PDF p. 172 (printed 4.48)": "T_R = TD • (5.64/(1 – M^2))"
+    },
+    "as_printed_in_table_4_3": {
+     "A_constant_term": 0.02434,
+     "B_numerator": 5.64,
+     "p_exponent": 2,
+     "reset_numerator_tr": 5.64
+    },
+    "as_plotted_in_figure_4_39": {
+     "A_constant_term": 0.0352,
+     "B_numerator": 5.67,
+     "p_exponent": 2,
+     "basis": "fit of the plotted curves, not a printed number"
+    }
+   },
+   "time_dial": {
+    "name": "51TD01 to 51TD10 (math variables; a value outside the range is replaced by the nearest limit and Relay Word bit 51TMnn asserts, PDF p. 178, printed 4.54)",
+    "min": 0.5,
+    "max": 15.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-487E"
+   ],
+   "check_values": [
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 35.1566,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 14.7586,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 2.0099,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 0.6302,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 0.2982,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.5363,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.9043,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2593,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0813,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0385,
+     "from": "computed from the equation printed in Table 4.3 of the SEL-487E manual: TD x (0.02434 + 5.64/(M^2 - 1))"
+    },
+    {
+     "M": 1.5,
+     "TD": 7.75,
+     "t_s": 35.4268,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 2,
+     "TD": 7.75,
+     "t_s": 14.9203,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 5,
+     "TD": 7.75,
+     "t_s": 2.1037,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 10,
+     "TD": 7.75,
+     "t_s": 0.7167,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 20,
+     "TD": 7.75,
+     "t_s": 0.3829,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 1.5,
+     "TD": 1.0,
+     "t_s": 4.5712,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 2,
+     "TD": 1.0,
+     "t_s": 1.9252,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 5,
+     "TD": 1.0,
+     "t_s": 0.2714,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 10,
+     "TD": 1.0,
+     "t_s": 0.0925,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 20,
+     "TD": 1.0,
+     "t_s": 0.0494,
+     "from": "computed from TD x (0.0352 + 5.67/(M^2 - 1)), the curve that the U4 plot of Figure 4.39 of the SEL-487E manual follows"
+    },
+    {
+     "M": 1.533,
+     "TD": 1.0,
+     "t_s": 4.329,
+     "from": "read from the U4 plot of Figure 4.39 (PDF p. 174, raster reading, about 1 to 2 % uncertainty); Table 4.3 equation gives 4.2018 s, 0.0352 + 5.67/(M^2 - 1) gives 4.2349 s"
+    },
+    {
+     "M": 2.042,
+     "TD": 1.0,
+     "t_s": 1.827,
+     "from": "read from the U4 plot of Figure 4.39 (PDF p. 174, raster reading, about 1 to 2 % uncertainty); Table 4.3 equation gives 1.8037 s, 0.0352 + 5.67/(M^2 - 1) gives 1.8240 s"
+    },
+    {
+     "M": 3.057,
+     "TD": 1.0,
+     "t_s": 0.715,
+     "from": "read from the U4 plot of Figure 4.39 (PDF p. 174, raster reading, about 1 to 2 % uncertainty); Table 4.3 equation gives 0.7002 s, 0.0352 + 5.67/(M^2 - 1) gives 0.7146 s"
+    },
+    {
+     "M": 5.093,
+     "TD": 1.0,
+     "t_s": 0.263,
+     "from": "read from the U4 plot of Figure 4.39 (PDF p. 174, raster reading, about 1 to 2 % uncertainty); Table 4.3 equation gives 0.2505 s, 0.0352 + 5.67/(M^2 - 1) gives 0.2626 s"
+    },
+    {
+     "M": 10.206,
+     "TD": 1.0,
+     "t_s": 0.09,
+     "from": "read from the U4 plot of Figure 4.39 (PDF p. 174, raster reading, about 1 to 2 % uncertainty); Table 4.3 equation gives 0.0790 s, 0.0352 + 5.67/(M^2 - 1) gives 0.0902 s"
+    },
+    {
+     "M": 20.353,
+     "TD": 1.0,
+     "t_s": 0.048,
+     "from": "read from the U4 plot of Figure 4.39 (PDF p. 174, raster reading, about 1 to 2 % uncertainty); Table 4.3 equation gives 0.0380 s, 0.0352 + 5.67/(M^2 - 1) gives 0.0489 s"
+    }
+   ],
+   "sources": [
+    "L5"
+   ],
+   "status": "conflict",
+   "figure_comparison_sel_line_feeder": {
+    "plot_against_0.0352_and_5.67": {
+     "calibration_error_px": 0.5,
+     "points_matched": 66,
+     "points_not_matched": 0,
+     "largest_deviation_of_a_matched_point_percent": 2.2,
+     "one_pixel_in_time_percent": 0.49,
+     "time_dials_with_horizontal_line_at_t_of_M30_between_M50_and_M95": 11,
+     "time_dials_plotted": 11,
+     "time_axis_s": [
+      0.01,
+      100.0
+     ],
+     "multiples_axis": [
+      0.5,
+      100
+     ],
+     "readings_time_dial_1": [
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 1.533,
+       "t_figure_s": 4.329,
+       "t_equation_s": 4.234,
+       "difference_percent": 2.2
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 2.042,
+       "t_figure_s": 1.827,
+       "t_equation_s": 1.823,
+       "difference_percent": 0.2
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 3.057,
+       "t_figure_s": 0.715,
+       "t_equation_s": 0.715,
+       "difference_percent": 0.1
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 5.093,
+       "t_figure_s": 0.263,
+       "t_equation_s": 0.263,
+       "difference_percent": 0.3
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 10.206,
+       "t_figure_s": 0.09,
+       "t_equation_s": 0.09,
+       "difference_percent": 0.0
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 20.353,
+       "t_figure_s": 0.048,
+       "t_equation_s": 0.049,
+       "difference_percent": -1.3
+      }
+     ],
+     "source": "L5",
+     "model": "SEL-487E",
+     "figure": "Figure 4.39 (plot 'U4')",
+     "pdf_page": 174,
+     "printed_page": "4.50",
+     "render": "page at 500 dpi, cropped to the one plot (the page carries two or four small plots)"
+    },
+    "plot_against_0.02434_and_5.64_as_printed_in_table_4_3": {
+     "calibration_error_px": 0.5,
+     "points_matched": 56,
+     "points_not_matched": 10,
+     "largest_deviation_of_a_matched_point_percent": 8.8,
+     "one_pixel_in_time_percent": 0.49,
+     "time_dials_with_horizontal_line_at_t_of_M30_between_M50_and_M95": 2,
+     "time_dials_plotted": 11,
+     "time_axis_s": [
+      0.01,
+      100.0
+     ],
+     "multiples_axis": [
+      0.5,
+      100
+     ],
+     "readings_time_dial_1": [
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 1.533,
+       "t_figure_s": 4.329,
+       "t_equation_s": 4.201,
+       "difference_percent": 3.0
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 2.042,
+       "t_figure_s": 1.827,
+       "t_equation_s": 1.803,
+       "difference_percent": 1.3
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 3.057,
+       "t_figure_s": 0.715,
+       "t_equation_s": 0.7,
+       "difference_percent": 2.1
+      },
+      {
+       "TD": 1.0,
+       "M_of_the_pixel_column": 5.093,
+       "t_figure_s": 0.263,
+       "t_equation_s": 0.25,
+       "difference_percent": 5.2
+      }
+     ],
+     "source": "L5",
+     "model": "SEL-487E",
+     "figure": "Figure 4.39 (plot 'U4')",
+     "pdf_page": 174
+    }
+   },
+   "manual_pages": [
+    {
+     "source": "L5",
+     "pdf_page": 172,
+     "printed_page": "4.48",
+     "what": "Table 4.3, row U4: T_p = TD • (0.02434 + 5.64/(M^2 – 1)), T_R = TD • (5.64/(1 – M^2))"
+    },
+    {
+     "source": "L5",
+     "pdf_page": 173,
+     "printed_page": "4.49",
+     "what": "definitions: TP = Operate time, TR = Reset time, TD = Time dial (multiplier), M = Multiple of pickup current (Imeasured/Ipickup)"
+    },
+    {
+     "source": "L5",
+     "pdf_page": 174,
+     "printed_page": "4.50",
+     "what": "Figure 4.39 'US Curves: U1, U2, U3, and U4', plot 'U.S. Extremely Inverse Curve: U4'"
+    },
+    {
+     "source": "L5",
+     "pdf_page": 52,
+     "printed_page": "1.16",
+     "what": "Specifications of the 51 elements: time dial ranges, timing accuracy, definite time above 30 multiples of pickup"
+    }
+   ],
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Both quotations. (1) Table 4.3 'US Operate and Reset Curve Equations' of the SEL-487E manual [L5], PDF p. 172 (printed 4.48), row U4 (Extremely Inverse): 'T_p = TD • (0.02434 + 5.64/(M^2 – 1))' and 'T_R = TD • (5.64/(1 – M^2))'. The rows U1, U2, U3 and U5 of the same table print the constants of the other SEL manuals (0.0226/0.0104, 0.180/5.95, 0.0963/3.88, 0.00262/0.00342). (2) Figure 4.39 'US Curves: U1, U2, U3, and U4', PDF p. 174 (printed 4.50), plot 'U.S. Extremely Inverse Curve: U4': the plotted curves follow TD x (0.0352 + 5.67/(M^2 - 1)), the U4 equation of the SEL-351S, SEL-311C, SEL-751A, SEL-787 and SEL-387 manuals: 66 of 66 raster readings (11 time dials at M = 1.5, 2, 3, 5, 10, 20) are within 2.2 % of that equation; against the equation of Table 4.3, 10 readings are not matched and the matched ones deviate by up to 8.8 %. Example readings for time dial 15: at M = 5.09 the plot gives 3.938 s (0.0352/5.67: 3.938 s; Table 4.3: 3.757 s); at M = 10.2: 1.352 s (1.352 s; 1.185 s); at M = 20.4: 0.733 s (0.734 s; 0.570 s). Difference between the two equations, (0.0352 + 5.67/(M^2 - 1)) / (0.02434 + 5.64/(M^2 - 1)) - 1: M = 1.1: 0.6 %, M = 1.5: 0.8 %, M = 2: 1.1 %, M = 3: 2.0 %, M = 5: 4.7 %, M = 10: 13.7 %, M = 20: 28.4 %, M = 30: 35.6 %. Near pickup the two differ by about 1 % or less; at high multiples the difference is large. The manual gives no worked example and no table of operating times for U4 (the only worked example, PDF p. 635-636, uses C1). Which of the two the relay firmware uses cannot be decided from this manual: the entry is a conflict and neither set should be used for the SEL-487E until a later edition of the manual, the manufacturer or a relay test settles it. Recollection, not confirmed in any document read in this task: 5.64 = 28.2/5 and 0.02434 = 0.1217/5, and 28.2 and 0.1217 are the constants of the 'extremely inverse' equation of IEEE C37.112. Time dial: U.S. 0.50–15.00, 0.01 steps (PDF p. 52). Above 30 multiples: 'Curves operate on definite time for current greater than 30 multiples of pickup' (PDF p. 52, printed 1.16). No constant time adder or minimum response time setting (Figure 4.42, PDF p. 176). [end of manual reading sel-line-feeder]"
+  },
+  {
+   "family_id": "SEL-351S recloser curves",
+   "name": "Recloser curves of the SEL-351S (38 curves; old designations A, B, C, ... 18 and new designations 101 to 165, Table 9.5)",
+   "equation": "not printed: the manual gives the recloser curves only as figures (Figures 9.11 to 9.20), drawn 'with an effective time-dial setting of 1.00'",
+   "constants": {
+    "A_constant_term": null,
+    "B_numerator": null,
+    "p_exponent": null,
+    "manufacturer_form_reconstructed_from_table_fragments": "none: no equation is printed",
+    "reset_numerator_tr": null,
+    "reset_form": "none: 'The electromechanical reset setting is not available with recloser curves' (the element resets as with 51P1RS = N)",
+    "reset_status": "manual-read"
+   },
+   "time_dial": {
+    "name": "51P1TD and the time dials of the other 51 elements when the curve setting is a recloser curve ('vertical multiplier')",
+    "min": 0.1,
+    "max": 2.0,
+    "step": 0.01
+   },
+   "applies_to_models": [
+    "SEL-351S"
+   ],
+   "check_values": [],
+   "sources": [
+    "L1"
+   ],
+   "status": "manual-read",
+   "manual_pages": [
+    {
+     "source": "L1",
+     "pdf_page": 376,
+     "printed_page": "9.6",
+     "what": "text 'Recloser Curves' and Table 9.5 'Recloser Curve Designations'"
+    },
+    {
+     "source": "L1",
+     "pdf_page": 387,
+     "printed_page": "9.17",
+     "what": "Figure 9.11, first of ten figures (Figures 9.11 to 9.20, PDF p. 387-396, printed 9.17 to 9.26)"
+    },
+    {
+     "source": "L1",
+     "pdf_page": 101,
+     "printed_page": "3.17",
+     "what": "Table 3.1: curve setting 51P1C accepts U1–U5, C1–C5 and recloser curves; time dial 0.10–2.00 for recloser curves"
+    },
+    {
+     "source": "L1",
+     "pdf_page": 35,
+     "printed_page": "1.13",
+     "what": "Specifications: time dial range 0.10–2.00 in 0.01 steps for recloser curves"
+    }
+   ],
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Entry added: the first pass did not record that the curve setting of every SEL-351S time-overcurrent element (51P1C and so on) accepts recloser curves besides U1–U5 and C1–C5 (Table 3.1, PDF p. 101, printed 3.17; 'Time-overcurrent curves (5 US, 5 IEC, and 38 recloser curves)', PDF p. 18). PDF p. 376 (printed 9.6): 'The recloser curves have a time-dial setting range of 0.10 to 2.00' and 'The recloser curves in Figure 9.11–Figure 9.20 are shown with an effective time-dial setting of 1.00.' Each curve has two designations that are the same curve (for example A and 101). No equation and no table of points is printed; Figures 9.11 to 9.20 (PDF p. 387-396) were not digitised. Consequence for the tool: an SEL-351S element set to a recloser curve cannot be evaluated with any equation of this file. The constant time adder and the minimum response time (0.00–60.00 cycles each) apply to these curves as well and are not multiplied by the time dial (Table 3.1). [end of manual reading sel-line-feeder]"
   }
  ],
  "voltage_restraint": [
