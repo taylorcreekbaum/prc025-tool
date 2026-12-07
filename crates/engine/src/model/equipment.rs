@@ -326,7 +326,9 @@ pub struct Transformer2W {
     /// Option 13a for a unit auxiliary transformer.
     pub max_mva: Option<f64>,
     /// Rated voltage of the high-voltage winding at the nominal ratio,
-    /// line-to-line kV.
+    /// line-to-line kV. Port `hv` is the high-voltage side of the
+    /// transformer by its name; a value lower than `lv_kv` raises
+    /// `transformer-winding-order` (architecture 4.2).
     pub hv_kv: Option<f64>,
     /// Rated voltage of the low-voltage winding at the nominal ratio,
     /// line-to-line kV.
@@ -574,7 +576,9 @@ pub struct UatMeasurement {
 pub struct Transformer3W {
     /// See [`Transformer2W::role`]. No default.
     pub role: Option<TransformerRole>,
-    /// Winding on port `w1`. By convention the highest-voltage winding.
+    /// Winding on port `w1`: the high-voltage side of the transformer by
+    /// its name. A rated voltage lower than that of `w2` or `w3` raises
+    /// `transformer-winding-order` (architecture 4.2).
     pub w1: Winding,
     /// Winding on port `w2`.
     pub w2: Winding,
@@ -628,7 +632,9 @@ pub struct Line {
     /// from a generating unit or plant to the Transmission system (it may
     /// also supply plant loads). False puts every relay applied on the line
     /// outside PRC-025: `NotApplicable`, reason `transmission-line-prc-023`
-    /// (PRC-025-2 Figure 3; such relays belong to PRC-023).
+    /// (PRC-025-2 Figure 3; such relays belong to PRC-023). Not read for a
+    /// line on the generator side of the GSU, which is a series conductor
+    /// of the plant (`line-on-generator-side`, architecture 5.4).
     pub export_only: bool,
     /// Why the line is, or is not, an export-only line. Required when
     /// `export_only` is false: that statement takes every relay on the line
@@ -679,9 +685,11 @@ pub struct Breaker {
 /// Current transformer as installed. `a` and `b` are in series with the
 /// power circuit; a CT with only one of them connected, or tapped across a
 /// node, raises `ct-not-in-series` (Error). The one exception is a
-/// neutral-side CT of a generating unit (one terminal on port `n` of the
-/// unit): its other terminal may be left unconnected, because the neutral
-/// point is not drawn (architecture 5.2).
+/// neutral-side CT of a generating unit: a CT on the neutral lead, joined
+/// to port `n` of the unit directly or through other CTs only. One of its
+/// terminals may be left unconnected, because the neutral point is not
+/// drawn. Anything other than CTs on the neutral lead raises
+/// `ct-not-in-series` (architecture 5.2).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]

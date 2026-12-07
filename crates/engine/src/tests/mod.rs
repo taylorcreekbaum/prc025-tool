@@ -422,14 +422,134 @@ fn full_evaluation_round_trips() {
         "limit",
         "restraint",
         "characteristic",
-        "marginText",
+        "marginPercent",
     ] {
         assert!(option.get(key).is_some(), "OptionResult has no {key}");
     }
     assert_eq!(option["voltage"]["voltageKv"]["text"], "21.896 kV");
+    // The margin is a quantity with its sign; a 51V-R reports the restraint
+    // voltage, the multiplier and the effective pickup per configuration.
+    assert_eq!(option["marginPercent"]["text"], "+10.8 %");
+    let outcome = &option["configurations"][0];
+    assert_eq!(outcome["marginPercent"]["unit"], "percent");
+    for key in [
+        "restraintVoltagePu",
+        "restraintMultiplier",
+        "effectivePickup",
+        "marginAtFullVoltage",
+        "marginAtCalculatedVoltage",
+    ] {
+        assert!(
+            outcome["restraint"][key]["text"].is_string(),
+            "ConfigurationOutcome.restraint has no {key}"
+        );
+    }
+    assert_eq!(
+        option["voltage"]["parallelGroup"]["transformers"][1]["id"],
+        "gsu2"
+    );
     assert_eq!(value["devices"][0]["status"], "reviewRequired");
     assert_eq!(value["nodes"][0]["missingRequired"], 1);
     assert_eq!(value["assumptions"][0]["origin"], "standardWorkedExample");
+}
+
+/// Architecture 17.4: every number of an evaluation is a `Quantity`, except
+/// whole numbers that are printed as they are, the raw values behind a
+/// calculation step, plot data and the echo of the project.
+#[test]
+fn displayed_numbers_are_quantities() {
+    const WHOLE: &[&str] = &[
+        "schemaVersion",
+        "maxEnumeratedUnits",
+        "total",
+        "compliant",
+        "nonCompliant",
+        "incomplete",
+        "excluded",
+        "notApplicable",
+        "reviewRequired",
+        "entityEvaluated",
+        "disabled",
+        "beyondTable1",
+        "accepted",
+        "notApplicableClaimed",
+        "errors",
+        "warnings",
+        "infos",
+        "missingRequired",
+        "missingOptional",
+        "precisionRank",
+        "unitCount",
+        "iterations",
+        "number",
+    ];
+    fn walk(value: &Value, path: &str, bare: &mut Vec<String>) {
+        match value {
+            Value::Object(object) => {
+                let quantity = object.len() == 3
+                    && object.contains_key("value")
+                    && object.contains_key("unit")
+                    && object.contains_key("text");
+                let step = object.contains_key("formula") && object.contains_key("substitution");
+                for (key, child) in object {
+                    let at = format!("{path}.{key}");
+                    if ["rxPlot", "tccPlot", "projectInfo", "study"].contains(&key.as_str()) {
+                        continue;
+                    }
+                    if child.is_number() {
+                        let raw = (quantity && key == "value")
+                            || (step && ["value", "angleDeg"].contains(&key.as_str()));
+                        let whole = WHOLE.contains(&key.as_str()) && child.as_u64().is_some();
+                        if !raw && !whole {
+                            bare.push(at);
+                        }
+                    } else {
+                        walk(child, &at, bare);
+                    }
+                }
+            }
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    let at = format!("{path}[{index}]");
+                    if item.is_number() {
+                        bare.push(at);
+                    } else {
+                        walk(item, &at, bare);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let value = serde_json::to_value(samples::full_evaluation()).unwrap();
+    let mut bare = Vec::new();
+    walk(&value, "evaluation", &mut bare);
+    assert_eq!(bare, Vec::<String>::new(), "numbers without text");
+    // The sample fills the fields this rule was written for.
+    let element = &value["elements"][0];
+    for pointer in [
+        "/derivation/currentInputs/0/effectiveRatio",
+        "/derivation/transformers/0/ratio",
+        "/derivation/transformers/0/impedance/xPu",
+        "/generation/synchronous/0/mwBasis",
+        "/generation/asynchronous/0/mvaBasis",
+        "/generation/reactiveDevices/0/ratedMvar",
+        "/uats/0/maxMva",
+        "/settings/0/angleDeg",
+        "/options/0/voltage/perUnit",
+        "/options/0/voltage/ratioProduct",
+        "/options/0/limit/loadAngleDeg",
+        "/options/0/configurations/0/voltagePu",
+        "/options/0/configurations/0/transformerFlows/0/share",
+        "/options/0/characteristic/clearancePercent",
+        "/options/0/characteristic/limitingTimeS",
+        "/options/0/characteristic/operatingIntervals/0/to",
+    ] {
+        assert!(
+            element.pointer(pointer).is_some_and(|q| q["text"].is_string()),
+            "{pointer} is not a quantity"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -768,6 +888,164 @@ fn wrong_types_are_errors_not_defaults() {
             "{text} was accepted"
         );
     }
+}
+
+fn invalid_project(text: &str) -> String {
+    match load_project(text) {
+        Err(EngineError::InvalidProject(message)) => message,
+        other => panic!("{text} gave {other:?}"),
+    }
+}
+
+/// Architecture 20.2, step 4: the message of a refused value begins with
+/// its JSON path, also inside the tagged objects that serde reads as a
+/// whole.
+#[test]
+fn load_errors_name_the_path_of_the_value() {
+    let bus = r#"{"schemaVersion":2,"nodes":[{"id":"b","component":{"type":"bus","nominalKv":"345"}}]}"#;
+    assert!(
+        invalid_project(bus).starts_with("nodes[0].component.nominalKv: invalid type: string"),
+        "{}",
+        invalid_project(bus)
+    );
+    // A key that sorts after `type`, two tagged objects deep.
+    let mut value = serde_json::to_value(samples::full_project()).unwrap();
+    let relay = value["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|n| n["component"]["type"] == "relay")
+        .unwrap();
+    let elements = value["nodes"][relay]["component"]["elements"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert!(elements > 1);
+    let last = elements - 1;
+    value["nodes"][relay]["component"]["elements"][last]["function"]["unit"] = json!(7);
+    let message = invalid_project(&value.to_string());
+    assert!(
+        message.starts_with(&format!(
+            "nodes[{relay}].component.elements[{last}].function.unit: "
+        )),
+        "{message}"
+    );
+    // An unknown type is reported at the tag, a missing key at its object.
+    let reactor = r#"{"schemaVersion":2,"nodes":[{"id":"x","component":{"type":"reactor"}}]}"#;
+    assert!(
+        invalid_project(reactor).starts_with("nodes[0].component.type: unknown variant"),
+        "{}",
+        invalid_project(reactor)
+    );
+    let no_id = r#"{"schemaVersion":2,"nodes":[{"component":{"type":"bus"}}]}"#;
+    assert_eq!(invalid_project(no_id), "nodes[0]: missing field `id`");
+    // `null` is a value only of fields that can be "not entered".
+    let null_name = r#"{"schemaVersion":2,"nodes":[{"id":"b","name":null,"component":{"type":"bus","nominalKv":null}}]}"#;
+    assert!(
+        invalid_project(null_name).starts_with("nodes[0].name: invalid type: null"),
+        "{}",
+        invalid_project(null_name)
+    );
+    // Not JSON: line and column.
+    assert!(invalid_project("{\"schemaVersion\":2,\n \"nodes\": [}").contains("line 2 column"));
+}
+
+/// Architecture 20.2, step 1.
+#[test]
+fn byte_order_mark_is_skipped_and_repeated_keys_are_refused() {
+    let project = samples::full_project();
+    let text = format!("\u{feff}{}", serde_json::to_string(&project).unwrap());
+    let loaded = load_project(&text).unwrap();
+    assert_eq!(loaded.project, project);
+    assert_eq!(loaded.warnings, []);
+
+    let twice = r#"{"schemaVersion":2,"nodes":[{"id":"b","component":{"type":"bus","nominalKv":345,"nominalKv":22}}]}"#;
+    let message = invalid_project(twice);
+    assert!(
+        message.starts_with("nodes[0].component: the key \"nominalKv\" appears twice"),
+        "{message}"
+    );
+    assert!(message.contains("line 1 column"), "{message}");
+    assert!(
+        invalid_project(r#"{"schemaVersion":2,"schemaVersion":2}"#).contains("appears twice")
+    );
+}
+
+/// Architecture 20.2, step 3: a display-only value never stops a file from
+/// opening and never changes the study.
+#[test]
+fn display_only_values_never_stop_a_file() {
+    let node = |rotation: Value| {
+        json!({"schemaVersion": 2, "nodes": [{"id": "b", "rotation": rotation, "component": {"type": "bus"}}]})
+            .to_string()
+    };
+    // Any number of degrees is brought to the nearest quarter turn; only a
+    // value that is not a multiple of 90 is reported.
+    for (entered, read, reported) in [
+        (json!(0), 0, false),
+        (json!(270), 270, false),
+        (json!(-90), 270, false),
+        (json!(450), 90, false),
+        (json!(360.0), 0, false),
+        (json!(22.5), 0, true),
+        (json!(45), 90, true),
+        (json!(-45), 0, true),
+        (json!(134.9), 90, true),
+        (json!("up"), 0, true),
+        (Value::Null, 0, true),
+    ] {
+        let loaded = load_project(&node(entered.clone())).unwrap();
+        assert_eq!(loaded.project.nodes[0].rotation, read, "{entered}");
+        let warned = has_warning(&loaded, "display-value-reset", "nodes[0].rotation");
+        assert_eq!(warned, reported, "{entered}");
+        assert_eq!(loaded.warnings.len(), usize::from(reported), "{entered}");
+    }
+
+    let mut value = serde_json::to_value(samples::full_project()).unwrap();
+    let bus = value["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|n| n["component"]["type"] == "bus")
+        .unwrap();
+    value["savedBy"] = json!("PRC-025 Loadability Studio 9.9");
+    value["annotations"] = json!([{"id": 7}, "note"]);
+    value["nodes"][bus]["x"] = Value::Null;
+    value["nodes"][bus]["y"] = json!("12");
+    value["nodes"][bus]["size"] = json!("wide");
+    value["nodes"][bus]["component"]["style"] = json!("zigzag");
+    value["edges"][0]["waypoints"] = json!([{"x": 1.0, "y": 2.0}, {"x": "a"}, 5]);
+    value["edges"][1]["waypoints"] = json!("none");
+    let loaded = load_project(&value.to_string()).unwrap();
+    let mut paths: Vec<&str> = loaded
+        .warnings
+        .iter()
+        .inspect(|w| assert_eq!(w.code, "display-value-reset", "{w:?}"))
+        .map(|w| w.path.as_str())
+        .collect();
+    paths.sort_unstable();
+    let mut expected = vec![
+        "savedBy".to_string(),
+        "annotations[0]".to_string(),
+        "annotations[1]".to_string(),
+        format!("nodes[{bus}].x"),
+        format!("nodes[{bus}].y"),
+        format!("nodes[{bus}].size"),
+        format!("nodes[{bus}].component.style"),
+        "edges[0].waypoints[1]".to_string(),
+        "edges[0].waypoints[2]".to_string(),
+        "edges[1].waypoints".to_string(),
+    ];
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+    assert_eq!(loaded.project.edges[0].waypoints.len(), 1);
+    assert_eq!(loaded.project.saved_by, None);
+    assert!(loaded.project.annotations.is_empty());
+    // None of it is study data.
+    assert_eq!(
+        study_fingerprint(&loaded.project),
+        study_fingerprint(&samples::full_project())
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1112,6 +1390,15 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "v16-option-5b-on-the-gsu",
     "v17-statements-need-a-basis",
     "v18-exclusion-7-at-a-generator",
+    "vb05-summed-cts-in-two-voltage-levels",
+    "vb06-neutral-side-cts-in-series",
+    "vb07-load-at-the-unit-terminals",
+    "vb07-two-units-on-one-node",
+    "vb07-walk-toward-the-gsu",
+    "vb09-parallel-gsu-ratios-within-tolerance",
+    "vb11-uat-high-voltage-winding-on-the-wrong-port",
+    "vb12-51vr-at-calculated-voltage",
+    "vb12-51vr-at-full-voltage",
 );
 
 /// Version 1 files, one per case of the migration (architecture 20.3).
@@ -1276,12 +1563,32 @@ fn case_fixtures_follow_the_contract() {
                             {
                                 let _: Availability = parse(&outcome["availability"], &at);
                             };
-                            for key in outcome.as_object().unwrap().keys() {
+                            for (key, expected) in outcome.as_object().unwrap() {
                                 assert!(
-                                    ["availability", "limit", "unit", "met", "clearancePercent"]
-                                        .contains(&key.as_str()),
+                                    [
+                                        "availability",
+                                        "limit",
+                                        "unit",
+                                        "met",
+                                        "clearancePercent",
+                                        "marginPercent",
+                                        "restraintVoltagePu",
+                                        "restraintMultiplier",
+                                        "effectivePickup",
+                                    ]
+                                    .contains(&key.as_str()),
                                     "{at}: option key {key}"
                                 );
+                                // The margin has the sign of the outcome
+                                // (architecture 10.2).
+                                if key == "marginPercent" {
+                                    let margin = expected.as_f64().unwrap();
+                                    assert_eq!(
+                                        outcome["met"],
+                                        json!(margin > 0.0),
+                                        "{at}: margin {margin} of option {option}"
+                                    );
+                                }
                             }
                         }
                     }

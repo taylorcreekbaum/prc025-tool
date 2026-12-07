@@ -1,25 +1,32 @@
 //! Reading a project file: migration between schema versions and reporting
 //! of keys this version does not know.
 //!
-//! A file is read in four steps (architecture 20):
-//! 1. The text is parsed to a JSON value. `schemaVersion` must be a whole
-//!    number of at least 1.
+//! A file is read in five steps (architecture 20):
+//! 1. The text is parsed to a JSON value; a byte order mark at its start is
+//!    skipped. `schemaVersion` must be a whole number of at least 1, and no
+//!    object may hold a key twice.
 //! 2. A version newer than [`SCHEMA_VERSION`] is refused. For an older
 //!    version the migration steps are applied in order, one per version, to
 //!    the JSON value. A step is a pure function of the value.
-//! 3. The migrated value is parsed into the typed [`Project`]. Keys that are
-//!    absent take their defaults.
-//! 4. The typed project is written back to a JSON value and compared with
+//! 3. Display-only values (position, rotation, size, waypoints, bus style,
+//!    annotations, `savedBy`) are normalised: one that cannot be read is
+//!    replaced by its default and reported as `display-value-reset`. Such a
+//!    value never stops a file from opening.
+//! 4. The migrated value is parsed into the typed [`Project`]. Keys that are
+//!    absent take their defaults. A value of the wrong type is an error
+//!    whose message begins with the JSON path of that value.
+//! 5. The typed project is written back to a JSON value and compared with
 //!    the migrated value: every object key of the file that the typed
 //!    project does not write is reported as `unknown-field`. Unknown keys
 //!    never stop a file from opening and are never kept: saving the project
 //!    drops them, which the warning says.
 
-use serde::{Deserialize, Serialize};
+use serde::de::{DeserializeOwned, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Map, Value};
 use ts_rs::TS;
 
-use crate::model::{Project, SCHEMA_VERSION};
+use crate::model::{Annotation, BusStyle, DiagramPoint, Project, SavedBy, SCHEMA_VERSION};
 use crate::EngineError;
 
 /// Something the user should know about a file that was opened.
@@ -30,7 +37,9 @@ pub struct LoadWarning {
     /// `unknown-field`: a key of the file is not known to this version and
     /// will be dropped when the project is saved. `migration-note`: a
     /// migration step could not carry a value over unchanged, or left a
-    /// choice to be made.
+    /// choice to be made. `display-value-reset`: a display-only value could
+    /// not be read and was replaced by its default, or a rotation was
+    /// brought to the nearest quarter turn.
     pub code: String,
     /// JSON path from the root of the file, e.g.
     /// `nodes[3].component.impedance`.
@@ -58,14 +67,16 @@ type Step = fn(&mut Value, &mut Vec<LoadWarning>);
 /// one step per version below [`SCHEMA_VERSION`].
 const STEPS: &[Step] = &[v1_to_v2];
 
-/// Read a project file (steps 1 to 4 above).
+/// Read a project file (steps 1 to 5 above).
 pub fn load_project(project_json: &str) -> Result<LoadedProject, EngineError> {
-    let mut value: Value = serde_json::from_str(project_json)
-        .map_err(|e| EngineError::InvalidProject(e.to_string()))?;
+    let text = project_json
+        .strip_prefix('\u{feff}')
+        .unwrap_or(project_json);
+    let mut value = parse_value(text)?;
     let mut warnings = Vec::new();
     let migrated_from = migrate(&mut value, &mut warnings)?;
-    let project: Project = serde_json::from_value(value.clone())
-        .map_err(|e| EngineError::InvalidProject(e.to_string()))?;
+    normalise_display_values(&mut value, &mut warnings);
+    let project = typed_project(&value)?;
     let written =
         serde_json::to_value(&project).map_err(|e| EngineError::Serialize(e.to_string()))?;
     let mut path = String::new();
@@ -74,6 +85,395 @@ pub fn load_project(project_json: &str) -> Result<LoadedProject, EngineError> {
         project,
         migrated_from,
         warnings,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Step 1: text to JSON value
+// ---------------------------------------------------------------------------
+
+/// A JSON value read with the check that no object holds a key twice.
+struct Checked(Value);
+
+impl<'de> Deserialize<'de> for Checked {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct CheckedVisitor;
+
+        impl<'de> Visitor<'de> for CheckedVisitor {
+            type Value = Checked;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a JSON value")
+            }
+
+            fn visit_bool<E>(self, value: bool) -> Result<Checked, E> {
+                Ok(Checked(Value::Bool(value)))
+            }
+
+            fn visit_i64<E>(self, value: i64) -> Result<Checked, E> {
+                Ok(Checked(Value::Number(value.into())))
+            }
+
+            fn visit_u64<E>(self, value: u64) -> Result<Checked, E> {
+                Ok(Checked(Value::Number(value.into())))
+            }
+
+            fn visit_f64<E>(self, value: f64) -> Result<Checked, E> {
+                Ok(Checked(
+                    serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number),
+                ))
+            }
+
+            fn visit_str<E>(self, value: &str) -> Result<Checked, E> {
+                Ok(Checked(Value::String(value.to_string())))
+            }
+
+            fn visit_string<E>(self, value: String) -> Result<Checked, E> {
+                Ok(Checked(Value::String(value)))
+            }
+
+            fn visit_unit<E>(self) -> Result<Checked, E> {
+                Ok(Checked(Value::Null))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Checked, A::Error> {
+                let mut items = Vec::new();
+                while let Some(Checked(item)) = seq.next_element()? {
+                    items.push(item);
+                }
+                Ok(Checked(Value::Array(items)))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Checked, A::Error> {
+                let mut object = Map::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    if object.contains_key(&key) {
+                        return Err(serde::de::Error::custom(format!(
+                            "the key \"{key}\" appears twice in one object"
+                        )));
+                    }
+                    let Checked(value) = map.next_value()?;
+                    object.insert(key, value);
+                }
+                Ok(Checked(Value::Object(object)))
+            }
+        }
+
+        deserializer.deserialize_any(CheckedVisitor)
+    }
+}
+
+/// Parse the text of a file. The error names the line and column and, for a
+/// key that appears twice, the path of its object.
+fn parse_value(text: &str) -> Result<Value, EngineError> {
+    let mut deserializer = serde_json::Deserializer::from_str(text);
+    let Checked(value) = serde_path_to_error::deserialize(&mut deserializer).map_err(|e| {
+        let path = segments(e.path());
+        EngineError::InvalidProject(with_path(&path, &e.inner().to_string()))
+    })?;
+    deserializer
+        .end()
+        .map_err(|e| EngineError::InvalidProject(e.to_string()))?;
+    Ok(value)
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: display-only values
+// ---------------------------------------------------------------------------
+
+fn display_warning(path: &str, message: String) -> LoadWarning {
+    LoadWarning {
+        code: "display-value-reset".to_string(),
+        path: path.to_string(),
+        message,
+    }
+}
+
+/// Replace `object[key]` by the default of `T` when it cannot be read as `T`.
+fn reset_unless<T: DeserializeOwned + Default + Serialize>(
+    object: &mut Map<String, Value>,
+    key: &str,
+    path: &str,
+    warnings: &mut Vec<LoadWarning>,
+) {
+    let Some(slot) = object.get_mut(key) else {
+        return;
+    };
+    if serde_json::from_value::<T>(slot.clone()).is_err() {
+        *slot = serde_json::to_value(T::default()).unwrap_or(Value::Null);
+        warnings.push(display_warning(
+            path,
+            format!("\"{key}\" could not be read. It only affects the drawing and was reset to its default."),
+        ));
+    }
+}
+
+/// Leave out the entries of the list `object[key]` that cannot be read as
+/// `T`; a value that is not a list becomes an empty list.
+fn retain_readable<T: DeserializeOwned>(
+    object: &mut Map<String, Value>,
+    key: &str,
+    path: &str,
+    warnings: &mut Vec<LoadWarning>,
+) {
+    let Some(slot) = object.get_mut(key) else {
+        return;
+    };
+    match slot {
+        Value::Array(items) => {
+            let mut index = 0;
+            items.retain(|item| {
+                let readable = serde_json::from_value::<T>(item.clone()).is_ok();
+                if !readable {
+                    warnings.push(display_warning(
+                        &format!("{path}[{index}]"),
+                        format!("An entry of \"{key}\" could not be read. It only affects the drawing and was left out."),
+                    ));
+                }
+                index += 1;
+                readable
+            });
+        }
+        _ => {
+            *slot = Value::Array(Vec::new());
+            warnings.push(display_warning(
+                path,
+                format!("\"{key}\" is not a list. It only affects the drawing and was emptied."),
+            ));
+        }
+    }
+}
+
+/// Bring `rotation` to 0, 90, 180 or 270: the nearest quarter turn, a value
+/// half-way between two to the larger.
+fn normalise_rotation(node: &mut Map<String, Value>, path: &str, warnings: &mut Vec<LoadWarning>) {
+    let Some(slot) = node.get_mut("rotation") else {
+        return;
+    };
+    match slot.as_f64().filter(|degrees| degrees.is_finite()) {
+        Some(degrees) => {
+            let turned = degrees.rem_euclid(360.0);
+            let quarter = ((turned / 90.0 + 0.5).floor() as u64 % 4) * 90;
+            if turned % 90.0 != 0.0 {
+                warnings.push(display_warning(
+                    path,
+                    format!("A rotation of {degrees} degrees is not a multiple of 90. It only affects the drawing and was read as {quarter}."),
+                ));
+            }
+            *slot = json!(quarter);
+        }
+        None => {
+            *slot = json!(0);
+            warnings.push(display_warning(
+                path,
+                "\"rotation\" could not be read. It only affects the drawing and was reset to 0.".to_string(),
+            ));
+        }
+    }
+}
+
+/// Normalise the keys that are left out of the fingerprint (architecture
+/// 20.1, item 6), so that none of them can stop a file from opening.
+fn normalise_display_values(value: &mut Value, warnings: &mut Vec<LoadWarning>) {
+    let Some(root) = value.as_object_mut() else {
+        return;
+    };
+    reset_unless::<Option<SavedBy>>(root, "savedBy", "savedBy", warnings);
+    retain_readable::<Annotation>(root, "annotations", "annotations", warnings);
+    if let Some(Value::Array(nodes)) = root.get_mut("nodes") {
+        for (index, node) in nodes.iter_mut().enumerate() {
+            let Some(node) = node.as_object_mut() else {
+                continue;
+            };
+            let at = |key: &str| format!("nodes[{index}].{key}");
+            reset_unless::<f64>(node, "x", &at("x"), warnings);
+            reset_unless::<f64>(node, "y", &at("y"), warnings);
+            reset_unless::<Option<f64>>(node, "size", &at("size"), warnings);
+            normalise_rotation(node, &at("rotation"), warnings);
+            if let Some(Value::Object(component)) = node.get_mut("component") {
+                if component.get("type").and_then(Value::as_str) == Some("bus") {
+                    reset_unless::<BusStyle>(component, "style", &at("component.style"), warnings);
+                }
+            }
+        }
+    }
+    if let Some(Value::Array(edges)) = root.get_mut("edges") {
+        for (index, edge) in edges.iter_mut().enumerate() {
+            if let Some(edge) = edge.as_object_mut() {
+                let path = format!("edges[{index}].waypoints");
+                retain_readable::<DiagramPoint>(edge, "waypoints", &path, warnings);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: JSON value to typed project, with the path of a refused value
+// ---------------------------------------------------------------------------
+
+/// One step of a JSON path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Segment {
+    Key(String),
+    Index(usize),
+}
+
+fn segments(path: &serde_path_to_error::Path) -> Vec<Segment> {
+    let mut out = Vec::new();
+    for segment in path.iter() {
+        match segment {
+            serde_path_to_error::Segment::Map { key } => out.push(Segment::Key(key.clone())),
+            serde_path_to_error::Segment::Seq { index } => out.push(Segment::Index(*index)),
+            // Beyond a segment that is not a key or an index the position
+            // is not a JSON path any more.
+            _ => break,
+        }
+    }
+    out
+}
+
+fn path_text(path: &[Segment]) -> String {
+    let mut text = String::new();
+    for segment in path {
+        match segment {
+            Segment::Key(key) => {
+                if !text.is_empty() {
+                    text.push('.');
+                }
+                text.push_str(key);
+            }
+            Segment::Index(index) => text.push_str(&format!("[{index}]")),
+        }
+    }
+    text
+}
+
+fn with_path(path: &[Segment], message: &str) -> String {
+    if path.is_empty() {
+        message.to_string()
+    } else {
+        format!("{}: {message}", path_text(path))
+    }
+}
+
+/// The typed project, or the position and message of the first value that
+/// was refused, as far as serde reports the position.
+fn try_typed(value: &Value) -> Result<Project, (Vec<Segment>, String)> {
+    serde_path_to_error::deserialize::<_, Project>(value)
+        .map_err(|e| (segments(e.path()), e.inner().to_string()))
+}
+
+fn child<'a>(value: &'a Value, segment: &Segment) -> Option<&'a Value> {
+    match segment {
+        Segment::Key(key) => value.get(key),
+        Segment::Index(index) => value.get(index),
+    }
+}
+
+fn child_mut<'a>(value: &'a mut Value, segment: &Segment) -> Option<&'a mut Value> {
+    match segment {
+        Segment::Key(key) => value.get_mut(key),
+        Segment::Index(index) => value.get_mut(index),
+    }
+}
+
+/// A copy of `root` without the children `leave_out` of the value at `path`.
+fn without(root: &Value, path: &[Segment], leave_out: &[&Segment]) -> Value {
+    let mut copy = root.clone();
+    let mut target = Some(&mut copy);
+    for step in path {
+        target = target.and_then(|value| child_mut(value, step));
+    }
+    match target {
+        Some(Value::Object(object)) => {
+            for segment in leave_out {
+                if let Segment::Key(key) = segment {
+                    object.remove(key);
+                }
+            }
+        }
+        Some(Value::Array(items)) => {
+            // One item at a time: the callers never leave out two items.
+            if let [Segment::Index(index)] = leave_out {
+                if *index < items.len() {
+                    items.remove(*index);
+                }
+            }
+        }
+        _ => {}
+    }
+    copy
+}
+
+/// Follow a refused value below the position serde reports. serde reads an
+/// object with a `type` tag as a whole and reports every failure inside it
+/// at the object. The refused value is found by leaving out one key (or one
+/// item) at a time: the failure stays the same unless the part left out
+/// caused it. The one exception is the tag itself, without which the object
+/// always fails; it is told apart from a required key by leaving out both,
+/// because the missing tag is then reported first.
+fn locate(root: &Value, mut path: Vec<Segment>, message: &str) -> Vec<Segment> {
+    // A missing key is reported at its object, which is its position.
+    if message.starts_with("missing field") {
+        return path;
+    }
+    // Where serde reported the failure; it reports the same place for every
+    // failure inside the same tagged object.
+    let reported = path.clone();
+    let absence = |segment: &Segment| match segment {
+        Segment::Key(key) => format!("missing field `{key}`"),
+        Segment::Index(_) => String::new(),
+    };
+    loop {
+        let mut here = Some(root);
+        for step in &path {
+            here = here.and_then(|value| child(value, step));
+        }
+        let children: Vec<Segment> = match here {
+            Some(Value::Object(object)) => object.keys().cloned().map(Segment::Key).collect(),
+            Some(Value::Array(items)) => (0..items.len()).map(Segment::Index).collect(),
+            _ => return path,
+        };
+        // The children whose absence changes the failure, each with whether
+        // the new failure is nothing but its own absence.
+        let mut changed: Vec<(Segment, bool)> = Vec::new();
+        for candidate in children {
+            let outcome = try_typed(&without(root, &path, &[&candidate])).err();
+            let unchanged = outcome
+                .as_ref()
+                .is_some_and(|(at, text)| *at == reported && text == message);
+            if !unchanged {
+                let own_absence = outcome.is_some_and(|(_, text)| text == absence(&candidate));
+                changed.push((candidate, own_absence));
+            }
+        }
+        let cause = if let Some((segment, _)) = changed.iter().find(|(_, own)| !own) {
+            Some(segment.clone())
+        } else {
+            match changed.as_slice() {
+                [(only, _)] => Some(only.clone()),
+                [(first, _), (second, _)] => {
+                    let both = try_typed(&without(root, &path, &[first, second])).err();
+                    match both {
+                        Some((_, text)) if text == absence(first) => Some(second.clone()),
+                        Some((_, text)) if text == absence(second) => Some(first.clone()),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }
+        };
+        match cause {
+            Some(segment) => path.push(segment),
+            None => return path,
+        }
+    }
+}
+
+fn typed_project(value: &Value) -> Result<Project, EngineError> {
+    try_typed(value).map_err(|(path, message)| {
+        let path = locate(value, path, &message);
+        EngineError::InvalidProject(with_path(&path, &message))
     })
 }
 

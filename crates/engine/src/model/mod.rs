@@ -320,7 +320,9 @@ pub struct Node {
     #[serde(default)]
     pub y: f64,
     /// Rotation about the symbol centre, clockwise, degrees: 0, 90, 180 or
-    /// 270. Display only.
+    /// 270. Display only. A file may hold any number of degrees:
+    /// `load_project` brings it to the nearest quarter turn and never fails
+    /// on it (architecture 20.2).
     #[serde(default)]
     pub rotation: u16,
     /// Bus length in diagram units (buses only). Display only.
