@@ -1,31 +1,106 @@
-//! Output data model: what [`crate::evaluate`] returns.
+//! Evaluation results.
 //!
-//! Everything the UI and the evidence report show comes from here, so the
-//! numbers on screen, in the PDF and in exports are always the same numbers.
+//! An [`Evaluation`] contains everything the user interface and the report
+//! need: neither recalculates, reformats or re-rounds anything.
+//!
+//! Conventions
+//! - Every number that is shown to a person is a [`Quantity`]: the raw
+//!   value, its unit and the text to print. Pass and fail are always decided
+//!   on raw values (architecture 17.4).
+//! - Every reference to an input is an [`InputRef`] (architecture 19).
+//! - Codes (`status_code`, diagnostic codes, beyond-Table-1 codes,
+//!   assumption ids) are stable kebab-case strings listed in
+//!   `docs/architecture.md` and in `catalog()`.
+//! - Lists have a defined order: elements in diagram order (nodes in file
+//!   order, then elements in entry order), options in Table 1 order,
+//!   configurations as defined in architecture 7, diagnostics by severity
+//!   (error, warning, info) and then in the order raised.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Result of evaluating a project.
+use crate::catalog::Assumption;
+use crate::model::{
+    AppliedOn, Direction, ExclusionId, ProjectInfo, RestraintEvaluation, SchemeRole,
+    StudySettings, TransformerRole,
+};
+
+// ---------------------------------------------------------------------------
+// Evaluation
+// ---------------------------------------------------------------------------
+
+/// Result of evaluating a project. Also the evidence snapshot for Measure
+/// M1: it echoes the identification data and study settings it was
+/// calculated from and carries a fingerprint of the inputs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Evaluation {
     pub engine_version: String,
-    /// `PRC-025-2`.
+    /// Standard evaluated against, e.g. `PRC-025-2`.
     pub standard: String,
+    /// Schema version of the project that was evaluated.
+    pub schema_version: u32,
+    /// SHA-256 (hexadecimal) of the study data of the project, layout
+    /// excluded; equal to `study_fingerprint(project)`. The report refuses a
+    /// project whose fingerprint differs.
+    pub input_fingerprint: String,
+    /// Identification and sign-off data as evaluated.
+    pub project_info: ProjectInfo,
+    /// Study settings as evaluated.
+    pub study: StudySettings,
+    /// Operating configurations of the project as understood by the engine.
+    pub configurations: ConfigurationBasis,
     pub summary: Summary,
-    /// One entry per load-responsive element found on the diagram.
+    /// One entry per relay and per trip unit, in diagram order.
+    pub devices: Vec<DeviceResult>,
+    /// One entry per protective element, enabled or not, in diagram order.
     pub elements: Vec<ElementResult>,
-    /// Project- and component-level findings (missing data, topology issues,
-    /// programmed-versus-installed mismatches).
+    /// One entry per node that has a diagnostic, a missing input or a
+    /// status, in diagram order.
+    pub nodes: Vec<NodeResult>,
+    /// Register entries applied anywhere in this evaluation, in register
+    /// order (owner decision D8).
+    pub assumptions: Vec<Assumption>,
+    /// Diagnostics that do not belong to one element. Element diagnostics
+    /// are in [`ElementResult::diagnostics`]; no diagnostic is listed twice.
     pub diagnostics: Vec<Diagnostic>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+/// How operating configurations were obtained (owner decision D2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ConfigurationBasis {
+    /// True when the project lists no configuration and every combination
+    /// of generating units was assumed possible.
+    pub enumerated: bool,
+    /// The bound of the enumeration (`MAX_ENUMERATED_UNITS`).
+    pub max_enumerated_units: u32,
+    /// The configurations entered in the project, with their units resolved.
+    pub entered: Vec<ConfigurationSummary>,
+}
+
+/// An operating configuration as evaluated.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ConfigurationSummary {
+    /// Id of the entered configuration, or `auto:` followed by the node ids
+    /// of the in-service units joined by `+` for an enumerated one.
+    pub id: String,
+    pub name: String,
+    pub basis: String,
+    /// Generating units in service.
+    pub in_service: Vec<NodeRef>,
+}
+
+/// Counts of enabled elements by status.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Summary {
+    /// Enabled elements.
     pub total: u32,
     pub compliant: u32,
     pub non_compliant: u32,
@@ -33,293 +108,925 @@ pub struct Summary {
     pub excluded: u32,
     pub not_applicable: u32,
     pub review_required: u32,
+    /// Elements that are not enabled (not part of `total`).
+    pub disabled: u32,
+    /// Enabled elements with at least one beyond-Table-1 reason.
+    pub beyond_table1: u32,
+    /// Of those, elements with an effective acceptance.
+    pub accepted: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// Status of an element (exact conditions: architecture 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Status {
     /// The setting meets the governing Table 1 option.
     Compliant,
-    /// The setting does not meet the governing Table 1 option.
+    /// The setting does not meet the elected option or, with none elected,
+    /// any option that could be calculated.
     NonCompliant,
-    /// Not enough data to carry out any option; see `missing`.
+    /// Inputs or connections are missing or invalid: no verdict.
     Incomplete,
-    /// An Attachment 1 exclusion is claimed.
+    /// An Attachment 1 exclusion applies.
     Excluded,
-    /// The element is outside the standard (e.g. directional toward the
-    /// generator, no generation behind it, disabled).
+    /// The element is outside the standard; `status_code` says why.
     NotApplicable,
-    /// The topology is one Table 1 does not directly address (multiple
-    /// lines, multi-winding transformer). An indicative result is given but
-    /// the entity must confirm by engineering analysis or simulation.
+    /// A result exists but cannot be declared by the tool alone: Table 1
+    /// does not directly address the case and no acceptance is recorded, or
+    /// an unverified ratio mismatch changes the verdict.
     ReviewRequired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Severity {
+    /// A defect of the model that prevents a verdict for what it concerns.
+    Error,
+    /// The verdict stands but something needs attention.
+    Warning,
+    /// A statement of how the engine read the model.
+    Info,
+}
+
+// ---------------------------------------------------------------------------
+// References, quantities, diagnostics
+// ---------------------------------------------------------------------------
+
+/// Address of an input (grammar: architecture 19).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct InputRef {
+    pub target: RefTarget,
+    /// Node the input belongs to (`node` and `element` targets).
+    pub node_id: Option<String>,
+    /// Element the input belongs to (`element` target).
+    pub element_id: Option<String>,
+    /// Edge (`edge` target).
+    pub edge_id: Option<String>,
+    /// Field path relative to the target object; empty for the object as a
+    /// whole.
+    pub path: String,
+}
+
+/// The object a field path is relative to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RefTarget {
+    /// The `Project` object.
+    #[default]
+    Project,
+    /// The `Node` object with id `node_id`.
+    Node,
+    /// The `ProtectionElement` object with id `element_id`.
+    Element,
+    /// The `Edge` object with id `edge_id`.
+    Edge,
+}
+
+/// Id and name of a node.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct NodeRef {
+    pub id: String,
+    pub name: String,
+}
+
+/// A value with its unit and the text to print for it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Quantity {
+    /// Full-precision value in `unit`.
+    pub value: f64,
+    pub unit: Unit,
+    /// Value and unit formatted by the engine (architecture 17.4), e.g.
+    /// `6.987 ohm sec`. The user interface and the report print this text
+    /// and never format `value` themselves.
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub enum Severity {
-    Error,
-    Warning,
-    Info,
+pub enum Unit {
+    /// Primary line-to-line kV.
+    Kv,
+    /// Relay volts, line-to-line.
+    VSecondaryLineToLine,
+    /// Relay volts, line-to-neutral.
+    VSecondaryLineToNeutral,
+    /// Primary amperes.
+    APrimary,
+    /// Relay amperes.
+    ASecondary,
+    /// Primary ohms.
+    OhmPrimary,
+    /// Relay ohms.
+    OhmSecondary,
+    Mva,
+    Mw,
+    Mvar,
+    PerUnit,
+    Percent,
+    Degree,
+    Second,
+    /// A ratio or multiple without unit.
+    Dimensionless,
 }
 
-/// A finding tied, where possible, to a component, element and field so the
-/// UI can point at it.
+/// A message about the model or the evaluation (table of codes:
+/// architecture 18).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Diagnostic {
     pub severity: Severity,
-    /// Stable machine-readable code (e.g. `ct-ratio-mismatch`).
+    /// Stable kebab-case code.
     pub code: String,
     pub message: String,
-    pub node_id: Option<String>,
-    pub element_id: Option<String>,
-    /// Dotted field path on the node's component (e.g. `zPercent`).
-    pub field: Option<String>,
+    /// What the diagnostic is about. `None` for the project as a whole.
+    pub at: Option<InputRef>,
+    /// Other inputs involved (for example the second CT of a mismatch).
+    pub related: Vec<InputRef>,
 }
 
-/// Table 1 application group of an element.
+/// An input that is needed and not entered, or a connection or component
+/// that is needed and not drawn. Missing inputs are not repeated as
+/// diagnostics.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MissingInput {
+    pub at: InputRef,
+    pub kind: MissingKind,
+    /// What is expected there, e.g. `kV, line-to-line` or
+    /// `a CT wired to this input`.
+    pub expects: String,
+    /// Name of the node the input belongs to, for messages.
+    pub node_name: String,
+    pub description: String,
+    /// Ids of the options that need the input. Empty when the element as a
+    /// whole needs it.
+    pub needed_by: Vec<String>,
+    /// True when the element has no verdict without it; false when only
+    /// additional options stay unavailable.
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MissingKind {
+    /// A value is not entered.
+    Value,
+    /// A choice with no default is not made.
+    Choice,
+    /// A connection is not drawn.
+    Connection,
+    /// A component is not on the diagram.
+    Component,
+}
+
+// ---------------------------------------------------------------------------
+// Roll-ups
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DeviceKind {
+    Relay,
+    TripUnit,
+}
+
+/// Roll-up for one relay or trip unit, with its Measure M1 identification.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DeviceResult {
+    /// Node id of the relay, or of the breaker that carries the trip unit.
+    pub device_id: String,
+    pub device_name: String,
+    pub kind: DeviceKind,
+    pub manufacturer: String,
+    pub model: String,
+    pub responsible_entity: String,
+    pub settings_reference: String,
+    pub settings_file: String,
+    pub settings_revision: String,
+    pub settings_date: String,
+    /// Worst status of the enabled elements, in the order NonCompliant,
+    /// Incomplete, ReviewRequired, Compliant, Excluded, NotApplicable.
+    /// `None` when the device has no enabled element.
+    pub status: Option<Status>,
+    /// Ids of all elements of the device, enabled or not, in entry order.
+    pub element_ids: Vec<String>,
+    /// Inputs of the device with what is wired to each.
+    pub inputs: Vec<InputUse>,
+    /// All time-current characteristics of the device on one plot.
+    pub tcc_plot: Option<TccPlot>,
+}
+
+/// A relay input (or a trip unit's sensor) and what feeds it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct InputUse {
+    /// `RelayInput.id`; empty for a trip unit.
+    pub input_id: String,
+    pub input_label: String,
+    /// CTs or VTs wired to the input (for a trip unit, the breaker).
+    pub sources: Vec<NodeRef>,
+    /// Installed ratio as text, e.g. `25000:5 wye` (summed CTs: the common
+    /// ratio).
+    pub installed_ratio: String,
+    /// Programmed ratio as text.
+    pub programmed_ratio: String,
+    /// True when installed and programmed ratio differ.
+    pub mismatch: bool,
+    /// True when the installed ratio has no verified basis.
+    pub installed_unverified: bool,
+}
+
+/// Roll-up for one node of the diagram.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NodeResult {
+    pub node_id: String,
+    /// Worst severity of the diagnostics located on the node (`at.nodeId`),
+    /// project-level and element-level together.
+    pub worst_severity: Option<Severity>,
+    pub errors: u32,
+    pub warnings: u32,
+    pub infos: u32,
+    /// Missing inputs on this node that keep an element without a verdict.
+    pub missing_required: u32,
+    /// Missing inputs on this node that only keep further options
+    /// unavailable.
+    pub missing_optional: u32,
+    /// For a relay or a breaker with a trip unit: the device status.
+    pub status: Option<Status>,
+}
+
+// ---------------------------------------------------------------------------
+// Element result
+// ---------------------------------------------------------------------------
+
+/// Element type as reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum FunctionCode {
+    /// 21
+    Distance,
+    /// 50
+    Instantaneous,
+    /// 51
+    TimeOvercurrent,
+    /// 67 (instantaneous)
+    DirectionalInstantaneous,
+    /// 67 (time)
+    DirectionalTimeOvercurrent,
+    /// 51V-R
+    VoltageRestrained,
+    /// 51V-C
+    VoltageControlled,
+    /// Trip unit long-time (L)
+    TripUnitLongTime,
+    /// Trip unit short-time (S)
+    TripUnitShortTime,
+    /// Trip unit instantaneous (I)
+    TripUnitInstantaneous,
+}
+
+/// Table 1 application of an element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Application {
-    /// Synchronous generating unit(s), incl. aggregation Elements (Options 1-3).
+    /// Synchronous generating unit (Options 1 to 3).
     SyncGenerator,
-    /// Asynchronous generating unit(s), incl. aggregation Elements (Options 4-6).
+    /// Asynchronous generating unit or aggregation Element (Options 4 to 6).
     AsyncGenerator,
-    /// Generator-side of the GSU, synchronous (Options 7-9).
+    /// Generator side of the GSU, synchronous (Options 7 to 9).
     GsuSync,
-    /// Generator-side of the GSU, asynchronous only (Options 10-12).
+    /// Generator side of the GSU, asynchronous only (Options 10 to 12).
     GsuAsync,
-    /// Generator-side of the GSU, synchronous and asynchronous combined.
+    /// Generator side of the GSU, both types (hybrid rule).
     GsuHybrid,
-    /// Unit auxiliary transformer high side (Options 13a, 13b).
+    /// Unit auxiliary transformer (Option 13).
     Uat,
-    /// High side of the GSU / Elements connecting to the Transmission
-    /// system, synchronous (Options 14-16).
+    /// High side of the GSU or remote end of the line, synchronous
+    /// (Options 14 to 16).
     InterconnectionSync,
-    /// High side of the GSU / connecting Elements, asynchronous only
-    /// (Options 17-19).
+    /// The same, asynchronous only (Options 17 to 19).
     InterconnectionAsync,
-    /// High side of the GSU / connecting Elements, combined types.
+    /// The same, both types (hybrid rule).
     InterconnectionHybrid,
 }
 
-/// Evaluation of one protective element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ApplicationSource {
+    /// Derived from the relay location on the diagram.
+    Derived,
+    /// `ProtectionElement.applied_on` overrides the derived application.
+    UserOverride,
+}
+
+/// Why an option governs (owner decision D1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum GoverningBasis {
+    /// The entity elected the option (`option_override`).
+    Elected,
+    /// No option elected: the passing option with the largest margin.
+    LargestMargin,
+    /// No option elected and none passes: the option with the smallest
+    /// shortfall.
+    SmallestShortfall,
+}
+
+/// Result for one protective element.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ElementResult {
-    /// Node id of the relay (or of the breaker carrying the trip unit).
     pub device_id: String,
     pub device_name: String,
+    pub device_kind: DeviceKind,
     pub element_id: String,
     pub element_label: String,
-    /// IEEE device function shown in reports: `21`, `50`, `51`, `51V-R`,
-    /// `51V-C`, `67`, `L`, `S`, `I`.
-    pub function: String,
+    /// False: listed only; `status` is `NotApplicable` with code
+    /// `element-disabled` and nothing else is filled in.
+    pub enabled: bool,
+    pub function: FunctionCode,
+    /// Display form of `function`, e.g. `21`, `51V-R`, `67 (time)`.
+    pub function_text: String,
+    pub direction: Direction,
+    pub scheme: SchemeRole,
+    pub trips_generator: bool,
+    pub setting_group: String,
+
     pub status: Status,
-    /// One-sentence reason for the status.
+    /// Stable code of the condition that decided the status (architecture
+    /// 16.2).
+    pub status_code: String,
+    /// The same as a sentence.
     pub status_reason: String,
+    /// When `status` is `ReviewRequired`: the status the calculation alone
+    /// gives (`Compliant` or `NonCompliant`), so that the indicative result
+    /// stays visible. `None` otherwise or when nothing was calculated.
+    pub calculated_status: Option<Status>,
+
+    /// How the engine located the element. `None` only for a disabled
+    /// element.
+    pub derivation: Option<Derivation>,
     pub application: Option<Application>,
-    /// How the application was derived from the diagram.
+    pub application_source: ApplicationSource,
+    /// Sentence that explains the application.
     pub application_basis: String,
-    pub location: Option<Location>,
+    /// Generation behind the element, all units in service.
     pub generation: Option<GenerationBehind>,
-    /// The setting as entered, as the relay applies it, and as it acts on the
-    /// primary circuit through the installed instrument transformers.
-    pub setting: Option<SettingInterpretation>,
-    /// Every Table 1 option for this application and relay type, available
-    /// or not, simplest first.
+    /// Operating configurations evaluated for this element.
+    pub configurations: Vec<ConfigurationSummary>,
+    /// Every input value used, with its provenance.
+    pub inputs: Vec<InputValue>,
+    /// Every setting of the element converted to relay and primary
+    /// quantities.
+    pub settings: Vec<SettingInterpretation>,
+    /// All options of the application, calculable or not, in Table 1 order.
     pub options: Vec<OptionResult>,
-    /// Option id that determines `status` (most precise available, or the
-    /// entity's elected option).
+    /// Option that decides the verdict.
     pub governing_option: Option<String>,
-    /// Exclusion claimed, if any: number, verbatim text, justification.
+    pub governing_basis: Option<GoverningBasis>,
+    /// Ids of every available option the setting meets.
+    pub options_met: Vec<String>,
+    /// `option_override` as entered, when valid.
+    pub elected_option: Option<String>,
+
+    /// Reasons why Table 1 does not directly address this element. Empty
+    /// when it does (owner decision D6).
+    pub beyond_table1: Vec<BeyondTable1Reason>,
+    /// The acceptance recorded on the element and whether it takes effect.
+    pub acceptance: Option<AcceptanceResult>,
     pub exclusion: Option<ExclusionResult>,
-    /// R-X diagram data (distance elements).
+    /// Ids of the assumptions applied to this element (owner decision D8).
+    pub assumptions: Vec<String>,
+    /// Missing inputs of the element and of its options, without
+    /// duplicates.
+    pub missing: Vec<MissingInput>,
     pub rx_plot: Option<RxPlot>,
-    /// Time-current data (overcurrent elements with a curve).
     pub tcc_plot: Option<TccPlot>,
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Where the element measures.
+/// Outcome of removing the relay's current transformers from the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SplitOutcome {
+    /// One side reaches a grid, the other does not.
+    Split,
+    /// Both sides reach a grid (parallel paths, several lines).
+    BothSidesReachGrid,
+    /// Neither side reaches a grid.
+    NeitherSideReachesGrid,
+}
+
+/// Class of the relay location (architecture 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum LocationClass {
+    /// High-voltage terminals of a unit auxiliary transformer.
+    Uat,
+    /// Low-voltage side of a unit auxiliary transformer.
+    UatLowSide,
+    /// Between the generating units and the high-voltage terminals of the
+    /// GSU.
+    GeneratorSide,
+    /// High side of the GSU, or an Element that connects the GSU to the
+    /// Transmission system.
+    Interconnection,
+    /// On a line that is not used exclusively to export energy.
+    TransmissionLine,
+    /// No generating unit behind the relay.
+    NoGeneration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum GenerationType {
+    Synchronous,
+    Asynchronous,
+    Hybrid,
+}
+
+/// How the engine located the element on the diagram: the cut, the two
+/// sides, the path to the grid and the transformers on it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct Location {
-    pub ct_id: Option<String>,
-    pub ct_name: Option<String>,
-    pub vt_id: Option<String>,
-    pub vt_name: Option<String>,
-    /// Plain-language description (e.g. "generator-side of GSU T1").
+pub struct Derivation {
+    /// Current input and the CTs wired to it (trip unit: the breaker).
+    pub current_input: Option<InputUse>,
+    /// Voltage input and the VTs wired to it.
+    pub voltage_input: Option<InputUse>,
+    /// Node ids of the devices removed to make the cut: every CT of the
+    /// current input, or the breaker of a trip unit.
+    pub cut_device_ids: Vec<String>,
+    pub split: Option<SplitOutcome>,
+    /// Nodes on the side of the cut away from the grid.
+    pub behind_node_ids: Vec<String>,
+    /// Grid symbols reached from the other side.
+    pub grid_node_ids: Vec<String>,
+    pub location_class: Option<LocationClass>,
+    pub generation_type: Option<GenerationType>,
+    /// Application class before and after `applied_on` is considered.
+    pub applied_on_derived: Option<AppliedOn>,
+    pub applied_on_resolved: Option<AppliedOn>,
+    /// Equipment the relay is applied on: the first generating unit,
+    /// transformer, line or bus reached from the cut along the unbranched
+    /// series path.
+    pub applied_on_element: Option<NodeRef>,
+    /// Nominal voltage at the relay location, with the node it was read
+    /// from.
+    pub nominal_kv: Option<Quantity>,
+    pub nominal_source: Option<NodeRef>,
+    /// Nodes from the relay location to the grid along the path used, in
+    /// order.
+    pub path_to_grid: Vec<NodeRef>,
+    /// Transformers on that path, from the relay toward the grid.
+    pub transformers: Vec<TransformerOnPath>,
+    /// The derivation as one paragraph.
     pub description: String,
-    /// Nominal voltage at the relay location, kV, if known.
-    pub nominal_kv: Option<f64>,
-    /// GSU transformer between the relay and the Transmission system (or
-    /// between the generation and the relay for high-side relays).
-    pub gsu_id: Option<String>,
-    pub gsu_name: Option<String>,
 }
 
-/// Generation whose output flows through the element toward the system.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+/// A transformer between the relay and the grid, as used.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TransformerOnPath {
+    pub id: String,
+    pub name: String,
+    pub role: Option<TransformerRole>,
+    /// Port names of the windings on the relay side and on the grid side.
+    pub relay_side_port: String,
+    pub grid_side_port: String,
+    /// Winding voltages used, taps applied, line-to-line kV.
+    pub relay_side_kv: Option<f64>,
+    pub grid_side_kv: Option<f64>,
+    /// `relay_side_kv / grid_side_kv`.
+    pub ratio: Option<f64>,
+    /// How the tap position entered the ratio, e.g.
+    /// `DETC on hv, in-service 346.5 kV` or `LTC on lv at 13.11 kV (lowest)`.
+    pub tap_basis: String,
+    /// True when the ratio is a factor of the ratio chain of this element.
+    pub in_ratio_chain: bool,
+    /// Complex impedance used by the "b" voltage calculation, when used.
+    pub impedance: Option<ImpedanceUsed>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ImpedanceSource {
+    /// R % and X % entered.
+    EnteredRAndX,
+    /// Z % and X/R entered.
+    EnteredZAndXOverR,
+    /// Z % entered, typical X/R by size (user choice).
+    TypicalXOverR,
+    /// Z % entered, taken as pure reactance (user choice).
+    PureReactance,
+}
+
+/// Complex impedance of a transformer or winding pair as used.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ImpedanceUsed {
+    /// `hv-lv`, `w1-w2`, `w1-w3` or `w2-w3`.
+    pub pair: String,
+    pub base_mva: f64,
+    /// Per unit on `base_mva`.
+    pub r_pu: f64,
+    pub x_pu: f64,
+    pub x_over_r: Option<f64>,
+    pub source: ImpedanceSource,
+    /// MVA used to read the typical X/R curve (base x cooling multiplier).
+    pub lookup_mva: Option<f64>,
+    /// True when `lookup_mva` is outside the 2.5 to 500 MVA range of the
+    /// curve and the end value was held.
+    pub out_of_range: bool,
+    pub text: String,
+}
+
+/// Generation behind the element with every unit in service.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct GenerationBehind {
+    pub generation_type: GenerationType,
     pub synchronous: Vec<SyncUnitSummary>,
     pub asynchronous: Vec<AsyncUnitSummary>,
     pub reactive_devices: Vec<ReactiveSummary>,
-    /// Sum of synchronous Real Power basis (reported or elected), MW.
-    pub sync_mw: f64,
-    /// Sum of nameplate MVA x rated pf of synchronous units, MW.
-    pub sync_nameplate_mw: f64,
-    /// Asynchronous aggregate MW at rated power factor.
-    pub async_mw: f64,
-    /// Asynchronous aggregate Mvar incl. reactive devices.
-    pub async_mvar: f64,
+    /// True when the reactive devices are part of the criterion.
+    pub reactive_devices_included: bool,
+    /// Sum of the Real Power bases of the synchronous units, MW.
+    pub sync_mw: Option<Quantity>,
+    /// Sum of nameplate MVA x rated power factor of the synchronous units.
+    pub sync_nameplate_mw: Option<Quantity>,
+    /// Sum of the MVA bases of the asynchronous resources.
+    pub async_mva: Option<Quantity>,
+    /// Sum of the rated Mvar of the reactive devices.
+    pub reactive_device_mvar: Option<Quantity>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SyncUnitSummary {
-    pub id: String,
+    pub node_id: String,
     pub name: String,
-    pub nameplate_mva: f64,
-    pub rated_pf: f64,
-    /// MW used as the Real Power basis.
-    pub mw: f64,
-    /// True when `mw` is an elected capability above the reported value.
-    pub elected: bool,
+    pub nameplate_mva: Option<f64>,
+    pub rated_pf: Option<f64>,
+    pub rated_kv: Option<f64>,
+    pub reported_mw: Option<f64>,
+    pub elected_mw: Option<f64>,
+    /// Real Power basis used: the elected value when entered, else the
+    /// reported value.
+    pub mw_basis: Option<f64>,
+    /// `nameplate_mva * rated_pf`.
+    pub nameplate_mw: Option<f64>,
+    /// Unit or project capability reference, whichever applies.
+    pub capability_reference: String,
+    pub capability_date: String,
+    /// True when a simulation result is entered for the unit.
+    pub has_simulation: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct AsyncUnitSummary {
-    pub id: String,
+    pub node_id: String,
     pub name: String,
-    pub unit_mva: f64,
+    pub unit_mva: Option<f64>,
     pub unit_count: u32,
-    pub rated_pf: f64,
-    pub mw: f64,
-    pub mvar: f64,
+    pub rated_pf: Option<f64>,
+    pub rated_kv: Option<f64>,
+    /// `unit_mva * unit_count`.
+    pub nameplate_mva: Option<f64>,
+    pub reported_mva: Option<f64>,
+    /// MVA basis used: the larger of nameplate and reported.
+    pub mva_basis: Option<f64>,
+    pub capability_reference: String,
+    pub capability_date: String,
+    /// True when a capability curve with its reference is entered.
+    pub has_capability_curve: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ReactiveSummary {
-    pub id: String,
+    pub node_id: String,
     pub name: String,
-    pub mvar: f64,
+    pub kind: String,
+    pub rated_mvar: Option<f64>,
 }
 
-/// A setting followed from what was typed to what it means in the field.
+/// An input value used by the evaluation of an element, for the report's
+/// table of inputs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InputValue {
+    /// What the value is, e.g. `GSU nameplate impedance`.
+    pub name: String,
+    /// Symbol used in the calculation steps, when it has one.
+    pub symbol: String,
+    pub value: Quantity,
+    /// Where it was entered.
+    pub at: Option<InputRef>,
+    /// Name of the node it belongs to.
+    pub source_name: String,
+    /// Provenance entered with it (capability reference, ratio basis, tap
+    /// evidence, simulation reference), or empty.
+    pub reference: String,
+}
+
+/// Role of a setting in the evaluation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SettingRole {
+    /// Compared with a limit by at least one option.
+    Tested,
+    /// Shapes the characteristic that is tested (offset, angle, blinder).
+    Supporting,
+    /// Reported only.
+    Informational,
+}
+
+/// One setting converted to relay terminals and to primary quantities
+/// (architecture 11).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SettingInterpretation {
-    /// Quantity name (e.g. "Pickup", "Reach at MTA", "Voltage control").
+    /// Unique within the element, e.g. `reach`, `pickup`, `controlVoltage`.
+    pub id: String,
+    /// Where the setting is entered.
+    pub at: InputRef,
+    pub role: SettingRole,
+    /// Name of the quantity, e.g. `Forward reach`.
     pub quantity: String,
-    /// As entered, with its unit (e.g. `1.20 x CT rating`).
+    /// The value as entered, with its unit as text.
     pub entered: String,
-    /// Value at the relay terminals (secondary A, ohms or V).
-    pub relay_secondary: Option<f64>,
-    pub secondary_unit: String,
-    /// What the setting means in the primary circuit through the installed
-    /// instrument transformers. This is the value tested for compliance.
-    pub actual_primary: Option<f64>,
-    /// What the relay would display as primary through its programmed ratios.
-    pub programmed_primary: Option<f64>,
-    pub primary_unit: String,
-    /// Installed and programmed ratios used, as text (e.g. `25000:5`).
-    pub installed_ct: Option<String>,
-    pub programmed_ct: Option<String>,
-    pub installed_vt: Option<String>,
-    pub programmed_vt: Option<String>,
-    /// True when a programmed ratio differs from the installed one in a way
-    /// that changes the result.
-    pub mismatch: bool,
-    /// Conversion steps, for the report.
+    /// The setting at the relay terminals.
+    pub relay_secondary: Option<Quantity>,
+    /// Angle that belongs to the setting (maximum torque angle), degrees.
+    pub angle_deg: Option<f64>,
+    /// Primary value through the installed CT and VT: what the power
+    /// system sees. This is the value compared with primary limits.
+    pub actual_primary: Option<Quantity>,
+    /// Primary value through the programmed ratios: what the relay
+    /// displays.
+    pub programmed_primary: Option<Quantity>,
+    /// True when programmed and installed CT ratio differ.
+    pub ct_mismatch: bool,
+    /// True when programmed and installed VT ratio differ.
+    pub vt_mismatch: bool,
+    /// True when a mismatch exists and an installed ratio has no verified
+    /// basis.
+    pub mismatch_unverified: bool,
     pub steps: Vec<CalcStep>,
 }
+
+// ---------------------------------------------------------------------------
+// Option result
+// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Availability {
-    /// All inputs present; the option was calculated.
+    /// Calculated.
     Available,
     /// Inputs are missing; see `missing`.
     MissingInputs,
+    /// Inputs are entered but cannot be used (out of range, simulation at
+    /// the wrong location or below the Real Power basis); see
+    /// `availability_reason`.
+    InvalidInputs,
+    /// The option cannot be carried out for this arrangement; see
+    /// `availability_reason`.
+    NotAvailable,
 }
 
-/// One Table 1 option evaluated (or explained as unavailable) for an element.
+/// Result of one Table 1 option (for a hybrid application, of one pair of
+/// options such as `7a+10`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct OptionResult {
-    /// Table 1 option id, e.g. `1b`. For combined generation types the ids
-    /// are joined, e.g. `8a+11`.
+    /// Option id, e.g. `1b`, or a hybrid pair `7b+10`.
     pub option: String,
-    /// Higher = more precise within this element's alternatives.
+    /// 1 = simplest. Orders the report only (owner decision D1).
     pub precision_rank: u8,
     pub availability: Availability,
-    /// What must be entered to enable this option.
+    pub availability_reason: String,
     pub missing: Vec<MissingInput>,
-    /// Table 1 text, verbatim, for the report.
+    /// True when the entity elected this option.
+    pub elected: bool,
+    /// True when this option decides the verdict.
+    pub governing: bool,
+    /// Bus voltage column of Table 1, verbatim.
     pub bus_voltage_text: String,
+    /// Pickup setting criteria column of Table 1, verbatim.
     pub setting_criteria_text: String,
-    /// Voltage used, line-to-line kV at the relay location.
-    pub voltage_kv: Option<f64>,
-    pub voltage_basis: String,
-    /// Full calculation, in order.
+    /// Beyond-Table-1 codes that apply to this option in particular (for
+    /// example a three-winding voltage model).
+    pub beyond_table1: Vec<String>,
+
+    /// One outcome per operating configuration evaluated (owner decision
+    /// D2). The most restrictive one is the option's result and is the
+    /// source of the fields below.
+    pub configurations: Vec<ConfigurationOutcome>,
+    pub governing_configuration_id: Option<String>,
+    /// Voltage of the governing configuration with its basis.
+    pub voltage: Option<VoltageBasis>,
+    /// Load of the governing configuration, margins included.
+    pub load: Option<LoadPoint>,
+    /// Calculation of the governing configuration, step by step.
     pub steps: Vec<CalcStep>,
     pub limit: Option<Limit>,
-    /// Whether the setting meets this option.
+    /// `SettingInterpretation.id` of the setting compared with the limit.
+    pub compared_setting: Option<String>,
+    /// Outcome of the comparison that decides this option.
     pub pass: Option<bool>,
-    /// Margin to the limit as a percentage of the limit; positive = inside
-    /// the allowed region.
+    /// Margin in percent of the limit; positive when the option is met
+    /// (architecture 10.2).
     pub margin_percent: Option<f64>,
+    /// `margin_percent` as text, e.g. `+1.2 %`.
+    pub margin_text: String,
+    /// 51V-R only.
+    pub restraint: Option<RestraintOutcome>,
+    /// 21 only, and Option 5b.
+    pub characteristic: Option<CharacteristicOutcome>,
+    /// Ids of the assumptions applied to this option.
+    pub assumptions: Vec<String>,
     pub notes: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum VoltageKind {
+    /// Per-unit value x system nominal voltage x ratio chain.
+    TurnsRatio,
+    /// Calculated from 0.85 per unit at the high-voltage terminals of a
+    /// two-winding GSU.
+    CalculatedTwoWinding,
+    /// The same through the star equivalent of a three-winding GSU.
+    CalculatedThreeWinding,
+    /// Entered from a simulation.
+    Simulated,
+    /// 1.0 per unit of the winding voltage of the unit auxiliary
+    /// transformer.
+    UatWindingNominal,
+    /// Per-unit value x line nominal voltage at the relay location.
+    LineNominal,
+    /// No voltage enters the limit (Option 13b uses a measured current).
+    NotUsed,
+}
+
+/// Where a nominal voltage was read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum NominalSource {
+    Bus,
+    Line,
+    Grid,
+    /// Winding voltage of a unit auxiliary transformer (Option 13a only).
+    UatWinding,
+    /// Entered with a simulation result.
+    Simulation,
+}
+
+/// The voltage used by an option and how it was obtained.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct MissingInput {
-    pub node_id: Option<String>,
-    pub node_name: Option<String>,
-    pub element_id: Option<String>,
-    pub field: String,
-    /// Plain-language description (e.g. "GSU nameplate impedance (%Z)").
-    pub description: String,
+pub struct VoltageBasis {
+    pub kind: VoltageKind,
+    /// Voltage at the relay location, line-to-line kV.
+    pub voltage_kv: Option<Quantity>,
+    /// Per-unit factor of Table 1 (0.95, 0.85, 1.0) or, for a calculated
+    /// voltage, the calculated per-unit value on the low-voltage side.
+    pub per_unit: Option<f64>,
+    /// System nominal voltage used, line-to-line kV.
+    pub nominal_kv: Option<f64>,
+    pub nominal_source: Option<NominalSource>,
+    pub nominal_source_node: Option<NodeRef>,
+    /// Product of the ratios below.
+    pub ratio_product: Option<f64>,
+    /// Ids of the transformers whose ratio is a factor, in path order; the
+    /// details are in `Derivation.transformers`.
+    pub ratio_transformer_ids: Vec<String>,
+    /// Calculated voltages: the method actually used.
+    pub method: Option<VoltageMethod>,
+    /// Calculated voltages: number of iterations (0 for the closed form).
+    pub iterations: Option<u32>,
+    /// Simulated voltages: reference, date and case of the simulation.
+    pub simulation_reference: String,
+    pub text: String,
 }
 
-/// One line of a calculation, ready to print.
+/// Method of a calculated ("b") voltage as carried out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum VoltageMethod {
+    /// Closed form with complex impedance (D5).
+    ExactClosedForm,
+    /// The standard's iteration from 0.95 per unit to less than 1 % change.
+    StandardOnePercent,
+    /// Iteration of the three-winding star equivalent to convergence (D4).
+    ThreeWindingStar,
+}
+
+/// Apparent power of an option's criterion.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LoadPoint {
+    pub p_mw: Quantity,
+    pub q_mvar: Quantity,
+    pub s_mva: Quantity,
+    /// `atan2(Q, P)`.
+    pub angle_deg: Quantity,
+}
+
+/// One option under one operating configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ConfigurationOutcome {
+    pub configuration_id: String,
+    pub configuration_name: String,
+    /// Generating units behind the relay that are in service.
+    pub in_service_behind: Vec<String>,
+    /// Generating units in service whose output flows through the
+    /// transformer of the voltage calculation.
+    pub in_service_through_transformer: Vec<String>,
+    pub load: Option<LoadPoint>,
+    pub voltage_kv: Option<Quantity>,
+    pub voltage_pu: Option<f64>,
+    /// Limit in primary quantities.
+    pub limit: Option<Quantity>,
+    pub pass: Option<bool>,
+    pub margin_percent: Option<f64>,
+    /// True for the most restrictive configuration.
+    pub governing: bool,
+    /// False when this configuration could not be calculated; the reason
+    /// is in `note`.
+    pub calculated: bool,
+    pub note: String,
+}
+
+/// A line of a calculation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CalcStep {
-    /// Symbol being computed (e.g. `V_gen`).
     pub symbol: String,
     pub description: String,
-    /// General formula in plain text (e.g. `V_gen = 0.95 x V_nom x N_GSU`).
+    /// Formula in symbols.
     pub formula: String,
-    /// The same formula with numbers substituted.
+    /// The same with the values substituted.
     pub substitution: String,
-    /// Result text with unit (e.g. `20.81 kV`, `8.035 ohm at 58.7 deg`).
+    /// Result as text, with unit.
     pub result: String,
     pub value: Option<f64>,
+    /// Angle of a complex result, degrees.
     pub angle_deg: Option<f64>,
-    pub unit: String,
-    /// Basis in the standard (e.g. `Table 1, Option 1a`, `Attachment 1`).
+    pub unit: Option<Unit>,
+    /// Citation: table row, equation or page of the standard, or an
+    /// assumption id.
     pub reference: String,
 }
 
@@ -327,65 +1034,195 @@ pub struct CalcStep {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum LimitKind {
-    /// The impedance element must not operate at the load point; for a mho
-    /// this is a maximum reach at the maximum torque angle.
+    /// Distance: the setting must be less than the limit.
     MaxImpedance,
-    /// The pickup must be greater than this current.
+    /// Overcurrent: the setting must be greater than the limit.
     MinPickup,
-    /// The voltage control setting must be less than this voltage.
+    /// 51V-C: the control voltage must be less than the limit.
     MaxVoltage,
-    /// The lower tolerance of the tripping characteristic must stay above
-    /// the resource capability (Option 5b).
+    /// Option 5b: the characteristic must not infringe on the capability.
     CharacteristicClearance,
 }
 
-/// The limit an option produces, in every form a reader needs.
+/// The limit of an option in the forms needed for display and comparison.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Limit {
     pub kind: LimitKind,
-    /// Limit in the primary circuit (A, ohms at the load angle, or kV).
-    pub primary: f64,
-    pub primary_unit: String,
+    /// Limit in primary quantities.
+    pub primary: Option<Quantity>,
     /// Limit at the relay terminals through the installed ratios.
-    pub secondary: Option<f64>,
-    pub secondary_unit: String,
-    /// Limit expressed in the unit the setting was entered in.
-    pub in_setting_unit: Option<f64>,
-    pub setting_unit: String,
-    /// Load (transient) angle, degrees, for impedance limits.
+    pub secondary: Option<Quantity>,
+    /// Limit in the unit of the entered setting, as text.
+    pub in_setting_unit: String,
+    /// Distance: angle of the load, degrees.
     pub load_angle_deg: Option<f64>,
-    /// For a mho: maximum allowable reach at the element's MTA, secondary ohms.
-    pub max_reach_at_mta: Option<f64>,
-    /// Sentence stating the criterion with the number filled in.
+    /// Distance, mho shapes only: largest forward reach along the maximum
+    /// torque angle that meets the limit, at the relay terminals.
+    pub max_reach_at_mta: Option<Quantity>,
+    /// The requirement as a sentence, e.g.
+    /// `The reach must be less than 7.793 ohm sec at 85.00 deg.`
     pub statement: String,
+}
+
+/// 51V-R: the two comparisons and which one decides.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RestraintOutcome {
+    /// Comparison that decides `pass` (study setting).
+    pub deciding: RestraintEvaluation,
+    /// Full restraint voltage in primary kV.
+    pub full_restraint_kv: Option<Quantity>,
+    /// Voltage of the option as a fraction of the full restraint voltage.
+    pub restraint_voltage_pu: Option<f64>,
+    /// Pickup multiplier of the restraint characteristic at that voltage.
+    pub restraint_multiplier: Option<f64>,
+    /// Pickup at the option's voltage, primary amperes.
+    pub effective_pickup: Option<Quantity>,
+    pub pass_at_full_voltage: Option<bool>,
+    pub pass_at_calculated_voltage: Option<bool>,
+}
+
+/// Distance elements: the characteristic test. Option 5b: the clearance
+/// test.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CharacteristicOutcome {
+    /// Distance: intervals of |Z| on the load-angle ray for which the
+    /// element operates, relay ohms, each `[from, to]`.
+    pub operating_intervals: Vec<[f64; 2]>,
+    /// Distance: largest |Z| on the load-angle ray for which the element
+    /// operates.
+    pub reach_at_load_angle: Option<Quantity>,
+    /// Option 5b: smallest ratio of relay current to capability current
+    /// over the tested time range, minus one, in percent.
+    pub clearance_percent: Option<f64>,
+    /// Option 5b: time at which the clearance is smallest.
+    pub limiting_time_s: Option<f64>,
+    /// Option 5b: capability current at that time.
+    pub limiting_current: Option<Quantity>,
+    pub text: String,
+}
+
+// ---------------------------------------------------------------------------
+// Beyond Table 1, acceptance, exclusion
+// ---------------------------------------------------------------------------
+
+/// A reason why Table 1 does not directly address the element (D6).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BeyondTable1Reason {
+    /// Stable code (architecture 16.3).
+    pub code: String,
+    pub text: String,
+    /// Citation of the standard.
+    pub reference: String,
+    /// True when an effective acceptance covers this reason.
+    pub accepted: bool,
+}
+
+/// The acceptance recorded on the element, as evaluated.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AcceptanceResult {
+    pub accepted_by: String,
+    pub date: String,
+    pub justification: String,
+    pub reference: String,
+    pub covers: Vec<String>,
+    /// True when the acceptance is complete and covers every reason: the
+    /// status then follows the calculation.
+    pub effective: bool,
+    /// Reason codes reported now that the acceptance does not cover.
+    pub uncovered: Vec<String>,
+    /// Names of the acceptance fields that are empty.
+    pub incomplete_fields: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ExclusionCheck {
+    /// The engine checked the conditions of the exclusion and they hold.
+    Verified,
+    /// The engine cannot check the conditions: claimed by the entity, not
+    /// verified by the tool.
+    NotCheckable,
+    /// The engine checked the conditions and they do not hold: the claim is
+    /// set aside and the element is evaluated.
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ExclusionResult {
+    pub exclusion: ExclusionId,
+    /// Number of the exclusion, 1 to 8.
     pub number: u8,
-    /// Verbatim Attachment 1 text of the exclusion.
+    /// Text of the exclusion, verbatim.
     pub text: String,
     pub justification: String,
-    /// Result of any check the engine can make of the claim (e.g. Exclusion 6
-    /// curve test), if applicable.
-    pub check: Option<String>,
+    pub evidence_reference: String,
+    pub check: ExclusionCheck,
+    /// What was checked, with the numbers.
+    pub check_detail: String,
+    /// True when the exclusion decides the status (`Excluded`).
+    pub effective: bool,
 }
 
-/// Data for an R-X diagram in secondary ohms at the relay.
+// ---------------------------------------------------------------------------
+// Plot data
+// ---------------------------------------------------------------------------
+
+/// R-X diagram of a distance element in primary ohms, with power flowing
+/// toward the Transmission system as +R (architecture 17.5).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RxPlot {
-    /// Closed outline of the operating characteristic.
-    pub characteristic: Vec<RxPoint>,
-    /// Outline of the load-encroachment blocking region, if any.
-    pub load_encroachment: Vec<RxPoint>,
-    /// Load points with the option margin applied, one per available option.
+    /// Factor from primary ohms to relay ohms through the installed ratios
+    /// (CT ratio / VT ratio), for a secondary axis.
+    pub secondary_per_primary: Option<f64>,
+    pub shapes: Vec<RxShape>,
     pub load_points: Vec<RxLoadPoint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RxRole {
+    /// Outline of the shape as set (before blinders and load encroachment).
+    Characteristic,
+    /// Outline of the region in which the element operates.
+    OperatingRegion,
+    Blinder,
+    LoadEncroachment,
+    /// Arc of radius |Z limit| of an option.
+    Limit,
+    MtaLine,
+    /// Ray at the load angle of an option, from |Z limit| outward.
+    LoadRay,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RxShape {
+    pub id: String,
+    pub role: RxRole,
+    /// Option the shape belongs to (`limit`, `loadRay`).
+    pub option: Option<String>,
+    /// True: the last point joins the first.
+    pub closed: bool,
+    /// True: the shape continues beyond its end points (clipped line).
+    pub open_ended: bool,
+    pub points: Vec<RxPoint>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
@@ -396,30 +1233,59 @@ pub struct RxPoint {
     pub x: f64,
 }
 
+/// The limit impedance of an option under one configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RxLoadPoint {
     pub option: String,
+    pub configuration_id: String,
     pub r: f64,
     pub x: f64,
-    /// True when the element would operate at this point.
+    /// True when the element operates at this point.
     pub operates: bool,
+    /// True for the governing configuration of the option.
+    pub governing: bool,
 }
 
-/// Data for a time-current plot in primary amperes.
+/// Time-current diagram in primary amperes at the relay location and
+/// seconds (architecture 17.5).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TccPlot {
-    /// Nominal tripping characteristic.
-    pub curve: Vec<TccPoint>,
-    /// Lower-tolerance tripping characteristic.
-    pub lower_tolerance: Vec<TccPoint>,
-    /// Resource capability (Option 5b), if applicable.
-    pub capability: Vec<TccPoint>,
-    /// Vertical markers: option limits in primary amperes.
+    pub series: Vec<TccSeries>,
     pub markers: Vec<TccMarker>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum TccRole {
+    /// Characteristic as set.
+    Nominal,
+    /// Fastest operation within tolerance.
+    LowerTolerance,
+    /// Slowest operation within tolerance.
+    UpperTolerance,
+    /// Summed resource capability (Option 5b).
+    Capability,
+    /// 51V-R characteristic at the voltage of an option.
+    AtOptionVoltage,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TccSeries {
+    pub id: String,
+    pub label: String,
+    pub role: TccRole,
+    /// Element the series belongs to (device plots).
+    pub element_id: Option<String>,
+    pub option: Option<String>,
+    /// Ordered by increasing current.
+    pub points: Vec<TccPoint>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
@@ -430,10 +1296,27 @@ pub struct TccPoint {
     pub time_s: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum TccMarkerRole {
+    Pickup,
+    /// Limit of an option (vertical line).
+    Limit,
+    /// Rated or full-load current.
+    RatedCurrent,
+    /// A point checked by an exclusion (for example 218 % at 7 s).
+    CheckPoint,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TccMarker {
     pub label: String,
+    pub role: TccMarkerRole,
+    pub option: Option<String>,
     pub current_a: f64,
+    /// `None` for a vertical line at `current_a`.
+    pub time_s: Option<f64>,
 }

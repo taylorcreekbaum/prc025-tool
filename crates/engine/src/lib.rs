@@ -2,15 +2,37 @@
 //!
 //! Pure functions over a [`model::Project`]: no I/O, no clock, no global
 //! state. The same code runs natively in the desktop shell and as
-//! WebAssembly in the browser build.
+//! WebAssembly in the browser build. Everything that crosses the boundary is
+//! JSON-serialisable.
+//!
+//! Entry points
+//! - [`new_project`], [`default_components`], [`default_elements`],
+//!   [`example_projects`], [`catalog`]: templates and reference data.
+//! - [`load_project`]: read a project file, migrating older schema versions
+//!   and reporting unknown keys. [`parse_project`] and
+//!   [`normalize_project_json`] are the same without the report.
+//! - [`evaluate`]: project in, [`result::Evaluation`] out.
+//! - [`study_fingerprint`]: fingerprint of the study data of a project.
+//!
+//! The rules are in `docs/architecture.md`.
 
+pub mod catalog;
+mod fingerprint;
+pub mod migrate;
 pub mod model;
 pub mod result;
 
+#[cfg(test)]
+mod tests;
+
 use model::Project;
-use result::{Diagnostic, Evaluation, Severity, Summary};
+use result::{ConfigurationBasis, Diagnostic, Evaluation, Severity, Summary};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+pub use catalog::{assumptions_register, catalog, default_elements};
+pub use fingerprint::study_fingerprint;
+pub use migrate::{load_project, LoadWarning, LoadedProject};
 
 /// Engine version string.
 pub fn version() -> &'static str {
@@ -46,16 +68,20 @@ pub struct ExampleProject {
 pub fn new_project() -> Project {
     Project {
         schema_version: model::SCHEMA_VERSION,
+        saved_by: None,
         info: Default::default(),
         study: Default::default(),
+        operating_configurations: Vec::new(),
         nodes: Vec::new(),
         edges: Vec::new(),
+        annotations: Vec::new(),
     }
 }
 
 /// One default-valued component of every kind, in palette order. The UI uses
 /// these as templates when a component is dropped on the diagram, so defaults
-/// are defined once, here.
+/// are defined once, here. No default can produce a pass: every value a
+/// calculation needs starts as "not entered".
 pub fn default_components() -> Vec<model::Component> {
     use model::Component as C;
     vec![
@@ -83,42 +109,57 @@ pub fn example_projects() -> Vec<ExampleProject> {
 /// Evaluate every load-responsive protective element on the diagram against
 /// PRC-025-2 Table 1. Total: bad or missing data becomes diagnostics and
 /// `Incomplete` results, never an error or a panic.
+///
+/// The calculation is not implemented yet: the result is a well-formed
+/// evaluation without elements that carries the evidence snapshot (project
+/// information, study settings, fingerprint) and one information diagnostic.
 pub fn evaluate(project: &Project) -> Evaluation {
-    let _ = project;
     Evaluation {
         engine_version: version().to_string(),
         standard: STANDARD.to_string(),
+        schema_version: project.schema_version,
+        input_fingerprint: study_fingerprint(project),
+        project_info: project.info.clone(),
+        study: project.study.clone(),
+        configurations: ConfigurationBasis {
+            enumerated: project.operating_configurations.is_empty(),
+            max_enumerated_units: model::MAX_ENUMERATED_UNITS as u32,
+            entered: Vec::new(),
+        },
         summary: Summary::default(),
+        devices: Vec::new(),
         elements: Vec::new(),
+        nodes: Vec::new(),
+        assumptions: Vec::new(),
         diagnostics: vec![Diagnostic {
             severity: Severity::Info,
             code: "engine-not-implemented".to_string(),
             message: "The calculation engine is not implemented yet.".to_string(),
-            node_id: None,
-            element_id: None,
-            field: None,
+            at: None,
+            related: Vec::new(),
         }],
     }
 }
 
-/// Parse a project from JSON, checking the schema version.
+/// Parse a project from JSON: the schema version is checked, older versions
+/// are migrated, unknown keys are ignored. Use [`load_project`] to learn
+/// about migration notes and unknown keys.
 pub fn parse_project(project_json: &str) -> Result<Project, EngineError> {
-    let project: Project =
-        serde_json::from_str(project_json).map_err(|e| EngineError::InvalidProject(e.to_string()))?;
-    if project.schema_version > model::SCHEMA_VERSION {
-        return Err(EngineError::UnsupportedSchema {
-            found: project.schema_version,
-            supported: model::SCHEMA_VERSION,
-        });
-    }
-    Ok(project)
+    load_project(project_json).map(|loaded| loaded.project)
 }
 
-/// Parse a project and write it back with every default filled in, so files
-/// from older versions or edited by hand come out complete.
+/// Parse a project and write it back at the current schema version with
+/// every default filled in, so files from older versions or edited by hand
+/// come out complete.
 pub fn normalize_project_json(project_json: &str) -> Result<String, EngineError> {
     let project = parse_project(project_json)?;
     serde_json::to_string(&project).map_err(|e| EngineError::Serialize(e.to_string()))
+}
+
+/// JSON in, JSON out form of [`load_project`]: returns a `LoadedProject`.
+pub fn load_project_json(project_json: &str) -> Result<String, EngineError> {
+    let loaded = load_project(project_json)?;
+    serde_json::to_string(&loaded).map_err(|e| EngineError::Serialize(e.to_string()))
 }
 
 /// JSON in, JSON out form of [`evaluate`].
@@ -127,52 +168,7 @@ pub fn evaluate_json(project_json: &str) -> Result<String, EngineError> {
     serde_json::to_string(&evaluate(&project)).map_err(|e| EngineError::Serialize(e.to_string()))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn version_is_set() {
-        assert!(!version().is_empty());
-    }
-
-    #[test]
-    fn empty_project_round_trips_and_evaluates() {
-        let json = serde_json::to_string(&new_project()).unwrap();
-        let out = evaluate_json(&json).unwrap();
-        let eval: Evaluation = serde_json::from_str(&out).unwrap();
-        assert_eq!(eval.standard, STANDARD);
-        assert_eq!(eval.summary.total, 0);
-    }
-
-    #[test]
-    fn default_components_cover_every_kind_once() {
-        let kinds: Vec<String> = default_components()
-            .iter()
-            .map(|c| serde_json::to_value(c).unwrap()["type"].as_str().unwrap().to_string())
-            .collect();
-        let mut unique = kinds.clone();
-        unique.sort();
-        unique.dedup();
-        assert_eq!(kinds.len(), 13);
-        assert_eq!(unique.len(), kinds.len());
-    }
-
-    #[test]
-    fn partial_project_is_normalised() {
-        let out = normalize_project_json(r#"{"schemaVersion":1}"#).unwrap();
-        let p: Project = serde_json::from_str(&out).unwrap();
-        assert_eq!(p, new_project());
-    }
-
-    #[test]
-    fn newer_schema_is_rejected() {
-        let mut p = new_project();
-        p.schema_version = model::SCHEMA_VERSION + 1;
-        let json = serde_json::to_string(&p).unwrap();
-        assert!(matches!(
-            evaluate_json(&json),
-            Err(EngineError::UnsupportedSchema { .. })
-        ));
-    }
+/// JSON in, text out form of [`study_fingerprint`].
+pub fn study_fingerprint_json(project_json: &str) -> Result<String, EngineError> {
+    Ok(study_fingerprint(&parse_project(project_json)?))
 }
