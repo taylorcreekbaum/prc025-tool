@@ -1,0 +1,336 @@
+{
+  "id": "vb09-parallel-gsu-ratios-within-tolerance",
+  "title": "Two GSU transformers in parallel whose taps differ by 0.2 percent",
+  "source": "Verification finding VB-09",
+  "notes": "T1 is on a tap of 345.8 kV, T2 on 346.5 kV: the in-service ratios differ by 0.2 percent, within the 0.5 percent of a parallel group (architecture 8.5). The whole flow of 700 + j1151.3 MVA passes 6.07 % on 903 MVA: 0.9316 per unit. The voltage at the relay uses the lowest ratio of the group, that of T2 (22 / 346.5), not the ratio of the first transformer in the file: 20.406 kV, 2b = 43,841.4 A. With the ratio of T1 the voltage would be 20.448 kV and the limit 43,752.9 A, which a pickup of 43,800 A would meet. 2a uses the lowest voltage of the two ratio chains: 20.810 kV, 42,991.2 A.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "VB-09 parallel GSUs, taps within tolerance"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 345.8
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "t2",
+        "name": "T2",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "52-1",
+        "name": "52-1",
+        "component": {
+          "type": "breaker",
+          "normallyOpen": false
+        }
+      },
+      {
+        "id": "52-2",
+        "name": "52-2",
+        "component": {
+          "type": "breaker",
+          "normallyOpen": false
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-g",
+        "name": "CT-G",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "rg",
+        "name": "RG",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rg-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 43800.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p2"
+        },
+        "to": {
+          "node": "t2",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "52-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "52-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "t2",
+          "port": "lv"
+        },
+        "to": {
+          "node": "52-2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "52-2",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p1"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-g",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "ct-g",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "rg",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rg-51": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1",
+        "calculatedStatus": "compliant",
+        "split": "split",
+        "atUnit": true,
+        "onGsu": false,
+        "beyondTable1": [
+          "parallel-paths"
+        ],
+        "transformerShares": {
+          "t1": 0.5,
+          "t2": 0.5
+        },
+        "diagnostics": [
+          "more-precise-option-fails"
+        ],
+        "diagnosticsAbsent": [
+          "parallel-flow-not-determined"
+        ],
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          },
+          "2b": {
+            "availability": "available",
+            "limit": 43841.4,
+            "unit": "A primary",
+            "met": false
+          },
+          "2c": {
+            "availability": "missingInputs"
+          }
+        }
+      }
+    }
+  }
+}

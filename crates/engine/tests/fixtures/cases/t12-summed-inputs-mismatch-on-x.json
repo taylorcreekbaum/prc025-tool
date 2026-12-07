@@ -414,14 +414,22 @@
           {
             "inputId": "w",
             "mismatch": false,
-            "effectiveRatio": 600.0,
+            "effectiveRatio": {
+              "value": 600.0,
+              "unit": "dimensionless",
+              "text": "600.0000"
+            },
             "reference": true,
             "governs": true
           },
           {
             "inputId": "x",
             "mismatch": true,
-            "effectiveRatio": 900.0,
+            "effectiveRatio": {
+              "value": 900.0,
+              "unit": "dimensionless",
+              "text": "900.0000"
+            },
             "reference": false,
             "governs": false
           }
@@ -468,14 +476,22 @@
           {
             "inputId": "w",
             "mismatch": false,
-            "effectiveRatio": 600.0,
+            "effectiveRatio": {
+              "value": 600.0,
+              "unit": "dimensionless",
+              "text": "600.0000"
+            },
             "reference": true,
             "governs": true
           },
           {
             "inputId": "x",
             "mismatch": true,
-            "effectiveRatio": 900.0,
+            "effectiveRatio": {
+              "value": 900.0,
+              "unit": "dimensionless",
+              "text": "900.0000"
+            },
             "reference": false,
             "governs": false
           }

@@ -1,0 +1,292 @@
+{
+  "id": "vb12-51vr-at-calculated-voltage",
+  "title": "51V-R with the comparison at the option's voltage deciding: the margin is that of the effective pickup",
+  "source": "Verification finding VB-12",
+  "notes": "Pickup 45,000 A; full restraint voltage 115 V x 200 = 23.0 kV; restraint characteristic linear from (0.25, 0.25) to (1, 1). Option 2a: V = 20.810 kV, v = m = 0.9048, effective pickup 40,714.3 A, limit 42,991.2 A. Option 2b: V = 21.896 kV, v = m = 0.9520, effective pickup 42,840.6 A, limit 40,857.3 A. The comparison at the option's voltage decides (study setting): 2a is not met and its margin is 100 x (40,714.3 - 42,991.2) / 42,991.2 = -5.3 %, not the +4.7 % of the pickup setting; 2b is met with +4.9 %. The margin always has the sign of the outcome. Every configuration of every option reports v, m and the effective pickup.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "VB-12 51V-R, atCalculatedVoltage"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-1",
+        "name": "CT-1",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-51vr",
+              "label": "51V-R",
+              "function": {
+                "type": "voltageRestrained",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "fullRestraintVoltage": 115.0,
+                "voltageUnit": "secondaryVoltsLineToLine",
+                "restraint": {
+                  "points": [
+                    {
+                      "voltagePu": 0.0,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 0.25,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 1.0,
+                      "multiple": 1.0
+                    }
+                  ],
+                  "reference": "Fixture"
+                },
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "voltageInput": "v"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "v"
+        }
+      }
+    ],
+    "study": {
+      "restraintEvaluation": "atCalculatedVoltage"
+    }
+  },
+  "expected": {
+    "elements": {
+      "r1-51vr": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": false,
+            "marginPercent": -5.3,
+            "restraintVoltagePu": 0.9048,
+            "restraintMultiplier": 0.9048,
+            "effectivePickup": 40714.3
+          },
+          "2b": {
+            "availability": "available",
+            "limit": 40857.3,
+            "unit": "A primary",
+            "met": true,
+            "marginPercent": 4.9,
+            "restraintVoltagePu": 0.952,
+            "restraintMultiplier": 0.952,
+            "effectivePickup": 42840.6
+          },
+          "2c": {
+            "availability": "missingInputs"
+          }
+        },
+        "diagnosticsAbsent": [
+          "restrained-pickup-below-limit",
+          "more-precise-option-fails"
+        ]
+      }
+    }
+  }
+}

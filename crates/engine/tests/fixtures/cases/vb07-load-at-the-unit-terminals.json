@@ -1,0 +1,367 @@
+{
+  "id": "vb07-load-at-the-unit-terminals",
+  "title": "A load connected at the terminals of the generator, CT toward the GSU",
+  "source": "Verification finding VB-07 (d)",
+  "notes": "The node of port t of G1 also holds the load LD-X. A unit-ward walk ends at a load as at any tap: the current through CT-1 is not the current of G1 alone, so the relay is not at a unit. The grid-ward walk ends at T1: on the GSU, gsuSync, Options 7 to 9 (8a = 9a = 42,991.2 A; the load is not subtracted, D2). The two kinds of walk differ on purpose: a load or a reactive device ends the unit-ward walk and not the grid-ward walk, so that neither can open the rows of the generating unit (Option 5b for asynchronous generation) to a relay that carries more than one unit.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "VB-07 load at the unit"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-1",
+        "name": "CT-1",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ld-x",
+        "name": "LD-X",
+        "component": {
+          "type": "load",
+          "mva": 5.0
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            },
+            {
+              "id": "r1-67",
+              "label": "67",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-51vr",
+              "label": "51V-R",
+              "function": {
+                "type": "voltageRestrained",
+                "pickup": 45000.0,
+                "unit": "primaryAmps",
+                "fullRestraintVoltage": 115.0,
+                "voltageUnit": "secondaryVoltsLineToLine",
+                "restraint": {
+                  "points": [
+                    {
+                      "voltagePu": 0.0,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 0.25,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 1.0,
+                      "multiple": 1.0
+                    }
+                  ],
+                  "reference": "Fixture"
+                },
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "voltageInput": "v"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-1",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ld-x",
+          "port": "t"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "v"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "r1-51": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "r1-67": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "beyondTable1": [],
+        "options": {
+          "9a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "r1-51vr": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1",
+        "calculatedStatus": "compliant",
+        "beyondTable1": [
+          "no-table1-row"
+        ],
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 42991.2,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      }
+    }
+  }
+}

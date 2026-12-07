@@ -1,0 +1,433 @@
+{
+  "id": "vb11-uat-high-voltage-winding-on-the-wrong-port",
+  "title": "A three-winding unit auxiliary transformer drawn with its high-voltage winding on port w2",
+  "source": "Verification finding VB-11",
+  "notes": "TU3 is entered with 4.16 kV on w1 and 22 kV on w2, and its 22 kV winding is connected to the generator bus through CT-U. The high-voltage port of a three-winding transformer is w1 (architecture 4.2): read by the port names, the relay would be on the low-voltage side of a unit auxiliary transformer or have no generation behind it, and would leave the study as NotApplicable. The rated voltages contradict the port names: transformer-winding-order (Error), the element is Incomplete until the windings are entered in order. TU2 is drawn correctly: class uat, Option 13a = 1.5 x 60000 / (sqrt(3) x 22) = 2,361.9 A.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "VB-11 UAT winding order"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "ct-u",
+        "name": "CT-U",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu3",
+        "name": "TU3",
+        "component": {
+          "type": "transformer3W",
+          "role": "uat",
+          "w1": {
+            "ratedKv": 4.16,
+            "maxMva": 30.0
+          },
+          "w2": {
+            "ratedKv": 22.0,
+            "maxMva": 60.0
+          },
+          "w3": {
+            "ratedKv": 4.16,
+            "maxMva": 30.0
+          },
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ld-a",
+        "name": "LD-A",
+        "component": {
+          "type": "load",
+          "mva": 20.0
+        }
+      },
+      {
+        "id": "ld-b",
+        "name": "LD-B",
+        "component": {
+          "type": "load",
+          "mva": 20.0
+        }
+      },
+      {
+        "id": "ct-v",
+        "name": "CT-V",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "tu2",
+        "name": "TU2",
+        "component": {
+          "type": "transformer2W",
+          "role": "uat",
+          "maxMva": 60.0,
+          "hvKv": 22.0,
+          "lvKv": 4.16,
+          "detc": {
+            "type": "notFitted"
+          },
+          "ltc": null
+        }
+      },
+      {
+        "id": "ld-c",
+        "name": "LD-C",
+        "component": {
+          "type": "load",
+          "mva": 20.0
+        }
+      },
+      {
+        "id": "ru",
+        "name": "RU",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "ru-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 2500.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rv",
+        "name": "RV",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rv-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 2500.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "ct-u",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-u",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu3",
+          "port": "w2"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "tu3",
+          "port": "w1"
+        },
+        "to": {
+          "node": "ld-a",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "tu3",
+          "port": "w3"
+        },
+        "to": {
+          "node": "ld-b",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p3"
+        },
+        "to": {
+          "node": "ct-v",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p10",
+        "kind": "power",
+        "from": {
+          "node": "ct-v",
+          "port": "b"
+        },
+        "to": {
+          "node": "tu2",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p11",
+        "kind": "power",
+        "from": {
+          "node": "tu2",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ld-c",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-u",
+          "port": "s"
+        },
+        "to": {
+          "node": "ru",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-v",
+          "port": "s"
+        },
+        "to": {
+          "node": "rv",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "ru-51": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "diagnostics": [
+          "transformer-winding-order"
+        ]
+      },
+      "rv-51": {
+        "locationClass": "uat",
+        "application": "uat",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "uats": [
+          "tu2"
+        ],
+        "beyondTable1": [],
+        "diagnosticsAbsent": [
+          "transformer-winding-order"
+        ],
+        "options": {
+          "13a": {
+            "availability": "available",
+            "limit": 2361.9,
+            "unit": "A primary",
+            "met": true
+          },
+          "13b": {
+            "availability": "missingInputs"
+          }
+        }
+      }
+    }
+  }
+}

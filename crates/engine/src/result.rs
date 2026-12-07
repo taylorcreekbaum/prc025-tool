@@ -6,7 +6,9 @@
 //! Conventions
 //! - Every number that is shown to a person is a [`Quantity`]: the raw
 //!   value, its unit and the text to print. Pass and fail are always decided
-//!   on raw values (architecture 17.4).
+//!   on raw values. The only bare numbers are whole numbers (counts,
+//!   ranks, iteration counts), the raw values behind `CalcStep.result`, and
+//!   plot coordinates (architecture 17.4).
 //! - Every reference to an input is an [`InputRef`] (architecture 19).
 //! - Codes (`status_code`, diagnostic codes, beyond-Table-1 codes,
 //!   assumption ids) are stable kebab-case strings listed in
@@ -373,7 +375,8 @@ pub struct InputUse {
     /// `CTR_i x CTR_p,ref / CTR_p` (architecture 11.4). Equal to the
     /// installed ratio for an element with one input. `None` when a ratio
     /// is missing, for voltage inputs and in `DeviceResult.inputs`.
-    pub effective_ratio: Option<f64>,
+    /// Dimensionless.
+    pub effective_ratio: Option<Quantity>,
     /// True for the reference input of the element: the first current input
     /// it names, whose programmed ratio is the base of its settings.
     pub reference: bool,
@@ -678,10 +681,10 @@ pub struct TransformerOnPath {
     pub relay_side_port: String,
     pub grid_side_port: String,
     /// Winding voltages used, taps applied, line-to-line kV.
-    pub relay_side_kv: Option<f64>,
-    pub grid_side_kv: Option<f64>,
-    /// `relay_side_kv / grid_side_kv`.
-    pub ratio: Option<f64>,
+    pub relay_side_kv: Option<Quantity>,
+    pub grid_side_kv: Option<Quantity>,
+    /// `relay_side_kv / grid_side_kv`, dimensionless.
+    pub ratio: Option<Quantity>,
     /// How the tap position entered the ratio, e.g.
     /// `DETC on hv, in-service 346.5 kV` or `LTC on lv at 13.11 kV (lowest)`.
     pub tap_basis: String,
@@ -712,14 +715,15 @@ pub enum ImpedanceSource {
 pub struct ImpedanceUsed {
     /// `hv-lv`, `w1-w2`, `w1-w3` or `w2-w3`.
     pub pair: String,
-    pub base_mva: f64,
+    pub base_mva: Quantity,
     /// Per unit on `base_mva`.
-    pub r_pu: f64,
-    pub x_pu: f64,
-    pub x_over_r: Option<f64>,
+    pub r_pu: Quantity,
+    pub x_pu: Quantity,
+    /// Dimensionless.
+    pub x_over_r: Option<Quantity>,
     pub source: ImpedanceSource,
     /// MVA used to read the typical X/R curve (base x cooling multiplier).
-    pub lookup_mva: Option<f64>,
+    pub lookup_mva: Option<Quantity>,
     /// True when `lookup_mva` is outside the 2.5 to 500 MVA range of the
     /// curve and the end value was held.
     pub out_of_range: bool,
@@ -739,7 +743,7 @@ pub struct UatUse {
     pub role: Option<TransformerRole>,
     /// Maximum nameplate rating used by Option 13a, MVA (winding `w1` of a
     /// three-winding transformer).
-    pub max_mva: Option<f64>,
+    pub max_mva: Option<Quantity>,
     /// Current at that rating and the rated high-voltage winding voltage,
     /// primary amperes at the relay location.
     pub rated_current: Option<Quantity>,
@@ -802,16 +806,17 @@ pub struct GenerationBehind {
 pub struct SyncUnitSummary {
     pub node_id: String,
     pub name: String,
-    pub nameplate_mva: Option<f64>,
-    pub rated_pf: Option<f64>,
-    pub rated_kv: Option<f64>,
-    pub reported_mw: Option<f64>,
-    pub elected_mw: Option<f64>,
+    pub nameplate_mva: Option<Quantity>,
+    /// Rated power factor, dimensionless.
+    pub rated_pf: Option<Quantity>,
+    pub rated_kv: Option<Quantity>,
+    pub reported_mw: Option<Quantity>,
+    pub elected_mw: Option<Quantity>,
     /// Real Power basis used: the elected value when entered, else the
     /// reported value.
-    pub mw_basis: Option<f64>,
+    pub mw_basis: Option<Quantity>,
     /// `nameplate_mva * rated_pf`.
-    pub nameplate_mw: Option<f64>,
+    pub nameplate_mw: Option<Quantity>,
     /// Unit or project capability reference, whichever applies.
     pub capability_reference: String,
     pub capability_date: String,
@@ -825,15 +830,18 @@ pub struct SyncUnitSummary {
 pub struct AsyncUnitSummary {
     pub node_id: String,
     pub name: String,
-    pub unit_mva: Option<f64>,
-    pub unit_count: u32,
-    pub rated_pf: Option<f64>,
-    pub rated_kv: Option<f64>,
+    pub unit_mva: Option<Quantity>,
+    /// Number of units of the symbol; `None` while it is not entered
+    /// (architecture 4.1). A whole number, printed as it is.
+    pub unit_count: Option<u32>,
+    /// Rated power factor, dimensionless.
+    pub rated_pf: Option<Quantity>,
+    pub rated_kv: Option<Quantity>,
     /// `unit_mva * unit_count`.
-    pub nameplate_mva: Option<f64>,
-    pub reported_mva: Option<f64>,
+    pub nameplate_mva: Option<Quantity>,
+    pub reported_mva: Option<Quantity>,
     /// MVA basis used: the larger of nameplate and reported.
-    pub mva_basis: Option<f64>,
+    pub mva_basis: Option<Quantity>,
     pub capability_reference: String,
     pub capability_date: String,
     /// True when a capability curve with its reference is entered.
@@ -847,7 +855,7 @@ pub struct ReactiveSummary {
     pub node_id: String,
     pub name: String,
     pub kind: String,
-    pub rated_mvar: Option<f64>,
+    pub rated_mvar: Option<Quantity>,
 }
 
 /// An input value used by the evaluation of an element, for the report's
@@ -901,7 +909,7 @@ pub struct SettingInterpretation {
     /// The setting at the relay terminals.
     pub relay_secondary: Option<Quantity>,
     /// Angle that belongs to the setting (maximum torque angle), degrees.
-    pub angle_deg: Option<f64>,
+    pub angle_deg: Option<Quantity>,
     /// Primary value through the installed CT and VT: what the power
     /// system sees. This is the value compared with primary limits.
     pub actual_primary: Option<Quantity>,
@@ -980,12 +988,11 @@ pub struct OptionResult {
     pub compared_setting: Option<String>,
     /// Outcome of the comparison that decides this option.
     pub pass: Option<bool>,
-    /// Margin in percent of the limit; positive when the option is met
-    /// (architecture 10.2).
-    pub margin_percent: Option<f64>,
-    /// `margin_percent` as text, e.g. `+1.2 %`.
-    pub margin_text: String,
-    /// 51V-R only.
+    /// Margin of the deciding comparison in percent of the limit, that of
+    /// the governing configuration: positive exactly when the option is met
+    /// (architecture 10.2). The text carries the sign, e.g. `+1.2 %`.
+    pub margin_percent: Option<Quantity>,
+    /// 51V-R only: the restraint outcome of the governing configuration.
     pub restraint: Option<RestraintOutcome>,
     /// 21 only, and Option 5b.
     pub characteristic: Option<CharacteristicOutcome>,
@@ -1040,13 +1047,13 @@ pub struct VoltageBasis {
     pub voltage_kv: Option<Quantity>,
     /// Per-unit factor of Table 1 (0.95, 0.85, 1.0) or, for a calculated
     /// voltage, the calculated per-unit value on the low-voltage side.
-    pub per_unit: Option<f64>,
+    pub per_unit: Option<Quantity>,
     /// System nominal voltage used, line-to-line kV.
-    pub nominal_kv: Option<f64>,
+    pub nominal_kv: Option<Quantity>,
     pub nominal_source: Option<NominalSource>,
     pub nominal_source_node: Option<NodeRef>,
-    /// Product of the ratios below.
-    pub ratio_product: Option<f64>,
+    /// Product of the ratios below, dimensionless.
+    pub ratio_product: Option<Quantity>,
     /// Ids of the transformers whose ratio is a factor, in path order; the
     /// details are in `Derivation.transformers`.
     pub ratio_transformer_ids: Vec<String>,
@@ -1054,9 +1061,31 @@ pub struct VoltageBasis {
     pub method: Option<VoltageMethod>,
     /// Calculated voltages: number of iterations (0 for the closed form).
     pub iterations: Option<u32>,
+    /// Calculated voltages through GSU transformers in parallel: the group
+    /// and the impedance that replaced the impedance of one transformer
+    /// (architecture 8.5). `None` for a single transformer.
+    pub parallel_group: Option<ParallelGroupUse>,
     /// Simulated voltages: reference, date and case of the simulation.
     pub simulation_reference: String,
     pub text: String,
+}
+
+/// A parallel group of GSU transformers as used by a calculated voltage
+/// (architecture 8.5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ParallelGroupUse {
+    /// The transformers of the group, in file order.
+    pub transformers: Vec<NodeRef>,
+    /// MVA base of the impedance below: that of the first transformer.
+    pub base_mva: Quantity,
+    /// `1 / sum(Y_j)` of the group, per unit on `base_mva`.
+    pub r_pu: Quantity,
+    pub x_pu: Quantity,
+    /// The transformer with the lowest in-service ratio, whose ratio is
+    /// used for the voltage at the relay.
+    pub ratio_transformer: NodeRef,
 }
 
 /// Method of a calculated ("b") voltage as carried out.
@@ -1103,11 +1132,17 @@ pub struct ConfigurationOutcome {
     pub transformer_flows: Vec<TransformerFlow>,
     pub load: Option<LoadPoint>,
     pub voltage_kv: Option<Quantity>,
-    pub voltage_pu: Option<f64>,
+    pub voltage_pu: Option<Quantity>,
     /// Limit in primary quantities.
     pub limit: Option<Quantity>,
+    /// Outcome and margin of the comparison that decides the option in
+    /// this configuration (architecture 10.2). The margin is positive
+    /// exactly when `pass` is true.
     pub pass: Option<bool>,
-    pub margin_percent: Option<f64>,
+    pub margin_percent: Option<Quantity>,
+    /// 51V-R only: restraint voltage, multiplier, effective pickup and both
+    /// comparisons in this configuration (architecture 13.1).
+    pub restraint: Option<RestraintOutcome>,
     /// True for the most restrictive configuration.
     pub governing: bool,
     /// False when this configuration could not be calculated; the reason
@@ -1124,12 +1159,12 @@ pub struct TransformerFlow {
     pub transformer: NodeRef,
     /// Magnitude of the share of the total current, 0 to 1: admittance of
     /// this transformer over the sum of the admittances of the parallel
-    /// group, on a common base.
-    pub share: f64,
+    /// group, on a common base. Dimensionless.
+    pub share: Quantity,
     /// Real and Reactive Power entering the low-voltage terminals of this
     /// transformer, MW and Mvar.
-    pub mw: f64,
-    pub mvar: f64,
+    pub mw: Quantity,
+    pub mvar: Quantity,
 }
 
 /// A line of a calculation.
@@ -1143,10 +1178,12 @@ pub struct CalcStep {
     pub formula: String,
     /// The same with the values substituted.
     pub substitution: String,
-    /// Result as text, with unit.
+    /// Result as text, with unit. This is what is printed.
     pub result: String,
+    /// The raw result behind `result`, for checking. Never formatted by a
+    /// consumer (architecture 17.4).
     pub value: Option<f64>,
-    /// Angle of a complex result, degrees.
+    /// Angle of a complex result, degrees; raw, like `value`.
     pub angle_deg: Option<f64>,
     pub unit: Option<Unit>,
     /// Citation: table row, equation or page of the standard, or an
@@ -1181,7 +1218,7 @@ pub struct Limit {
     /// Limit in the unit of the entered setting, as text.
     pub in_setting_unit: String,
     /// Distance: angle of the load, degrees.
-    pub load_angle_deg: Option<f64>,
+    pub load_angle_deg: Option<Quantity>,
     /// Distance, mho shapes only: largest forward reach along the maximum
     /// torque angle that meets the limit, at the relay terminals.
     pub max_reach_at_mta: Option<Quantity>,
@@ -1190,7 +1227,8 @@ pub struct Limit {
     pub statement: String,
 }
 
-/// 51V-R: the two comparisons and which one decides.
+/// 51V-R: the two comparisons and which one decides (architecture 13.1),
+/// for one configuration of one option.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -1199,14 +1237,21 @@ pub struct RestraintOutcome {
     pub deciding: RestraintEvaluation,
     /// Full restraint voltage in primary kV.
     pub full_restraint_kv: Option<Quantity>,
-    /// Voltage of the option as a fraction of the full restraint voltage.
-    pub restraint_voltage_pu: Option<f64>,
-    /// Pickup multiplier of the restraint characteristic at that voltage.
-    pub restraint_multiplier: Option<f64>,
-    /// Pickup at the option's voltage, primary amperes.
+    /// Voltage of the option as a fraction of the full restraint voltage
+    /// (`v`), per unit.
+    pub restraint_voltage_pu: Option<Quantity>,
+    /// Pickup multiplier of the restraint characteristic at that voltage
+    /// (`m`), dimensionless.
+    pub restraint_multiplier: Option<Quantity>,
+    /// Pickup at the option's voltage, `m x I_pickup`, primary amperes.
     pub effective_pickup: Option<Quantity>,
     pub pass_at_full_voltage: Option<bool>,
     pub pass_at_calculated_voltage: Option<bool>,
+    /// `100 x (I_pickup - I_lim) / I_lim`, percent with sign.
+    pub margin_at_full_voltage: Option<Quantity>,
+    /// `100 x (I_eff - I_lim) / I_lim`, percent with sign. `None` where
+    /// the restraint data are not entered.
+    pub margin_at_calculated_voltage: Option<Quantity>,
 }
 
 /// Distance elements: the characteristic test. Option 5b: the clearance
@@ -1216,8 +1261,8 @@ pub struct RestraintOutcome {
 #[ts(export)]
 pub struct CharacteristicOutcome {
     /// Distance: intervals of |Z| on the load-angle ray for which the
-    /// element operates, relay ohms, each `[from, to]`.
-    pub operating_intervals: Vec<[f64; 2]>,
+    /// element operates, relay ohms.
+    pub operating_intervals: Vec<ReachInterval>,
     /// Distance: largest |Z| on the load-angle ray for which the element
     /// operates.
     pub reach_at_load_angle: Option<Quantity>,
@@ -1225,10 +1270,10 @@ pub struct CharacteristicOutcome {
     /// `operating_intervals` and `reach_at_load_angle` (architecture 12.1).
     pub orientation: Option<CharacteristicOrientation>,
     /// Option 5b: smallest ratio of relay current to capability current
-    /// over the tested time range, minus one, in percent.
-    pub clearance_percent: Option<f64>,
+    /// over the tested time range, minus one, in percent with sign.
+    pub clearance_percent: Option<Quantity>,
     /// Option 5b: time at which the clearance is smallest.
-    pub limiting_time_s: Option<f64>,
+    pub limiting_time_s: Option<Quantity>,
     /// Option 5b: capability current at that time.
     pub limiting_current: Option<Quantity>,
     /// Option 5b: the capability current at that time by the arithmetic sum
@@ -1238,6 +1283,15 @@ pub struct CharacteristicOutcome {
     pub capability_arithmetic: Option<Quantity>,
     pub capability_vector: Option<Quantity>,
     pub text: String,
+}
+
+/// An interval of |Z| on the load-angle ray, relay ohms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReachInterval {
+    pub from: Quantity,
+    pub to: Quantity,
 }
 
 /// Orientation in which a distance characteristic was tested.
@@ -1337,7 +1391,8 @@ pub struct ExclusionResult {
 #[ts(export)]
 pub struct RxPlot {
     /// Factor from primary ohms to relay ohms through the installed ratios
-    /// (CT ratio / VT ratio), for a secondary axis.
+    /// (CT ratio / VT ratio), for a secondary axis. Plot data: used to
+    /// scale an axis, not printed.
     pub secondary_per_primary: Option<f64>,
     pub shapes: Vec<RxShape>,
     pub load_points: Vec<RxLoadPoint>,

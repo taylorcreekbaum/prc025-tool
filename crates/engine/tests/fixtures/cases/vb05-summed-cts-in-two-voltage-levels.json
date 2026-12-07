@@ -1,0 +1,290 @@
+{
+  "id": "vb05-summed-cts-in-two-voltage-levels",
+  "title": "One element sums a CT on the high-voltage side and a CT on the low-voltage side of the GSU",
+  "source": "Verification finding VB-05",
+  "notes": "r1-sum names the inputs W (CT-H, 345 kV side of T1) and X (CT-L, 22 kV side). The nodes its cut touches lie in two voltage levels: the sum of the two currents is not the current of any Element and no single nominal voltage applies to it (architecture 5.1, item 6). The element is Incomplete with summed-cts-different-voltage-level; no relay location node is chosen by file order. r1-high measures input W alone: interconnection, Option 15a = 1.15 x |700 + j921.06| MVA at 0.85 x 345 kV = 2,619.3 A.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "VB-05 two voltage levels"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "ct-h",
+        "name": "CT-H",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-l",
+        "name": "CT-L",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "w",
+              "label": "W",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "x",
+              "label": "X",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-sum",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [
+                "w",
+                "x"
+              ]
+            },
+            {
+              "id": "r1-high",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [
+                "w"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-h",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct-h",
+          "port": "b"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-l",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-l",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-h",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "w"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-l",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "x"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "r1-sum": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "cutDeviceIds": [
+          "ct-h",
+          "ct-l"
+        ],
+        "diagnostics": [
+          "summed-cts-different-voltage-level"
+        ]
+      },
+      "r1-high": {
+        "locationClass": "interconnection",
+        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "split": "split",
+        "cutDeviceIds": [
+          "ct-h"
+        ],
+        "relayLocationNodeIds": [
+          "grid",
+          "bus-h",
+          "ct-h"
+        ],
+        "diagnosticsAbsent": [
+          "summed-cts-different-voltage-level"
+        ],
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      }
+    }
+  }
+}

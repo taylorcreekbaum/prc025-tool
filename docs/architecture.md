@@ -48,8 +48,8 @@ Owner decisions D1 to D9 are referred to by number where they fix a rule.
 | Path | Content |
 | --- | --- |
 | `crates/engine` | The calculation engine. Pure functions, no I/O, no clock, no randomness, no global state. Compiles natively and to `wasm32-unknown-unknown`. |
-| `crates/report` | Report model and PDF rendering (section 21). |
-| `crates/wasm` | WebAssembly bindings: the engine entry points as JSON strings. |
+| `crates/report` | Report model and PDF rendering (section 21): `build_report`, `render_pdf`, `ReportModel`, `ReportAssets`, `ReportError`. |
+| `crates/wasm` | WebAssembly bindings: the engine entry points and `build_report` as JSON strings. |
 | `app` | User interface and desktop shell. |
 | `spec` | The standard as data: worked examples, typical X/R curve, review records. |
 
@@ -185,6 +185,24 @@ transformer on the system side of the GSU; a `gsu` whose high-voltage
 winding does not lead to a grid). A transformer of role `other` or
 `collector` with a generating unit behind it is treated as `collector`.
 
+*Port names and rated voltages.* Port `hv` of a two-winding transformer
+and winding `w1` of a three-winding transformer are its high-voltage side:
+"high-voltage port", "high-voltage terminal" and "low-voltage port" in this
+document always mean the port names, never a comparison of voltages. The
+entered voltages must agree with the names: `hvKv` lower than `lvKv`, or
+`w1.ratedKv` lower than `w2.ratedKv` or `w3.ratedKv`, raises
+`transformer-winding-order` (Error). Equal voltages are accepted. The
+Error is raised on every element that has the transformer in its *behind*
+or on its path to the grid (sections 5.3 and 5.5, network as drawn),
+attached to a node of its `T`, or among the transformers of its voltage
+calculation (section 8.5), and once in `Evaluation.diagnostics` when no
+element has. Those elements are `Incomplete`. [Tool] Read by the port
+names alone, a unit auxiliary transformer drawn with its high-voltage
+winding on `w2` or on `lv` would put the relay at its terminals in the
+class `uatLowSide` or `noGeneration` and take it out of the study, and a
+GSU drawn the wrong way round would move the 0.85 per unit point to its
+generator side.
+
 ### 4.3 Lines
 
 `exportOnly = true` (the default) states that the line is used exclusively
@@ -197,6 +215,12 @@ bus drawn between its CTs and such equipment stays in the study
 (`non-export-line-without-bus`, section 5.4). `multiple-export-lines` (Info)
 is raised when one electrical node has export-only lines leading to two
 different grid symbols.
+
+A line on the generator side of a GSU (a *plant conductor*, section 5.4)
+is a series conductor of the plant and not a line in the sense of this
+section: no element is "on" it, its `exportOnly` flag and its `exportBasis`
+are not read, and `line-on-generator-side` (Info) says so on every element
+whose walk passes through it.
 
 [Tool] `exportOnly = false` is a statement of the entity that takes relays
 out of the study, and the tool cannot verify it. Therefore:
@@ -242,22 +266,41 @@ out of the study, and the tool cannot verify it. Therefore:
    conversion of its settings.
 5. The element of a trip unit measures the current through its own breaker.
    The breaker plays the role of the CT; there is no input and no wiring.
+6. [Tool] All CTs of an element must lie in one voltage level (section
+   3.1); a neutral-side CT (section 5.2) counts at the node of port `t` of
+   its unit. CTs on two sides of a transformer measure currents on
+   different voltage bases: their sum is not the current of any Element,
+   and no single nominal voltage, path to the grid or class applies to it.
+   `summed-cts-different-voltage-level` (Error) is raised and the element
+   is `Incomplete`. The relay location node of section 5.3 is therefore
+   always chosen among nodes of one voltage level, and file order never
+   decides between two voltages.
 
 ### 5.2 The cut
 
 1. The *cut* of an element is made by removing, together, the branches of
    all CTs of all its current inputs (for a trip unit: the branch of its
    breaker).
-2. A CT is a *neutral-side CT* of a generating unit when one of its
-   terminals is in the electrical node of port `n` of that unit and that
-   node contains nothing else but terminals of other CTs. Removing a
-   neutral-side CT disconnects that unit from the node of its port `t`: the
-   CT measures that unit and nothing else.
+2. The *neutral chain* of a generating unit is the electrical node of its
+   port `n` together with every node that can be reached from it through
+   the primaries of CTs alone. A CT with a primary terminal in a node of
+   the chain is a *neutral-side CT* of the unit when the chain holds
+   nothing but port `n` and primary terminals of CTs. CTs in series on the
+   neutral lead (port `n`, CT, CT) and CTs side by side on it are all
+   neutral-side CTs of the unit. Removing a neutral-side CT disconnects
+   that unit from the node of its port `t`: the CT measures that unit and
+   nothing else.
 3. A CT with a primary terminal that is not connected, or with both primary
    terminals in one electrical node, raises `ct-not-in-series`. The one
-   exception is the terminal of a neutral-side CT away from its unit: the
-   neutral point is not drawn, so that terminal may be left unconnected or
-   joined to the far terminals of other neutral-side CTs of the same unit.
+   exception is the end of a neutral chain: the neutral point is not drawn,
+   so a neutral-side CT may have one primary terminal that is not
+   connected.
+4. Port `n` carries neutral-side CTs and nothing else. When the neutral
+   chain of a unit holds any other terminal (a breaker, a bus, a line, a
+   transformer, a shunt, port `t` of a unit, port `n` of another unit), no
+   CT of the chain is a neutral-side CT and every one of them raises
+   `ct-not-in-series`. The elements they feed are `Incomplete`; they are
+   not `NotApplicable` for want of generation behind them (section 3.3).
 
 ### 5.3 The two sides
 
@@ -285,7 +328,8 @@ every other node. Among equals the node with the smaller `g(t)` is taken,
 then the node that comes first in file order. The *file order* of
 electrical nodes is the order of their first terminal: the position of its
 component in `nodes`, then the order of the ports in the component table of
-section 3.1.
+section 3.1. All nodes of `T` lie in one voltage level (section 5.1,
+item 6), so the rule never chooses between two nominal voltages.
 
 The nodes of `T` that are not grid-side nodes are its *unit-side nodes*.
 In the outcome `split` the relay location node is always a grid-side node,
@@ -303,34 +347,78 @@ grid-bus side at the remote end.
 
 ### 5.4 The Element the relay is applied on
 
-With the cut made (the removed branches do not count), a *walk* starts at
-each node of `T` and follows the series path away from the cut: through
-breakers, CTs and electrical nodes that hold no `bus` symbol, connect
-exactly two branches and carry no shunt other than a VT. The walk ends at
-the first node that holds a `bus` symbol; otherwise at the first terminal of
-a generating unit, a transformer or a line, or at the first node that
-connects three or more branches or carries a shunt (a tap).
+A *walk* is made from every node of `T`, with the cut made, for every
+outcome of section 5.3. It follows the series path away from the cut until
+it meets something other than one continuing conductor.
+
+- *Grid-ward walk*: a walk that starts at a grid-side node of `T`
+  (section 5.3).
+- *Unit-ward walk*: a walk that starts at a unit-side node of `T`.
+
+*What a walk sees.* [Tool]
+
+1. Only conducting branches (section 3.1) are branches for a walk. The
+   removed branches of the cut and a breaker with `normallyOpen = true` do
+   not exist for it, whatever is drawn beyond them: a feeder that is
+   normally open does not make the lead it is connected to a tap.
+   `alternate-configuration-not-evaluated` (section 5.5) reports what
+   closing such a breaker would change.
+2. A `line` is a *plant conductor* when, in the network as drawn, neither
+   of its terminals reaches a `grid` symbol without passing through a
+   transformer of role `gsu`: a cable or a bus duct on the generator side
+   of the GSU that was drawn with the line symbol. A walk passes through a
+   plant conductor as it passes through a CT, and `line-on-generator-side`
+   (Info) is raised on the element and names the line. No walk ends at a
+   plant conductor, so no element is "on" one (section 4.3).
+3. A VT never ends a walk.
+4. A `load` or a `reactiveDevice` ends a unit-ward walk and does not end a
+   grid-ward walk. Beyond such a shunt the current is no longer the
+   current of one unit alone, which is what "at a unit" states; the lead
+   still runs to the GSU and nowhere else, which is what "on the GSU"
+   states. The difference is deliberate: either way the element is kept
+   out of the rows of the generating unit, which for asynchronous
+   generation hold Option 5b (section 6, note 4), unless the drawing shows
+   that it carries one unit and nothing else.
+
+*Procedure.* The walk stands on a node, which it reached by its *arrival
+branch* (at the start: the removed branches, which no longer exist). The
+*exits* of the node are the conducting branches connected to it other than
+the arrival branch. The first of these rules that applies decides:
+
+| # | At the node | The walk |
+| --- | --- | --- |
+| 1 | a `bus` symbol | ends at the bus |
+| 2 | port `t` of a generating unit | *ends at a unit* when the node holds one generating unit, no other shunt than VTs and no exit; otherwise it ends at the node, as a tap |
+| 3 | a `grid` symbol | ends at the node |
+| 4 | a `load` or a `reactiveDevice`, unit-ward walk only | ends at the node, as a tap |
+| 5 | no exit | ends at the node (a dead end) |
+| 6 | two or more exits | ends at the node, as a tap |
+| 7 | one exit: a breaker, a CT or a plant conductor | passes to the node at the other end of that branch, which becomes the arrival branch |
+| 8 | one exit: a transformer | ends at that terminal of the transformer |
+| 9 | one exit: any other `line` | ends at that terminal of the line |
 
 A `bus` symbol always ends a walk, whatever is connected to it and however
 few connections it has: a bus drawn with two connections is still a bus. A
 node that holds a bus symbol is a bus even when a terminal of a line, a
 transformer or a generating unit is connected directly to it.
 
-Walks are made for every outcome of section 5.3:
-
-- *Grid-ward walk*: a walk that starts at a grid-side node of `T`
-  (section 5.3).
-- *Unit-ward walk*: a walk that starts at a unit-side node of `T`.
-
-A walk *ends at a unit* only when it reaches the node of port `t` of a
-generating unit and that node holds nothing but the unit, VTs and the
-branch on which the walk arrives: no `bus` symbol, no other shunt and no
-other branch. A node of port `t` that holds anything more (the tap of a
-UAT, a second unit, a reactive device, a second outgoing branch) is a tap,
-or a bus when it holds a `bus` symbol, and the walk ends there as at any
-other tap: the current beyond that node is not the current of the unit
+Rule 2 in words: a node of port `t` that holds anything more than the one
+unit and VTs (a second generating unit, the tap of a UAT, a load, a
+reactive device, a second outgoing branch) is a tap, or a bus when it holds
+a `bus` symbol: the current beyond that node is not the current of one unit
 alone. [Std] Figure 5: the CTs between the tap of the UAT and the GSU carry
-Options 7 to 9, the CTs of the generator itself Options 1 to 3.
+Options 7 to 9, the CTs of the generator itself Options 1 to 3. [Tool] Two
+generating units on one node with one set of CTs toward the GSU (for
+example the two generators of a cross-compound set) are therefore not "at a
+unit": the relay is on the GSU when the grid-ward walk says so, and
+elsewhere on the generator side otherwise; all units behind it are in its
+load either way. Where the entity treats the two machines as one generating
+unit, `appliedOn = generatingUnit` with its basis selects the rows of the
+generating unit (section 6, notes 3 and 5).
+
+For a cut made by neutral-side CTs the unit is a part of its own (section
+5.3): the grid-ward walk starts at the node of its port `t` with that unit
+taken off the node, and there is no unit-ward walk.
 
 Definitions used below:
 
@@ -364,7 +452,9 @@ line and says that drawing the bus between them separates the two.
 (class UAT); the line when the element is on a line; the GSU when on the
 GSU; the generating unit when at a unit; the transformer (a GSU first) or
 generating unit at which a walk ends; the line at which a walk ends;
-otherwise the bus or node where the unit-ward walk ended.
+otherwise the bus or node where the unit-ward walk ended. A node that holds
+several generating units is reported as that node, never as one of the
+units.
 
 ### 5.5 Location classes
 
@@ -419,8 +509,11 @@ Further rules:
    the units). A three-winding UAT does not (D4).
 5. When, cut in place, the counted units behind reach a grid through two or
    more different sequences of transformers, the reason `parallel-paths` is
-   added and every voltage is the lowest of the voltages obtained along each
-   sequence [Tool].
+   added. Every voltage that is obtained from a ratio chain (the "a"
+   options and the options at 1.0 per unit) is the lowest of the voltages
+   obtained along each sequence [Tool]. The calculated ("b") voltages
+   follow section 8.5: one voltage for a parallel group, with the lowest
+   ratio of the group, and no calculated voltage for any other arrangement.
 6. `alternate-configuration-not-evaluated` (Warning) is raised on an element
    when closing any one breaker marked open would change its set of counted
    units behind. [Tool] An element that has no counted unit behind it in
@@ -446,6 +539,11 @@ Further rules:
    high-voltage port (section 9.4), Option 13b is `notAvailable`, and the
    loads and reactive devices on the feeder are named in the reason; they
    have no rating in the model and are not part of the limit.
+9. A unit auxiliary transformer is recognised by rules 2 and 3 at its port
+   names only. A transformer of role `uat` whose entered voltages show
+   that its high-voltage winding is on another port is a defect of the
+   model (`transformer-winding-order`, section 4.2): the elements at it are
+   `Incomplete`, they are not relays on the low-voltage side of a UAT.
 
 ### 5.6 Generation behind
 
@@ -529,6 +627,13 @@ Notes:
    says [Tool: through the GSU flows the aggregate of the plant, for which
    Table 1 gives Option 11 and no capability alternative; the position of
    the CTs is a fact of the drawing that a choice of rows does not change].
+5. Several generating units on one node are not one generating unit
+   (section 5.4, rule 2). A relay between that node and the GSU is on the
+   GSU and not at a unit: `gsuSync`, `gsuAsync` or `gsuHybrid`, whatever its
+   type, so that a 51V-R or 51V-C there carries `no-table1-row`. A relay
+   between that node and a bus is on the generator side with all those
+   units behind it. The override of note 3 is the way to state that the
+   machines are one generating unit.
 
 ## 7. Operating configurations
 
@@ -541,9 +646,10 @@ Owner decision D2.
 2. Each in-service unit is taken at its full Real Power basis and full
    Reactive Power criterion in every configuration (stated simplification).
 3. The *relevant units* `R` of an element are its counted units behind plus,
-   for the calculated ("b") voltages, every counted unit whose path to the
-   grid passes through the GSU transformer of the element's voltage
-   calculation or through its parallel group (section 8.5).
+   for the calculated ("b") voltages, the units of the calculation of
+   section 8.5: every counted unit on the generator side of the GSU
+   transformer, or transformers, between the element and the grid, whether
+   it is behind the element or not.
 4. Entered configurations: each is restricted to `R`. A configuration with
    no unit behind the element in service is not evaluated for the element.
    Configurations with the same restriction are evaluated once, under the id
@@ -702,14 +808,33 @@ P = sum(MW_b of in-service synchronous units) + sum(MVA_b x pf of in-service asy
 Q = 1.50 x sum(MW_n of in-service synchronous units) + sum(MVA_b x sin(acos(pf)) of in-service asynchronous units)
 ```
 
-over the counted units whose path to the grid passes through this
-transformer or through its parallel group (below). Reactive devices and
-loads are not credited (D2).
+over the *units of the calculation* (below) that are in service. Reactive
+devices and loads are not credited (D2).
 
-*Transformers in parallel* [Tool: the standard's method is written for one
-transformer]. `G` is the set of transformers of role `gsu` through which
-the counted units of the calculation reach a grid.
+*Transformers and units of the calculation* [Tool: the standard's method is
+written for one unit behind one transformer]. The *generator zone* of a
+node is the set of electrical nodes that can be reached from it, in the
+network as drawn, without passing through a transformer of role `gsu`. The
+*low-voltage terminals* of a GSU are `lv` of a two-winding transformer and,
+of a three-winding transformer, the windings other than the one on the path
+to the grid. The set `G` of transformers and the *calculation zone* are
+found together:
 
+1. The calculation zone starts as the generator zone of the relay location
+   node.
+2. Every transformer of role `gsu` with a low-voltage terminal in the
+   calculation zone is added to `G`, and the generator zones of its other
+   low-voltage terminals are added to the calculation zone; this is
+   repeated until nothing is added.
+
+The units of the calculation are the counted generating units in the
+calculation zone: every unit whose output leaves the plant through the
+transformers of `G`, whether it is behind the element or not. Section 7
+adds them to the relevant units of the element.
+
+*Transformers in parallel* [Tool].
+
+1. `G` is one transformer: it carries the whole flow `S = P + jQ`.
 1. One transformer: it carries the whole flow `S = P + jQ`.
 2. Several two-winding transformers form a *parallel group* when, with
    every closed breaker and every CT replaced by a direct connection, their
@@ -724,10 +849,15 @@ the counted units of the calculation reach a grid.
 
    Every transformer of the group then gives the same `|V_ls|`, which is
    that of the whole flow `S` through the impedance `1 / sum(Y_j)`; this
-   impedance replaces `Z` in the methods below, with `N_gsu` of the first
-   transformer. Two identical transformers carry half the flow each.
+   impedance replaces `Z` in the methods below. `N_gsu` is the lowest
+   in-service ratio of the group, whichever transformer has it: it gives
+   the lowest voltage at the relay and agrees with rule 5 of section 5.5.
+   Two identical transformers carry half the flow each.
    `ConfigurationOutcome.transformerFlows` reports the share and the flow
-   of every transformer.
+   of every transformer. `VoltageBasis.parallelGroup` states that the
+   voltage was calculated through a parallel group: the transformers of the
+   group, the impedance `1 / sum(Y_j)` with its MVA base, and the
+   transformer whose ratio was used.
 3. Any other arrangement (different end nodes, a three-winding transformer
    among them, ratios that differ by more than 0.5 %): the model does not
    determine the flow through each transformer. Options 1b, 2b, 7b, 8b and
@@ -790,8 +920,8 @@ Owner decision D4. Applies to the same options when the transformer of role
 3. `g` is the winding on the path to the grid. Its terminal is held at
    `V_g = 0.85` per unit of `V_nom` at its node, angle 0. The other two
    windings `a`, `b` carry `S_a`, `S_b`: the flows, as in section 8.5, of
-   the in-service counted units whose path to the grid enters that winding
-   (zero when there is none).
+   the in-service units of the calculation in the generator zone of that
+   winding (zero when there is none).
 4. Iteration: start `V_a = V_b = 0.95` at angle 0. Repeat
    `I_k = conj(S_k / V_k)` for `k = a, b`; `V_0 = V_g + Z_g (I_a + I_b)`;
    `V_k = V_0 + Z_k I_k`; until both voltages change by less than `1e-9` per
@@ -801,8 +931,12 @@ Owner decision D4. Applies to the same options when the transformer of role
    the path of the relay, `N_k` = in-service voltage of winding `k` over
    in-service voltage of winding `g`.
 6. Repeated for every operating configuration.
-7. Every result of an element with such a transformer on its path carries
-   the beyond-Table-1 reason `multi-winding-transformer`.
+7. The results of an element carry the beyond-Table-1 reason
+   `multi-winding-transformer` when the three-winding transformer lies
+   between its relay location node and the grid (section 5.5, further
+   rule 4): its ratio or this model then enters the voltages of the
+   element. An element on the grid side of the transformer uses neither
+   and does not carry the reason.
 
 ### 8.7 Simulated voltage and Reactive Power
 
@@ -1053,12 +1187,22 @@ transformers (section 11).
 | Element | Passes when | `marginPercent` |
 | --- | --- | --- |
 | 21 | `rho_max < |Z_lim|` (section 12) | `100 x (|Z_lim| - rho_max) / |Z_lim|` |
-| overcurrent | `I_pickup > I_lim` | `100 x (I_pickup - I_lim) / I_lim` |
+| overcurrent, and 51V-R when the comparison at full restraint voltage decides | `I_pickup > I_lim` | `100 x (I_pickup - I_lim) / I_lim` |
+| 51V-R when the comparison at the option's voltage decides (section 13.1) | `I_eff > I_lim` | `100 x (I_eff - I_lim) / I_lim` |
 | 51V-C | `V_set < V_lim` | `100 x (V_lim - V_set) / V_lim` |
 | Option 5b | clearance greater than 0 (section 14.4) | the clearance |
 
-The margin is positive when the option is met. The margin of an option is
-the smallest of its margins over the configurations.
+The margin is always that of the comparison that decides the option: it is
+positive exactly when the option is met, zero or negative when it is not.
+A 51V-R under `restraintEvaluation = atCalculatedVoltage` is decided by its
+effective pickup and its margin is calculated with the effective pickup;
+the margin of the pickup setting is reported beside it
+(`RestraintOutcome.marginAtFullVoltage`) and is never the margin of the
+option. Example: pickup 45 000 A, `I_lim` = 42 991 A, `v = m = 0.90`:
+`I_eff` = 40 500 A, not met, margin -5.8 %; the pickup setting alone would
+give +4.7 %. The margin of an option is the smallest of its margins over
+the configurations; `marginPercent` is a `Quantity` printed with its sign
+(section 17.4).
 
 ### 10.3 Verdict
 
@@ -1383,8 +1527,16 @@ option:
 | `atFullVoltage` (default) | comparison 1 | Calculated when the restraint data are entered; when it fails, `restrained-pickup-below-limit` (Warning). Missing restraint data do not make the option unavailable. |
 | `atCalculatedVoltage` | comparison 2 | Missing `fullRestraintVoltage` or `restraint` make the option `MissingInputs`. There is no fallback to a rated voltage. |
 
-`OptionResult.restraint` reports `v`, `m`, the effective pickup and both
-outcomes for every option.
+Every `ConfigurationOutcome` of a 51V-R option carries a `RestraintOutcome`:
+`v`, `m`, the effective pickup, the outcome and the margin of each of the
+two comparisons, and which of them decides. `pass` and `marginPercent` of
+the configuration are those of the deciding comparison (section 10.2), and
+the most restrictive configuration (section 7) is found with that margin:
+under `atCalculatedVoltage` the voltage, and with it `m`, differs from
+configuration to configuration. `OptionResult.restraint` repeats the
+outcome of the governing configuration. Where the restraint data are not
+entered, `v`, `m`, the effective pickup and the outcome at the option's
+voltage are absent.
 
 ### 13.2 51V-C
 
@@ -1766,10 +1918,12 @@ and provenance); `settings` (every setting converted, section 11);
 
 An `OptionResult` holds: availability and missing inputs; the Table 1 texts;
 one `ConfigurationOutcome` per configuration (for a calculated voltage
-with the flow and share of every GSU transformer); for the governing
+with the flow and share of every GSU transformer; for a 51V-R with the
+restraint outcome of that configuration); for the governing
 configuration the structured voltage basis (kind, per-unit value, nominal
 voltage and its source node, ratio product and transformers, method,
-iterations, simulation reference), the load, the calculation steps and the
+iterations, the parallel group of GSU transformers where there is one,
+simulation reference), the load, the calculation steps and the
 limit; the compared setting, `pass`, margin; the 51V-R outcome; the
 characteristic outcome (21: operating intervals, reach and the orientation
 tested; Option 5b: clearance, limiting time and the capability current by
@@ -1805,9 +1959,11 @@ recalculate, re-round or re-word them.
 
 ### 17.4 Displayed numbers
 
-Every number shown to a person is a `Quantity {value, unit, text}`. `text`
-is produced by the engine with these rules: decimal point, no thousands
-separator, a space between number and unit, rounding half away from zero.
+Every number that a person reads in the user interface or in the report is
+a `Quantity {value, unit, text}`, or stands in a text that the engine wrote
+(`CalcStep.result`, a statement, a description). `text` is produced by the
+engine with these rules: decimal point, no thousands separator, a space
+between number and unit, rounding half away from zero.
 
 | Unit | Decimals | Unit text |
 | --- | --- | --- |
@@ -1819,7 +1975,7 @@ separator, a space between number and unit, rounding half away from zero.
 | `ohmSecondary` | 3 | `ohm sec` |
 | `mva`, `mw`, `mvar` | 2 | `MVA`, `MW`, `Mvar` |
 | `perUnit` | 5 | `pu` |
-| `percent` | 2 (margins: 1, with sign) | `%` |
+| `percent` | 2 (margins and clearances: 1, always with sign) | `%` |
 | `degree` | 2 | `deg` |
 | `second` | 3 below 10, otherwise 1 | `s` |
 | `dimensionless` | 4 | none |
@@ -1827,6 +1983,29 @@ separator, a space between number and unit, rounding half away from zero.
 Pass and fail are decided on the raw values. When a setting and its limit
 would print the same text although their values differ, both are printed
 with more decimals, one at a time up to nine, until the texts differ.
+
+The numbers of an `Evaluation` that are not a `Quantity` are these and no
+others:
+
+1. Whole numbers, printed as they are: the counts of `Summary` and
+   `NodeResult`, `AsyncUnitSummary.unitCount`, `VoltageBasis.iterations`,
+   `ConfigurationBasis.maxEnumeratedUnits`, `schemaVersion`,
+   `OptionResult.precisionRank`, `ExclusionResult.number`.
+2. `CalcStep.value` and `CalcStep.angleDeg`: the raw result behind
+   `CalcStep.result`. `result` is the text that is printed; the raw values
+   are for checking and are never formatted by a consumer.
+3. Plot data (section 17.5): the coordinates of points, load points and
+   markers, and `RxPlot.secondaryPerPrimary`. They are drawn, not printed.
+   The tick labels of the plot axes are the only numbers that a renderer
+   formats itself.
+4. The echo of the project in `projectInfo` and `study`: values as entered.
+
+Everything else is a `Quantity`, with these units: margins and clearances
+`percent`; per-unit voltages and per-unit impedances `perUnit`; ratios,
+ratio products, shares, multipliers, X/R and power factors
+`dimensionless`; voltages `kv`; ratings and flows `mva`, `mw`, `mvar`;
+angles `degree`; times `second`; the operating intervals of a distance
+element `ohmSecondary`.
 
 ### 17.5 Plot data
 
@@ -1908,9 +2087,10 @@ Scope of an Error:
 | `signal-wiring-invalid` | Error | A signal edge does not join a CT secondary to a current input or a VT secondary to a voltage input of a relay. |
 | `relay-input-unknown` | Error | An element names a relay input that does not exist or is of the wrong kind, or names one current input twice. |
 | `element-kind-invalid-for-device` | Error | A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element. |
-| `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node. The far terminal of a neutral-side CT of a generating unit is exempt. |
+| `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node, or is connected to the neutral port of a generating unit together with something other than CTs. A neutral-side CT of a generating unit may have one terminal that is not connected. |
 | `generating-unit-not-connected` | Error | A generating unit has no branch connected to its terminal port; the generation behind every element is unknown until the unit is connected or removed. |
 | `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection. |
+| `summed-cts-different-voltage-level` | Error | The CTs of the inputs summed by one element lie in different voltage levels (a transformer lies between them); their sum is not the current of any Element. |
 | `ct-vt-different-voltage-level` | Error | A transformer lies between the VT and the CTs of an element that uses voltage. |
 | `vt-on-other-bus` | Info | The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line. |
 | `no-grid-node` | Error | The project has protective elements and no grid symbol. |
@@ -1919,12 +2099,14 @@ Scope of an Error:
 | `two-gsu-in-series` | Error | Two transformers of role GSU lie in series between the element or its generation and the grid. |
 | `transformer-role-missing` | Error | A transformer on which the classification or the voltage of an element depends has no role. |
 | `transformer-role-suspect` | Warning | The role of a transformer contradicts its position (generation behind a transformer of role other, a collector transformer on the system side of the GSU, a GSU whose high-voltage side does not lead to the grid). |
+| `transformer-winding-order` | Error | The rated voltage of port hv of a two-winding transformer is lower than that of port lv, or winding w1 of a three-winding transformer does not have the highest rated voltage; the high-voltage side is taken from the port names and the elements that depend on the transformer are not evaluated. |
 | `generation-behind-uat` | Warning | A generating unit reaches the grid only through a unit auxiliary transformer; with the basis entered on the unit and a nameplate not above the rating of that transformer it is not counted. |
 | `generation-behind-uat-no-basis` | Error | A generating unit reaches the grid only through a unit auxiliary transformer and no basis for leaving it out is entered, or its nameplate exceeds the rating of that transformer; the elements that have it behind them are not evaluated. |
 | `associated-unit-invalid` | Error | A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice. |
 | `non-export-line-without-bus` | Warning | The CTs of the element are between a transformer or a generating unit and a line that is not marked export-only, with no bus drawn between them; the element is evaluated as applied on the transformer or unit. |
 | `line-declared-not-export-only` | Info | The element is on a line that the entity declares not to be export-only; it is outside PRC-025 by that statement, which is printed and is not verified by the tool. |
 | `non-export-line-is-only-path` | Warning | A line declared not export-only is the only connection between generating units and the grid; such a line carries the output of those units. |
+| `line-on-generator-side` | Info | A line symbol lies on the generator side of the GSU; it is treated as a series conductor, the element is evaluated as applied on the equipment beyond it, and the export-only statement of the line is not read. |
 | `tap-winding-invalid` | Error | A tap changer names a winding port that the transformer does not have. |
 | `detc-and-ltc-same-winding` | Info | A de-energised and an on-load tap changer act on the same winding; the on-load range is used. |
 | `voltage-level-inconsistent` | Warning | The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit connected to it. |
@@ -1988,8 +2170,9 @@ Scope of an Error:
 | `parallel-flow-not-determined` | Warning | The generating units reach the grid through several GSU transformers that are not one parallel group (different end nodes or different ratios); the flow through each is not determined and the calculated-voltage options are not available. |
 | `voltage-solution-not-converged` | Error | The three-winding voltage iteration did not converge within 200 iterations. |
 
-Messages of `load_project` (section 20) are not diagnostics: `unknown-field`
-and `migration-note` are returned with the loaded project.
+Messages of `load_project` (section 20) are not diagnostics: `unknown-field`,
+`migration-note` and `display-value-reset` are returned with the loaded
+project.
 
 ## 19. Field paths
 
@@ -2106,24 +2289,50 @@ edited; the engine is the authority.
 4. `savedBy` names the application and version that wrote the file. It is
    information for support, is written by the shell, and is not part of the
    fingerprint.
+5. An object holds every key once. A file may begin with a byte order mark
+   (U+FEFF), which editors on Windows add; none is written.
+6. *Display-only* keys are the keys left out of the fingerprint (section
+   21.2): `savedBy` and `annotations` of the project; `x`, `y`, `rotation`,
+   `size` of a node; `waypoints` of an edge; `style` of a bus. `rotation`
+   is written as 0, 90, 180 or 270.
 
 ### 20.2 Loading
 
 `load_project(json)` returns the project, the version it was migrated from
-and a list of warnings. Four steps:
+and a list of warnings. Five steps:
 
-1. The text is parsed to a JSON value. Not JSON, not an object, or
-   `schemaVersion` absent or not a whole number of at least 1:
-   `InvalidProject`.
+1. The text is parsed to a JSON value; a byte order mark at its start is
+   skipped. Not JSON, not an object, `schemaVersion` absent or not a whole
+   number of at least 1, or an object that holds one key twice:
+   `InvalidProject`. The message gives the line and column, and for a
+   repeated key the key and the path of its object. [Tool] A repeated key
+   is refused, not resolved: the file states two values for one input, and
+   a reader that kept one of them would choose silently.
 2. A version newer than the current one is refused (`UnsupportedSchema`,
    naming both versions). For an older version the migration steps are
    applied in order to the JSON value, one step per version: step `n` turns
    version `n` into version `n + 1`. A step is a pure function of the value.
    What a step cannot carry over unchanged it reports as a `migration-note`.
-3. The migrated value is parsed into the typed `Project`. Absent keys take
-   their defaults. A value of the wrong type is an error (`InvalidProject`
-   with the position); it is never replaced by a default.
-4. The typed project is written back to a JSON value and compared, key by
+3. The display-only values (section 20.1, item 6) are normalised in the
+   JSON value before it is typed. `rotation` is read as a number of
+   degrees of either sign and any size and brought to the nearest of 0, 90,
+   180 and 270 (a value half-way between two of them to the larger: 45
+   becomes 90, -90 becomes 270). A display-only value that cannot be read
+   (wrong type, or `null` where a value is required) is replaced by its
+   default; an entry of `annotations` or `waypoints` that cannot be read is
+   left out. Every replacement and omission, and every rotation that was
+   not a multiple of 90, is reported as `display-value-reset` with its
+   path. A display-only value never stops a file from opening and never
+   changes a result.
+4. The migrated value is parsed into the typed `Project`. Absent keys take
+   their defaults. A value of the wrong type is an error (`InvalidProject`);
+   it is never replaced by a default. `null` is a value of the fields that
+   can be "not entered" (section 20.1) and of no other: elsewhere it is a
+   wrong type. The message begins with the JSON path of the value that was
+   refused, for example
+   `nodes[3].component.impedance.baseMva: invalid type: string "100", expected f64`.
+   For a migrated file the path is that of the migrated value.
+5. The typed project is written back to a JSON value and compared, key by
    key, with the migrated value. Every key of the file that the typed
    project does not write is reported as `unknown-field` with its path.
 
@@ -2202,24 +2411,53 @@ because it is the second consumer of the result contract.
 
 ### 21.1 Functions and data
 
+The interface is declared in `crates/report/src/lib.rs`:
+
 ```
 build_report(project: &Project, evaluation: &Evaluation, assets: &ReportAssets) -> Result<ReportModel, ReportError>
 render_pdf(model: &ReportModel, today: (year, month, day)) -> Result<Vec<u8>, ReportError>
 ```
 
+`ReportModel`, `ReportSection`, `ReportSectionKind`, `ReportBlock`,
+`ReportField`, `ReportAssets` and `ReportError` are serialisable types of
+that crate, exported to TypeScript like the types of the engine
+(`cargo test -p prc025-report export_bindings`). The browser reaches
+`build_report` through the binding `build_report_json(project, evaluation,
+assets)` of `crates/wasm`, which returns the `ReportModel` as JSON or fails
+with the `ReportError` as JSON.
+
 1. `build_report` is pure and runs natively and in the browser. It performs
    no arithmetic and formats no number: every figure it prints is a
    `Quantity.text`, a `CalcStep` or another text of the evaluation.
-2. `ReportModel` is serialisable and exported to TypeScript. The preview in
-   the user interface and the PDF are two renderings of the same model.
+2. `ReportModel` holds what was evaluated (standard, engine version,
+   version of the report crate, file format version, fingerprint), the
+   title, the footer that is printed on every page, and a list of
+   `ReportSection`. A section has a kind (`identification`, `basis`,
+   `diagram`, `summary`, `element`, `beyondTable1`, `exclusions`,
+   `assumptions`, `diagnostics`), a title, the id of its element where it
+   has one, and a list of `ReportBlock`: `paragraph`, `fields` (label and
+   value), `table` (column titles and rows of text), `steps` (a list of
+   `CalcStep`), `rxPlot`, `tccPlot`, `diagram` (the SVG) and `notice` (a
+   severity and a text). A block holds texts of the evaluation and plot
+   data and nothing else. The preview in the user interface and the PDF are
+   two renderings of the same model.
 3. `render_pdf` exists in native builds only (feature `pdf`). The date is an
    argument: neither the engine nor the report reads a clock.
 4. `ReportAssets` carries what the engine does not have: the one-line
-   diagram as drawn by the user interface. Requirements: one SVG document,
-   no `foreignObject`, no script, no external reference, text in the font
-   bundled with the report or converted to outlines.
+   diagram as drawn by the user interface (`diagramSvg`). Requirements: one
+   SVG document, no `foreignObject`, no script, no external reference, text
+   in the font bundled with the report or converted to outlines. An asset
+   that does not meet them is refused with `ReportError::InvalidAssets`.
 5. Plots are drawn by the report crate from `RxPlot` and `TccPlot`
    (section 17.5), from the same points the user interface draws.
+6. `ReportError`: `staleEvaluation` (both fingerprints),
+   `engineVersionMismatch` (both versions), `invalidAssets` (the reason),
+   `notImplemented`, `typeset` and `pdf` (the message of the typesetter).
+7. State of this revision: the types and both functions exist with these
+   signatures. `build_report` makes the two checks of section 21.2 and then
+   returns `ReportError::NotImplemented`; `render_pdf` returns
+   `ReportError::NotImplemented`. The content below is built with the
+   engine.
 
 Content of the report, in the terms of Measure M1 (evidence that the
 settings are in accordance with Attachment 1):
@@ -2355,7 +2593,8 @@ is to be confirmed by the owner and becomes an entry of the register.
 22. Flow through the GSU for the "b" voltage: all in-service units through
     the transformer; asynchronous resources at their MVA basis and rated
     power factor without the 130 % margin; reactive devices and loads not
-    credited (8.5, D2). GSU transformers in parallel: point 45.
+    credited (8.5, D2). GSU transformers in parallel: point 45. Which
+    units and transformers belong to the calculation: point 58.
 23. `standardOnePercent`: start 0.95 per unit, change measured against the
     previous value, the value after the stopping pass is the result (8.5).
 24. Typical X/R: the 1.33 / 1.25 boundary of the ONAF multiplier at 16 MVA
@@ -2453,12 +2692,13 @@ is to be confirmed by the owner and becomes an entry of the register.
     for a split and for no split, for one CT and for several (5.3).
 44. A relay is "at a unit" only when nothing but the unit and VTs is
     connected where its unit-ward walk ends; a unit terminal that also
-    carries a tap is a tap (5.4).
+    carries a tap is a tap (5.4). Several units on one node: point 57.
 45. GSU transformers in parallel between the same two nodes, with ratios
     within 0.5 % of each other, share the flow as a current divider and
     give one calculated voltage. Any other arrangement of several GSU
     transformers leaves the "b" options unavailable (8.5). The 0.5 % is
     the ratio tolerance usual for paralleling and is a choice of this tool.
+    The group is evaluated with the lowest of its ratios (point 58).
 46. A distance element directional toward the generating units is tested
     with its characteristic turned by 180 degrees and leaves the study only
     when that characteristic has no point at positive R and non-negative X.
@@ -2495,3 +2735,59 @@ is to be confirmed by the owner and becomes an entry of the register.
     load-responsive (with an evidence reference), an overridden application
     (4.3, 6, 16.1). Elements that are `NotApplicable` by statement are
     counted separately.
+
+*Added by the resolution of the verification findings on topology and on
+the result contract*
+
+54. All CTs of one element must lie in one voltage level. An element that
+    sums CTs on two sides of a transformer is `Incomplete`
+    (`summed-cts-different-voltage-level`, 5.1). The alternative, to take
+    the nominal voltage at the CT that comes first in the file and report
+    the others, was not chosen: it would give a result for a sum of
+    currents that no row of Table 1 describes.
+55. Every CT on the neutral lead of a generating unit, in series or side by
+    side, measures that unit alone, and the lead may end open. Anything
+    else drawn on the neutral lead is an error of the drawing; the elements
+    fed from it are `Incomplete`, not `NotApplicable` (5.2).
+56. Walks (5.4): only conducting branches count, so a normally open breaker
+    is no branch; a line symbol on the generator side of the GSU is passed
+    through as a series conductor and its export-only statement is not
+    read (`line-on-generator-side`); a load or a reactive device ends the
+    walk toward the units and does not end the walk toward the GSU.
+    Consequence: a relay between the collector bus and the GSU, with a
+    capacitor, a load, a cable or an open feeder between its CTs and the
+    GSU, is a GSU relay (Option 11) and is not offered Option 5b. A tap
+    that leads on through a closed branch (the tap of a UAT, a second
+    feeder) still ends the walk, as Figure 5 shows for synchronous
+    generation; for asynchronous generation a relay between the collector
+    bus and such a tap is therefore evaluated with the rows of the
+    generating unit, Option 5b included. The owner decides whether that
+    last case is to be read as a GSU relay as well.
+57. Two or more generating units on one node are not "a unit". A relay
+    between that node and the GSU is evaluated with the GSU rows, whatever
+    its type; where the machines are one generating unit (a cross-compound
+    set) the entity selects the generating-unit rows with a stated basis
+    (5.4, 6). The alternative, to treat several units of one type on one
+    node as one unit, was not chosen: Table 1 names no such case, and the
+    strict reading cannot open a row that the location does not have.
+58. Calculated voltage where several GSU transformers serve one generator
+    zone: the units of the calculation are all counted units on the
+    generator side of those transformers, whether they are behind the
+    element or not; a parallel group is evaluated with the lowest
+    in-service ratio of its transformers, whichever comes first in the file
+    (8.5).
+59. The high-voltage side of a transformer is its port `hv` or `w1`. Rated
+    voltages that contradict the port names are an error
+    (`transformer-winding-order`) and the elements that depend on the
+    transformer are `Incomplete`: a unit auxiliary transformer drawn the
+    wrong way round does not turn its relay into a low-side relay that
+    leaves the study (4.2, 5.5).
+60. 51V-R: the margin of an option is the margin of the comparison that
+    decides it. With the comparison at the option's voltage it is
+    calculated with the effective pickup, and the configuration with the
+    smallest such margin governs (10.2, 13.1).
+61. Reading a file (20.2): an object that holds one key twice is refused,
+    because one of the two values would be used silently; `null` in a field
+    that cannot be "not entered" is refused; display-only values never stop
+    a file from opening, and a rotation is brought to the nearest quarter
+    turn with a notice.

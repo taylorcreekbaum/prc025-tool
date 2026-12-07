@@ -1,0 +1,468 @@
+{
+  "id": "vb07-two-units-on-one-node",
+  "title": "Two generators on one node with one CT toward the GSU",
+  "source": "Verification finding VB-07 (a)",
+  "notes": "The node on the unit side of CT-T holds port t of G1 and of G2. A node with two generating units is a tap, not the terminal of a unit (architecture 5.4, rule 2): the unit-ward walk does not end at a unit, the grid-ward walk ends at the low-voltage terminal of T1, and the relay is on the GSU and not at a unit: gsuSync, Options 7 to 9, whatever its type. Both units are behind it: S = 2 x (700 + j1151.3) MVA, 7a = 0.1397 ohm primary, 8a = 9a = 85,982.3 A. A 51V-R has no GSU row and is marked no-table1-row. Where the two generators are one machine set, appliedOn = generatingUnit with its basis selects the generating-unit rows (rt-51vr-unit: Option 2a, the same limit, application-overridden); what the relay is on does not change.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "VB-07 two units on one node"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 1806.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 1806.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 50000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "g2",
+        "name": "G2",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "vt-g",
+        "name": "VT-G",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 50000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 1.5,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "rt-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 90000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            },
+            {
+              "id": "rt-67",
+              "label": "67",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 90000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "rt-51vr",
+              "label": "51V-R",
+              "function": {
+                "type": "voltageRestrained",
+                "pickup": 90000.0,
+                "unit": "primaryAmps",
+                "fullRestraintVoltage": 115.0,
+                "voltageUnit": "secondaryVoltsLineToLine",
+                "restraint": {
+                  "points": [
+                    {
+                      "voltagePu": 0.0,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 0.25,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 1.0,
+                      "multiple": 1.0
+                    }
+                  ],
+                  "reference": "Fixture"
+                },
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "voltageInput": "v"
+            },
+            {
+              "id": "rt-51vr-unit",
+              "label": "51V-R",
+              "function": {
+                "type": "voltageRestrained",
+                "pickup": 90000.0,
+                "unit": "primaryAmps",
+                "fullRestraintVoltage": 115.0,
+                "voltageUnit": "secondaryVoltsLineToLine",
+                "restraint": {
+                  "points": [
+                    {
+                      "voltagePu": 0.0,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 0.25,
+                      "multiple": 0.25
+                    },
+                    {
+                      "voltagePu": 1.0,
+                      "multiple": 1.0
+                    }
+                  ],
+                  "reference": "Fixture"
+                },
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "appliedOn": "generatingUnit",
+              "appliedOnBasis": "Cross-compound unit: both generators are one machine set and the relay is the generator backup protection (fixture)."
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "g2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "vt-g",
+          "port": "p"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-g",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "v"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rt-21": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "split": "split",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "7a": {
+            "availability": "available",
+            "limit": 0.1397,
+            "unit": "ohm primary",
+            "met": true
+          }
+        }
+      },
+      "rt-51": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "split": "split",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 85982.3,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "rt-67": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "split": "split",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "beyondTable1": [],
+        "options": {
+          "9a": {
+            "availability": "available",
+            "limit": 85982.3,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "rt-51vr": {
+        "locationClass": "generatorSide",
+        "application": "gsuSync",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "split": "split",
+        "status": "reviewRequired",
+        "statusCode": "beyond-table1",
+        "calculatedStatus": "compliant",
+        "beyondTable1": [
+          "no-table1-row"
+        ],
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 85982.3,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      },
+      "rt-51vr-unit": {
+        "locationClass": "generatorSide",
+        "application": "syncGenerator",
+        "atUnit": false,
+        "onGsu": true,
+        "applicationCandidates": [
+          "gsuSync"
+        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "beyondTable1": [],
+        "diagnostics": [
+          "application-overridden"
+        ],
+        "options": {
+          "2a": {
+            "availability": "available",
+            "limit": 85982.3,
+            "unit": "A primary",
+            "met": true
+          }
+        }
+      }
+    }
+  }
+}
