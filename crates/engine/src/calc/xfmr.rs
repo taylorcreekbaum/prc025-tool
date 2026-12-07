@@ -7,6 +7,9 @@
 //!   ([`typical_x_over_r`]).
 //! - [`low_side_voltage_exact`] and [`low_side_voltage_standard_iteration`]:
 //!   the two methods of section 8.5 for a two-winding GSU.
+//! - [`parallel_group`], [`parallel_group_impedance`] and
+//!   [`in_service_ratios_agree`]: section 8.5 for two-winding GSUs in
+//!   parallel.
 //! - [`three_winding_impedance`], [`star_equivalent`] and
 //!   [`three_winding_voltages`]: section 8.6 for a three-winding GSU.
 //! - [`change_base`] and [`per_unit_power`]: helpers for the layers above.
@@ -37,13 +40,15 @@
 //! - No intermediate value is rounded.
 //!
 //! Numerical note. The voltages of the exact method and of the three-winding
-//! iteration are computed with `+`, `-`, `x`, `/` and `sqrt` only, which
+//! iteration, and the equivalent of a parallel group, are computed with `+`,
+//! `-`, `x`, `/` and `sqrt` only, which
 //! IEEE 754 rounds identically on every platform. The standard's iteration
 //! (`asin`, `cos`), the typical X/R interpolation (`log10`) and the reported
 //! angles (`atan2`) call the platform mathematics library, whose last bit can
 //! differ between platforms.
 
 mod impedance;
+mod parallel;
 mod three_winding;
 mod two_winding;
 
@@ -53,6 +58,10 @@ pub use impedance::{
     TYPICAL_XR_MULTIPLIER_OFAF, TYPICAL_XR_MULTIPLIER_ONAF_BELOW_BOUNDARY,
     TYPICAL_XR_MULTIPLIER_ONAF_FROM_BOUNDARY, TYPICAL_XR_MULTIPLIER_ONAN,
     TYPICAL_XR_ONAF_BOUNDARY_MVA,
+};
+pub use parallel::{
+    in_service_ratios_agree, parallel_group, parallel_group_impedance, ParallelGroup,
+    ParallelGroupError, ParallelGroupImpedance, ParallelMember, PARALLEL_RATIO_TOLERANCE,
 };
 pub use three_winding::{
     star_equivalent, three_winding_impedance, three_winding_voltages, PairErrors, PairImpedance,

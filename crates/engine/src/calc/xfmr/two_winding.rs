@@ -1044,13 +1044,21 @@ mod tests {
             low_side_voltage_exact(s, z, 1e200),
             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable))
         );
-        // V_hs so small that its square rounds to zero.
-        for tiny in [1e-170, f64::MIN_POSITIVE, 5e-324] {
-            match low_side_voltage_exact(Complex::ZERO, z, tiny) {
-                Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable)) => {}
-                Ok(v) => assert!(v.v_ls_pu.is_finite() && v.v_ls_abs_pu.is_finite()),
-                other => panic!("{tiny}: {other:?}"),
+        // V_hs so small that its square is zero or has lost precision.
+        for tiny in [1e-147, 1e-170, f64::MIN_POSITIVE, 5e-324] {
+            for flow in [Complex::ZERO, s] {
+                assert_eq!(
+                    low_side_voltage_exact(flow, z, tiny),
+                    Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable)),
+                    "{tiny}"
+                );
             }
+        }
+        // The smallest voltages that are accepted give finite results.
+        for small in [1e-146, 1e-100, 1e-20] {
+            let v = low_side_voltage_exact(Complex::ZERO, z, small).unwrap();
+            assert_eq!(v.v_ls_pu, Complex::from_real(small));
+            assert_eq!(v.v_ls_abs_pu, small);
         }
     }
 
@@ -1590,6 +1598,16 @@ mod tests {
                 ArgumentError::NotRepresentable
             ))
         );
+        // V_hs whose square is not representable, as for the exact method.
+        for unusable in [1e200, 1e-147, 1e-170, f64::MIN_POSITIVE, 5e-324] {
+            assert_eq!(
+                low_side_voltage_standard_iteration(s, z, unusable),
+                Err(StandardIterationError::Argument(
+                    ArgumentError::NotRepresentable
+                )),
+                "{unusable}"
+            );
+        }
     }
 
     #[test]
