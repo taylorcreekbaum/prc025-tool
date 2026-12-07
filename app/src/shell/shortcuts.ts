@@ -72,10 +72,11 @@ function onKeyDown(event: KeyboardEvent): void {
   if (isModalOpen() || isTypingTarget(event.target)) return;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const mod = IS_MAC ? event.metaKey : event.ctrlKey;
-  // A component is being dragged or a bus resized with the pointer: the
-  // keyboard leaves the diagram alone until the button is released. (A step
-  // taken mid-drag would cut the drag in two, or remove what is being dragged.)
-  const dragging = editor().gestureBase !== null;
+  // A component is being dragged, a bus resized or a wire drawn with the
+  // pointer: the keyboard leaves the diagram alone until the button is
+  // released. (A step taken mid-drag would cut the drag in two, or remove
+  // what is being dragged or wired.) Escape still abandons a wire.
+  const dragging = editor().gestureBase !== null || ui().connecting !== null;
 
   if (key === "Escape") {
     if (cancelConnectionDrag()) {

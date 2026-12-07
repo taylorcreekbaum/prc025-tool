@@ -17,9 +17,15 @@ const WAY: Record<Side, string> = { top: "above", bottom: "below", left: "to the
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-function describeNode(node: Node, edges: readonly Edge[]): string {
+/** "Grid GRID1": what a component is and what it is called. */
+function describeNode(node: Node): string {
+  return `${catalogEntry(node.component.type).label} ${node.name}`;
+}
+
+/** "2 wires attached" or "not connected": what W would step through. */
+function describeWires(node: Node, edges: readonly Edge[]): string {
   const wires = wiresOf(edges, node.id).length;
-  return `${catalogEntry(node.component.type).label} ${node.name}, ${wires === 0 ? "not connected" : plural(wires, "wire", "wires")}`;
+  return wires === 0 ? "not connected" : `${plural(wires, "wire", "wires")} attached`;
 }
 
 /** The component the next keyboard step starts from, or `null` when nothing gives a starting point. */
@@ -51,8 +57,11 @@ function selectNode(target: Node, extend: boolean): void {
   cursor = { nodeId: target.id, wire: -1 };
   ensureVisible(target.id);
   const count = editor().selection.nodes.size;
+  const attached = describeWires(target, project.edges);
   ui().announce(
-    `${describeNode(target, project.edges)}${extend && count > 1 ? `. ${count} components selected` : " selected"}.`,
+    extend && count > 1
+      ? `${describeNode(target)} added to the selection, ${attached}. ${count} components selected.`
+      : `${describeNode(target)} selected, ${attached}.`,
   );
 }
 
@@ -111,7 +120,7 @@ export function cycleWires(backwards: boolean): void {
   cursor = { nodeId: node.id, wire: next };
   if (next < 0) {
     editor().setSelection([node.id], []);
-    ui().announce(`${describeNode(node, project.edges)} selected.`);
+    ui().announce(`${describeNode(node)} selected, ${describeWires(node, project.edges)}.`);
     return;
   }
   const wire = wires[next] as Edge;

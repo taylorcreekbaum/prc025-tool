@@ -2,6 +2,8 @@
 // does not do) while the pointer is in the middle of something.
 import { expect, test, type Page } from "@playwright/test";
 import {
+  busPoint,
+  clickNode,
   connectToBus,
   drag,
   getProject,
@@ -10,6 +12,7 @@ import {
   nodePoint,
   openApp,
   placeByClick,
+  portPoint,
   selectedNames,
   wires,
 } from "./helpers";
@@ -36,13 +39,13 @@ test("the selection moves from component to component, and wires are reached, wi
   await page.getByTestId("canvas").focus();
   await page.keyboard.press("Home");
   expect(await selectedNames(page)).toEqual(["GRID1"]);
-  await expect(announcement(page)).toHaveText("Grid GRID1, 1 wire selected.");
+  await expect(announcement(page)).toHaveText("Grid GRID1 selected, 1 wire attached.");
 
   await page.keyboard.press("Alt+ArrowDown");
   expect(await selectedNames(page)).toEqual(["BUS1"]);
   await page.keyboard.press("Alt+ArrowDown");
   expect(await selectedNames(page)).toEqual(["G1"]);
-  await expect(announcement(page)).toHaveText("Synchronous generator G1, not connected selected.");
+  await expect(announcement(page)).toHaveText("Synchronous generator G1 selected, not connected.");
   await page.keyboard.press("Alt+ArrowRight");
   expect(await selectedNames(page)).toEqual(["LD1"]);
   // Nothing further that way: the selection stays and this is said.
@@ -66,7 +69,7 @@ test("the selection moves from component to component, and wires are reached, wi
   expect(await selectedNames(page)).toEqual(["G1"]);
   await page.keyboard.press("Alt+Shift+ArrowUp");
   expect(await selectedNames(page)).toEqual(["BUS1", "G1"]);
-  await expect(announcement(page)).toContainText("2 components selected");
+  await expect(announcement(page)).toHaveText("Bus BUS1 added to the selection, 1 wire attached. 2 components selected.");
   await page.keyboard.press("c");
   expect(await wires(page)).toEqual(["G1.t-BUS1.*", "GRID1.t-BUS1.*"]);
   await expect(page.getByTestId("notice")).toHaveText("Connected G1 to BUS1.");
@@ -155,6 +158,48 @@ test("keys pressed in the middle of a drag leave the drag alone, and the drag st
   expect(await names(page)).toEqual(["BUS1", "G1", "LD1"]);
   await page.keyboard.press("Control+z");
   expect((await nodeByName(page, "BUS1")).size).toBe(length);
+});
+
+test("keys pressed while a wire is being drawn leave the diagram alone", async ({ page }) => {
+  await placeByClick(page, "syncGenerator", 300, 200);
+  await placeByClick(page, "bus", 400, 80);
+  await clickNode(page, "G1");
+  expect(await selectedNames(page)).toEqual(["G1"]);
+  const before = await getProject(page);
+  const canvas = page.getByTestId("canvas");
+  const line = page.getByTestId("connection-line");
+
+  // Delete, Cut, Undo and R with the button down on a wire from the selected
+  // component: the component stays, and the wire is made on release.
+  await drag(page, await portPoint(page, "G1", "t"), await busPoint(page, "BUS1", 100), async () => {
+    await expect(canvas).toHaveClass(/is-connecting/);
+    for (const key of ["Delete", "Backspace", "Control+x", "Control+z", "r"]) await page.keyboard.press(key);
+    expect(await getProject(page)).toEqual(before);
+    await expect(line).toBeVisible();
+  });
+  expect(await wires(page)).toEqual(["G1.t-BUS1.*"]);
+  await expect(page.getByTestId("notice")).toHaveCount(0);
+  expect(await history(page)).toEqual({ undo: 3, redo: 0, gestureOpen: false });
+
+  // The window loses the pointer while a wire is being drawn: the wire is
+  // dropped, nothing is connected on release, and the keyboard works again.
+  await placeByClick(page, "load", 500, 200);
+  await drag(page, await portPoint(page, "LD1", "t"), await busPoint(page, "BUS1", 160), async () => {
+    await expect(canvas).toHaveClass(/is-connecting/);
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(canvas).not.toHaveClass(/is-connecting/);
+    await expect(line).toHaveCount(0);
+  });
+  expect(await wires(page)).toEqual(["G1.t-BUS1.*"]);
+  await expect(page.getByTestId("notice")).toHaveCount(0);
+  expect(await selectedNames(page)).toEqual(["LD1"]);
+  await page.keyboard.press("Delete");
+  expect(await names(page)).toEqual(["BUS1", "G1"]);
+
+  // The next wire is drawn as usual.
+  await page.keyboard.press("Control+z");
+  await connectToBus(page, ["LD1", "t"], "BUS1", 160);
+  expect(await wires(page)).toEqual(["G1.t-BUS1.*", "LD1.t-BUS1.*"]);
 });
 
 test("a drag whose end is never reported is closed when the window loses the pointer", async ({ page }) => {

@@ -30,6 +30,7 @@ import { GRID, indexNodes, portKindOf, snap, type Point } from "../model/geometr
 import { planAutoConnect } from "../model/ops";
 import { checkConnection } from "../model/rules";
 import { buildStatusMap } from "../model/status";
+import { shortcutLabel } from "../shell/platform";
 import { editor, useEditor } from "../store/editor";
 import { ui, useUi } from "../store/ui";
 import { ComponentNode } from "./ComponentNode";
@@ -37,6 +38,7 @@ import { ConnectionLine } from "./ConnectionLine";
 import { CanvasOverlay } from "./Overlay";
 import { WireEdge } from "./WireEdge";
 import {
+  cancelConnectionDrag,
   currentZoom,
   flowToScreen,
   MAX_ZOOM,
@@ -52,6 +54,17 @@ import { ComponentSymbol } from "./symbols";
 
 /** Drag-and-drop data type carrying the component type from the palette. */
 export const PALETTE_DRAG_TYPE = "application/x-prc025-component";
+
+/** The keys that work on the diagram, in short (the full text is in the `canvas-help` description). */
+const KEY_HINTS: ReadonlyArray<readonly [keys: string, does: string]> = [
+  [shortcutLabel("Alt+Arrow"), "select the next component"],
+  ["Home / End", "first / last"],
+  ["W", "its wires"],
+  ["C", "connect two selected"],
+  ["Enter", "properties"],
+  ["R", "rotate"],
+  [shortcutLabel("Delete"), "remove"],
+];
 
 const NODE_TYPES = { component: ComponentNode };
 const EDGE_TYPES = { wire: WireEdge };
@@ -144,13 +157,20 @@ function watchDragEnd(): () => void {
       if (dragOpen) finishDrag(editor().selection.nodes);
     }, 0);
   };
+  // A wire that is being drawn when the window loses the pointer is dropped:
+  // its release may never be reported, and the keyboard leaves the diagram
+  // alone for as long as a wire is on record as being drawn.
+  const lost = () => {
+    check();
+    cancelConnectionDrag();
+  };
   window.addEventListener("pointerup", check, true);
   window.addEventListener("pointercancel", check, true);
-  window.addEventListener("blur", check);
+  window.addEventListener("blur", lost);
   return () => {
     window.removeEventListener("pointerup", check, true);
     window.removeEventListener("pointercancel", check, true);
-    window.removeEventListener("blur", check);
+    window.removeEventListener("blur", lost);
   };
 }
 
@@ -176,6 +196,8 @@ function onConnect(connection: Connection): void {
 
 const onConnectStart: OnConnectStart = (_event, params) => {
   ui().closeContextMenu();
+  // A new wire: whatever became of the one before it (abandoned, its release never reported) is over.
+  ui().setConnectCancelled(false);
   const node = params.nodeId ? indexNodes(editor().project.nodes).get(params.nodeId) : undefined;
   ui().setConnecting(node && params.handleId ? (portKindOf(node, params.handleId) ?? "power") : "power");
 };
@@ -400,6 +422,14 @@ export function Canvas() {
         Home and End select the first and the last component. W steps through the wires of the selected component.
         C connects two selected components. Arrow keys move the selection by one grid step, R rotates, Delete removes,
         Enter opens the properties of the selected component.
+      </p>
+      {/* The same in short, for the eye: shown while the diagram has the keyboard focus (see app.css). */}
+      <p className="canvas-keys" data-testid="canvas-keys" aria-hidden="true">
+        {KEY_HINTS.map(([keys, does]) => (
+          <span key={keys}>
+            <kbd>{keys}</kbd> {does}
+          </span>
+        ))}
       </p>
       <div className="sr-only" role="status" aria-live="polite" data-testid="canvas-announcement">
         {announcement?.text ?? ""}
