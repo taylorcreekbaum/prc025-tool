@@ -2108,22 +2108,23 @@ fn case_fixtures_follow_the_contract() {
                 expectation.get("statusCode").is_some(),
                 "{at}: status without code, or code without status"
             );
-            // Architecture 16.1, rules 7 and 12: an element is `NotSupported`
-            // exactly when it has a reason, unless the engineer recorded an
-            // evaluation of their own (rule 4). No fixture of this set lifts
-            // a reason by an override, and none takes an element with a
-            // reason out by a statement or an exclusion.
+            // Architecture 16.1. `NotSupported` (rules 7 and 12) has at least
+            // one reason, and its reasons are asserted. A verdict (rule 14)
+            // is reached only when no reason is left: no fixture of this set
+            // lifts a reason by an override, so an element with a verdict
+            // lists none. The rules before rule 12 decide whatever reasons
+            // are listed (section 16.3): the other statuses are not bound.
             if let Some(status) = status {
                 match status {
                     Status::NotSupported => assert!(
                         reasons.as_ref().is_some_and(|r| !r.is_empty()),
                         "{at}: not supported without a reason"
                     ),
-                    Status::EntityEvaluated => {}
-                    _ => assert!(
+                    Status::Compliant | Status::NonCompliant => assert!(
                         reasons.as_ref().is_none_or(|r| r.is_empty()),
-                        "{at}: a reason that is not lifted beside the status {status:?}"
+                        "{at}: a reason that is not lifted beside a verdict"
                     ),
+                    _ => {}
                 }
                 // Nothing is calculated for an arrangement that is not
                 // supported (architecture 10.1 and 16.3, rule 3): no option
