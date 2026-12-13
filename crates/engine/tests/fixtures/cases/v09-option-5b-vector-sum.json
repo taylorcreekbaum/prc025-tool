@@ -377,7 +377,10 @@
             "met": true,
             "clearancePercent": 3.8
           }
-        }
+        },
+        "diagnostics": [
+          "choice-changes-outcome"
+        ]
       }
     }
   }

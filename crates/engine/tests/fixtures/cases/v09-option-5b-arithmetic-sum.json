@@ -374,7 +374,10 @@
             "met": false,
             "clearancePercent": -2.4
           }
-        }
+        },
+        "diagnostics": [
+          "choice-changes-outcome"
+        ]
       },
       "rt-51": {
         "locationClass": "generatorSide",

@@ -2024,7 +2024,10 @@ fn case_fixtures_follow_the_contract() {
                     }
                     // The mark "extends Table 1" beside the status of an
                     // element with a verdict (architecture 17.1).
-                    "extendsTable1" => extends = value.as_bool(),
+                    "extendsTable1" => {
+                        assert!(value.is_boolean(), "{at}: {key}");
+                        extends = value.as_bool();
+                    }
                     "uats" | "cutDeviceIds" | "relayLocationNodeIds" => {
                         for id in strings(value) {
                             assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
@@ -3033,7 +3036,10 @@ fn status_codes_match_the_architecture() {
     // The table of section 16.2. One row stands for the eight exclusions.
     let section = rules_between("### 16.2 Status codes", "### 16.3 Not supported");
     let mut rows: Vec<(String, String)> = Vec::new();
-    for line in section.lines().filter(|line| line.starts_with("| `")) {
+    let lines = section
+        .lines()
+        .filter(|line| line.starts_with("| `") && !line.starts_with("| `statusCode`"));
+    for line in lines {
         let cells = cells(line);
         assert_eq!(cells.len(), 3, "{line}");
         let status = cells[1].trim_matches('`').to_string();
@@ -3057,7 +3063,9 @@ fn status_codes_match_the_architecture() {
     let procedure = rules_between("### 16.1 Procedure", "### 16.2 Status codes");
     let rules: Vec<Vec<&str>> = procedure
         .lines()
-        .filter(|line| line.starts_with("| ") && line[2..].starts_with(|c: char| c.is_ascii_digit()))
+        .filter(|line| {
+            line.starts_with("| ") && line[2..].starts_with(|c: char| c.is_ascii_digit())
+        })
         .map(cells)
         .collect();
     assert_eq!(rules.len(), 14);
@@ -3105,8 +3113,14 @@ fn not_supported_table_matches_the_architecture() {
             let cells = cells(line);
             assert_eq!(cells.len(), 5, "{line}");
             let mark = cells[4];
-            assert!(mark.starts_with("true") != mark.starts_with("false"), "{line}");
-            (cells[0].trim_matches('`').to_string(), mark.starts_with("true"))
+            assert!(
+                mark.starts_with("true") != mark.starts_with("false"),
+                "{line}"
+            );
+            (
+                cells[0].trim_matches('`').to_string(),
+                mark.starts_with("true"),
+            )
         })
         .collect();
     let listed: Vec<(String, bool)> = catalog
