@@ -25,6 +25,46 @@ nodes that the removed CT branches of an element touched (section 5.3).
 
 ---
 
+## 0. Owner's answers of 2026-12-13 (they override the text below where it differs)
+
+The owner answered the five questions of section 8 and supplied the contact.
+
+- Questions 1 to 4: the defaults stand as written.
+- Question 5 is decided the other way: **a verdict at once, with the
+  Warning.** The rule of point 31 now reads: a programmed CT or VT ratio that
+  differs from the installed ratio never makes an input missing. The
+  installed ratio is used for the verdict whatever the stated source of the
+  installed ratio (register entry `installed-ratios-used`); `ct-ratio-mismatch`
+  and `vt-ratio-mismatch` (Warnings) stay; and when the source of that
+  installed ratio is `unverified`, the Warning `ratio-mismatch-unverified` is
+  raised on the element as well, once per input, naming the CT or VT, both
+  ratios and the field where the source is stated. The basis record lists the
+  stated source as a selection made through an input, in the state
+  `unverified` (rules 22.3), so that the report shows on which value the
+  verdict rests. The verdict is the tool's own and is counted as such. No
+  verdict per ratio combination is formed: the removal of `RatioAlternative`
+  and `ratioAlternatives` stands, and so does the removal of the *status code*
+  `ratio-mismatch-unverified`. The *diagnostic* `ratio-mismatch-unverified` is
+  therefore kept (Warning, new text: "A programmed ratio differs from an
+  installed ratio whose source is not verified; the verdict uses the installed
+  ratio as entered."). Diagnostic codes: 94 become 77 (25 removed, 8 added).
+  Places in the rules: 11.3 item 4, 16.1 (no `Incomplete` on this account),
+  18 (the table), 22.3, 23 point 31. Fixture `v19-two-unverified-ratios`: a
+  verdict on the installed ratios with the mismatch Warnings and
+  `ratio-mismatch-unverified`; never `Incomplete` on this account.
+- The contact for feature requests is the Issues page of the project's
+  repository: `https://github.com/taylorcreekbaum/prc025-tool/issues`. The owner decided on 2026-12-13 that no e-mail address
+  is written anywhere in the source, the rules, the fixtures or the report.
+  The constant `FEATURE_REQUEST_CONTACT` holds the address of the Issues page.
+  The sentence shown in the interface below a "not supported" reason (not in
+  the report, not for `no-table1-criterion`) reads: "To ask for this
+  arrangement to be supported, open an issue at https://github.com/taylorcreekbaum/prc025-tool/issues. Issues are public:
+  leave out plant names and plant data." The release check (ruling R1: a test
+  marked `#[ignore = "release check"]`, run only when a release is tagged)
+  passes when the constant is not empty.
+
+---
+
 ## 1. Design principles
 
 These ten statements become the first section of the rules. Each is derived
@@ -727,7 +767,7 @@ of this plan.
 
 ```rust
 // crates/engine/src/catalog.rs
-pub const FEATURE_REQUEST_CONTACT: &str = "";   // to be supplied by the owner
+pub const FEATURE_REQUEST_CONTACT: &str = "https://github.com/taylorcreekbaum/prc025-tool/issues";   // the Issues page of the repository
 ```
 
 `catalog().featureRequestSentence` returns the whole sentence, built there:
@@ -981,7 +1021,7 @@ every number is a section of the rules.
 | 28 | Strict comparisons | KEEP | [Std] "less than", "greater than" | 10.2 |
 | 29 | Largest margin governs; ties to the more precise option | KEEP | D1 | 10.3 |
 | 30 | Delta CTs: overcurrent by 1/sqrt(3); distance and voltage-dependent by an entered factor | KEEP | Already a flexible input; listed in the basis record | 11.2; `delta-ct-conversion-*` |
-| 31 | Unverified ratio mismatch: verdict for every combination, `ReviewRequired` when they differ | REMOVE the combinations. In their place one rule: a programmed ratio that differs from an installed ratio of source `unverified` is a missing input at the `basis.source` of that CT or VT (`Incomplete`) until the engineer states the source. With the source stated the installed ratio is used (register entry `installed-ratios-used`) and the mismatch Warnings stay. Question 5 | Up to four verdicts per element for an error of the data; the file itself says nobody confirmed the value the verdict would rest on | 11.3 rule 4; 16.1 rule 17; `RatioAlternative`, `ratioAlternatives`; status code and diagnostic `ratio-mismatch-unverified`; fixture `v19-two-unverified-ratios` |
+| 31 | Unverified ratio mismatch: verdict for every combination, `ReviewRequired` when they differ | REMOVE the combinations. In their place one rule (owner's answer to question 5, section 0 of this plan): the installed ratio is used for the verdict at once, whatever its stated source (register entry `installed-ratios-used`); the mismatch Warnings stay, and with the source `unverified` the Warning `ratio-mismatch-unverified` is raised as well; the stated source is listed in the basis record | Up to four verdicts per element for an error of the data; one verdict on the installed value, with the Warning and the basis entry, shows on which value it rests | 11.3 rule 4; 16.1 rule 17; `RatioAlternative`, `ratioAlternatives`; status code `ratio-mismatch-unverified` (the diagnostic of that name is kept as a Warning); fixture `v19-two-unverified-ratios` |
 | 32 | Distance tested along the load-angle ray; reshaped characteristics flagged | KEEP | Numerical method | 12 |
 | 33 | 51V-R compared at full restraint voltage, or at the option's voltage | CHOICE: `restrained-overcurrent-voltage` | Table 1 does not say at which restraint voltage | 13.1; `StudySettings.restraintEvaluation` (now `Option`); `restrained-pickup-below-limit` becomes `choice-changes-outcome` |
 | 34 | Option 5b: arithmetic or vector sum of the capability currents; curve and tolerance rules; not offered on the GSU | CHOICE: `capability-sum` for the sum; the default becomes the vector sum of the standard's example (question 3). The curve and tolerance rules are kept. "Not on the GSU" merges into section 2.3, rule 1 | The standard's example uses the vector sum; the arithmetic sum is the stricter option | 14; 6 note 4; `StudySettings.capabilitySum` (now `Option`); fixtures `v09-*`, `v16-option-5b-on-the-gsu` |
@@ -1085,7 +1125,7 @@ or in the engineer's documented override.
 | Element on one of several export paths evaluated for all connected generation | The limit is never less restrictive than a share; the mark "extends Table 1" and the basis entry of the choice are on the element. Under the other option the element is `NotSupported`. |
 | No split anywhere else | `NotSupported`, `parallel-paths`. |
 | Several GSU transformers on one generator zone | Equal ratios: the "b" options are `notAvailable` with a Warning that says why. Different ratios: `NotSupported`, `parallel-gsu`. No voltage is referred through a ratio the tool had to pick. |
-| Ratio combinations removed | A mismatch against an unverified installed ratio is a missing input (`Incomplete`) until the source is stated; afterwards `ct-ratio-mismatch` and `vt-ratio-mismatch` stay on the element. |
+| Ratio combinations removed | The verdict uses the installed ratio at once (owner's answer to question 5); `ct-ratio-mismatch` or `vt-ratio-mismatch` stay on the element, `ratio-mismatch-unverified` (Warning) is raised when the source of the installed ratio is `unverified`, and the basis record lists that source. No pass is shown without the Warning and the basis entry. |
 | Open-device what-if removed | A unit that reaches no grid is an Error on every enabled element, never a silent reduction of generation. `open-device-bounds-element` names the device on every element whose part behind ends at it. The basis entry `switching-state-as-drawn` lists every device drawn open and is marked as selected by the engineer. |
 | `exportOnly` removed | Every line relay is in the study until the engineer states otherwise. |
 | Statement "not subject" | Reason, reference, by and date required; the result shows what the tool determines without the statement; `statement-on-only-path` warns for a Transmission-line statement on the only connection of generation; counted in `summary.notApplicableByStatement`. |
@@ -1140,7 +1180,8 @@ override covers the rest:
   mark "extends Table 1"; a supervisory element is taken out by the
   engineer's statement;
 - a programmed ratio that differs from an unverified installed ratio (point
-  31): the source of the installed ratio is a required entry (question 5).
+  31): a verdict on the installed ratio at once, with the Warning
+  `ratio-mismatch-unverified` and a basis entry (owner's answer to question 5).
 
 ---
 
@@ -1179,7 +1220,7 @@ added.
 Beyond-Table-1 codes: all 7 removed; 6 not-supported codes take their place
 (section 3.3 of this plan).
 
-Diagnostic codes (94 to 76). Removed, 26: `generation-behind-uat`,
+Diagnostic codes (94 to 77; see section 0 of this plan). Removed, 25: `generation-behind-uat`,
 `generation-behind-uat-no-basis`, `non-export-line-without-bus`,
 `line-declared-not-export-only`, `non-export-line-is-only-path`,
 `line-on-generator-side`, `alternate-configuration-not-evaluated`,
@@ -1190,7 +1231,7 @@ Diagnostic codes (94 to 76). Removed, 26: `generation-behind-uat`,
 `trips-generator-flag-ignored`, `not-load-responsive-claimed`,
 `acceptance-incomplete`, `acceptance-does-not-cover`,
 `acceptance-code-unknown`, `acceptance-not-needed`,
-`ratio-mismatch-unverified`, `summed-inputs-different-ratio`,
+`summed-inputs-different-ratio`,
 `voltage-iteration-exact-used`, `restrained-pickup-below-limit`. Added, 8:
 `override-invalid` (Error), `override-less-restrictive` (Warning),
 `statement-on-only-path` (Warning), `choice-changes-outcome` (Warning),
@@ -1198,7 +1239,8 @@ Diagnostic codes (94 to 76). Removed, 26: `generation-behind-uat`,
 `basis-note-stale` (Warning), `user-assumption-incomplete` (Warning). Kept
 with a new text: `generating-unit-not-connected` (also a unit behind a device
 drawn open), `parallel-flow-not-determined` (text of section 2.5 of this
-plan), `reactive-device-not-in-synchronous-criterion` (names the choice).
+plan), `reactive-device-not-in-synchronous-criterion` (names the choice),
+`ratio-mismatch-unverified` (text of section 0 of this plan).
 
 Model fields removed, 16: `ProtectionElement.scheme`, `.schemeBasis`,
 `.appliedOn`, `.appliedOnBasis`, `.tripsGenerator`, `.tripsGeneratorBasis`,
@@ -1244,8 +1286,8 @@ Fixtures (50 cases under `crates/engine/tests/fixtures/cases`).
   element), `v12-shared-uat-feeder`, `v14-no-criterion-and-delta-cts`,
   `v16-option-5b-on-the-gsu` (the feeder relay with `B` equal to `Z` is
   `gsuAsync`, no Option 5b), `v17-statements-need-a-basis`,
-  `v19-two-unverified-ratios` (`Incomplete` until the source is stated; then
-  +15.3 % with two Warnings), `v24-kind-and-curve-at-the-interconnection`
+  `v19-two-unverified-ratios` (a verdict on the installed ratios, +15.3 %, with
+  the mismatch Warnings and `ratio-mismatch-unverified`; section 0 of this plan), `v24-kind-and-curve-at-the-interconnection`
   (verdict, marked), `v25-two-plants-on-one-grid` (verdict against 954.9 A,
   marked; no acceptance), `vb07-load-at-the-unit-terminals`,
   `vb07-two-units-on-one-node` (the 51V-R receives a verdict under 8a to 8c,
@@ -1257,7 +1299,7 @@ Fixtures (50 cases under `crates/engine/tests/fixtures/cases`).
   `S4.json` is rewritten for the removed and new fields.
 
 Rough size, as an estimate: about 700 lines of the rules are removed and
-about 400 are added (3242 to about 2950); diagnostic codes 94 to 76; status
+about 400 are added (3242 to about 2950); diagnostic codes 94 to 77; status
 codes 26 to 21; sixteen model fields and about thirty result fields go, four
 model fields come; the two-step path "calculated, held for review, accepted"
 disappears.
@@ -1530,8 +1572,9 @@ earlier decision settles them:
 
 ## 8. Questions for the owner
 
-Each can be answered in a line. The plan applies the default if no answer
-comes.
+Answered by the owner on 2026-12-13: questions 1 to 4 as the default, question
+5 the other way, and the contact supplied. Section 0 of this plan holds the
+answers and what they change; the questions are kept below as they were asked.
 
 1. Elements the tool calculates beyond the literal rows of Table 1 (a
    three-winding GSU; a row written for another relay type that measures the

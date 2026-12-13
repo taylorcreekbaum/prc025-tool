@@ -2638,55 +2638,110 @@ Rules:
 
 ## 16. Statuses
 
+An enabled element has exactly one of seven statuses. `Compliant` and
+`NonCompliant` are *verdicts*: a setting was compared with a limit. The
+other five say why there is no verdict: `Incomplete`, `NotSupported`,
+`EntityEvaluated`, `Excluded`, `NotApplicable`.
+
 ### 16.1 Procedure
 
-The status of an element is decided by the first rule that applies.
+The status of an element is decided by the first rule that applies. *The
+override* is `ProtectionElement.elementOverride` (section 16.4). For an
+element with an override that needs a reason the procedure is run twice:
+without the override and with it (note 1).
 
 | # | Condition | Status | `statusCode` |
 | --- | --- | --- | --- |
 | 1 | `enabled` is false | `NotApplicable` (not counted in `summary.total`) | `element-disabled` |
-| 2 | An Error diagnostic concerns the element (section 18, scope rule 1) | `Incomplete` | `model-error` |
-| 3 | A current input of the element cannot be resolved or has no CT (section 5.1); or `appliedOn` is not `auto` and `appliedOnBasis` is empty (section 6) | `Incomplete` | `inputs-missing` |
-| 4 | `notLoadResponsive` is not empty (`notLoadResponsiveReference` empty: `Incomplete`, `inputs-missing`) | `NotApplicable`; `not-load-responsive-claimed` (Info) | `not-load-responsive` |
-| 5 | Location class `transmissionLine` (`exportBasis` of the line empty: `Incomplete`, `inputs-missing`; section 4.3) | `NotApplicable`; `line-declared-not-export-only` (Info) | `transmission-line-prc-023` |
-| 6 | Location class `uatLowSide` | `NotApplicable` | `low-side-uat` |
-| 7 | Location class `noGeneration` | `NotApplicable` | `no-generating-unit-behind` |
-| 8 | Class `uat` and `tripsGenerator` is false (`tripsGeneratorBasis` empty: `Incomplete`, `inputs-missing`) | `NotApplicable` | `does-not-trip-generator` |
-| 9 | Direction rules of section 9.1; for a distance element directional toward generation only when section 12.1 finds that it cannot operate for exported load | `NotApplicable` | `directional-toward-generation`, `directional-away-from-uat` |
-| 10 | Scheme rule of section 9.3 (`schemeBasis` empty: `Incomplete`, `inputs-missing`) | `NotApplicable` | `comm-supervisor-no-trip-on-loss` |
+| 2 | The override of the element is invalid (`override-invalid`), or one of its required fields is empty (section 16.4, rule 5) | `Incomplete` | `model-error`; `inputs-missing` |
+| 3 | Override of kind `notSubject` | `NotApplicable` | `not-subject-by-statement` |
+| 4 | Override of kind `ownEvaluation` (admissible when the procedure without it ends in `Incomplete` or `NotSupported`; otherwise `override-invalid`, rule 2) | `EntityEvaluated` | `own-evaluation` |
+| 5 | An Error on the element's own record (its settings, kind, inputs, CTs, VTs, exclusion claim); or a current input cannot be resolved or has no CT (section 5.1) | `Incomplete` | `model-error`; `inputs-missing` |
+| 6 | An Error of the derivation concerns the element (section 18, scope rule 1), and the override is not self-contained | `Incomplete` | `model-error` |
+| 7 | The reason `generation-behind-uat` is raised (section 16.3), and the override is not self-contained | `NotSupported` | `not-supported` |
+| 8 | Row 1 of section 6, no application selected by an override | `NotApplicable` | `low-side-uat` |
+| 9 | Row 5 of section 6, no application selected by an override | `NotApplicable` | `no-generating-unit-behind` |
+| 10 | Direction rules of section 9.1; for a distance element directional toward generation only when section 12.1 finds that it cannot operate for exported load | `NotApplicable` | `directional-toward-generation`, `directional-away-from-uat` |
 | 11 | The trip unit is non-adjustable, or an exclusion is claimed and holds (section 15) | `Excluded` | `exclusion-8`; `exclusion-1` to `exclusion-7` |
-| 12 | A claimed exclusion lacks a required statement or an input of its check | `Incomplete` | `inputs-missing` |
-| 13 | The cell of section 9.2 is "x" and no effective acceptance is recorded (section 16.3) | `ReviewRequired` | `beyond-table1-not-calculated` |
-| 14 | The cell of section 9.2 is "x" and an effective acceptance is recorded | `EntityEvaluated` | `accepted-entity-evaluation` |
-| 15 | The verdict of section 10.3 is `Incomplete` | `Incomplete` | `inputs-missing` |
-| 16 | The element has a beyond-Table-1 reason and no effective acceptance (section 16.3) | `ReviewRequired`; `calculatedStatus` = the verdict | `beyond-table1` |
-| 17 | The verdicts of rule 4 of section 11.3 are not all the same | `ReviewRequired`; `calculatedStatus` = the verdict with every installed ratio as drawn | `ratio-mismatch-unverified` |
-| 18 | Otherwise | the verdict: `Compliant` or `NonCompliant` | `meets-option`, `does-not-meet-elected-option`, `meets-no-option` |
+| 12 | A "not supported" reason is not lifted (section 16.3) | `NotSupported` | `not-supported` |
+| 13 | A claimed exclusion lacks a required statement or an input of its check; or the verdict of section 10.3 is `Incomplete` | `Incomplete` | `inputs-missing` |
+| 14 | Otherwise | the verdict: `Compliant` or `NonCompliant` | `meets-option`, `does-not-meet-elected-option`, `meets-no-option` |
 
 Notes:
 
-1. `tripsGenerator = false` is read only in class `uat` [Std: Option 13 is
-   limited to relays whose operation causes the associated generator to
-   trip]. Elsewhere it has no effect (`trips-generator-flag-ignored`).
-2. Rule 15 comes before rules 16 and 17: missing inputs are resolved
-   before a result is put up for review. `calculatedStatus` is set only by
-   rules 16 and 17.
-3. `NotApplicable` always carries a code that names the rule. A defect of
-   the drawing never leads to it, and neither does an open device or a
-   statement without its basis: `generating-unit-not-connected`,
-   `generation-behind-uat-no-basis` and `generation-behind-open-device` are
-   Errors (rule 2), and the statements of rules 4, 5, 8 and 10 need their
-   basis.
+1. *The two runs.* An override needs a reason unless it is an election
+   (section 16.4). An election inside the derived cell is not an override
+   in this table: the procedure is run once, and "selected by an override"
+   and "self-contained" do not hold for it. For an element with an override
+   that needs a reason the procedure is run twice. The run *without the
+   override* evaluates the element as if `elementOverride` were not
+   entered; rules 2 to 4 do not apply in it, and its outcome is reported in
+   `overrideResult.withoutOverride`. The run *with the override* gives the
+   status of the element. A disabled element is not evaluated (rule 1) and
+   has no second run.
+2. Rule 2. The code is `model-error` when `override-invalid` is raised;
+   otherwise `inputs-missing`, with a required missing input at the empty
+   field. An invalid or unfinished override decides whatever else is
+   entered: it is never applied in part.
+3. Rules 3 and 4 come before the Errors of rules 5 and 6, so that an
+   element the tool cannot place or read is never a dead end:
+   `withoutOverride` shows the status and the Errors the tool found. The
+   admissibility of an own evaluation (rule 4) is read from the run
+   without the override.
 4. Worst-first order used for roll-ups: `NonCompliant`, `Incomplete`,
-   `ReviewRequired`, `EntityEvaluated`, `Compliant`, `Excluded`,
+   `NotSupported`, `EntityEvaluated`, `Compliant`, `Excluded`,
    `NotApplicable`.
-5. `NotApplicable` by a statement of the entity that the tool cannot verify
-   (codes `not-load-responsive`, `transmission-line-prc-023`,
-   `does-not-trip-generator`, `comm-supervisor-no-trip-on-loss`) is counted
-   in `summary.notApplicableClaimed` as well as in `summary.notApplicable`,
-   so that a report shows how many elements left the study by statement.
-6. `EntityEvaluated` is not a verdict of the tool. It is never counted as
-   `Compliant` (`summary.entityEvaluated`).
+5. Rule 5. The code is `model-error` when an Error decides, and the Error
+   is the first entry of the element's diagnostics; it is `inputs-missing`
+   when a current input cannot be resolved or has no CT. An Error on the
+   element's own record decides whatever the override of kind
+   `calculation` holds: also a self-contained override is calculated from
+   the settings and the instrument transformers of the element.
+6. Rules 6 and 7. A self-contained override (section 16.4) sets the Errors
+   of the derivation aside and lifts the reason `generation-behind-uat`:
+   its limit uses nothing of the topology. The Errors and the reason stay
+   in the result of the element and are reported under `withoutOverride`.
+7. `NotApplicable` always carries a code that names the rule. A defect of
+   the drawing never leads to it by the tool's own determination: rules 6
+   and 7 come before rules 8 and 9. A unit that is drawn and not connected
+   is an Error on every enabled element (`generating-unit-not-connected`,
+   rule 6), and a unit that reaches the grid only with the UATs joined is
+   a reason on every enabled element (rule 7), so no element is declared
+   without generation behind it while a drawn unit is not placed.
+   `NotApplicable` by a statement of the engineer is rule 3 and no other;
+   it is counted in `summary.notApplicableByStatement` as well as in
+   `summary.notApplicable`, so that a report shows how many elements left
+   the study by statement (section 17.2).
+8. Rules 8 to 10. "An application selected by an override" means that
+   `elementOverride.application` is entered in an override of kind
+   `calculation`; rows 1 and 5 of section 6 then no longer decide the
+   status. Rule 10 reads the class as sections 5.5, 8.1 and 9.1 give it.
+   An element without a class (row 3 of section 6 that section 5.3 does
+   not evaluate, and no application selected by an override) passes on to
+   rule 11.
+9. Rules 11 to 13. An exclusion that holds takes the element out whatever
+   the arrangement (rule 11). Rule 12 comes before rule 13: while a reason
+   is not lifted, every option of the element is `notAvailable` and none is
+   calculated (section 10.1), and the status names that cause and not the
+   missing verdict.
+10. `EntityEvaluated` is not a verdict of the tool. It is never counted as
+    `Compliant` (`summary.entityEvaluated`). A verdict reached in the run
+    with an override that needs a reason is shown as "Compliant (override)"
+    or "Non-compliant (override)" and is counted apart from the verdicts
+    the tool determined (section 17.2).
+11. A programmed CT or VT ratio that differs from the installed ratio
+    decides no status and never makes an input missing, whatever the stated
+    source of the installed ratio. The verdict of rule 14 is formed on the
+    installed ratio at once (section 11.3, item 4). `ct-ratio-mismatch` or
+    `vt-ratio-mismatch` is raised, and where the source of the installed
+    ratio is `unverified` the Warning `ratio-mismatch-unverified` as well,
+    on the element, once per input; its message names the CT or VT, both
+    ratios and the field where the source is stated. The verdict is the
+    tool's own and is counted as such (section 17.2). The stated source is
+    listed in the basis record as a selection made through an input, in
+    the state `unverified` (section 22.3), so that the report shows on
+    which value the verdict rests. No verdict is formed for a combination
+    of ratios.
 
 ### 16.2 Status codes
 
@@ -2695,83 +2750,430 @@ Notes:
 | `meets-option` | `Compliant` | The setting meets the governing option. |
 | `does-not-meet-elected-option` | `NonCompliant` | The setting does not meet the elected option. |
 | `meets-no-option` | `NonCompliant` | No option elected; the setting meets none of the available options. |
-| `inputs-missing` | `Incomplete` | No option can be calculated, or the elected option cannot, or a required statement is empty. |
-| `model-error` | `Incomplete` | An Error diagnostic concerns the element; it is the first entry of the element's diagnostics. |
+| `inputs-missing` | `Incomplete` | No option can be calculated, or the elected option cannot; a current input cannot be resolved or has no CT; a required statement of an exclusion claim or a required field of the override is empty. |
+| `model-error` | `Incomplete` | An Error diagnostic concerns the element (section 18, scope rule 1), `override-invalid` included; it is the first entry of the element's diagnostics. |
 | `exclusion-1` ... `exclusion-8` | `Excluded` | Section 15. `exclusion-3`: the supervised distance element is fed from the same current transformers and is `Compliant`. |
 | `element-disabled` | `NotApplicable` | The element is not enabled. |
-| `not-load-responsive` | `NotApplicable` | The entity states, with evidence, that the element is not load-responsive. |
-| `no-generating-unit-behind` | `NotApplicable` | No counted generating unit behind. |
-| `transmission-line-prc-023` | `NotApplicable` | On a line that the entity declares, with a basis, not to be export-only. |
-| `low-side-uat` | `NotApplicable` | On the low-voltage side of a UAT. |
-| `does-not-trip-generator` | `NotApplicable` | UAT element whose operation does not trip the generator. |
+| `not-subject-by-statement` | `NotApplicable` | The engineer states, with a reason, that the element is not subject to PRC-025 (override of kind `notSubject`, section 16.4). The tool does not verify the statement. |
+| `no-generating-unit-behind` | `NotApplicable` | No generating unit behind (row 5 of section 6). |
+| `low-side-uat` | `NotApplicable` | On the low-voltage side of a UAT (row 1 of section 6). |
 | `directional-toward-generation` | `NotApplicable` | Directional toward the generating units; a distance element only when its characteristic cannot operate for exported load. |
 | `directional-away-from-uat` | `NotApplicable` | UAT element directional away from the transformer. |
-| `comm-supervisor-no-trip-on-loss` | `NotApplicable` | Supervises a scheme that cannot trip for loss of communications. |
-| `beyond-table1` | `ReviewRequired` | Calculated for a case Table 1 does not directly address; no effective acceptance. |
-| `beyond-table1-not-calculated` | `ReviewRequired` | No criterion can be derived; nothing is calculated and no effective acceptance is recorded. |
-| `accepted-entity-evaluation` | `EntityEvaluated` | No criterion can be derived and nothing is calculated; an effective acceptance records the entity's own evaluation. |
-| `ratio-mismatch-unverified` | `ReviewRequired` | The verdict is not the same for every combination of programmed and unverified installed ratios (section 11.3). |
+| `not-supported` | `NotSupported` | The arrangement is outside the scope: at least one reason of section 16.3 is not lifted. Nothing is calculated. |
+| `own-evaluation` | `EntityEvaluated` | The tool gives no verdict of its own and the engineer records an evaluation made outside the tool (override of kind `ownEvaluation`, section 16.4). |
 
 The individual codes `exclusion-1`, `exclusion-2`, `exclusion-3`,
 `exclusion-4`, `exclusion-5`, `exclusion-6`, `exclusion-7` and `exclusion-8`
-are separate entries of `catalog().statusCodes`.
+are separate entries of `catalog().statusCodes`. The catalogue holds 21
+status codes.
 
-Status codes, diagnostic codes and beyond-Table-1 codes are closed sets.
-In Rust they are the enums `StatusCode`, `DiagnosticCode` and
-`BeyondTable1Code`, exported to TypeScript as unions of the kebab-case
-texts; each enum and its table in `catalog()` are generated from one list,
-so a code cannot exist in a result and not in the catalogue. Only
-`Acceptance.covers`, which is entered by a person, is a list of strings
-(section 16.3, rule 7).
+Status codes, diagnostic codes, "not supported" codes and the ids of the
+compliance choices are closed sets. In Rust they are the enums
+`StatusCode`, `DiagnosticCode`, `NotSupportedCode` and `ChoiceId`, exported
+to TypeScript as unions of the kebab-case texts; each enum and its table in
+`catalog()` are generated from one list, so a code cannot exist in a result
+and not in the catalogue.
 
-### 16.3 Beyond Table 1 and acceptance
+Removed from this table: the four codes for statements of the entity (one
+code, `not-subject-by-statement`, takes their place), the two codes that
+held a result for review, and the status code for a verdict that depended
+on an unverified ratio. Such an element now receives its verdict on the
+installed ratio, and the diagnostic `ratio-mismatch-unverified` (Warning)
+says so (section 16.1, note 11). The code of the entity's own evaluation
+is now `own-evaluation`.
 
-Owner decision D6. [Std] Attachment 1 states that Table 1 does not directly
-address every arrangement (multiple-winding transformers, multiple lines).
-Where that is the case the engine still calculates, marks the element and
-withholds a verdict of its own.
+### 16.3 Not supported
 
-| Code | Case | Calculated |
-| --- | --- | --- |
-| `multi-winding-transformer` | A three-winding GSU or collector transformer between the element and the grid (sections 5.5, 8.6). | yes |
-| `multiple-lines` | Interconnection class without a split (section 5.5, rule 8): all counted units connected to the cut without passing a grid symbol are taken as behind (section 5.3). | yes |
-| `parallel-paths` | Generator side with more than one transformer path to the grid (section 5.5): lowest voltage. | yes |
-| `no-table1-row` | A cell marked † in section 9.2, or a stand-alone instantaneous or definite-time element (kind 50) at the interconnection (section 9.3). | yes |
-| `hybrid-not-at-gsu` | Both generation types behind a generator-side relay that is not on the GSU (section 6). | yes |
-| `uat-feeder-shared` | Class `uat` with other transformers, loads or reactive devices supplied through the same CTs (section 5.5, rule 8): Option 13a over every transformer supplied, Option 13b not available. | yes |
-| `no-table1-criterion` | A cell marked x in section 9.2. | no |
+[Std] Attachment 1 states that Table 1 does not directly address every
+arrangement (multiple-winding transformers, multiple lines). The tool
+answers in one of two ways and does not guess (section 1.1, principle 4).
+
+- Where it calculates beyond the literal rows of Table 1, the element
+  receives its verdict and carries the mark "extends Table 1" with an entry
+  of the basis record (section 22.1). The cases: a three-winding GSU or
+  collector transformer on the path to the grid (sections 5.5 and 8.6); a
+  row written for another relay type (section 9.2); the hybrid sum away
+  from the GSU (section 6, rule 3); an element on one of several export
+  paths under the default of the choice `parallel-export-paths` (section
+  5.3). No review step follows.
+- Where it does not calculate, the element has the status `NotSupported`,
+  status code `not-supported`, with at least one reason of the closed set
+  below (owner decision D6, as reshaped by the guidance of 2026-12-07).
+  The cases and their messages are those of section 1.3.
+
+The reasons are the enum `NotSupportedCode`. `catalog().notSupported` holds
+one `NotSupportedInfo` for each: `code`; `text`, the message to the user;
+`wayForward`, the second message; `liftedBy`, what an override of kind
+`calculation` must supply, as text for the dialog; `featureRequest`,
+whether the feature-request sentence is shown with it. `text` and
+`wayForward` are the two messages of the table of section 1.3, word for
+word.
+
+| Code | Raised when | `related` (node ids) | Lifted by an override of kind `calculation` with | `featureRequest` |
+| --- | --- | --- | --- | --- |
+| `parallel-paths` | The cut does not split (outcome `bothSidesReachGrid`) and section 5.3 does not evaluate the element: on one of several export paths under the option `notEvaluated`, and every other case without a split. | The devices of the cut (section 5.2), in file order. | `application` and `unitsBehind`; a generator-side application also needs `option` and `voltageKv` (section 8.1). Or a self-contained override. | true |
+| `parallel-gsu` | Class `generatorSide`, the set `G` of section 8.5 holds more than one transformer and their in-service ratios are not all equal (section 6, rule 5). | The transformers of `G`, in file order. | `option` and `voltageKv`. | true |
+| `no-table1-criterion` | The cell of section 9.2 is "none" for the relay type of the element and the application the tool derives (a 21 or a 51V-C at a UAT, a 51V-C at the interconnection), or for the application selected by an override. | The UATs of the element (section 5.4, item 6); none at the interconnection. | `application` and `option`, both entered and valid by rule 1 of section 16.4; generation and voltage as the stages of section 16.4 require. | false: a property of Table 1 |
+| `shared-uat-feeder` | Class `uat` and more than the UAT is supplied through the same CTs (section 6, rule 4): the part behind holds a load, a reactive device, or a transformer winding other than the high-voltage winding of a transformer of role `uat`. | The UATs of the element, then the other equipment of that test, in file order. | `option` = `13a` and `load`. Or `option` = `13b`, where every UAT of the element has a usable measurement (section 9.4); the reason of the override then states that the current was measured at the CTs of the element. | true |
+| `summed-inputs-different-ratio` | The element names several current inputs whose installed CT ratios differ or whose programmed CT ratios differ (section 5.1, item 4; the comparison of section 11.3, item 1). | The CTs wired to those inputs, in file order. | Nothing. The element is entered on one current input and this is recorded as an assumption (section 11.4), or an own evaluation is recorded. | true |
+| `generation-behind-uat` | A generating unit reaches a grid symbol only with the UATs joined (section 5.4, item 2). Raised on every enabled element, once for each such unit. | The unit and the transformers of role `uat` named in section 5.4, item 2. | A self-contained override. | true |
 
 Rules:
 
-1. The reasons are listed in `ElementResult.beyondTable1`; the mark stays
-   whatever the status.
-2. Without an effective acceptance the status is `ReviewRequired` and
-   `calculatedStatus` shows the calculated verdict.
-3. An acceptance (`ProtectionElement.acceptance`) is *effective* when
-   `acceptedBy`, `date`, `justification` and `reference` are all filled in
-   and `covers` contains the code of every reason now reported for the
-   element. Otherwise `acceptance-incomplete` or `acceptance-does-not-cover`
-   is raised and it has no effect.
-4. With an effective acceptance the status follows the calculation
-   (`Compliant` or `NonCompliant`); the report prints the acceptance next to
-   the result.
-5. Where nothing is calculated (`no-table1-criterion`) the tool has no
-   result of its own. Without an effective acceptance the status is
-   `ReviewRequired`, code `beyond-table1-not-calculated`. With an effective
-   acceptance the status is `EntityEvaluated`, code
-   `accepted-entity-evaluation`: the review has its way out (D6), and the
-   way out is not a pass. The acceptance is printed as the entity's own
-   evaluation; the element is counted in `summary.entityEvaluated` and in
-   neither `summary.compliant` nor `summary.accepted`; nowhere does the
-   tool state that the setting meets a criterion.
-6. An acceptance on an element without a reason raises
-   `acceptance-not-needed` (Info).
-7. `covers` is entered as text. An entry that is not a code of the table
-   above raises `acceptance-code-unknown` (Warning), is listed in
-   `AcceptanceResult.unknownCodes` and covers nothing: the acceptance is
-   effective when the remaining entries cover every reason, and a
-   misspelt code leaves its reason uncovered (`acceptance-does-not-cover`).
-   `AcceptanceResult.uncovered` holds reason codes only.
+1. Every reason is raised on elements; there is no reason of study scope.
+   `ElementResult.notSupported` lists the reasons of the element as
+   `NotSupportedReason`: `code`, `text`, `wayForward`, `related` and
+   `lifted`. The messages name the equipment where section 1.3 shows a
+   name in braces.
+2. Every reason whose condition is found is listed, whatever rule of
+   section 16.1 decides the status. A condition that cannot be examined
+   raises nothing: without a cut there is no outcome of the cut, and
+   without a class no cell. The order of the list is the order of the
+   table.
+3. A reason that is not lifted makes the element `NotSupported` (rules 7
+   and 12 of section 16.1). Every option of the element is then
+   `notAvailable` and none is calculated (section 10.1): the tool shows no
+   number for an arrangement it does not support.
+4. A reason is *lifted* when a valid override of kind `calculation`
+   supplies what the reason left open (last column but one of the table).
+   A self-contained override (section 16.4) lifts every reason except
+   `summed-inputs-different-ratio`. The element is then evaluated with the
+   override, and the reason stays in the list with `lifted = true`.
+5. An override that lifts a reason needs its reason, reference where
+   section 16.4 requires one, author and date (section 16.4, rule 5). The
+   tool requires the reason and does not read its wording: that the
+   current of Option 13b was measured at the CTs of the element is the
+   engineer's statement, printed with the result.
+6. A ratio or a connection that is not entered raises no reason by
+   itself: it is a missing input (sections 6, rule 5, and 11).
+7. Every element that is `NotSupported` can instead be given an own
+   evaluation (override of kind `ownEvaluation`, section 16.4). Its status
+   is then `EntityEvaluated`, never `Compliant`.
+8. No reason is raised for an arrangement the tool evaluates. Several GSU
+   transformers with equal in-service ratios on one generator zone are
+   evaluated without the options with a calculated voltage
+   (`parallel-flow-not-determined`, sections 1.3 and 8.5).
+
+*Feature-request contact.* It is defined in one place, the constant
+`FEATURE_REQUEST_CONTACT` of `crates/engine/src/catalog.rs`. The owner
+supplied the contact on 2026-12-13: `https://github.com/taylorcreekbaum/prc025-tool/issues`.
+`catalog().featureRequestSentence` returns the whole sentence, built
+there: "To ask for this arrangement to be supported, contact {contact}."
+While the contact is empty the sentence is empty and nothing is shown. The
+interface shows the sentence below a reason whose `featureRequest` is
+true, so not below `no-table1-criterion`. No message of the engine, no
+fixture, no fingerprint and no report contains it. Changing the contact is
+a change of that one line. That the contact is not empty is checked by one
+test marked `#[ignore = "release check"]`. It is run only when a release
+is tagged and never fails the normal test run or the continuous-integration
+build.
+
+*What the user sees.* The status "Not supported" on the element and in the
+roll-ups of its relay and of the study; the message; the way forward with
+the button "Set override" and, where the way forward changes the model,
+"Add assumption" (section 22.4), pre-filled with the equipment of
+`related`; the feature-request sentence. Reasons with the same code and
+the same `related` are shown once for the study, with the list of their
+elements. The report prints each reason and how the engineer resolved it
+(section 21.1), without the sentence.
+
+Removed from this section: the marks for cases beyond the rows of Table 1,
+the status that held a calculated result for review, and the record by
+which the entity released it. A calculated case now receives its verdict
+with the mark "extends Table 1"; a case that is not calculated is flagged
+as above.
+
+### 16.4 The engineer's determination
+
+Section 1.1, principle 5: whatever the tool determines for an element, the
+engineer can replace, with a reason. One record per element holds it:
+`ProtectionElement.elementOverride`, of type `ElementOverride`, `null` when
+nothing is determined by the engineer. It has three kinds.
+
+| `kind` | The engineer determines | Status of the element |
+| --- | --- | --- |
+| `calculation` | another calculation: the application, the option that decides, the generating units of the criterion or the criterion itself, the voltage | that of the procedure with the override (section 16.1); a verdict is shown as "Compliant (override)" or "Non-compliant (override)" |
+| `notSubject` | that the element is not subject to PRC-025 | `NotApplicable`, `not-subject-by-statement` |
+| `ownEvaluation` | an evaluation made outside the tool, where the tool gives no verdict | `EntityEvaluated`, `own-evaluation` |
+
+| Field | Kind | Content |
+| --- | --- | --- |
+| `kind` | all | `calculation`, `notSubject` or `ownEvaluation` (`OverrideKind`). |
+| `application` | `calculation` | The rows of Table 1 to use: one of the nine applications of section 6 (`Application`). |
+| `option` | `calculation` | The Table 1 option that decides, for example `1b`. Under a hybrid application: the synchronous option of the pair (section 9.2, note 2). |
+| `unitsBehind` | `calculation` | The generating units of the criterion: a list of node ids. |
+| `load` | `calculation` | The criterion, entered (`EnteredLoad`): `criterionMw` and `criterionMvar`, the P and the Q of `S_c` in MW and Mvar, with the 115 %, 130 % or 150 % of the row included. |
+| `voltageKv` | `calculation` | The voltage `V` of section 9.4, entered, in kV line-to-line. |
+| `statementType` | `notSubject` | One of the four statements the standard knows (`StatementType`, below). Not entered: another reason. |
+| `reason`, `reference`, `by`, `date` | all | Why; the evidence; who; when. Text. |
+
+A field that does not belong to the kind and is entered raises
+`override-invalid` (Error on the element). No entered value is ignored
+silently. A field is *entered* when it is not `null`; `load` is entered
+when the object is present, also with a component that is not entered. A
+text field is *empty* when it holds no character other than white space.
+
+Words used in this section:
+
+- *The application in effect*: `application` of the override when it is
+  entered; otherwise the application the tool derives (rows 4 and 6 to 11
+  of section 6); otherwise none.
+- *The units in effect*: the units named by `unitsBehind` when it is
+  entered; otherwise the units of `B` (section 5.4, item 4).
+- *The derived cell*: the cell of section 9.2 for the application the tool
+  derives and the relay type of the element. There is none where the tool
+  derives no application.
+- *Election*: an override of kind `calculation` in which `option` is
+  entered and no other field of the record apart from the four text
+  fields, the option is an option of the derived cell (a pair is named by
+  its synchronous option), and the element does not carry the reason
+  `shared-uat-feeder`, the one reason that an option alone can lift
+  (section 16.3). It is the election of owner decision D1 (section 10.3).
+- An override *needs a reason* when it is not an election: every override
+  of kind `notSubject` or `ownEvaluation`, and every other override of
+  kind `calculation`.
+- *Self-contained*: an override of kind `calculation` in which every
+  quantity of the limit of its option is entered.
+
+  | Option named | Entered |
+  | --- | --- |
+  | 1a to 2c, 4, 5a, 7a to 12, 13a, 14a to 19 (limits with `S_c` and `V`) | `application`, `option`, `load` and `voltageKv` |
+  | 3, 6 (limit with `V` alone) | `application`, `option` and `voltageKv` |
+  | 5b, 13b | never: the capability of the resources and the measured current of the UAT are read from the equipment behind the element |
+
+  Nothing of the topology is then used: the limit comes from the entered
+  values (section 9.4) and the setting from the element's own CT and VT
+  ratios (section 11). Option 13a with `load` and without `voltageKv`
+  takes its voltage from the UATs of the element (section 9.4) and is
+  therefore not self-contained.
+
+*Kind `calculation`.* The evaluation runs in four stages. Each stage takes
+the value of the override when it is entered, otherwise the value the tool
+derives, otherwise it reports a missing input that names the field of the
+override.
+
+| Stage | Derived by the tool | Replaced by | Neither |
+| --- | --- | --- | --- |
+| Application | section 6 | `application` | no application is in effect: the status of rules 5 to 12 of section 16.1 stands, and a "not supported" reason that needs the application is not lifted |
+| Options evaluated | every option of the cell of the application in effect and the relay type (D1, section 9.2) | `option`: this option alone decides (section 10.3, elected option) | |
+| Generation of the criterion | the units of `B` in service, per configuration (sections 5.6, 7 and 9.4) | `unitsBehind`: those of them in service, per configuration; or `load`: `S_c = criterionMw + j criterionMvar`, used in every configuration, no factor of Table 1 applied to it | missing input at `elementOverride.unitsBehind` on every option that uses generation |
+| Voltage | section 8.8 for the option | `voltageKv`: used as the `V` of section 9.4; no per-unit factor, ratio or tap applied to it | missing input at `elementOverride.voltageKv` |
+
+Rules:
+
+1. *Boundary.* `option` must lie in the family of the element (section
+   9.2) and be an option of the application in effect (section 9.2, note
+   3); Options 3 and 6 for a 51V-C only; under a hybrid application the
+   synchronous option of one of its pairs. An option that fails one of
+   these tests raises `override-invalid` (Error; `Incomplete`, rule 2 of
+   section 16.1). Where no application is in effect, the option is an
+   option of none and fails: an element on which the engineer names an
+   option is never left `NotApplicable` without a word, and the message
+   asks for the application. An overcurrent criterion cannot be selected
+   for a distance element, nor the reverse. A 51V-C may be compared by its
+   pickup under a current option (section 13.2).
+2. *Application.* `application` may be any of the nine values. With a
+   selected application rows 1 and 5 of section 6 no longer decide the
+   status. Where the tool finds no unit behind (`B` is empty, or the
+   element has no *behind*), the generation of the criterion must come
+   from the override; the application `uat` needs none. Where the cell of
+   the selected application and the relay type is "none", the reason
+   `no-table1-criterion` stands until `option` is entered as well (section
+   16.3).
+3. *Combinations.* `load` or `voltageKv` requires `option`. `unitsBehind`
+   and `load` exclude each other. `load` is not accepted with Options 3,
+   5b, 6 and 13b, whose limits use no `S_c`; `voltageKv` is not accepted
+   with Options 5b and 13b. An override of kind `calculation` in which
+   none of the five calculation fields is entered determines nothing. Each
+   of these is `override-invalid`.
+4. *Units.* `unitsBehind` names at least one unit; every id must be a
+   generating unit of the project, and none is named twice. The
+   application in effect, when it is for one generation type, is refused
+   when the units in effect include a unit of the other type:
+   `syncGenerator`, `gsuSync` and `interconnectionSync` with an
+   asynchronous resource among them; `asyncGenerator`, `gsuAsync` and
+   `interconnectionAsync` with a synchronous unit among them. Each of
+   these is `override-invalid`. The check of the type is not made for the
+   hybrid applications and for `uat`, and not when `load` is entered,
+   because no unit is then used. The flow for a "b" voltage stays that of
+   the calculation zone (section 8.5); it is not taken from the override.
+5. *Required fields.* `reason`, `by` and `date` are required for every
+   override that needs a reason: the kinds `notSubject` and
+   `ownEvaluation`, and a calculation that sets `application`,
+   `unitsBehind`, `load` or `voltageKv`, elects an option outside the
+   derived cell, or names an option on an element that carries the reason
+   `shared-uat-feeder`. `reference` is required for the kinds `notSubject`
+   and `ownEvaluation` and whenever `load` or `voltageKv` is entered (the
+   provenance of an entered number, as D7 asks for a simulated one). A
+   required field that is empty makes the element `Incomplete`, code
+   `inputs-missing`, with a required missing input of kind `value` at
+   `elementOverride.reason` (or `.reference`, `.by`, `.date`). The engine
+   keeps `by` and `date` required; the interface pre-fills them from the
+   name of `info.preparedBy` and from `info.studyDate`, visibly and
+   editable. The tool requires the reason and does not judge it.
+6. *Election.* An election needs no reason. Its governing basis is
+   `elected` (section 10.3), its status text carries no "(override)", it
+   is not counted as an override (section 17.2), the element has no
+   `overrideResult`, and the procedure of section 16.1 is run once. It is
+   listed in the basis record (key `elected:<elementId>`, section 22);
+   text entered in `reason`, `reference`, `by` and `date` is printed with
+   that entry.
+7. *Lifting and setting aside.* A "not supported" reason is lifted when
+   the override supplies what the reason left open (table of section
+   16.3). A self-contained override lifts every reason except
+   `summed-inputs-different-ratio`, and sets aside the Errors of the
+   derivation (section 18): `generating-unit-not-connected`,
+   `no-grid-node`, `no-path-to-transmission`, `no-gsu-on-path`,
+   `two-gsu-in-series`, `transformer-role-missing`,
+   `transformer-winding-order`, `configuration-unknown-unit` and
+   `no-configuration-with-unit-behind` (`DiagnosticInfo.derivation` is
+   true for these nine in the catalogue). They stay in the diagnostics of
+   the element and are named in `withoutOverride.errors`; they no longer
+   decide its status. An Error on the element's own record (its settings,
+   kind, inputs, CTs and VTs) always decides the status of a calculation,
+   and an invalid override always decides (rules 2 and 5 of section 16.1).
+8. *Without a split.* Where the reason `parallel-paths` is lifted and the
+   override is not self-contained, the tool has no *behind* and no
+   grid-side node. Sections 8.1 and 8.7 give what then holds: the class is
+   that of the selected application (`generatorSide` for the five
+   generator-side applications, `interconnection` for the three
+   interconnection applications, `uat` for `uat`); the relay location node
+   is the first node of `T` in file order; the nominal voltage follows
+   section 8.1 from that node; a generator-side application requires
+   `option` and `voltageKv`, because no ratio chain is derived across
+   parallel transformers; and no simulation result of the element is used,
+   because its place cannot be checked, so that Options 1c, 2c, 7c, 8c,
+   9c, 14b, 15b and 16b are evaluated from an entered `load` and
+   `voltageKv` only.
+9. *Hard ranges* (section 19.3): `criterionMw` not below 0;
+   `criterionMvar` of either sign; the two not both 0; `voltageKv` above
+   0. A value outside its range raises `value-out-of-range`, an Error on
+   the element's own record (rule 5 of section 16.1). A component of
+   `load` that is not entered is a missing input and is never read as 0
+   (section 9.4).
+10. *Self-check.* Where the run without the override has its own value
+    for the same quantity, the result shows it beside the entered one
+    (`OverrideResult.fields`, below), for `load` and `voltageKv` with the
+    ratio of the two. `override-less-restrictive` (Warning) is raised on
+    the element, once for each field concerned and at that field, when
+    the entered value gives a less restrictive limit:
+    - `load`: the magnitude of the entered `S_c` is smaller than that of
+      the tool's `S_c`;
+    - `voltageKv`: the entered voltage is higher than the tool's voltage;
+    - `unitsBehind`: the units named are a proper subset of the `B` the
+      tool finds.
+
+    The tool's `S_c` and voltage are those of the option the override
+    names, in its governing configuration, in the run without the
+    override; where that run did not calculate the option there is no
+    value of the tool, nothing is compared and the result says so. Every
+    `CalcStep` that uses an entered criterion reads "S_c as entered by
+    the engineer, margin of Table 1 included", and every one that uses an
+    entered voltage reads "V as entered by the engineer". An option
+    evaluated from an entered criterion is labelled "criterion entered by
+    the engineer (formula of Option 1a)", not "Option 1a"
+    (`OptionResult.enteredCriterion`, section 9.4).
+
+*Kind `notSubject`.* The engineer states that the element is not subject to
+PRC-025. The status is `NotApplicable`, code `not-subject-by-statement`
+(rule 3 of section 16.1). `statementType` is a pick list of the four
+statements the standard knows:
+
+| `statementType` | Statement | Passage |
+| --- | --- | --- |
+| `notLoadResponsive` | The element is not load-responsive. | [Std] Requirement R1 applies to load-responsive protective relays (section 1.2). |
+| `transmissionLine` | The relay is on a Transmission line that is not used exclusively to export energy from the plant. | [Std] Applicability 4.2 and Figure 3: such a relay is subject to PRC-023 (section 4.3). |
+| `doesNotTripGenerator` | A UAT relay whose operation does not trip the generator. | [Std] Option 13 is limited to relays whose operation causes the associated generator to trip. |
+| `schemeCannotTripOnLossOfComms` | The supervisory element of a communication-assisted scheme that cannot trip for loss of communications. | [Std] Options 15, 16, 18 and 19 name the supervisory element of a scheme that can (section 9.2). |
+
+1. In the interface the pick list pre-fills `reason`. The tool makes no
+   admissibility check: the statement is accepted on any element, whatever
+   its location and type, and is never verified. `reason`, `reference`,
+   `by` and `date` are required (rule 5 above).
+2. The tool still evaluates the element without the statement and shows
+   the outcome (`withoutOverride`): the reader sees what the element would
+   be if the statement did not hold.
+3. One self-check is kept. `statement-on-only-path` (Warning) is raised at
+   `elementOverride.statementType` when `statementType` is
+   `transmissionLine` and, in the run without the override, the cut of the
+   element splits with `B` not empty (section 4.3, item 3). Its `related`
+   nodes are the units of `B` and its message names them: "this element is
+   the only connection of {units} to the Transmission system". It uses the
+   split and `B` and nothing else.
+
+*Kind `ownEvaluation`.* Nothing is calculated by the override. It is
+admissible where the tool gives no verdict of its own: the run without the
+override ends in `NotSupported` or `Incomplete`. Elsewhere it raises
+`override-invalid`. The status is `EntityEvaluated`, code `own-evaluation`
+(rule 4 of section 16.1), shown as "Evaluated by the engineer" with the
+status of the tool beside it. It is never `Compliant`, it is counted in
+`summary.entityEvaluated` alone, and nowhere does the tool state that the
+setting meets a criterion. `reason`, `reference`, `by` and `date` are
+required.
+
+*Result.* `ElementResult.overrideResult` is present for every override
+that needs a reason, also an invalid one, and absent for an election and
+for an element without an override.
+
+| Part of `OverrideResult` | Content |
+| --- | --- |
+| `kind`, `statementType` | As entered. |
+| `selfContained` | Whether the override is self-contained (above). |
+| `fields` | One `OverriddenField` for every calculation field that is entered, in the order `application`, `option`, `unitsBehind`, `load`, `voltageKv`: `field` (`OverrideField`), `entered`, `determined` and `ratio`. |
+| `withoutOverride` | The outcome of the run without the override (`WithoutOverride`): `status`, `statusCode`, `application`, `governingOption`, `marginPercent`, `notSupported`, `errors`. |
+| `reason`, `reference`, `by`, `date` | As entered. |
+
+1. `entered` and `determined` are texts for a person, written by the
+   engine with the rules of section 17.4, and are never parsed.
+   `determined` is the value of the run without the override and is absent
+   where the tool has none: the application the tool derives; the
+   governing option; the units of `B`; for `load` and `voltageKv` the
+   `S_c` and the voltage of rule 10. `ratio` is entered over determined,
+   for `load` (magnitudes) and `voltageKv`, where both exist.
+2. `withoutOverride.governingOption` and `.marginPercent` are present when
+   that run ends in a verdict. `.notSupported` holds the codes of the
+   reasons raised in that run. `.errors` holds the codes of the Errors
+   that decided when that run ends in `Incomplete` with the code
+   `model-error` (rules 5 and 6 of section 16.1), each code once, in the
+   order of the table of section 18; otherwise it is empty.
+3. For the kind `calculation` every other part of the `ElementResult` is
+   that of the run with the override. Where rule 2 of section 16.1
+   decides, the override is not applied: the other parts are those of the
+   run without the override, and no option governs. For the kinds
+   `notSubject` and `ownEvaluation` the override changes the status and
+   nothing else: the derivation, the options, the "not supported" reasons,
+   the missing inputs and the diagnostics are those of the run without the
+   override, listed for information as for an excluded element (section
+   15, rule 6); `governingOption` and `governingBasis` are empty, and the
+   verdict of that run, where there is one, is in `withoutOverride`.
+4. Every override that needs a reason is an entry of the basis record
+   (key `override:<elementId>`, section 22) with its kind, reason,
+   reference, author and date.
+5. Exclusion 3 (section 15, rule 9): `Compliant` of the supervised
+   distance element holds the exclusion also when it is compliant by
+   override, and the exclusion result then says so
+   (`ExclusionResult.supervisedByOverride`). `NotSupported`,
+   `EntityEvaluated` and `NotApplicable` by statement do not hold it.
+
+*What the user sees.* In the element dialog one section "Engineer's
+determination" with the three kinds. For a calculation: the application,
+the option (the list is limited to the family, from
+`catalog().families`), the units, the criterion ("MW and Mvar including
+the 115 %, 130 % or 150 % of the row"), the voltage, and reason,
+reference, by and date. In the results the status reads "Compliant
+(override)", "Non-compliant (override)", "Not applicable (engineer's
+statement)" or "Evaluated by the engineer"; the detail shows two columns,
+"determined by the tool" and "set by the engineer", and the reason. The
+report prints the same (section 21.1). The interface copies an override to
+other selected elements (the two ends of a line, the elements of one
+relay); the data stay per element.
+
+Removed with this section: the separate inputs of an element for a chosen
+application, an elected option, a role in a scheme, a statement that it
+does not trip the generator and a statement that it is not
+load-responsive, each with a basis of its own; and the record that
+released a result held for review. The one record of this section takes
+their place.
 
 ## 17. Result contract
 
@@ -2780,72 +3182,153 @@ Rules:
 | Part of `Evaluation` | Content |
 | --- | --- |
 | `engineVersion`, `standard`, `schemaVersion`, `inputFingerprint` | What was evaluated, by which engine. |
-| `projectInfo`, `study` | Echo of the identification and of the study settings as evaluated. |
+| `projectInfo`, `study` | Echo of the identification and of the study settings as entered. A compliance choice that is not entered is `null` there; the option in effect is in its entry of `basis`. |
 | `configurations` | Whether configurations were entered or enumerated, the bound, the entered configurations resolved. |
-| `summary` | Counts of enabled elements by status; disabled, beyond Table 1, accepted; of the `NotApplicable` elements, those that are so by a statement of the entity (`notApplicableClaimed`, section 16.1, note 5). |
+| `summary` | Counts of the elements (section 17.2). |
 | `devices` | One entry per relay and trip unit (section 17.2). |
 | `elements` | One `ElementResult` per protective element, disabled ones included. |
 | `nodes` | Roll-up per diagram node (section 17.2). |
-| `assumptions` | The register entries applied (section 22). |
-| `diagnostics` | Diagnostics that do not belong to one element. |
+| `basis` | The basis record: one `BasisEntry` for everything that was chosen or assumed for a result (section 22). |
+| `orphanNotes` | Notes of the engineer whose entry is no longer in effect (section 22.4). |
+| `diagnostics` | Diagnostics that concern no element (section 17.3). |
 
-An `ElementResult` holds: identification and the element's own switches;
-`status`, `statusCode`, `statusReason`, `calculatedStatus`; the `derivation`
-(every current input with its CTs, installed, programmed and effective
-ratio, the reference and the governing input; the voltage input; cut,
-split, behind and grid nodes, the relay location node, class, generation
-type, the walks of section 5.4 with what ended each, whether the element is
-on the GSU and at a unit, the candidate applications, the derived and resolved application, the place a simulation
-result must have, the Element applied on, nominal voltage
-and its source, path to the grid, transformers with ratio, tap basis and
-impedance used); `application` with source and basis; `generation` behind;
-`uats` (class `uat`: each unit auxiliary transformer with its rating, its
-measurement, the associated units, their Real Power basis and whether the
-measurement is usable, section 9.4); the `configurations` evaluated; `inputs` (every value used, with field path
-and provenance); `settings` (every setting converted, section 11);
-`options` (all options of the cell); `governingOption`, `governingBasis`,
-`optionsMet`, `electedOption`; `ratioAlternatives` (the verdict under every
-combination of open ratios, section 11.3); `beyondTable1` and `acceptance`
-(with the entries of `covers` that are no codes); `exclusion` (for
-Exclusion 3 with the supervised element and its status); `assumptions`;
-`missing`; plot data; diagnostics.
+An `ElementResult` holds:
+
+| Part | Content |
+| --- | --- |
+| Identification | Device and element ids and labels, `enabled`, the element type (`function`), `direction`, the setting group. |
+| `status`, `statusCode`, `statusReason` | Section 16. With an override that needs a reason they are those of the run with the override (section 16.1, note 1). |
+| `extendsTable1` | True when the status is a verdict and `basis` names at least one entry with `extendsTable1` (section 22.1). The mark "extends Table 1" is shown beside the status. |
+| `notSupported` | The "not supported" reasons of the element, each as a `NotSupportedReason` with `code`, `text`, `wayForward`, `related` and `lifted` (section 16.3). Empty for an arrangement within the scope. |
+| `overrideResult` | Present for an override that needs a reason: what the engineer set, beside what the tool determines without it (`OverrideResult` with `fields` and `withoutOverride`, section 16.4). |
+| `derivation` | Every current input with its CTs, its installed and programmed ratio and whether it is the reference input; the voltage input; cut, split, behind and grid nodes; the relay location node; class and generation type; the units of the generator zone (`zoneUnitIds`) and the row of the table of section 6 that decided (`applicationRule`); the place a simulation result must have; nominal voltage and its source; path to the grid; transformers with ratio, tap basis and impedance used. |
+| `application` | The application in effect (section 16.4). Whether the engineer selected it is read from `overrideResult.fields`. |
+| `generation` | The generation behind (section 5.6). |
+| `uats` | Class `uat`: each unit auxiliary transformer with its rating, its measurement, the associated units, their Real Power basis and whether the measurement is usable (section 9.4). |
+| `configurations` | The configurations evaluated. |
+| `inputs` | Every value used, with field path and provenance. |
+| `settings` | Every setting converted (section 11). |
+| `options` | All options of the cell, and an option elected outside it (section 10.1). |
+| `governingOption`, `governingBasis`, `optionsMet`, `electedOption` | Section 10.3. |
+| `exclusion` | The exclusion claim and its check; for Exclusion 3 with the supervised element, its status and `supervisedByOverride` (section 15). |
+| `basis` | The keys of the entries of `Evaluation.basis` that apply to the element (section 22). |
+| `missing`, plot data, `diagnostics` | Sections 17.3 and 17.5. |
 
 An `OptionResult` holds: availability and missing inputs; `rows`, the
 Table 1 rows of the option with all four columns verbatim (application,
 relay type, bus voltage, pickup setting criteria: one row for a Table 1
 option, two for a hybrid pair, the synchronous row first), so that a reader
-sees the row that was applied also where a cell marked † uses a row written
-for another relay type, and so that the two options of a hybrid pair are
-never parsed out of the id `7a+10`; whether the option was evaluated for
-every unit in service alone (`allUnitsOnly`, section 7);
-one `ConfigurationOutcome` per configuration (for a calculated voltage
-with the flow and share of every GSU transformer; for a 51V-R with the
-restraint outcome of that configuration); for the governing
-configuration the structured voltage basis (kind, per-unit value, nominal
-voltage and its source node, ratio product and transformers, method,
-iterations, the parallel group of GSU transformers where there is one,
-simulation reference), the load, the calculation steps and the
-limit; the compared setting, `pass`, margin; the 51V-R outcome; the
-characteristic outcome (21: operating intervals, reach and the orientation
-tested; Option 5b: clearance, limiting time and the capability current by
-both sums); assumptions and notes.
+sees the row that was applied also where the row is written for another
+relay type (section 9.2), and so that the two options of a hybrid pair are
+never parsed out of the id `7a+10`; `enteredCriterion`, true when the
+criterion was entered by the engineer (section 9.4); one
+`ConfigurationOutcome` per configuration (for a calculated voltage with
+the flow through the GSU transformer; for a 51V-R with the restraint
+outcome of that configuration); for the governing configuration the
+structured voltage basis (kind, per-unit value, nominal voltage and its
+source node, ratio product and transformers, method, iterations,
+simulation reference), the load, the calculation steps and the limit; the
+compared setting, `pass`, margin; the 51V-R outcome; the characteristic
+outcome (21: operating intervals, reach and the orientation tested; Option
+5b: clearance, limiting time and the capability current by both sums);
+`basis`, the keys of the basis entries applied to the option; notes.
+
+How a number was obtained is always part of it:
+
+1. Every `CalcStep` carries `basis`, the keys of the register entries
+   (`assumption:<id>`) and choices (`choice:<id>`) that the step applies.
+   The basis of an option is the union over its steps. The basis of an
+   element is the union over its options and its derivation, together
+   with every other entry of the record that applies to it: the entry
+   `configurations`, the selections made through inputs, its elected
+   option, its override, its exclusion claim and the assumptions of the
+   engineer that name it (section 22).
+2. `VoltageBasis.kind` says where the voltage of an option comes from:
+   `turnsRatio`, `calculatedTwoWinding`, `calculatedThreeWinding`,
+   `simulated`, `uatWindingNominal`, `lineNominal`, `notUsed`, and
+   `enteredByEngineer` for a voltage taken from
+   `elementOverride.voltageKv`. An entered voltage has no per-unit value,
+   no ratio product and no method. `VoltageBasis.method` is
+   `exactClosedForm` or `threeWindingStar` (sections 8.5 and 8.6).
+3. A step that uses a value of the override says so in its text (section
+   16.4, rule 10).
 
 The user interface and the report present these data. They do not derive,
 recalculate, re-round or re-word them.
 
-### 17.2 Roll-ups
+### 17.2 Counting and roll-ups
+
+Section 1.1, principle 6: the count of compliant elements holds only the
+verdicts the tool determined itself. What rests on the engineer's
+determination is counted apart, in every count and in every roll-up.
+
+*Counts of `Summary`.* `total` is the number of enabled elements. Every
+enabled element is counted in exactly one of these nine:
+
+| Count | Elements |
+| --- | --- |
+| `compliant` | `Compliant` by the tool's own determination: no override, or an election (section 16.4). |
+| `compliantByOverride` | `Compliant` in the run with an override that needs a reason (kind `calculation`). |
+| `nonCompliant` | `NonCompliant` by the tool's own determination: no override, or an election. |
+| `nonCompliantByOverride` | `NonCompliant` in the run with an override that needs a reason. |
+| `incomplete` | `Incomplete`. |
+| `notSupported` | `NotSupported`. |
+| `entityEvaluated` | `EntityEvaluated`: the own evaluations (kind `ownEvaluation`). |
+| `excluded` | `Excluded`. |
+| `notApplicable` | `NotApplicable`, by the tool or by statement. |
+
+```
+total = compliant + compliantByOverride + nonCompliant + nonCompliantByOverride
+      + incomplete + notSupported + entityEvaluated + excluded + notApplicable
+```
+
+Three further counts:
+
+| Count | Elements |
+| --- | --- |
+| `notApplicableByStatement` | Of `notApplicable`: the elements with the code `not-subject-by-statement` (kind `notSubject`). |
+| `extendedBeyondTable1` | Of the four counts of verdicts: the elements with `extendsTable1`. |
+| `disabled` | The elements that are not enabled. They are in no other count. |
+
+1. The four counts of verdicts are disjoint. An elected option inside the
+   derived cell is the tool's verdict under D1 and is counted in
+   `compliant` or `nonCompliant`.
+2. An override of kind `calculation` that needs a reason counts under
+   "by override" whenever the element ends in a verdict, whatever the
+   override changed: the engineer replaced part of the determination, and
+   the result shows which part (`overrideResult.fields`). An element with
+   such an override that ends in another status is counted under that
+   status.
+3. Nothing but `compliant` is a pass determined by the tool. An own
+   evaluation, a statement, a result by override, an element that is not
+   supported and an incomplete element are never added to it, in the
+   engine, in the interface or in the report.
+
+*Roll-ups.*
 
 - `DeviceResult`: identification for Measure M1 (manufacturer, model,
   responsible entity, settings reference, file, revision, as-left date), the
   inputs with installed and programmed ratio, the ids of all elements, the
   worst status of the enabled elements (order of section 16.1, note 4; none
-  when no element is enabled) and a time-current plot of all elements.
+  when no element is enabled), `byOverride` and a time-current plot of all
+  elements.
+- `DeviceResult.byOverride` is the number of enabled elements of the
+  device whose status rests on an override of any kind: those counted in
+  `compliantByOverride`, `nonCompliantByOverride`,
+  `notApplicableByStatement` or `entityEvaluated`. The roll-up of a relay
+  reads, for example, "Compliant, 2 by override" (section 21.1).
+- The roll-up of the study is the worst status over all enabled elements
+  and the sum of the same four counts of `Summary`; it reads the same way.
+  The headline of the report gives the counts one by one (section 21.1).
 - `NodeResult`: for every node that has something to show: counts of
   diagnostics located on the node by severity, the worst severity, the
   number of required and of optional missing inputs located on it, and for
   a relay or a breaker with a trip unit the device status.
 - Order: devices, elements and nodes in file order of the nodes, elements
   in entry order.
+- Exclusion 3 reads the status of the supervised element (section 15,
+  rule 9): `Compliant` holds it, also by override
+  (`ExclusionResult.supervisedByOverride`); no other status does.
 
 ### 17.3 Missing inputs and diagnostics
 
@@ -2854,23 +3337,36 @@ recalculate, re-round or re-word them.
    `component`), for a power connection that is not drawn the port that
    needs it (`port`), what is expected there, the options that need it and
    whether it is required for a verdict. `expects` is text for a person and
-   is never parsed. Missing inputs are not repeated as diagnostics.
-2. A diagnostic is listed exactly once: in the `ElementResult` it concerns,
-   or in `Evaluation.diagnostics`. `at` is the input it is about; `related`
-   lists the other inputs involved.
+   is never parsed. Missing inputs are not repeated as diagnostics. Where
+   an override must supply a value, the missing input is at the field of
+   the override (`elementOverride.unitsBehind`, `elementOverride.load`,
+   `elementOverride.voltageKv`, sections 9.4 and 16.4); an empty required
+   field of an override is a missing input at that field
+   (`elementOverride.reason`, `.reference`, `.by`, `.date`).
+2. A diagnostic is listed in the `ElementResult` of every element it
+   concerns (section 18), once in each. A diagnostic that concerns no
+   element is listed once in `Evaluation.diagnostics`. It is never in
+   both places. `at` is the input it is about; `related` lists the other
+   inputs involved. With an override that needs a reason, the diagnostics
+   of an element are those of the run with the override (section 16.4);
+   the Errors of the derivation that a self-contained override sets aside
+   stay among them.
 3. Nothing that a consumer needs is held in free text alone. Codes are
    closed sets (section 16.2); kinds, roles and classes are enumerations
    (`ReactiveSummary.kind` is the `ReactiveKind` of the device); the
    catalogue (`catalog().options`) holds the same four Table 1 texts as the
-   option results.
+   option results. A "not supported" reason carries its code and the nodes
+   concerned, an override result the field and the kind, a basis entry its
+   key, kind, source and origin: none of them is read out of a message.
 
 ### 17.4 Displayed numbers
 
 Every number that a person reads in the user interface or in the report is
 a `Quantity {value, unit, text}`, or stands in a text that the engine wrote
-(`CalcStep.result`, a statement, a description). `text` is produced by the
-engine with these rules: decimal point, no thousands separator, a space
-between number and unit, rounding half away from zero.
+(`CalcStep.result`, a statement, a description, `OverriddenField.entered`
+and `.determined`, `BasisEntry.state`). `text` is produced by the engine
+with these rules: decimal point, no thousands separator, a space between
+number and unit, rounding half away from zero.
 
 | Unit | Decimals | Unit text |
 | --- | --- | --- |
@@ -2895,7 +3391,8 @@ The numbers of an `Evaluation` that are not a `Quantity` are these and no
 others:
 
 1. Whole numbers, printed as they are: the counts of `Summary` and
-   `NodeResult`, `AsyncUnitSummary.unitCount`, `VoltageBasis.iterations`,
+   `NodeResult`, `DeviceResult.byOverride`, `Derivation.applicationRule`,
+   `AsyncUnitSummary.unitCount`, `VoltageBasis.iterations`,
    `ConfigurationBasis.maxEnumeratedUnits`, `schemaVersion`,
    `OptionResult.precisionRank`, `ExclusionResult.number`.
 2. `CalcStep.value` and `CalcStep.angleDeg`: the raw result behind
@@ -2908,11 +3405,11 @@ others:
 4. The echo of the project in `projectInfo` and `study`: values as entered.
 
 Everything else is a `Quantity`, with these units: margins and clearances
-`percent`; per-unit voltages and per-unit impedances `perUnit`; ratios,
-ratio products, shares, multipliers, X/R and power factors
-`dimensionless`; voltages `kv`; ratings and flows `mva`, `mw`, `mvar`;
-angles `degree`; times `second`; the operating intervals of a distance
-element `ohmSecondary`.
+`percent` (`WithoutOverride.marginPercent` included); per-unit voltages and
+per-unit impedances `perUnit`; ratios, ratio products, multipliers, X/R,
+power factors and `OverriddenField.ratio` `dimensionless`; voltages `kv`;
+ratings and flows `mva`, `mw`, `mvar`; angles `degree`; times `second`;
+the operating intervals of a distance element `ohmSecondary`.
 
 ### 17.5 Plot data
 
@@ -2959,19 +3456,43 @@ the status of the element.
 Severity: an **Error** is a defect of the model. A **Warning** leaves the
 verdict in place and needs attention. An **Info** states how the engine read
 the model. `at` names the input concerned. The same table is available as
-data in `catalog().diagnostics`; a test keeps the two in step.
+data in `catalog().diagnostics` (`DiagnosticInfo`: code, severity, the text
+"raised when", and `derivation`); a test keeps the two in step. The table
+holds 77 codes.
 
 Scope of an Error:
 
-1. An Error on the element, on its relay or trip unit, on its inputs or
-   their CTs and VTs, or raised by sections 3 to 7 and 9 while the location,
-   application, configurations or options of the element are derived, makes
-   the element `Incomplete`, code `model-error`. It is listed in the
-   element's diagnostics, first. `generating-unit-not-connected` concerns
-   every enabled element (section 4.1). A value of the element's own
-   settings that every one of its options reads (the pickup, the reach, the
-   offset and the other values of a characteristic, a restraint
-   characteristic, the kind) is an Error on the element.
+1. An Error that *concerns the element* makes it `Incomplete`, code
+   `model-error`. It is listed in the element's diagnostics, first. There
+   are two kinds.
+   - (a) *An Error on the element's own record*: on the element, on its
+     relay or trip unit, on the inputs it names, or on the CTs and VTs
+     wired to them. Of the element itself this covers the values that
+     every one of its options reads (the pickup, the reach, the offset and
+     the other values of a characteristic, a restraint characteristic, the
+     kind), its direction, its exclusion claim and its override. It
+     decides by rule 5 of section 16.1, whatever the override holds;
+     `override-invalid` decides by rule 2.
+   - (b) *An Error of the derivation*: one of the nine codes below, raised
+     while the location, the application or the configurations of the
+     element are derived. It decides by rule 6 of section 16.1, unless a
+     self-contained override sets it aside (section 16.4, rule 7); it then
+     stays in the element's diagnostics and no longer decides.
+     `DiagnosticInfo.derivation` is true for these nine codes and for no
+     other.
+
+   | Raised by | Error of the derivation | Elements it concerns |
+   | --- | --- | --- |
+   | section 4.1, item 5 | `generating-unit-not-connected` | every enabled element of the project |
+   | section 6, row 2 | `no-grid-node` | every enabled element whose cut is made, in a project without a grid symbol |
+   | section 6, row 2 | `no-path-to-transmission` | the element |
+   | section 5.5, further rule 2 | `no-gsu-on-path` | the element |
+   | section 5.5, further rule 3 | `two-gsu-in-series` | the element |
+   | section 4.2 | `transformer-role-missing` | every element with a node of its `T` connected to a terminal of the transformer, with the UATs joined |
+   | section 4.2 | `transformer-winding-order` | every element of the three cases of section 4.2 |
+   | section 7, item 4 | `configuration-unknown-unit` | every element with generation behind |
+   | section 7, item 4 | `no-configuration-with-unit-behind` | the element |
+
 2. An Error on a value that only some options use (a transformer impedance,
    a tap, a capability curve, a value of a generating unit; of the element
    itself a tolerance, a time curve, a simulation result) makes those
@@ -2981,12 +3502,26 @@ Scope of an Error:
 3. An Error elsewhere in the project does not affect the element. It is
    listed in `Evaluation.diagnostics` and counted on its node.
 
+A Warning or an Info never decides a status. Every diagnostic is listed on
+each element it concerns, or once in `Evaluation.diagnostics` when it
+concerns none (section 17.3, item 2).
+
+Scope of every code:
+
+| Scope | Codes | Effect |
+| --- | --- | --- |
+| The element's own record (rule 1a) | `relay-input-unknown`, `element-kind-invalid-for-device`, `ct-not-in-series`, `summed-ct-ratio-mismatch`, `summed-cts-different-voltage-level`, `ct-vt-different-voltage-level`, `voltage-basis-inconsistent`, `direction-invalid-for-location`, `overcurrent-kind-contradicts-curve`, `override-invalid`, `supervised-element-invalid`, `exclusion-8-not-claimable`, `exclusion-not-applicable-to-element` | Every element that has the object in its record is `Incomplete`, `model-error` (rule 5 of section 16.1; `override-invalid`: rule 2). |
+| The derivation (rule 1b) | `generating-unit-not-connected`, `no-grid-node`, `no-path-to-transmission`, `no-gsu-on-path`, `two-gsu-in-series`, `transformer-role-missing`, `transformer-winding-order`, `configuration-unknown-unit`, `no-configuration-with-unit-behind` | The elements of the table above are `Incomplete`, `model-error` (rule 6 of section 16.1), unless a self-contained override sets the Error aside. |
+| A value that only some options use (rule 2) | `elected-below-reported`, `associated-unit-invalid`, `tap-winding-invalid`, `capability-curve-invalid`, `voltage-solution-not-converged` | The options that read the value are `invalidInputs` or `notAvailable`. |
+| By the place of the input named in `at` | `duplicate-id`, `value-out-of-range`, `edge-dangling`, `edge-kind-mismatch`, `signal-wiring-invalid` | The first of rules 1(a), 2 and 3 that fits the place. A value of an override is on the element's own record. |
+| Warnings and Infos | every other code of the table below | None on a status. |
+
 | Code | Severity | Raised when |
 | --- | --- | --- |
 | **Evaluation as a whole** | | |
 | `engine-not-implemented` | Info | The calculation engine is not implemented in this build; no element is evaluated. |
 | **Identity and values** | | |
-| `duplicate-id` | Error | Two nodes, two edges, two operating configurations, two inputs of one relay or two protective elements of the project have the same id. |
+| `duplicate-id` | Error | Two nodes, two edges, two operating configurations, two inputs of one relay, two protective elements or two assumptions of the engineer of the project have the same id, or two notes of the engineer are written for the same entry of the basis record. |
 | `duplicate-name` | Warning | Two nodes have the same non-empty name. |
 | `value-out-of-range` | Error | A value is outside the hard range of its field; it is treated as not usable. |
 | `value-unusual` | Warning | A value is outside the usual range of its field; it is used as entered. |
@@ -2999,40 +3534,29 @@ Scope of an Error:
 | `relay-input-unknown` | Error | An element names a relay input that does not exist or is of the wrong kind, or names one current input twice. |
 | `element-kind-invalid-for-device` | Error | A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element. |
 | `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node, or is connected to the neutral port of a generating unit together with something other than CTs. A neutral-side CT of a generating unit may have one terminal that is not connected. |
-| `generating-unit-not-connected` | Error | A generating unit has no branch connected to its terminal port; the generation behind every element is unknown until the unit is connected or removed. |
+| `generating-unit-not-connected` | Error | A generating unit reaches no grid symbol, with the unit auxiliary transformers joined or not: it has no branch connected to its terminal port, or a device drawn open or a connection that is not drawn separates it from every grid symbol; raised on every enabled element, and the message names the devices drawn open and the ways out (take the unit out of service with an operating configuration, close the device, or remove the unit). |
 | `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection. |
 | `summed-cts-different-voltage-level` | Error | The CTs of the inputs summed by one element lie in different voltage levels (a transformer lies between them); their sum is not the current of any Element. |
 | `ct-vt-different-voltage-level` | Error | A transformer lies between the VT and the CTs of an element that uses voltage. |
 | `vt-on-other-bus` | Info | The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line. |
 | `no-grid-node` | Error | The project has protective elements and no grid symbol. |
-| `no-path-to-transmission` | Error | Neither side of the element's current transformers reaches a grid symbol. |
+| `no-path-to-transmission` | Error | Neither side of the element's current transformers reaches a grid symbol, with the unit auxiliary transformers joined or not. |
 | `no-gsu-on-path` | Error | Generating units behind the element reach the grid without passing a transformer of role GSU. |
 | `two-gsu-in-series` | Error | Two transformers of role GSU lie in series between the element or its generation and the grid. |
 | `transformer-role-missing` | Error | A transformer has no role; the location of every element whose cut is connected to it, through any equipment, is not known until the role is entered. |
 | `transformer-role-suspect` | Warning | The role of a transformer contradicts its position (generation behind a transformer of role other, a collector transformer on the system side of the GSU, a GSU whose high-voltage side does not lead to the grid). |
 | `transformer-winding-order` | Error | The rated voltage of port hv of a two-winding transformer is lower than that of port lv, or winding w1 of a three-winding transformer does not have the highest rated voltage; the high-voltage side is taken from the port names and the elements that depend on the transformer are not evaluated. |
-| `generation-behind-uat` | Warning | A generating unit reaches the grid only through a unit auxiliary transformer; with the basis entered on the unit and a nameplate not above the rating of that transformer it is not counted. |
-| `generation-behind-uat-no-basis` | Error | A generating unit reaches the grid only through a unit auxiliary transformer and no basis for leaving it out is entered, or its nameplate exceeds the rating of that transformer; the elements that have it behind them are not evaluated. |
 | `associated-unit-invalid` | Error | A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice. |
-| `non-export-line-without-bus` | Warning | The CTs of the element are between a transformer or a generating unit and a line that is not marked export-only, with no bus drawn between them; the element is evaluated as applied on the transformer or unit. |
-| `line-declared-not-export-only` | Info | The element is on a line that the entity declares not to be export-only; it is outside PRC-025 by that statement, which is printed and is not verified by the tool. |
-| `non-export-line-is-only-path` | Warning | A line declared not export-only is the only connection between generating units and the grid; such a line carries the output of those units. |
-| `line-on-generator-side` | Info | A line symbol lies on the generator side of the GSU; it is treated as a series conductor, the element is evaluated as applied on the equipment beyond it, and the export-only statement of the line is not read. |
 | `tap-winding-invalid` | Error | A tap changer names a winding port that the transformer does not have. |
 | `detc-and-ltc-same-winding` | Info | A de-energised and an on-load tap changer act on the same winding; the on-load range is used. |
 | `voltage-level-inconsistent` | Warning | The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit connected to it. |
 | `nominal-voltage-conflict` | Warning | Two sources of nominal voltage at one electrical node differ; the order of precedence decides. |
-| `alternate-configuration-not-evaluated` | Warning | Closing a normally open breaker would change the generation behind the element; only the studied switching state is evaluated. |
-| `generation-behind-open-device` | Error | Closing a device marked normally open would put a generating unit behind an element that has none in the studied state, and no basis is entered on that device; the element cannot be declared outside the standard. |
-| `multiple-export-lines` | Info | A plant bus has lines to two grid symbols that are both marked export-only. |
+| `open-device-bounds-element` | Warning | A breaker drawn open that is not a device of the element's own cut has one terminal in the part behind the element and the other outside it; the state with that device closed is not evaluated. |
 | `aggregate-exceeds-device-rating` | Warning | The current of the generation behind a trip unit, without margin, exceeds its sensor rating. |
-| `synchronous-condenser-not-addressed` | Warning | A reactive device of kind synchronous condenser is behind the element; the standard does not address it and it is treated as a static device. |
-| `reactive-device-not-in-synchronous-criterion` | Info | Reactive devices are behind an element with synchronous generation only and are left out of the criterion (study setting). |
+| `reactive-device-not-in-synchronous-criterion` | Info | Reactive devices are behind an element with synchronous generation only and are left out of the criterion, under the option exclude of the compliance choice for reactive devices with synchronous generation; the devices are named. |
 | **Operating configurations** | | |
 | `configuration-unknown-unit` | Error | An operating configuration names a node that is not a generating unit. |
 | `configuration-empty` | Warning | An operating configuration has no unit in service; it is ignored. |
-| `configuration-enumeration-limit` | Warning | No operating configuration is entered, the element has more than 8 relevant generating units and at least one of its options needs every combination of in-service units; those options are not calculated until operating configurations are entered. |
-| `all-units-configuration-only` | Info | No operating configuration is entered and the element has more than 8 relevant generating units; the options for which all units in service is the most restrictive case are evaluated for that case alone. |
 | `no-configuration-with-unit-behind` | Error | No entered operating configuration has a generating unit behind the element in service. |
 | `unit-never-in-service` | Warning | A generating unit is in service in none of the entered operating configurations; raised on every element that has the unit behind it. |
 | `aggregate-configuration-not-evaluated` | Warning | Operating configurations are entered and none of those evaluated for the element has every generating unit behind it in service; the units left out are named. |
@@ -3040,36 +3564,27 @@ Scope of an Error:
 | `direction-invalid-for-location` | Error | An element directed toward the auxiliary load is not at a unit auxiliary transformer. |
 | `overcurrent-kind-contradicts-curve` | Error | An overcurrent element of kind 50 (instantaneous or definite-time) has an inverse-time curve, or one of kind 51 (inverse-time) has a definite-time curve; kind and curve state the same fact and must agree. |
 | `distance-orientation-not-stated` | Info | A distance element has no stated direction; its characteristic is tested as entered and turned by 180 degrees, and the larger reach along the load ray decides. |
-| `applied-on-contradicts-location` | Error | The application chosen for the element is not admissible for its location. |
-| `application-overridden` | Info | The application derived from the relay location is replaced by the entity's choice; the entered basis is printed. |
-| `option-override-invalid` | Error | The elected option is not an option of the element's application and relay type. |
-| `scheme-role-ignored` | Info | A communication scheme role is set on an element where Table 1 does not use it. |
-| `trips-generator-flag-ignored` | Info | The element is marked as not tripping the generator but is not at a unit auxiliary transformer; the mark has no effect. |
-| `not-load-responsive-claimed` | Info | The entity states that the element is not load-responsive; the statement and its evidence are printed and are not verified by the tool. |
+| `override-invalid` | Error | The override of the element cannot be applied: a field is entered that does not belong to its kind, no field of a calculation is entered, the option is not an option of the family of the element and of the application in effect, entered fields exclude each other or lack the option they need, a named unit is not a generating unit or does not fit the application, or an own evaluation is recorded where the status the tool determines is neither incomplete nor not supported. |
+| `override-less-restrictive` | Warning | A value entered in an override gives a less restrictive limit than the value the tool determines for the same option: a smaller criterion, a higher voltage, or generating units that are only a part of those behind the element. |
+| `statement-on-only-path` | Warning | The engineer states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named. |
 | `supervised-element-invalid` | Error | An Exclusion 3 claim names a supervised element that does not exist, is the claiming element itself, is not a distance element or is not fed from the same current transformers as the claiming element. |
 | `exclusion-8-not-claimable` | Error | Exclusion 8 is claimed on an element; it is stated on the trip unit as non-adjustable. |
 | `exclusion-not-applicable-to-element` | Error | The claimed exclusion cannot apply to this type of element or location. |
 | `exclusion-check-failed` | Warning | The conditions of the claimed exclusion were checked and do not hold; the element is evaluated. |
 | `exclusion-not-verified` | Info | The claimed exclusion cannot be checked by the tool; it rests on the entity's justification and evidence. |
 | `exclusion-3-supervision-not-verified` | Info | Exclusion 3 holds: the tool checked that the supervised distance element is fed from the same current transformers and is compliant; that the element is employed to supervise it rests on the entity's justification. |
-| `acceptance-incomplete` | Warning | An acceptance is recorded with an empty field; it has no effect. |
-| `acceptance-does-not-cover` | Warning | An acceptance does not name every beyond-Table-1 reason now reported; it has no effect. |
-| `acceptance-code-unknown` | Warning | An acceptance names a code that is not a beyond-Table-1 reason code; the entry is ignored. |
-| `acceptance-not-needed` | Info | An acceptance is recorded on an element that Table 1 addresses directly. |
 | **Settings and ratios** | | |
 | `ct-ratio-mismatch` | Warning | The CT ratio programmed for an input differs from the installed ratio. |
 | `vt-ratio-mismatch` | Warning | The VT ratio programmed for an input differs from the installed ratio. |
 | `ct-connection-mismatch` | Warning | The CT connection programmed in the relay differs from the installed connection. |
 | `delta-ct-conversion-entered` | Info | A distance or voltage-dependent element is fed from delta-connected CTs; its settings are converted with the factor and angle entered for it, which the tool does not verify. |
 | `delta-ct-conversion-not-used` | Info | A delta CT conversion is entered on an element that does not need one (wye CTs, or a plain overcurrent element); it is not read. |
-| `ratio-mismatch-unverified` | Warning | A programmed ratio differs from an installed ratio that has no verified basis; the verdict is formed for every combination of the programmed and the installed value of each such ratio. |
-| `ratio-basis-unverified` | Info | An installed ratio used by the element has no verified basis. |
-| `summed-inputs-different-ratio` | Info | An element sums current inputs whose programmed CT ratios differ; every input is taken to be scaled by the relay to the ratio of the first input named. |
+| `ratio-mismatch-unverified` | Warning | A programmed ratio differs from an installed ratio whose source is not verified; the verdict uses the installed ratio as entered. |
+| `ratio-basis-unverified` | Info | An installed ratio used by the element has no verified basis and does not differ from the programmed ratio. |
 | `ct-programmed-equals-full-ratio` | Warning | The programmed CT ratio equals the full ratio of a multi-ratio CT that is connected on a lower tap. |
 | `ct-ratio-implausible` | Warning | The installed CT primary rating is less than one fifth or more than twenty times the current of the generation behind it. |
 | `vt-ratio-implausible` | Warning | The installed VT ratio gives less than 80 V or more than 150 V line-to-line at the relay for the nominal voltage of its bus. |
 | `voltage-basis-inconsistent` | Error | A line-to-neutral voltage setting is entered for an input fed by an open-delta VT. |
-| `restrained-pickup-below-limit` | Warning | A 51V-R element meets the limit at full restraint voltage but its pickup at the option's voltage is below the limit. |
 | `characteristic-reshaped` | Warning | A distance element meets the governing option only by its offset, lens angle, blinders or load encroachment, or has a quadrilateral or polygon shape; the standard cautions that other load levels must be checked. |
 | `capability-curve-invalid` | Error | A capability curve does not start at time 0, has times that do not increase, multiples that increase or fall below 1.0, or no reference. |
 | `custom-curve-starts-above-pickup` | Warning | The first point of a custom time curve is above 1.1 times pickup; between pickup and that point the time of the first point is used. |
@@ -3077,17 +3592,38 @@ Scope of an Error:
 | **Options and verdict** | | |
 | `more-precise-option-fails` | Warning | An available option of higher precision is not met while a simpler option is met. |
 | `elected-option-not-met-other-option-met` | Warning | The elected option is not met while another available option is met. |
+| `choice-changes-outcome` | Warning | The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each. |
+| `restraint-data-not-entered` | Info | A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked. |
 | `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power basis, or it names an unknown configuration. |
 | `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
-| `voltage-iteration-exact-used` | Info | The standard's 1 % iteration is selected but the transformer impedance has resistance; the exact solution is used. |
 | `voltage-solution-infeasible` | Warning | The calculated-voltage equations have no solution for the load of the option; the option is not available. |
-| `parallel-flow-not-determined` | Warning | The generating units reach the grid through several GSU transformers that are not one parallel group (different end nodes or different ratios); the flow through each is not determined and the calculated-voltage options are not available. |
+| `parallel-flow-not-determined` | Warning | Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are. |
 | `voltage-solution-not-converged` | Error | The three-winding voltage iteration did not converge within 200 iterations. |
+| **Basis record** | | |
+| `basis-note-stale` | Warning | A note of the engineer on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current. |
+| `user-assumption-incomplete` | Warning | An assumption of the engineer has no statement, no author or no date; it is printed as incomplete. |
 
 Messages of `load_project` (section 20) are not diagnostics: `unknown-field`,
 `migration-note` and `display-value-reset` are returned with the loaded
-project.
+project. A "not supported" reason (section 16.3) is no diagnostic either:
+it has its own closed set of codes and its own list in the result.
+
+Removed from this table, 25 codes: the diagnostics of the statements that
+were entered on a unit, a line, a breaker and an element with a basis of
+their own; of the comparison with another switching state; of the
+application and the option chosen on the element; of the record that
+released a result held for review; of the bound on enumerated
+configurations; and of the iteration of the standard's example. Their
+content is in the sections named by the eight codes that are new:
+`override-invalid`, `override-less-restrictive` and
+`statement-on-only-path` (section 16.4), `choice-changes-outcome` (section
+10.3), `restraint-data-not-entered` (section 13.1),
+`open-device-bounds-element` (section 5.4), `basis-note-stale` and
+`user-assumption-incomplete` (section 22.4). `ratio-mismatch-unverified`
+is kept with a new text: no verdict is formed for every combination of
+ratios any more, the verdict uses the installed ratio and the Warning says
+that its source is not verified (section 16.1, note 11).
 
 ## 19. Field paths
 
@@ -3103,6 +3639,7 @@ path    = "" | segment *( "." segment )
 segment = key *( "[" index "]" )
 key     = a key of the saved JSON, exactly as written (camelCase)
 index   = position in a list, counted from 0
+        | the id of an entry, in the two lists of item 5
 ```
 
 1. Objects are found by id, never by position: the ids of nodes, edges and
@@ -3115,19 +3652,41 @@ index   = position in a list, counted from 0
    `component.impedance.entry.resistance`).
 3. An empty path addresses the object as a whole.
 4. In field rules (section 19.3) `[]` stands for every index.
+5. Two lists of the project are addressed by the id of the entry and not
+   by its position, because the engineer adds and removes their entries
+   while results are on the screen: `assumptions[<id>]`, with the `id` of
+   the assumption (`assumptions[ua-1].statement`), and
+   `basisNotes[<entry>]`, with the key of the basis entry the note is
+   written for (`basisNotes[choice:capability-sum]`). The text between
+   the brackets is the id as stored. A consumer finds the entry by
+   comparing that text with the ids of the list.
+6. `elementOverride` of a protective element is one object and not a
+   list: its fields are addressed directly (`elementOverride.voltageKv`,
+   `elementOverride.load.criterionMw`). The path is used also while the
+   override is `null`: a missing input at `elementOverride.unitsBehind`
+   names the field the engineer has to enter.
 
 ### 19.2 Targets
 
 | `target` | Path is relative to | Ids set | Examples of `path` |
 | --- | --- | --- | --- |
-| `project` | the `Project` | none | `operatingConfigurations`, `operatingConfigurations[1].inService[0]`, `study.restraintEvaluation`, `info.capabilityReference` |
-| `node` | the `Node` with id `nodeId` | `nodeId` | `component.nominalKv`, `component.role`, `component.impedance.entry.resistance`, `component.inputs[1].config.ctPrimaryA`, `component.tripUnit.sensorA`, `component.fieldForcing.maxMvar`, `component.associatedUnits`, `component.associatedUnits[0]` |
-| `element` | the `ProtectionElement` with id `elementId` | `elementId`, and `nodeId` of its relay or breaker | `function.reach`, `function.curve.timeDial`, `currentInputs`, `currentInputs[1]`, `pickupTolerance`, `exclusion.evidenceReference`, `acceptance.covers`, `simulations[0].initialMw` |
+| `project` | the `Project` | none | `operatingConfigurations`, `operatingConfigurations[1].inService[0]`, `study.restraintEvaluation`, `study.capabilitySum`, `study.reactiveWithSynchronous`, `study.parallelExportPaths`, `info.capabilityReference`, `assumptions[ua-1].statement`, `basisNotes[choice:capability-sum]` |
+| `node` | the `Node` with id `nodeId` | `nodeId` | `component.nominalKv`, `component.role`, `component.impedance.entry.resistance`, `component.inputs[1].config.ctPrimaryA`, `component.tripUnit.sensorA`, `component.fieldForcing.maxMvar`, `component.associatedUnits`, `component.associatedUnits[0]`, `component.basis.source` |
+| `element` | the `ProtectionElement` with id `elementId` | `elementId`, and `nodeId` of its relay or breaker | `function.reach`, `function.curve.timeDial`, `currentInputs`, `currentInputs[1]`, `pickupTolerance`, `exclusion.evidenceReference`, `simulations[0].initialMw`, `elementOverride.option`, `elementOverride.unitsBehind`, `elementOverride.load.criterionMvar`, `elementOverride.voltageKv`, `elementOverride.reason` |
 | `edge` | the `Edge` with id `edgeId` | `edgeId` | empty, `to` |
 
 Protective elements are stored in `component.elements` of a relay and in
 `component.tripUnit.elements` of a breaker; element ids are unique in the
 project.
+
+Paths of the engineer's selections and determinations:
+
+| Stored in | Paths | Used by |
+| --- | --- | --- |
+| `Project.study` | `study.restraintEvaluation`, `study.capabilitySum`, `study.reactiveWithSynchronous`, `study.parallelExportPaths` (target `project`) | `ChoiceInfo.field` of the catalogue (section 22.2); `choice-changes-outcome` is raised at the field of its choice (section 10.3). |
+| `ProtectionElement.elementOverride` | `elementOverride.kind`, `.application`, `.option`, `.unitsBehind`, `.unitsBehind[n]`, `.load`, `.load.criterionMw`, `.load.criterionMvar`, `.voltageKv`, `.statementType`, `.reason`, `.reference`, `.by`, `.date` (target `element`) | `override-invalid` at the field that is not admissible (at `elementOverride.kind` for an own evaluation that is not admissible and for a calculation without a field); `override-less-restrictive` and `statement-on-only-path` (section 16.4); the missing inputs of sections 9.4 and 16.4. |
+| `Project.assumptions` | `assumptions[<id>]`, `assumptions[<id>].statement`, `.by`, `.date` (target `project`) | `user-assumption-incomplete`, at the first empty required field (section 22.4). |
+| `Project.basisNotes` | `basisNotes[<entry>]` (target `project`) | `basis-note-stale` (section 22.4). |
 
 Missing connections and components:
 
@@ -3154,7 +3713,10 @@ of the only allowed values where there is one.
 
 1. A value outside the hard range, or not in the allowed list, raises
    `value-out-of-range` (Error). The value is treated as not usable: the
-   options that need it are `invalidInputs`.
+   options that need it are `invalidInputs`. Where the value is a setting
+   of the element that every one of its options reads, or a value of its
+   override, the Error is on the element's own record and the element is
+   `Incomplete` (section 18, scope rule 1).
 2. A value outside the usual range raises `value-unusual` (Warning) and is
    used as entered.
 3. A field that is not entered raises neither; it is a missing input where
@@ -3182,11 +3744,32 @@ of the only allowed values where there is one.
 | `resistiveReach` load encroachment and blinders: reach greater than 0 | covered by the field ranges |
 | capability curve: no multiple below 1.0 (section 14.3) | covered by the field range; the curve is then also `capability-curve-invalid` |
 | `deltaCtConversion`: `factor` greater than 0, `angleDeg` from -180 to 180 | covered by the field ranges |
+| entered criterion of an override: `criterionMw` and `criterionMvar` not both 0 (a criterion of 0 MVA gives no limit) | `elementOverride.load.criterionMw` |
 
 5. Rules between components have their own codes (`elected-below-reported`,
    `capability-curve-invalid`, `tap-winding-invalid`,
    `summed-ct-ratio-mismatch`, `relay-input-unknown`,
    `associated-unit-invalid`, and the others of section 18).
+6. The numeric fields of an override (section 16.4, rule 9) have these
+   rules, scope `element`, for every element type:
+
+| Path | Unit | Hard range | Usual range |
+| --- | --- | --- | --- |
+| `elementOverride.load.criterionMw` | MW | not below 0 | none |
+| `elementOverride.load.criterionMvar` | Mvar | none: either sign | none |
+| `elementOverride.voltageKv` | kV | above 0 | none |
+
+   The other fields of an override are no numbers and have no field rule:
+   the lists of allowed values are the enumerations `OverrideKind`,
+   `Application` and `StatementType`, a value outside them does not load
+   (section 20.2, step 4), and what may be combined is decided by the
+   rules of section 16.4 (`override-invalid`).
+7. The four compliance choices in `study` are no numbers either. Each is
+   one value of its enumeration or `null`; `null` means "not entered" and
+   the default of the catalogue is then in effect and is reported as a
+   default of the software (section 22.2). This is no silent default of
+   item 3: the option in effect and its source are part of every result
+   it touches.
 
 The user interface may use the same table to mark a field while it is
 edited; the engine is the authority.
@@ -3198,13 +3781,17 @@ edited; the engine is the authority.
 1. A project file is one JSON object, UTF-8, the serialisation of `Project`.
    Keys are camelCase. Tagged objects carry their variant in `type`.
 2. Every key is always written, with `null` for a value that is not entered.
-   "Not entered" (`null`) and zero are different values everywhere.
+   "Not entered" (`null`) and zero are different values everywhere. The
+   four compliance choices of `study` and `elementOverride` of a
+   protective element are `null` until the engineer enters them; the lists
+   `assumptions` and `basisNotes` of the project are empty until then.
 3. `schemaVersion` is a whole number of at least 1. It is raised by one
    whenever a file written by the new version would be read differently, or
    not at all, by the previous one. The current version is 2. Version 2
    has not been released: until its first release it is changed in place
-   (the only version 2 file is the fixture), and from then on every such
-   change raises the number.
+   (files of version 2 exist only as fixtures and examples, which are
+   rewritten with it), and from then on every such change raises the
+   number. Files of version 1 stay readable (sections 20.2 and 20.3).
 4. `savedBy` names the application and version that wrote the file. It is
    information for support, is written by the shell, and is not part of the
    fingerprint.
@@ -3250,7 +3837,12 @@ and a list of warnings. Five steps:
    wrong type. The message begins with the JSON path of the value that was
    refused, for example
    `nodes[3].component.impedance.baseMva: invalid type: string "100", expected f64`.
-   For a migrated file the path is that of the migrated value.
+   For a migrated file the path is that of the migrated value. A value
+   that is not a value of its enumeration is a wrong value in the same
+   way: a compliance choice in `study`, or the kind, the application or
+   the statement type of an override, that is misspelt does not load. No
+   state exists in which a selection of the engineer is replaced by a
+   default.
 5. The typed project is written back to a JSON value and compared, key by
    key, with the migrated value. Every key of the file that the typed
    project does not write is reported as `unknown-field` with its path.
@@ -3274,20 +3866,36 @@ where it does not.
 3. Where version 1 assumed a value that was not entered, version 2 leaves
    it open: the options that need it report a missing input and a
    `migration-note` says what version 1 assumed. Nothing is assumed in its
-   place, so a study can lose a result by migration and never gain a pass.
+   place, so a study can lose a result by migration and never gains a pass.
+4. A statement or a selection that version 1 held on an element or on a
+   line, and that version 2 holds only as an override with its reason
+   (section 16.4), is *not carried over*: the key is dropped and a
+   `migration-note` says so, at the place the row names. No override is
+   written in its place, because version 1 held no reason, author or date
+   for it. Every such row moves the element toward being evaluated, never
+   out of the study: an element that version 1 took out by a statement is
+   evaluated until the engineer records the statement again.
+5. A key of version 1 whose value states nothing in version 2 is dropped
+   without a note: `appliedOn = auto`, `tripsGenerator = true`,
+   `scheme = standalone` and `exportOnly = true`.
 
 | Version 1 | Version 2 |
 | --- | --- |
-| `study.voltageIteration = converged` | `exact` |
-| `study.restraintEvaluation` absent | `atCalculatedVoltage` (what version 1 did), so an existing study is not changed silently |
+| `study.voltageIteration` (`converged`, `standardOnePercent`) | not carried over: the closed form of section 8.5 is the only method. For `standardOnePercent` a note at `study`: the closed form is used (0.999615 against 0.999610 per unit on the standard's Option 1b example) |
+| `study.restraintEvaluation` absent | `atCalculatedVoltage` (what version 1 did), so an existing study is not changed silently. The value is then entered in the file, and the basis record shows the choice as selected (section 22.2); the default of version 2 for a new study is `atFullVoltage` |
+| `study.capabilitySum`, `study.reactiveWithSynchronous`, `study.parallelExportPaths` absent | not entered. The defaults of the catalogue are in effect and are reported as defaults of the software (section 22.2). No migrated element gains Option 5b by the default of its sum: the option stays unavailable until a curve reference and the tolerances are entered (below), and its result then names the sum in effect |
 | relay `programmed` (one CT ratio, one VT ratio, base values) and elements naming `ct`, `vt`. An element measured the CT it named, or "the only CT wired to the relay"; version 1 never summed CTs | one relay input for every CT and every VT of the relay: first those named by its elements, then those wired to it and named by none (`i`, `i2`, ..., `v`, `v2`, ...), each with the programmed ratio (note when there is more than one); every signal edge re-pointed to the input of its CT or VT, so that two CTs are never left on one input (note for a CT or VT that no element named); a CT or VT that an element named without a drawn signal edge gets the edge (note); `baseMva`, `baseKv` moved to the relay |
 | element `ct`, `vt` | `currentInputs` (a list with the input of the named CT) and `voltageInput`. Nothing named: an empty list or no voltage input; with several inputs of that kind the choice is then a missing input (note). A name that is not a CT or VT of the file is not carried over (note) |
 | element `exclusion.number = N` | `exclusion.exclusion = eN` |
-| element `scheme = distanceSupervisor` | `standalone`. Without an exclusion claim: a claim of Exclusion 3 without supervised element (note). With a claim of another exclusion: that claim is kept and the note says that the supervisor role was not carried over |
+| element `scheme = distanceSupervisor` | the key is dropped. Without an exclusion claim: a claim of Exclusion 3 without supervised element (note). With a claim of another exclusion: that claim is kept and the note says that the supervisor role was not carried over |
+| element `scheme` with any other value than `standalone` and `distanceSupervisor` (supervisory element of a communication-assisted scheme) | not carried over; note on the element: the element is evaluated until "not subject to PRC-025" is recorded on it (override of kind `notSubject`, section 16.4) |
+| element `tripsGenerator = false` | not carried over; note on the element: the element is evaluated until "not subject to PRC-025" is recorded on it |
+| element `optionOverride` | `elementOverride` of kind `calculation` with that `option` and the four text fields empty. It is an election where the option lies in the cell the tool derives; outside that cell the override needs its reason, and the element is `Incomplete` until it is entered (section 16.4, rule 5) |
+| element `appliedOn` other than `auto` | not carried over; note on the element: the tool now determines the application from the position of the current transformers; set an override with the application if another is meant |
 | element `simulation` | `simulations` (list with that one entry) |
 | element `tolerancePercent` | `pickupTolerance` of form `percent`, the value as `minusPercent` and as `plusPercent` (version 1 had one symmetric value, so the low side is entered) |
 | directional overcurrent kinds | plain kinds with the element's `direction` (note when the direction was non-directional) |
-| overcurrent kind and curve that disagree by section 9.1 (a 51 with a `definiteTime` curve; a 50 with any other family, also the `ieeeVeryInverse` that version 1 read for a curve without a family) | carried over unchanged (note at `function.kind`: the element is not evaluated until the kind or the curve is changed, `overcurrent-kind-contradicts-curve`; a stand-alone 50 on the high side of the GSU is put up for review where version 1 gave the 51 a verdict). Nothing is converted, because either of the two may be the wrong one |
+| overcurrent kind and curve that disagree by section 9.1 (a 51 with a `definiteTime` curve; a 50 with any other family, also the `ieeeVeryInverse` that version 1 read for a curve without a family) | carried over unchanged (note at `function.kind`: the element is not evaluated until the kind or the curve is changed, `overcurrent-kind-contradicts-curve`; an element then entered as a 50 at the interconnection is evaluated under a row written for another relay type and carries the mark "extends Table 1", section 9.2). Nothing is converted, because either of the two may be the wrong one |
 | distance `reverseOffset` | `offset` |
 | distance `lensAngleDeg = a` (90 = circle, more than 90 = lens) | `comparatorAngleDeg = 180 - a` (less than 90 = lens, section 12.1; note unless `a` = 90) |
 | distance `blinders` (reach = perpendicular distance from the origin) | the same with `measure = perpendicular` |
@@ -3310,8 +3918,7 @@ where it does not.
 | 51V-R, 51V-C without `voltageUnit` | `secondaryVoltsLineToLine`, the version 1 default (version 2 has no default) |
 | relay `programmed` without `nominalVoltageBasis` | `lineToLine` on every voltage input, the version 1 default (version 2 has no default) |
 | distance of shape mho, lens or quadrilateral without `reverseOffset` (version 1 read it as 0) | `offset` not entered (note: enter the offset of the relay, 0 for a characteristic through the origin) |
-| `line` with `exportOnly = false` | unchanged (note: the basis that version 2 requires is missing; relays on the line are not taken out of the study until it is entered) |
-| element with `appliedOn` other than `auto` | unchanged (note: the basis that version 2 requires is missing) |
+| `line` with `exportOnly = false` | not carried over; note at the line: the statement that the line is not used exclusively to export energy is now made on each relay (section 4.3); and note on every element with CTs on a terminal of the line: the element is evaluated until "not subject to PRC-025" is recorded on it. An element has CTs on a terminal of the line when one of its CTs, or for a trip unit its breaker, has a terminal in the electrical node (section 3.1) of port `a` or `b` of the line |
 | `vt` without `ratioSecondary` | 1 |
 
 The notes on tap changers are written for transformers whose ratio is used
@@ -3325,7 +3932,8 @@ terms are entered (section 14.2), so no migrated element gains Option 5b or
 an exclusion check by a value that was assumed.
 
 Fixtures: `crates/engine/tests/fixtures/project-v1.json` and one file per
-case in `crates/engine/tests/fixtures/v1/` (`a-` to `j-`).
+case in `crates/engine/tests/fixtures/v1/` (`a-` to `j-`). The files stay
+as they are; what they are expected to load as follows the table above.
 
 ## 21. Report interface
 
@@ -3357,7 +3965,7 @@ with the `ReportError` as JSON.
    version of the report crate, file format version, fingerprint), the
    title, the footer that is printed on every page, and a list of
    `ReportSection`. A section has a kind (`identification`, `basis`,
-   `diagram`, `summary`, `element`, `beyondTable1`, `exclusions`,
+   `diagram`, `summary`, `element`, `notSupported`, `exclusions`,
    `assumptions`, `diagnostics`), a title, the id of its element where it
    has one, and a list of `ReportBlock`: `paragraph`, `fields` (label and
    value), `table` (column titles and rows of text), `steps` (a list of
@@ -3384,18 +3992,89 @@ with the `ReportError` as JSON.
    engine.
 
 Content of the report, in the terms of Measure M1 (evidence that the
-settings are in accordance with Attachment 1):
+settings are in accordance with Attachment 1). The sections stand in the
+model in the order of this table:
 
-| Part | Source |
-| --- | --- |
-| Identification: entity, facility, document number, revision, signatories, revision history | `Evaluation.projectInfo` |
-| Basis: standard, engine version, file format version, fingerprint, study settings, operating configurations | `Evaluation` |
-| Summary by device and element: status, governing option, margin | `devices`, `elements` |
-| Per element: location and application with its basis; generation behind; inputs with provenance; settings as entered, at the relay and in primary quantities; every option with every configuration, the governing one marked; calculation steps; limit, setting, margin; plots | `ElementResult` |
-| Beyond Table 1: reasons, and the acceptance (who, date, justification, reference) printed next to the result | `beyondTable1`, `acceptance` |
-| Exclusions: text of the exclusion, justification, evidence, and "claimed, not verified by the tool" where the engine could not check it | `exclusion` |
-| Assumptions applied, with the full register entries | `Evaluation.assumptions` |
-| Diagnostics and missing inputs | `diagnostics`, `missing` |
+| Part | Kind of its sections | Source |
+| --- | --- | --- |
+| Identification: entity, facility, document number, revision, signatories, revision history | `identification` | `Evaluation.projectInfo` |
+| What was evaluated: standard, engine version, file format version, fingerprint | `basis` | `Evaluation` |
+| One-line diagram | `diagram` | `ReportAssets.diagramSvg` |
+| Summary: the headline with the counts, then by device and element the status text, the mark "extends Table 1", the governing option and the margin | `summary` | `summary`, `devices`, `elements` |
+| Basis of the study: eight groups, one section each (below) | `basis`, `assumptions`, `notSupported` | `Evaluation.basis`, `Evaluation.orphanNotes`, `overrideResult`, `notSupported` |
+| Per element: location and application, with the row of section 6 that decided or the application set by the engineer; generation behind; inputs with provenance; settings as entered, at the relay and in primary quantities; every option with every configuration, the governing one marked; calculation steps; limit, setting, margin; plots; the override beside what the tool determined without it; the basis entries that apply | `element` | `ElementResult` |
+| Exclusions: text of the exclusion, justification, evidence, and "claimed, not verified by the tool" where the engine could not check it | `exclusions` | `exclusion` |
+| Diagnostics and missing inputs | `diagnostics` | `diagnostics`, `missing` |
+
+*Basis of the study.* The part prints the basis record (section 22.5) in
+eight groups, each a section of its own with the group as its title, in
+this order:
+
+| # | Group | Kind | Content |
+| --- | --- | --- | --- |
+| 1 | Compliance choices | `basis` | For each choice in the record: the question, the option in effect, "default of the software" or "selected by the engineer", the origin, the engineer's wording. |
+| 2 | Operating configurations | `basis` | The entered configurations with their basis texts and the sentence "only the entered configurations were evaluated"; or the rule of section 7 for none entered. |
+| 3 | Assumptions of the software that were applied | `assumptions` | The entries that extend Table 1 first, each marked "extends Table 1"; then the others. Each with statement, origin, reference, effect, the elements it applies to and the engineer's wording. |
+| 4 | Selections made through inputs | `basis` | Each with the node or element, the entered value and its reference or basis text. The stated source of an installed ratio that differs from the programmed ratio is among them, also in the state `unverified` (section 16.1, note 11). |
+| 5 | Assumptions of the engineer | `assumptions` | Each with title, statement, what it applies to, reference, author and date; an incomplete one is printed as incomplete. |
+| 6 | Determinations per element | `basis` | The elected option; the override with its kind, its reason, reference, author and date, and what the tool determined without it; the exclusion claim. |
+| 7 | Elements not supported | `notSupported` | Each reason with its message and the equipment concerned, and how it was resolved: lifted by an override, answered by an own evaluation, or open. |
+| 8 | Stale and orphan notes | `basis` | Notes written for another state of their entry, with what they were written for, and notes whose entry is no longer in effect. |
+
+1. A group without an entry is printed with the sentence "None." and is
+   never left out: the reader sees that nothing was chosen, not that
+   something was not printed.
+2. The statement of the software in an entry is always printed. A note of
+   the engineer is printed with it under "Engineer's wording" and never in
+   its place; a note that is not current is printed under "Engineer's
+   wording, written for: {writtenFor}" (section 22.4).
+3. Each element page prints the titles of the basis entries that apply to
+   the element, and the statement in full of every entry that extends
+   Table 1.
+4. The feature-request sentence (section 16.3) is shown in the interface
+   only. No section of the report contains it.
+
+*Status texts.* The interface and the report show the status of an element
+with the same text. It follows from `status` and, where the element has an
+`overrideResult`, from its kind:
+
+| `status` | `overrideResult` | Text |
+| --- | --- | --- |
+| `Compliant` | absent | "Compliant" |
+| `Compliant` | kind `calculation` | "Compliant (override)" |
+| `NonCompliant` | absent | "Non-compliant" |
+| `NonCompliant` | kind `calculation` | "Non-compliant (override)" |
+| `NotApplicable` | absent, or kind `calculation` | "Not applicable" |
+| `NotApplicable` | kind `notSubject` | "Not applicable (engineer's statement)" |
+| `EntityEvaluated` | kind `ownEvaluation` | "Evaluated by the engineer" |
+| `Incomplete` | any | "Incomplete" |
+| `NotSupported` | any | "Not supported" |
+| `Excluded` | any | "Excluded" |
+
+1. An element with `extendsTable1` shows the mark "extends Table 1" beside
+   its status text, in the summary and on its page.
+2. Beside "Not applicable (engineer's statement)" and "Evaluated by the
+   engineer" the status that the tool determines without the override is
+   shown (`overrideResult.withoutOverride`): "determined by the tool:
+   Compliant, Option 1a, margin +12.4 %" or "determined by the tool: Not
+   supported".
+3. An element with an `overrideResult` shows two columns, "determined by
+   the tool" and "set by the engineer", one row for each entry of
+   `overrideResult.fields` with the entered value, the tool's value and
+   the ratio, and below them the reason, the reference, the author and the
+   date.
+4. The roll-up of a relay or trip unit is the text of its worst status,
+   without a part in brackets, and, when `DeviceResult.byOverride` is not
+   0, the number: "Compliant, 2 by override". The roll-up of the study
+   reads the same way (section 17.2).
+5. The headline of the summary gives the counts of `Summary` one by one,
+   in this order, a count of 0 left out except the first: "n compliant, m
+   compliant by the engineer's override, n non-compliant, m non-compliant
+   by the engineer's override, n incomplete, n not supported, n evaluated
+   by the engineer, n excluded, n not applicable (m by the engineer's
+   statement)", followed, when `extendedBeyondTable1` is not 0, by "n of
+   the verdicts extend Table 1". A result by override, a statement or an
+   own evaluation is never added to "compliant".
 
 ### 21.2 Fingerprint
 
@@ -3420,6 +4099,15 @@ on any other component is a different terminal and changes the digest. The
 only reference that names an end of an edge is a diagnostic at `from` or
 `to` of that edge; an evaluation made before the ends were swapped names
 the other end there and is otherwise the evaluation of the same study.
+
+Included is also everything the engineer chose or determined: the
+compliance choices in `study`, the operating configurations,
+`elementOverride` and the exclusion claim of every element, and the lists
+`assumptions` and `basisNotes` of the project. A report is therefore tied
+to the basis it prints: after a change of a choice, of an override, of an
+assumption or of a note the evaluation is stale and no report is built
+from it. The feature-request sentence is no part of the project and of no
+fingerprint (section 16.3).
 
 `Evaluation.inputFingerprint` is the fingerprint of the project evaluated.
 `build_report` refuses to build a report (`ReportError`, stale evaluation)
