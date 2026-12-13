@@ -282,8 +282,10 @@
             "availability": "missingInputs"
           }
         },
+        "diagnostics": [
+          "choice-changes-outcome"
+        ],
         "diagnosticsAbsent": [
-          "restrained-pickup-below-limit",
           "more-precise-option-fails"
         ]
       }

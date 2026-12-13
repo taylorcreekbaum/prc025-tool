@@ -1,6 +1,6 @@
-//! Reference data of the contract: Table 1 options, exclusions, diagnostic
-//! and status codes, field rules, relay presets, element templates and the
-//! assumptions register. The user interface reads all of it through
+//! Reference data of the contract: Table 1 options, exclusions, diagnostic,
+//! status and "not supported" codes, field rules, relay presets, element
+//! templates and the assumptions register. The user interface reads all of it through
 //! [`catalog`] so that no rule, range or text is defined twice.
 
 use serde::{Deserialize, Serialize};
@@ -130,6 +130,12 @@ pub struct DiagnosticInfo {
     pub severity: Severity,
     /// When the diagnostic is raised.
     pub when: String,
+    /// True for the nine Errors of the derivation (architecture 18, scope
+    /// rule 1b; the codes of [`DERIVATION_ERRORS`]): raised while the
+    /// location, the application or the configurations of an element are
+    /// derived, and set aside by a self-contained override (architecture
+    /// 16.4, rule 7). False for every other code.
+    pub derivation: bool,
 }
 
 /// One status code.
@@ -142,15 +148,26 @@ pub struct StatusCodeInfo {
     pub when: String,
 }
 
-/// One beyond-Table-1 reason code (owner decision D6).
+/// One "not supported" reason code (architecture 16.3): an arrangement
+/// outside the scope of the tool, for which nothing is calculated until an
+/// override of the engineer supplies what the reason leaves open.
+///
+/// Architecture 16.3 names two further texts of an entry, `wayForward` and
+/// `liftedBy`. They are catalogue content and are not written yet; the
+/// closed set of codes, the message and the mark below are.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct BeyondTable1Info {
-    pub code: BeyondTable1Code,
+pub struct NotSupportedInfo {
+    pub code: NotSupportedCode,
+    /// The message to the user, word for word as in the table of
+    /// architecture 1.3. A name in braces stands for the equipment the
+    /// engine names in the message of a result.
     pub text: String,
-    /// False when no calculation is possible for the case.
-    pub calculated: bool,
+    /// True when the interface shows the feature-request sentence below the
+    /// reason. False for `no-table1-criterion`, which is a property of
+    /// Table 1 and not of the tool.
+    pub feature_request: bool,
 }
 
 /// The object a field specification applies to.
@@ -241,7 +258,7 @@ pub struct Catalog {
     pub exclusions: Vec<ExclusionInfo>,
     pub diagnostics: Vec<DiagnosticInfo>,
     pub status_codes: Vec<StatusCodeInfo>,
-    pub beyond_table1: Vec<BeyondTable1Info>,
+    pub not_supported: Vec<NotSupportedInfo>,
     pub fields: Vec<FieldSpec>,
     pub presets: Vec<RelayPreset>,
     pub element_templates: Vec<ElementTemplate>,
@@ -257,7 +274,7 @@ pub fn catalog() -> Catalog {
         exclusions: exclusions(),
         diagnostics: diagnostics(),
         status_codes: status_codes(),
-        beyond_table1: beyond_table1(),
+        not_supported: not_supported(),
         fields: field_specs(),
         presets: relay_presets(),
         element_templates: default_elements(),
@@ -474,7 +491,7 @@ code_table! {
     // Evaluation as a whole
     EngineNotImplemented = "engine-not-implemented", Severity::Info, "The calculation engine is not implemented in this build; no element is evaluated.";
     // Identity and values
-    DuplicateId = "duplicate-id", Severity::Error, "Two nodes, two edges, two operating configurations, two inputs of one relay or two protective elements of the project have the same id.";
+    DuplicateId = "duplicate-id", Severity::Error, "Two nodes, two edges, two operating configurations, two inputs of one relay, two protective elements or two assumptions of the engineer of the project have the same id, or two notes of the engineer are written for the same entry of the basis record.";
     DuplicateName = "duplicate-name", Severity::Warning, "Two nodes have the same non-empty name.";
     ValueOutOfRange = "value-out-of-range", Severity::Error, "A value is outside the hard range of its field; it is treated as not usable.";
     ValueUnusual = "value-unusual", Severity::Warning, "A value is outside the usual range of its field; it is used as entered.";
@@ -487,40 +504,29 @@ code_table! {
     RelayInputUnknown = "relay-input-unknown", Severity::Error, "An element names a relay input that does not exist or is of the wrong kind, or names one current input twice.";
     ElementKindInvalidForDevice = "element-kind-invalid-for-device", Severity::Error, "A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element.";
     CtNotInSeries = "ct-not-in-series", Severity::Error, "A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node, or is connected to the neutral port of a generating unit together with something other than CTs. A neutral-side CT of a generating unit may have one terminal that is not connected.";
-    GeneratingUnitNotConnected = "generating-unit-not-connected", Severity::Error, "A generating unit has no branch connected to its terminal port; the generation behind every element is unknown until the unit is connected or removed.";
+    GeneratingUnitNotConnected = "generating-unit-not-connected", Severity::Error, "A generating unit reaches no grid symbol, with the unit auxiliary transformers joined or not: it has no branch connected to its terminal port, or a device drawn open or a connection that is not drawn separates it from every grid symbol; raised on every enabled element, and the message names the devices drawn open and the ways out (take the unit out of service with an operating configuration, close the device, or remove the unit).";
     SummedCtRatioMismatch = "summed-ct-ratio-mismatch", Severity::Error, "CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection.";
     SummedCtsDifferentVoltageLevel = "summed-cts-different-voltage-level", Severity::Error, "The CTs of the inputs summed by one element lie in different voltage levels (a transformer lies between them); their sum is not the current of any Element.";
     CtVtDifferentVoltageLevel = "ct-vt-different-voltage-level", Severity::Error, "A transformer lies between the VT and the CTs of an element that uses voltage.";
     VtOnOtherBus = "vt-on-other-bus", Severity::Info, "The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line.";
     NoGridNode = "no-grid-node", Severity::Error, "The project has protective elements and no grid symbol.";
-    NoPathToTransmission = "no-path-to-transmission", Severity::Error, "Neither side of the element's current transformers reaches a grid symbol.";
+    NoPathToTransmission = "no-path-to-transmission", Severity::Error, "Neither side of the element's current transformers reaches a grid symbol, with the unit auxiliary transformers joined or not.";
     NoGsuOnPath = "no-gsu-on-path", Severity::Error, "Generating units behind the element reach the grid without passing a transformer of role GSU.";
     TwoGsuInSeries = "two-gsu-in-series", Severity::Error, "Two transformers of role GSU lie in series between the element or its generation and the grid.";
     TransformerRoleMissing = "transformer-role-missing", Severity::Error, "A transformer has no role; the location of every element whose cut is connected to it, through any equipment, is not known until the role is entered.";
     TransformerRoleSuspect = "transformer-role-suspect", Severity::Warning, "The role of a transformer contradicts its position (generation behind a transformer of role other, a collector transformer on the system side of the GSU, a GSU whose high-voltage side does not lead to the grid).";
     TransformerWindingOrder = "transformer-winding-order", Severity::Error, "The rated voltage of port hv of a two-winding transformer is lower than that of port lv, or winding w1 of a three-winding transformer does not have the highest rated voltage; the high-voltage side is taken from the port names and the elements that depend on the transformer are not evaluated.";
-    GenerationBehindUat = "generation-behind-uat", Severity::Warning, "A generating unit reaches the grid only through a unit auxiliary transformer; with the basis entered on the unit and a nameplate not above the rating of that transformer it is not counted.";
-    GenerationBehindUatNoBasis = "generation-behind-uat-no-basis", Severity::Error, "A generating unit reaches the grid only through a unit auxiliary transformer and no basis for leaving it out is entered, or its nameplate exceeds the rating of that transformer; the elements that have it behind them are not evaluated.";
     AssociatedUnitInvalid = "associated-unit-invalid", Severity::Error, "A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice.";
-    NonExportLineWithoutBus = "non-export-line-without-bus", Severity::Warning, "The CTs of the element are between a transformer or a generating unit and a line that is not marked export-only, with no bus drawn between them; the element is evaluated as applied on the transformer or unit.";
-    LineDeclaredNotExportOnly = "line-declared-not-export-only", Severity::Info, "The element is on a line that the entity declares not to be export-only; it is outside PRC-025 by that statement, which is printed and is not verified by the tool.";
-    NonExportLineIsOnlyPath = "non-export-line-is-only-path", Severity::Warning, "A line declared not export-only is the only connection between generating units and the grid; such a line carries the output of those units.";
-    LineOnGeneratorSide = "line-on-generator-side", Severity::Info, "A line symbol lies on the generator side of the GSU; it is treated as a series conductor, the element is evaluated as applied on the equipment beyond it, and the export-only statement of the line is not read.";
     TapWindingInvalid = "tap-winding-invalid", Severity::Error, "A tap changer names a winding port that the transformer does not have.";
     DetcAndLtcSameWinding = "detc-and-ltc-same-winding", Severity::Info, "A de-energised and an on-load tap changer act on the same winding; the on-load range is used.";
     VoltageLevelInconsistent = "voltage-level-inconsistent", Severity::Warning, "The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit connected to it.";
     NominalVoltageConflict = "nominal-voltage-conflict", Severity::Warning, "Two sources of nominal voltage at one electrical node differ; the order of precedence decides.";
-    AlternateConfigurationNotEvaluated = "alternate-configuration-not-evaluated", Severity::Warning, "Closing a normally open breaker would change the generation behind the element; only the studied switching state is evaluated.";
-    GenerationBehindOpenDevice = "generation-behind-open-device", Severity::Error, "Closing a device marked normally open would put a generating unit behind an element that has none in the studied state, and no basis is entered on that device; the element cannot be declared outside the standard.";
-    MultipleExportLines = "multiple-export-lines", Severity::Info, "A plant bus has lines to two grid symbols that are both marked export-only.";
+    OpenDeviceBoundsElement = "open-device-bounds-element", Severity::Warning, "A breaker drawn open that is not a device of the element's own cut has one terminal in the part behind the element and the other outside it; the state with that device closed is not evaluated.";
     AggregateExceedsDeviceRating = "aggregate-exceeds-device-rating", Severity::Warning, "The current of the generation behind a trip unit, without margin, exceeds its sensor rating.";
-    SynchronousCondenserNotAddressed = "synchronous-condenser-not-addressed", Severity::Warning, "A reactive device of kind synchronous condenser is behind the element; the standard does not address it and it is treated as a static device.";
-    ReactiveDeviceNotInSynchronousCriterion = "reactive-device-not-in-synchronous-criterion", Severity::Info, "Reactive devices are behind an element with synchronous generation only and are left out of the criterion (study setting).";
+    ReactiveDeviceNotInSynchronousCriterion = "reactive-device-not-in-synchronous-criterion", Severity::Info, "Reactive devices are behind an element with synchronous generation only and are left out of the criterion, under the option exclude of the compliance choice for reactive devices with synchronous generation; the devices are named.";
     // Operating configurations
     ConfigurationUnknownUnit = "configuration-unknown-unit", Severity::Error, "An operating configuration names a node that is not a generating unit.";
     ConfigurationEmpty = "configuration-empty", Severity::Warning, "An operating configuration has no unit in service; it is ignored.";
-    ConfigurationEnumerationLimit = "configuration-enumeration-limit", Severity::Warning, "No operating configuration is entered, the element has more than 8 relevant generating units and at least one of its options needs every combination of in-service units; those options are not calculated until operating configurations are entered.";
-    AllUnitsConfigurationOnly = "all-units-configuration-only", Severity::Info, "No operating configuration is entered and the element has more than 8 relevant generating units; the options for which all units in service is the most restrictive case are evaluated for that case alone.";
     NoConfigurationWithUnitBehind = "no-configuration-with-unit-behind", Severity::Error, "No entered operating configuration has a generating unit behind the element in service.";
     UnitNeverInService = "unit-never-in-service", Severity::Warning, "A generating unit is in service in none of the entered operating configurations; raised on every element that has the unit behind it.";
     AggregateConfigurationNotEvaluated = "aggregate-configuration-not-evaluated", Severity::Warning, "Operating configurations are entered and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.";
@@ -528,36 +534,27 @@ code_table! {
     DirectionInvalidForLocation = "direction-invalid-for-location", Severity::Error, "An element directed toward the auxiliary load is not at a unit auxiliary transformer.";
     OvercurrentKindContradictsCurve = "overcurrent-kind-contradicts-curve", Severity::Error, "An overcurrent element of kind 50 (instantaneous or definite-time) has an inverse-time curve, or one of kind 51 (inverse-time) has a definite-time curve; kind and curve state the same fact and must agree.";
     DistanceOrientationNotStated = "distance-orientation-not-stated", Severity::Info, "A distance element has no stated direction; its characteristic is tested as entered and turned by 180 degrees, and the larger reach along the load ray decides.";
-    AppliedOnContradictsLocation = "applied-on-contradicts-location", Severity::Error, "The application chosen for the element is not admissible for its location.";
-    ApplicationOverridden = "application-overridden", Severity::Info, "The application derived from the relay location is replaced by the entity's choice; the entered basis is printed.";
-    OptionOverrideInvalid = "option-override-invalid", Severity::Error, "The elected option is not an option of the element's application and relay type.";
-    SchemeRoleIgnored = "scheme-role-ignored", Severity::Info, "A communication scheme role is set on an element where Table 1 does not use it.";
-    TripsGeneratorFlagIgnored = "trips-generator-flag-ignored", Severity::Info, "The element is marked as not tripping the generator but is not at a unit auxiliary transformer; the mark has no effect.";
-    NotLoadResponsiveClaimed = "not-load-responsive-claimed", Severity::Info, "The entity states that the element is not load-responsive; the statement and its evidence are printed and are not verified by the tool.";
+    OverrideInvalid = "override-invalid", Severity::Error, "The override of the element cannot be applied: a field is entered that does not belong to its kind, no field of a calculation is entered, the option is not an option of the family of the element and of the application in effect, entered fields exclude each other or lack the option they need, a named unit is not a generating unit or does not fit the application, or an own evaluation is recorded where the status the tool determines is neither incomplete nor not supported.";
+    OverrideLessRestrictive = "override-less-restrictive", Severity::Warning, "A value entered in an override gives a less restrictive limit than the value the tool determines for the same option: a smaller criterion, a higher voltage, or generating units that are only a part of those behind the element.";
+    StatementOnOnlyPath = "statement-on-only-path", Severity::Warning, "The engineer states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named.";
     SupervisedElementInvalid = "supervised-element-invalid", Severity::Error, "An Exclusion 3 claim names a supervised element that does not exist, is the claiming element itself, is not a distance element or is not fed from the same current transformers as the claiming element.";
     Exclusion8NotClaimable = "exclusion-8-not-claimable", Severity::Error, "Exclusion 8 is claimed on an element; it is stated on the trip unit as non-adjustable.";
     ExclusionNotApplicableToElement = "exclusion-not-applicable-to-element", Severity::Error, "The claimed exclusion cannot apply to this type of element or location.";
     ExclusionCheckFailed = "exclusion-check-failed", Severity::Warning, "The conditions of the claimed exclusion were checked and do not hold; the element is evaluated.";
     ExclusionNotVerified = "exclusion-not-verified", Severity::Info, "The claimed exclusion cannot be checked by the tool; it rests on the entity's justification and evidence.";
     Exclusion3SupervisionNotVerified = "exclusion-3-supervision-not-verified", Severity::Info, "Exclusion 3 holds: the tool checked that the supervised distance element is fed from the same current transformers and is compliant; that the element is employed to supervise it rests on the entity's justification.";
-    AcceptanceIncomplete = "acceptance-incomplete", Severity::Warning, "An acceptance is recorded with an empty field; it has no effect.";
-    AcceptanceDoesNotCover = "acceptance-does-not-cover", Severity::Warning, "An acceptance does not name every beyond-Table-1 reason now reported; it has no effect.";
-    AcceptanceCodeUnknown = "acceptance-code-unknown", Severity::Warning, "An acceptance names a code that is not a beyond-Table-1 reason code; the entry is ignored.";
-    AcceptanceNotNeeded = "acceptance-not-needed", Severity::Info, "An acceptance is recorded on an element that Table 1 addresses directly.";
     // Settings and ratios
     CtRatioMismatch = "ct-ratio-mismatch", Severity::Warning, "The CT ratio programmed for an input differs from the installed ratio.";
     VtRatioMismatch = "vt-ratio-mismatch", Severity::Warning, "The VT ratio programmed for an input differs from the installed ratio.";
     CtConnectionMismatch = "ct-connection-mismatch", Severity::Warning, "The CT connection programmed in the relay differs from the installed connection.";
     DeltaCtConversionEntered = "delta-ct-conversion-entered", Severity::Info, "A distance or voltage-dependent element is fed from delta-connected CTs; its settings are converted with the factor and angle entered for it, which the tool does not verify.";
     DeltaCtConversionNotUsed = "delta-ct-conversion-not-used", Severity::Info, "A delta CT conversion is entered on an element that does not need one (wye CTs, or a plain overcurrent element); it is not read.";
-    RatioMismatchUnverified = "ratio-mismatch-unverified", Severity::Warning, "A programmed ratio differs from an installed ratio that has no verified basis; the verdict is formed for every combination of the programmed and the installed value of each such ratio.";
-    RatioBasisUnverified = "ratio-basis-unverified", Severity::Info, "An installed ratio used by the element has no verified basis.";
-    SummedInputsDifferentRatio = "summed-inputs-different-ratio", Severity::Info, "An element sums current inputs whose programmed CT ratios differ; every input is taken to be scaled by the relay to the ratio of the first input named.";
+    RatioMismatchUnverified = "ratio-mismatch-unverified", Severity::Warning, "A programmed ratio differs from an installed ratio whose source is not verified; the verdict uses the installed ratio as entered.";
+    RatioBasisUnverified = "ratio-basis-unverified", Severity::Info, "An installed ratio used by the element has no verified basis and does not differ from the programmed ratio.";
     CtProgrammedEqualsFullRatio = "ct-programmed-equals-full-ratio", Severity::Warning, "The programmed CT ratio equals the full ratio of a multi-ratio CT that is connected on a lower tap.";
     CtRatioImplausible = "ct-ratio-implausible", Severity::Warning, "The installed CT primary rating is less than one fifth or more than twenty times the current of the generation behind it.";
     VtRatioImplausible = "vt-ratio-implausible", Severity::Warning, "The installed VT ratio gives less than 80 V or more than 150 V line-to-line at the relay for the nominal voltage of its bus.";
     VoltageBasisInconsistent = "voltage-basis-inconsistent", Severity::Error, "A line-to-neutral voltage setting is entered for an input fed by an open-delta VT.";
-    RestrainedPickupBelowLimit = "restrained-pickup-below-limit", Severity::Warning, "A 51V-R element meets the limit at full restraint voltage but its pickup at the option's voltage is below the limit.";
     CharacteristicReshaped = "characteristic-reshaped", Severity::Warning, "A distance element meets the governing option only by its offset, lens angle, blinders or load encroachment, or has a quadrilateral or polygon shape; the standard cautions that other load levels must be checked.";
     CapabilityCurveInvalid = "capability-curve-invalid", Severity::Error, "A capability curve does not start at time 0, has times that do not increase, multiples that increase or fall below 1.0, or no reference.";
     CustomCurveStartsAbovePickup = "custom-curve-starts-above-pickup", Severity::Warning, "The first point of a custom time curve is above 1.1 times pickup; between pickup and that point the time of the first point is used.";
@@ -565,14 +562,35 @@ code_table! {
     // Options and verdict
     MorePreciseOptionFails = "more-precise-option-fails", Severity::Warning, "An available option of higher precision is not met while a simpler option is met.";
     ElectedOptionNotMetOtherOptionMet = "elected-option-not-met-other-option-met", Severity::Warning, "The elected option is not met while another available option is met.";
+    ChoiceChangesOutcome = "choice-changes-outcome", Severity::Warning, "The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each.";
+    RestraintDataNotEntered = "restraint-data-not-entered", Severity::Info, "A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked.";
     SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power basis, or it names an unknown configuration.";
     MeasurementNotUsable = "measurement-not-usable", Severity::Warning, "A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units.";
     TypicalXrOutOfRange = "typical-xr-out-of-range", Severity::Warning, "The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held.";
-    VoltageIterationExactUsed = "voltage-iteration-exact-used", Severity::Info, "The standard's 1 % iteration is selected but the transformer impedance has resistance; the exact solution is used.";
     VoltageSolutionInfeasible = "voltage-solution-infeasible", Severity::Warning, "The calculated-voltage equations have no solution for the load of the option; the option is not available.";
-    ParallelFlowNotDetermined = "parallel-flow-not-determined", Severity::Warning, "The generating units reach the grid through several GSU transformers that are not one parallel group (different end nodes or different ratios); the flow through each is not determined and the calculated-voltage options are not available.";
+    ParallelFlowNotDetermined = "parallel-flow-not-determined", Severity::Warning, "Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are.";
     VoltageSolutionNotConverged = "voltage-solution-not-converged", Severity::Error, "The three-winding voltage iteration did not converge within 200 iterations.";
+    // Basis record
+    BasisNoteStale = "basis-note-stale", Severity::Warning, "A note of the engineer on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current.";
+    UserAssumptionIncomplete = "user-assumption-incomplete", Severity::Warning, "An assumption of the engineer has no statement, no author or no date; it is printed as incomplete.";
 }
+
+/// The Errors of the derivation (architecture 18, scope rule 1b), in the
+/// order of the table there. Each is raised while the location, the
+/// application or the configurations of an element are derived; a
+/// self-contained override sets them aside (architecture 16.4, rule 7). An
+/// Error on the element's own record is never one of them.
+pub const DERIVATION_ERRORS: [DiagnosticCode; 9] = [
+    DiagnosticCode::GeneratingUnitNotConnected,
+    DiagnosticCode::NoGridNode,
+    DiagnosticCode::NoPathToTransmission,
+    DiagnosticCode::NoGsuOnPath,
+    DiagnosticCode::TwoGsuInSeries,
+    DiagnosticCode::TransformerRoleMissing,
+    DiagnosticCode::TransformerWindingOrder,
+    DiagnosticCode::ConfigurationUnknownUnit,
+    DiagnosticCode::NoConfigurationWithUnitBehind,
+];
 
 /// Every diagnostic code with its severity and the condition that raises it
 /// (the same table as architecture 18).
@@ -583,19 +601,20 @@ pub fn diagnostics() -> Vec<DiagnosticInfo> {
             code,
             severity,
             when: when.to_string(),
+            derivation: DERIVATION_ERRORS.contains(&code),
         })
         .collect()
 }
 
 code_table! {
     /// Status codes: the condition that decided the status of an element
-    /// (architecture 16.2).
+    /// (architecture 16.2, in the order of the table there).
     StatusCode, Status, STATUS_ROWS;
     MeetsOption = "meets-option", Status::Compliant, "The setting meets the governing option.";
     DoesNotMeetElectedOption = "does-not-meet-elected-option", Status::NonCompliant, "The setting does not meet the elected option.";
     MeetsNoOption = "meets-no-option", Status::NonCompliant, "No option is elected and the setting meets none of the available options.";
-    InputsMissing = "inputs-missing", Status::Incomplete, "No option can be calculated, or the elected option cannot be calculated, because inputs are missing or not usable.";
-    ModelError = "model-error", Status::Incomplete, "An Error diagnostic concerns the element; its code is the first entry of the element's diagnostics.";
+    InputsMissing = "inputs-missing", Status::Incomplete, "No option can be calculated, or the elected option cannot be calculated, because inputs are missing or not usable; a current input cannot be resolved or has no CT; or a required statement of an exclusion claim or a required field of the override is empty.";
+    ModelError = "model-error", Status::Incomplete, "An Error diagnostic concerns the element, an invalid override included; its code is the first entry of the element's diagnostics.";
     Exclusion1 = "exclusion-1", Status::Excluded, "Exclusion 1 claimed with justification and evidence.";
     Exclusion2 = "exclusion-2", Status::Excluded, "Exclusion 2 claimed with justification and evidence.";
     Exclusion3 = "exclusion-3", Status::Excluded, "Exclusion 3: the supervised distance element is fed from the same current transformers and is Compliant.";
@@ -605,18 +624,13 @@ code_table! {
     Exclusion7 = "exclusion-7", Status::Excluded, "Exclusion 7: the check holds.";
     Exclusion8 = "exclusion-8", Status::Excluded, "The trip unit is marked non-adjustable.";
     ElementDisabled = "element-disabled", Status::NotApplicable, "The element is not enabled.";
-    NotLoadResponsive = "not-load-responsive", Status::NotApplicable, "The entity states, with evidence, that the element is not load-responsive.";
+    NotSubjectByStatement = "not-subject-by-statement", Status::NotApplicable, "The engineer states, with a reason, that the element is not subject to PRC-025; the tool does not verify the statement.";
     NoGeneratingUnitBehind = "no-generating-unit-behind", Status::NotApplicable, "No generating unit is behind the element.";
-    TransmissionLinePrc023 = "transmission-line-prc-023", Status::NotApplicable, "The element is applied on a line that the entity declares, with a basis, not to be used exclusively to export energy (PRC-023).";
     LowSideUat = "low-side-uat", Status::NotApplicable, "The element is on the low-voltage side of a unit auxiliary transformer.";
-    DoesNotTripGenerator = "does-not-trip-generator", Status::NotApplicable, "The element is at a unit auxiliary transformer and its operation does not trip the generator.";
     DirectionalTowardGeneration = "directional-toward-generation", Status::NotApplicable, "The element is directional toward the generating units; a distance element only when its characteristic cannot operate on the load ray.";
     DirectionalAwayFromUat = "directional-away-from-uat", Status::NotApplicable, "The element is at a unit auxiliary transformer and is directional away from it.";
-    CommSupervisorNoTripOnLoss = "comm-supervisor-no-trip-on-loss", Status::NotApplicable, "The element supervises a communication-assisted scheme that cannot trip for loss of communications.";
-    BeyondTable1 = "beyond-table1", Status::ReviewRequired, "A result is calculated for a case Table 1 does not directly address and no effective acceptance is recorded.";
-    BeyondTable1NotCalculated = "beyond-table1-not-calculated", Status::ReviewRequired, "Table 1 has no criterion for the case and none can be derived; the tool calculates nothing and no effective acceptance is recorded.";
-    AcceptedEntityEvaluation = "accepted-entity-evaluation", Status::EntityEvaluated, "Table 1 has no criterion for the case and the tool calculated nothing; an effective acceptance records the entity's own evaluation.";
-    RatioMismatchUnverified = "ratio-mismatch-unverified", Status::ReviewRequired, "A programmed ratio differs from an unverified installed ratio and the verdict is not the same for every combination of programmed and installed values.";
+    NotSupported = "not-supported", Status::NotSupported, "The arrangement is outside the scope of the tool: at least one reason of the closed set of not supported reasons is not lifted; nothing is calculated.";
+    OwnEvaluation = "own-evaluation", Status::EntityEvaluated, "The tool gives no verdict of its own and the engineer records an evaluation made outside the tool.";
 }
 
 /// Every status code with the status it belongs to (architecture 16.2).
@@ -632,27 +646,28 @@ pub fn status_codes() -> Vec<StatusCodeInfo> {
 }
 
 code_table! {
-    /// Codes of the reasons why Table 1 does not directly address an element
-    /// (owner decision D6, architecture 16.3). The value is true when a
-    /// result is still calculated.
-    BeyondTable1Code, bool, BEYOND_TABLE1_ROWS;
-    MultiWindingTransformer = "multi-winding-transformer", true, "A three-winding transformer of role GSU or collector lies between the element and the Transmission system.";
-    MultipleLines = "multiple-lines", true, "The element is on the high side of the GSU and removing its current transformers does not separate the generation from the grid (several lines or a meshed connection); every generating unit connected to it without passing a grid symbol is taken as behind it.";
-    ParallelPaths = "parallel-paths", true, "The element is on the generator side and its generation reaches the grid through more than one path.";
-    NoTable1Row = "no-table1-row", true, "Table 1 has no row for this relay type at this location, or names an instantaneous or definite-time element there only as the supervisory element of a communication-assisted scheme; the row of the nearest relay type at the same location is used.";
-    HybridNotAtGsu = "hybrid-not-at-gsu", true, "Synchronous and asynchronous generation are both behind an element that is not on the GSU or its connecting Elements; the hybrid rule is applied by analogy.";
-    UatFeederShared = "uat-feeder-shared", true, "The current transformers of a unit auxiliary transformer element also carry the current of other transformers or of loads; Option 13a is calculated over every transformer supplied and Option 13b is not available.";
-    NoTable1Criterion = "no-table1-criterion", false, "Table 1 has no row for this relay type at this location and no criterion can be derived from another row.";
+    /// Codes of the "not supported" reasons: the arrangements outside the
+    /// scope of the tool (architecture 16.3, in the order of the table
+    /// there). Every reason is raised on elements. The value is true when
+    /// the feature-request sentence is shown with the reason; the text is
+    /// the message to the user of architecture 1.3.
+    NotSupportedCode, bool, NOT_SUPPORTED_ROWS;
+    ParallelPaths = "parallel-paths", true, "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries.";
+    ParallelGsu = "parallel-gsu", true, "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio.";
+    NoTable1Criterion = "no-table1-criterion", false, "Table 1 has no criterion for this relay type at this location.";
+    SharedUatFeeder = "shared-uat-feeder", true, "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone.";
+    SummedInputsDifferentRatio = "summed-inputs-different-ratio", true, "This element sums current inputs with different CT ratios. The tool converts a setting through one ratio.";
+    GenerationBehindUat = "generation-behind-uat", true, "Generating unit {name} is connected on the low-voltage side of unit auxiliary transformer {name}. The tool treats a unit auxiliary transformer as a load and does not place this unit.";
 }
 
-/// Every beyond-Table-1 reason code (architecture 16.3).
-pub fn beyond_table1() -> Vec<BeyondTable1Info> {
-    BEYOND_TABLE1_ROWS
+/// Every "not supported" reason code with its message (architecture 16.3).
+pub fn not_supported() -> Vec<NotSupportedInfo> {
+    NOT_SUPPORTED_ROWS
         .iter()
-        .map(|&(code, calculated, text)| BeyondTable1Info {
+        .map(|&(code, feature_request, text)| NotSupportedInfo {
             code,
             text: text.to_string(),
-            calculated,
+            feature_request,
         })
         .collect()
 }

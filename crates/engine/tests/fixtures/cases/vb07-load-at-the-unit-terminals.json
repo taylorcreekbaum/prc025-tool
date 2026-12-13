@@ -329,7 +329,7 @@
         ],
         "status": "compliant",
         "statusCode": "meets-option",
-        "beyondTable1": [],
+        "notSupported": [],
         "options": {
           "9a": {
             "availability": "available",
@@ -347,12 +347,10 @@
         "applicationCandidates": [
           "gsuSync"
         ],
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "calculatedStatus": "compliant",
-        "beyondTable1": [
-          "no-table1-row"
-        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "notSupported": [],
+        "extendsTable1": true,
         "options": {
           "8a": {
             "availability": "available",

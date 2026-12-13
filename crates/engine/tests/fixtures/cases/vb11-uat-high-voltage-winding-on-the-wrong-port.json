@@ -412,7 +412,7 @@
         "uats": [
           "tu2"
         ],
-        "beyondTable1": [],
+        "notSupported": [],
         "diagnosticsAbsent": [
           "transformer-winding-order"
         ],

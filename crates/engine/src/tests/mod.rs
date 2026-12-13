@@ -437,7 +437,6 @@ fn full_evaluation_round_trips() {
     for key in [
         "status",
         "statusCode",
-        "calculatedStatus",
         "derivation",
         "application",
         "applicationSource",
@@ -449,8 +448,7 @@ fn full_evaluation_round_trips() {
         "governingOption",
         "governingBasis",
         "optionsMet",
-        "beyondTable1",
-        "acceptance",
+        "notSupported",
         "exclusion",
         "assumptions",
         "missing",
@@ -494,7 +492,8 @@ fn full_evaluation_round_trips() {
         option["voltage"]["parallelGroup"]["transformers"][1]["id"],
         "gsu2"
     );
-    assert_eq!(value["devices"][0]["status"], "reviewRequired");
+    assert_eq!(value["devices"][0]["status"], "notSupported");
+    assert_eq!(value["summary"]["notSupported"], 1);
     assert_eq!(value["nodes"][0]["missingRequired"], 1);
     assert_eq!(value["assumptions"][0]["origin"], "standardWorkedExample");
 }
@@ -513,11 +512,9 @@ fn displayed_numbers_are_quantities() {
         "incomplete",
         "excluded",
         "notApplicable",
-        "reviewRequired",
+        "notSupported",
         "entityEvaluated",
         "disabled",
-        "beyondTable1",
-        "accepted",
         "notApplicableClaimed",
         "errors",
         "warnings",
@@ -1262,14 +1259,14 @@ fn codes_are_unique_kebab_case_and_documented() {
         )
         .chain(
             catalog
-                .beyond_table1
+                .not_supported
                 .iter()
-                .map(|b| ("beyond Table 1", b.code.as_str())),
+                .map(|n| ("not supported", n.code.as_str())),
         );
     for (kind, code) in codes {
         assert!(is_kebab(code), "{code} is not kebab-case");
-        // A code may be both a status code and a diagnostic code only when
-        // it names the same condition; within one list it is unique.
+        // Within one list a code is unique. Across the lists the texts are
+        // distinct as well (`codes_are_closed_sets`).
         assert!(
             seen.insert((kind, code)),
             "{kind} code {code} is listed twice"
@@ -1286,7 +1283,7 @@ fn codes_are_unique_kebab_case_and_documented() {
         "incomplete",
         "excluded",
         "notApplicable",
-        "reviewRequired",
+        "notSupported",
         "entityEvaluated",
     ] {
         assert!(catalog
@@ -1732,10 +1729,8 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "t10c-paralleled-uats",
     "t11-neutral-side-ct",
     "t12-summed-inputs-different-installed-ratios",
-    "t12-summed-inputs-mismatch-on-x",
     "t14-three-winding-gsu",
     "t16-gsu-high-side-with-bus",
-    "t16-gsu-high-side-without-bus",
     "v01-custom-curve-above-last-point",
     "v01-custom-curve-below-first-point",
     "v01-custom-curve-exclusion-7",
@@ -1766,7 +1761,6 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "vb07-load-at-the-unit-terminals",
     "vb07-two-units-on-one-node",
     "vb07-walk-toward-the-gsu",
-    "vb09-parallel-gsu-ratios-within-tolerance",
     "vb11-uat-high-voltage-winding-on-the-wrong-port",
     "vb12-51vr-at-calculated-voltage",
     "vb12-51vr-at-full-voltage",
@@ -1816,6 +1810,7 @@ fn case_fixtures_follow_the_contract() {
     };
     let catalog = catalog();
     let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code.as_str() == code);
+    assert_eq!(CASES.len(), 47);
     for (name, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();
         assert_eq!(case["id"], json!(name));
@@ -1884,13 +1879,12 @@ fn case_fixtures_follow_the_contract() {
             let at = format!("{name}, element {element_id}");
             assert!(element_ids.contains(element_id.as_str()), "{at}: unknown");
             let mut status = None;
+            let mut reasons: Option<Vec<String>> = None;
+            let mut extends = None;
             for (key, value) in expectation.as_object().unwrap() {
                 match key.as_str() {
                     "status" => status = Some(parse::<Status>(value, &at)),
                     "statusCode" => {}
-                    "calculatedStatus" => {
-                        let _: Status = parse(value, &at);
-                    }
                     "simulationLocation" => {
                         let _: SimulationLocation = parse(value, &at);
                     }
@@ -1903,14 +1897,6 @@ fn case_fixtures_follow_the_contract() {
                         let _: CharacteristicOrientation = parse(value, &at);
                     }
                     "reachAtLoadAngle" => assert!(value.is_number(), "{at}"),
-                    "transformerShares" => {
-                        let mut sum = 0.0;
-                        for (id, share) in value.as_object().unwrap() {
-                            assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
-                            sum += share.as_f64().unwrap();
-                        }
-                        assert!((sum - 1.0_f64).abs() < 1e-3, "{at}: shares add up to {sum}");
-                    }
                     "capabilityCurrent" => {
                         let number = |key: &str| {
                             value[key]
@@ -1979,7 +1965,6 @@ fn case_fixtures_follow_the_contract() {
                                         "restraintVoltagePu",
                                         "restraintMultiplier",
                                         "effectivePickup",
-                                        "allUnitsOnly",
                                         "configurations",
                                         "rows",
                                     ]
@@ -1987,9 +1972,7 @@ fn case_fixtures_follow_the_contract() {
                                     "{at}: option key {key}"
                                 );
                                 match key.as_str() {
-                                    // `OptionResult.allUnitsOnly` and the
-                                    // number of configuration outcomes.
-                                    "allUnitsOnly" => assert!(expected.is_boolean(), "{at}"),
+                                    // The number of configuration outcomes.
                                     "configurations" => assert!(expected.is_u64(), "{at}"),
                                     // Ids of `OptionResult.rows`.
                                     "rows" => {
@@ -2025,17 +2008,23 @@ fn case_fixtures_follow_the_contract() {
                             assert!(diagnostic(code), "{at}: diagnostic {code}");
                         }
                     }
-                    "beyondTable1" => {
-                        for code in strings(value) {
+                    // Codes of `ElementResult.notSupported` in the order of
+                    // the list: one entry for each reason, lifted or not.
+                    "notSupported" => {
+                        reasons = Some(strings(value));
+                        for code in reasons.iter().flatten() {
                             assert!(
                                 catalog
-                                    .beyond_table1
+                                    .not_supported
                                     .iter()
-                                    .any(|b| b.code.as_str() == code),
-                                "{at}: beyond-Table-1 code {code}"
+                                    .any(|n| n.code.as_str() == code),
+                                "{at}: \"not supported\" code {code}"
                             );
                         }
                     }
+                    // The mark "extends Table 1" beside the status of an
+                    // element with a verdict (architecture 17.1).
+                    "extendsTable1" => extends = value.as_bool(),
                     "uats" | "cutDeviceIds" | "relayLocationNodeIds" => {
                         for id in strings(value) {
                             assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
@@ -2088,35 +2077,6 @@ fn case_fixtures_follow_the_contract() {
                             );
                         }
                     }
-                    // `ElementResult.ratioAlternatives` (architecture 11.3).
-                    "ratioAlternatives" => {
-                        let alternatives = value.as_array().unwrap();
-                        // 2^n combinations, the first with every installed
-                        // ratio as drawn.
-                        assert!(alternatives.len().is_power_of_two(), "{at}");
-                        assert!(alternatives.len() >= 2, "{at}");
-                        assert_eq!(alternatives[0]["programmedTakenFor"], json!([]), "{at}");
-                        let mut seen = BTreeSet::new();
-                        for alternative in alternatives {
-                            let inputs = strings(&alternative["programmedTakenFor"]);
-                            for input in &inputs {
-                                assert!(input_ids.contains(input.as_str()), "{at}: input {input}");
-                            }
-                            assert!(seen.insert(inputs), "{at}: a combination is listed twice");
-                            let verdict: Status = parse(&alternative["status"], &at);
-                            assert!(
-                                matches!(verdict, Status::Compliant | Status::NonCompliant),
-                                "{at}"
-                            );
-                            if let Some(margin) = alternative.get("marginPercent") {
-                                assert_eq!(
-                                    margin.as_f64().unwrap() > 0.0,
-                                    verdict == Status::Compliant,
-                                    "{at}: margin and verdict of a combination"
-                                );
-                            }
-                        }
-                    }
                     // `ExclusionResult.supervisedElement` (architecture 15).
                     "supervisedElement" => {
                         let id = value["elementId"].as_str().unwrap();
@@ -2126,18 +2086,6 @@ fn case_fixtures_follow_the_contract() {
                             let _: Status = parse(&value["status"], &at);
                         } else {
                             assert!(value.get("status").is_none(), "{at}");
-                        }
-                    }
-                    // `AcceptanceResult.unknownCodes` (architecture 16.3).
-                    "unknownAcceptanceCodes" => {
-                        for code in strings(value) {
-                            assert!(
-                                !catalog
-                                    .beyond_table1
-                                    .iter()
-                                    .any(|b| b.code.as_str() == code),
-                                "{at}: {code} is a beyond-Table-1 code"
-                            );
                         }
                     }
                     other => panic!("{at}: unknown expectation \"{other}\""),
@@ -2150,6 +2098,51 @@ fn case_fixtures_follow_the_contract() {
                     .find(|s| s.code.as_str() == code)
                     .unwrap_or_else(|| panic!("{at}: status code {code}"));
                 assert_eq!(Some(info.status), status, "{at}: status of {code}");
+            }
+            // The status and its code are given together.
+            assert_eq!(
+                status.is_some(),
+                expectation.get("statusCode").is_some(),
+                "{at}: status without code, or code without status"
+            );
+            // Architecture 16.1, rules 7 and 12: an element is `NotSupported`
+            // exactly when it has a reason, unless the engineer recorded an
+            // evaluation of their own (rule 4). No fixture of this set lifts
+            // a reason by an override, and none takes an element with a
+            // reason out by a statement or an exclusion.
+            if let Some(status) = status {
+                match status {
+                    Status::NotSupported => assert!(
+                        reasons.as_ref().is_some_and(|r| !r.is_empty()),
+                        "{at}: not supported without a reason"
+                    ),
+                    Status::EntityEvaluated => {}
+                    _ => assert!(
+                        reasons.as_ref().is_none_or(|r| r.is_empty()),
+                        "{at}: a reason that is not lifted beside the status {status:?}"
+                    ),
+                }
+                // Nothing is calculated for an arrangement that is not
+                // supported (architecture 10.1 and 16.3, rule 3): no option
+                // is available and none carries a number.
+                if status == Status::NotSupported {
+                    if let Some(options) = expectation.get("options") {
+                        for (option, outcome) in options.as_object().unwrap() {
+                            assert_eq!(
+                                outcome,
+                                &json!({ "availability": "notAvailable" }),
+                                "{at}: option {option} of an element that is not supported"
+                            );
+                        }
+                    }
+                }
+                // The mark belongs to a verdict (architecture 17.1).
+                if extends == Some(true) {
+                    assert!(
+                        matches!(status, Status::Compliant | Status::NonCompliant),
+                        "{at}: the mark \"extends Table 1\" without a verdict"
+                    );
+                }
             }
         }
     }
@@ -2720,18 +2713,73 @@ fn licence_file_accompanies_the_declared_licence() {
     );
 }
 
+/// Codes that left the closed sets with the simplification of the rules:
+/// 25 diagnostic codes, 7 status codes and the old name of an eighth, and the
+/// 5 reason codes for cases beyond Table 1 that did not become "not
+/// supported" codes. No type accepts them and the rules do not name them.
+const REMOVED_DIAGNOSTIC_CODES: [&str; 25] = [
+    "generation-behind-uat",
+    "generation-behind-uat-no-basis",
+    "non-export-line-without-bus",
+    "line-declared-not-export-only",
+    "non-export-line-is-only-path",
+    "line-on-generator-side",
+    "alternate-configuration-not-evaluated",
+    "generation-behind-open-device",
+    "multiple-export-lines",
+    "synchronous-condenser-not-addressed",
+    "configuration-enumeration-limit",
+    "all-units-configuration-only",
+    "applied-on-contradicts-location",
+    "application-overridden",
+    "option-override-invalid",
+    "scheme-role-ignored",
+    "trips-generator-flag-ignored",
+    "not-load-responsive-claimed",
+    "acceptance-incomplete",
+    "acceptance-does-not-cover",
+    "acceptance-code-unknown",
+    "acceptance-not-needed",
+    "summed-inputs-different-ratio",
+    "voltage-iteration-exact-used",
+    "restrained-pickup-below-limit",
+];
+const REMOVED_STATUS_CODES: [&str; 8] = [
+    "beyond-table1",
+    "beyond-table1-not-calculated",
+    "ratio-mismatch-unverified",
+    "not-load-responsive",
+    "transmission-line-prc-023",
+    "does-not-trip-generator",
+    "comm-supervisor-no-trip-on-loss",
+    // Renamed `own-evaluation`.
+    "accepted-entity-evaluation",
+];
+const REMOVED_REASON_CODES: [&str; 5] = [
+    "multi-winding-transformer",
+    "multiple-lines",
+    "no-table1-row",
+    "hybrid-not-at-gsu",
+    "uat-feeder-shared",
+];
+
 /// Finding VB-16: every code is a value of a closed, exported type, and the
 /// type and the catalogue table come from one list.
 #[test]
 fn codes_are_closed_sets() {
-    use crate::catalog::{BeyondTable1Code, DiagnosticCode, StatusCode};
+    use crate::catalog::{DiagnosticCode, NotSupportedCode, StatusCode};
+    use crate::result::Status;
     let catalog = catalog();
     let listed: Vec<DiagnosticCode> = catalog.diagnostics.iter().map(|d| d.code).collect();
     assert_eq!(listed, DiagnosticCode::ALL);
     let listed: Vec<StatusCode> = catalog.status_codes.iter().map(|s| s.code).collect();
     assert_eq!(listed, StatusCode::ALL);
-    let listed: Vec<BeyondTable1Code> = catalog.beyond_table1.iter().map(|b| b.code).collect();
-    assert_eq!(listed, BeyondTable1Code::ALL);
+    let listed: Vec<NotSupportedCode> = catalog.not_supported.iter().map(|n| n.code).collect();
+    assert_eq!(listed, NotSupportedCode::ALL);
+    // The sizes of the three sets (architecture 18, 16.2 and 16.3).
+    assert_eq!(DiagnosticCode::ALL.len(), 77);
+    assert_eq!(StatusCode::ALL.len(), 21);
+    assert_eq!(NotSupportedCode::ALL.len(), 6);
     // The JSON form is the kebab-case code, and nothing else is accepted.
     assert_eq!(
         serde_json::to_value(DiagnosticCode::CtRatioMismatch).unwrap(),
@@ -2742,58 +2790,139 @@ fn codes_are_closed_sets() {
         "ct-ratio-mismatch"
     );
     assert_eq!(
-        serde_json::from_value::<StatusCode>(json!("beyond-table1")).unwrap(),
-        StatusCode::BeyondTable1
+        serde_json::from_value::<StatusCode>(json!("not-supported")).unwrap(),
+        StatusCode::NotSupported
     );
     assert_eq!(
-        serde_json::from_value::<BeyondTable1Code>(json!("no-table1-row")).unwrap(),
-        BeyondTable1Code::NoTable1Row
+        serde_json::from_value::<StatusCode>(json!("own-evaluation")).unwrap(),
+        StatusCode::OwnEvaluation
+    );
+    assert_eq!(
+        serde_json::from_value::<NotSupportedCode>(json!("shared-uat-feeder")).unwrap(),
+        NotSupportedCode::SharedUatFeeder
     );
     assert!(serde_json::from_value::<DiagnosticCode>(json!("not-a-code")).is_err());
     assert!(serde_json::from_value::<StatusCode>(json!("ct-ratio-mismatch")).is_err());
     for code in DiagnosticCode::ALL {
         assert_eq!(serde_json::to_value(code).unwrap(), json!(code.as_str()));
     }
+    // A text is a code of one set only: a "not supported" reason is no
+    // diagnostic, and no diagnostic is a status code.
+    let mut texts = BTreeSet::new();
+    let all = (DiagnosticCode::ALL.iter().map(|c| c.as_str()))
+        .chain(StatusCode::ALL.iter().map(|c| c.as_str()))
+        .chain(NotSupportedCode::ALL.iter().map(|c| c.as_str()));
+    for code in all {
+        assert!(texts.insert(code), "{code} is a code of two sets");
+    }
+    // The codes that left are values of no type. A programmed ratio that
+    // differs from an unverified installed ratio is a Warning and no longer
+    // a status.
+    for code in REMOVED_DIAGNOSTIC_CODES {
+        assert!(
+            serde_json::from_value::<DiagnosticCode>(json!(code)).is_err(),
+            "{code}"
+        );
+    }
+    for code in REMOVED_STATUS_CODES {
+        assert!(
+            serde_json::from_value::<StatusCode>(json!(code)).is_err(),
+            "{code}"
+        );
+    }
+    for code in REMOVED_REASON_CODES {
+        assert!(
+            serde_json::from_value::<NotSupportedCode>(json!(code)).is_err(),
+            "{code}"
+        );
+    }
+    assert_eq!(
+        serde_json::from_value::<DiagnosticCode>(json!("ratio-mismatch-unverified")).unwrap(),
+        DiagnosticCode::RatioMismatchUnverified
+    );
+    // Seven statuses: `reviewRequired` left and `notSupported` came.
+    assert!(serde_json::from_value::<Status>(json!("reviewRequired")).is_err());
+    assert_eq!(
+        serde_json::from_value::<Status>(json!("notSupported")).unwrap(),
+        Status::NotSupported
+    );
+    let statuses: BTreeSet<String> = catalog
+        .status_codes
+        .iter()
+        .map(|s| format!("{:?}", s.status))
+        .collect();
+    assert_eq!(statuses.len(), 7);
     // The TypeScript side sees the same closed sets.
     let cfg = ts_rs::Config::default();
     let declaration = DiagnosticCode::decl(&cfg);
     assert!(
-        declaration.contains("\"all-units-configuration-only\""),
+        declaration.contains("\"override-invalid\""),
         "{declaration}"
     );
-    assert!(StatusCode::decl(&cfg).contains("\"ratio-mismatch-unverified\""));
-    assert!(BeyondTable1Code::decl(&cfg).contains("\"uat-feeder-shared\""));
+    assert!(!declaration.contains("\"all-units-configuration-only\""));
+    assert!(StatusCode::decl(&cfg).contains("\"not-subject-by-statement\""));
+    assert!(!StatusCode::decl(&cfg).contains("\"ratio-mismatch-unverified\""));
+    assert!(NotSupportedCode::decl(&cfg).contains("\"generation-behind-uat\""));
+    assert!(Status::decl(&cfg).contains("\"notSupported\""));
+    assert!(!Status::decl(&cfg).contains("\"reviewRequired\""));
     // The typed fields of the result.
     let evaluation = samples::full_evaluation();
     let element = &evaluation.elements[0];
-    assert_eq!(element.status_code, StatusCode::BeyondTable1);
-    assert_eq!(
-        element.beyond_table1[0].code,
-        BeyondTable1Code::MultiWindingTransformer
-    );
+    assert_eq!(element.status, Status::NotSupported);
+    assert_eq!(element.status_code, StatusCode::NotSupported);
+    assert_eq!(element.not_supported[0].code, NotSupportedCode::ParallelGsu);
     let text = serde_json::to_value(element).unwrap();
-    assert_eq!(text["statusCode"], json!("beyond-table1"));
-    assert_eq!(
-        text["options"][0]["beyondTable1"],
-        json!(["multi-winding-transformer"])
-    );
+    assert_eq!(text["status"], json!("notSupported"));
+    assert_eq!(text["statusCode"], json!("not-supported"));
+    assert_eq!(text["notSupported"][0]["code"], json!("parallel-gsu"));
+    assert_eq!(text["notSupported"][0]["lifted"], json!(false));
     assert_eq!(
         text["generation"]["reactiveDevices"][0]["kind"],
         json!("statcom")
     );
 }
 
+/// The text of the rules from one heading to the next.
+fn rules_between(start: &str, end: &str) -> &'static str {
+    let from = ARCHITECTURE
+        .find(start)
+        .unwrap_or_else(|| panic!("the rules have no heading {start}"));
+    let to = ARCHITECTURE[from..]
+        .find(end)
+        .unwrap_or_else(|| panic!("the rules have no heading {end} after {start}"));
+    &ARCHITECTURE[from..from + to]
+}
+
+/// The cells of one row of a table of the rules.
+fn cells(line: &str) -> Vec<&str> {
+    line.trim()
+        .trim_matches('|')
+        .split(" | ")
+        .map(str::trim)
+        .collect()
+}
+
+/// The names written in code form in a cell, in the order written.
+fn code_names(cell: &str) -> Vec<&str> {
+    cell.split('`').skip(1).step_by(2).collect()
+}
+
+/// A text of the rules with every run of white space, line ends included,
+/// as one space.
+fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Section 18 of the architecture and `catalog().diagnostics` are the same
 /// table: same codes, same order, same severities, same conditions.
 #[test]
 fn diagnostics_table_matches_the_architecture() {
-    let start = ARCHITECTURE.find("## 18. Diagnostics").unwrap();
-    let end = ARCHITECTURE.find("## 19. Field paths").unwrap();
-    let rows: Vec<(String, String, String)> = ARCHITECTURE[start..end]
+    let section = rules_between("## 18. Diagnostics", "## 19. Field paths");
+    let rows: Vec<(String, String, String)> = section
         .lines()
         .filter(|line| line.starts_with("| `"))
         .map(|line| {
-            let cells: Vec<&str> = line.trim_matches('|').split(" | ").map(str::trim).collect();
+            let cells = cells(line);
             assert_eq!(cells.len(), 3, "{line}");
             (
                 cells[0].trim_matches('`').to_string(),
@@ -2810,5 +2939,247 @@ fn diagnostics_table_matches_the_architecture() {
     assert_eq!(rows.len(), catalog.len());
     for (row, entry) in rows.iter().zip(&catalog) {
         assert_eq!(row, entry);
+    }
+    // The number the section states.
+    assert!(
+        flat(section).contains(&format!("The table holds {} codes.", rows.len())),
+        "section 18 does not state that its table holds {} codes",
+        rows.len()
+    );
+}
+
+/// Section 18 of the architecture gives every Error exactly one scope, and
+/// `DiagnosticInfo.derivation` marks the Errors of the derivation (scope
+/// rule 1b) and no other code.
+#[test]
+fn error_scopes_match_the_architecture() {
+    use crate::catalog::{DiagnosticCode, DERIVATION_ERRORS};
+    use crate::result::Severity;
+    let section = rules_between("## 18. Diagnostics", "## 19. Field paths");
+    let scope = |title: &str| -> Vec<&str> {
+        let rows: Vec<&str> = section
+            .lines()
+            .filter(|line| line.starts_with(&format!("| {title}")))
+            .collect();
+        assert_eq!(rows.len(), 1, "scope row \"{title}\"");
+        let cells = cells(rows[0]);
+        assert_eq!(cells.len(), 3, "{}", rows[0]);
+        code_names(cells[1])
+    };
+    let own_record = scope("The element's own record (rule 1a)");
+    let derivation = scope("The derivation (rule 1b)");
+    let some_options = scope("A value that only some options use (rule 2)");
+    let by_place = scope("By the place of the input named in `at`");
+    assert_eq!(scope("Warnings and Infos"), Vec::<&str>::new());
+
+    let catalog = catalog();
+    let mut scoped = BTreeSet::new();
+    for code in own_record
+        .iter()
+        .chain(&derivation)
+        .chain(&some_options)
+        .chain(&by_place)
+    {
+        assert!(scoped.insert(*code), "{code} has two scopes");
+    }
+    let errors: BTreeSet<&str> = catalog
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| d.code.as_str())
+        .collect();
+    assert_eq!(scoped, errors, "the codes with a scope are the Errors");
+
+    // The Errors of the derivation: the scope row, the table "Raised by" of
+    // scope rule 1 and the catalogue name the same nine codes.
+    let expected: Vec<&str> = DERIVATION_ERRORS.iter().map(|c| c.as_str()).collect();
+    assert_eq!(derivation, expected);
+    let raised_by: Vec<&str> = section
+        .lines()
+        .filter(|line| line.starts_with("   | section"))
+        .map(|line| {
+            let cells = cells(line);
+            assert_eq!(cells.len(), 3, "{line}");
+            cells[1].trim_matches('`')
+        })
+        .collect();
+    assert_eq!(raised_by, expected);
+    let marked: Vec<DiagnosticCode> = catalog
+        .diagnostics
+        .iter()
+        .filter(|d| d.derivation)
+        .map(|d| d.code)
+        .collect();
+    let mut in_table_order = DERIVATION_ERRORS.to_vec();
+    in_table_order.sort();
+    assert_eq!(marked, in_table_order);
+    assert!(flat(section).contains("true for these nine codes and for no other"));
+    // An invalid override is an Error on the element's own record: a
+    // self-contained override never sets it aside.
+    assert!(own_record.contains(&"override-invalid"));
+}
+
+/// Section 16.2 of the architecture and `catalog().statusCodes` hold the
+/// same codes with the same statuses, in the same order, and every rule of
+/// the procedure of section 16.1 names codes of that table.
+#[test]
+fn status_codes_match_the_architecture() {
+    let catalog: Vec<(String, String)> = catalog()
+        .status_codes
+        .into_iter()
+        .map(|s| (s.code.to_string(), format!("{:?}", s.status)))
+        .collect();
+
+    // The table of section 16.2. One row stands for the eight exclusions.
+    let section = rules_between("### 16.2 Status codes", "### 16.3 Not supported");
+    let mut rows: Vec<(String, String)> = Vec::new();
+    for line in section.lines().filter(|line| line.starts_with("| `")) {
+        let cells = cells(line);
+        assert_eq!(cells.len(), 3, "{line}");
+        let status = cells[1].trim_matches('`').to_string();
+        if cells[0] == "`exclusion-1` ... `exclusion-8`" {
+            rows.extend((1..=8).map(|n| (format!("exclusion-{n}"), status.clone())));
+        } else {
+            rows.push((cells[0].trim_matches('`').to_string(), status));
+        }
+    }
+    assert_eq!(rows, catalog);
+    assert!(
+        flat(section).contains(&format!("The catalogue holds {} status codes.", rows.len())),
+        "section 16.2 does not state that the catalogue holds {} status codes",
+        rows.len()
+    );
+
+    // The procedure of section 16.1: 14 rules, numbered, the first that
+    // applies. Every code a rule names is a code of the catalogue under a
+    // status the rule names, and every code of the catalogue is named by a
+    // rule.
+    let procedure = rules_between("### 16.1 Procedure", "### 16.2 Status codes");
+    let rules: Vec<Vec<&str>> = procedure
+        .lines()
+        .filter(|line| line.starts_with("| ") && line[2..].starts_with(|c: char| c.is_ascii_digit()))
+        .map(cells)
+        .collect();
+    assert_eq!(rules.len(), 14);
+    let mut named = BTreeSet::new();
+    for (index, rule) in rules.iter().enumerate() {
+        assert_eq!(rule.len(), 4, "rule {}", index + 1);
+        assert_eq!(rule[0], (index + 1).to_string());
+        let statuses = code_names(rule[2]);
+        let mut codes: Vec<String> = code_names(rule[3]).iter().map(|c| c.to_string()).collect();
+        if rule[3].contains("`exclusion-1` to `exclusion-7`") {
+            codes.extend((2..=6).map(|n| format!("exclusion-{n}")));
+        }
+        assert!(!codes.is_empty(), "rule {} names no code", index + 1);
+        for code in codes {
+            let status = &catalog
+                .iter()
+                .find(|(listed, _)| *listed == code)
+                .unwrap_or_else(|| panic!("rule {}: {code} is no status code", index + 1))
+                .1;
+            assert!(
+                statuses.contains(&status.as_str()),
+                "rule {}: {code} belongs to {status}",
+                index + 1
+            );
+            named.insert(code);
+        }
+    }
+    let listed: BTreeSet<String> = catalog.iter().map(|(code, _)| code.clone()).collect();
+    assert_eq!(named, listed);
+}
+
+/// Section 16.3 of the architecture, the table "Outside the scope" of
+/// section 1.3 and `catalog().notSupported` hold the same reasons in the
+/// same order, with the same message and the same mark for the
+/// feature-request sentence.
+#[test]
+fn not_supported_table_matches_the_architecture() {
+    let catalog = catalog().not_supported;
+
+    let section = rules_between("### 16.3 Not supported", "### 16.4 ");
+    let reasons: Vec<(String, bool)> = section
+        .lines()
+        .filter(|line| line.starts_with("| `"))
+        .map(|line| {
+            let cells = cells(line);
+            assert_eq!(cells.len(), 5, "{line}");
+            let mark = cells[4];
+            assert!(mark.starts_with("true") != mark.starts_with("false"), "{line}");
+            (cells[0].trim_matches('`').to_string(), mark.starts_with("true"))
+        })
+        .collect();
+    let listed: Vec<(String, bool)> = catalog
+        .iter()
+        .map(|n| (n.code.to_string(), n.feature_request))
+        .collect();
+    assert_eq!(reasons, listed);
+
+    let section = rules_between("### 1.3 Supported arrangements", "## 2. Layout");
+    let messages: Vec<(String, String, bool)> = section
+        .lines()
+        .filter(|line| line.starts_with("| `"))
+        .map(|line| {
+            let cells = cells(line);
+            assert_eq!(cells.len(), 5, "{line}");
+            let message = cells[2];
+            assert!(
+                message.len() > 2 && message.starts_with('"') && message.ends_with('"'),
+                "{line}"
+            );
+            let mark = cells[4];
+            assert!(mark.starts_with("yes") != mark.starts_with("no"), "{line}");
+            (
+                cells[0].trim_matches('`').to_string(),
+                message[1..message.len() - 1].to_string(),
+                mark.starts_with("yes"),
+            )
+        })
+        .collect();
+    let listed: Vec<(String, String, bool)> = catalog
+        .into_iter()
+        .map(|n| (n.code.to_string(), n.text, n.feature_request))
+        .collect();
+    assert_eq!(messages, listed);
+    // The only reason without the sentence is the one that is a property of
+    // Table 1 and not of the tool.
+    let without: Vec<&str> = listed
+        .iter()
+        .filter(|(_, _, sentence)| !sentence)
+        .map(|(code, _, _)| code.as_str())
+        .collect();
+    assert_eq!(without, ["no-table1-criterion"]);
+}
+
+/// The rules name no code that left the closed sets: a removed code is not
+/// documented as if it could still appear in a result.
+#[test]
+fn rules_name_no_removed_code() {
+    let live: BTreeSet<&str> = {
+        use crate::catalog::{DiagnosticCode, NotSupportedCode, StatusCode};
+        (DiagnosticCode::ALL.iter().map(|c| c.as_str()))
+            .chain(StatusCode::ALL.iter().map(|c| c.as_str()))
+            .chain(NotSupportedCode::ALL.iter().map(|c| c.as_str()))
+            .collect()
+    };
+    let removed = REMOVED_DIAGNOSTIC_CODES
+        .iter()
+        .chain(&REMOVED_STATUS_CODES)
+        .chain(&REMOVED_REASON_CODES);
+    for code in removed {
+        // A text that left one set and is a code of another is still named.
+        if live.contains(code) {
+            continue;
+        }
+        assert!(
+            !ARCHITECTURE.contains(&format!("`{code}`")),
+            "docs/architecture.md still names the removed code {code}"
+        );
+    }
+    for name in ["ReviewRequired", "reviewRequired", "BeyondTable1Code"] {
+        assert!(
+            !ARCHITECTURE.contains(&format!("`{name}`")),
+            "docs/architecture.md still names {name}"
+        );
     }
 }

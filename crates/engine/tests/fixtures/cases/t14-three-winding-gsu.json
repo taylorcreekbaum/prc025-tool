@@ -336,7 +336,7 @@
         "application": "interconnectionSync",
         "status": "compliant",
         "statusCode": "meets-option",
-        "beyondTable1": [],
+        "notSupported": [],
         "options": {
           "15a": {
             "availability": "available",
@@ -349,11 +349,10 @@
       "r1-51": {
         "locationClass": "generatorSide",
         "application": "syncGenerator",
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "beyondTable1": [
-          "multi-winding-transformer"
-        ],
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "notSupported": [],
+        "extendsTable1": true,
         "options": {
           "2a": {
             "availability": "available",

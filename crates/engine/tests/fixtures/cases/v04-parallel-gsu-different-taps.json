@@ -371,58 +371,34 @@
         "split": "split",
         "atUnit": true,
         "onGsu": false,
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "calculatedStatus": "compliant",
-        "beyondTable1": [
-          "parallel-paths"
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "parallel-gsu"
         ],
         "options": {
           "2a": {
-            "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
-            "met": true
+            "availability": "notAvailable"
           },
           "2b": {
             "availability": "notAvailable"
           },
           "2c": {
-            "availability": "missingInputs"
+            "availability": "notAvailable"
           }
         },
-        "diagnostics": [
+        "diagnosticsAbsent": [
           "parallel-flow-not-determined"
         ]
       },
       "rt-51": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
         "split": "bothSidesReachGrid",
-        "atUnit": false,
-        "onGsu": true,
-        "relayLocationNodeIds": [
-          "t1",
-          "ct-t1"
-        ],
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "calculatedStatus": "compliant",
-        "beyondTable1": [
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
           "parallel-paths"
         ],
-        "options": {
-          "8a": {
-            "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
-            "met": true
-          },
-          "8b": {
-            "availability": "notAvailable"
-          }
-        },
-        "diagnostics": [
+        "diagnosticsAbsent": [
           "parallel-flow-not-determined"
         ]
       }

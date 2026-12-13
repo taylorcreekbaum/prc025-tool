@@ -371,32 +371,8 @@
     "locationClass": "interconnection",
     "application": "interconnectionSync",
     "split": "bothSidesReachGrid",
-    "beyondTable1": [
-     "multiple-lines"
-    ],
-    "unitsBehind": [
-     "g-a"
-    ],
-    "options": {
-     "15a": {
-      "availability": "available",
-      "limit": 954.9,
-      "unit": "A primary",
-      "met": true,
-      "marginPercent": 0.5
-     }
-    },
-    "status": "reviewRequired",
-    "statusCode": "beyond-table1",
-    "calculatedStatus": "compliant"
-   },
-   "ra-51-accepted": {
-    "locationClass": "interconnection",
-    "application": "interconnectionSync",
-    "split": "bothSidesReachGrid",
-    "beyondTable1": [
-     "multiple-lines"
-    ],
+    "notSupported": [],
+    "extendsTable1": true,
     "unitsBehind": [
      "g-a"
     ],
@@ -410,24 +386,14 @@
      }
     },
     "status": "compliant",
-    "statusCode": "meets-option",
-    "diagnostics": [
-     "acceptance-code-unknown"
-    ],
-    "diagnosticsAbsent": [
-     "acceptance-does-not-cover"
-    ],
-    "unknownAcceptanceCodes": [
-     "several-lines"
-    ]
+    "statusCode": "meets-option"
    },
-   "ra-51-misspelt": {
+   "ra-51-accepted": {
     "locationClass": "interconnection",
     "application": "interconnectionSync",
     "split": "bothSidesReachGrid",
-    "beyondTable1": [
-     "multiple-lines"
-    ],
+    "notSupported": [],
+    "extendsTable1": true,
     "unitsBehind": [
      "g-a"
     ],
@@ -440,16 +406,29 @@
       "marginPercent": 0.5
      }
     },
-    "status": "reviewRequired",
-    "statusCode": "beyond-table1",
-    "calculatedStatus": "compliant",
-    "diagnostics": [
-     "acceptance-code-unknown",
-     "acceptance-does-not-cover"
+    "status": "compliant",
+    "statusCode": "meets-option"
+   },
+   "ra-51-misspelt": {
+    "locationClass": "interconnection",
+    "application": "interconnectionSync",
+    "split": "bothSidesReachGrid",
+    "notSupported": [],
+    "extendsTable1": true,
+    "unitsBehind": [
+     "g-a"
     ],
-    "unknownAcceptanceCodes": [
-     "multiple-line"
-    ]
+    "options": {
+     "15a": {
+      "availability": "available",
+      "limit": 954.9,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 0.5
+     }
+    },
+    "status": "compliant",
+    "statusCode": "meets-option"
    }
   }
  }

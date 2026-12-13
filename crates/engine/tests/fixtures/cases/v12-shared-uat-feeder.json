@@ -297,22 +297,14 @@
       "rf-51": {
         "locationClass": "uat",
         "application": "uat",
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "calculatedStatus": "nonCompliant",
-        "uats": [
-          "tu",
-          "ts"
-        ],
-        "beyondTable1": [
-          "uat-feeder-shared"
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "shared-uat-feeder"
         ],
         "options": {
           "13a": {
-            "availability": "available",
-            "limit": 2755.5,
-            "unit": "A primary",
-            "met": false
+            "availability": "notAvailable"
           },
           "13b": {
             "availability": "notAvailable"

@@ -453,10 +453,7 @@
       },
       "r0-claimed": {
         "status": "notApplicable",
-        "statusCode": "not-load-responsive",
-        "diagnostics": [
-          "not-load-responsive-claimed"
-        ]
+        "statusCode": "not-subject-by-statement"
       },
       "r0-claimed-no-evidence": {
         "status": "incomplete",
@@ -469,18 +466,13 @@
         ]
       },
       "r1-51": {
-        "locationClass": "transmissionLine",
         "status": "notApplicable",
-        "statusCode": "transmission-line-prc-023",
-        "diagnostics": [
-          "line-declared-not-export-only"
-        ],
+        "statusCode": "not-subject-by-statement",
         "diagnosticsAbsent": [
-          "non-export-line-is-only-path"
+          "statement-on-only-path"
         ]
       },
       "r2-51": {
-        "locationClass": "transmissionLine",
         "status": "incomplete",
         "statusCode": "inputs-missing",
         "missing": [

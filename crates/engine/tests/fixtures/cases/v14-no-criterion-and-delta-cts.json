@@ -457,9 +457,9 @@
       "ru-21": {
         "locationClass": "uat",
         "application": "uat",
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1-not-calculated",
-        "beyondTable1": [
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
           "no-table1-criterion"
         ]
       },
@@ -467,8 +467,8 @@
         "locationClass": "uat",
         "application": "uat",
         "status": "entityEvaluated",
-        "statusCode": "accepted-entity-evaluation",
-        "beyondTable1": [
+        "statusCode": "own-evaluation",
+        "notSupported": [
           "no-table1-criterion"
         ]
       },
@@ -477,7 +477,7 @@
         "application": "syncGenerator",
         "status": "incomplete",
         "statusCode": "inputs-missing",
-        "beyondTable1": [],
+        "notSupported": [],
         "missing": [
           {
             "at": "rg-21",
@@ -503,7 +503,7 @@
         "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
-        "beyondTable1": [],
+        "notSupported": [],
         "diagnostics": [
           "delta-ct-conversion-entered"
         ],

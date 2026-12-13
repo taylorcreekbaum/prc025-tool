@@ -240,12 +240,10 @@
    "rh-50-definite-time": {
     "locationClass": "interconnection",
     "application": "interconnectionSync",
-    "status": "reviewRequired",
-    "statusCode": "beyond-table1",
-    "calculatedStatus": "compliant",
-    "beyondTable1": [
-     "no-table1-row"
-    ],
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "notSupported": [],
+    "extendsTable1": true,
     "options": {
      "15a": {
       "availability": "available",
@@ -287,7 +285,7 @@
     "application": "interconnectionSync",
     "status": "compliant",
     "statusCode": "meets-option",
-    "beyondTable1": [],
+    "notSupported": [],
     "options": {
      "15a": {
       "availability": "available",
@@ -305,7 +303,7 @@
     "application": "interconnectionSync",
     "status": "compliant",
     "statusCode": "meets-option",
-    "beyondTable1": [],
+    "notSupported": [],
     "diagnosticsAbsent": [
      "overcurrent-kind-contradicts-curve"
     ],

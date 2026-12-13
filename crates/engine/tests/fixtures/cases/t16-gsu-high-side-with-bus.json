@@ -378,10 +378,7 @@
           "14b": {
             "availability": "missingInputs"
           }
-        },
-        "diagnosticsAbsent": [
-          "non-export-line-without-bus"
-        ]
+        }
       },
       "r1-51": {
         "locationClass": "interconnection",
@@ -399,18 +396,13 @@
           "15b": {
             "availability": "missingInputs"
           }
-        },
-        "diagnosticsAbsent": [
-          "non-export-line-without-bus"
-        ]
+        }
       },
       "r2-51": {
-        "locationClass": "transmissionLine",
         "status": "notApplicable",
-        "statusCode": "transmission-line-prc-023",
+        "statusCode": "not-subject-by-statement",
         "diagnostics": [
-          "line-declared-not-export-only",
-          "non-export-line-is-only-path"
+          "statement-on-only-path"
         ]
       }
     }

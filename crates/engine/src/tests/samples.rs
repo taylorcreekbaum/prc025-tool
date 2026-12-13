@@ -2,7 +2,7 @@
 //! The values are plausible but they are test data, not a worked example.
 
 use crate::catalog::{
-    Assumption, AssumptionEffect, AssumptionOrigin, BeyondTable1Code, DiagnosticCode, StatusCode,
+    Assumption, AssumptionEffect, AssumptionOrigin, DiagnosticCode, NotSupportedCode, StatusCode,
 };
 use crate::model::*;
 use crate::result::*;
@@ -1108,7 +1108,6 @@ pub fn full_evaluation() -> Evaluation {
                 setting_criteria_text: o.setting_criteria_text,
             })
             .collect(),
-        beyond_table1: vec![BeyondTable1Code::MultiWindingTransformer],
         all_units_only: false,
         configurations: vec![ConfigurationOutcome {
             configuration_id: s("g1only"),
@@ -1199,10 +1198,9 @@ pub fn full_evaluation() -> Evaluation {
         scheme: SchemeRole::Standalone,
         trips_generator: true,
         setting_group: s("1"),
-        status: Status::ReviewRequired,
-        status_code: StatusCode::BeyondTable1,
-        status_reason: s("Calculated for a case Table 1 does not directly address; no effective acceptance is recorded."),
-        calculated_status: Some(Status::Compliant),
+        status: Status::NotSupported,
+        status_code: StatusCode::NotSupported,
+        status_reason: s("The arrangement is outside the scope of the tool: a reason is not lifted."),
         derivation: Some(Derivation {
             current_inputs: vec![input_use.clone()],
             voltage_input: Some(InputUse {
@@ -1378,23 +1376,13 @@ pub fn full_evaluation() -> Evaluation {
                 margin_percent: Some(q(-18.9, Unit::Percent, "-18.9 %")),
             },
         ],
-        beyond_table1: vec![BeyondTable1Reason {
-            code: BeyondTable1Code::MultiWindingTransformer,
-            text: s("A three-winding transformer of role GSU lies between the element and the Transmission system."),
-            reference: s("PRC-025-2 Attachment 1, Multiple-winding transformers"),
-            accepted: false,
+        not_supported: vec![NotSupportedReason {
+            code: NotSupportedCode::ParallelGsu,
+            text: s("The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio."),
+            way_forward: s("Draw them as one equivalent transformer and record this as an assumption, or set an override with the option and the voltage at the relay location."),
+            related: vec![s("gsu"), s("gsu2")],
+            lifted: false,
         }],
-        acceptance: Some(AcceptanceResult {
-            accepted_by: s("B. Reviewer"),
-            date: s("2026-01-20"),
-            justification: s("Reviewed."),
-            reference: s("Calculation C-204"),
-            covers: vec![s("multi-winding-transformer"), s("three-winding")],
-            unknown_codes: vec![s("three-winding")],
-            effective: false,
-            uncovered: vec![BeyondTable1Code::ParallelPaths],
-            incomplete_fields: vec![s("justification")],
-        }),
         exclusion: Some(ExclusionResult {
             exclusion: ExclusionId::E6,
             number: 6,
@@ -1416,8 +1404,8 @@ pub fn full_evaluation() -> Evaluation {
                 device_id: s("r1"),
                 device_name: s("87T"),
                 valid: true,
-                status: Some(Status::ReviewRequired),
-                status_code: Some(StatusCode::BeyondTable1),
+                status: Some(Status::NotSupported),
+                status_code: Some(StatusCode::NotSupported),
             }),
             effective: false,
         }),
@@ -1476,9 +1464,8 @@ pub fn full_evaluation() -> Evaluation {
         },
         summary: Summary {
             total: 1,
-            review_required: 1,
+            not_supported: 1,
             disabled: 1,
-            beyond_table1: 1,
             ..Summary::default()
         },
         devices: vec![DeviceResult {
@@ -1492,7 +1479,7 @@ pub fn full_evaluation() -> Evaluation {
             settings_file: s("87T_2025-05-01.rdb"),
             settings_revision: s("4"),
             settings_date: s("2025-05-01"),
-            status: Some(Status::ReviewRequired),
+            status: Some(Status::NotSupported),
             element_ids: vec![s("e21"), s("e21l")],
             inputs: vec![input_use],
             tcc_plot: None,

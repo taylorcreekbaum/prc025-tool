@@ -283,7 +283,7 @@
           }
         },
         "diagnostics": [
-          "restrained-pickup-below-limit"
+          "choice-changes-outcome"
         ]
       }
     }

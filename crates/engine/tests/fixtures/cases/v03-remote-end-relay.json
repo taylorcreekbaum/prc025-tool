@@ -482,7 +482,7 @@
           "ct-p",
           "l1"
         ],
-        "beyondTable1": [],
+        "notSupported": [],
         "status": "compliant",
         "statusCode": "meets-option",
         "options": {
@@ -509,7 +509,7 @@
           "ct-p",
           "l1"
         ],
-        "beyondTable1": [],
+        "notSupported": [],
         "status": "compliant",
         "statusCode": "meets-option",
         "options": {
@@ -536,7 +536,7 @@
           "ct-p",
           "l1"
         ],
-        "beyondTable1": [],
+        "notSupported": [],
         "status": "compliant",
         "statusCode": "meets-option",
         "options": {
@@ -562,7 +562,7 @@
           "grid",
           "vt-r"
         ],
-        "beyondTable1": [],
+        "notSupported": [],
         "status": "compliant",
         "statusCode": "meets-option",
         "options": {
@@ -591,7 +591,7 @@
           "grid",
           "vt-r"
         ],
-        "beyondTable1": [],
+        "notSupported": [],
         "status": "compliant",
         "statusCode": "meets-option",
         "options": {

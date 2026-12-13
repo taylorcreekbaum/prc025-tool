@@ -571,16 +571,9 @@
       "unit": "A primary",
       "met": true,
       "marginPercent": 22.6,
-      "allUnitsOnly": true,
       "configurations": 1
      }
-    },
-    "diagnostics": [
-     "all-units-configuration-only"
-    ],
-    "diagnosticsAbsent": [
-     "configuration-enumeration-limit"
-    ]
+    }
    },
    "rt-21": {
     "application": "gsuAsync",
@@ -594,40 +587,20 @@
       "unit": "ohm primary",
       "met": true,
       "marginPercent": 65.2,
-      "allUnitsOnly": true,
       "configurations": 1
      }
-    },
-    "diagnostics": [
-     "all-units-configuration-only"
-    ],
-    "diagnosticsAbsent": [
-     "configuration-enumeration-limit"
-    ]
+    }
    },
    "rt-21-load-encroachment": {
     "application": "gsuAsync",
-    "status": "incomplete",
-    "statusCode": "inputs-missing",
     "options": {
      "10": {
-      "availability": "missingInputs",
-      "allUnitsOnly": false,
-      "configurations": 0
+      "availability": "available",
+      "limit": 3.0519,
+      "unit": "ohm primary",
+      "configurations": 1
      }
-    },
-    "missing": [
-     {
-      "at": "project",
-      "path": "operatingConfigurations"
-     }
-    ],
-    "diagnostics": [
-     "configuration-enumeration-limit"
-    ],
-    "diagnosticsAbsent": [
-     "all-units-configuration-only"
-    ]
+    }
    }
   }
  }

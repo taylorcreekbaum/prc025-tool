@@ -11,7 +11,7 @@
 //!   plot coordinates (architecture 17.4).
 //! - Every reference to an input is an [`InputRef`] (architecture 19).
 //! - Codes are closed sets: [`StatusCode`], [`DiagnosticCode`] and
-//!   [`BeyondTable1Code`] are enums whose JSON form is the stable
+//!   [`NotSupportedCode`] are enums whose JSON form is the stable
 //!   kebab-case text listed in `docs/architecture.md` and in `catalog()`,
 //!   so that a consumer can check every code it handles against the
 //!   exported type. Assumption ids are kebab-case strings (the register is
@@ -24,7 +24,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{Assumption, BeyondTable1Code, DiagnosticCode, StatusCode};
+use crate::catalog::{Assumption, DiagnosticCode, NotSupportedCode, StatusCode};
 use crate::model::{
     AppliedOn, Direction, ExclusionId, ProjectInfo, ReactiveKind, RestraintEvaluation, SchemeRole,
     SimulationLocation, StudySettings, TransformerRole,
@@ -115,23 +115,19 @@ pub struct Summary {
     pub incomplete: u32,
     pub excluded: u32,
     pub not_applicable: u32,
-    pub review_required: u32,
-    /// Elements for which the tool calculated nothing and an effective
-    /// acceptance records the entity's own evaluation (status
-    /// `entityEvaluated`). Not part of `compliant`.
+    /// Elements with the status `notSupported`: the arrangement is outside
+    /// the scope of the tool and nothing is calculated (architecture 16.3).
+    /// Not part of `compliant`.
+    pub not_supported: u32,
+    /// Elements for which the tool gives no verdict of its own and the
+    /// engineer records an evaluation made outside the tool (status
+    /// `entityEvaluated`, code `own-evaluation`). Not part of `compliant`.
     pub entity_evaluated: u32,
     /// Elements that are not enabled (not part of `total`).
     pub disabled: u32,
-    /// Enabled elements with at least one beyond-Table-1 reason.
-    pub beyond_table1: u32,
-    /// Of those, elements with an effective acceptance whose status follows
-    /// a calculation of the tool. Elements counted in `entity_evaluated`
-    /// are not counted here.
-    pub accepted: u32,
     /// Of `not_applicable`, the elements that are outside the standard by a
-    /// statement of the entity that the tool cannot verify (status codes
-    /// `not-load-responsive`, `transmission-line-prc-023`,
-    /// `does-not-trip-generator`, `comm-supervisor-no-trip-on-loss`).
+    /// statement of the engineer that the tool cannot verify (status code
+    /// `not-subject-by-statement`).
     pub not_applicable_claimed: u32,
 }
 
@@ -151,14 +147,15 @@ pub enum Status {
     Excluded,
     /// The element is outside the standard; `status_code` says why.
     NotApplicable,
-    /// A result exists but cannot be declared by the tool alone: Table 1
-    /// does not directly address the case and no acceptance is recorded, or
-    /// an unverified ratio mismatch changes the verdict.
-    ReviewRequired,
-    /// Table 1 gives no criterion for the element, the tool calculated
-    /// nothing, and an effective acceptance records the entity's own
-    /// evaluation (architecture 16.3). It is not a statement of compliance
-    /// by the tool and is never counted as `Compliant`.
+    /// The arrangement is outside the scope of the tool: at least one
+    /// "not supported" reason is not lifted and nothing is calculated
+    /// (architecture 16.3). It is never counted as `Compliant` and ranks
+    /// worse than `Compliant` in every roll-up.
+    NotSupported,
+    /// The tool gives no verdict of its own and the engineer records an
+    /// evaluation made outside the tool (architecture 16.4). It is not a
+    /// statement of compliance by the tool and is never counted as
+    /// `Compliant`.
     EntityEvaluated,
 }
 
@@ -526,10 +523,6 @@ pub struct ElementResult {
     pub status_code: StatusCode,
     /// The same as a sentence.
     pub status_reason: String,
-    /// When `status` is `ReviewRequired`: the status the calculation alone
-    /// gives (`Compliant` or `NonCompliant`), so that the indicative result
-    /// stays visible. `None` otherwise or when nothing was calculated.
-    pub calculated_status: Option<Status>,
 
     /// How the engine located the element. `None` only for a disabled
     /// element.
@@ -567,11 +560,11 @@ pub struct ElementResult {
     /// the source of every other number of this result.
     pub ratio_alternatives: Vec<RatioAlternative>,
 
-    /// Reasons why Table 1 does not directly address this element. Empty
-    /// when it does (owner decision D6).
-    pub beyond_table1: Vec<BeyondTable1Reason>,
-    /// The acceptance recorded on the element and whether it takes effect.
-    pub acceptance: Option<AcceptanceResult>,
+    /// The "not supported" reasons of the element, in the order of the
+    /// table of architecture 16.3. Empty for an arrangement within the
+    /// scope of the tool. A reason that is not lifted makes the element
+    /// `NotSupported`.
+    pub not_supported: Vec<NotSupportedReason>,
     pub exclusion: Option<ExclusionResult>,
     /// Ids of the assumptions applied to this element (owner decision D8).
     pub assumptions: Vec<String>,
@@ -841,8 +834,8 @@ pub struct ImpedanceUsed {
 pub struct UatUse {
     pub transformer: NodeRef,
     /// Role of the transformer. `uat` except on a feeder that also
-    /// supplies other transformers (`uat-feeder-shared`): those are listed
-    /// too, because their rating is part of the Option 13a limit.
+    /// supplies other transformers (reason `shared-uat-feeder`,
+    /// architecture 16.3): those are listed too.
     pub role: Option<TransformerRole>,
     /// Maximum nameplate rating used by Option 13a, MVA (winding `w1` of a
     /// three-winding transformer).
@@ -1090,9 +1083,6 @@ pub struct OptionResult {
     pub elected: bool,
     /// True when this option decides the verdict.
     pub governing: bool,
-    /// Beyond-Table-1 codes that apply to this option in particular (for
-    /// example a three-winding voltage model).
-    pub beyond_table1: Vec<BeyondTable1Code>,
 
     /// True when no configuration is entered, the element has more than
     /// `MAX_ENUMERATED_UNITS` relevant units and this option was evaluated
@@ -1437,47 +1427,27 @@ pub enum CharacteristicOrientation {
 }
 
 // ---------------------------------------------------------------------------
-// Beyond Table 1, acceptance, exclusion
+// Not supported, exclusion
 // ---------------------------------------------------------------------------
 
-/// A reason why Table 1 does not directly address the element (D6).
+/// A reason why the arrangement of the element is outside the scope of the
+/// tool (architecture 16.3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct BeyondTable1Reason {
+pub struct NotSupportedReason {
     /// Code of the table of architecture 16.3.
-    pub code: BeyondTable1Code,
+    pub code: NotSupportedCode,
+    /// The message to the user, with the equipment named.
     pub text: String,
-    /// Citation of the standard.
-    pub reference: String,
-    /// True when an effective acceptance covers this reason.
-    pub accepted: bool,
-}
-
-/// The acceptance recorded on the element, as evaluated.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct AcceptanceResult {
-    pub accepted_by: String,
-    pub date: String,
-    pub justification: String,
-    pub reference: String,
-    /// `Acceptance.covers` as entered.
-    pub covers: Vec<String>,
-    /// Entries of `covers` that are not beyond-Table-1 reason codes
-    /// (`acceptance-code-unknown`); they cover nothing.
-    pub unknown_codes: Vec<String>,
-    /// True when the acceptance is complete and covers every reason. The
-    /// status then follows the calculation; where the tool calculated
-    /// nothing (reason `no-table1-criterion`) the status is
-    /// `entityEvaluated`, code `accepted-entity-evaluation`, which is not a
-    /// statement of compliance by the tool (architecture 16.3).
-    pub effective: bool,
-    /// Reason codes reported now that the acceptance does not cover.
-    pub uncovered: Vec<BeyondTable1Code>,
-    /// Names of the acceptance fields that are empty.
-    pub incomplete_fields: Vec<String>,
+    /// What the engineer can do next.
+    pub way_forward: String,
+    /// Ids of the nodes concerned.
+    pub related: Vec<String>,
+    /// True when an override of the engineer supplies what the reason left
+    /// open: the element is then evaluated with the override and the reason
+    /// stays in the list.
+    pub lifted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

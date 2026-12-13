@@ -371,16 +371,9 @@
         "split": "split",
         "atUnit": true,
         "onGsu": false,
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "calculatedStatus": "compliant",
-        "beyondTable1": [
-          "parallel-paths"
-        ],
-        "transformerShares": {
-          "t1": 0.5,
-          "t2": 0.5
-        },
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "notSupported": [],
         "options": {
           "2a": {
             "availability": "available",
@@ -389,55 +382,25 @@
             "met": true
           },
           "2b": {
-            "availability": "available",
-            "limit": 43841.4,
-            "unit": "A primary",
-            "met": false
+            "availability": "notAvailable"
           },
           "2c": {
             "availability": "missingInputs"
           }
         },
         "diagnostics": [
+          "parallel-flow-not-determined"
+        ],
+        "diagnosticsAbsent": [
           "more-precise-option-fails"
         ]
       },
       "rt-51": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
         "split": "bothSidesReachGrid",
-        "atUnit": false,
-        "onGsu": true,
-        "relayLocationNodeIds": [
-          "t1",
-          "ct-t1"
-        ],
-        "status": "reviewRequired",
-        "statusCode": "beyond-table1",
-        "calculatedStatus": "compliant",
-        "beyondTable1": [
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
           "parallel-paths"
-        ],
-        "transformerShares": {
-          "t1": 0.5,
-          "t2": 0.5
-        },
-        "options": {
-          "8a": {
-            "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
-            "met": true
-          },
-          "8b": {
-            "availability": "available",
-            "limit": 43841.4,
-            "unit": "A primary",
-            "met": false
-          }
-        },
-        "diagnostics": [
-          "more-precise-option-fails"
         ]
       }
     }

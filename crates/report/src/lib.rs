@@ -108,8 +108,9 @@ pub enum ReportSectionKind {
     Summary,
     /// One protective element in full.
     Element,
-    /// Reasons beyond Table 1 and the acceptances recorded.
-    BeyondTable1,
+    /// Elements not supported: each reason with its message and the
+    /// equipment concerned, and how it was resolved.
+    NotSupported,
     Exclusions,
     /// The register entries applied.
     Assumptions,

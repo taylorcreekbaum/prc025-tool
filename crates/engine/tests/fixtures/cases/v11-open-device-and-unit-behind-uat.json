@@ -923,60 +923,63 @@
   "expected": {
     "elements": {
       "rx-51": {
-        "status": "incomplete",
-        "statusCode": "model-error",
-        "diagnostics": [
-          "generation-behind-open-device"
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
         ]
       },
       "ry-51": {
         "locationClass": "noGeneration",
-        "status": "notApplicable",
-        "statusCode": "no-generating-unit-behind",
-        "diagnostics": [
-          "alternate-configuration-not-evaluated"
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
         ]
       },
       "rua-51": {
         "locationClass": "uat",
         "application": "uat",
-        "status": "compliant",
-        "statusCode": "meets-option",
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
+        ],
         "uats": [
           "tu-a"
         ],
-        "diagnostics": [
-          "generation-behind-uat"
-        ],
         "options": {
           "13a": {
-            "availability": "available",
-            "limit": 1180.9,
-            "unit": "A primary",
-            "met": true
+            "availability": "notAvailable"
           }
         }
       },
       "rla-51": {
         "locationClass": "uatLowSide",
-        "status": "notApplicable",
-        "statusCode": "low-side-uat",
-        "diagnostics": [
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "generation-behind-uat",
           "generation-behind-uat"
         ]
       },
       "rub-51": {
-        "status": "incomplete",
-        "statusCode": "model-error",
-        "diagnostics": [
-          "generation-behind-uat-no-basis"
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
         ]
       },
       "rlb-51": {
-        "status": "incomplete",
-        "statusCode": "model-error",
-        "diagnostics": [
-          "generation-behind-uat-no-basis"
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
         ]
       }
     }

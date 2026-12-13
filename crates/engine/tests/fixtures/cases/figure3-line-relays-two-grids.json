@@ -449,28 +449,20 @@
       },
       "r2-51": {
         "split": "bothSidesReachGrid",
-        "locationClass": "transmissionLine",
         "status": "notApplicable",
-        "statusCode": "transmission-line-prc-023",
-        "beyondTable1": [],
-        "diagnostics": [
-          "line-declared-not-export-only"
-        ],
+        "statusCode": "not-subject-by-statement",
+        "notSupported": [],
         "diagnosticsAbsent": [
-          "non-export-line-is-only-path"
+          "statement-on-only-path"
         ]
       },
       "r3-51": {
         "split": "bothSidesReachGrid",
-        "locationClass": "transmissionLine",
         "status": "notApplicable",
-        "statusCode": "transmission-line-prc-023",
-        "beyondTable1": [],
-        "diagnostics": [
-          "line-declared-not-export-only"
-        ],
+        "statusCode": "not-subject-by-statement",
+        "notSupported": [],
         "diagnosticsAbsent": [
-          "non-export-line-is-only-path"
+          "statement-on-only-path"
         ]
       }
     }

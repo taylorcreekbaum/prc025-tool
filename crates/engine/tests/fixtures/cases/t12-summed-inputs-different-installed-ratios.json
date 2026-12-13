@@ -399,44 +399,20 @@
         "locationClass": "interconnection",
         "application": "interconnectionSync",
         "split": "split",
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
+          "summed-inputs-different-ratio"
+        ],
         "cutDeviceIds": [
           "ct-a",
           "ct-b"
         ],
         "options": {
           "14a": {
-            "availability": "available",
-            "limit": 64.64,
-            "unit": "ohm primary"
+            "availability": "notAvailable"
           }
         },
-        "inputs": [
-          {
-            "inputId": "w",
-            "mismatch": false,
-            "effectiveRatio": {
-              "value": 600.0,
-              "unit": "dimensionless",
-              "text": "600.0000"
-            },
-            "reference": true,
-            "governs": true
-          },
-          {
-            "inputId": "x",
-            "mismatch": false,
-            "effectiveRatio": {
-              "value": 600.0,
-              "unit": "dimensionless",
-              "text": "600.0000"
-            },
-            "reference": false,
-            "governs": false
-          }
-        ],
-        "diagnostics": [
-          "summed-inputs-different-ratio"
-        ],
         "diagnosticsAbsent": [
           "ct-ratio-mismatch",
           "summed-ct-ratio-mismatch"
@@ -450,50 +426,16 @@
           "ct-a",
           "ct-b"
         ],
-        "status": "compliant",
-        "statusCode": "meets-option",
-        "options": {
-          "15a": {
-            "availability": "available",
-            "limit": 2619.3,
-            "unit": "A primary",
-            "met": true
-          }
-        },
-        "settings": {
-          "pickup": {
-            "relaySecondaryA": 5.0,
-            "actualPrimaryA": 3000.0,
-            "programmedPrimaryA": 3000.0
-          }
-        },
-        "inputs": [
-          {
-            "inputId": "w",
-            "mismatch": false,
-            "effectiveRatio": {
-              "value": 600.0,
-              "unit": "dimensionless",
-              "text": "600.0000"
-            },
-            "reference": true,
-            "governs": true
-          },
-          {
-            "inputId": "x",
-            "mismatch": false,
-            "effectiveRatio": {
-              "value": 600.0,
-              "unit": "dimensionless",
-              "text": "600.0000"
-            },
-            "reference": false,
-            "governs": false
-          }
-        ],
-        "diagnostics": [
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "notSupported": [
           "summed-inputs-different-ratio"
         ],
+        "options": {
+          "15a": {
+            "availability": "notAvailable"
+          }
+        },
         "diagnosticsAbsent": [
           "ct-ratio-mismatch",
           "summed-ct-ratio-mismatch"

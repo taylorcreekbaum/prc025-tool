@@ -433,9 +433,6 @@
         "atUnit": false,
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
-        "diagnostics": [
-          "application-overridden"
-        ],
         "options": {
           "5a": {
             "availability": "available",

@@ -518,7 +518,7 @@
         "split": "bothSidesReachGrid",
         "locationClass": "uat",
         "application": "uat",
-        "beyondTable1": [],
+        "notSupported": [],
         "uats": [
           "tu-a"
         ],
@@ -540,7 +540,7 @@
         "split": "bothSidesReachGrid",
         "locationClass": "uat",
         "application": "uat",
-        "beyondTable1": [],
+        "notSupported": [],
         "uats": [
           "tu-b"
         ],

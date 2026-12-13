@@ -228,9 +228,8 @@
   "elements": {
    "r1-21": {
     "application": "syncGenerator",
-    "status": "reviewRequired",
-    "statusCode": "ratio-mismatch-unverified",
-    "calculatedStatus": "compliant",
+    "status": "compliant",
+    "statusCode": "meets-option",
     "options": {
      "1a": {
       "availability": "available",
@@ -243,39 +242,6 @@
       ]
      }
     },
-    "ratioAlternatives": [
-     {
-      "programmedTakenFor": [],
-      "status": "compliant",
-      "governingOption": "1a",
-      "marginPercent": 15.3
-     },
-     {
-      "programmedTakenFor": [
-       "i"
-      ],
-      "status": "nonCompliant",
-      "governingOption": "1a",
-      "marginPercent": -5.9
-     },
-     {
-      "programmedTakenFor": [
-       "v"
-      ],
-      "status": "compliant",
-      "governingOption": "1a",
-      "marginPercent": 23.8
-     },
-     {
-      "programmedTakenFor": [
-       "i",
-       "v"
-      ],
-      "status": "compliant",
-      "governingOption": "1a",
-      "marginPercent": 4.7
-     }
-    ],
     "diagnostics": [
      "ct-ratio-mismatch",
      "vt-ratio-mismatch",
@@ -295,18 +261,6 @@
       "marginPercent": 27.9
      }
     },
-    "ratioAlternatives": [
-     {
-      "programmedTakenFor": [],
-      "status": "compliant"
-     },
-     {
-      "programmedTakenFor": [
-       "i"
-      ],
-      "status": "compliant"
-     }
-    ],
     "diagnostics": [
      "ct-ratio-mismatch",
      "ratio-mismatch-unverified"

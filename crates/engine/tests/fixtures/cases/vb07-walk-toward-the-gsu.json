@@ -331,9 +331,6 @@
         "applicationCandidates": [
           "gsuAsync"
         ],
-        "diagnostics": [
-          "line-on-generator-side"
-        ],
         "options": {
           "11": {
             "availability": "available",
@@ -350,10 +347,6 @@
         "statusCode": "meets-no-option",
         "onGsu": true,
         "atUnit": false,
-        "diagnostics": [
-          "application-overridden",
-          "line-on-generator-side"
-        ],
         "options": {
           "5a": {
             "availability": "available",
