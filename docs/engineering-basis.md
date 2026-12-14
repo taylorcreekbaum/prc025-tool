@@ -1,0 +1,899 @@
+# PRC-025 Loadability Studio: engineering assumptions and compliance choices
+
+This file is generated from the catalogue of the engine. Do not edit it by hand. To write it anew, run: PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis
+
+## 1. What this document is and how to read it
+
+The tool evaluates the settings of load-responsive protective elements against PRC-025-2, Attachment 1, Table 1. The engineer chooses the compliance approach. The tool calculates it and documents it.
+
+This document is the register of what the tool assumes and of what it leaves to the engineer to choose. It is written for the protection engineer who prepares a study and for the auditor who reads it.
+
+State of this build: The calculation engine is not implemented in this build; no element is evaluated. This document states the rules that the calculation follows.
+
+The document has seven parts:
+
+- Part 1, What this document is and how to read it: the words, the kinds of basis and the marks that the other parts use.
+- Part 2, Compliance choices: the points that the standard leaves open and that the engineer decides for the whole study.
+- Part 3, Assumptions of the software: every assumption and method of the tool, by topic.
+- Part 4, What is recorded from the inputs: the inputs that the report lists as selections of the engineer.
+- Part 5, What the tool does not evaluate: the arrangements outside the scope of the tool, and what the engineer can do then.
+- Part 6, The override of the engineer: how the engineer replaces what the tool determines for an element.
+- Part 7, Assumptions and notes of the engineer: what the engineer adds in their own words, and where it is printed.
+
+### Words used
+
+- The tool is the calculation engine with its interface. The software means the same.
+- The engineer is the user of the tool.
+- Table 1 is Table 1 of PRC-025-2, Attachment 1. An option is a row of Table 1, from Option 1a to Option 19.
+- An element is one protective element of a relay or of a trip unit.
+- A generating unit is a synchronous unit or an asynchronous resource of the diagram. One asynchronous resource symbol may stand for many identical units: one symbol for a feeder, or one for the whole plant.
+- The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the Real Power that the engineer elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.
+- An application is the group of rows of Table 1 that is used for an element. Part 6 lists the nine applications.
+- The criterion is the Real Power and the Reactive Power of a row of Table 1, with the 115 %, 130 % or 150 % of the row included. The limit is the setting limit that follows from the criterion and the voltage: an impedance for a distance element, a current for an overcurrent element.
+- The relay location is the place of the current transformers of the element. Behind the element is the part of the plant that these current transformers separate from the Transmission system.
+- An operating configuration is a named set of generating units that are in service together.
+- GSU is the generator step-up transformer, and UAT is the unit auxiliary transformer. CT is a current transformer, and VT is a voltage transformer.
+- Relay types are named by their device numbers: 21 phase distance, 50 and 51 phase overcurrent, 67 directional phase overcurrent, 51V-R voltage-restrained overcurrent and 51V-C voltage-controlled overcurrent. L, S and I are the long-time, short-time and instantaneous elements of a low-voltage trip unit.
+
+### The four kinds of basis
+
+Every assumption and every option of a compliance choice names its basis. There are four kinds:
+
+- "Text of the standard" marks a rule taken from the text of PRC-025-2: the requirement, Attachment 1 or Table 1.
+- "Worked example" marks a convention taken from the worked examples of the standard, the example calculations of its Application Guidelines.
+- "Engineering judgement" marks a rule chosen for the tool where the standard is silent.
+- "Choice of the engineer" marks what the engineer selected or entered in the study.
+
+The first three are the basis of what the software states. The fourth is the basis of what the engineer selected or entered, and it appears in the report of a study. Count over the 38 assumptions of part 3: 3 text of the standard, 1 worked example, 34 engineering judgement.
+
+### The effect on the result
+
+Every assumption and every option of a compliance choice states its effect on the result. The effect is stated relative to the literal text of the standard:
+
+- Conservative: the tool is stricter than the literal text. It gives the more restrictive setting limit, or it withholds a pass.
+- Neutral: the assumption has no effect on the setting limit. Neutral is also given where the standard has no text to compare with.
+- Less conservative: the tool gives the less restrictive setting limit.
+
+Count over the 38 assumptions of part 3: 10 conservative, 28 neutral, 0 less conservative.
+
+### The mark "extends Table 1"
+
+Attachment 1 states that Table 1 does not directly address every arrangement, for example multiple-winding transformers and multiple lines. Where the tool calculates beyond the literal rows of Table 1, the element receives its verdict and carries the mark "extends Table 1". No review step follows: the verdict stands, and the entry says on what it rests.
+
+An entry of this document extends Table 1 when it applies a row or a method beyond the literal rows of Table 1. These entries do:
+
+- Part 3, entry 15: Three-winding GSU or collector transformer
+- Part 3, entry 20: Row written for another relay type
+- Part 3, entry 21: Hybrid vector sum away from the GSU
+- Part 2, choice 2.4, option "All connected generation"
+
+The report shows the mark beside the status of the element, in the summary and on the page of the element. It also counts the verdicts that extend Table 1.
+
+### References
+
+A reference names the passage of the standard first, where there is one. It then names the section of the design rules of the tool, in the form "design rules, section 8.5". The design rules are the file docs/architecture.md in the repository of the tool. A decision of the owner of the tool is cited in the form "design decision D2".
+
+### Nothing changes silently
+
+Every choice, selection made through an input, override, exclusion and assumption in effect is part of every result and of the report. Each is marked as a default of the software or as selected by the engineer, with its basis. A value that is not entered is a missing input: no input has a silent default.
+
+An assumption of the software is changed where its line "How to change" points: by an input, a compliance choice, an operating configuration or an override. Its text is not edited. The engineer adds wording to it by a note, and the statement of the software is always printed with the note (part 7).
+
+The count of compliant elements holds only the verdicts that the tool determined itself. A result that rests on an override, a statement or an own evaluation is counted apart (part 6).
+
+This document lists every assumption of the software. The report of a study prints those that were applied to at least one element, with those elements.
+
+## 2. Compliance choices
+
+Where the standard leaves a point open and engineers decide it differently, the engineer chooses. There are four compliance choices. Each holds for the whole study. None is selected for one element: the instrument for one element is the override (part 6).
+
+The default is the reading of the text of the standard or of its worked example. The stricter reading is the other option. The exception is choice 2.4: there the diagram allows one calculation only, and the other option is the flag "not supported".
+
+A choice that the engineer has not entered takes its default, and the report marks it "default of the software". An entered choice, also one equal to the default, is marked "selected by the engineer". The dialog "Compliance choices" marks the option with the effect conservative as "more conservative".
+
+For two of the choices the tool calculates both readings, whichever is in effect. It raises a warning on the element in this case:
+
+> The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each.
+
+### 2.1 A voltage-restrained overcurrent element (51V-R): which pickup is compared with the limit?
+
+- Where the standard leaves it open: Table 1, column Setting Criteria of Options 2a to 2c and 5a.
+- Options of Table 1 that the choice acts on: 2a, 2b, 2c, 5a, 8a, 8b, 8c, 11, 13a, 13b, 15a, 15b and 18.
+
+**First option: The pickup setting at 100 % restraint voltage (the default)**
+
+The pickup setting is compared with the limit.
+
+- Basis: worked example
+- Effect: neutral
+
+**Second option: The effective pickup at the voltage of the option (the more conservative option)**
+
+The pickup times the restraint multiplier at the voltage of the option is compared with the limit.
+
+- Basis: engineering judgement
+- Effect: conservative
+
+**Why this is the default**
+
+The default is "The pickup setting at 100 % restraint voltage". Table 1 states the criterion for the pickup setting. The example calculation for Option 2a of the Application Guidelines, pages 67 and 68, treats 50, 51 and 51V-R alike.
+
+**What the more conservative option changes**
+
+The restraint multiplier never exceeds 1. Example of the design rules, section 10.2: pickup 45000 A, limit 42991 A, restraint multiplier 0.90 at 0.90 per unit voltage. The effective pickup is 40500 A, and the margin of +4.7 % becomes -5.8 %.
+
+### 2.2 Option 5b: how are the capabilities of the resources and reactive devices behind the element added?
+
+- Where the standard leaves it open: Table 1, Option 5b, and the example calculation for Option 5b of the Application Guidelines, pages 79 and 80.
+- Options of Table 1 that the choice acts on: 5b.
+
+**First option: Vector sum at rated power factor (the default)**
+
+The complex powers are added, each resource at its rated power factor, the reactive devices as Reactive Power.
+
+- Basis: worked example
+- Effect: neutral
+
+**Second option: Arithmetic sum (the more conservative option)**
+
+The current magnitudes are added.
+
+- Basis: engineering judgement
+- Effect: conservative
+
+**Why this is the default**
+
+The default is "Vector sum at rated power factor". It is the method of the standard's own example calculation for Option 5b (Application Guidelines, pages 79 and 80, Eq. 71 to 76: 102.0 MW + j83.2 Mvar = 131.6 MVA, 3470 A; printed there as 3473 A from rounded values).
+
+**What the more conservative option changes**
+
+On the same example the arithmetic sum gives 3690 A, 6.35 % higher. It is the upper bound, reached with every contribution in phase. It can fail an element that the vector sum passes, and never the reverse.
+
+### 2.3 Static or dynamic reactive devices behind an element that has only synchronous generation behind it: are they part of the criterion?
+
+- Where the standard leaves it open: Table 1, Options 1 to 3, 7 to 9 and 14 to 16, and Attachment 1, Generators.
+- Options of Table 1 that the choice acts on: 1a, 1b, 1c, 2a, 2b, 2c, 7a, 7b, 7c, 8a, 8b, 8c, 9a, 9b, 9c, 14a, 14b, 15a, 15b, 16a and 16b.
+
+**First option: Left out (the default)**
+
+Reactive devices behind an element with only synchronous generation in service are not part of the criterion.
+
+- Basis: text of the standard
+- Effect: neutral
+
+**Second option: Added at 130 % (the more conservative option)**
+
+The rated Reactive Power of reactive devices behind an element with only synchronous generation in service is added as an asynchronous contribution with the 130 % margin, by the vector sum of the design rules, section 9.4.
+
+- Basis: engineering judgement
+- Effect: conservative
+
+**Why this is the default**
+
+The default is "Left out". The rows of Table 1 for synchronous generation (Options 1 to 3, 7 to 9 and 14 to 16) name no reactive device. Table 1 names reactive devices in the rows for asynchronous generation only.
+
+**What the more conservative option changes**
+
+Example: a 1x1 combined cycle plant with a shared generator bus and reactive devices of 20 Mvar on that bus. The limit of Option 8a rises from 7704.9 A to 8687 A.
+
+### 2.4 An element on one of several paths between the GSU and the Transmission system (two generator tie lines, a closed tie between blocks): which generation is it evaluated for?
+
+- Where the standard leaves it open: Attachment 1, Multiple Lines, and Figure 2 of the Application Guidelines, pages 26 and 27.
+- Options of Table 1 that the choice acts on: 14a, 14b, 15a, 15b, 16a, 16b, 17, 18 and 19.
+
+**First option: All connected generation (the default and the more conservative option)**
+
+The element is evaluated for all generation connected to it without passing through the Transmission system, as with every other path out of service.
+
+- Basis: engineering judgement
+- Effect: conservative
+- Mark: extends Table 1
+
+**Second option: Not evaluated**
+
+The element is flagged "not supported". The engineer names the generation or the criterion by an override.
+
+- Basis: text of the standard
+- Effect: neutral
+
+**Why this is the default**
+
+The default is "All connected generation". Figure 2 of the Application Guidelines, pages 26 and 27, places these relays under Options 14 to 19. From the one-line diagram alone it is the one criterion that can be calculated. It is never less restrictive than a share.
+
+**What the more conservative option changes**
+
+The default is itself the more conservative option. The diagram allows one calculation only, and the other option is the flag.
+
+## 3. Assumptions of the software
+
+Every rule that the tool adds to the text of the standard, and every convention it takes from the worked examples, is an entry of this register. The register has 38 entries in nine topics.
+
+Each entry gives the assumption in full sentences, and then four lines:
+
+- Basis: one of the kinds of basis of part 1.
+- Reference: the passage of the standard, where there is one, and where the design rules state the assumption.
+- Effect: conservative, neutral or less conservative, as part 1 defines them.
+- How to change: the input, the compliance choice or the override that changes the assumption. "Fixed" means that no input and no compliance choice changes it.
+
+An entry marked "extends Table 1" applies a row or a method beyond the literal rows of Table 1 (part 1).
+
+**Topics**
+
+- 3.1 Scope and topology: entries 1 to 4
+- 3.2 Generation and operating configurations: entries 5 to 8
+- 3.3 Voltage: entries 9 to 19
+- 3.4 Options and criteria: entries 20 to 26
+- 3.5 Settings and ratios: entries 27 to 29
+- 3.6 Distance elements: entries 30 to 31
+- 3.7 Voltage-dependent overcurrent: entry 32
+- 3.8 Time characteristics and capability: entries 33 to 35
+- 3.9 Exclusions: entries 36 to 38
+
+### 3.1 Scope and topology
+
+#### 1. One switching state
+
+One switching state of the plant is studied, the state as drawn. A breaker drawn open is open and every other device is closed. No other state is evaluated.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 1.2, item 5, and section 5.4, item 1
+- Effect: neutral
+- How to change: The drawing: a breaker is drawn open or closed. Another switching state is another study.
+
+#### 2. A unit auxiliary transformer is a load
+
+Wherever the tool follows the connections of the plant, a unit auxiliary transformer (UAT) is open. Its windings are not joined, and it is a load at each of its terminals. No generating unit is reached through it.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 4.2, and section 5.4, item 1
+- Effect: neutral
+- How to change: The role of the transformer.
+
+#### 3. Application by the position of the CTs
+
+On the generator side of the GSU the rows of Table 1 are chosen by what the current transformers of the element carry. The generating units behind the current transformers are compared with all the units whose output enters the GSU. Where the units behind are synchronous, the rows of the generating unit (Options 1 to 3) are used in three cases: the current transformers are on the neutral lead of a unit, they carry one unit alone with no transformer, load or reactive device behind them, or they carry only a part of the units that enter the GSU. In every other case the rows of the GSU (Options 7 to 9) are used.
+
+Where the units behind are asynchronous, the rows of the generating unit (Options 4 to 6) are used when the current transformers carry only a part of the units that enter the GSU, and the rows of the GSU (Options 10 to 12) when they carry all of them. The relay type does not decide, with one exception. A directional overcurrent element (67) at a synchronous unit that is the only unit on its GSU is evaluated under Options 9a to 9c, the rows of Table 1 that name the 67 on the generator side of the GSU.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 6, rows 8 to 11 and rules 1 and 2
+- Effect: neutral
+- How to change: An override of the element with the application (design rules, section 16.4).
+
+#### 4. CTs on the neutral lead
+
+Current transformers on the neutral lead of a generating unit measure that unit and nothing else. The unit is the generation behind the element.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 5.2
+- Effect: neutral
+- How to change: The drawing: where the current transformers are connected.
+
+### 3.2 Generation and operating configurations
+
+#### 5. MVA basis of an asynchronous resource
+
+The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Generators (the aggregate maximum complex power capability reported to the Transmission Planner); Table 1, Options 4, 5a, 10 to 12 and 17 to 19 (the maximum aggregate nameplate MVA); design rules, section 4.1, item 3
+- Effect: conservative
+- How to change: The reported capability, the unit nameplate rating and the number of units of the asynchronous resource.
+
+#### 6. Synchronous condenser
+
+A synchronous condenser is treated like a static reactive device. It contributes its rated Reactive Power and is no generating unit. The standard does not address it.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 4.1, item 6
+- Effect: neutral
+- How to change: The rated Reactive Power of the device. A higher value is entered where the machine is to count for more than its rating.
+
+#### 7. Units in service at their full criterion
+
+In every operating configuration each unit in service is taken at its full Real Power basis and at its full Reactive Power criterion, all at the same time.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 7, item 2 (design decision D2)
+- Effect: conservative
+- How to change: Fixed. Which units are in service together is changed by the operating configurations.
+
+#### 8. Asynchronous resources as one group
+
+Where no operating configuration is entered, the asynchronous resource symbols relevant to an element are taken in service or out of service together, as one group. Every combination of the synchronous units is evaluated with the group in service and out of service.
+
+- Basis: engineering judgement
+- Reference: Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 5
+- Effect: neutral
+- How to change: The operating configurations of the study.
+
+### 3.3 Voltage
+
+#### 9. Ratio chain
+
+The voltage at a relay on the generator side of the GSU is referred through the in-service ratio of every transformer between the relay and the GSU, the GSU included. The voltage rise across the transformers between the relay and the GSU is neglected, which gives the lower voltage. Table 1 names the GSU turns ratio only.
+
+- Basis: engineering judgement
+- Reference: Table 1, column Bus Voltage (the turns ratio of the generator step-up transformer); design rules, sections 8.2 and 8.5
+- Effect: conservative
+- How to change: The rated voltages and the tap changer data of the transformers. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).
+
+#### 10. On-load tap changer
+
+An on-load tap changer on the GSU, or on a transformer between the relay and the GSU, is taken at the end of its range that gives the lowest voltage at the relay.
+
+- Basis: text of the standard
+- Reference: Attachment 1, Transformers (the tap that results in the lowest generator bus voltage); design rules, section 8.3, item 3
+- Effect: neutral
+- How to change: The on-load tap changer data of the transformer.
+
+#### 11. No on-load tap changer unless entered
+
+A transformer for which no on-load tap changer is entered is taken to have none. Its ratio is formed from the rated voltages, or from the in-service tap voltage of a stated de-energised tap changer.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 8.3, items 1, 2 and 5
+- Effect: neutral
+- How to change: The on-load tap changer data and the de-energised tap changer data of the transformer.
+
+#### 12. Per-unit convention of the calculated voltage
+
+For a calculated voltage the impedance of the GSU is used as entered, on its own MVA base. The voltage bases are the system nominal voltage on the high side and that voltage times the in-service ratio on the low side. No correction is made for the difference between winding voltage and nominal voltage.
+
+- Basis: worked example
+- Reference: Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65; design rules, section 8.5 (per-unit system)
+- Effect: neutral
+- How to change: Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).
+
+#### 13. Flow for the calculated voltage
+
+The flow through the GSU for a calculated voltage is that of every unit in service whose output leaves the plant through that transformer, whether the unit is behind the element or not. Synchronous units enter at their Real Power basis, with 150 % of their nameplate MW as Reactive Power. Asynchronous resources enter at their MVA basis and rated power factor.
+
+The 115 % or 130 % margin is not applied. Reactive devices and loads are not credited.
+
+- Basis: engineering judgement
+- Reference: Table 1, Options 1b, 2b, 7b, 8b and 9b (the calculated generator bus voltage; the method of the standard is written for one unit behind one transformer); design rules, section 8.5 (flow; transformers and units of the calculation), and section 7, item 3 (design decision D2)
+- Effect: neutral
+- How to change: The operating configurations of the study. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).
+
+#### 14. Closed form of the calculated voltage
+
+The calculated voltage of a two-winding GSU is the exact solution of the voltage equation, in closed form. The iteration of the standard's own example is not used. That iteration starts at 0.95 per unit and stops below 1 % change.
+
+On the Option 1b example of the standard the closed form gives 0.999615 per unit and that iteration gives 0.999610 per unit. The standard prints 0.9998 per unit there, from rounded intermediate values.
+
+- Basis: engineering judgement
+- Reference: Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65 (the iteration); design rules, section 8.5 (method; design decision D5)
+- Effect: neutral
+- How to change: Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).
+
+#### 15. Three-winding GSU or collector transformer (extends Table 1)
+
+A three-winding GSU or collector transformer between the relay and the Transmission system enters the voltages of the element by its in-service ratio. For a calculated voltage it enters by its star equivalent, with the winding toward the Transmission system held at 0.85 per unit. Attachment 1 states that a multiple-winding transformer is "not directly addressed by the criteria in Table 1".
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Transformers (generators connected to a multiple-winding transformer); design rules, sections 8.2 and 8.6 (design decision D4)
+- Effect: neutral
+- How to change: An override of the element with the option and the voltage at the relay location (design rules, section 16.4).
+
+#### 16. Typical X/R of a transformer
+
+Where the engineer selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. It is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. Outside 2.5 to 500 MVA the end value is held. The curve is a digitisation of the published figure.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 8.4 (design decision D3)
+- Effect: neutral
+- How to change: The impedance of the transformer: the resistance and the reactance, or the impedance and the X/R ratio, are entered.
+
+#### 17. Field-forcing result of one unit
+
+A field-forcing result entered on a synchronous unit is used for an element only in a configuration in which that unit is the only synchronous unit in service behind the element. It is used only where no transformer lies between the relay and the unit. Results of several units are never added to one another.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 8.7, rule 3 (design decision D7)
+- Effect: neutral
+- How to change: A simulation result entered on the element.
+
+#### 18. Place of a simulation result
+
+A simulated Reactive Power and voltage are used only at the place where they were taken. For Options 14b, 15b and 16b that place is the high side of the GSU when the high-voltage terminal of a GSU is reached from the current transformers of the element without passing through a line. Otherwise it is the remote end of the line.
+
+- Basis: engineering judgement
+- Reference: Application Guidelines, example calculations for Option 14b, pages 100 to 103; design rules, section 8.7 (place of the relay)
+- Effect: neutral
+- How to change: The location stated for the simulation result. A result for the other place is entered as such.
+
+#### 19. Voltage in a hybrid application
+
+In a hybrid application, with synchronous and asynchronous generation combined, the bus voltage of the option for synchronous generation is used in every operating configuration. This holds also in a configuration in which only asynchronous units are in service behind the element.
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Generators (synchronous and asynchronous generator types combined); design rules, section 9.4
+- Effect: conservative
+- How to change: The operating configurations of the study, or an override of the element with the application (design rules, section 16.4).
+
+### 3.4 Options and criteria
+
+#### 20. Row written for another relay type (extends Table 1)
+
+The option is calculated by a row of Table 1 that is not written for the relay type of the element at its location. It is the row of the nearest relay type or location, whose measured quantity is the same. A directional overcurrent element (67) uses Options 2a to 2c, 5a and 5b at a generating unit, and Options 13a and 13b at a UAT. A voltage-restrained overcurrent element (51V-R) uses Options 8a to 8c and 11 at the GSU, Options 13a and 13b at a UAT, and Options 15a, 15b and 18 on the Elements that connect the GSU to the Transmission system.
+
+A voltage-controlled overcurrent element (51V-C) at the GSU uses Options 3 and 6, written for the generating unit. A trip unit element on those Elements uses Options 15a, 15b and 18. An instantaneous overcurrent element on those Elements uses Options 15a, 15b and 18 (a 50) or Options 16a, 16b and 19 (a 67), which name it only as the supervisory element of a communication-assisted scheme.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 9.2, table of the rows written for another relay type
+- Effect: neutral
+- How to change: An override of the element with another application or option, or a statement that the element is not subject to the standard (design rules, section 16.4).
+
+#### 21. Hybrid vector sum away from the GSU (extends Table 1)
+
+A relay on the generator side of the GSU can have synchronous and asynchronous generation behind it and carry only a part of the generation that enters the GSU. The generation behind such a relay is added by the vector sum. Attachment 1 gives that sum for the GSU and for the Elements that connect it to the Transmission system.
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Generators (synchronous and asynchronous generator types combined); design rules, section 6, rule 3, and section 9.4
+- Effect: neutral
+- How to change: An override of the element with the application, the generating units or the criterion (design rules, section 16.4).
+
+#### 22. Trip unit elements
+
+The long-time, short-time and instantaneous elements of a low-voltage trip unit are evaluated under the rows of the phase overcurrent relays (50 and 51). Attachment 1 states that the relay type column also covers trip unit designations. No row names them.
+
+- Basis: text of the standard
+- Reference: Attachment 1, Table 1 (the second column, with the trip unit designations L, S and I); design rules, section 9.2, note 4
+- Effect: neutral
+- How to change: An override of the element with the option (design rules, section 16.4), or the statement that the trip unit is non-adjustable (Exclusion 8).
+
+#### 23. Several UATs behind one set of CTs
+
+Where the current transformers of an element carry several unit auxiliary transformers, the limit of Option 13a is 150 % of the sum of their rated currents. The limit of Option 13b is 150 % of the sum of their measured currents.
+
+- Basis: engineering judgement
+- Reference: Table 1, Options 13a and 13b; design rules, section 9.4
+- Effect: neutral
+- How to change: An override of the element with Option 13a and the criterion (design rules, section 16.4).
+
+#### 24. UAT measurement and the Real Power basis
+
+A measured UAT current is accepted for Option 13b only when it was taken at or above the Real Power basis of the generating units entered as associated with the UAT. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability. For an asynchronous resource it is the MVA basis times the rated power factor.
+
+- Basis: engineering judgement
+- Reference: Table 1, Option 13b; design rules, section 9.4
+- Effect: conservative
+- How to change: The measurement and the associated generating units entered on the unit auxiliary transformer.
+
+#### 25. Strict comparison
+
+A setting equal to its limit does not pass. Table 1 says "shall be set less than" for impedance and voltage settings and "greater than" for overcurrent settings.
+
+- Basis: text of the standard
+- Reference: Table 1, column Setting Criteria; design rules, section 10.2
+- Effect: neutral
+- How to change: Fixed.
+
+#### 26. Verdict over the options
+
+Where no option is elected, the element is compliant when its setting meets at least one option that could be calculated, Option 5b included. The met option with the largest margin is reported as governing. Among equal margins it is the more precise one: a "c" option before a "b" option, and a "b" option before the others.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 10.3 (design decision D1)
+- Effect: neutral
+- How to change: An option elected for the element (design rules, section 16.4).
+
+### 3.5 Settings and ratios
+
+#### 27. Multiples of the CT rating
+
+A setting in multiples of the CT rating refers to the rated current of the relay input. Where that is not entered, it refers to the CT secondary current programmed in the relay.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 11.1
+- Effect: neutral
+- How to change: The input rated current entered for the relay input.
+
+#### 28. Overcurrent pickup on delta-connected CTs
+
+The pickup of an overcurrent element on delta-connected current transformers is converted to primary amperes with the factor 1 divided by the square root of 3. The result is the balanced line current at which the relay current equals the pickup.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 11.2, step 2
+- Effect: neutral
+- How to change: The connection entered for the current transformer.
+
+#### 29. Installed ratios decide
+
+Where the ratio programmed in the relay differs from the installed CT or VT ratio, the setting is converted to primary quantities through the installed ratio, whatever its stated source. The verdict is formed on that value. It does not wait for the installed ratio to be confirmed.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 11.3, and section 16.1, note 11
+- Effect: neutral
+- How to change: The installed ratio and its stated source on the CT or VT, or the ratio programmed in the relay.
+
+### 3.6 Distance elements
+
+#### 30. Test of a distance characteristic
+
+A distance element is tested along the ray at the load angle of the option. It must not operate at any impedance on that ray from the limit outward. For a mho characteristic through the origin this is the formula of the standard's examples.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 12.2
+- Effect: neutral
+- How to change: Fixed.
+
+#### 31. Orientation of a distance element
+
+A distance element directional toward the generating units is tested with its characteristic turned by 180 degrees. It leaves the study only when that characteristic cannot operate for exported load. A distance element without a stated direction is tested as entered and reversed. The larger reach along the load ray decides.
+
+- Basis: engineering judgement
+- Reference: Design rules, sections 9.1 and 12.1
+- Effect: conservative
+- How to change: The direction entered for the element.
+
+### 3.7 Voltage-dependent overcurrent
+
+#### 32. Restraint characteristic of a 51V-R
+
+The multiplier of a voltage-restrained overcurrent element (51V-R) at the voltage of the option is read from the entered points of its restraint characteristic by straight lines. Outside the points the first and the last multiplier are held. At a step the lower multiplier is taken.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 13.1, comparison 2
+- Effect: conservative
+- How to change: The restraint characteristic entered for the element.
+
+### 3.8 Time characteristics and capability
+
+#### 33. Test of Option 5b
+
+Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Both terms of the time tolerance, the percentage and the fixed time, are applied together. The test is made against the capability of the resources in service at every time up to 900 s. Longer times belong to Exclusion 7.
+
+- Basis: engineering judgement
+- Reference: Table 1, Option 5b, and Figure A; design rules, sections 14.2 and 14.4
+- Effect: conservative
+- How to change: The tolerances and the time curve of the element, and the capability curves of the resources.
+
+#### 34. Time curve entered by points
+
+A time curve entered by points is never read as slower than its points. Below the first point the time of the first point is held. Above the last point the element is taken to operate without delay.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 14.1 (custom curves)
+- Effect: conservative
+- How to change: The points of the curve. Entered up to the multiple that the test needs, they remove the assumption.
+
+#### 35. Curve constants of SEL and GE relays
+
+The operating time of a curve of an SEL or GE family is calculated with the constants of the design rules, section 14.1. They are manufacturer data and are to be verified against the instruction manual of the relay.
+
+- Basis: engineering judgement
+- Reference: Design rules, section 14.1 (design decision D9)
+- Effect: neutral
+- How to change: A time curve entered from the instruction manual, by the constants of its equation or by points.
+
+### 3.9 Exclusions
+
+#### 36. What is checked for Exclusion 3
+
+Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the engineer. That the fault detector is employed to supervise that element rests on the justification of the engineer.
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Exclusion 3; design rules, section 15, rules 8 and 9
+- Effect: neutral
+- How to change: The exclusion claim of the element, or the supervised element named in it.
+
+#### 37. What is checked for Exclusion 6
+
+For Exclusion 6 the full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). The two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band.
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Exclusion 6; design rules, sections 14.2 and 15
+- Effect: conservative
+- How to change: The exclusion claim, the time curve and the tolerances of the element.
+
+#### 38. What is checked for Exclusion 7
+
+Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band.
+
+- Basis: engineering judgement
+- Reference: Attachment 1, Exclusion 7; design rules, sections 14.2 and 15
+- Effect: neutral
+- How to change: The exclusion claim, the time curve and the tolerances of the element.
+
+## 4. What is recorded from the inputs
+
+Some inputs are selections of the engineer on which a result rests. The tool records them from a closed list of eight inputs. Their basis is the choice of the engineer.
+
+The report prints each of them that an element of the study uses, in the group "Selections made through inputs". It prints the equipment or the element, the entered value and the reference that the engineer entered.
+
+An input that is not on the list is an input like any other. The report gives it with its provenance on the page of every element that uses it.
+
+**Transformer that supplies load only**
+
+The engineer gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.
+
+- Reference: Design rules, section 4.2
+
+**Resistance of an impedance entered as Z only**
+
+For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance.
+
+- Reference: Design rules, section 8.4 (design decision D3)
+
+**Real Power elected for a synchronous unit**
+
+The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner.
+
+- Reference: Attachment 1, Generators; design rules, section 4.1, item 2
+
+**Reported capability of an asynchronous resource**
+
+The engineer entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate.
+
+- Reference: Attachment 1, Generators; design rules, section 4.1, item 3
+
+**Simulation result without a configuration**
+
+The engineer entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own.
+
+- Reference: Design rules, section 8.7, rule 2 (design decision D7)
+
+**Interpolation of a capability curve**
+
+Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes.
+
+- Reference: Design rules, section 14.3, item 2
+
+**Conversion on delta-connected CTs**
+
+For a distance or voltage-dependent element on delta-connected current transformers the engineer entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them.
+
+- Reference: Design rules, section 11.2
+
+**Source of an installed ratio that differs from the programmed ratio**
+
+The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the engineer stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on.
+
+- Reference: Design rules, section 11.3, and section 16.1, note 11
+
+## 5. What the tool does not evaluate
+
+The tool is a calculation engine for the plant arrangements listed below. It does not try to cover every arrangement. An arrangement outside its scope is flagged "not supported", with what the engineer can do next. The tool does not guess.
+
+The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the engineer draws the facilities that are.
+
+### 5.1 Arrangements that the tool evaluates
+
+The tool evaluates these arrangements without an override:
+
+- One synchronous unit, GSU, generator tie line
+- 1x1 combined cycle, shared generator bus
+- 1x1 combined cycle, separate GSUs
+- Several units, common high-voltage bus
+- Several units, separate interconnections
+- 2x1 combined cycle
+- Asynchronous plant
+- Hybrid plant
+
+Each arrangement may have UATs, a two-winding or three-winding GSU, and relays at the generator terminals, on either side of the GSU, on the high-voltage side of a UAT and on the Elements that connect the GSU to the Transmission system.
+
+A three-winding GSU with a unit on each low-voltage winding is within every arrangement (part 3, entry 15). Several lines between the plant and the Transmission system are evaluated under the default of choice 2.4 (part 2).
+
+### 5.2 Reasons for "not supported"
+
+The tool knows six reasons for "not supported". For an element with such a reason nothing is calculated, and the tool shows no number. The status stays "Not supported" until an override of the engineer supplies what the reason leaves open, or until the engineer records an own evaluation (part 6).
+
+Each reason below has four lines: the message, the way forward that is shown with it, what an override must supply, and whether the request for support of part 5.4 is shown. A name in braces stands for the equipment that the message names.
+
+#### Parallel paths around the element
+
+- Message: "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries."
+- Way forward: "Set an override with the application and the generating units to evaluate it for, or with the criterion entered in full: the application, the option, the criterion and the voltage. On one of several export lines: set the compliance choice for parallel export paths to all connected generation. Every such element is then evaluated for all the generation connected to it. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025."
+- What an override must supply: The application and the generating units of the criterion. A generator-side application also needs the option and the voltage. Or an override that enters every quantity of the limit: the application, the option, the criterion and the voltage (for Options 3 and 6: the application, the option and the voltage).
+- Request for support: shown.
+
+#### GSU transformers in parallel with different ratios
+
+- Message: "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio."
+- Way forward: "Draw them as one equivalent transformer (the impedance of the parallel combination on one MVA base, the ratio in service) and record this as an assumption, or set an override with the option and the voltage at the relay location."
+- What an override must supply: The option and the voltage at the relay location.
+- Request for support: shown.
+
+#### No criterion in Table 1
+
+- Message: "Table 1 has no criterion for this relay type at this location."
+- Relay types concerned: a 21 or a 51V-C at a UAT; a 51V-C on the Elements that connect the GSU to the Transmission system.
+- Way forward: "Set an override with the application and the option to use and, where they cannot be derived, the criterion and the voltage; or record your own evaluation."
+- What an override must supply: The application and the option, both entered and admissible for the element (design rules, section 16.4, rule 1). The generation and the voltage are entered where the tool derives none.
+- Request for support: not shown. The reason is a property of Table 1 and not of the tool.
+
+#### UAT feeder that supplies other equipment
+
+- Message: "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone."
+- Way forward: "Set an override with Option 13a and the criterion to use; or, where the current was measured at these current transformers, with Option 13b and that statement as the reason; or record your own evaluation."
+- What an override must supply: Option 13a and the criterion. Or Option 13b, where every unit auxiliary transformer of the element has a usable measurement (design rules, section 9.4). The reason of the override then states that the current was measured at the current transformers of the element.
+- Request for support: shown.
+
+#### Summed current inputs with different CT ratios
+
+- Message: "This element sums current inputs with different CT ratios. The tool converts a setting through one ratio."
+- Way forward: "Enter the element on one current input with the ratio the relay scales the sum to and record this as an assumption, or record your own evaluation."
+- What an override must supply: Nothing: no override lifts this reason. The element is entered on one current input and this is recorded as an assumption (design rules, section 11.4), or an own evaluation is recorded.
+- Request for support: shown.
+
+#### Generating unit behind a UAT
+
+- Message: "Generating unit {name} is connected on the low-voltage side of unit auxiliary transformer {name}. The tool treats a unit auxiliary transformer as a load and does not place this unit."
+- Way forward: "Remove the unit if it is not a generating unit of the study and record this as an assumption, or give the transformer the role GSU if the unit exports through it."
+- What an override must supply: An override that enters every quantity of the limit: the application, the option, the criterion and the voltage (for Options 3 and 6: the application, the option and the voltage).
+- Request for support: shown.
+
+### 5.3 An arrangement that is evaluated in part
+
+One neighbouring arrangement is not flagged. The tool evaluates it in part and raises a warning on the element in this case:
+
+> Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are.
+
+### 5.4 How to ask for support
+
+To ask for this arrangement to be supported, open an issue at https://github.com/taylorcreekbaum/prc025-tool/issues. Issues are public: leave out plant names and plant data.
+
+The interface shows this sentence below a reason, except below "No criterion in Table 1". The report prints each reason and how the engineer resolved it, without the sentence.
+
+## 6. The override of the engineer
+
+Whatever the tool determines for an element, the engineer can replace, with a reason. The override is kept for each element. The element dialog holds it in the section "Engineer's determination". It has three kinds:
+
+- Another calculation. The engineer determines the application, the option that decides, the generating units of the criterion or the criterion itself, and the voltage.
+- Not subject to the standard. The engineer states that the element is not subject to PRC-025.
+- Own evaluation. The engineer records an evaluation made outside the tool, where the tool gives no verdict.
+
+### 6.1 Another calculation: what can be entered
+
+Each quantity is the value of the override when it is entered. Otherwise it is the value that the tool derives.
+
+- The application: the rows of Table 1 to use. It is one of the nine applications of part 6.3.
+- The option that decides. Under an application with synchronous and asynchronous generation it is the option for synchronous generation of the pair.
+- The generating units of the criterion.
+- The criterion itself, as MW and Mvar including the 115 %, 130 % or 150 % of the row. The tool applies no factor of Table 1 to it.
+- The voltage, in kV line-to-line. The tool applies no per-unit factor, ratio or tap to it.
+- The reason, the reference, the author and the date.
+
+The generating units and the criterion exclude each other. A criterion or a voltage needs the option. No entered value is ignored silently: an override that cannot be applied makes the element incomplete, and the tool says why.
+
+### 6.2 The boundary: the measured quantity
+
+The only boundary is the measured quantity: an impedance criterion for a distance element, a current criterion for an overcurrent element. An overcurrent criterion cannot be selected for a distance element, nor the reverse. The option must also be an option of the application in effect.
+
+- Impedance criterion, for relay type 21: Options 1a, 1b, 1c, 4, 7a, 7b, 7c, 10, 14a, 14b and 17.
+- Current criterion, for relay types 50, 51, 67, 51V-R, 51V-C, L, S and I: Options 2a, 2b, 2c, 5a, 5b, 8a, 8b, 8c, 9a, 9b, 9c, 11, 12, 13a, 13b, 15a, 15b, 16a, 16b, 18 and 19.
+- Current criterion, for relay type 51V-C only: Options 3 and 6.
+
+### 6.3 What the tool evaluates without an override
+
+Without an override the tool evaluates the options below, by application and by relay type. A pair such as 7a+10 is the option for synchronous generation and the option for asynchronous generation of a plant with both.
+
+- Synchronous generating unit
+  - 21: Options 1a, 1b and 1c
+  - 50, 51, 51V-R, L, S, I: Options 2a, 2b and 2c
+  - 67: Options 2a, 2b and 2c
+  - 51V-C: Option 3
+- Asynchronous generating unit
+  - 21: Option 4
+  - 50, 51, 51V-R, L, S, I: Options 5a and 5b
+  - 67: Options 5a and 5b
+  - 51V-C: Option 6
+- Generator side of the GSU, synchronous generation
+  - 21: Options 7a, 7b and 7c
+  - 50, 51, 51V-R, L, S, I: Options 8a, 8b and 8c
+  - 67: Options 9a, 9b and 9c
+  - 51V-C: Option 3
+- Generator side of the GSU, asynchronous generation only
+  - 21: Option 10
+  - 50, 51, 51V-R, L, S, I: Option 11
+  - 67: Option 12
+  - 51V-C: Option 6
+- Generator side of the GSU, synchronous and asynchronous generation
+  - 21: Options 7a+10, 7b+10 and 7c+10
+  - 50, 51, 51V-R, L, S, I: Options 8a+11, 8b+11 and 8c+11
+  - 67: Options 9a+12, 9b+12 and 9c+12
+  - 51V-C: Option 3
+- Unit auxiliary transformer (UAT)
+  - 21: no criterion in Table 1
+  - 50, 51, 51V-R, L, S, I: Options 13a and 13b
+  - 67: Options 13a and 13b
+  - 51V-C: no criterion in Table 1
+- Elements that connect the GSU to the Transmission system, synchronous generation
+  - 21: Options 14a and 14b
+  - 50, 51, 51V-R, L, S, I: Options 15a and 15b
+  - 67: Options 16a and 16b
+  - 51V-C: no criterion in Table 1
+- Elements that connect the GSU to the Transmission system, asynchronous generation only
+  - 21: Option 17
+  - 50, 51, 51V-R, L, S, I: Option 18
+  - 67: Option 19
+  - 51V-C: no criterion in Table 1
+- Elements that connect the GSU to the Transmission system, synchronous and asynchronous generation
+  - 21: Options 14a+17 and 14b+17
+  - 50, 51, 51V-R, L, S, I: Options 15a+18 and 15b+18
+  - 67: Options 16a+19 and 16b+19
+  - 51V-C: no criterion in Table 1
+
+Naming one of the options of the element's own line, and nothing else, is an election. An election needs no reason and is not counted as an override. The report prints it as "Elected option" in the basis of the study.
+
+### 6.4 Not subject to the standard: the statements
+
+The engineer picks one of the four statements that the standard knows, or enters another reason:
+
+- The element is not load-responsive.
+- The relay is on a Transmission line that is not used exclusively to export energy from the plant.
+- A UAT relay whose operation does not trip the generator.
+- The supervisory element of a communication-assisted scheme that cannot trip for loss of communications.
+
+The tool accepts the statement on any element and never verifies it. It still evaluates the element without the statement and shows the outcome. The reader sees what the element would be if the statement did not hold.
+
+The tool keeps one check. It raises a warning in this case:
+
+> The engineer states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named.
+
+### 6.5 Own evaluation
+
+An own evaluation is admissible only where the tool gives no verdict of its own: without the override the status is "Not supported" or "Incomplete". The override calculates nothing. The status is "Evaluated by the engineer" and never "Compliant", and nowhere does the tool state that the setting meets a criterion.
+
+### 6.6 The reason
+
+An override needs a reason, an author and a date. A reference is also required for a statement, for an own evaluation, and whenever a criterion or a voltage is entered. The tool requires the reason and does not judge it. A required field that is empty makes the element incomplete.
+
+The exception is the election of part 6.3, which needs no reason.
+
+### 6.7 How an overridden result is shown and counted
+
+The status of the element says that it rests on the engineer: "Compliant (override)", "Non-compliant (override)", "Not applicable (engineer's statement)" or "Evaluated by the engineer". "Excluded (override)" and "Not applicable (override)" are shown where the element has that status only with its override.
+
+The result without the override is kept beside it. The detail of the element shows two columns, "determined by the tool" and "set by the engineer", and the reason. Beside a statement and an own evaluation the status that the tool determines without the override is shown.
+
+Where the tool has its own value for an entered quantity, it shows both. It raises a warning in this case:
+
+> A value entered in an override gives a less restrictive limit than the value the tool determines for the same option: a smaller criterion, for a distance element a criterion at a smaller angle, a higher voltage, or generating units that are only a part of those behind the element.
+
+The count of compliant elements holds only the verdicts that the tool determined itself. The report counts apart: compliant by the engineer's override, non-compliant by the engineer's override, evaluated by the engineer, and not applicable by the engineer's statement. The roll-up of a relay reads, for example, "Compliant, 2 by override".
+
+Every override that needs a reason is printed in the basis of the study, in the group "Determinations per element". It is printed with its kind, reason, reference, author and date, and with what the tool determined without it.
+
+## 7. Assumptions and notes of the engineer
+
+The engineer can add assumptions of their own and add wording to an entry that the software made. Neither changes a number: a number is changed by an input, a compliance choice or an override.
+
+### 7.1 Assumptions of the engineer
+
+The engineer adds an assumption in the panel "Basis" with "Add assumption". It has a title, a statement in the engineer's words, what it applies to, a reference, an author and a date. It applies to the elements, relays or breakers with a trip unit that it names. In every other case it holds for the whole study.
+
+The statement, the author and the date are required. The tool raises a warning in this case:
+
+> An assumption of the engineer has no statement, no author or no date; it is printed as incomplete.
+
+Where the way forward of a "not supported" reason changes how the plant is drawn, the interface offers the same dialog, filled in with the equipment concerned.
+
+### 7.2 Notes on what the software states
+
+A note is the wording of the engineer on an entry that the software made: a justification, a plant-specific basis or a disagreement. It is written with "Edit wording". A note can be written for a compliance choice, an assumption of the software, a selection made through an input and the operating configurations.
+
+A note never replaces the statement of the software. The statement is always printed, and the note is printed with it under "Engineer's wording". The report therefore cannot state something that the calculation did not do.
+
+A note belongs to the state of its entry at the time it was written: the option of a choice, the entered values, the breakers drawn open. When that state changes, the note is kept and is printed under "Engineer's wording, written for:" with what it was written for. No note is dropped silently.
+
+The tool raises a warning in this case:
+
+> A note of the engineer on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current.
+
+### 7.3 Where it is printed
+
+The report has a part "Basis of the study" with eight groups, each a section of its own:
+
+1. Compliance choices
+2. Operating configurations
+3. Assumptions of the software that were applied
+4. Selections made through inputs
+5. Assumptions of the engineer
+6. Determinations per element
+7. Elements not supported
+8. Stale and orphan notes
+
+A group without an entry is printed with the sentence "None." and is never left out. Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. The panel "Basis" of the interface shows the same groups.

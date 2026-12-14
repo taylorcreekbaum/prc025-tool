@@ -269,6 +269,7 @@ types are generated from the Rust types with ts-rs):
 | `parse_project(json)`, `normalize_project_json(json)` | The same without the report. |
 | `evaluate(&Project)`, `evaluate_json(json)` | Project in, `Evaluation` out. Total: never fails, never panics. |
 | `study_fingerprint(&Project)` | Fingerprint of the study data (section 21.2). |
+| `engineering_basis_markdown()` | The document `docs/engineering-basis.md` as Markdown, rendered from `catalog()` (section 22.6). |
 
 `evaluate` is deterministic: the same project gives the same evaluation,
 byte for byte, on every platform.
@@ -4239,7 +4240,7 @@ is written from.
 | `statement` | The assumption, in short sentences, one statement in each. |
 | `origin` | `standardText`, `standardWorkedExample` or `engineeringJudgement` (`AssumptionOrigin`). |
 | `reference` | Where it comes from: the passage of the standard first, where there is one, with the page for an example of the Application Guidelines, then the section of this document, written "design rules, section ...". |
-| `effect` | `conservative`, `neutral` or `lessConservative`, relative to the literal text of the standard. `neutral` is also given where the standard has no text to compare with. |
+| `effect` | `conservative`, `neutral` or `lessConservative`, relative to the literal text of the standard. `conservative`: the tool gives the more restrictive setting limit, or it withholds a pass. `neutral`: no effect on the setting limit; it is also given where the standard has no text to compare with. `lessConservative`: the tool gives the less restrictive setting limit. |
 | `extendsTable1` | True when the entry applies a row or a method beyond the literal rows of Table 1. |
 | `howToChange` | The input, the choice or the override that changes it, or "Fixed.". |
 
@@ -4342,10 +4343,10 @@ its own (table at the end of section 23).
 | `uat-limits-summed` | `optionsAndCriteria` | Several UATs behind one set of CTs | Where the current transformers of an element carry several unit auxiliary transformers, the limit of Option 13a is 150 % of the sum of their rated currents. The limit of Option 13b is 150 % of the sum of their measured currents. | `engineeringJudgement` | Table 1, Options 13a and 13b; design rules, section 9.4 | `neutral` | false | An override of the element with Option 13a and the criterion (design rules, section 16.4). | under the application `uat` with two or more UATs of the element (section 9.4) | 16 |
 | `uat-measurement-at-real-power-basis` | `optionsAndCriteria` | UAT measurement and the Real Power basis | A measured UAT current is accepted for Option 13b only when it was taken at or above the Real Power basis of the generating units entered as associated with the UAT. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability. For an asynchronous resource it is the MVA basis times the rated power factor. | `engineeringJudgement` | Table 1, Option 13b; design rules, section 9.4 | `conservative` | false | The measurement and the associated generating units entered on the unit auxiliary transformer. | with a UAT whose measurement was compared with the Real Power basis of its associated units (section 9.4) | 17 |
 | `strict-comparison` | `optionsAndCriteria` | Strict comparison | A setting equal to its limit does not pass. Table 1 says "shall be set less than" for impedance and voltage settings and "greater than" for overcurrent settings. | `standardText` | Table 1, column Setting Criteria; design rules, section 10.2 | `neutral` | false | Fixed. | with at least one calculated option | 28 |
-| `verdict-by-any-met-option` | `optionsAndCriteria` | Verdict over the options | Where no option is elected, the element is compliant when its setting meets at least one option that could be calculated, Option 5b included. The met option with the largest margin is reported as governing. Among equal margins it is the more precise one. | `engineeringJudgement` | Design rules, section 10.3 (design decision D1) | `neutral` | false | An option elected for the element (design rules, section 16.4). | whose verdict was formed with no option elected (`governingBasis` is `largestMargin` or `smallestShortfall`) | 29, 69 |
+| `verdict-by-any-met-option` | `optionsAndCriteria` | Verdict over the options | Where no option is elected, the element is compliant when its setting meets at least one option that could be calculated, Option 5b included. The met option with the largest margin is reported as governing. Among equal margins it is the more precise one: a "c" option before a "b" option, and a "b" option before the others. | `engineeringJudgement` | Design rules, section 10.3 (design decision D1) | `neutral` | false | An option elected for the element (design rules, section 16.4). | whose verdict was formed with no option elected (`governingBasis` is `largestMargin` or `smallestShortfall`) | 29, 69 |
 | `ct-rating-multiple-of-programmed-secondary` | `settingsAndRatios` | Multiples of the CT rating | A setting in multiples of the CT rating refers to the rated current of the relay input. Where that is not entered, it refers to the CT secondary current programmed in the relay. | `engineeringJudgement` | Design rules, section 11.1 | `neutral` | false | The input rated current entered for the relay input. | with a setting in the unit `multipleOfCtRating` on an input whose `ratedCurrentA` is not entered | 37 |
 | `delta-ct-overcurrent-by-sqrt3` | `settingsAndRatios` | Overcurrent pickup on delta-connected CTs | The pickup of an overcurrent element on delta-connected current transformers is converted to primary amperes with the factor 1 divided by the square root of 3. The result is the balanced line current at which the relay current equals the pickup. | `engineeringJudgement` | Design rules, section 11.2, step 2 | `neutral` | false | The connection entered for the current transformer. | of type 50, 51 or 67 whose installed CTs are delta-connected | 30 |
-| `installed-ratios-used` | `settingsAndRatios` | Installed ratios decide | Where the ratio programmed in the relay differs from the installed CT or VT ratio, the setting is converted to primary quantities through the installed ratio, whatever its stated source. The verdict is formed on that value at once. | `engineeringJudgement` | Design rules, section 11.3, and section 16.1, note 11 | `neutral` | false | The installed ratio and its stated source on the CT or VT, or the ratio programmed in the relay. | that uses a mismatched ratio (section 11.3, item 4) | (31) |
+| `installed-ratios-used` | `settingsAndRatios` | Installed ratios decide | Where the ratio programmed in the relay differs from the installed CT or VT ratio, the setting is converted to primary quantities through the installed ratio, whatever its stated source. The verdict is formed on that value. It does not wait for the installed ratio to be confirmed. | `engineeringJudgement` | Design rules, section 11.3, and section 16.1, note 11 | `neutral` | false | The installed ratio and its stated source on the CT or VT, or the ratio programmed in the relay. | that uses a mismatched ratio (section 11.3, item 4) | (31) |
 | `distance-tested-along-load-ray` | `distanceElements` | Test of a distance characteristic | A distance element is tested along the ray at the load angle of the option. It must not operate at any impedance on that ray from the limit outward. For a mho characteristic through the origin this is the formula of the standard's examples. | `engineeringJudgement` | Design rules, section 12.2 | `neutral` | false | Fixed. | of type 21 with at least one calculated option | 32 |
 | `distance-orientation-tested` | `distanceElements` | Orientation of a distance element | A distance element directional toward the generating units is tested with its characteristic turned by 180 degrees. It leaves the study only when that characteristic cannot operate for exported load. A distance element without a stated direction is tested as entered and reversed. The larger reach along the load ray decides. | `engineeringJudgement` | Design rules, sections 9.1 and 12.1 | `conservative` | false | The direction entered for the element. | of type 21 and class `generatorSide` or `interconnection` whose direction is `towardGeneration` or `nonDirectional` (sections 9.1 and 12.1) | 46 |
 | `restraint-multiplier-from-points` | `voltageDependentOvercurrent` | Restraint characteristic of a 51V-R | The multiplier of a voltage-restrained overcurrent element (51V-R) at the voltage of the option is read from the entered points of its restraint characteristic by straight lines. Outside the points the first and the last multiplier are held. At a step the lower multiplier is taken. | `engineeringJudgement` | Design rules, section 13.1, comparison 2 | `conservative` | false | The restraint characteristic entered for the element. | of type 51V-R for which the comparison at the option's voltage was calculated (section 13.1) | 33 |
@@ -4483,7 +4484,7 @@ an input like any other: it is reported with its provenance in
 | `simulation-bounds-every-configuration` | Simulation result without a configuration | The engineer entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own. | `simulations[].configurationId` of an element | Design rules, section 8.7, rule 2 (design decision D7) |
 | `capability-curve-interpolation` | Interpolation of a capability curve | Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. | `component.capabilityCurve.interpolation` of an asynchronous resource | Design rules, section 14.3, item 2 |
 | `delta-ct-conversion` | Conversion on delta-connected CTs | For a distance or voltage-dependent element on delta-connected current transformers the engineer entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them. | `deltaCtConversion.factor`, `deltaCtConversion.angleDeg` of an element | Design rules, section 11.2 |
-| `installed-ratio-source` | Source of an installed ratio that differs from the programmed ratio | The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. This is the source the engineer stated for it. A source stated as not verified says that nobody confirmed the value the verdict rests on. | `component.basis.source` of a CT or VT | Design rules, section 11.3, and section 16.1, note 11 |
+| `installed-ratio-source` | Source of an installed ratio that differs from the programmed ratio | The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the engineer stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on. | `component.basis.source` of a CT or VT | Design rules, section 11.3, and section 16.1, note 11 |
 
 1. An input of the list has one entry, key `input:<id>`, when at least one
    element uses it (table below). It is marked `userSelected` with the
@@ -4632,6 +4633,36 @@ entries of the record that each group prints:
 
 The report prints the texts of the record as they are. It derives no entry
 and re-words none.
+
+### 22.6 The document of the engineering basis
+
+`docs/engineering-basis.md` is the register of the engineering assumptions
+and compliance choices for a reader who has not seen the source. It has
+seven parts: how to read it; the compliance choices (section 22.2); the
+register of the software's assumptions by topic (section 22.1); the inputs
+the record lists (section 22.3); the supported arrangements and the "not
+supported" reasons (sections 1.3 and 16.3); the override (section 16.4);
+the assumptions and notes of the engineer (section 22.4).
+
+1. The file is generated. `engineering_basis_markdown()` of
+   `crates/engine/src/basis_doc.rs` renders it from `catalog()`. Every text
+   of an entry is the text of the catalogue, word for word. The module
+   holds the framing only: the introduction, the leads of the parts and
+   the labels. A framing sentence says in plain words what this document
+   says, and adds no rule.
+2. A test compares the file with the rendering and fails when they differ.
+   `PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis`
+   writes the file anew. The file is not edited by hand, and its first
+   line after the title says so.
+3. The document follows the rules of wording of section 22.1: no code
+   font, no field path, no name of the code, no e-mail address. It has no
+   table wider than three columns and no paragraph of more than four
+   sentences. Tests hold both. Another test holds what the document quotes
+   from the interface and the report against sections 1.3, 16.4, 21.1 and
+   22.5.
+4. While `evaluate` returns the diagnostic `engine-not-implemented`
+   (section 18), the document says so in its first part, with the text of
+   that diagnostic.
 
 ## 23. Points where the standard is silent
 

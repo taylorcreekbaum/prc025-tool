@@ -2,6 +2,7 @@
 //! keys, fingerprint, catalogue consistency and TypeScript export.
 
 mod basis;
+mod basis_doc;
 mod samples;
 
 use std::collections::BTreeSet;

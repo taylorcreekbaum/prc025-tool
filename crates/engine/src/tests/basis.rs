@@ -941,7 +941,7 @@ fn feature_request_contact_is_set() {
 
 /// The domain of the first e-mail address in a text: an at sign followed by
 /// a domain. `None` when the text holds no address.
-fn address_domain(text: &str) -> Option<String> {
+pub(super) fn address_domain(text: &str) -> Option<String> {
     text.match_indices('@').find_map(|(index, _)| {
         let domain: String = text[index + 1..]
             .chars()
@@ -959,7 +959,7 @@ fn address_domain(text: &str) -> Option<String> {
 /// a decision of the owner cited in another form than "design rules, section
 /// 8.5" and "design decision D2". `None` when the text is free of all of
 /// them.
-fn wording_fault(text: &str) -> Option<String> {
+pub(super) fn wording_fault(text: &str) -> Option<String> {
     if text.contains('`') {
         return Some("code font".to_string());
     }
@@ -1045,7 +1045,7 @@ fn rules_before_the_standard(reference: &str) -> bool {
 
 /// The texts of the catalogue that the engineer and the auditor read, each
 /// with the place it is from.
-fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
+pub(super) fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
     let mut texts: Vec<(String, String)> = Vec::new();
     let mut add = |place: String, text: &str| texts.push((place, text.to_string()));
     for topic in &catalog.assumption_topics {
