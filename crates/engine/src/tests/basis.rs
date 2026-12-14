@@ -113,7 +113,7 @@ fn register_table_matches_the_architecture() {
         "### 22.2 Compliance choices",
     );
     let catalog = catalog();
-    assert_eq!(catalog.assumptions.len(), 38);
+    assert_eq!(catalog.assumptions.len(), 51);
 
     // The fields of an entry, as the type holds them.
     let fields: BTreeSet<String> = table_rows(section, 2)

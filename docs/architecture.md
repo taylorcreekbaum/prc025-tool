@@ -370,7 +370,8 @@ not of one edge.
    MVA basis `MVA_b = max(MVA_n, reportedMva)` [Tool: Attachment 1 speaks of
    the capability reported to the Transmission Planner, Table 1 of the
    nameplate; the larger is used]. `P = MVA_b x ratedPf`,
-   `Q = MVA_b x sin(acos(ratedPf))`, Reactive Power toward the system [Ex].
+   `Q = MVA_b x sin(acos(ratedPf))`, Reactive Power toward the system [Ex;
+   register entry `asynchronous-criterion-at-rated-power-factor`].
    An entered `reportedMva` is listed in the basis record as a selection
    made through an input (section 22.3).
 4. A generating unit that reaches a grid symbol only through a
@@ -393,13 +394,19 @@ not of one edge.
    unit is taken out of service by an operating configuration (section 7),
    not by an open breaker.
 6. A reactive device contributes `ratedMvar`. Kind `synchronousCondenser`
-   is treated like the other kinds [Tool: the standard does not address it;
+   is treated like the other kinds [Tool: the standard does not name it.
+   Table 1 includes "any static or dynamic reactive power devices" in the
+   rows for asynchronous generation, and the condenser is taken as such a
+   device, without the 150 % that Table 1 applies to a synchronous
+   generating unit;
    register entry `synchronous-condenser-as-static-device`]. No diagnostic
    is raised: the register entry is listed on every element that has such a
    device in its part behind (section 5.4). Where the machine is to count
    for more than its rating, a higher `ratedMvar` is entered.
 7. Loads are never subtracted from generation and never enter a voltage
-   calculation (D2).
+   calculation (D2) [Std: Table 1 states the criteria for the gross
+   capability;
+   register entry `loads-not-subtracted`].
 
 ### 4.2 Transformer roles
 
@@ -476,7 +483,10 @@ A `line` is a series conductor with a nominal voltage (`nominalKv`, section
 8.1) and a length for the record. It carries no statement about its use,
 and no rule reads on which side of the GSU it lies: a cable or a bus duct
 on the generator side that is drawn with the line symbol is a conductor
-like any other.
+like any other. [Tool] A line has no impedance: no voltage drop and no
+loss is calculated along it, and the voltage at a relay is that at the
+GSU, referred through the ratios (section 8.2; register entry
+`ratio-chain-through-every-transformer`).
 
 1. Every relay with CTs on a line is in the study and is located by its
    cut like every other relay (sections 5 and 6): a relay at either end of
@@ -873,6 +883,9 @@ of role `gsu`. "Equals" and "smaller than" are the comparisons of section
 | 10 | Generator side, `B` asynchronous and smaller than `Z` | `generatorSide` | `asyncGenerator` | 4 to 6, Option 5b included |
 | 11 | Generator side, `B` asynchronous and equal to `Z` | `generatorSide` | `gsuAsync` | 10 to 12 |
 
+[Tool] An element that row 1 or row 5 takes out of the study lists the
+register entry `outside-table-1-by-location`.
+
 Rules that go with the table:
 
 1. Asynchronous generation is decided by the comparison of `B` with `Z`
@@ -1029,9 +1042,11 @@ each option, and documents the list.
    the option is that of the *most restrictive* configuration: the one with
    the smallest margin (section 10.2); among equals, the first. All
    configurations are listed in `OptionResult.configurations` with voltage,
-   load, limit and margin; the governing one is marked.
+   load, limit and margin; the governing one is marked [Tool:
+   register entry `most-restrictive-configuration-governs`].
 8. Reactive devices have no in-service state: they are included, by the
-   rules of section 5.6, in every configuration.
+   rules of section 5.6, in every configuration [Tool:
+   register entry `reactive-devices-in-every-configuration`].
 9. Options 13a and 13b do not depend on generation and are evaluated once.
 10. `unit-never-in-service` (Warning): a generating unit that is in service
     in none of the entered configurations. It is raised on every element
@@ -1121,7 +1136,10 @@ Every Table 1 voltage is a line-to-line voltage at the relay location.
 ### 8.1 Nominal voltage
 
 "Nominal voltage" is a system nominal voltage. It is never a transformer
-winding voltage (exception: Option 13a, by the text of Table 1).
+winding voltage (exception: Option 13a, by the text of Table 1) [Ex: the
+examples use the system nominal voltage of 345 kV with a GSU ratio of
+22 kV to 346.5 kV;
+register entry `nominal-voltage-is-system-nominal`].
 
 *Generator-side applications* (`syncGenerator`, `asyncGenerator`,
 `gsuSync`, `gsuAsync`, `gsuHybrid`: Options 1 to 12). `N_hs` is the
@@ -1451,7 +1469,11 @@ at least the sum of `MW_b` of the in-service synchronous units behind (for
 rule 3: of the unit itself); `configurationId`, when set, names an entered
 configuration that is evaluated for the element under its own id (section
 7, item 4). An entry that is not usable makes the option `invalidInputs`
-and raises `simulation-not-usable`. For an entry whose configuration is
+and raises `simulation-not-usable`. [Tool] The guidelines name the
+reported capability as the initial condition of the simulation; the tool
+asks for `MW_b`, which is the elected capability where one is entered
+(register entry `simulation-at-real-power-basis`). For an entry whose
+configuration is
 entered but not evaluated under its own id, the message names the id
 under which that configuration is evaluated for the element, or says that
 it is not evaluated for the element.
@@ -1573,14 +1595,18 @@ override, that of the selected application (section 8.1):
 | `towardAuxiliaryLoad` | `generatorSide`, `interconnection` | `direction-invalid-for-location`, `Incomplete` |
 | `nonDirectional`, `towardTransmission` | `generatorSide`, `interconnection` | evaluated (a 21 without a stated direction: in both orientations, section 12.1) |
 
+[Tool] An element other than a 21 that this table takes out of the study
+lists the register entry `outside-table-1-by-direction`. A 21 lists the
+register entry `distance-orientation-tested`.
+
 ### 9.2 Options for every application and element type
 
 Two tables decide the options of an element. Both are data of the
 catalogue (`catalog().families` and `catalog().derivedCells`), so that the
 interface limits the option list of an override from the same tables the
-engine checks. Two tests hold them: every option of Table 1 is in exactly
-one family, and every derived cell lies inside the family of its relay
-types. A third test compares the catalogue with the two tables below.
+engine checks. One test holds them: every option of Table 1 is in exactly
+one family, every derived cell lies inside the family of its relay types,
+and the catalogue equals the two tables below.
 
 A `FamilyInfo` holds `id` (`impedance` or `current`, `OptionFamily`),
 `elementTypes` (the element types of the family, as `FunctionCode`),
@@ -1732,7 +1758,9 @@ of the pair. [Tool] It is used in every configuration of a hybrid
 application, including one with only asynchronous units in service.
 
 Limits, with `V` the voltage of the option in kV (section 8.8) and `S_c` in
-MVA:
+MVA [Ex: balanced three-phase quantities, line-to-line voltages and
+three-phase powers, as in the example calculations;
+register entry `limit-from-criterion-and-voltage`]:
 
 | Element | Limit | Requirement |
 | --- | --- | --- |
@@ -1856,7 +1884,12 @@ configuration; a configuration that cannot be calculated is listed with
 settings and "greater than" for overcurrent settings. The comparisons are
 strict: a setting equal to its limit does not pass. They are made in primary
 quantities, the setting converted through the installed instrument
-transformers (section 11).
+transformers (section 11). [Tool] The setting is compared as set: no
+tolerance of the relay is applied outside Option 5b (section 14.2;
+register entry `setting-compared-as-set`). The comparison is made on the
+reach, the pickup or the control voltage whatever the time delay of the
+element: the operating time is read by Option 5b and by the checks of
+Exclusions 6 and 7 alone (register entry `time-delay-not-credited`).
 
 | Element | Passes when | `marginPercent` |
 | --- | --- | --- |
@@ -1988,6 +2021,10 @@ basis is line-to-neutral; `I_base = baseCurrentA`, else
 `Z_base = baseKv^2 / baseMva` primary ohms.
 
 ### 11.2 Conversion table
+
+[Tool] Instrument transformers are taken as ideal: a setting is converted
+through the ratio alone; no ratio error, phase error or saturation is
+modelled (register entry `setting-compared-as-set`).
 
 Step 1, entered value `x` to relay terminals:
 
@@ -2393,7 +2430,7 @@ pass because of it.
 ### 14.2 Tolerances
 
 Used by Option 5b and by the checks of Exclusions 6 and 7; not applied to
-the pickup comparison of the other options.
+the pickup comparison of the other options (section 10.2).
 
 - Lowest pickup: `I_low = I_pickup x (1 - minusPercent/100)` (`percent`) or
   `I_pickup x noTripMultiple` (`band`).
@@ -2467,7 +2504,9 @@ static or dynamic reactive devices (Figure A).
    is the upper bound, reached with every contribution in phase. It is
    never below the vector sum (3690 A on the example, 6.35 % higher), so
    `arithmetic` can fail an element that the default passes and never the
-   reverse.
+   reverse. The text of the guidelines for Option 5b (page 42) speaks of
+   "summing the total current capability"; `arithmetic` is the literal
+   reading of that text, and the passage of the choice cites it.
 
    A field that is not entered takes the default and is reported as
    "default of the software"; an entered value, also
@@ -2484,7 +2523,8 @@ static or dynamic reactive devices (Figure A).
    element pass that operates at the rated output of the resource (40 MVA,
    1054 A: a curve that falls to 0.9 gives 949 A and a pickup of 960 A
    would meet the test). A manufacturer curve on another base is converted
-   to the basis current before it is entered.
+   to the basis current before it is entered
+   (register entry `capability-in-multiples-of-basis-current`).
 
 ### 14.4 The Option 5b test
 
@@ -2546,7 +2586,8 @@ raised on the element (section 10.3).
 An exclusion is claimed with `ProtectionElement.exclusion`. Exclusion 8 is
 stated on the trip unit. The engine checks what the model lets it check; for
 the rest it requires the entity's justification and evidence and reports the
-claim as "claimed, not verified by the tool". Every claim, and every trip
+claim as "claimed, not verified by the tool" [Tool:
+register entry `exclusions-claimed-not-verified`]. Every claim, and every trip
 unit stated non-adjustable, is an entry of the basis record (key
 `exclusion:<elementId>`, section 22).
 
@@ -4155,7 +4196,7 @@ force when it was calculated.
 | `kind` | `choice`, `softwareAssumption`, `inputSelection`, `operatingConfigurations`, `electedOption`, `elementOverride`, `exclusion` or `userAssumption` (`BasisKind`). |
 | `source` | `softwareDefault` or `userSelected` (`BasisSource`). Shown as "default of the software" and "selected by the engineer". |
 | `origin` | `standardText`, `standardWorkedExample`, `engineeringJudgement` or `userChoice` (`BasisOrigin`). An entry of the catalogue, a register entry or an option of a choice, has one of the first three (`AssumptionOrigin`); `userChoice` is the origin of what the engineer selected or entered. Shown as "text of the standard", "worked example", "engineering judgement" and "choice of the engineer". |
-| `extendsTable1` | True when the entry applies a row or a method beyond the literal rows of Table 1 (section 22.1, rule 5). |
+| `extendsTable1` | True when, by the entry, the element is evaluated although no row of Table 1 is written for its relay type at its location or for its arrangement (section 22.1, rule 5). |
 | `title` | Short name. |
 | `statement` | What is in effect, as a sentence. For an entry the software made it is the software's own text, which the engineer cannot change; it is always printed. |
 | `state` | What is in effect, in a fixed short form written by the engine: the option of a choice, the entered values, the devices drawn open. Numbers in it follow section 17.4. A note of the engineer is held against it (section 22.4). |
@@ -4238,10 +4279,10 @@ is written from.
 | `topic` | The topic the entry is listed under, one of the closed list below (`AssumptionTopic`). The interface and the report group the register by it. |
 | `title` | Short name. |
 | `statement` | The assumption, in short sentences, one statement in each. |
-| `origin` | `standardText`, `standardWorkedExample` or `engineeringJudgement` (`AssumptionOrigin`). |
+| `origin` | `standardText`, `standardWorkedExample` or `engineeringJudgement` (`AssumptionOrigin`). `standardText`: the requirement, Attachment 1 or Table 1 states it. `standardWorkedExample`: a convention of an example calculation of the Application Guidelines. `engineeringJudgement`: a rule of the tool where these are silent or do not decide the point. A passage of the Application Guidelines that is no example calculation does not change the origin; the reference cites it. |
 | `reference` | Where it comes from: the passage of the standard first, where there is one, with the page for an example of the Application Guidelines, then the section of this document, written "design rules, section ...". |
-| `effect` | `conservative`, `neutral` or `lessConservative`, relative to the literal text of the standard. `conservative`: the tool gives the more restrictive setting limit, or it withholds a pass. `neutral`: no effect on the setting limit; it is also given where the standard has no text to compare with. `lessConservative`: the tool gives the less restrictive setting limit. |
-| `extendsTable1` | True when the entry applies a row or a method beyond the literal rows of Table 1. |
+| `effect` | `conservative`, `neutral` or `lessConservative`, relative to the literal text of the standard or, where that text is silent, to the method of its worked example. `conservative`: the tool gives the more restrictive setting limit, or it withholds a pass. `neutral`: no effect on the setting limit; it is also given where the standard has neither a text nor a worked example to compare with. `lessConservative`: the tool gives the less restrictive setting limit. |
+| `extendsTable1` | True when, by the entry, the element is evaluated although no row of Table 1 is written for its relay type at its location or for its arrangement. An entry that only says how a quantity inside a written row is obtained is not marked (rule 5). |
 | `howToChange` | The input, the choice or the override that changes it, or "Fixed.". |
 
 *Wording.* The texts of the catalogue that the engineer and the auditor
@@ -4305,7 +4346,13 @@ in this order:
    review step follows: the verdict stands, and the entry says on what it
    rests. For every other entry of the record `extendsTable1` is false: an
    option elected outside the derived cell is documented by the override
-   itself (section 9.2).
+   itself (section 9.2). An entry that only says how a quantity inside a
+   written row is obtained is not marked: the ratio chain
+   (`ratio-chain-through-every-transformer`), the flow for the calculated
+   voltage (`calculated-voltage-flow-of-the-zone`) and the reactive
+   devices added at 130 % (option `addAt130Percent` of the choice
+   `reactive-devices-with-synchronous`). Its `effect` says in which
+   direction it acts.
 6. An assumption of the software is changed where `howToChange` points: by
    an input, a compliance choice, an operating configuration or an
    override. Its text is not edited. The engineer adds wording to it by a
@@ -4333,7 +4380,7 @@ its own (table at the end of section 23).
 | `most-restrictive-configuration-governs` | `generationAndConfigurations` | The most restrictive configuration governs | Every option is calculated for every operating configuration that is evaluated for the element. The result of the option is that of the configuration with the smallest margin. It is not always the configuration with the most units in service. An option is met only when it is met in every one of these configurations. An option that cannot be calculated in one of them is not available. Where configurations are entered, only these are evaluated: the tool adds none. A warning says when none of them has all units behind the element in service, the generation that Table 1 names. | `engineeringJudgement` | Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, items 7 and 11, and sections 10.1 and 10.2 (design decision D2) | `conservative` | false | The operating configurations of the study. | for which at least one configuration is evaluated (section 7, item 7) | 52, 76 |
 | `asynchronous-resources-in-service-together` | `generationAndConfigurations` | Asynchronous resources as one group | Where no operating configuration is entered, the asynchronous resource symbols relevant to an element are taken in service or out of service together, as one group. Every combination of the synchronous units is evaluated with the group in service and out of service. | `engineeringJudgement` | Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 5 | `neutral` | false | The operating configurations of the study. | whose relevant units hold two or more resource symbols, when no configuration is entered (section 7, item 5) | 3 |
 | `nominal-voltage-is-system-nominal` | `voltage` | Nominal voltage | The nominal voltage of Table 1 is the system nominal voltage entered in the drawing. It is never the rated or tap voltage of a transformer winding. For a relay on the generator side of the GSU it is the nominal voltage entered at the high-voltage terminals of the GSU. For a relay on the Elements that connect the GSU to the Transmission system it is the nominal voltage entered at the relay location. Option 13a is the exception: Table 1 writes it for the winding nominal voltage of the unit auxiliary transformer. | `standardWorkedExample` | Table 1, column Bus Voltage; Application Guidelines, example calculations, input values, page 57, and Option 2a, pages 67 and 68; design rules, section 8.1 | `neutral` | false | The nominal voltage entered for the bus, the line or the grid symbol. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | with a calculated option other than Options 13a and 13b | 80 |
-| `ratio-chain-through-every-transformer` | `voltage` | Ratio chain | The voltage at a relay on the generator side of the GSU is referred through the in-service ratio of every transformer between the relay and the GSU, the GSU included. The voltage rise across the transformers between the relay and the GSU is neglected, which gives the lower voltage. Table 1 names the GSU turns ratio only. A line or a cable has no impedance in the tool. No voltage drop and no loss is calculated along it. | `engineeringJudgement` | Table 1, column Bus Voltage (the turns ratio of the generator step-up transformer); design rules, sections 4.3, 8.2 and 8.5 | `conservative` | false | The rated voltages and the tap changer data of the transformers. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | whose ratio chain (section 8.2) holds a transformer other than the GSU | 18 |
+| `ratio-chain-through-every-transformer` | `voltage` | Ratio chain | The voltage at a relay on the generator side of the GSU is referred through the in-service ratio of every transformer between the relay and the GSU, the GSU included. The voltage rise across the transformers between the relay and the GSU is neglected, which gives the lower voltage. Table 1 names the GSU turns ratio only. A line or a cable has no impedance in the tool. No voltage drop and no loss is calculated along it. | `engineeringJudgement` | Table 1, column Bus Voltage (the turns ratio of the generator step-up transformer); design rules, sections 4.3, 8.2 and 8.5 | `conservative` | false | The rated voltages and the tap changer data of the transformers. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | whose ratio chain (section 8.2) holds a transformer other than the GSU, or with a `line` on the path from the relay location node to `N_hs` | 18 |
 | `ltc-at-lowest-voltage-end` | `voltage` | On-load tap changer | An on-load tap changer on the GSU is taken at the tap that gives the lowest generator bus voltage, as Attachment 1 requires. The tool treats an on-load tap changer on a transformer between the relay and the GSU in the same way: it is taken at the end of its range that gives the lowest voltage at the relay. The standard does not state this for such a transformer. | `standardText` | Attachment 1, Transformers (the tap that results in the lowest generator bus voltage); design rules, section 8.3, item 3 | `conservative` | false | The on-load tap changer data of the transformer. | whose ratio chain holds a transformer with `ltc` entered | 19 |
 | `no-ltc-unless-entered` | `voltage` | No on-load tap changer unless entered | A transformer for which no on-load tap changer is entered is taken to have none. Its ratio is formed from the rated voltages, or from the in-service tap voltage of a stated de-energised tap changer. | `engineeringJudgement` | Design rules, section 8.3, items 1, 2 and 5 | `neutral` | false | The on-load tap changer data and the de-energised tap changer data of the transformer. | whose ratio chain holds a transformer without `ltc` | 20 |
 | `calculated-voltage-per-unit-convention` | `voltage` | Per-unit convention of the calculated voltage | For a calculated voltage the impedance of the GSU is used as entered, on its own MVA base. The voltage bases are the system nominal voltage on the high side and that voltage times the in-service ratio on the low side. No correction is made for the difference between winding voltage and nominal voltage. | `standardWorkedExample` | Attachment 1, Transformers (the nameplate impedance at the nominal turns ratio); Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65; design rules, section 8.5 (per-unit system) | `neutral` | false | Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | with an option whose voltage is calculated (`VoltageBasis.kind` is `calculatedTwoWinding` or `calculatedThreeWinding`) | 21 |
@@ -4377,7 +4424,10 @@ engineers decide it differently, the engineer chooses. There are four
 choices, all study-wide. The default is the reading of the standard's own
 text or worked example; the stricter reading is the other option. The
 exception is the fourth choice, where the diagram allows one calculation
-only and the other option is the flag.
+only and the other option is the flag. For `capability-sum` both readings
+come from the Application Guidelines: the default is the method of their
+example calculation, and the stricter option is the literal reading of
+their text for Option 5b (page 42), which the passage of the choice cites.
 
 The choices are data of the catalogue (`catalog().choices`, type
 `ChoiceInfo`; the ids are the closed set `ChoiceId`):
@@ -4399,8 +4449,8 @@ The four choices, in the order of the catalogue:
 | `id`, `field`, point of section 23 | `question` | `defaultOption` and `defaultReason` | The more conservative option and `conservativeNote` | `passage` | `affects` |
 | --- | --- | --- | --- | --- | --- |
 | `restrained-overcurrent-voltage`, `study.restraintEvaluation`, point 33 | "A voltage-restrained overcurrent element (51V-R): which pickup is compared with the limit?" | `atFullVoltage`. Table 1 states the criterion for the pickup setting. The example calculation for Option 2a of the Application Guidelines, pages 67 and 68, treats 50, 51 and 51V-R alike. | `atCalculatedVoltage`. The restraint multiplier never exceeds 1. Example of the design rules, section 10.2: pickup 45000 A, limit 42991 A, restraint multiplier 0.90 at 0.90 per unit voltage. The effective pickup is 40500 A, and the margin of +4.7 % becomes -5.8 %. | Table 1, column Setting Criteria of Options 2a to 2c and 5a. | 2a, 2b, 2c, 5a, 8a, 8b, 8c, 11, 13a, 13b, 15a, 15b, 18 (from 8a on for a 51V-R, which those rows do not name) |
-| `capability-sum`, `study.capabilitySum`, point 34 | "Option 5b: how are the capabilities of the resources and reactive devices behind the element added?" | `vectorAtRatedPowerFactor`. It is the method of the standard's own example calculation for Option 5b (Application Guidelines, pages 79 and 80, Eq. 71 to 76: 102.0 MW + j83.2 Mvar = 131.6 MVA, 3470 A; printed there as 3473 A from rounded values). | `arithmetic`. On the same example the arithmetic sum gives 3690 A, 6.35 % higher. It is the upper bound, reached with every contribution in phase. It can fail an element that the vector sum passes, and never the reverse. | Table 1, Option 5b, and the example calculation for Option 5b of the Application Guidelines, pages 79 and 80. | 5b |
-| `reactive-devices-with-synchronous`, `study.reactiveWithSynchronous`, point 4 | "Static or dynamic reactive devices behind an element that has only synchronous generation behind it: are they part of the criterion?" | `exclude`. The rows of Table 1 for synchronous generation (Options 1 to 3, 7 to 9 and 14 to 16) name no reactive device. Table 1 names reactive devices in the rows for asynchronous generation only. | `addAt130Percent`. Example: a 1x1 combined cycle plant with a shared generator bus and reactive devices of 20 Mvar on that bus. The limit of Option 8a rises from 7704.9 A to 8687 A. | Table 1, Options 1 to 3, 7 to 9 and 14 to 16, and Attachment 1, Generators. | 1a, 1b, 1c, 2a, 2b, 2c, 7a to 9c, 14a to 16b |
+| `capability-sum`, `study.capabilitySum`, point 34 | "Option 5b: how are the capabilities of the resources and reactive devices behind the element added?" | `vectorAtRatedPowerFactor`. It is the method of the standard's own example calculation for Option 5b (Application Guidelines, pages 79 and 80, Eq. 71 to 76: 102.0 MW + j83.2 Mvar = 131.6 MVA, 3470 A; printed there as 3473 A from rounded values). | `arithmetic`. On the same example the arithmetic sum gives 3690 A, 6.35 % higher. It is the upper bound, reached with every contribution in phase. It can fail an element that the vector sum passes, and never the reverse. The text of the Application Guidelines for Option 5b, page 42, speaks of summing the total current capability. The arithmetic sum is the literal reading of that text. | Table 1, Option 5b; Application Guidelines, Option 5b, page 42 (the total current capability is summed); and the example calculation for Option 5b, pages 79 and 80, which adds the complex powers. | 5b |
+| `reactive-devices-with-synchronous`, `study.reactiveWithSynchronous`, point 4 | "Static or dynamic reactive devices behind an element that has only synchronous generation behind it: are they part of the criterion?" | `exclude`. The rows of Table 1 for synchronous generation (Options 1 to 3, 7 to 9 and 14 to 16) name no reactive device. Table 1 names reactive devices in the rows for asynchronous generation only. | `addAt130Percent`. Example: the unit of the standard's examples (903 MVA, 0.85 power factor, 700 MW, 20.81 kV under Option 8a) with reactive devices of 20 Mvar on its bus. The limit of Option 8a rises from 42991 A to 43609 A, by 1.4 %. | Table 1, Options 1 to 3, 7 to 9 and 14 to 16, and Attachment 1, Generators. | 1a, 1b, 1c, 2a, 2b, 2c, 7a to 9c, 14a to 16b |
 | `parallel-export-paths`, `study.parallelExportPaths`, point 11 | "An element on one of several paths between the GSU and the Transmission system (two generator tie lines, a closed tie between blocks): which generation is it evaluated for?" | `allConnectedGeneration`. Figure 2 of the Application Guidelines, pages 26 and 27, places these relays under Options 14 to 19. From the one-line diagram alone it is the one criterion that can be calculated. It is never less restrictive than a share. | `allConnectedGeneration`. The default is itself the more conservative option. The diagram allows one calculation only, and the other option is the flag. | Attachment 1, Multiple Lines, and Figure 2 of the Application Guidelines, pages 26 and 27. | 14a to 19 (for an element whose cut does not split, section 5.3) |
 
 Their options:
@@ -4491,11 +4541,11 @@ an input like any other: it is reported with its provenance in
 | `id` | `title` | `statement` | `fields` | `reference` |
 | --- | --- | --- | --- | --- |
 | `transformer-role-other` | Transformer that supplies load only | The engineer gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit. | `component.role` of a transformer | Design rules, section 4.2 |
-| `impedance-resistance` | Resistance of an impedance entered as Z only | For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. | `component.impedance.entry.resistance`; for a three-winding transformer `component.z12.entry.resistance`, `component.z13.entry.resistance`, `component.z23.entry.resistance` | Design rules, section 8.4 (design decision D3) |
-| `elected-mw` | Real Power elected for a synchronous unit | The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. | `component.electedMw` of a synchronous unit | Attachment 1, Generators; design rules, section 4.1, item 2 |
+| `impedance-resistance` | Resistance of an impedance entered as Z only | For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation. | `component.impedance.entry.resistance`; for a three-winding transformer `component.z12.entry.resistance`, `component.z13.entry.resistance`, `component.z23.entry.resistance` | Design rules, section 8.4 (design decision D3) |
+| `elected-mw` | Real Power elected for a synchronous unit | The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error. | `component.electedMw` of a synchronous unit | Attachment 1, Generators; design rules, section 4.1, item 2 |
 | `reported-mva` | Reported capability of an asynchronous resource | The engineer entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate. | `component.reportedMva` of an asynchronous resource | Attachment 1, Generators; design rules, section 4.1, item 3 |
 | `simulation-bounds-every-configuration` | Simulation result without a configuration | The engineer entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own. | `simulations[].configurationId` of an element | Design rules, section 8.7, rule 2 (design decision D7) |
-| `capability-curve-interpolation` | Interpolation of a capability curve | Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. | `component.capabilityCurve.interpolation` of an asynchronous resource | Design rules, section 14.3, item 2 |
+| `capability-curve-interpolation` | Interpolation of a capability curve | Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times. | `component.capabilityCurve.interpolation` of an asynchronous resource | Design rules, section 14.3, item 2 |
 | `delta-ct-conversion` | Conversion on delta-connected CTs | For a distance or voltage-dependent element on delta-connected current transformers the engineer entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them. | `deltaCtConversion.factor`, `deltaCtConversion.angleDeg` of an element | Design rules, section 11.2 |
 | `installed-ratio-source` | Source of an installed ratio that differs from the programmed ratio | The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the engineer stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on. | `component.basis.source` of a CT or VT | Design rules, section 11.3, and section 16.1, note 11 |
 
@@ -4683,9 +4733,12 @@ Each point below is a rule of this tool where the standard is silent: a
 [Tool] rule that affects a number or a verdict, a check, or a choice of the
 contract. The points keep the numbers under which they were put to the
 owner; the list of open points reported to the owner holds the same points
-under the same numbers. Of the 74 points 53 stay. The 21 that left as rules
+under the same numbers. Of the 82 points 61 stay. The 21 that left as rules
 of their own with the simplification of the rules are listed once, in the
-table at the end, with where each went.
+table at the end, with where each went. Points 75 to 82 were added by the
+review of the register of assumptions. Each states a rule that sections 4
+to 16 held and that no point named. They are put to the owner with that
+review.
 
 The last column names the entry of the basis record (section 22) under
 which a result shows the point:
@@ -4734,25 +4787,25 @@ by a point that stays or in the table of the points that left.
 
 | # | Point | Basis record |
 | --- | --- | --- |
-| 18 | The ratio chain includes every transformer between the relay and the GSU; the impedance of those transformers is neglected (8.2, 8.5). | `ratio-chain-through-every-transformer` |
-| 19 | An on-load tap changer on any transformer of the chain is taken at the end of its range that gives the lowest relay voltage (8.3). | `ltc-at-lowest-voltage-end` |
+| 18 | The ratio chain includes every transformer between the relay and the GSU; the impedance of those transformers is neglected (8.2, 8.5). A line has no impedance: no voltage drop and no loss is calculated along it (4.3). | `ratio-chain-through-every-transformer` |
+| 19 | An on-load tap changer on any transformer of the chain is taken at the end of its range that gives the lowest relay voltage (8.3). Attachment 1 states this for the GSU; for every other transformer of the chain it is a rule of this tool, and it gives the lower voltage. | `ltc-at-lowest-voltage-end` |
 | 20 | An absent `ltc` means no on-load tap changer is fitted; a de-energised tap changer must be stated, there is no default (8.3). | `no-ltc-unless-entered` |
 | 21 | Per-unit convention of the "b" options: nameplate impedance on its own MVA base, voltage bases from the system nominal voltage and the in-service ratio, no correction for winding voltage (8.5). | `calculated-voltage-per-unit-convention` |
 | 22 | Flow through the GSU for the "b" voltage: all in-service units through the transformer; asynchronous resources at their MVA basis and rated power factor without the 130 % margin; reactive devices and loads not credited (8.5, D2). Which units belong to the calculation: point 58. Several GSU transformers on one generator zone: point 45 in the table at the end. | `calculated-voltage-flow-of-the-zone` |
-| 24 | Typical X/R: the 1.33 / 1.25 boundary of the ONAF multiplier at 16 MVA of the base, linear interpolation in log MVA, end values held; the curve is a digitisation still to be checked against the published figure (8.4). Which resistance is used for an impedance entered as Z only is the engineer's selection and is listed as such. | `typical-x-over-r-curve`; input `impedance-resistance` |
+| 24 | Typical X/R: the 1.33 / 1.25 boundary of the ONAF multiplier at 16 MVA of the base, linear interpolation in log MVA, end values held; the curve is a digitisation still to be checked against the published figure (8.4). With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example (by 0.2 % on that example), so the register entry has the effect `lessConservative`. Which resistance is used for an impedance entered as Z only is the engineer's selection and is listed as such. | `typical-x-over-r-curve`; input `impedance-resistance` |
 | 25 | Three-winding GSU: star equivalent on the base of `z12`, a negative star impedance used as calculated, the grid-side winding at 0.85 per unit, start 0.95, 200 passes; converged when the voltage phasor of each of the two other windings changes by less than 1e-9 per unit between passes (magnitude of the complex difference, not difference of the magnitudes) (8.6). An element with a three-winding transformer of role `gsu` or `collector` between it and the grid is evaluated and receives its verdict with the mark "extends Table 1" (D4). | `three-winding-star-equivalent` |
-| 27 | A simulation is usable only with location, initial MW at or above the Real Power basis, reference, date and case; a result without a configuration is taken to bound every configuration; the location must be the place of the relay (8.7, point 50). A unit-level field-forcing result is used only where that unit is the only synchronous unit in service behind the element and no transformer lies between the relay and the unit. Unit-level results are never summed: with several units in service the result is entered on the element. | `unit-level-simulation-for-one-unit`; input `simulation-bounds-every-configuration` |
+| 27 | A simulation is usable only with location, initial MW at or above the Real Power basis, reference, date and case; a result without a configuration is taken to bound every configuration; the location must be the place of the relay (8.7, point 50). A unit-level field-forcing result is used only where that unit is the only synchronous unit in service behind the element and no transformer lies between the relay and the unit. Unit-level results are never summed: with several units in service the result is entered on the element. | `simulation-at-real-power-basis`, `unit-level-simulation-for-one-unit`; input `simulation-bounds-every-configuration` |
 
 *Settings and characteristics*
 
 | # | Point | Basis record |
 | --- | --- | --- |
-| 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). | `strict-comparison` |
-| 29 | Largest margin governs among met options; ties go to the more precise option (10.3, D1). | `verdict-by-any-met-option` |
+| 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). | `strict-comparison` |
+| 29 | Largest margin governs among met options; ties go to the more precise option. Where an option is elected, that option alone decides, also when another option is met (10.3, D1). | `verdict-by-any-met-option` |
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the engineer enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
 | 32 | Distance elements are tested along the ray of the load angle; for a mho through the origin this is the standard's formula. Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
 | 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
-| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A); both sums are reported. The curve starts at time 0 and has no multiple below 1.0; a step between points unless the engineer selects log-log interpolation; lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; the test ends at 900 s (14). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`; input `capability-curve-interpolation` |
+| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the engineer selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; the test ends at 900 s (14). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
 | 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). | `exclusion-6-check`, `exclusion-7-check` |
 | 36 | SEL and GE curve constants and all relay presets are to be verified against the instruction manuals (14.1, D9). | `manufacturer-curve-constants` |
 | 37 | Settings in multiples of the CT rating refer to the rated current of the relay input when it is entered, otherwise to the programmed CT secondary (11.1). | `ct-rating-multiple-of-programmed-secondary` |
@@ -4773,7 +4826,7 @@ by a point that stays or in the table of the points that left.
 | 47 | No default for the number of units of a resource, the CT connection, the unit of 51V voltage settings, the basis of a relay nominal voltage and the offset of a distance element: each is a missing input until it is entered (19.3). | none: check |
 | 50 | A simulation result is used only at the place it was taken: generator bus, high side of the GSU, or remote end of the line. For Options 14b, 15b and 16b the place is the high side of the GSU when the high-voltage terminal of a GSU is reached from the cut with the lines removed from *behind*, and the remote end of the line otherwise. This is one search; no rule reads what lies along the way (8.7). | `simulation-place-of-the-relay` |
 | 51 | `EntityEvaluated` is reached only through an override of kind `ownEvaluation`, and only where the tool gives no verdict of its own: the element is `NotSupported` or `Incomplete` without it. The element is reported as "Evaluated by the engineer", with the status the tool determines beside it, and is never counted as compliant (16.4; D6 asks for a way out that is not a pass). | entry `override:<elementId>` |
-| 52 | An entered list of operating configurations is not extended. When it never has all units behind an element in service together, a Warning says so and the verdict stands on the entered configurations (7, D2). The basis record says that only the entered configurations were evaluated. | entry `configurations` |
+| 52 | An entered list of operating configurations is not extended. When it never has all units behind an element in service together, a Warning says so and the verdict stands on the entered configurations (7, D2). The basis record says that only the entered configurations were evaluated. | `most-restrictive-configuration-governs`; entry `configurations` |
 
 *Added by the resolution of the verification findings on topology and on
 the result contract*
@@ -4803,10 +4856,23 @@ the result contract*
 | # | Point | Basis record |
 | --- | --- | --- |
 | 69 | Option 5b and D1: once the capability curves with their references, the low side of the pickup tolerance and, for a time-delayed element, the curve and both terms of the time tolerance are entered, Option 5b counts like every other option and can alone make an element `Compliant` (10.3, 14.4). D1 is read to include Option 5b. | `verdict-by-any-met-option` |
-| 70 | Exclusions 1, 2, 4 and 5 cannot be checked from the model. They are accepted with a justification and an evidence reference and reported as "claimed, not verified by the tool". Exclusion 8 is a statement on the trip unit (15). | entry `exclusion:<elementId>` |
+| 70 | Exclusions 1, 2, 4 and 5 cannot be checked from the model. They are accepted with a justification and an evidence reference and reported as "claimed, not verified by the tool". Exclusion 8 is a statement on the trip unit (15). | `exclusions-claimed-not-verified`; entry `exclusion:<elementId>` |
 | 71 | Plausibility thresholds, which raise Warnings and change no verdict: a VT ratio that gives less than 80 V or more than 150 V line-to-line at the relay for the nominal voltage of its bus; a CT primary rating below one fifth or above twenty times the current of the generation behind it; a bus nominal voltage more than 10 % from the rated voltage of a transformer winding or generating unit connected to it (18). | none: check |
 | 73 | File format: version 2 has not been released and is changed in place; from its first release every change that an earlier reader would read differently raises the number. Files of version 1 stay readable (20.1). | none: contract |
 | 74 | State of the work: the calculation engine and the content of the report are not implemented in this revision. `evaluate` returns a well-formed evaluation without element results and the Info diagnostic `engine-not-implemented`; `build_report` and `render_pdf` return "not implemented" after the fingerprint and version checks (18, 21.1). No result of this revision is a finding on a setting. | none: contract |
+
+*Added by the review of the register of assumptions*
+
+| # | Point | Basis record |
+| --- | --- | --- |
+| 75 | Elements that the tool takes out of the study on its own determination, with the status `NotApplicable`: an element on the low-voltage side of a UAT; an element with no generating unit and no high-voltage terminal of a UAT behind its CTs; an element other than a 21 that is directional toward the generating units; a UAT element that is directional away from the transformer. Nothing is calculated for them, and the engineer can select the application by an override (6, rows 1 and 5; 9.1; 16.1, rules 8 to 10). | `outside-table-1-by-location`, `outside-table-1-by-direction` |
+| 76 | Every option is calculated for every configuration evaluated for the element, and the configuration with the smallest margin governs it. It is not always the one with the most units in service. An option is met only when it is met in every configuration, and it is available only when it could be calculated in every one (7, item 7; 10.1; 10.2). What is evaluated without entered configurations is point 3; an entered list is point 52. | `most-restrictive-configuration-governs` |
+| 77 | Reactive devices have no in-service state. Where they are part of the criterion, every device behind the element enters at its rated Reactive Power in every configuration, whichever units are in service (5.6; 7, item 8). | `reactive-devices-in-every-configuration` |
+| 78 | Loads are never subtracted from the generation behind an element, the auxiliary load taken through a UAT included: Table 1 states the criteria for the gross capability (4.1, item 7; D2). The part of the rule on the calculated voltage is point 22. | `loads-not-subtracted` |
+| 79 | Conventions of the example calculations that form every limit. An asynchronous resource is taken at its MVA basis and rated power factor, its Reactive Power as supplied to the system, with the rated Reactive Power of the reactive devices added (4.1, item 3; 9.4). All quantities are balanced three-phase quantities with line-to-line voltages. The current limit is the apparent power of the criterion divided by the square root of 3 times the voltage, and the impedance limit is the square of the voltage divided by that apparent power (8; 9.4). | `asynchronous-criterion-at-rated-power-factor`, `limit-from-criterion-and-voltage` |
+| 80 | "Nominal voltage" in Table 1 is the system nominal voltage entered in the diagram, never the rated or tap voltage of a transformer winding. Option 13a is the exception by its own text. The examples of the standard use 345 kV with a GSU ratio of 22 kV to 346.5 kV (8.1). | `nominal-voltage-is-system-nominal` |
+| 81 | A time delay gives no relief. Every comparison is made on the reach, the pickup or the control voltage, and the operating time is read only by Option 5b and by the checks of Exclusions 6 and 7 (9.1; 10.2; 15). | `time-delay-not-credited` |
+| 82 | Outside Option 5b and the checks of Exclusions 6 and 7 the setting is compared as set: no pickup or time tolerance, no measuring accuracy of the relay and no error of the instrument transformers is allowed for. Instrument transformers are taken as ideal, and a setting is converted through the ratio alone (10.2; 11.2; 14.2). | `setting-compared-as-set` |
 
 *The points that left.* These 21 points are no longer rules of their own:
 7 are removed, 9 are merged into another rule and 5 name an arrangement

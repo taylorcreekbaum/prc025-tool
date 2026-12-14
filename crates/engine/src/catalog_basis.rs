@@ -30,7 +30,8 @@ pub enum AssumptionOrigin {
     StandardText,
     /// A worked example of the standard.
     StandardWorkedExample,
-    /// Engineering judgement where the standard is silent.
+    /// Engineering judgement where the requirement, Attachment 1 and Table 1
+    /// are silent or do not decide the point.
     EngineeringJudgement,
 }
 
@@ -47,7 +48,8 @@ pub enum BasisOrigin {
     StandardText,
     /// A worked example of the standard.
     StandardWorkedExample,
-    /// Engineering judgement where the standard is silent.
+    /// Engineering judgement where the requirement, Attachment 1 and Table 1
+    /// are silent or do not decide the point.
     EngineeringJudgement,
     /// A selection or an entry of the engineer in the project.
     UserChoice,
@@ -64,14 +66,16 @@ impl From<AssumptionOrigin> for BasisOrigin {
 }
 
 /// Effect of an assumption or of an option of a choice on the result,
-/// relative to the literal text of the standard.
+/// relative to the literal text of the standard or, where that text is
+/// silent, to the method of its worked example.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum AssumptionEffect {
     /// Gives the more restrictive setting limit or withholds a pass.
     Conservative,
-    /// No effect on the limit, or the standard has no text to compare with.
+    /// No effect on the limit, or the standard has neither a text nor a
+    /// worked example to compare with.
     Neutral,
     /// Gives the less restrictive setting limit.
     LessConservative,
@@ -173,8 +177,10 @@ pub struct Assumption {
     /// is one, then the section of the design rules.
     pub reference: String,
     pub effect: AssumptionEffect,
-    /// True when the entry applies a row or a method beyond the literal rows
-    /// of Table 1.
+    /// True when the element is evaluated although no row of Table 1 is
+    /// written for its relay type at its location or for its arrangement. An
+    /// entry that only says how a quantity inside a written row is obtained
+    /// is not marked.
     pub extends_table1: bool,
     /// The input, the choice or the override that changes it, or "Fixed.".
     pub how_to_change: String,
@@ -828,8 +834,8 @@ pub struct ChoiceOption {
     pub statement: String,
     pub origin: AssumptionOrigin,
     pub effect: AssumptionEffect,
-    /// True when the tool calculates beyond the literal rows of Table 1
-    /// under the option.
+    /// True when, under the option, the element is evaluated although no row
+    /// of Table 1 is written for its arrangement.
     pub extends_table1: bool,
 }
 
@@ -908,8 +914,8 @@ code_table! {
         ],
         default_option: "vectorAtRatedPowerFactor",
         default_reason: "It is the method of the standard's own example calculation for Option 5b (Application Guidelines, pages 79 and 80, Eq. 71 to 76: 102.0 MW + j83.2 Mvar = 131.6 MVA, 3470 A; printed there as 3473 A from rounded values).",
-        conservative_note: "On the same example the arithmetic sum gives 3690 A, 6.35 % higher. It is the upper bound, reached with every contribution in phase. It can fail an element that the vector sum passes, and never the reverse.",
-        passage: "Table 1, Option 5b, and the example calculation for Option 5b of the Application Guidelines, pages 79 and 80.",
+        conservative_note: "On the same example the arithmetic sum gives 3690 A, 6.35 % higher. It is the upper bound, reached with every contribution in phase. It can fail an element that the vector sum passes, and never the reverse. The text of the Application Guidelines for Option 5b, page 42, speaks of summing the total current capability. The arithmetic sum is the literal reading of that text.",
+        passage: "Table 1, Option 5b; Application Guidelines, Option 5b, page 42 (the total current capability is summed); and the example calculation for Option 5b, pages 79 and 80, which adds the complex powers.",
         affects: &["5b"],
     },
     "Option 5b: how are the capabilities of the resources and reactive devices behind the element added?";
@@ -936,7 +942,7 @@ code_table! {
         ],
         default_option: "exclude",
         default_reason: "The rows of Table 1 for synchronous generation (Options 1 to 3, 7 to 9 and 14 to 16) name no reactive device. Table 1 names reactive devices in the rows for asynchronous generation only.",
-        conservative_note: "Example: a 1x1 combined cycle plant with a shared generator bus and reactive devices of 20 Mvar on that bus. The limit of Option 8a rises from 7704.9 A to 8687 A.",
+        conservative_note: "Example: the unit of the standard's examples (903 MVA, 0.85 power factor, 700 MW, 20.81 kV under Option 8a) with reactive devices of 20 Mvar on its bus. The limit of Option 8a rises from 42991 A to 43609 A, by 1.4 %.",
         passage: "Table 1, Options 1 to 3, 7 to 9 and 14 to 16, and Attachment 1, Generators.",
         affects: &["1a", "1b", "1c", "2a", "2b", "2c", "7a", "7b", "7c", "8a", "8b", "8c", "9a", "9b", "9c", "14a", "14b", "15a", "15b", "16a", "16b"],
     },
@@ -1046,14 +1052,14 @@ const BASIS_INPUTS: &[BasisInputRow] = &[
     BasisInputRow {
         id: "impedance-resistance",
         title: "Resistance of an impedance entered as Z only",
-        statement: "For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance.",
+        statement: "For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.",
         fields: &["component.impedance.entry.resistance", "component.z12.entry.resistance", "component.z13.entry.resistance", "component.z23.entry.resistance"],
         reference: "Design rules, section 8.4 (design decision D3)",
     },
     BasisInputRow {
         id: "elected-mw",
         title: "Real Power elected for a synchronous unit",
-        statement: "The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner.",
+        statement: "The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error.",
         fields: &["component.electedMw"],
         reference: "Attachment 1, Generators; design rules, section 4.1, item 2",
     },
@@ -1074,7 +1080,7 @@ const BASIS_INPUTS: &[BasisInputRow] = &[
     BasisInputRow {
         id: "capability-curve-interpolation",
         title: "Interpolation of a capability curve",
-        statement: "Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes.",
+        statement: "Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times.",
         fields: &["component.capabilityCurve.interpolation"],
         reference: "Design rules, section 14.3, item 2",
     },

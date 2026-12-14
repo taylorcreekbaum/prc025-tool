@@ -19,8 +19,8 @@
 //! `PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis`.
 
 use crate::catalog::{
-    catalog, Assumption, AssumptionEffect, AssumptionOrigin, Catalog, ChoiceId, ChoiceInfo,
-    ChoiceOption, DiagnosticCode, NotSupportedCode, OptionFamily,
+    catalog, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic, BasisOrigin, Catalog,
+    ChoiceId, ChoiceInfo, ChoiceOption, DiagnosticCode, NotSupportedCode, OptionFamily,
 };
 use crate::result::{Application, FunctionCode};
 
@@ -28,8 +28,11 @@ use crate::result::{Application, FunctionCode};
 pub(crate) const TITLE: &str =
     "PRC-025 Loadability Studio: engineering assumptions and compliance choices";
 
-/// The first line after the title: that the file is generated, and how.
-pub(crate) const GENERATED: &str = "This file is generated from the catalogue of the engine. Do not edit it by hand. To write it anew, run: PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis";
+/// The first line after the title: that the file is generated, and where
+/// the reader finds how. The command itself is in architecture 22.6 and in
+/// the comment at the head of this module: it is a name of the code, and the
+/// document holds none.
+pub(crate) const GENERATED: &str = "This file is generated from the catalogue of the engine. Do not edit it by hand. The design rules, section 22.6, say how it is written anew. They are the file docs/architecture.md in the repository of the tool.";
 
 /// The seven parts: the title of each and what the introduction says of it.
 pub(crate) const PARTS: [(&str, &str); 7] = [
@@ -100,17 +103,24 @@ pub(crate) const REPORT_GROUPS: [&str; 8] = [
 
 /// The document `docs/engineering-basis.md`, as Markdown.
 pub fn engineering_basis_markdown() -> String {
-    let catalog = catalog();
+    render(&catalog())
+}
+
+/// The document for a catalogue. The file is the rendering of the catalogue
+/// of the build; a test renders a catalogue with an empty sentence of the
+/// request for support as well (architecture 16.3: an empty contact gives an
+/// empty sentence, and nothing is shown).
+pub(crate) fn render(catalog: &Catalog) -> String {
     let mut doc = Doc::default();
     doc.heading(1, TITLE);
     doc.para(GENERATED);
-    introduction(&mut doc, &catalog);
-    choices_part(&mut doc, &catalog);
-    register_part(&mut doc, &catalog);
-    inputs_part(&mut doc, &catalog);
-    not_evaluated_part(&mut doc, &catalog);
-    override_part(&mut doc, &catalog);
-    engineer_part(&mut doc, &catalog);
+    introduction(&mut doc, catalog);
+    choices_part(&mut doc, catalog);
+    register_part(&mut doc, catalog);
+    inputs_part(&mut doc, catalog);
+    not_evaluated_part(&mut doc, catalog);
+    override_part(&mut doc, catalog);
+    engineer_part(&mut doc, catalog);
     doc.finish()
 }
 
@@ -118,12 +128,44 @@ pub fn engineering_basis_markdown() -> String {
 // Labels
 // ---------------------------------------------------------------------------
 
-/// The origin as the interface and the report show it (architecture 22).
-pub(crate) fn origin_label(origin: AssumptionOrigin) -> &'static str {
+/// The origin as the interface and the report show it (architecture 22):
+/// the three origins of what the software states, and the choice of the
+/// engineer.
+pub(crate) fn origin_label(origin: BasisOrigin) -> &'static str {
     match origin {
-        AssumptionOrigin::StandardText => "text of the standard",
-        AssumptionOrigin::StandardWorkedExample => "worked example",
-        AssumptionOrigin::EngineeringJudgement => "engineering judgement",
+        BasisOrigin::StandardText => "text of the standard",
+        BasisOrigin::StandardWorkedExample => "worked example",
+        BasisOrigin::EngineeringJudgement => "engineering judgement",
+        BasisOrigin::UserChoice => "choice of the engineer",
+    }
+}
+
+/// The four kinds of basis, in the order of part 1, each with what it marks.
+pub(crate) const KINDS_OF_BASIS: [(BasisOrigin, &str); 4] = [
+    (
+        BasisOrigin::StandardText,
+        "marks a rule that the requirement, Attachment 1 or Table 1 of PRC-025-2 states.",
+    ),
+    (
+        BasisOrigin::StandardWorkedExample,
+        "marks a convention taken from the worked examples of the standard, the example calculations of its Application Guidelines.",
+    ),
+    (
+        BasisOrigin::EngineeringJudgement,
+        "marks a rule chosen for the tool where the requirement, Attachment 1 and Table 1 are silent or do not decide the point. A passage of the Application Guidelines that is no example calculation does not change this kind: the reference cites it.",
+    ),
+    (
+        BasisOrigin::UserChoice,
+        "marks what the engineer selected or entered in the study.",
+    ),
+];
+
+/// A label with its first letter as a capital, as it starts a sentence.
+fn capitalised(label: &str) -> String {
+    let mut letters = label.chars();
+    match letters.next() {
+        Some(first) => first.to_ascii_uppercase().to_string() + letters.as_str(),
+        None => String::new(),
     }
 }
 
@@ -430,12 +472,12 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
     words.extend([
         "An element is one protective element of a relay or of a trip unit.".to_string(),
         "A generating unit is a synchronous unit or an asynchronous resource of the diagram. One asynchronous resource symbol may stand for many identical units: one symbol for a feeder, or one for the whole plant.".to_string(),
-        "The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the Real Power that the engineer elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.".to_string(),
+        "The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the higher Real Power that the engineer elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.".to_string(),
         format!(
             "An application is the group of rows of Table 1 that is used for an element. Part 6 lists the {} applications.",
             in_words(applications.len())
         ),
-        "The criterion is the Real Power and the Reactive Power of a row of Table 1, with the 115 %, 130 % or 150 % of the row included. The limit is the setting limit that follows from the criterion and the voltage: an impedance for a distance element, a current for an overcurrent element.".to_string(),
+        "The criterion is the Real Power and the Reactive Power of a row of Table 1, with the 115 %, 130 % or 150 % of the row included. The limit is the setting limit that follows from the criterion and the voltage: an impedance for a distance element, a current for an overcurrent element, and a voltage for the voltage control setting of a 51V-C under Options 3 and 6.".to_string(),
         "The relay location is the place of the current transformers of the element. Behind the element is the part of the plant that these current transformers separate from the Transmission system.".to_string(),
         "An operating configuration is a named set of generating units that are in service together.".to_string(),
         "GSU is the generator step-up transformer, and UAT is the unit auxiliary transformer. CT is a current transformer, and VT is a voltage transformer.".to_string(),
@@ -445,12 +487,9 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
 
     doc.heading(3, "The four kinds of basis");
     doc.para("Every assumption and every option of a compliance choice names its basis. There are four kinds:");
-    doc.list([
-        "\"Text of the standard\" marks a rule taken from the text of PRC-025-2: the requirement, Attachment 1 or Table 1.",
-        "\"Worked example\" marks a convention taken from the worked examples of the standard, the example calculations of its Application Guidelines.",
-        "\"Engineering judgement\" marks a rule chosen for the tool where the standard is silent.",
-        "\"Choice of the engineer\" marks what the engineer selected or entered in the study.",
-    ]);
+    doc.list(KINDS_OF_BASIS.iter().map(|(origin, marks)| {
+        format!("\"{}\" {marks}", capitalised(origin_label(*origin)))
+    }));
     let with_origin = |origin: AssumptionOrigin| {
         (catalog.assumptions.iter())
             .filter(|entry| entry.origin == origin)
@@ -460,18 +499,18 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
         "The first three are the basis of what the software states. The fourth is the basis of what the engineer selected or entered, and it appears in the report of a study. Count over the {} assumptions of part 3: {} {}, {} {}, {} {}.",
         catalog.assumptions.len(),
         with_origin(AssumptionOrigin::StandardText),
-        origin_label(AssumptionOrigin::StandardText),
+        origin_label(AssumptionOrigin::StandardText.into()),
         with_origin(AssumptionOrigin::StandardWorkedExample),
-        origin_label(AssumptionOrigin::StandardWorkedExample),
+        origin_label(AssumptionOrigin::StandardWorkedExample.into()),
         with_origin(AssumptionOrigin::EngineeringJudgement),
-        origin_label(AssumptionOrigin::EngineeringJudgement),
+        origin_label(AssumptionOrigin::EngineeringJudgement.into()),
     ));
 
     doc.heading(3, "The effect on the result");
-    doc.para("Every assumption and every option of a compliance choice states its effect on the result. The effect is stated relative to the literal text of the standard:");
+    doc.para("Every assumption and every option of a compliance choice states its effect on the result. The effect is stated relative to the literal text of the standard. Where that text is silent, it is stated relative to the method of the worked example of the standard:");
     doc.list([
-        "Conservative: the tool is stricter than the literal text. It gives the more restrictive setting limit, or it withholds a pass.",
-        "Neutral: the assumption has no effect on the setting limit. Neutral is also given where the standard has no text to compare with.",
+        "Conservative: the tool is stricter than the text or the example. It gives the more restrictive setting limit, or it withholds a pass.",
+        "Neutral: the assumption has no effect on the setting limit. Neutral is also given where the standard has neither a text nor a worked example to compare with.",
         "Less conservative: the tool gives the less restrictive setting limit.",
     ]);
     let with_effect = |effect: AssumptionEffect| {
@@ -492,7 +531,7 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
 
     doc.heading(3, "The mark \"extends Table 1\"");
     doc.para("Attachment 1 states that Table 1 does not directly address every arrangement, for example multiple-winding transformers and multiple lines. Where the tool calculates beyond the literal rows of Table 1, the element receives its verdict and carries the mark \"extends Table 1\". No review step follows: the verdict stands, and the entry says on what it rests.");
-    doc.para("An entry of this document extends Table 1 when it applies a row or a method beyond the literal rows of Table 1. These entries do:");
+    doc.para("An entry of this document extends Table 1 when, by the entry, the element is evaluated although no row of Table 1 is written for its relay type at its location or for its arrangement. These entries do:");
     let mut extending: Vec<String> = (catalog.assumptions.iter().enumerate())
         .filter(|(_, entry)| entry.extends_table1)
         .map(|(index, entry)| format!("Part 3, entry {}: {}", index + 1, entry.title))
@@ -507,6 +546,7 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
         }
     }
     doc.list(extending);
+    doc.para("An entry that only says how a quantity inside a written row is obtained is not marked. Examples are the ratio chain, the flow for the calculated voltage and the reactive devices added at 130 %. Its effect says in which direction it acts.");
     doc.para("The report shows the mark beside the status of the element, in the summary and on the page of the element. It also counts the verdicts that extend Table 1.");
 
     doc.heading(3, "References");
@@ -555,6 +595,16 @@ fn choices_part(doc: &mut Doc, catalog: &Catalog) {
     doc.para(&format!(
         "The default is the reading of the text of the standard or of its worked example. The stricter reading is the other option.{exception}"
     ));
+    // The choice whose two readings both come from the Application
+    // Guidelines: the example carries the default, the text the other option.
+    if let Some(index) = (catalog.choices.iter())
+        .position(|choice| choice.id == ChoiceId::CapabilitySum)
+    {
+        doc.para(&format!(
+            "For choice 2.{} both readings come from the Application Guidelines of the standard. The default is the method of their example calculation. The stricter option is the literal reading of their text for Option 5b. The passage of the choice cites both.",
+            index + 1
+        ));
+    }
     doc.para("A choice that the engineer has not entered takes its default, and the report marks it \"default of the software\". An entered choice, also one equal to the default, is marked \"selected by the engineer\". The dialog \"Compliance choices\" marks the option with the effect conservative as \"more conservative\".");
     if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::ChoiceChangesOutcome) {
         doc.para("For two of the choices the tool calculates both readings, whichever is in effect. It raises a warning on the element in this case:");
@@ -591,7 +641,7 @@ fn choices_part(doc: &mut Doc, catalog: &Catalog) {
             doc.lead(&format!("{ordinal} option: {}{marks}", option.label));
             doc.text(&option.statement);
             let mut lines = vec![
-                format!("Basis: {}", origin_label(option.origin)),
+                format!("Basis: {}", origin_label(option.origin.into())),
                 format!("Effect: {}", effect_label(option.effect)),
             ];
             if option.extends_table1 {
@@ -630,7 +680,7 @@ fn register_part(doc: &mut Doc, catalog: &Catalog) {
         "Effect: conservative, neutral or less conservative, as part 1 defines them.",
         "How to change: the input, the compliance choice or the override that changes the assumption. \"Fixed\" means that no input and no compliance choice changes it.",
     ]);
-    doc.para("An entry marked \"extends Table 1\" applies a row or a method beyond the literal rows of Table 1 (part 1).");
+    doc.para("By an entry marked \"extends Table 1\" an element is evaluated although no row of Table 1 is written for it (part 1).");
 
     // The entries of each topic with their running numbers.
     let numbered: Vec<(usize, &Assumption)> = (catalog.assumptions.iter().enumerate())
@@ -660,6 +710,11 @@ fn register_part(doc: &mut Doc, catalog: &Catalog) {
 
     for (heading, entries) in &topics {
         doc.heading(3, heading);
+        let of_configurations = (entries.first())
+            .is_some_and(|(_, entry)| entry.topic == AssumptionTopic::GenerationAndConfigurations);
+        if of_configurations {
+            configurations_entry(doc, catalog);
+        }
         for (number, entry) in entries {
             let mark = if entry.extends_table1 {
                 " (extends Table 1)"
@@ -669,12 +724,40 @@ fn register_part(doc: &mut Doc, catalog: &Catalog) {
             doc.heading(4, &format!("{number}. {}{mark}", entry.title));
             doc.text(&entry.statement);
             doc.list([
-                format!("Basis: {}", origin_label(entry.origin)),
+                format!("Basis: {}", origin_label(entry.origin.into())),
                 format!("Reference: {}", entry.reference),
                 format!("Effect: {}", effect_label(entry.effect)),
                 format!("How to change: {}", entry.how_to_change),
             ]);
         }
+    }
+}
+
+/// The entry "Operating configurations" of the basis record (architecture
+/// 7, items 5, 6, 11 and 12, and the table of the kinds of section 22). It
+/// is no entry of the register: it holds what was in effect in a study.
+fn configurations_entry(doc: &mut Doc, catalog: &Catalog) {
+    let group = REPORT_GROUPS[1];
+    doc.lead(&format!("The record entry \"{group}\""));
+    doc.para(&format!(
+        "The basis of every study holds one entry \"{group}\". It is no entry of this register, because it holds what was in effect in the study. The report prints it in a group of its own (part 7.3)."
+    ));
+    doc.para("Where the engineer has entered operating configurations, the entry lists them, each with the basis that the engineer stated for it. It says \"Only the entered configurations were evaluated.\" and is marked \"selected by the engineer\". Its basis is the choice of the engineer.");
+    doc.para("Where none is entered, the tool forms the configurations itself, and the entry gives the rule. Every combination of the synchronous units relevant to the element is evaluated. The asynchronous resources relevant to it are in service or out of service together, as one group. The entry is then marked \"default of the software\", and its basis is engineering judgement (design decision D2).");
+    let bound = catalog.max_enumerated_units;
+    doc.para(&format!(
+        "The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. The combinations are formed for up to {bound} members: each synchronous unit is one member, and the group of the asynchronous resources is one member. Above {bound} members the operating configurations are a required entry. Until they are entered the element is incomplete, and the tool selects no reduced set of its own."
+    ));
+    if let Some(warning) =
+        diagnostic_text(catalog, DiagnosticCode::AggregateConfigurationNotEvaluated)
+    {
+        doc.para("The tool adds no configuration to an entered list. It raises a warning on the element in this case:");
+        doc.quote(warning);
+    }
+    if let Some(number) = entry_number(catalog, "most-restrictive-configuration-governs") {
+        doc.para(&format!(
+            "Entry {number} below says which configuration decides an option."
+        ));
     }
 }
 
@@ -707,7 +790,7 @@ fn inputs_part(doc: &mut Doc, catalog: &Catalog) {
 fn not_evaluated_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("5. {}", PARTS[4].0));
     doc.para("The tool is a calculation engine for the plant arrangements listed below. It does not try to cover every arrangement. An arrangement outside its scope is flagged \"not supported\", with what the engineer can do next. The tool does not guess.");
-    doc.para("The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the engineer draws the facilities that are.");
+    doc.para("The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the engineer draws the facilities that are. The tool does decide, from the drawing, which elements are outside Table 1, and says why (part 3).");
 
     doc.heading(3, "5.1 Arrangements that the tool evaluates");
     doc.para("The tool evaluates these arrangements without an override:");
@@ -732,20 +815,44 @@ fn not_evaluated_part(doc: &mut Doc, catalog: &Catalog) {
         "The tool knows {} reasons for \"not supported\". For an element with such a reason nothing is calculated, and the tool shows no number. The status stays \"Not supported\" until an override of the engineer supplies what the reason leaves open, or until the engineer records an own evaluation (part 6).",
         in_words(catalog.not_supported.len())
     ));
-    doc.para("Each reason below has four lines: the message, the way forward that is shown with it, what an override must supply, and whether the request for support of part 5.4 is shown. A name in braces stands for the equipment that the message names.");
+    // Without a contact no request for support is shown (architecture 16.3):
+    // the document then names neither the request nor part 5.4.
+    let with_request = !catalog.feature_request_sentence.is_empty();
     let without_criterion = cells_without_criterion(catalog);
+    let names_relay_types = !without_criterion.is_empty()
+        && (catalog.not_supported.iter())
+            .any(|reason| reason.code == NotSupportedCode::NoTable1Criterion);
+    let mut lead = if with_request {
+        "Each reason below gives the message, the way forward that is shown with it, what an override must supply, and whether the request for support of part 5.4 is shown.".to_string()
+    } else {
+        "Each reason below gives the message, the way forward that is shown with it and what an override must supply.".to_string()
+    };
+    if names_relay_types {
+        if let Some(reason) = (catalog.not_supported.iter())
+            .find(|reason| reason.code == NotSupportedCode::NoTable1Criterion)
+        {
+            lead.push_str(&format!(
+                " The reason \"{}\" also names the relay types concerned.",
+                reason.title
+            ));
+        }
+    }
+    lead.push_str(" A name in braces stands for the equipment that the message names.");
+    doc.para(&lead);
     for reason in &catalog.not_supported {
         doc.heading(4, &reason.title);
         let mut lines = vec![
             format!("Message: \"{}\"", reason.text),
             format!("Way forward: \"{}\"", reason.way_forward),
             format!("What an override must supply: {}", reason.lifted_by),
-            if reason.feature_request {
+        ];
+        if with_request {
+            lines.push(if reason.feature_request {
                 "Request for support: shown.".to_string()
             } else {
                 "Request for support: not shown. The reason is a property of Table 1 and not of the tool.".to_string()
-            },
-        ];
+            });
+        }
         if reason.code == NotSupportedCode::NoTable1Criterion && !without_criterion.is_empty() {
             lines.insert(
                 1,
@@ -869,8 +976,18 @@ fn override_part(doc: &mut Doc, catalog: &Catalog) {
             } else {
                 "relay types"
             };
+            // The options open to a 51V-C alone, Options 3 and 6, test its
+            // voltage control setting (architecture 9.2 and 9.4). They are in
+            // the family of the current criteria for the override and are no
+            // current criterion themselves, so the line does not call them
+            // one.
+            let tested = if types == ["51V-C"] {
+                " They test its control voltage: the voltage control setting is to be less than 75 % of the generator bus voltage."
+            } else {
+                ""
+            };
             boundary.push(format!(
-                "{criterion}, for {word} {} only: {}.",
+                "For {word} {} only: {}.{tested}",
                 join_and(&types),
                 options_named(&options)
             ));
