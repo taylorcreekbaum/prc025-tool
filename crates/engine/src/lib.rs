@@ -13,9 +13,13 @@
 //!   [`normalize_project_json`] are the same without the report.
 //! - [`evaluate`]: project in, [`result::Evaluation`] out.
 //! - [`study_fingerprint`]: fingerprint of the study data of a project.
+//! - [`engineering_basis_markdown`]: the register of the engineering
+//!   assumptions and compliance choices, `docs/engineering-basis.md`, rendered
+//!   from the catalogue.
 //!
 //! The rules are in `docs/architecture.md`.
 
+pub mod basis_doc;
 pub mod catalog;
 mod catalog_basis;
 mod fingerprint;
@@ -32,6 +36,7 @@ use result::{ConfigurationBasis, Diagnostic, Evaluation, Severity, Summary};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub use basis_doc::engineering_basis_markdown;
 pub use catalog::{assumptions_register, catalog, default_elements};
 pub use fingerprint::study_fingerprint;
 pub use migrate::{load_project, LoadWarning, LoadedProject};
