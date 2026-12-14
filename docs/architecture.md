@@ -4233,9 +4233,9 @@ is written from.
 | Field of `Assumption` | Content |
 | --- | --- |
 | `id` | Stable identifier, kebab-case. The key of its entry is `assumption:<id>`. |
+| `topic` | The topic the entry is listed under, one of the closed list below (`AssumptionTopic`). The interface and the report group the register by it. |
 | `title` | Short name. |
 | `statement` | The assumption, in short sentences, one statement in each. |
-| `topic` | The topic the entry is listed under, one of the closed list below (`AssumptionTopic`). The interface and the report group the register by it. |
 | `origin` | `standardText`, `standardWorkedExample` or `engineeringJudgement` (`AssumptionOrigin`). |
 | `reference` | Where it comes from: the passage of the standard first, where there is one, with the page for an example of the Application Guidelines, then the section of this document, written "design rules, section ...". |
 | `effect` | `conservative`, `neutral` or `lessConservative`, relative to the literal text of the standard. `neutral` is also given where the standard has no text to compare with. |

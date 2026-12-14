@@ -940,11 +940,21 @@ fn address_domain(text: &str) -> Option<String> {
 
 /// What a text for the engineer must not hold (architecture 22.1,
 /// "Wording"): code font, a field path, a name of the code, an e-mail
-/// address, or the tool speaking as "we". `None` when the text is free of
-/// all of them.
+/// address, the tool speaking as "we", or a section of the design rules or
+/// a decision of the owner cited in another form than "design rules, section
+/// 8.5" and "design decision D2". `None` when the text is free of all of
+/// them.
 fn wording_fault(text: &str) -> Option<String> {
     if text.contains('`') {
         return Some("code font".to_string());
+    }
+    let cites_section = text.match_indices("ection").any(|(index, found)| {
+        let rest = text[index + found.len()..].trim_start_matches('s');
+        rest.strip_prefix(' ')
+            .is_some_and(|number| number.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    if cites_section && !text.to_ascii_lowercase().contains("design rules, section") {
+        return Some("a section that is not cited as \"design rules, section ...\"".to_string());
     }
     if text.contains("[]") || text.contains("::") {
         return Some("a field path or a name of the code".to_string());
@@ -989,8 +999,33 @@ fn wording_fault(text: &str) -> Option<String> {
         if ["we", "us", "our", "ours"].contains(&word.to_ascii_lowercase().as_str()) {
             return Some(format!("the tool speaking as \"{word}\""));
         }
+        // A decision of the owner (D1 to D9) is cited as "design decision
+        // D2". A longer number is a relay designation.
+        let decision = word.strip_prefix('D').is_some_and(|number| {
+            number.len() == 1 && number.chars().all(|c| c.is_ascii_digit())
+        });
+        if decision && !text.contains(&format!("design decision {word}")) {
+            return Some(format!("{word} not cited as \"design decision {word}\""));
+        }
     }
     None
+}
+
+/// True when a reference names a section of the design rules before a
+/// passage of the standard. The passage of the standard comes first
+/// (architecture 22.1, field `reference`).
+fn rules_before_the_standard(reference: &str) -> bool {
+    let rules = reference.to_ascii_lowercase().find("design rules");
+    let standard = [
+        "Requirement R1",
+        "Attachment 1",
+        "Table 1",
+        "Application Guidelines",
+    ]
+    .iter()
+    .filter_map(|passage| reference.find(passage))
+    .min();
+    matches!((standard, rules), (Some(standard), Some(rules)) if rules < standard)
 }
 
 /// The texts of the catalogue that the engineer and the auditor read, each
@@ -1101,9 +1136,20 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
         "Send it to us.",
         "It is our reading of Table 1.",
         "A sentence.Another one without a space.",
+        "Section 8.5 (per-unit system); the Option 1b example",
+        "An override with the application (section 16.4).",
+        "Table 1, Option 13b; sections 9.4 and 14.2",
+        "Design rules, section 8.4; D3",
     ] {
         assert!(wording_fault(text).is_some(), "not found in: {text}");
     }
+    assert!(rules_before_the_standard(
+        "Design rules, section 8.3, item 3; Attachment 1, Transformers"
+    ));
+    assert!(!rules_before_the_standard(
+        "Attachment 1, Transformers; design rules, section 8.3, item 3"
+    ));
+    assert!(!rules_before_the_standard("Design rules, section 5.2"));
     for text in [
         "Table 1 says \"shall be set less than\" (e.g., at 0.85 per unit, 345 kV and 100 MVA).",
         "IEEE C37.010-2016, Figure 30; design rules, section 8.4 (design decision D3)",
@@ -1127,6 +1173,22 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
         "texts for the reader hold what they must not:\n{}",
         faults.join("\n")
     );
+
+    // A reference names the passage of the standard first, where there is
+    // one, and then the section of the design rules.
+    let references = (catalog.assumptions.iter())
+        .map(|entry| (entry.id.as_str(), entry.reference.as_str()))
+        .chain((catalog.basis_inputs.iter()).map(|input| (input.id.as_str(), input.reference.as_str())));
+    for (id, reference) in references {
+        assert!(
+            !rules_before_the_standard(reference),
+            "the reference of {id} names the design rules before the standard: {reference}"
+        );
+        assert!(
+            reference.to_ascii_lowercase().contains("design rules, section"),
+            "the reference of {id} names no section of the design rules: {reference}"
+        );
+    }
 
     // No text of the catalogue at all holds an e-mail address: the whole
     // catalogue as JSON, the texts of the standard included.
