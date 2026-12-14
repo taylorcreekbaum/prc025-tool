@@ -197,8 +197,7 @@ use AssumptionOrigin as O;
 use AssumptionTopic as T;
 
 /// The entries of the register, in the order of the table of architecture
-/// 22.1: by topic, and within a topic in the order of the rules they belong
-/// to.
+/// 22.1: by topic, the entries of one topic together.
 const REGISTER: &[RegisterRow] = &[
     RegisterRow {
         id: "switching-state-as-drawn",
@@ -250,7 +249,7 @@ const REGISTER: &[RegisterRow] = &[
         title: "MVA basis of an asynchronous resource",
         statement: "The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.",
         origin: O::EngineeringJudgement,
-        reference: "Attachment 1, Generators (the aggregate maximum complex power capability reported to the Transmission Planner); Table 1, Options 4 to 6, 10 to 12 and 17 to 19 (the maximum aggregate nameplate MVA); design rules, section 4.1, item 3",
+        reference: "Attachment 1, Generators (the aggregate maximum complex power capability reported to the Transmission Planner); Table 1, Options 4, 5a, 10 to 12 and 17 to 19 (the maximum aggregate nameplate MVA); design rules, section 4.1, item 3",
         effect: E::Conservative,
         extends_table1: false,
         how_to_change: "The reported capability, the unit nameplate rating and the number of units of the asynchronous resource.",
@@ -283,7 +282,7 @@ const REGISTER: &[RegisterRow] = &[
         title: "Asynchronous resources as one group",
         statement: "Where no operating configuration is entered, the asynchronous resource symbols relevant to an element are taken in service or out of service together, as one group. Every combination of the synchronous units is evaluated with the group in service and out of service.",
         origin: O::EngineeringJudgement,
-        reference: "Table 1, Options 4 to 6, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate; design rules, section 7, item 5",
+        reference: "Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 5",
         effect: E::Neutral,
         extends_table1: false,
         how_to_change: "The operating configurations of the study.",

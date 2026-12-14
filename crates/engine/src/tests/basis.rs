@@ -19,10 +19,18 @@ use crate::model::StudySettings;
 use crate::result::{Application, FunctionCode};
 use crate::{catalog, default_components, default_elements};
 
-/// A cell of a table of the rules as plain text: the marks of code font and
-/// of emphasis taken off.
-fn plain(cell: &str) -> String {
-    cell.replace(['`', '*'], "")
+/// A name that a table of the rules writes in code form (an id, a value of a
+/// closed list), without the marks. A text for the reader is compared as it
+/// is written instead, so that a mark of code font or of emphasis in such a
+/// cell of the rules is a difference.
+fn code(cell: &str) -> String {
+    assert!(
+        cell.len() > 2 && cell.starts_with('`') && cell.ends_with('`'),
+        "\"{cell}\" is not written in code form"
+    );
+    let name = &cell[1..cell.len() - 1];
+    assert!(!name.contains('`'), "\"{cell}\" is not one name");
+    name.to_string()
 }
 
 /// The JSON form of a code or of a value of a closed list.
@@ -94,9 +102,10 @@ fn points_of_section_23() -> Vec<(u32, bool, &'static str)> {
 /// Section 22.1 of the architecture and `catalog().assumptions` are the same
 /// table: the same ids in the same order, and for every entry the same
 /// topic, title, statement, origin, reference, effect, mark "extends Table 1"
-/// and "how to change", word for word once the marks of code font are taken
-/// off the cell. The table of the topics and the list of the fields are held
-/// in the same way.
+/// and "how to change". The texts are compared word for word as the rules
+/// write them; the ids and the values of the closed lists are written in
+/// code form there. The table of the topics and the list of the fields are
+/// held in the same way.
 #[test]
 fn register_table_matches_the_architecture() {
     let section = rules_between(
@@ -145,7 +154,17 @@ fn register_table_matches_the_architecture() {
     let rows = table_rows(section, 11);
     assert_eq!(rows.len(), catalog.assumptions.len());
     for (row, entry) in rows.iter().zip(&catalog.assumptions) {
-        let written: Vec<String> = row[..9].iter().map(|cell| plain(cell)).collect();
+        let written = [
+            code(row[0]),
+            code(row[1]),
+            row[2].to_string(),
+            row[3].to_string(),
+            code(row[4]),
+            row[5].to_string(),
+            code(row[6]),
+            row[7].to_string(),
+            row[8].to_string(),
+        ];
         let listed = [
             entry.id.clone(),
             json_name(&entry.topic),
@@ -450,7 +469,17 @@ fn choices_match_the_architecture() {
     // Their options.
     let written: Vec<Vec<String>> = table_rows(section, 7)
         .iter()
-        .map(|row| row.iter().map(|cell| plain(cell)).collect())
+        .map(|row| {
+            vec![
+                code(row[0]),
+                code(row[1]),
+                row[2].to_string(),
+                row[3].to_string(),
+                code(row[4]),
+                code(row[5]),
+                row[6].to_string(),
+            ]
+        })
         .collect();
     let listed: Vec<Vec<String>> = choices
         .iter()
@@ -1019,14 +1048,14 @@ fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
             &reason.lifted_by,
         );
     }
-    // The sentence without its contact, which is an address.
-    let sentence = &catalog.feature_request_sentence;
+    // The sentence without its contact, which is an address. With an empty
+    // contact there is no sentence to read: that a contact is set is the
+    // release check, and no test of the normal run fails without one.
     let contact = FEATURE_REQUEST_CONTACT.trim();
-    let sentence = match contact {
-        "" => sentence.clone(),
-        contact => sentence.replace(contact, "the Issues page"),
-    };
-    add("feature-request sentence".to_string(), &sentence);
+    if !contact.is_empty() {
+        let sentence = (catalog.feature_request_sentence).replace(contact, "the Issues page");
+        add("feature-request sentence".to_string(), &sentence);
+    }
     for diagnostic in &catalog.diagnostics {
         add(format!("diagnostic {}", diagnostic.code), &diagnostic.when);
     }
@@ -1056,7 +1085,10 @@ fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
 /// and are held against `spec/table1.json` instead.
 #[test]
 fn reader_texts_hold_no_code_names_paths_or_addresses() {
-    // The check itself.
+    // The check itself. The address it is tried on is put together here, so
+    // that no address is written in the source.
+    let address = ["someone", "example.org"].join("@");
+    let with_address = format!("Write to {address} to ask.");
     for text in [
         "A hand value is entered as `elementOverride.voltageKv`.",
         "The role of the transformer is component.role.",
@@ -1064,8 +1096,10 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
         "The field voltageKv of the override.",
         "Operating configurations (operating_configurations).",
         "Every index of simulations[] is read.",
-        "Write to someone@example.org to ask.",
+        with_address.as_str(),
         "Here we use the installed ratio.",
+        "Send it to us.",
+        "It is our reading of Table 1.",
         "A sentence.Another one without a space.",
     ] {
         assert!(wording_fault(text).is_some(), "not found in: {text}");
@@ -1099,9 +1133,12 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
     let whole = serde_json::to_string(&catalog).unwrap();
     assert_eq!(address_domain(&whole), None);
     assert_eq!(
-        address_domain("write to someone@example.org"),
+        address_domain(&with_address),
         Some("example.org".to_string())
     );
+    // Nor do the rules (architecture 16.3: no e-mail address is written
+    // anywhere).
+    assert_eq!(address_domain(ARCHITECTURE), None);
 }
 
 /// The ids of the basis record are kebab-case and unique: the entries of the
