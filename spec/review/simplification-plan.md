@@ -771,9 +771,11 @@ pub const FEATURE_REQUEST_CONTACT: &str = "https://github.com/taylorcreekbaum/pr
 ```
 
 `catalog().featureRequestSentence` returns the whole sentence, built there:
-"To ask for this arrangement to be supported, contact {contact}." While the
-contact is empty the sentence is empty and nothing is shown; a check of the
-release build fails on an empty contact. The interface shows the sentence
+"To ask for this arrangement to be supported, open an issue at {contact}.
+Issues are public: leave out plant names and plant data." (section 0). While
+the contact is empty the sentence is empty and nothing is shown; one test
+marked `#[ignore = "release check"]`, run only when a release is tagged,
+fails on an empty contact, and it never fails the normal test run. The interface shows the sentence
 below a reason whose `featureRequest` is true. No message of the engine, no
 fixture, no fingerprint and no report contains it. Supplying the contact is a
 change of this one line.
