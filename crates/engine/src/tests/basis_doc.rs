@@ -4,19 +4,29 @@
 //! screen, and what it quotes from the interface and the report is in the
 //! architecture.
 
-use super::basis::{address_domain, reader_texts, wording_fault};
-use super::{flat, ARCHITECTURE};
-use crate::basis_doc::{
-    effect_label, engineering_basis_markdown, origin_label, paragraphs, sentences, ARRANGEMENTS,
-    GENERATED, PARTS, REPORT_GROUPS, STATEMENTS, TITLE,
+use std::collections::BTreeSet;
+
+use serde_json::json;
+
+use super::basis::{
+    address_domain, cited_sections, json_name, reader_texts, relay_types, sections_of_the_rules,
+    wording_fault,
 };
-use crate::catalog::{AssumptionEffect, AssumptionOrigin, FEATURE_REQUEST_CONTACT};
+use super::{code_names, flat, rules_between, ARCHITECTURE};
+use crate::basis_doc::{
+    application_label, effect_label, engineering_basis_markdown, origin_label, paragraphs, render,
+    sentences, ARRANGEMENTS, GENERATED, KINDS_OF_BASIS, PARTS, REPORT_GROUPS, STATEMENTS, TITLE,
+};
+use crate::catalog::{
+    AssumptionEffect, AssumptionOrigin, BasisOrigin, OptionFamily, FEATURE_REQUEST_CONTACT,
+};
 use crate::{catalog, evaluate, new_project};
 
 /// The file, from the root of the repository.
 const FILE: &str = "docs/engineering-basis.md";
 
-/// How the file is written anew.
+/// How the file is written anew. The rules hold the command (architecture
+/// 22.6, item 2); the document points to them and does not repeat it.
 const UPDATE: &str = "PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis";
 
 /// The path of the file on this machine.
@@ -80,6 +90,44 @@ fn sentence_count(block: &str) -> usize {
     count
 }
 
+/// "a", "a and b", "a, b and c", as the document joins a list.
+fn and_list<S: AsRef<str>>(items: &[S]) -> String {
+    match items.split_last() {
+        None => String::new(),
+        Some((only, [])) => only.as_ref().to_string(),
+        Some((last, first)) => {
+            let first: Vec<&str> = first.iter().map(AsRef::as_ref).collect();
+            format!("{} and {}", first.join(", "), last.as_ref())
+        }
+    }
+}
+
+/// "Option 3", "Options 3 and 6".
+fn options_named<S: AsRef<str>>(ids: &[S]) -> String {
+    let word = if ids.len() == 1 { "Option" } else { "Options" };
+    format!("{word} {}", and_list(ids))
+}
+
+/// The lines of the document below a heading, up to the next heading of the
+/// same or of a higher level.
+fn lines_under<'a>(document: &'a str, heading: &str) -> Vec<&'a str> {
+    let level = |line: &str| match line.split_once(' ') {
+        Some((marks, _)) if !marks.is_empty() && marks.chars().all(|c| c == '#') => marks.len(),
+        _ => usize::MAX,
+    };
+    let mut lines = document.lines().skip_while(|line| *line != heading);
+    assert_eq!(lines.next(), Some(heading), "the document has no heading {heading}");
+    lines.take_while(|line| level(line) > level(heading)).collect()
+}
+
+/// The items of the lists among some lines of the document, nested items
+/// included, each as it is written.
+fn list_items<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    (lines.iter().copied())
+        .filter(|line| line.trim_start().starts_with("- "))
+        .collect()
+}
+
 /// `docs/engineering-basis.md` is the rendering of the catalogue, byte for
 /// byte. With `PRC025_UPDATE_DOCS=1` the test writes the file instead of
 /// comparing it.
@@ -112,8 +160,9 @@ fn engineering_basis_file_is_the_rendering_of_the_catalogue() {
 }
 
 /// The document starts with its title and with the line that says that it is
-/// generated and how. It has the seven parts in their order, and the first
-/// citation of the design rules says where they are.
+/// generated and where the design rules say how. It has the seven parts in
+/// their order, and the first citation of the design rules says where they
+/// are.
 #[test]
 fn engineering_basis_names_its_source_and_its_parts() {
     let document = engineering_basis_markdown();
@@ -122,8 +171,13 @@ fn engineering_basis_names_its_source_and_its_parts() {
     assert_eq!(lines.next(), Some(""));
     let generated = lines.next().unwrap();
     assert_eq!(generated, GENERATED);
-    assert!(generated.contains("generated"));
-    assert!(generated.ends_with(UPDATE), "{generated}");
+    assert!(generated.contains("generated") && generated.contains("Do not edit it by hand."));
+    // The line holds no command. It names the section of the design rules
+    // that says how the file is written anew, and that section holds the
+    // command.
+    assert!(generated.contains("design rules, section 22.6"), "{generated}");
+    assert!(!generated.contains("cargo") && !generated.contains('='), "{generated}");
+    assert!(rules_between("### 22.6 ", "## 23. ").contains(UPDATE));
     assert!(document.ends_with('\n') && !document.ends_with("\n\n"));
 
     let parts: Vec<&str> = (document.lines())
@@ -184,7 +238,7 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
         let block_flat = flat(block);
         assert!(block_flat.contains(&entry.statement), "{}", entry.id);
         for line in [
-            format!("- Basis: {}", origin_label(entry.origin)),
+            format!("- Basis: {}", origin_label(entry.origin.into())),
             format!("- Reference: {}", entry.reference),
             format!("- Effect: {}", effect_label(entry.effect)),
             format!("- How to change: {}", entry.how_to_change),
@@ -216,11 +270,24 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
         for id in &choice.affects {
             assert!(catalog.options.iter().any(|option| option.id == *id));
         }
+        // The two lines below the question, and for every option its basis,
+        // its effect and, exactly where it extends Table 1, its mark.
+        let block = lines_under(&document, &heading);
+        for line in [
+            format!("- Where the standard leaves it open: {}", choice.passage),
+            format!(
+                "- Options of Table 1 that the choice acts on: {}.",
+                and_list(&choice.affects)
+            ),
+        ] {
+            assert!(block.contains(&line.as_str()), "{heading}: no line {line}");
+        }
         for option in &choice.options {
             let is_default = option.id == choice.default_option;
-            let lead = (document.lines())
-                .find(|line| line.contains(&format!("option: {}", option.label)))
+            let at = (block.iter())
+                .position(|line| line.contains(&format!("option: {}", option.label)))
                 .unwrap_or_else(|| panic!("no option {}", option.label));
+            let lead = block[at];
             assert_eq!(lead.contains("the default"), is_default, "{lead}");
             assert_eq!(
                 lead.contains("the more conservative option"),
@@ -228,8 +295,53 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
                 "{lead}"
             );
             holds("the statement of an option", &option.statement);
+            let own: Vec<&str> = (block[at + 1..].iter().copied())
+                .take_while(|line| !line.starts_with("**"))
+                .collect();
+            let mut lines = vec![
+                format!("- Basis: {}", origin_label(option.origin.into())),
+                format!("- Effect: {}", effect_label(option.effect)),
+            ];
+            if option.extends_table1 {
+                lines.push("- Mark: extends Table 1".to_string());
+            }
+            assert_eq!(list_items(&own), lines, "{}", option.label);
         }
     }
+
+    // Part 1 lists the entries and the options that extend Table 1, all of
+    // them and no other.
+    let mut extending: Vec<String> = (catalog.assumptions.iter().enumerate())
+        .filter(|(_, entry)| entry.extends_table1)
+        .map(|(index, entry)| format!("- Part 3, entry {}: {}", index + 1, entry.title))
+        .collect();
+    for (index, choice) in catalog.choices.iter().enumerate() {
+        for option in choice.options.iter().filter(|option| option.extends_table1) {
+            extending.push(format!(
+                "- Part 2, choice 2.{}, option \"{}\"",
+                index + 1,
+                option.label
+            ));
+        }
+    }
+    assert_eq!(
+        list_items(&lines_under(&document, "### The mark \"extends Table 1\"")),
+        extending
+    );
+
+    // The record entry of the operating configurations, at the head of its
+    // topic: the bound of the combinations and the warning on an entered
+    // list are those of the catalogue.
+    holds(
+        "the bound of the combinations",
+        &format!("for up to {} members", catalog.max_enumerated_units),
+    );
+    let warning = (catalog.diagnostics.iter())
+        .find(|diagnostic| {
+            diagnostic.code == crate::catalog::DiagnosticCode::AggregateConfigurationNotEvaluated
+        })
+        .unwrap();
+    assert!(document.lines().any(|line| line == format!("> {}", warning.when)));
 
     // The inputs, the reasons and the sentence of the request.
     for input in &catalog.basis_inputs {
@@ -244,38 +356,83 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
         holds("the way forward of a reason", &reason.way_forward);
         holds("what lifts a reason", &reason.lifted_by);
     }
-    assert!(!FEATURE_REQUEST_CONTACT.is_empty());
-    holds("the request for support", &catalog.feature_request_sentence);
+    // The sentence of the request, where a contact is set. The rules allow
+    // an empty contact (architecture 16.3): nothing is shown then, and the
+    // test below renders that state.
+    let request = "### 5.4 How to ask for support";
+    let with_request = !catalog.feature_request_sentence.is_empty();
+    assert_eq!(document.lines().any(|line| line == request), with_request);
+    if with_request {
+        assert!(lines_under(&document, request).contains(&catalog.feature_request_sentence.as_str()));
+    }
 
-    // Every option of Table 1 that an override may name is in the boundary
-    // of its family, and every derived cell is listed.
+    // Part 6.2, the boundary: one line for each family, with its relay types
+    // and every option an override may name, and one line for the options
+    // open to a 51V-C alone, which test its control voltage.
+    let mut boundary: Vec<String> = Vec::new();
     for family in &catalog.families {
-        for option in &family.options {
-            assert!(catalog.options.iter().any(|known| known.id == *option));
+        let criterion = match family.id {
+            OptionFamily::Impedance => "Impedance criterion",
+            OptionFamily::Current => "Current criterion",
+        };
+        let types = relay_types(&family.element_types);
+        let types: Vec<&str> = types.split(", ").collect();
+        let word = if types.len() == 1 {
+            "relay type"
+        } else {
+            "relay types"
+        };
+        boundary.push(format!(
+            "- {criterion}, for {word} {}: {}.",
+            and_list(&types),
+            options_named(&family.options)
+        ));
+        if let Some(first) = family.restricted_options.first() {
+            let options: Vec<&str> = (family.restricted_options.iter())
+                .map(|restricted| restricted.option.as_str())
+                .collect();
+            assert_eq!(relay_types(&first.element_types), "51V-C");
+            assert_eq!(options, ["3", "6"]);
+            boundary.push(format!(
+                "- For relay type 51V-C only: {}. They test its control voltage: the voltage control setting is to be less than 75 % of the generator bus voltage.",
+                options_named(&options)
+            ));
         }
     }
-    for cell in catalog
-        .derived_cells
-        .iter()
-        .filter(|cell| !cell.options.is_empty())
-    {
-        let word = if cell.options.len() == 1 {
-            "Option"
+    assert_eq!(
+        list_items(&lines_under(
+            &document,
+            "### 6.2 The boundary: the measured quantity"
+        )),
+        boundary
+    );
+
+    // Part 6.3: every derived cell under its application, in the order of
+    // the catalogue, the cells without a criterion included.
+    let mut cells: Vec<String> = Vec::new();
+    let mut application = None;
+    for cell in &catalog.derived_cells {
+        if application != Some(cell.application) {
+            application = Some(cell.application);
+            cells.push(format!("- {}", application_label(cell.application)));
+        }
+        let options = if cell.options.is_empty() {
+            "no criterion in Table 1".to_string()
         } else {
-            "Options"
+            options_named(&cell.options)
         };
-        let (last, first) = cell.options.split_last().unwrap();
-        let options = if first.is_empty() {
-            last.clone()
-        } else {
-            format!("{} and {last}", first.join(", "))
-        };
-        let end = format!(": {word} {options}");
-        assert!(
-            (document.lines()).any(|line| line.starts_with("  - ") && line.ends_with(&end)),
-            "no derived cell reads{end}"
-        );
+        cells.push(format!(
+            "  - {}: {options}",
+            relay_types(&cell.element_types)
+        ));
     }
+    let listed = lines_under(&document, "### 6.3 What the tool evaluates without an override");
+    let listed = list_items(&listed);
+    assert_eq!(listed, cells);
+    let applications: BTreeSet<&str> = (listed.iter().copied())
+        .filter(|line| line.starts_with("- "))
+        .collect();
+    assert_eq!(applications.len() * 4, catalog.derived_cells.len());
 
     // The counts that the introduction states.
     for origin in [
@@ -286,7 +443,10 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
         let count = (catalog.assumptions.iter())
             .filter(|entry| entry.origin == origin)
             .count();
-        holds("a count", &format!("{count} {}", origin_label(origin)));
+        holds(
+            "a count",
+            &format!("{count} {}", origin_label(origin.into())),
+        );
     }
     for effect in [
         AssumptionEffect::Conservative,
@@ -308,9 +468,9 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
 
 /// The document is worded as the texts of the catalogue are (architecture
 /// 22.1, "Wording"): no code font, no field path, no name of the code, no
-/// e-mail address, the tool never as "we". The two places that must name a
-/// file or an address are the line that says how the file is generated and
-/// the paragraphs that say where the design rules and the Issues page are.
+/// e-mail address, the tool never as "we". The places that must name a file
+/// or an address are the line and the paragraph that say where the design
+/// rules are, and the paragraph that says where the Issues page is.
 #[test]
 fn engineering_basis_is_worded_for_the_reader() {
     let catalog = catalog();
@@ -320,7 +480,7 @@ fn engineering_basis_is_worded_for_the_reader() {
     let contact = FEATURE_REQUEST_CONTACT.trim();
     let mut faults: Vec<String> = Vec::new();
     for (number, line) in document.lines().enumerate() {
-        if line.trim().is_empty() || line == GENERATED {
+        if line.trim().is_empty() {
             continue;
         }
         assert_eq!(
@@ -329,9 +489,10 @@ fn engineering_basis_is_worded_for_the_reader() {
             "line {} ends in white space",
             number + 1
         );
-        let text = plain(line)
-            .replace("docs/architecture.md", "of the design rules")
-            .replace(contact, "the Issues page");
+        let mut text = plain(line).replace("docs/architecture.md", "of the design rules");
+        if !contact.is_empty() {
+            text = text.replace(contact, "the Issues page");
+        }
         if let Some(fault) = wording_fault(&text) {
             faults.push(format!("line {}: {fault}: {text}", number + 1));
         }
@@ -367,9 +528,6 @@ fn engineering_basis_reads_on_a_narrow_screen() {
         );
     }
     for block in blocks(&document) {
-        if block == GENERATED {
-            continue;
-        }
         let count = sentence_count(&block);
         assert!(count <= 4, "{count} sentences in one block: {block}");
     }
@@ -447,6 +605,13 @@ fn engineering_basis_quotes_the_architecture() {
         "No review step follows",
         "The tool does not guess.",
         "no dynamic simulation, no short-circuit calculation and no coordination study",
+        "gives the more restrictive setting limit, or it withholds a pass",
+        "gives the less restrictive setting limit",
+        "neither a text nor a worked example to compare with",
+        "Only the entered configurations were evaluated.",
+        "needs no reason",
+        "is not counted as an override",
+        "test its control voltage",
     ];
     let named = (quoted.iter().copied())
         .chain(ARRANGEMENTS)
@@ -486,4 +651,127 @@ fn engineering_basis_quotes_the_architecture() {
         .map(|line| super::cells(line)[1].to_string())
         .collect();
     assert_eq!(listed, REPORT_GROUPS);
+
+    // The labels of the basis are those of the rules, value by value
+    // (section 22, field `origin`), and part 1 gives the four kinds in that
+    // order.
+    let raw = engineering_basis_markdown();
+    let record = rules_between("## 22. The basis record", "### 22.1 ");
+    let row = (record.lines())
+        .find(|line| line.starts_with("| `origin` |"))
+        .unwrap();
+    let cell = super::cells(row)[1];
+    let shown: Vec<&str> = (cell.split_once("Shown as ").unwrap().1)
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .collect();
+    assert_eq!(shown.len(), 4, "{cell}");
+    let origins: Vec<BasisOrigin> = (code_names(cell)[..4].iter())
+        .map(|name| serde_json::from_value(json!(name)).unwrap())
+        .collect();
+    assert_eq!(origins, KINDS_OF_BASIS.map(|(origin, _)| origin));
+    for ((origin, marks), label) in KINDS_OF_BASIS.iter().zip(&shown) {
+        assert_eq!(origin_label(*origin), *label);
+        let kind = format!(
+            "- \"{}{}\" {marks}",
+            label[..1].to_ascii_uppercase(),
+            &label[1..]
+        );
+        assert!(raw.lines().any(|line| line == kind), "no line {kind}");
+    }
+    // The labels of the effect are its values, written as words.
+    let effects = [
+        AssumptionEffect::Conservative,
+        AssumptionEffect::Neutral,
+        AssumptionEffect::LessConservative,
+    ]
+    .map(|effect| {
+        let mut words = String::new();
+        for letter in json_name(&effect).chars() {
+            if letter.is_ascii_uppercase() {
+                words.push(' ');
+            }
+            words.push(letter.to_ascii_lowercase());
+        }
+        assert_eq!(effect_label(effect), words);
+        words
+    });
+    // Every line "Basis" and "Effect" of an entry ends with one of them: an
+    // entry of the catalogue has one of the first three origins. The lead of
+    // part 3 explains the two lines and is no entry.
+    let lead_of_part_3: Vec<&str> = lines_under(&raw, &format!("## 3. {}", PARTS[2].0))
+        .into_iter()
+        .take_while(|line| !line.starts_with("### "))
+        .collect();
+    let mut labelled = 0;
+    for line in (raw.lines()).filter(|line| !lead_of_part_3.contains(line)) {
+        labelled += usize::from(line.starts_with("- Basis: ") || line.starts_with("- Effect: "));
+        if let Some(label) = line.strip_prefix("- Basis: ") {
+            assert!(shown[..3].contains(&label), "{line}");
+        }
+        if let Some(label) = line.strip_prefix("- Effect: ") {
+            assert!(effects.iter().any(|effect| effect == label), "{line}");
+        }
+    }
+    let options: usize = catalog().choices.iter().map(|choice| choice.options.len()).sum();
+    assert_eq!(labelled, 2 * (catalog().assumptions.len() + options));
+
+    // Every section of the design rules that the document cites is a section
+    // of the rules.
+    let sections = sections_of_the_rules();
+    let mut cited = 0;
+    for line in raw.lines() {
+        for number in cited_sections(line) {
+            assert!(
+                sections.contains(number.as_str()),
+                "the document cites section {number}, which the design rules do not have: {line}"
+            );
+            cited += 1;
+        }
+    }
+    assert!(cited > 0);
+}
+
+/// Without a contact for feature requests nothing is shown (architecture
+/// 16.3: an empty constant gives an empty sentence). The document then has
+/// no part 5.4 and names no request for support, and nothing else changes.
+#[test]
+fn engineering_basis_without_a_contact_names_no_request() {
+    let mut catalog = catalog();
+    catalog.feature_request_sentence.clear();
+    let document = render(&catalog);
+    assert!(!document.contains("### 5.4") && !document.contains("part 5.4"));
+    assert!(!document
+        .to_ascii_lowercase()
+        .contains("request for support"));
+    assert!(document.lines().any(|line| line.starts_with("### 5.3 ")));
+    for reason in &catalog.not_supported {
+        let lines = lines_under(&document, &format!("#### {}", reason.title));
+        let last = list_items(&lines).last().copied().unwrap();
+        assert_eq!(
+            last,
+            format!("- What an override must supply: {}", reason.lifted_by)
+        );
+    }
+    for block in blocks(&document) {
+        assert!(sentence_count(&block) <= 4, "{block}");
+    }
+
+    // Against the document of the build, where that has a contact: one line
+    // is worded anew, the lead of part 5.2, and every other line is a line
+    // of the document of the build.
+    let full = engineering_basis_markdown();
+    if full != document {
+        let known: BTreeSet<&str> = full.lines().collect();
+        let new: Vec<&str> = (document.lines())
+            .filter(|line| !known.contains(line))
+            .collect();
+        assert_eq!(new.len(), 1, "{new:?}");
+        assert!(
+            new[0].starts_with("Each reason below gives the message, the way forward that is shown with it and what an override must supply."),
+            "{}",
+            new[0]
+        );
+    }
 }

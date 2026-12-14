@@ -4702,7 +4702,9 @@ and re-words none.
 `docs/engineering-basis.md` is the register of the engineering assumptions
 and compliance choices for a reader who has not seen the source. It has
 seven parts: how to read it; the compliance choices (section 22.2); the
-register of the software's assumptions by topic (section 22.1); the inputs
+register of the software's assumptions by topic (section 22.1), with the
+record entry of the operating configurations at the head of its topic
+(section 7, items 5, 6, 11 and 12); the inputs
 the record lists (section 22.3); the supported arrangements and the "not
 supported" reasons (sections 1.3 and 16.3); the override (section 16.4);
 the assumptions and notes of the engineer (section 22.4).
@@ -4716,7 +4718,8 @@ the assumptions and notes of the engineer (section 22.4).
 2. A test compares the file with the rendering and fails when they differ.
    `PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis`
    writes the file anew. The file is not edited by hand, and its first
-   line after the title says so.
+   line after the title says so. That line names this section and does
+   not repeat the command, which is a name of the code.
 3. The document follows the rules of wording of section 22.1: no code
    font, no field path, no name of the code, no e-mail address. It has no
    table wider than three columns and no paragraph of more than four
@@ -4726,6 +4729,9 @@ the assumptions and notes of the engineer (section 22.4).
 4. While `evaluate` returns the diagnostic `engine-not-implemented`
    (section 18), the document says so in its first part, with the text of
    that diagnostic.
+5. Without a contact for feature requests (section 16.3) the document has
+   no part on the request for support and names no request. A test of the
+   normal run renders that state.
 
 ## 23. Points where the standard is silent
 

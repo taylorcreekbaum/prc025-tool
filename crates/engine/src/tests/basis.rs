@@ -34,7 +34,7 @@ fn code(cell: &str) -> String {
 }
 
 /// The JSON form of a code or of a value of a closed list.
-fn json_name<T: serde::Serialize>(value: &T) -> String {
+pub(super) fn json_name<T: serde::Serialize>(value: &T) -> String {
     match serde_json::to_value(value).unwrap() {
         Value::String(name) => name,
         other => panic!("{other} is not a name"),
@@ -597,32 +597,80 @@ fn basis_inputs_match_the_architecture() {
         .collect();
     assert_eq!(second, ids);
 
-    // Every field path names a field of the model: `component.x` a field of
-    // a component, any other path a field of every protective element.
-    let components: Vec<Value> = default_components()
+    // Every field path names a field of the model, segment by segment:
+    // `component.x` from a component, any other path from a protective
+    // element. The paths are walked on the default components and elements
+    // and on those of the full project of the samples, in which the optional
+    // parts of a path are entered (an impedance entry, a capability curve, a
+    // basis, a simulation, a delta CT conversion).
+    let project = serde_json::to_value(super::samples::full_project()).unwrap();
+    let mut components: Vec<Value> = default_components()
         .iter()
         .map(|c| serde_json::to_value(c).unwrap())
         .collect();
-    let elements: Vec<Value> = default_elements()
+    components.extend(reached(&project, &["nodes[]", "component"]).into_iter().cloned());
+    let defaults: Vec<Value> = default_elements()
         .iter()
         .map(|t| serde_json::to_value(&t.element).unwrap())
         .collect();
-    for path in inputs.iter().flat_map(|i| &i.fields) {
-        let mut segments = path.split('.').map(|s| s.trim_end_matches("[]"));
-        let first = segments.next().unwrap();
-        if first == "component" {
-            let second = segments.next().unwrap();
-            assert!(
-                components.iter().any(|c| c.get(second).is_some()),
-                "no component has the field {second} of {path}"
-            );
-        } else {
-            assert!(
-                elements.iter().all(|e| e.get(first).is_some()),
-                "the elements have no field {first} of {path}"
-            );
-        }
+    let mut elements = defaults.clone();
+    for path in [
+        ["nodes[]", "component", "elements[]"].as_slice(),
+        ["nodes[]", "component", "tripUnit", "elements[]"].as_slice(),
+    ] {
+        let found = reached(&project, path);
+        assert!(!found.is_empty(), "the full project has no element at {path:?}");
+        elements.extend(found.into_iter().cloned());
     }
+    for path in inputs.iter().flat_map(|i| &i.fields) {
+        let segments: Vec<&str> = path.split('.').collect();
+        let (roots, rest) = match segments.split_first() {
+            Some((&"component", rest)) => (&components, rest),
+            _ => {
+                let first = segments[0].trim_end_matches("[]");
+                assert!(
+                    defaults.iter().all(|e| e.get(first).is_some()),
+                    "the elements have no field {first} of {path}"
+                );
+                (&elements, segments.as_slice())
+            }
+        };
+        assert!(!rest.is_empty(), "{path} names no field");
+        assert!(
+            roots.iter().any(|root| !reached(root, rest).is_empty()),
+            "no component or element of the model has the field path {path}"
+        );
+    }
+    // The walk itself: a wrong segment anywhere in a path is found.
+    let sample = json!({ "a": { "b": [{ "c": 1 }, { "c": null }] } });
+    assert_eq!(reached(&sample, &["a", "b[]", "c"]).len(), 2);
+    assert!(reached(&sample, &["a", "b[]", "d"]).is_empty());
+    assert!(reached(&sample, &["a", "b", "c"]).is_empty());
+    assert!(reached(&sample, &["a[]", "b"]).is_empty());
+}
+
+/// The values that a field path reaches from a value of the model. A segment
+/// names a key of an object; a segment that ends in `[]` names an array and
+/// stands for each of its items. A key that holds `null` is reached, and
+/// nothing is reached through it.
+fn reached<'a>(root: &'a Value, path: &[&str]) -> Vec<&'a Value> {
+    let mut values = vec![root];
+    for segment in path {
+        let (key, each) = match segment.strip_suffix("[]") {
+            Some(key) => (key, true),
+            None => (*segment, false),
+        };
+        values = values
+            .into_iter()
+            .filter_map(|value| value.get(key))
+            .flat_map(|value| match value {
+                Value::Array(items) if each => items.iter().collect(),
+                _ if each => Vec::new(),
+                other => vec![other],
+            })
+            .collect();
+    }
+    values
 }
 
 // ---------------------------------------------------------------------------
@@ -647,7 +695,7 @@ fn relay_type(code: FunctionCode) -> &'static str {
 }
 
 /// The relay types of a list of element types, as the rules write them.
-fn relay_types(codes: &[FunctionCode]) -> String {
+pub(super) fn relay_types(codes: &[FunctionCode]) -> String {
     let mut names: Vec<&str> = codes.iter().map(|code| relay_type(*code)).collect();
     names.dedup();
     names.join(", ")
@@ -1043,6 +1091,56 @@ fn rules_before_the_standard(reference: &str) -> bool {
     matches!((standard, rules), (Some(standard), Some(rules)) if rules < standard)
 }
 
+/// The sections of the design rules that a text for the reader cites: the
+/// number after every "section", and every number of the list after
+/// "sections" ("sections 4.3, 8.2 and 8.5").
+pub(super) fn cited_sections(text: &str) -> Vec<String> {
+    let lower = text.to_ascii_lowercase();
+    let mut found = Vec::new();
+    for (at, word) in lower.match_indices("section") {
+        let rest = &text[at + word.len()..];
+        let (plural, rest) = match rest.strip_prefix('s') {
+            Some(rest) => (true, rest),
+            None => (false, rest),
+        };
+        let Some(mut rest) = rest.strip_prefix(' ') else {
+            continue;
+        };
+        loop {
+            let end = rest
+                .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+                .unwrap_or(rest.len());
+            let number = rest[..end].trim_end_matches('.');
+            if number.is_empty() {
+                break;
+            }
+            found.push(number.to_string());
+            rest = &rest[number.len()..];
+            let next = rest.strip_prefix(", ").or_else(|| rest.strip_prefix(" and "));
+            match next {
+                Some(next) if plural => rest = next,
+                _ => break,
+            }
+        }
+    }
+    found
+}
+
+/// The numbers of the headings of the design rules: "22" for section 22,
+/// "22.6" for section 22.6.
+pub(super) fn sections_of_the_rules() -> BTreeSet<&'static str> {
+    ARCHITECTURE
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("### ")
+                .or_else(|| line.strip_prefix("## "))
+        })
+        .filter_map(|heading| heading.split(' ').next())
+        .map(|number| number.trim_end_matches('.'))
+        .filter(|number| number.starts_with(|c: char| c.is_ascii_digit()))
+        .collect()
+}
+
 /// The texts of the catalogue that the engineer and the auditor read, each
 /// with the place it is from.
 pub(super) fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
@@ -1216,6 +1314,27 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
                 .contains("design rules, section"),
             "the reference of {id} names no section of the design rules: {reference}"
         );
+    }
+
+    // Every section that a text cites is a section of the design rules.
+    assert_eq!(
+        cited_sections("Design rules, section 6, rows 1 and 5, and sections 4.3, 8.2 and 8.5."),
+        ["6", "4.3", "8.2", "8.5"]
+    );
+    assert_eq!(
+        cited_sections("design rules, sections 14.2 and 15, rules 8 and 9 (section 88.5)"),
+        ["14.2", "15", "88.5"]
+    );
+    assert!(cited_sections("The section \"Engineer's determination\" of the dialog.").is_empty());
+    let sections = sections_of_the_rules();
+    assert!(sections.contains("22") && sections.contains("22.6") && !sections.contains("88.5"));
+    for (place, text) in &texts {
+        for number in cited_sections(text) {
+            assert!(
+                sections.contains(number.as_str()),
+                "{place} cites section {number}, which the design rules do not have: {text}"
+            );
+        }
     }
 
     // No text of the catalogue at all holds an e-mail address: the whole

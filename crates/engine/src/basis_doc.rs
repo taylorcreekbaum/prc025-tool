@@ -209,7 +209,7 @@ fn relay_types(codes: &[FunctionCode]) -> Vec<&'static str> {
 }
 
 /// The application in the words of Table 1.
-fn application_label(application: Application) -> &'static str {
+pub(crate) fn application_label(application: Application) -> &'static str {
     use Application as A;
     match application {
         A::SyncGenerator => "Synchronous generating unit",
