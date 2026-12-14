@@ -516,6 +516,7 @@ fn choices_match_the_architecture() {
     let study = serde_json::to_value(StudySettings::default()).unwrap();
     let mut keys = BTreeSet::new();
     let mut not_in_model = Vec::new();
+    let mut other_default = Vec::new();
     for choice in choices {
         let key = choice.field.strip_prefix("study.");
         let key = key.unwrap_or_else(|| panic!("{} is no field of the study", choice.field));
@@ -523,6 +524,9 @@ fn choices_match_the_architecture() {
         if study.get(key).is_none() {
             not_in_model.push(choice.field.as_str());
             continue;
+        }
+        if study[key] != json!(choice.default_option) {
+            other_default.push(choice.field.as_str());
         }
         for option in &choice.options {
             let mut entered = study.clone();
@@ -542,6 +546,12 @@ fn choices_match_the_architecture() {
     // model of architecture 20). Take it off this list when the study
     // settings hold it: its options are then checked like the others.
     assert_eq!(not_in_model, ["study.parallelExportPaths"]);
+    // The option in effect while nothing is entered is the default of the
+    // catalogue. The study settings still start the second choice at the
+    // arithmetic sum; the rules give the vector sum, and the model follows
+    // with the file format (architecture 20). Take the field off this list
+    // then.
+    assert_eq!(other_default, ["study.capabilitySum"]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1001,9 +1011,9 @@ fn wording_fault(text: &str) -> Option<String> {
         }
         // A decision of the owner (D1 to D9) is cited as "design decision
         // D2". A longer number is a relay designation.
-        let decision = word.strip_prefix('D').is_some_and(|number| {
-            number.len() == 1 && number.chars().all(|c| c.is_ascii_digit())
-        });
+        let decision = word
+            .strip_prefix('D')
+            .is_some_and(|number| number.len() == 1 && number.chars().all(|c| c.is_ascii_digit()));
         if decision && !text.contains(&format!("design decision {word}")) {
             return Some(format!("{word} not cited as \"design decision {word}\""));
         }
@@ -1178,14 +1188,19 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
     // one, and then the section of the design rules.
     let references = (catalog.assumptions.iter())
         .map(|entry| (entry.id.as_str(), entry.reference.as_str()))
-        .chain((catalog.basis_inputs.iter()).map(|input| (input.id.as_str(), input.reference.as_str())));
+        .chain(
+            (catalog.basis_inputs.iter())
+                .map(|input| (input.id.as_str(), input.reference.as_str())),
+        );
     for (id, reference) in references {
         assert!(
             !rules_before_the_standard(reference),
             "the reference of {id} names the design rules before the standard: {reference}"
         );
         assert!(
-            reference.to_ascii_lowercase().contains("design rules, section"),
+            reference
+                .to_ascii_lowercase()
+                .contains("design rules, section"),
             "the reference of {id} names no section of the design rules: {reference}"
         );
     }

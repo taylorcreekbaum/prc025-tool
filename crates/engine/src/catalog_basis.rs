@@ -379,7 +379,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "unit-level-simulation-for-one-unit",
         topic: T::Voltage,
         title: "Field-forcing result of one unit",
-        statement: "A field-forcing result entered on a synchronous unit is used for an element only in a configuration in which that unit is the only synchronous unit in service behind the element, and only where no transformer lies between the relay and the unit. Results of several units are never added to one another.",
+        statement: "A field-forcing result entered on a synchronous unit is used for an element only in a configuration in which that unit is the only synchronous unit in service behind the element. It is used only where no transformer lies between the relay and the unit. Results of several units are never added to one another.",
         origin: O::EngineeringJudgement,
         reference: "Design rules, section 8.7, rule 3 (design decision D7)",
         effect: E::Neutral,
