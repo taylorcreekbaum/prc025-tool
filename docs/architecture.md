@@ -14,7 +14,12 @@ Three kinds of statement appear below and are kept apart:
 - **[Ex]** a convention taken from the worked examples of the standard;
 - **[Tool]** a rule chosen for this tool where the standard is silent. Every
   [Tool] rule that affects a number or a verdict is collected in section 23
-  and becomes an entry of the assumptions register (section 22).
+  and is shown in the basis record (section 22): as an entry of the
+  register of the software's assumptions (section 22.1), as a compliance
+  choice (section 22.2) or as a selection made through an input (section
+  22.3). Every entry of the record carries one of the four origins of
+  section 1.1, principle 7: text of the standard, worked example,
+  engineering judgement or choice of the engineer.
 
 Owner decisions D1 to D9 are referred to by number where they fix a rule.
 
@@ -213,14 +218,16 @@ it, without the sentence.
 | `generation-behind-uat` | A generating unit reaches the grid only through a UAT (section 5.4, item 2). Raised on every enabled element. | "Generating unit {name} is connected on the low-voltage side of unit auxiliary transformer {name}. The tool treats a unit auxiliary transformer as a load and does not place this unit." | "Remove the unit if it is not a generating unit of the study and record this as an assumption, or give the transformer the role GSU if the unit exports through it." | yes |
 
 The feature-request sentence is built in one place
-(`catalog().featureRequestSentence`, section 16.3) from one constant, the
-contact (`FEATURE_REQUEST_CONTACT`), which the owner still has to supply:
-"To ask for this arrangement to be supported, contact {contact}." While the
-contact is empty the sentence is empty and nothing is shown. No message of
-the engine, no fixture, no fingerprint and no report contains the sentence.
-That the contact has been filled in is checked by one test marked
-`#[ignore = "release check"]`. It is run only when a release is tagged and
-never fails the normal test run or the continuous-integration build.
+(`catalog().featureRequestSentence`) from one constant, the contact
+(`FEATURE_REQUEST_CONTACT`), which holds the address of the Issues page of
+the project's repository. Section 16.3 gives the address and the wording
+of the sentence; it also says that issues are public and that plant names
+and plant data are left out. An empty constant gives an empty sentence,
+and nothing is shown. No message of the engine, no fixture, no fingerprint
+and no report contains the sentence. That the constant is not empty is
+checked by one test marked `#[ignore = "release check"]`. It is run only
+when a release is tagged and never fails the normal test run or the
+continuous-integration build.
 
 The neighbouring case of `parallel-gsu` is not a "not supported" reason:
 several GSU transformers with equal in-service ratios on one generator zone
@@ -941,8 +948,8 @@ Rules that go with the table:
    `NotApplicable` for want of generation behind it.
 5. Rows 7 to 11 with more than one GSU serving the zone: the set `G` of
    section 8.5 holds several transformers. Their in-service ratios (section
-   8.3) are compared; two ratios are equal when their relative difference
-   is below one part in a million (the comparison of section 11.3).
+   8.3) are compared; two ratios are equal by the comparison of section
+   11.3, item 1.
    - Ratios equal: every option that needs only the ratio is evaluated (the
      "a" and "c" options, Options 3, 4, 5a, 5b, 6, 10, 11, 12). The options
      with a calculated voltage (1b, 2b, 7b, 8b, 9b) are `notAvailable`, and
@@ -1090,6 +1097,21 @@ each option, and documents the list.
     sentence "only the entered configurations were evaluated", marked as
     selected by the engineer; with none entered, the rule of item 5, marked
     as a default of the software.
+13. With an override of kind `calculation` (section 16.4).
+    - Where `elementOverride.unitsBehind` is entered, the units in effect
+      (section 16.4) take the place of `B` in items 3, 4, 5, 10 and 11,
+      also for an element without a *behind* (section 8.1) or with `B`
+      empty. The units of the calculation of section 8.5 are added to `R`
+      as item 3 says; the override does not change them.
+    - An option evaluated from an entered `load` (section 9.4) takes no
+      generation for its criterion. Where its voltage does not depend on
+      the units in service (an entered `voltageKv`, or a voltage of
+      section 8.8 that is neither calculated nor simulated) it is
+      evaluated once, as item 9 says for Options 13a and 13b. Otherwise
+      it is evaluated for the configurations that items 4 to 6 give.
+      Where no unit is in effect these items give none: the option is
+      `missingInputs` with a missing input at `elementOverride.voltageKv`,
+      and no configuration is chosen by the tool.
 
 *Worked example: combined cycle* (arrangements (b), (c) and (f) of section
 1.3).
@@ -1174,10 +1196,10 @@ that is entered:
    path stays in the voltage level of the relay location node.
 
 None entered: every option that needs it is `missingInputs`; the missing
-input names a bus at the relay location. No rule reads which line a relay
-"is on" (section 5.4). For an element on a line the order above gives the
-nominal voltage of that line, unless a bus in the same node states
-another; the two then raise `nominal-voltage-conflict` (below).
+input names a bus at the relay location. For an element on a line the
+order above gives the nominal voltage of that line, unless a bus in the
+same node states another; the two then raise `nominal-voltage-conflict`
+(below).
 
 Two sources at one node that differ raise `nominal-voltage-conflict`; the
 order above decides, and among sources of one kind the first in file
@@ -1594,7 +1616,7 @@ override, that of the selected application (section 8.1):
 | `towardGeneration`, element other than 21 | `generatorSide`, `interconnection` | `NotApplicable`, `directional-toward-generation` |
 | `towardGeneration`, 21 | `generatorSide`, `interconnection` | the characteristic is examined reversed (section 12.1): `NotApplicable`, `directional-toward-generation`, only when it cannot operate for exported load; otherwise evaluated |
 | `towardGeneration`, `towardTransmission` | `uat` | `NotApplicable`, `directional-away-from-uat` |
-| `towardAuxiliaryLoad` | `uat` | evaluated |
+| `nonDirectional`, `towardAuxiliaryLoad` | `uat` | evaluated |
 | `towardAuxiliaryLoad` | `generatorSide`, `interconnection` | `direction-invalid-for-location`, `Incomplete` |
 | `nonDirectional`, `towardTransmission` | `generatorSide`, `interconnection` | evaluated (a 21 without a stated direction: in both orientations, section 12.1) |
 
@@ -1705,11 +1727,12 @@ engineer's statement of section 16.4.
 
 ### 9.4 Load and limit of every option
 
-Per configuration, over *the units of the criterion*: the units of `B`
-(section 5.4, item 4) that are in service. Where
-`elementOverride.unitsBehind` is entered, the units it names take the
-place of `B` here and wherever sections 8.7, 14 and 15 speak of the units
-behind the element (rule 1 under "Entered by the engineer", below).
+Per configuration, over *the units of the criterion*: the units in effect
+(section 16.4) that are in service. The units in effect are the units of
+`B` (section 5.4, item 4) or, where `elementOverride.unitsBehind` is
+entered, the units it names. They take the place of `B` here and wherever
+section 5.6 (item 3) and sections 7 (item 13), 8.7, 14 and 15 speak of the
+units behind the element (rule 1 under "Entered by the engineer", below).
 
 Synchronous part:
 
@@ -1788,10 +1811,11 @@ the field of the override.
    the UATs of the element (section 8.8). Where the element has no UAT of
    its own, or its UATs differ in that rated voltage, `V` is a missing
    input at `elementOverride.voltageKv`.
-5. With `load` and `voltageKv` both entered, the limit does not depend on
-   the configuration and the option is evaluated once, like Options 13a
-   and 13b (section 7, item 9). The comparison of an entered value with
-   the tool's own (`override-less-restrictive`) is given in section 16.4.
+5. With `load` entered and a voltage that does not depend on the units in
+   service, the limit does not depend on the configuration and the option
+   is evaluated once, like Options 13a and 13b (section 7, items 9 and
+   13). The comparison of an entered value with the tool's own
+   (`override-less-restrictive`) is given in section 16.4.
 
 *The UATs of the element* (section 5.4, item 6). Options 13a and 13b are
 formed over them and over nothing else.
@@ -2099,31 +2123,36 @@ characteristic: offset, angles, blinders, load encroachment, time dial) or
    `basis.source = unverified`. The ratios an element uses are those of
    each current input it names and, where the conversions of section 11.2
    use the VT ratio (21, 51V-R, 51V-C), that of its voltage input.
-   - Where a ratio the element uses is mismatched (item 1) and its
-     installed value is unverified, the source of the installed ratio is a
-     required missing input: kind `choice`, at `component.basis.source` of
-     each such CT or VT (target `node`). The element is `Incomplete`, code
-     `inputs-missing`, until the engineer states the source (`drawing`,
-     `nameplate` or `fieldVerified`). [Tool] The two ratios cannot both be
-     right, and the file itself says that nobody confirmed the value a
-     verdict would rest on. No verdict is formed on either of them.
-   - With the source stated, the element is evaluated on the installed
-     ratio [Tool: register entry `installed-ratios-used`, listed on every
-     element that uses a mismatched ratio]. The Warnings of items 1 to 3
-     stay on the element, and the stated source is listed in the basis
-     record as a selection made through an input (section 22.3).
+   - A ratio the element uses that is mismatched (item 1) never makes an
+     input missing, decides no status and never gives `Incomplete`. The
+     element is evaluated on the installed ratio at once, whatever
+     `basis.source` of the CT or VT holds [Tool: register entry
+     `installed-ratios-used`, listed on every element that uses a
+     mismatched ratio]. The Warnings of items 1 to 3 stay on the element.
+     The verdict is the tool's own and is counted as such (section 17.2).
+     No verdict is formed for a combination of ratios.
+   - Where the installed value of a mismatched ratio is unverified,
+     `ratio-mismatch-unverified` (Warning) is raised on the element as
+     well, once per input. Its `at` is `component.basis.source` of the CT
+     or VT (target `node`), its `related` is that CT or VT, and its message
+     names the CT or VT, the programmed ratio, the installed ratio and that
+     field. Where several unverified CTs are wired to the input, `at` is
+     the first of them in file order and `related` lists all of them.
+   - The stated source of a mismatched installed ratio is listed in the
+     basis record as `input:installed-ratio-source` in the state it has,
+     `unverified` included (section 22.3), so that the report shows on
+     which value the verdict rests.
 
-   The earlier rule, which formed a verdict for every combination of the
-   programmed and the installed value of each such ratio and held the
-   element for review when they disagreed, is removed together with the
-   list of combinations in the result.
-   Fixture `v19-two-unverified-ratios`: on the standard's Option 1a example
+   Fixture `v19-two-unverified-ratios`: the standard's Option 1a example
    with CT 25000/5 drawn and 20000/5 programmed, VT 200 drawn and 180
-   programmed, both installed ratios unverified, a reach of 6.6 ohm
-   secondary at 85 degrees is `Incomplete` with two required missing
-   inputs. With both sources stated the element is `Compliant` with a
-   margin of +15.3 % on the installed ratios, and `ct-ratio-mismatch` and
-   `vt-ratio-mismatch` stay on it.
+   programmed, both installed ratios unverified. A reach of 6.6 ohm
+   secondary at 85 degrees is `Compliant` with a margin of +15.3 % on the
+   installed ratios, with `ct-ratio-mismatch`, `vt-ratio-mismatch` and
+   `ratio-mismatch-unverified` once for the current input and once for
+   the voltage input. The 51 of the same relay uses the CT ratio only: it
+   carries `ct-ratio-mismatch` and `ratio-mismatch-unverified` and no
+   `vt-ratio-mismatch`. With both sources stated the verdicts are the
+   same and `ratio-mismatch-unverified` is not raised.
 5. `ratio-basis-unverified` (Info) when an unverified installed ratio is
    used and there is no mismatch.
 
@@ -2148,14 +2177,10 @@ For an element with the current inputs `k = 1 .. n`, in the order of
    `CTR_p,1`, its `I_ct` and its `I_n`. Step 2 uses the installed ratio of
    the reference input, `CTR_i,1`. `programmedPrimary` uses `CTR_p,1`.
 3. Section 11.3 applies to each input separately. `ct-ratio-mismatch`,
-   `ct-programmed-equals-full-ratio`, `ct-connection-mismatch` and
-   `ratio-basis-unverified` are raised once per input and name it, and
-   `InputUse.mismatch` is reported per input. Item 4 of section 11.3
-   applies to every input whose mismatched installed ratio is unverified.
-4. Removed: the scaling of every input to the programmed ratio of the
-   reference input, the effective ratio of an input, and the conversion
-   through the lowest effective ratio. They decided a result only where
-   the ratios of the inputs differ, which is now the case of item 1.
+   `ct-programmed-equals-full-ratio`, `ct-connection-mismatch`,
+   `ratio-mismatch-unverified` and `ratio-basis-unverified` are raised
+   once per input and name it, and `InputUse.mismatch` is reported per
+   input.
 
 Example (fixture `t12-summed-inputs-different-installed-ratios`): input W
 on CTs of 3000/5 and input X on CTs of 2000/5, each programmed with its
@@ -2597,7 +2622,13 @@ Rules:
 6. An excluded element has no verdict and no governing option. Its options
    are still calculated and listed for information where the inputs allow
    (Exclusion 7 needs their limits). The checks made are reported in
-   `ExclusionResult.checkDetail`.
+   `ExclusionResult.checkDetail`. On an element with an override of kind
+   `calculation` that needs a reason (section 16.4) the checks of
+   Exclusions 6 and 7 are made in the run with the override: with the
+   application and the units in effect and with the limits of that run.
+   `checkDetail` then says "checked with the engineer's override in
+   effect" and quotes the reason, as rule 9 does for Exclusion 3, and
+   section 17.2, rule 2, says how the element is counted.
 7. A check that reads a `custom` curve outside its points uses the rules of
    section 14.1 (the time of the first point below it, 0 s above the last
    point). The check can fail for that reason and never hold for it; the
@@ -2642,6 +2673,14 @@ An enabled element has exactly one of seven statuses. `Compliant` and
 `NonCompliant` are *verdicts*: a setting was compared with a limit. The
 other five say why there is no verdict: `Incomplete`, `NotSupported`,
 `EntityEvaluated`, `Excluded`, `NotApplicable`.
+
+Spelling. This document writes a status by its name in the type `Status`,
+as above, so that it is not read as the count or the field of the same
+word (`summary.notSupported`, `ElementResult.notSupported`). In the JSON
+of a result a status is `compliant`, `nonCompliant`, `incomplete`,
+`notSupported`, `entityEvaluated`, `excluded` or `notApplicable`. Every
+other enumerated value is written here as it is serialised, for example
+the option state `missingInputs`.
 
 ### 16.1 Procedure
 
@@ -2855,18 +2894,24 @@ Rules:
    (`parallel-flow-not-determined`, sections 1.3 and 8.5).
 
 *Feature-request contact.* It is defined in one place, the constant
-`FEATURE_REQUEST_CONTACT` of `crates/engine/src/catalog.rs`. The owner
-supplied the contact on 2026-12-13: `https://github.com/taylorcreekbaum/prc025-tool/issues`.
+`FEATURE_REQUEST_CONTACT` of `crates/engine/src/catalog.rs`. The constant
+holds the address of the Issues page of the project's repository:
+`https://github.com/taylorcreekbaum/prc025-tool/issues`. No e-mail address is written anywhere in the source,
+the rules, the fixtures or the report.
 `catalog().featureRequestSentence` returns the whole sentence, built
-there: "To ask for this arrangement to be supported, contact {contact}."
-While the contact is empty the sentence is empty and nothing is shown. The
-interface shows the sentence below a reason whose `featureRequest` is
+there from the constant: "To ask for this arrangement to be supported,
+open an issue at {contact}. Issues are public: leave out plant names and
+plant data." With the constant as given it reads: "To ask for this
+arrangement to be supported, open an issue at
+https://github.com/taylorcreekbaum/prc025-tool/issues. Issues are public: leave out plant names and plant
+data." An empty constant gives an empty sentence, and nothing is shown.
+The interface shows the sentence below a reason whose `featureRequest` is
 true, so not below `no-table1-criterion`. No message of the engine, no
 fixture, no fingerprint and no report contains it. Changing the contact is
-a change of that one line. That the contact is not empty is checked by one
-test marked `#[ignore = "release check"]`. It is run only when a release
-is tagged and never fails the normal test run or the continuous-integration
-build.
+a change of that one line. That the constant is not empty is checked by
+one test marked `#[ignore = "release check"]`. It is run only when a
+release is tagged and never fails the normal test run or the
+continuous-integration build.
 
 *What the user sees.* The status "Not supported" on the element and in the
 roll-ups of its relay and of the study; the message; the way forward with
@@ -3162,7 +3207,9 @@ the option (the list is limited to the family, from
 the 115 %, 130 % or 150 % of the row"), the voltage, and reason,
 reference, by and date. In the results the status reads "Compliant
 (override)", "Non-compliant (override)", "Not applicable (engineer's
-statement)" or "Evaluated by the engineer"; the detail shows two columns,
+statement)" or "Evaluated by the engineer", and "Excluded (override)" or
+"Not applicable (override)" where the element has that status only with
+its override (section 17.2, rule 2); the detail shows two columns,
 "determined by the tool" and "set by the engineer", and the reason. The
 report prints the same (section 21.1). The interface copies an override to
 other selected elements (the two ends of a line, the elements of one
@@ -3242,7 +3289,8 @@ How a number was obtained is always part of it:
    with every other entry of the record that applies to it: the entry
    `configurations`, the selections made through inputs, its elected
    option, its override, its exclusion claim and the assumptions of the
-   engineer that name it (section 22).
+   engineer that apply to it: those that name it and those that hold for
+   the whole study (section 22, rule 8).
 2. `VoltageBasis.kind` says where the voltage of an option comes from:
    `turnsRatio`, `calculatedTwoWinding`, `calculatedThreeWinding`,
    `simulated`, `uatWindingNominal`, `lineNominal`, `notUsed`, and
@@ -3260,7 +3308,9 @@ recalculate, re-round or re-word them.
 
 Section 1.1, principle 6: the count of compliant elements holds only the
 verdicts the tool determined itself. What rests on the engineer's
-determination is counted apart, in every count and in every roll-up.
+determination is counted apart: a verdict, a statement and an own
+evaluation in counts of `Summary` of their own, and every element whose
+status rests on an override in `byOverride` of its relay and of the study.
 
 *Counts of `Summary`.* `total` is the number of enabled elements. Every
 enabled element is counted in exactly one of these nine:
@@ -3298,7 +3348,14 @@ Three further counts:
    override changed: the engineer replaced part of the determination, and
    the result shows which part (`overrideResult.fields`). An element with
    such an override that ends in another status is counted under that
-   status.
+   status. Where that status is `Excluded` or `NotApplicable` and the run
+   without the override ends in another status
+   (`overrideResult.withoutOverride.status`), the status rests on the
+   override: an exclusion checked with the units or limits of the
+   override (section 15, rule 6), or the direction rule under a selected
+   application (section 9.1). The element stays in `excluded` or
+   `notApplicable`, its status text carries "(override)" (section 21.1)
+   and it is counted in `byOverride`.
 3. Nothing but `compliant` is a pass determined by the tool. An own
    evaluation, a statement, a result by override, an element that is not
    supported and an incomplete element are never added to it, in the
@@ -3315,10 +3372,12 @@ Three further counts:
 - `DeviceResult.byOverride` is the number of enabled elements of the
   device whose status rests on an override of any kind: those counted in
   `compliantByOverride`, `nonCompliantByOverride`,
-  `notApplicableByStatement` or `entityEvaluated`. The roll-up of a relay
-  reads, for example, "Compliant, 2 by override" (section 21.1).
+  `notApplicableByStatement` or `entityEvaluated`, and those that are
+  `Excluded` or `NotApplicable` only with their override (rule 2). The
+  roll-up of a relay reads, for example, "Compliant, 2 by override"
+  (section 21.1).
 - The roll-up of the study is the worst status over all enabled elements
-  and the sum of the same four counts of `Summary`; it reads the same way.
+  and the sum of `byOverride` over all devices; it reads the same way.
   The headline of the report gives the counts one by one (section 21.1).
 - `NodeResult`: for every node that has something to show: counts of
   diagnostics located on the node by severity, the worst severity, the
@@ -3979,7 +4038,8 @@ with the `ReportError` as JSON.
    diagram as drawn by the user interface (`diagramSvg`). Requirements: one
    SVG document, no `foreignObject`, no script, no external reference, text
    in the font bundled with the report or converted to outlines. An asset
-   that does not meet them is refused with `ReportError::InvalidAssets`.
+   that does not meet them is refused with the `ReportError`
+   `invalidAssets`.
 5. Plots are drawn by the report crate from `RxPlot` and `TccPlot`
    (section 17.5), from the same points the user interface draws.
 6. `ReportError`: `staleEvaluation` (both fingerprints),
@@ -3987,8 +4047,8 @@ with the `ReportError` as JSON.
    `notImplemented`, `typeset` and `pdf` (the message of the typesetter).
 7. State of this revision: the types and both functions exist with these
    signatures. `build_report` makes the two checks of section 21.2 and then
-   returns `ReportError::NotImplemented`; `render_pdf` returns
-   `ReportError::NotImplemented`. The content below is built with the
+   returns the `ReportError` `notImplemented`; `render_pdf` returns the
+   same. The content below is built with the
    engine.
 
 Content of the report, in the terms of Measure M1 (evidence that the
@@ -4044,18 +4104,21 @@ with the same text. It follows from `status` and, where the element has an
 | `Compliant` | kind `calculation` | "Compliant (override)" |
 | `NonCompliant` | absent | "Non-compliant" |
 | `NonCompliant` | kind `calculation` | "Non-compliant (override)" |
-| `NotApplicable` | absent, or kind `calculation` | "Not applicable" |
+| `NotApplicable` | absent, or kind `calculation` with the same status without the override | "Not applicable" |
+| `NotApplicable` | kind `calculation`, another status without the override (section 17.2, rule 2) | "Not applicable (override)" |
 | `NotApplicable` | kind `notSubject` | "Not applicable (engineer's statement)" |
 | `EntityEvaluated` | kind `ownEvaluation` | "Evaluated by the engineer" |
 | `Incomplete` | any | "Incomplete" |
 | `NotSupported` | any | "Not supported" |
-| `Excluded` | any | "Excluded" |
+| `Excluded` | absent, or kind `calculation` with the same status without the override | "Excluded" |
+| `Excluded` | kind `calculation`, another status without the override (section 17.2, rule 2) | "Excluded (override)" |
 
 1. An element with `extendsTable1` shows the mark "extends Table 1" beside
    its status text, in the summary and on its page.
-2. Beside "Not applicable (engineer's statement)" and "Evaluated by the
-   engineer" the status that the tool determines without the override is
-   shown (`overrideResult.withoutOverride`): "determined by the tool:
+2. Beside "Not applicable (engineer's statement)", "Not applicable
+   (override)", "Excluded (override)" and "Evaluated by the engineer" the
+   status that the tool determines without the override is shown
+   (`overrideResult.withoutOverride`): "determined by the tool:
    Compliant, Option 1a, margin +12.4 %" or "determined by the tool: Not
    supported".
 3. An element with an `overrideResult` shows two columns, "determined by
@@ -4348,7 +4411,7 @@ section 23).
 | `verdict-by-any-met-option` | whose verdict was formed with no option elected (`governingBasis` is `largestMargin` or `smallestShortfall`) | 29, 69 |
 | `ct-rating-multiple-of-programmed-secondary` | with a setting in the unit `multipleOfCtRating` on an input whose `ratedCurrentA` is not entered | 37 |
 | `delta-ct-overcurrent-by-sqrt3` | of type 50, 51 or 67 whose installed CTs are delta-connected | 30 |
-| `installed-ratios-used` | that uses a mismatched ratio (section 11.3, item 1) | (31) |
+| `installed-ratios-used` | that uses a mismatched ratio (section 11.3, item 4) | (31) |
 | `distance-tested-along-load-ray` | of type 21 with at least one calculated option | 32 |
 | `distance-orientation-tested` | of type 21 and class `generatorSide` or `interconnection` whose direction is `towardGeneration` or `nonDirectional` (sections 9.1 and 12.1) | 46 |
 | `restraint-multiplier-from-points` | of type 51V-R for which the comparison at the option's voltage was calculated (section 13.1) | 33 |
@@ -4511,7 +4574,7 @@ and has no entry of the record.
 | `simulation-bounds-every-configuration` | `all configurations` | `reference`, `date` and `case` of the result | The element, when the result is used for at least one configuration. |
 | `capability-curve-interpolation` | `step` or `logLog` | `capabilityCurve.reference` | Every element with a calculated Option 5b whose test uses the curve. |
 | `delta-ct-conversion` | The factor; for a distance element the factor and the angle | `deltaCtConversion.reference` | The element, when the conversion of section 11.2 uses the object. |
-| `installed-ratio-source` | `unverified`, `drawing`, `nameplate` or `fieldVerified` | `basis.reference` of the CT or VT | Every element that uses the mismatched ratio of that CT or VT (section 11.3, item 1). |
+| `installed-ratio-source` | `unverified`, `drawing`, `nameplate` or `fieldVerified` | `basis.reference` of the CT or VT | Every element that uses the mismatched ratio of that CT or VT (section 11.3, item 4). |
 
 ### 22.4 Assumptions and notes of the engineer
 
