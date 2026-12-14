@@ -3111,32 +3111,38 @@ fn status_codes_match_the_architecture() {
 
 /// Section 16.3 of the architecture, the table "Outside the scope" of
 /// section 1.3 and `catalog().notSupported` hold the same reasons in the
-/// same order, with the same message, the same way forward, the same text
-/// of what lifts the reason and the same mark for the feature-request
-/// sentence, word for word.
+/// same order, with the same title, the same message, the same way forward,
+/// the same text of what lifts the reason and the same mark for the
+/// feature-request sentence, word for word.
 #[test]
 fn not_supported_table_matches_the_architecture() {
     let catalog = catalog().not_supported;
 
-    // The table of the reasons has five cells, the table of the texts of
-    // `liftedBy` two.
+    // The table of the reasons has five cells, the table of the titles and
+    // of the texts of `liftedBy` three.
     let section = rules_between("### 16.3 Not supported", "### 16.4 ");
     let rows: Vec<Vec<&str>> = section
         .lines()
         .filter(|line| line.starts_with("| `"))
         .map(cells)
         .collect();
-    assert!(rows.iter().all(|row| row.len() == 5 || row.len() == 2));
-    let lifted_by: Vec<(String, String)> = rows
+    assert!(rows.iter().all(|row| row.len() == 5 || row.len() == 3));
+    let texts: Vec<[String; 3]> = rows
         .iter()
-        .filter(|row| row.len() == 2)
-        .map(|row| (row[0].trim_matches('`').to_string(), row[1].to_string()))
+        .filter(|row| row.len() == 3)
+        .map(|row| {
+            [
+                row[0].trim_matches('`').to_string(),
+                row[1].to_string(),
+                row[2].to_string(),
+            ]
+        })
         .collect();
-    let listed: Vec<(String, String)> = catalog
+    let listed: Vec<[String; 3]> = catalog
         .iter()
-        .map(|n| (n.code.to_string(), n.lifted_by.clone()))
+        .map(|n| [n.code.to_string(), n.title.clone(), n.lifted_by.clone()])
         .collect();
-    assert_eq!(lifted_by, listed);
+    assert_eq!(texts, listed);
     // The fields of an entry, as the type holds them.
     let entry = serde_json::to_value(&catalog[0]).unwrap();
     for key in entry.as_object().unwrap().keys() {

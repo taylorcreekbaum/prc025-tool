@@ -371,8 +371,9 @@ fn affected_options(cell: &str, order: &[&str]) -> Vec<String> {
 
 /// Section 22.2 of the architecture and `catalog().choices` hold the same
 /// four choices in the same order: ids, stored fields, questions, defaults
-/// with their reasons, passages, affected options, and the options of each
-/// with label, statement, origin, effect and mark, word for word.
+/// with their reasons, the notes on the more conservative option, passages,
+/// affected options, and the options of each with label, statement, origin,
+/// effect and mark, word for word.
 #[test]
 fn choices_match_the_architecture() {
     let section = rules_between("### 22.2 Compliance choices", "### 22.3 Selections");
@@ -454,7 +455,11 @@ fn choices_match_the_architecture() {
             .map(|o| o.id.as_str())
             .collect();
         assert_eq!(conservative.len(), 1, "{id}");
-        assert_eq!(code_names(row[3]).first(), conservative.first(), "{id}");
+        assert_eq!(
+            row[3],
+            format!("`{}`. {}", conservative[0], choice.conservative_note),
+            "{id}"
+        );
 
         // The affected options are options of Table 1, each once, in the
         // order of Table 1.
@@ -1067,6 +1072,10 @@ fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
             format!("choice {}, default reason", choice.id),
             &choice.default_reason,
         );
+        add(
+            format!("choice {}, conservative note", choice.id),
+            &choice.conservative_note,
+        );
         add(format!("choice {}, passage", choice.id), &choice.passage);
         for option in &choice.options {
             let place = format!("choice {}, option {}", choice.id, option.id);
@@ -1080,6 +1089,10 @@ fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
         add(format!("input {}, reference", input.id), &input.reference);
     }
     for reason in &catalog.not_supported {
+        add(
+            format!("not supported {}, title", reason.code),
+            &reason.title,
+        );
         add(
             format!("not supported {}, message", reason.code),
             &reason.text,

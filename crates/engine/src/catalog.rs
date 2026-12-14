@@ -165,6 +165,8 @@ pub struct StatusCodeInfo {
 #[ts(export)]
 pub struct NotSupportedInfo {
     pub code: NotSupportedCode,
+    /// Short name of the reason for lists and headings.
+    pub title: String,
     /// The message to the user, word for word as in the table of
     /// architecture 1.3. A name in braces stands for the equipment the
     /// engine names in the message of a result.
@@ -781,6 +783,7 @@ pub fn status_codes() -> Vec<StatusCodeInfo> {
 
 /// What the catalogue holds for a "not supported" reason beside its message.
 struct NotSupportedRow {
+    title: &'static str,
     feature_request: bool,
     way_forward: &'static str,
     lifted_by: &'static str,
@@ -790,19 +793,22 @@ code_table! {
     /// Codes of the "not supported" reasons: the arrangements outside the
     /// scope of the tool (architecture 16.3, in the order of the table
     /// there). Every reason is raised on elements. The value of a row holds
-    /// the mark for the feature-request sentence, the way forward of
-    /// architecture 1.3 and the text of what lifts the reason; the text of a
-    /// row is the message to the user of architecture 1.3.
+    /// the title of the reason, the mark for the feature-request sentence,
+    /// the way forward of architecture 1.3 and the text of what lifts the
+    /// reason; the text of a row is the message to the user of architecture
+    /// 1.3.
     NotSupportedCode, NotSupportedRow, NOT_SUPPORTED_ROWS;
     ParallelPaths = "parallel-paths",
     NotSupportedRow {
+        title: "Parallel paths around the element",
         feature_request: true,
-        way_forward: "Set an override with the application and with the generating units, or the criterion, to evaluate it for. On one of several export lines: the compliance choice 'parallel export paths' evaluates every such element for all connected generation. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025.",
+        way_forward: "Set an override with the application and the generating units to evaluate it for, or with the criterion entered in full: the application, the option, the criterion and the voltage. On one of several export lines: set the compliance choice for parallel export paths to all connected generation. Every such element is then evaluated for all the generation connected to it. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025.",
         lifted_by: "The application and the generating units of the criterion. A generator-side application also needs the option and the voltage. Or an override that enters every quantity of the limit: the application, the option, the criterion and the voltage (for Options 3 and 6: the application, the option and the voltage).",
     },
     "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries.";
     ParallelGsu = "parallel-gsu",
     NotSupportedRow {
+        title: "GSU transformers in parallel with different ratios",
         feature_request: true,
         way_forward: "Draw them as one equivalent transformer (the impedance of the parallel combination on one MVA base, the ratio in service) and record this as an assumption, or set an override with the option and the voltage at the relay location.",
         lifted_by: "The option and the voltage at the relay location.",
@@ -810,6 +816,7 @@ code_table! {
     "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio.";
     NoTable1Criterion = "no-table1-criterion",
     NotSupportedRow {
+        title: "No criterion in Table 1",
         feature_request: false,
         way_forward: "Set an override with the application and the option to use and, where they cannot be derived, the criterion and the voltage; or record your own evaluation.",
         lifted_by: "The application and the option, both entered and admissible for the element (design rules, section 16.4, rule 1). The generation and the voltage are entered where the tool derives none.",
@@ -817,6 +824,7 @@ code_table! {
     "Table 1 has no criterion for this relay type at this location.";
     SharedUatFeeder = "shared-uat-feeder",
     NotSupportedRow {
+        title: "UAT feeder that supplies other equipment",
         feature_request: true,
         way_forward: "Set an override with Option 13a and the criterion to use; or, where the current was measured at these current transformers, with Option 13b and that statement as the reason; or record your own evaluation.",
         lifted_by: "Option 13a and the criterion. Or Option 13b, where every unit auxiliary transformer of the element has a usable measurement (design rules, section 9.4). The reason of the override then states that the current was measured at the current transformers of the element.",
@@ -824,6 +832,7 @@ code_table! {
     "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone.";
     SummedInputsDifferentRatio = "summed-inputs-different-ratio",
     NotSupportedRow {
+        title: "Summed current inputs with different CT ratios",
         feature_request: true,
         way_forward: "Enter the element on one current input with the ratio the relay scales the sum to and record this as an assumption, or record your own evaluation.",
         lifted_by: "Nothing: no override lifts this reason. The element is entered on one current input and this is recorded as an assumption (design rules, section 11.4), or an own evaluation is recorded.",
@@ -831,6 +840,7 @@ code_table! {
     "This element sums current inputs with different CT ratios. The tool converts a setting through one ratio.";
     GenerationBehindUat = "generation-behind-uat",
     NotSupportedRow {
+        title: "Generating unit behind a UAT",
         feature_request: true,
         way_forward: "Remove the unit if it is not a generating unit of the study and record this as an assumption, or give the transformer the role GSU if the unit exports through it.",
         lifted_by: "An override that enters every quantity of the limit: the application, the option, the criterion and the voltage (for Options 3 and 6: the application, the option and the voltage).",
@@ -844,6 +854,7 @@ pub fn not_supported() -> Vec<NotSupportedInfo> {
         .iter()
         .map(|(code, row, text)| NotSupportedInfo {
             code: *code,
+            title: row.title.to_string(),
             text: text.to_string(),
             way_forward: row.way_forward.to_string(),
             lifted_by: row.lifted_by.to_string(),
