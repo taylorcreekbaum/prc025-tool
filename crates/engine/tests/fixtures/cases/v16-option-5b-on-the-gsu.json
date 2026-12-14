@@ -1,8 +1,8 @@
 {
   "id": "v16-option-5b-on-the-gsu",
-  "title": "An application override on a relay that is on the GSU does not open Option 5b",
+  "title": "A relay that carries the whole asynchronous plant is evaluated under the GSU rows: Option 11, and Option 5b is not open to it",
   "source": "Verification finding V-16",
-  "notes": "CT-T is between the collector bus and the GSU: on the GSU, application gsuAsync, Option 11 = 4,510.5 A; a pickup of 4,000 A fails. With appliedOn = generatingUnit and its basis the rows of the generating unit are used (application-overridden): Option 5a is the same 4,510.5 A and Option 5b is notAvailable, because the element is on the GSU whatever rows are chosen. Under the earlier rule the capability of 3,690 A at 900 s would have let the 4,000 A pickup pass Option 5b. Without a basis the override leaves the element Incomplete.",
+  "notes": "CT-T is between the collector bus and the GSU and carries every resource of the generator zone: application gsuAsync, Option 11 = 4,510.5 A; the pickup of 4,000 A does not meet it (rt-51-auto: NonCompliant). Option 5b is not among its options; the capability of 3,690 A at 900 s would have let the 4,000 A pickup pass it. rt-51-override: the engineer selects the rows of the generating unit and states the basis; the application is asyncGenerator, Option 5a is the same 4,510.5 A and is not met, and Option 5b is notAvailable: NonCompliant. rt-51-no-basis: the same selection without its basis is Incomplete (inputs-missing), with the basis as the missing input.",
   "project": {
     "schemaVersion": 2,
     "info": {

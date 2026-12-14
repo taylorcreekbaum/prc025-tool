@@ -2,7 +2,7 @@
   "id": "vb07-load-at-the-unit-terminals",
   "title": "A load connected at the terminals of the generator, CT toward the GSU",
   "source": "Verification finding VB-07 (d)",
-  "notes": "The node of port t of G1 also holds the load LD-X. A unit-ward walk ends at a load as at any tap: the current through CT-1 is not the current of G1 alone, so the relay is not at a unit. The grid-ward walk ends at T1: on the GSU, gsuSync, Options 7 to 9 (8a = 9a = 42,991.2 A; the load is not subtracted, D2). The two kinds of walk differ on purpose: a load or a reactive device ends the unit-ward walk and not the grid-ward walk, so that neither can open the rows of the generating unit (Option 5b for asynchronous generation) to a relay that carries more than one unit.",
+  "notes": "The node of port t of G1 also holds the load LD-X, and CT-1 is between that node and the GSU. The part behind holds the unit and the load: it is not the unit alone, and the relay carries everything that enters the GSU: gsuSync, Options 7 to 9 (8a = 9a = 42,991.2 A; the load is not subtracted, D2). The 51 and the 67 are Compliant under the rows that name them. The 51V-R is evaluated under Option 8a, whose row does not name it: Compliant with the mark 'extends Table 1'. A load at the unit terminals therefore does not open the rows of the generating unit to a relay that carries more than the unit alone.",
   "project": {
     "schemaVersion": 2,
     "info": {

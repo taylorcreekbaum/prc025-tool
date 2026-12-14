@@ -1,8 +1,8 @@
 {
   "id": "v14-no-criterion-and-delta-cts",
-  "title": "A distance element at a UAT with and without an acceptance; elements on delta-connected CTs",
+  "title": "A distance element at a UAT with and without an own evaluation of the engineer; elements on delta-connected CTs",
   "source": "Verification finding V-14",
-  "notes": "Table 1 has no criterion for a distance element at a UAT: nothing is calculated. Without an acceptance the status is ReviewRequired (beyond-table1-not-calculated); with an effective acceptance it is EntityEvaluated (accepted-entity-evaluation), which is not Compliant. CT-G is delta-connected. A distance element on it needs the entered conversion: without it the element is Incomplete, with it (factor 1, angle 0) the element is calculated like any other and delta-ct-conversion-entered is raised; neither carries a beyond-Table-1 reason. The plain 51 is converted with 1/sqrt(3): 9.0 A x 5000 / sqrt(3) = 25980.8 A, below the 2a limit.",
+  "notes": "Table 1 has no criterion for a distance element at a UAT: nothing is calculated. Without a record of the engineer the element is NotSupported with the reason no-table1-criterion (ru-21). With the engineer's own evaluation, its justification and its reference (ru-21-accepted), the status is EntityEvaluated (own-evaluation), which is not Compliant; the reason stays listed. CT-G is delta-connected. A distance element on it needs the entered conversion: without it the element is Incomplete, with the factor, the angle and the reference of the conversion as missing inputs; with it (factor 1, angle 0) the element is calculated like any other, Option 1a = 0.2795 ohm primary is met and delta-ct-conversion-entered is raised. Neither carries a 'not supported' reason. The plain 51 is converted with 1/sqrt(3): 9.0 A x 5000 / sqrt(3) = 25980.8 A, below the 2a limit of 42991.2 A: NonCompliant.",
   "project": {
     "schemaVersion": 2,
     "info": {

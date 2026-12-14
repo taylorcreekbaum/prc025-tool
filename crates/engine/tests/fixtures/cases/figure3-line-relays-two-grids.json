@@ -2,7 +2,7 @@
   "id": "figure3-line-relays-two-grids",
   "title": "PRC-025-2 Figure 3: R1 on the GSU, R2 and R3 on a network line between two grid symbols",
   "source": "Review scenarios compliance[3] (S4) and topology T05; finding VB-01; PRC-025-2 Figure 3",
-  "notes": "The cuts of CT-R2 and CT-R3 do not split the network (both sides reach a grid). 'On a line' does not depend on the outcome of the cut (architecture 5.4): one walk ends at line L-AC, the other at a bus, so rule 1 of 5.5 applies before rule 8 and no multiple-lines reason is raised.",
+  "notes": "CT-R1 is between the GSU and bus A: its cut splits with G1 behind, class interconnection, application interconnectionSync, Option 15a = 2619.3 A, met. CT-R2 and CT-R3 are at the two ends of the network line L-AC between bus A and grid C; a second line, L-AD, joins bus A to grid D. Their cuts do not split (bothSidesReachGrid). The lines are stated not to be used exclusively to export energy from the plant: both relays are NotApplicable by that statement (not-subject-by-statement). No 'not supported' reason is raised on them, and statement-on-only-path is not raised, because neither cut splits with a unit behind.",
   "project": {
     "schemaVersion": 2,
     "info": {

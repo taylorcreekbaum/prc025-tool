@@ -2,7 +2,7 @@
   "id": "t14-three-winding-gsu",
   "title": "Three-winding GSU with two generators: relay on its high-voltage side and relay at a unit",
   "source": "Review scenario topology T14 (CT-H); finding VB-08",
-  "notes": "CT-H: the three-winding GSU lies between the units and the cut, not between the relay and the grid; Option 15a uses 0.85 x 230 kV and 180 + j216 MVA only, so no multi-winding-transformer reason is raised (architecture 5.5, further rule 4): 954.9 A. CT-1: the transformer is between the relay and the grid and its ratio enters the voltage: 2a at 0.95 x 230 x 13.8 / 230 = 13.11 kV, 8217.1 A, marked beyond Table 1 (D4).",
+  "notes": "CT-H: the three-winding GSU lies between the units and the cut, not between the relay and the grid; Option 15a uses 0.85 x 230 kV and 180 + j216 MVA only: 954.9 A, met, and no 'not supported' reason is raised (architecture 5.5, further rule 4). CT-1: the transformer is between the relay and the grid and its ratio enters the voltage: Option 2a at 0.95 x 230 x 13.8 / 230 = 13.11 kV, 8217.1 A, met. The verdict carries the mark 'extends Table 1' (register entry three-winding-star-equivalent, D4).",
   "project": {
     "schemaVersion": 2,
     "info": {

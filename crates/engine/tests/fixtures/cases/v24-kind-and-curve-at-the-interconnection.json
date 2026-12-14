@@ -1,8 +1,8 @@
 {
  "id": "v24-kind-and-curve-at-the-interconnection",
  "title": "A definite-time overcurrent element is entered in one way, as a 50 with its delay, and has one status",
- "source": "Findings V-24 and VB-20; architecture 9.1 and 9.3; PRC-025-2 Table 1 Option 15a and the guidelines for Options 15a and 15b",
- "notes": "Relay on the high side of the GSU of a 700 MW, 903 MVA unit. Option 15a: S = 1.15 x (700 + j921.06) MVA at 0.85 x 345 kV gives I_lim = 2619.3 A; every element is set at 3000 A. A 50 with a delay of 0.5 s that trips by itself is named by no row of Table 1 (the row names the instantaneous element as the supervisory element of a communication-assisted scheme): the limit of the row is calculated and the element is put up for review (no-table1-row). The same relay entered as a 51 with a definite-time curve would have received the verdict of the 51 row; that entry is refused (overcurrent-kind-contradicts-curve), and so is a 50 with an inverse-time curve. The inverse-time 51 and the supervisory 50 of a scheme that trips on loss of communications are rows of Table 1.",
+ "source": "Findings V-24 and VB-20; architecture 9.1 and 9.2; PRC-025-2 Table 1 Option 15a and the guidelines for Options 15a and 15b",
+ "notes": "Relay on the high side of the GSU of a 700 MW, 903 MVA unit. Option 15a: S = 1.15 x (700 + j921.06) MVA at 0.85 x 345 kV gives I_lim = 2619.3 A; every element is set at 3000 A (+14.5 %). A 50 with a delay of 0.5 s that trips by itself is named by no row of Table 1 (the row names the instantaneous element as the supervisory element of a communication-assisted scheme): it is evaluated by the row of Option 15a and receives its verdict, Compliant, with the mark 'extends Table 1'. The same relay entered as a 51 with a definite-time curve is refused (overcurrent-kind-contradicts-curve at function.kind: Incomplete, model-error), and so is a 50 with an inverse-time curve. The inverse-time 51 and the supervisory 50 of a scheme that trips on loss of communications are rows of Table 1: Compliant under Option 15a.",
  "project": {
   "schemaVersion": 2,
   "info": {

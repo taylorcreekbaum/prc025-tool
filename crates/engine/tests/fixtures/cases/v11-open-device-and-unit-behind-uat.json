@@ -1,8 +1,8 @@
 {
   "id": "v11-open-device-and-unit-behind-uat",
-  "title": "Feeders that would have generation behind them with a normally open breaker closed; generating units behind a UAT",
+  "title": "Generating units that reach the grid only through a unit auxiliary transformer: every element is not supported",
   "source": "Verification finding V-11",
-  "notes": "Feeder X: with 52-X closed G2 would be behind CT-X; no basis is entered on the breaker, so the element is Incomplete (generation-behind-open-device), not NotApplicable. Feeder Y: the same arrangement with a basis on 52-Y: NotApplicable with the Warning alternate-configuration-not-evaluated. UAT A: the diesel generator DG-A (5 MVA) reaches the grid only through TU-A (30 MVA) and carries a basis: it is not counted (generation-behind-uat, Warning); CT-UA is of class uat, 13a = 1,180.9 A; CT-LA is on the low-voltage side. UAT B: DG-B has no basis: the elements that have it behind them are Incomplete (generation-behind-uat-no-basis).",
+  "notes": "The diesel generators DG-A and DG-B (5 MVA each) are connected on the low-voltage side of the unit auxiliary transformers TU-A and TU-B and reach the grid only through them. The tool treats a unit auxiliary transformer as a load and does not place such a unit: the reason generation-behind-uat is raised on every enabled element, once for each of the two units, and every element is NotSupported, also the relays on the feeders X and Y, whose breakers 52-X and 52-Y to G2 and G3 are drawn open. Where it is derived the class is still reported: noGeneration for CT-Y, uat for CT-UA with TU-A (Option 13a notAvailable), uatLowSide for CT-LA.",
   "project": {
     "schemaVersion": 2,
     "info": {

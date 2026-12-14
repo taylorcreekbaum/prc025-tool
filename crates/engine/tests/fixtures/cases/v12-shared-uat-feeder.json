@@ -2,7 +2,7 @@
   "id": "v12-shared-uat-feeder",
   "title": "A feeder relay that supplies the UAT together with another transformer",
   "source": "Verification finding V-12",
-  "notes": "CT-F feeds TU (role uat, 60 MVA) and TS (role other, 10 MVA). The relay keeps the class uat: it is not NotApplicable for want of generation behind it. Option 13a runs over both transformers, 1.5 x 70000 / (sqrt(3) x 22) = 2,755.5 A (over the UAT alone: 2,361.9 A, which a pickup of 2,600 A would pass); Option 13b is notAvailable; the reason uat-feeder-shared keeps the element in review until an acceptance is recorded.",
+  "notes": "CT-F feeds TU (role uat, 60 MVA) and TS (role other, 10 MVA). The relay keeps the class uat: it is not NotApplicable for want of generation behind it. Option 13 is written for the current of the unit auxiliary transformer alone, and no limit is formed over the other transformer on the feeder: the element is NotSupported with the reason shared-uat-feeder, and Options 13a and 13b are notAvailable. Over the UAT alone the limit would be 2,361.9 A, which the pickup of 2,600 A would pass although the CTs also carry TS.",
   "project": {
     "schemaVersion": 2,
     "info": {

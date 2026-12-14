@@ -2,7 +2,7 @@
   "id": "vb12-51vr-at-full-voltage",
   "title": "51V-R with the comparison at full restraint voltage deciding",
   "source": "Verification finding VB-12",
-  "notes": "Pickup 45,000 A; full restraint voltage 115 V x 200 = 23.0 kV; restraint characteristic linear from (0.25, 0.25) to (1, 1). Option 2a: V = 20.810 kV, v = m = 0.9048, effective pickup 40,714.3 A, limit 42,991.2 A. Option 2b: V = 21.896 kV, v = m = 0.9520, effective pickup 42,840.6 A, limit 40,857.3 A. The comparison at full restraint voltage decides (default): 2a is met with 100 x (45,000 - 42,991.2) / 42,991.2 = +4.7 %, 2b with +10.1 %. The other comparison is reported with its own margin (2a: -5.3 %) and raises restrained-pickup-below-limit.",
+  "notes": "Pickup 45,000 A; full restraint voltage 115 V x 200 = 23.0 kV; restraint characteristic linear from (0.25, 0.25) to (1, 1). Option 2a: V = 20.810 kV, v = m = 0.9048, effective pickup 40,714.3 A, limit 42,991.2 A. Option 2b: V = 21.896 kV, v = m = 0.9520, effective pickup 42,840.6 A, limit 40,857.3 A. The comparison at full restraint voltage decides (study.restraintEvaluation = atFullVoltage): 2a is met with 100 x (45,000 - 42,991.2) / 42,991.2 = +4.7 %, 2b with +10.1 %. The other comparison is reported with its own margin (2a: -5.3 %); the outcome of Option 2a differs between the two comparisons, and choice-changes-outcome is raised.",
   "project": {
     "schemaVersion": 2,
     "info": {

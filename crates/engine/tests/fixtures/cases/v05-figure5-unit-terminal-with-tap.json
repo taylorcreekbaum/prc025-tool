@@ -2,7 +2,7 @@
   "id": "v05-figure5-unit-terminal-with-tap",
   "title": "PRC-025-2 Figure 5: the UAT is tapped at the generator terminals; generator relays on neutral-side CTs",
   "source": "Verification finding V-05, V-06; PRC-025-2 Figure 5",
-  "notes": "The node of port t of G1 also holds the CT of the UAT feeder: it is a tap, not the terminal of a unit alone (architecture 5.4). CT-T, between that node and the GSU, is therefore on the GSU and not at a unit: gsuSync, Options 7 to 9, as Figure 5 shows; a 67 has its own row there (Option 9a) and a 51V-R has none (no-table1-row). CT-N is a neutral-side CT and measures G1 alone: syncGenerator, Options 1 and 2; a 67 has no row at a generating unit (no-table1-row). CT-U: class uat, 13a = 1.5 x 60000 / (sqrt(3) x 22) = 2361.9 A.",
+  "notes": "CT-N is a neutral-side CT and measures G1 alone: the 21 on it is evaluated under the generating-unit rows (syncGenerator, Option 1a = 0.2795 ohm primary). The 67 on the same CTs is evaluated under the GSU row that names it (gsuSync, Option 9a = 42991.2 A; architecture 6, rule 2): Compliant, without a 'not supported' reason and without the mark 'extends Table 1'. CT-T is between the UAT tap and the GSU: the part behind holds more than the unit alone, and the relay carries everything that enters the GSU: gsuSync, Options 7 to 9, as Figure 5 shows. The 51V-R on CT-T is evaluated under Option 8a, whose row does not name it: Compliant with the mark 'extends Table 1'. CT-U: class uat, 13a = 1.5 x 60000 / (sqrt(3) x 22) = 2361.9 A, met; 13b is missingInputs, because no measurement is entered.",
   "project": {
     "schemaVersion": 2,
     "info": {
