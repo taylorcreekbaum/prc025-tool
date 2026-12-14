@@ -1,6 +1,7 @@
 //! Contract tests: defaults, serde round trips, file migration, unknown
 //! keys, fingerprint, catalogue consistency and TypeScript export.
 
+mod basis;
 mod samples;
 
 use std::collections::BTreeSet;
@@ -1239,8 +1240,18 @@ fn catalog_is_complete_and_serialises() {
         .all(|p| !p.verified && p.note.contains("instruction manual")));
     assert_eq!(catalog.element_templates.len(), 8);
     assert_eq!(catalog.max_enumerated_units as usize, MAX_ENUMERATED_UNITS);
-    // The register content is written in a later step (owner decision D8).
+
+    // The tables of architecture 9.2 and the content of the basis record
+    // (architecture 22.1 to 22.3; owner decision D8). `tests/basis.rs` holds
+    // each of them against the rules.
+    assert_eq!(catalog.families.len(), 2);
+    assert_eq!(catalog.derived_cells.len(), 36);
+    assert_eq!(catalog.not_supported.len(), 6);
+    assert_eq!(catalog.choices.len(), 4);
+    assert_eq!(catalog.assumption_topics.len(), 9);
+    assert_eq!(catalog.assumptions.len(), 38);
     assert_eq!(catalog.assumptions, assumptions_register());
+    assert_eq!(catalog.basis_inputs.len(), 8);
 }
 
 #[test]
@@ -3100,19 +3111,45 @@ fn status_codes_match_the_architecture() {
 
 /// Section 16.3 of the architecture, the table "Outside the scope" of
 /// section 1.3 and `catalog().notSupported` hold the same reasons in the
-/// same order, with the same message and the same mark for the
-/// feature-request sentence.
+/// same order, with the same message, the same way forward, the same text
+/// of what lifts the reason and the same mark for the feature-request
+/// sentence, word for word.
 #[test]
 fn not_supported_table_matches_the_architecture() {
     let catalog = catalog().not_supported;
 
+    // The table of the reasons has five cells, the table of the texts of
+    // `liftedBy` two.
     let section = rules_between("### 16.3 Not supported", "### 16.4 ");
-    let reasons: Vec<(String, bool)> = section
+    let rows: Vec<Vec<&str>> = section
         .lines()
         .filter(|line| line.starts_with("| `"))
-        .map(|line| {
-            let cells = cells(line);
-            assert_eq!(cells.len(), 5, "{line}");
+        .map(cells)
+        .collect();
+    assert!(rows.iter().all(|row| row.len() == 5 || row.len() == 2));
+    let lifted_by: Vec<(String, String)> = rows
+        .iter()
+        .filter(|row| row.len() == 2)
+        .map(|row| (row[0].trim_matches('`').to_string(), row[1].to_string()))
+        .collect();
+    let listed: Vec<(String, String)> = catalog
+        .iter()
+        .map(|n| (n.code.to_string(), n.lifted_by.clone()))
+        .collect();
+    assert_eq!(lifted_by, listed);
+    // The fields of an entry, as the type holds them.
+    let entry = serde_json::to_value(&catalog[0]).unwrap();
+    for key in entry.as_object().unwrap().keys() {
+        assert!(
+            section.contains(&format!("`{key}`")),
+            "section 16.3 does not name the field {key}"
+        );
+    }
+    let reasons: Vec<(String, bool)> = rows
+        .iter()
+        .filter(|row| row.len() == 5)
+        .map(|cells| {
+            let line = cells.join(" | ");
             let mark = cells[4];
             assert!(
                 mark.starts_with("true") != mark.starts_with("false"),
@@ -3131,37 +3168,41 @@ fn not_supported_table_matches_the_architecture() {
     assert_eq!(reasons, listed);
 
     let section = rules_between("### 1.3 Supported arrangements", "## 2. Layout");
-    let messages: Vec<(String, String, bool)> = section
+    let messages: Vec<(String, String, String, bool)> = section
         .lines()
         .filter(|line| line.starts_with("| `"))
         .map(|line| {
             let cells = cells(line);
             assert_eq!(cells.len(), 5, "{line}");
-            let message = cells[2];
-            assert!(
-                message.len() > 2 && message.starts_with('"') && message.ends_with('"'),
-                "{line}"
-            );
+            // The message and the way forward are written in quotation marks.
+            let quoted = |cell: &str| {
+                assert!(
+                    cell.len() > 2 && cell.starts_with('"') && cell.ends_with('"'),
+                    "{line}"
+                );
+                cell[1..cell.len() - 1].to_string()
+            };
             let mark = cells[4];
             assert!(mark.starts_with("yes") != mark.starts_with("no"), "{line}");
             (
                 cells[0].trim_matches('`').to_string(),
-                message[1..message.len() - 1].to_string(),
+                quoted(cells[2]),
+                quoted(cells[3]),
                 mark.starts_with("yes"),
             )
         })
         .collect();
-    let listed: Vec<(String, String, bool)> = catalog
+    let listed: Vec<(String, String, String, bool)> = catalog
         .into_iter()
-        .map(|n| (n.code.to_string(), n.text, n.feature_request))
+        .map(|n| (n.code.to_string(), n.text, n.way_forward, n.feature_request))
         .collect();
     assert_eq!(messages, listed);
     // The only reason without the sentence is the one that is a property of
     // Table 1 and not of the tool.
     let without: Vec<&str> = listed
         .iter()
-        .filter(|(_, _, sentence)| !sentence)
-        .map(|(code, _, _)| code.as_str())
+        .filter(|(_, _, _, sentence)| !sentence)
+        .map(|(code, _, _, _)| code.as_str())
         .collect();
     assert_eq!(without, ["no-table1-criterion"]);
 }
