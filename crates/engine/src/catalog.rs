@@ -1,7 +1,11 @@
-//! Reference data of the contract: Table 1 options, exclusions, diagnostic,
-//! status and "not supported" codes, field rules, relay presets, element
-//! templates and the assumptions register. The user interface reads all of it through
-//! [`catalog`] so that no rule, range or text is defined twice.
+//! Reference data of the contract: Table 1 options with their families and
+//! derived cells, exclusions, diagnostic, status and "not supported" codes,
+//! the feature-request contact, field rules, relay presets and element
+//! templates. The content of the basis record (the register of the
+//! software's assumptions, the compliance choices and the inputs the record
+//! lists) is in `catalog_basis.rs` and is re-exported here. The user
+//! interface reads all of it through [`catalog`] so that no rule, range or
+//! text is defined twice.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -12,65 +16,14 @@ use crate::model::{
     RestraintCharacteristic, RestraintPoint, VoltageControlledSettings, VoltageRestrainedSettings,
     VoltageUnit, MAX_ENUMERATED_UNITS,
 };
-use crate::result::{Application, DeviceKind, Severity, Status, VoltageKind};
+use crate::result::{Application, DeviceKind, FunctionCode, Severity, Status, VoltageKind};
 use crate::table1_text::TABLE1_TEXTS;
 
-// ---------------------------------------------------------------------------
-// Assumptions register (owner decision D8)
-// ---------------------------------------------------------------------------
-
-/// Where an assumption or method choice comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum AssumptionOrigin {
-    /// Text of the requirement, Attachment 1 or Table 1.
-    StandardText,
-    /// A worked example of the standard.
-    StandardWorkedExample,
-    /// Engineering judgement where the standard is silent.
-    EngineeringJudgement,
-    /// A choice the user made in the project.
-    UserChoice,
-}
-
-/// Effect of an assumption on the result, relative to the alternatives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum AssumptionEffect {
-    /// Gives the more restrictive setting limit or withholds a pass.
-    Conservative,
-    Neutral,
-    /// Gives the less restrictive setting limit.
-    LessConservative,
-}
-
-/// One entry of the assumptions register.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct Assumption {
-    /// Stable kebab-case id, never reused for another statement.
-    pub id: String,
-    /// Short title for lists.
-    pub title: String,
-    /// The assumption or method choice, in full.
-    pub statement: String,
-    pub origin: AssumptionOrigin,
-    /// Citation of the standard, or of the document the judgement rests on.
-    pub reference: String,
-    pub effect: AssumptionEffect,
-    /// How the user can change it (which input or study setting), or a
-    /// statement that it cannot be changed.
-    pub how_to_change: String,
-}
-
-/// The assumptions register. The content is written in a later step of the
-/// project; the types and the places where ids are reported are fixed here.
-pub fn assumptions_register() -> Vec<Assumption> {
-    Vec::new()
-}
+pub use crate::catalog_basis::{
+    assumption_topics, assumptions_register, basis_inputs, choices, Assumption, AssumptionEffect,
+    AssumptionOrigin, AssumptionTopic, AssumptionTopicInfo, BasisInputInfo, BasisOrigin, ChoiceId,
+    ChoiceInfo, ChoiceOption,
+};
 
 // ---------------------------------------------------------------------------
 // Catalogue types
@@ -104,6 +57,62 @@ pub struct OptionInfo {
     pub relay_type_text: String,
     pub bus_voltage_text: String,
     pub setting_criteria_text: String,
+}
+
+/// The two families of Table 1 options by measured quantity (architecture
+/// 9.2): the boundary of what an override may name for an element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OptionFamily {
+    /// An impedance criterion, for a distance element.
+    Impedance,
+    /// A current criterion, for an overcurrent element.
+    Current,
+}
+
+/// One family of options (architecture 9.2, first table).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FamilyInfo {
+    pub id: OptionFamily,
+    /// The element types of the family.
+    pub element_types: Vec<FunctionCode>,
+    /// The ids of the options an override may name for every element type of
+    /// the family, in the order of Table 1.
+    pub options: Vec<String>,
+    /// The options of the family that are open to some of its element types
+    /// only: Options 3 and 6, which test the control voltage of a 51V-C.
+    pub restricted_options: Vec<RestrictedOption>,
+}
+
+/// An option of a family that only some element types may be given.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RestrictedOption {
+    /// The id of the option.
+    pub option: String,
+    /// The element types the option is open to.
+    pub element_types: Vec<FunctionCode>,
+}
+
+/// One cell of the table of the derived cells (architecture 9.2, second
+/// table): the options the tool evaluates for an application and a relay
+/// type when no override names another.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DerivedCell {
+    pub application: Application,
+    /// The relay types of the column of the cell.
+    pub element_types: Vec<FunctionCode>,
+    /// The options of the cell, in the order of Table 1. A hybrid option is
+    /// named by its synchronous option, a plus sign and its asynchronous
+    /// option (`7a+10`). Empty: Table 1 has no criterion for these relay
+    /// types under the application, and the tool derives none.
+    pub options: Vec<String>,
 }
 
 /// One Attachment 1 exclusion and how the engine treats it.
@@ -151,10 +160,6 @@ pub struct StatusCodeInfo {
 /// One "not supported" reason code (architecture 16.3): an arrangement
 /// outside the scope of the tool, for which nothing is calculated until an
 /// override of the engineer supplies what the reason leaves open.
-///
-/// Architecture 16.3 names two further texts of an entry, `wayForward` and
-/// `liftedBy`. They are catalogue content and are not written yet; the
-/// closed set of codes, the message and the mark below are.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -164,6 +169,12 @@ pub struct NotSupportedInfo {
     /// architecture 1.3. A name in braces stands for the equipment the
     /// engine names in the message of a result.
     pub text: String,
+    /// The second message, shown with the first: what the engineer can do.
+    /// Word for word as in the table of architecture 1.3.
+    pub way_forward: String,
+    /// What an override of kind `calculation` must supply to lift the
+    /// reason, as text for the dialog (architecture 16.3).
+    pub lifted_by: String,
     /// True when the interface shows the feature-request sentence below the
     /// reason. False for `no-table1-criterion`, which is a property of
     /// Table 1 and not of the tool.
@@ -255,14 +266,29 @@ pub struct ElementTemplate {
 #[ts(export)]
 pub struct Catalog {
     pub options: Vec<OptionInfo>,
+    /// The families of options by measured quantity (architecture 9.2).
+    pub families: Vec<FamilyInfo>,
+    /// The derived cells, row by row (architecture 9.2).
+    pub derived_cells: Vec<DerivedCell>,
     pub exclusions: Vec<ExclusionInfo>,
     pub diagnostics: Vec<DiagnosticInfo>,
     pub status_codes: Vec<StatusCodeInfo>,
     pub not_supported: Vec<NotSupportedInfo>,
+    /// The sentence shown below a "not supported" reason whose
+    /// `featureRequest` is true, built from [`FEATURE_REQUEST_CONTACT`].
+    /// Empty when no contact is set: nothing is shown then.
+    pub feature_request_sentence: String,
     pub fields: Vec<FieldSpec>,
     pub presets: Vec<RelayPreset>,
     pub element_templates: Vec<ElementTemplate>,
+    /// The compliance choices (architecture 22.2).
+    pub choices: Vec<ChoiceInfo>,
+    /// The topics of the register, in the order of the register.
+    pub assumption_topics: Vec<AssumptionTopicInfo>,
+    /// The register of the software's assumptions (architecture 22.1).
     pub assumptions: Vec<Assumption>,
+    /// The inputs that the basis record lists (architecture 22.3).
+    pub basis_inputs: Vec<BasisInputInfo>,
     /// `MAX_ENUMERATED_UNITS`.
     pub max_enumerated_units: u32,
 }
@@ -271,14 +297,20 @@ pub struct Catalog {
 pub fn catalog() -> Catalog {
     Catalog {
         options: options(),
+        families: families(),
+        derived_cells: derived_cells(),
         exclusions: exclusions(),
         diagnostics: diagnostics(),
         status_codes: status_codes(),
         not_supported: not_supported(),
+        feature_request_sentence: feature_request_sentence(FEATURE_REQUEST_CONTACT),
         fields: field_specs(),
         presets: relay_presets(),
         element_templates: default_elements(),
+        choices: choices(),
+        assumption_topics: assumption_topics(),
         assumptions: assumptions_register(),
+        basis_inputs: basis_inputs(),
         max_enumerated_units: MAX_ENUMERATED_UNITS as u32,
     }
 }
@@ -369,6 +401,107 @@ pub fn options() -> Vec<OptionInfo> {
                 }
             },
         )
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Families and derived cells (architecture 9.2)
+// ---------------------------------------------------------------------------
+
+use FunctionCode as F;
+
+/// The element types of the two families.
+const IMPEDANCE_TYPES: &[F] = &[F::Distance];
+const CURRENT_TYPES: &[F] = &[
+    F::Instantaneous,
+    F::TimeOvercurrent,
+    F::DirectionalInstantaneous,
+    F::DirectionalTimeOvercurrent,
+    F::VoltageRestrained,
+    F::VoltageControlled,
+    F::TripUnitLongTime,
+    F::TripUnitShortTime,
+    F::TripUnitInstantaneous,
+];
+
+fn ids(options: &[&str]) -> Vec<String> {
+    options.iter().map(|id| id.to_string()).collect()
+}
+
+/// The two families of options (architecture 9.2, first table). Every option
+/// of Table 1 is in exactly one family.
+pub fn families() -> Vec<FamilyInfo> {
+    vec![
+        FamilyInfo {
+            id: OptionFamily::Impedance,
+            element_types: IMPEDANCE_TYPES.to_vec(),
+            options: ids(&[
+                "1a", "1b", "1c", "4", "7a", "7b", "7c", "10", "14a", "14b", "17",
+            ]),
+            restricted_options: Vec::new(),
+        },
+        FamilyInfo {
+            id: OptionFamily::Current,
+            element_types: CURRENT_TYPES.to_vec(),
+            options: ids(&[
+                "2a", "2b", "2c", "5a", "5b", "8a", "8b", "8c", "9a", "9b", "9c", "11", "12",
+                "13a", "13b", "15a", "15b", "16a", "16b", "18", "19",
+            ]),
+            restricted_options: ["3", "6"]
+                .iter()
+                .map(|option| RestrictedOption {
+                    option: option.to_string(),
+                    element_types: vec![F::VoltageControlled],
+                })
+                .collect(),
+        },
+    ]
+}
+
+/// The relay types of the four columns of the table of the derived cells:
+/// 21; 50, 51, 51V-R and the trip unit elements; 67; 51V-C.
+const CELL_COLUMNS: [&[F]; 4] = [
+    &[F::Distance],
+    &[
+        F::Instantaneous,
+        F::TimeOvercurrent,
+        F::VoltageRestrained,
+        F::TripUnitLongTime,
+        F::TripUnitShortTime,
+        F::TripUnitInstantaneous,
+    ],
+    &[F::DirectionalInstantaneous, F::DirectionalTimeOvercurrent],
+    &[F::VoltageControlled],
+];
+
+/// The derived cells (architecture 9.2, second table), row by row: nine
+/// applications, four columns each.
+pub fn derived_cells() -> Vec<DerivedCell> {
+    use Application as A;
+    type Row = (A, [&'static [&'static str]; 4]);
+    #[rustfmt::skip]
+    const ROWS: [Row; 9] = [
+        (A::SyncGenerator, [&["1a", "1b", "1c"], &["2a", "2b", "2c"], &["2a", "2b", "2c"], &["3"]]),
+        (A::AsyncGenerator, [&["4"], &["5a", "5b"], &["5a", "5b"], &["6"]]),
+        (A::GsuSync, [&["7a", "7b", "7c"], &["8a", "8b", "8c"], &["9a", "9b", "9c"], &["3"]]),
+        (A::GsuAsync, [&["10"], &["11"], &["12"], &["6"]]),
+        (A::GsuHybrid, [&["7a+10", "7b+10", "7c+10"], &["8a+11", "8b+11", "8c+11"], &["9a+12", "9b+12", "9c+12"], &["3"]]),
+        (A::Uat, [&[], &["13a", "13b"], &["13a", "13b"], &[]]),
+        (A::InterconnectionSync, [&["14a", "14b"], &["15a", "15b"], &["16a", "16b"], &[]]),
+        (A::InterconnectionAsync, [&["17"], &["18"], &["19"], &[]]),
+        (A::InterconnectionHybrid, [&["14a+17", "14b+17"], &["15a+18", "15b+18"], &["16a+19", "16b+19"], &[]]),
+    ];
+    ROWS.iter()
+        .flat_map(|&(application, cells)| {
+            CELL_COLUMNS
+                .iter()
+                .zip(cells)
+                .map(move |(element_types, options)| DerivedCell {
+                    application,
+                    element_types: element_types.to_vec(),
+                    options: ids(options),
+                })
+        })
         .collect()
 }
 
@@ -482,6 +615,7 @@ macro_rules! code_table {
         ];
     };
 }
+pub(crate) use code_table;
 
 code_table! {
     /// Diagnostic codes with their severity and the condition that raises
@@ -645,31 +779,94 @@ pub fn status_codes() -> Vec<StatusCodeInfo> {
         .collect()
 }
 
+/// What the catalogue holds for a "not supported" reason beside its message.
+struct NotSupportedRow {
+    feature_request: bool,
+    way_forward: &'static str,
+    lifted_by: &'static str,
+}
+
 code_table! {
     /// Codes of the "not supported" reasons: the arrangements outside the
     /// scope of the tool (architecture 16.3, in the order of the table
-    /// there). Every reason is raised on elements. The value is true when
-    /// the feature-request sentence is shown with the reason; the text is
-    /// the message to the user of architecture 1.3.
-    NotSupportedCode, bool, NOT_SUPPORTED_ROWS;
-    ParallelPaths = "parallel-paths", true, "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries.";
-    ParallelGsu = "parallel-gsu", true, "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio.";
-    NoTable1Criterion = "no-table1-criterion", false, "Table 1 has no criterion for this relay type at this location.";
-    SharedUatFeeder = "shared-uat-feeder", true, "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone.";
-    SummedInputsDifferentRatio = "summed-inputs-different-ratio", true, "This element sums current inputs with different CT ratios. The tool converts a setting through one ratio.";
-    GenerationBehindUat = "generation-behind-uat", true, "Generating unit {name} is connected on the low-voltage side of unit auxiliary transformer {name}. The tool treats a unit auxiliary transformer as a load and does not place this unit.";
+    /// there). Every reason is raised on elements. The value of a row holds
+    /// the mark for the feature-request sentence, the way forward of
+    /// architecture 1.3 and the text of what lifts the reason; the text of a
+    /// row is the message to the user of architecture 1.3.
+    NotSupportedCode, NotSupportedRow, NOT_SUPPORTED_ROWS;
+    ParallelPaths = "parallel-paths",
+    NotSupportedRow {
+        feature_request: true,
+        way_forward: "Set an override with the application and with the generating units, or the criterion, to evaluate it for. On one of several export lines: the compliance choice 'parallel export paths' evaluates every such element for all connected generation. If the relay is on a Transmission line that is not used exclusively to export energy, record that it is not subject to PRC-025.",
+        lifted_by: "The application and the generating units of the criterion. A generator-side application also needs the option and the voltage. Or an override that enters every quantity of the limit: the application, the option, the criterion and the voltage (for Options 3 and 6: the application, the option and the voltage).",
+    },
+    "With the current transformers of this element removed, both sides still reach the Transmission system. The tool does not decide which generation this element carries.";
+    ParallelGsu = "parallel-gsu",
+    NotSupportedRow {
+        feature_request: true,
+        way_forward: "Draw them as one equivalent transformer (the impedance of the parallel combination on one MVA base, the ratio in service) and record this as an assumption, or set an override with the option and the voltage at the relay location.",
+        lifted_by: "The option and the voltage at the relay location.",
+    },
+    "The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio.";
+    NoTable1Criterion = "no-table1-criterion",
+    NotSupportedRow {
+        feature_request: false,
+        way_forward: "Set an override with the application and the option to use and, where they cannot be derived, the criterion and the voltage; or record your own evaluation.",
+        lifted_by: "The application and the option, both entered and admissible for the element (design rules, section 16.4, rule 1). The generation and the voltage are entered where the tool derives none.",
+    },
+    "Table 1 has no criterion for this relay type at this location.";
+    SharedUatFeeder = "shared-uat-feeder",
+    NotSupportedRow {
+        feature_request: true,
+        way_forward: "Set an override with Option 13a and the criterion to use; or, where the current was measured at these current transformers, with Option 13b and that statement as the reason; or record your own evaluation.",
+        lifted_by: "Option 13a and the criterion. Or Option 13b, where every unit auxiliary transformer of the element has a usable measurement (design rules, section 9.4). The reason of the override then states that the current was measured at the current transformers of the element.",
+    },
+    "These current transformers supply more than the unit auxiliary transformer. Option 13 is written for the current of the unit auxiliary transformer alone.";
+    SummedInputsDifferentRatio = "summed-inputs-different-ratio",
+    NotSupportedRow {
+        feature_request: true,
+        way_forward: "Enter the element on one current input with the ratio the relay scales the sum to and record this as an assumption, or record your own evaluation.",
+        lifted_by: "Nothing: no override lifts this reason. The element is entered on one current input and this is recorded as an assumption (design rules, section 11.4), or an own evaluation is recorded.",
+    },
+    "This element sums current inputs with different CT ratios. The tool converts a setting through one ratio.";
+    GenerationBehindUat = "generation-behind-uat",
+    NotSupportedRow {
+        feature_request: true,
+        way_forward: "Remove the unit if it is not a generating unit of the study and record this as an assumption, or give the transformer the role GSU if the unit exports through it.",
+        lifted_by: "An override that enters every quantity of the limit: the application, the option, the criterion and the voltage (for Options 3 and 6: the application, the option and the voltage).",
+    },
+    "Generating unit {name} is connected on the low-voltage side of unit auxiliary transformer {name}. The tool treats a unit auxiliary transformer as a load and does not place this unit.";
 }
 
-/// Every "not supported" reason code with its message (architecture 16.3).
+/// Every "not supported" reason code with its texts (architecture 16.3).
 pub fn not_supported() -> Vec<NotSupportedInfo> {
     NOT_SUPPORTED_ROWS
         .iter()
-        .map(|&(code, feature_request, text)| NotSupportedInfo {
-            code,
+        .map(|(code, row, text)| NotSupportedInfo {
+            code: *code,
             text: text.to_string(),
-            feature_request,
+            way_forward: row.way_forward.to_string(),
+            lifted_by: row.lifted_by.to_string(),
+            feature_request: row.feature_request,
         })
         .collect()
+}
+
+/// Where a user asks for an arrangement to be supported: the Issues page of
+/// the repository of the project. The one place the contact is written
+/// (architecture 16.3). No e-mail address is written anywhere.
+pub const FEATURE_REQUEST_CONTACT: &str = "https://github.com/taylorcreekbaum/prc025-tool/issues";
+
+/// The feature-request sentence for a contact (architecture 16.3). An empty
+/// contact gives an empty sentence, and the interface then shows nothing.
+pub(crate) fn feature_request_sentence(contact: &str) -> String {
+    let contact = contact.trim();
+    if contact.is_empty() {
+        return String::new();
+    }
+    format!(
+        "To ask for this arrangement to be supported, open an issue at {contact}. Issues are public: leave out plant names and plant data."
+    )
 }
 
 // ---------------------------------------------------------------------------

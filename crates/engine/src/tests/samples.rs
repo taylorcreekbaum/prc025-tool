@@ -2,7 +2,8 @@
 //! The values are plausible but they are test data, not a worked example.
 
 use crate::catalog::{
-    Assumption, AssumptionEffect, AssumptionOrigin, DiagnosticCode, NotSupportedCode, StatusCode,
+    Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic, DiagnosticCode,
+    NotSupportedCode, StatusCode,
 };
 use crate::model::*;
 use crate::result::*;
@@ -1497,11 +1498,13 @@ pub fn full_evaluation() -> Evaluation {
         }],
         assumptions: vec![Assumption {
             id: s("b-voltage-example-per-unit"),
+            topic: AssumptionTopic::Voltage,
             title: s("Per-unit convention of the calculated voltage"),
             statement: s("Sample entry for the round-trip test."),
             origin: AssumptionOrigin::StandardWorkedExample,
             reference: s("PRC-025-2, Example Calculations, Option 1b"),
             effect: AssumptionEffect::Conservative,
+            extends_table1: false,
             how_to_change: s("Cannot be changed."),
         }],
         diagnostics: vec![Diagnostic {

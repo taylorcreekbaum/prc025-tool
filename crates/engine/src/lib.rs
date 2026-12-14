@@ -17,6 +17,7 @@
 //! The rules are in `docs/architecture.md`.
 
 pub mod catalog;
+mod catalog_basis;
 mod fingerprint;
 pub mod migrate;
 pub mod model;
