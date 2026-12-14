@@ -221,13 +221,13 @@ The feature-request sentence is built in one place
 (`catalog().featureRequestSentence`) from one constant, the contact
 (`FEATURE_REQUEST_CONTACT`), which holds the address of the Issues page of
 the project's repository. Section 16.3 gives the address and the wording
-of the sentence; it also says that issues are public and that plant names
-and plant data are left out. An empty constant gives an empty sentence,
-and nothing is shown. No message of the engine, no fixture, no fingerprint
-and no report contains the sentence. That the constant is not empty is
-checked by one test marked `#[ignore = "release check"]`. It is run only
-when a release is tagged and never fails the normal test run or the
-continuous-integration build.
+of the sentence, which also tells the reader that issues are public and
+that plant names and plant data are to be left out. An empty constant
+gives an empty sentence, and nothing is shown. No message of the engine,
+no fixture, no fingerprint and no report contains the sentence. That the
+constant is not empty is checked by one test marked
+`#[ignore = "release check"]`. It is run only when a release is tagged and
+never fails the normal test run or the continuous-integration build.
 
 The neighbouring case of `parallel-gsu` is not a "not supported" reason:
 several GSU transformers with equal in-service ratios on one generator zone
@@ -2837,22 +2837,22 @@ Rules:
 *Feature-request contact.* It is defined in one place, the constant
 `FEATURE_REQUEST_CONTACT` of `crates/engine/src/catalog.rs`. The constant
 holds the address of the Issues page of the project's repository:
-`https://github.com/taylorcreekbaum/prc025-tool/issues`. No e-mail address is written anywhere in the source,
-the rules, the fixtures or the report.
-`catalog().featureRequestSentence` returns the whole sentence, built
-there from the constant: "To ask for this arrangement to be supported,
-open an issue at {contact}. Issues are public: leave out plant names and
-plant data." With the constant as given it reads: "To ask for this
-arrangement to be supported, open an issue at
-https://github.com/taylorcreekbaum/prc025-tool/issues. Issues are public: leave out plant names and plant
-data." An empty constant gives an empty sentence, and nothing is shown.
-The interface shows the sentence below a reason whose `featureRequest` is
-true, so not below `no-table1-criterion`. No message of the engine, no
-fixture, no fingerprint and no report contains it. Changing the contact is
-a change of that one line. That the constant is not empty is checked by
-one test marked `#[ignore = "release check"]`. It is run only when a
-release is tagged and never fails the normal test run or the
-continuous-integration build.
+`https://github.com/taylorcreekbaum/prc025-tool/issues`. No e-mail
+address is written anywhere in the source, the rules, the fixtures or the
+report. `catalog().featureRequestSentence` returns the whole sentence,
+built there from the constant: "To ask for this arrangement to be
+supported, open an issue at {contact}. Issues are public: leave out plant
+names and plant data." With the constant as given it reads: "To ask for
+this arrangement to be supported, open an issue at
+https://github.com/taylorcreekbaum/prc025-tool/issues. Issues are public:
+leave out plant names and plant data." An empty constant gives an empty
+sentence, and nothing is shown. The interface shows the sentence below a
+reason whose `featureRequest` is true, so not below `no-table1-criterion`.
+No message of the engine, no fixture, no fingerprint and no report
+contains it. Changing the contact is a change of that one line. That the
+constant is not empty is checked by one test marked
+`#[ignore = "release check"]`. It is run only when a release is tagged and
+never fails the normal test run or the continuous-integration build.
 
 *What the user sees.* The status "Not supported" on the element and in the
 roll-ups of its relay and of the study; the message; the way forward with
