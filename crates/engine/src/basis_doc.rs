@@ -487,9 +487,11 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
 
     doc.heading(3, "The four kinds of basis");
     doc.para("Every assumption and every option of a compliance choice names its basis. There are four kinds:");
-    doc.list(KINDS_OF_BASIS.iter().map(|(origin, marks)| {
-        format!("\"{}\" {marks}", capitalised(origin_label(*origin)))
-    }));
+    doc.list(
+        KINDS_OF_BASIS
+            .iter()
+            .map(|(origin, marks)| format!("\"{}\" {marks}", capitalised(origin_label(*origin)))),
+    );
     let with_origin = |origin: AssumptionOrigin| {
         (catalog.assumptions.iter())
             .filter(|entry| entry.origin == origin)
@@ -597,8 +599,8 @@ fn choices_part(doc: &mut Doc, catalog: &Catalog) {
     ));
     // The choice whose two readings both come from the Application
     // Guidelines: the example carries the default, the text the other option.
-    if let Some(index) = (catalog.choices.iter())
-        .position(|choice| choice.id == ChoiceId::CapabilitySum)
+    if let Some(index) =
+        (catalog.choices.iter()).position(|choice| choice.id == ChoiceId::CapabilitySum)
     {
         doc.para(&format!(
             "For choice 2.{} both readings come from the Application Guidelines of the standard. The default is the method of their example calculation. The stricter option is the literal reading of their text for Option 5b. The passage of the choice cites both.",

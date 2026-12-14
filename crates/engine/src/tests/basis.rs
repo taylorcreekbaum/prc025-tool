@@ -608,7 +608,11 @@ fn basis_inputs_match_the_architecture() {
         .iter()
         .map(|c| serde_json::to_value(c).unwrap())
         .collect();
-    components.extend(reached(&project, &["nodes[]", "component"]).into_iter().cloned());
+    components.extend(
+        reached(&project, &["nodes[]", "component"])
+            .into_iter()
+            .cloned(),
+    );
     let defaults: Vec<Value> = default_elements()
         .iter()
         .map(|t| serde_json::to_value(&t.element).unwrap())
@@ -619,7 +623,10 @@ fn basis_inputs_match_the_architecture() {
         ["nodes[]", "component", "tripUnit", "elements[]"].as_slice(),
     ] {
         let found = reached(&project, path);
-        assert!(!found.is_empty(), "the full project has no element at {path:?}");
+        assert!(
+            !found.is_empty(),
+            "the full project has no element at {path:?}"
+        );
         elements.extend(found.into_iter().cloned());
     }
     for path in inputs.iter().flat_map(|i| &i.fields) {
@@ -1116,7 +1123,9 @@ pub(super) fn cited_sections(text: &str) -> Vec<String> {
             }
             found.push(number.to_string());
             rest = &rest[number.len()..];
-            let next = rest.strip_prefix(", ").or_else(|| rest.strip_prefix(" and "));
+            let next = rest
+                .strip_prefix(", ")
+                .or_else(|| rest.strip_prefix(" and "));
             match next {
                 Some(next) if plural => rest = next,
                 _ => break,

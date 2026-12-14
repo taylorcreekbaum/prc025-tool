@@ -116,8 +116,14 @@ fn lines_under<'a>(document: &'a str, heading: &str) -> Vec<&'a str> {
         _ => usize::MAX,
     };
     let mut lines = document.lines().skip_while(|line| *line != heading);
-    assert_eq!(lines.next(), Some(heading), "the document has no heading {heading}");
-    lines.take_while(|line| level(line) > level(heading)).collect()
+    assert_eq!(
+        lines.next(),
+        Some(heading),
+        "the document has no heading {heading}"
+    );
+    lines
+        .take_while(|line| level(line) > level(heading))
+        .collect()
 }
 
 /// The items of the lists among some lines of the document, nested items
@@ -175,8 +181,14 @@ fn engineering_basis_names_its_source_and_its_parts() {
     // The line holds no command. It names the section of the design rules
     // that says how the file is written anew, and that section holds the
     // command.
-    assert!(generated.contains("design rules, section 22.6"), "{generated}");
-    assert!(!generated.contains("cargo") && !generated.contains('='), "{generated}");
+    assert!(
+        generated.contains("design rules, section 22.6"),
+        "{generated}"
+    );
+    assert!(
+        !generated.contains("cargo") && !generated.contains('='),
+        "{generated}"
+    );
     assert!(rules_between("### 22.6 ", "## 23. ").contains(UPDATE));
     assert!(document.ends_with('\n') && !document.ends_with("\n\n"));
 
@@ -341,7 +353,9 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
             diagnostic.code == crate::catalog::DiagnosticCode::AggregateConfigurationNotEvaluated
         })
         .unwrap();
-    assert!(document.lines().any(|line| line == format!("> {}", warning.when)));
+    assert!(document
+        .lines()
+        .any(|line| line == format!("> {}", warning.when)));
 
     // The inputs, the reasons and the sentence of the request.
     for input in &catalog.basis_inputs {
@@ -363,7 +377,9 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
     let with_request = !catalog.feature_request_sentence.is_empty();
     assert_eq!(document.lines().any(|line| line == request), with_request);
     if with_request {
-        assert!(lines_under(&document, request).contains(&catalog.feature_request_sentence.as_str()));
+        assert!(
+            lines_under(&document, request).contains(&catalog.feature_request_sentence.as_str())
+        );
     }
 
     // Part 6.2, the boundary: one line for each family, with its relay types
@@ -426,7 +442,10 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
             relay_types(&cell.element_types)
         ));
     }
-    let listed = lines_under(&document, "### 6.3 What the tool evaluates without an override");
+    let listed = lines_under(
+        &document,
+        "### 6.3 What the tool evaluates without an override",
+    );
     let listed = list_items(&listed);
     assert_eq!(listed, cells);
     let applications: BTreeSet<&str> = (listed.iter().copied())
@@ -627,6 +646,8 @@ fn engineering_basis_quotes_the_architecture() {
             "the architecture does not hold: {text}"
         );
     }
+    // An own evaluation is never shown as compliant (section 16.4).
+    assert!(document.contains("never \"Compliant\"") && rules.contains("never `Compliant`"));
     // The arrangements, the statements and the groups are those of the
     // tables of the architecture, all of them and in their order.
     let column = |section: &str, start: &str, index: usize| -> Vec<String> {
@@ -714,7 +735,11 @@ fn engineering_basis_quotes_the_architecture() {
             assert!(effects.iter().any(|effect| effect == label), "{line}");
         }
     }
-    let options: usize = catalog().choices.iter().map(|choice| choice.options.len()).sum();
+    let options: usize = catalog()
+        .choices
+        .iter()
+        .map(|choice| choice.options.len())
+        .sum();
     assert_eq!(labelled, 2 * (catalog().assumptions.len() + options));
 
     // Every section of the design rules that the document cites is a section
