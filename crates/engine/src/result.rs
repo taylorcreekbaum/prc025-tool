@@ -828,8 +828,6 @@ pub struct SyncUnitSummary {
     /// Unit or project capability reference, whichever applies.
     pub capability_reference: String,
     pub capability_date: String,
-    /// True when a simulation result is entered for the unit.
-    pub has_simulation: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

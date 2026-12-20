@@ -1303,7 +1303,6 @@ fn sync_unit(node: (&str, &str), nameplate: f64, pf: f64, rated_kv: f64, reporte
         nameplate_mw: Some(mw(nameplate * pf)),
         capability_reference: s("MOD-025 test report 2024"),
         capability_date: s("2024-08-14"),
-        has_simulation: false,
     }
 }
 
@@ -1938,11 +1937,11 @@ pub fn sample_study() -> Project {
                 "No test report of T1 gives the resistance.",
                 "",
             ),
-            // No reported capability is entered any more: the entry is gone.
+            // The conversion is no longer entered: the entry is gone.
             by_reviewer(
-                "input:reported-mva",
-                "Reported capability of PV1 taken from the 2024 agreement.",
-                "pv1=52.00",
+                "input:delta-ct-conversion",
+                "Factor of the delta-connected CTs of 51V taken from drawing E-101.",
+                "g1-51v=1.7321",
             ),
         ],
         ..crate::new_project()
@@ -1986,7 +1985,11 @@ fn sample_elements() -> Vec<ElementResult> {
         has_capability_curve: true,
         ..async_unit(("pv1", "PV1"), 2.5, 20, 0.95, 0.6)
     };
-    let bess1 = || async_unit(("bess1", "BESS1"), 2.0, 10, 0.95, 0.6);
+    let bess1 = || AsyncUnitSummary {
+        // As reported to the Transmission Planner: equal to the nameplate.
+        reported_mva: Some(mva(20.0)),
+        ..async_unit(("bess1", "BESS1"), 2.0, 10, 0.95, 0.6)
+    };
     let t1 = transformer(
         ("t1", "T1"),
         TransformerRole::Gsu,
@@ -1994,7 +1997,9 @@ fn sample_elements() -> Vec<ElementResult> {
         (22.0, 346.5),
         "DETC on hv, in service 346.5 kV",
         ImpedanceUsed {
+            // Beyond the 500 MVA end of the curve: the end value is held.
             lookup_mva: Some(mva(903.0)),
+            out_of_range: true,
             ..impedance("hv-lv", 903.0, 0.00233, 0.12138, ImpedanceSource::TypicalXOverR)
         },
     );
@@ -2003,7 +2008,11 @@ fn sample_elements() -> Vec<ElementResult> {
         transformer(("t3", "T3"), TransformerRole::Gsu, (pair.split('-').nth(1).unwrap_or("lv"), "hv"), (low_kv, 345.0), "No tap changer entered", impedance(pair, 120.0, resistance, 0.1, source))
     };
     let vt_g1 = input("vy", "VY", ("vt-g1", "VT-G1"), "24000:120 wye", "200");
-    let vt_hv = input("vy", "VY", ("vt-hv", "VT-HV"), "345000:115 wye", "3000");
+    let vt_hv = InputUse {
+        // Installed 3000:1; programmed for a secondary of 120 V.
+        mismatch: true,
+        ..input("vy", "VY", ("vt-hv", "VT-HV"), "345000:115 wye", "2875")
+    };
     let to_grid = |first: &[(&str, &str)]| {
         let mut path = refs(first);
         path.extend(refs(&[("hv", "345 kV"), ("l1", "L1"), ("grid", "GRID")]));
@@ -3246,6 +3255,17 @@ fn row_of_another_relay_type(element: &ElementResult) -> bool {
     }
 }
 
+/// Whether the element converts a setting through a VT ratio that is
+/// programmed otherwise than installed: a distance element on such a VT.
+fn uses_mismatched_vt(element: &ElementResult) -> bool {
+    element.function == FunctionCode::Distance
+        && element
+            .derivation
+            .as_ref()
+            .and_then(|derivation| derivation.voltage_input.as_ref())
+            .is_some_and(|input| input.mismatch)
+}
+
 /// The keys of the entries that apply to an element by name: the choices
 /// and the register entries by the tables of architecture 22.1 and 22.2,
 /// read on what the sample states about the element; the selections made
@@ -3271,7 +3291,7 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
             .iter()
             .any(|t| t.impedance.as_ref().is_some_and(|z| z.source == ImpedanceSource::TypicalXOverR))
     });
-    let mismatch = derivation.is_some_and(|d| d.current_inputs.iter().any(|i| i.mismatch)) && !element.settings.is_empty();
+    let mismatch = (derivation.is_some_and(|d| d.current_inputs.iter().any(|i| i.mismatch)) || uses_mismatched_vt(element)) && !element.settings.is_empty();
     let application_selected = element.override_result.as_ref().is_some_and(|o| {
         o.kind == OverrideKind::Calculation && o.fields.iter().any(|f| f.field == OverrideField::Application)
     });
@@ -3377,6 +3397,10 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
         generation.is_some_and(|g| g.synchronous.iter().any(|unit| unit.elected_mw.is_some()))
             || element.uats.iter().any(|uat| uat.associated_units.iter().any(|unit| unit.id == "g1")),
         "input:elected-mw",
+    );
+    name(
+        generation.is_some_and(|g| g.asynchronous.iter().any(|unit| unit.reported_mva.is_some())),
+        "input:reported-mva",
     );
     name(kinds.contains(&V::Simulated), "input:simulation-bounds-every-configuration");
     name(option_5b, "input:capability-curve-interpolation");
@@ -3639,6 +3663,39 @@ pub fn full_evaluation() -> Evaluation {
         }
     }
 
+    // A distance element on the 345 kV bus converts its reach through the
+    // ratio of VT-HV, which is programmed otherwise than installed
+    // (3000:1 installed, 2875:1 programmed; the source is stated).
+    for element in elements.iter_mut().filter(|element| uses_mismatched_vt(element) && !element.settings.is_empty()) {
+        for converted in &mut element.settings {
+            if let Some(actual) = converted.actual_primary.as_ref().filter(|actual| actual.unit == Unit::OhmPrimary) {
+                converted.programmed_primary = Some(ohm_pri(actual.value * 2875.0 / 3000.0));
+                converted.vt_mismatch = true;
+            }
+        }
+        let mut mismatch = note(
+            Severity::Warning,
+            D::VtRatioMismatch,
+            &format!("Input VY of {} is programmed 2875 and VT-HV is installed 345000:115. The installed ratio is used.", element.device_name),
+            at_node(&element.device_id, "component.inputs[1].config.vtRatio"),
+        );
+        mismatch.related = vec![at_node("vt-hv", "component.ratioPrimary")];
+        element.diagnostics.push(mismatch);
+    }
+
+    // The typical X/R curve ends at 500 MVA; T1 is read beyond it. Every
+    // element whose calculated voltage uses that resistance says so.
+    for element in elements.iter_mut() {
+        if applied_keys(element, &sheet).iter().any(|key| key == "assumption:typical-x-over-r-curve") {
+            element.diagnostics.push(note(
+                Severity::Warning,
+                D::TypicalXrOutOfRange,
+                "The typical X/R of T1 is read at 903.00 MVA, outside 2.5 to 500 MVA. The value at 500 MVA is held.",
+                at_node("t1", "component.impedance.entry.resistance"),
+            ));
+        }
+    }
+
     // The record, in its order: choices, configurations and register as the
     // engine forms them; the selections made through inputs; the
     // determinations per element; the assumptions of the engineer.
@@ -3648,9 +3705,10 @@ pub fn full_evaluation() -> Evaluation {
         input_entry("transformer-role-other", "sst=other", ""),
         input_entry("impedance-resistance", "t1=typicalXOverR/ofaf", ""),
         input_entry("elected-mw", "g1=710.00", "g1: MOD-025 test report 2024, 2024-08-14"),
+        input_entry("reported-mva", "bess1=20.00", "bess1: Interconnection agreement, exhibit B, 2023-03-01"),
         input_entry("simulation-bounds-every-configuration", "t1-67.simulations[0]=all configurations", "t1-67.simulations[0]: Dynamic study DS-12, 2025-11-03, case Summer peak"),
         input_entry("capability-curve-interpolation", "pv1=logLog", "pv1: Inverter data sheet DS-PV-3"),
-        input_entry("installed-ratio-source", "ct-t1=unverified", "ct-t1: Drawing E-204 rev C"),
+        input_entry("installed-ratio-source", "ct-t1=unverified; vt-hv=fieldVerified", "ct-t1: Drawing E-204 rev C; vt-hv: Commissioning report CR-7"),
     ]);
     record.extend(elements.iter().filter(|element| element.enabled).flat_map(determination_entries));
     record.extend(study.basis.iter().filter(by_engineer).cloned());
