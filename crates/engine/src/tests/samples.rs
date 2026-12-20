@@ -2906,6 +2906,9 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::Exclusion3,
     );
     e.options = g1_current("8", &rt1, "t1-50fd", 50000.0, 6000.0);
+    // No verdict and no governing option (architecture 15, rule 6); the
+    // options are calculated for information and both are met.
+    e.options_met = ids(&["8a", "8b"]);
     e.configurations = both.clone();
     e.settings = vec![pickup(&rt1, "t1-50fd", 50000.0, 6000.0)];
     e.exclusion = Some(ExclusionResult {
@@ -3678,8 +3681,9 @@ fn sample_elements() -> Vec<ElementResult> {
         Severity::Error,
         DiagnosticCode::OvercurrentKindContradictsCurve,
         "51UA is entered as an inverse-time element with a definite-time curve.",
-        at_element("ru1", "u1-51a", "function.curve.family"),
+        at_element("ru1", "u1-51a", "function.kind"),
     )];
+    e.diagnostics[0].related = vec![at_element("ru1", "u1-51a", "function.curve.family")];
     e.override_result = Some(determination_result(
         OverrideKind::NotSubject,
         Some(StatementType::DoesNotTripGenerator),
@@ -4183,7 +4187,10 @@ fn sample_elements() -> Vec<ElementResult> {
     });
     elements.push(e);
 
-    // 50F: nothing can be said yet; one missing input of every kind.
+    // 50F: nothing can be said yet. One missing input of every kind, each
+    // in a form of architecture 19.2 ("Missing connections and components")
+    // and 17.3, item 1. What it lists is a liberty of the sample (see
+    // `full_evaluation`).
     let mut e = rpv.element(
         "pv-50",
         "50F",
@@ -4211,33 +4218,44 @@ fn sample_elements() -> Vec<ElementResult> {
             &["5a", "5b"],
             true,
         ),
+        // A component that is not on the diagram: at the node next to which
+        // it is expected, with an empty path (architecture 8.1 and 19.2).
+        missing(
+            at_node("t3", ""),
+            MissingKind::Component,
+            "a bus with its nominal voltage",
+            "T3",
+            "Add a bus with its nominal voltage at the high-voltage terminals of T3.",
+            &["5a", "5b"],
+            true,
+        ),
     ];
     let optional = vec![
+        // The low side of the pickup tolerance has no default and is read
+        // by Option 5b alone (architecture 14.2).
+        missing(
+            at_element("rpv", "pv-50", "pickupTolerance"),
+            MissingKind::Value,
+            "percent, or the no-trip multiple of a band",
+            "51PV",
+            "Enter the pickup tolerance of 50F to test Option 5b.",
+            &["5b"],
+            false,
+        ),
+        // A power connection that is not drawn: at the node, with an empty
+        // path, and the port that needs it.
         MissingInput {
-            port: Some(s("vy")),
+            port: Some(s("t")),
             ..missing(
-                InputRef {
-                    target: RefTarget::Edge,
-                    edge_id: Some(s("w-pv-vy")),
-                    ..InputRef::default()
-                },
+                at_node("c2", ""),
                 MissingKind::Connection,
-                "a voltage transformer",
-                "51PV",
-                "Connect wire w-pv-vy to a voltage transformer.",
+                "a connection of port t",
+                "C2",
+                "Connect reactive device C2, or remove it: as drawn it is in no capability of Option 5b.",
                 &["5b"],
                 false,
             )
         },
-        missing(
-            at_node("bess1", "component.capabilityCurve"),
-            MissingKind::Component,
-            "capability curve",
-            "BESS1",
-            "Add the capability curve of BESS1 to test Option 5b on other feeders of the bus.",
-            &["5b"],
-            false,
-        ),
     ];
     let incomplete = "Inputs of the element are missing.";
     e.options = vec![
@@ -4281,10 +4299,53 @@ fn sample_elements() -> Vec<ElementResult> {
             Status::Excluded,
             StatusCode::Exclusion8,
         );
-        let no_settings = "A trip unit stated non-adjustable has no settings entered.";
+        // The settings of the trip unit are not entered. The options are
+        // listed with what they lack, like those of any other element; none
+        // of it is required, because the element is excluded without it
+        // (architecture 15, rule 6).
+        let no_settings = "The settings of the element are not entered.";
+        let lacks = |path: &str, expects: &str, what: &str, needed_by: &[&str]| {
+            missing(
+                at_element("brk-inv", id, path),
+                MissingKind::Value,
+                expects,
+                "52-INV",
+                &format!("Enter {what} of {label} to have the option calculated for information."),
+                needed_by,
+                false,
+            )
+        };
+        let pickup = lacks(
+            "function.pickup.value",
+            "a multiple of the sensor rating",
+            "the pickup",
+            &["5a", "5b"],
+        );
+        let mut for_5b = vec![pickup.clone()];
+        if function != F::TripUnitInstantaneous {
+            for_5b.push(lacks("function.curve", "time curve", "the curve", &["5b"]));
+        }
+        for_5b.push(lacks(
+            "pickupTolerance",
+            "percent, or the no-trip multiple of a band",
+            "the pickup tolerance",
+            &["5b"],
+        ));
+        for_5b.push(lacks(
+            "timeTolerance",
+            "percent and seconds",
+            "the time tolerance",
+            &["5b"],
+        ));
         e.options = vec![
-            option("5a", Availability::MissingInputs, no_settings),
-            option("5b", Availability::MissingInputs, no_settings),
+            OptionResult {
+                missing: vec![pickup],
+                ..option("5a", Availability::MissingInputs, no_settings)
+            },
+            OptionResult {
+                missing: for_5b,
+                ..option("5b", Availability::MissingInputs, no_settings)
+            },
         ];
         e.exclusion = Some(claim(
             8,
@@ -4304,6 +4365,15 @@ fn sample_elements() -> Vec<ElementResult> {
 // ---------------------------------------------------------------------------
 // The evaluation sample: basis record, roll-ups and the whole
 // ---------------------------------------------------------------------------
+
+/// The place of a severity in a list of diagnostics.
+fn by_severity(severity: Severity) -> u8 {
+    match severity {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Info => 2,
+    }
+}
 
 fn at_project_field(path: &str) -> InputRef {
     InputRef {
@@ -4872,7 +4942,7 @@ fn sample_nodes(
 ) -> Vec<NodeResult> {
     const FILE_ORDER: &[&str] = &[
         "grid", "l1", "l2", "hv", "t1", "g1", "uat1", "aux1", "dg1", "t2a", "t2b", "g2", "uat2a",
-        "uat2b", "uat2c", "ld2", "sst", "t3", "g3", "pv1", "bess1", "c1", "ct-g1n", "ct-t1",
+        "uat2b", "uat2c", "ld2", "sst", "t3", "g3", "pv1", "bess1", "c1", "c2", "ct-g1n", "ct-t1",
         "ct-l1", "ct-l2", "ct-t2a", "ct-g2", "ct-g2b", "ct-u1", "ct-u1l", "ct-dg", "ct-u2",
         "ct-st", "ct-g3", "ct-pv", "vt-g1", "vt-hv", "rg1", "rt1", "rl1", "rl2", "rt2a", "rg2",
         "ru1", "ru1l", "ru2", "rst", "rg3", "rpv", "brk-inv",
@@ -4956,7 +5026,9 @@ fn sample_nodes(
 ///   auxiliary transformers and a load).
 /// - Block 3: synchronous unit G3, resources PV1 and BESS1 and statcom C1 on
 ///   three-winding transformer T3. Relays 11G3 and 51PV and a low-voltage
-///   breaker, 52-INV, with a non-adjustable trip unit.
+///   breaker, 52-INV, with a non-adjustable trip unit. A second reactive
+///   device, C2, is drawn without a connection: its one edge names a node
+///   that is not in the project.
 /// - Relays 21L1 and 21L2 on the export lines, whose voltage input is
 ///   programmed with another ratio than the VT of the 345 kV bus has, and
 ///   51ST on the station service transformer.
@@ -4975,9 +5047,15 @@ fn sample_nodes(
 /// each other; they are not calculated by an engine and are no worked
 /// example.
 ///
-/// One liberty. The reason `generation-behind-uat` is raised by the rules
+/// Two liberties. The reason `generation-behind-uat` is raised by the rules
 /// on every enabled element of a study (architecture 16.3) and would leave
 /// no other status to show. The sample shows it on element `u1l-51g` alone.
+/// Element `pv-50` lists one missing input of every kind, each in a form of
+/// architecture 17.3 and 19.2, to show the forms: it reports the connection
+/// of CT-PV and a bus at T3 as missing although element `pv-51`, on the same
+/// current transformer, is evaluated, and it lists the connection of C2,
+/// which no rule of the design names as a missing input of an element (the
+/// rules give the form of a missing power connection and no case of one).
 pub fn full_evaluation() -> Evaluation {
     use crate::catalog::DiagnosticCode as D;
     let sheet = sample_study();
@@ -5036,6 +5114,13 @@ pub fn full_evaluation() -> Evaluation {
                 at_node("t1", "component.impedance.entry.resistance"),
             ));
         }
+    }
+
+    // Diagnostics are listed by severity, Errors first, and within a
+    // severity in the order raised (the order of lists of `result.rs`;
+    // architecture 18, scope rule 1, for the Error).
+    for element in elements.iter_mut() {
+        element.diagnostics.sort_by_key(|diagnostic| by_severity(diagnostic.severity));
     }
 
     // The record, in its order: choices, configurations and register as the
@@ -5144,11 +5229,26 @@ pub fn full_evaluation() -> Evaluation {
     }
 
     let devices = sample_devices(&elements);
-    let diagnostics: Vec<Diagnostic> = study
-        .diagnostics
-        .into_iter()
+    // What concerns no element: the edge of C2, which names a node that is
+    // not in the project (architecture 3.3 and 18, scope rule 3), then what
+    // `evaluate` finds in the study. Errors first.
+    let mut dangling = note(
+        Severity::Error,
+        D::EdgeDangling,
+        "Edge e-c2 names node bus-c2, which is not in the project.",
+        InputRef {
+            target: RefTarget::Edge,
+            edge_id: Some(s("e-c2")),
+            path: s("to"),
+            ..InputRef::default()
+        },
+    );
+    dangling.related = vec![at_node("c2", "")];
+    let mut diagnostics: Vec<Diagnostic> = std::iter::once(dangling)
+        .chain(study.diagnostics)
         .filter(|diagnostic| diagnostic.code != D::EngineNotImplemented)
         .collect();
+    diagnostics.sort_by_key(|diagnostic| by_severity(diagnostic.severity));
     let nodes = sample_nodes(&devices, &elements, &diagnostics);
 
     Evaluation {
