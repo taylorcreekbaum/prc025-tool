@@ -11,7 +11,11 @@
 //! - [`load_project`]: read a project file, migrating older schema versions
 //!   and reporting unknown keys. [`parse_project`] and
 //!   [`normalize_project_json`] are the same without the report.
-//! - [`evaluate`]: project in, [`result::Evaluation`] out.
+//! - [`evaluate`]: project in, [`result::Evaluation`] out. The calculation
+//!   is not implemented in this build: the evaluation holds no element
+//!   result. It holds what needs no calculation: the snapshot of the
+//!   project, the fingerprint and the basis record of the study with the
+//!   choices in effect, the assumptions and the notes of the engineer.
 //! - [`study_fingerprint`]: fingerprint of the study data of a project.
 //! - [`engineering_basis_markdown`]: the register of the engineering
 //!   assumptions and compliance choices, `docs/engineering-basis.md`, rendered
@@ -20,6 +24,7 @@
 //! The rules are in `docs/architecture.md`.
 
 pub mod basis_doc;
+mod basis_record;
 pub mod catalog;
 mod catalog_basis;
 mod fingerprint;
@@ -110,19 +115,71 @@ pub fn default_components() -> Vec<model::Component> {
     ]
 }
 
-/// Built-in example projects.
+/// Built-in example projects. This build holds none.
 pub fn example_projects() -> Vec<ExampleProject> {
     Vec::new()
 }
 
-/// Evaluate every load-responsive protective element on the diagram against
-/// PRC-025-2 Table 1. Total: bad or missing data becomes diagnostics and
-/// `Incomplete` results, never an error or a panic.
+/// Evaluate a project against PRC-025-2, Table 1. Total: the function
+/// works on every project that loads, bad or missing data becomes
+/// diagnostics, and nothing is an error or a panic.
 ///
-/// The calculation is not implemented yet: the result is a well-formed
-/// evaluation without elements that carries the evidence snapshot (project
-/// information, study settings, fingerprint) and one information diagnostic.
+/// The calculation is not implemented in this build. No element is
+/// evaluated: `devices`, `elements` and `nodes` are empty and every count of
+/// `summary` is 0. The diagnostic `engine-not-implemented` (Info) says so,
+/// with the text of the catalogue. No result of this build is a finding on
+/// a setting.
+///
+/// What needs no calculation is returned in full (architecture 17.1 and
+/// 22):
+///
+/// - What was evaluated: the engine version, the standard, the file format
+///   version, the fingerprint of the study data, and the identification and
+///   the study settings as entered. A compliance choice that is not entered
+///   stays `None` in `study`.
+/// - `configurations`: whether configurations are entered, the bound of the
+///   enumeration, and the entered configurations with their units named.
+/// - `basis`, the basis record of the study, in the order of architecture
+///   22: every compliance choice with the option in effect (a choice that
+///   is not entered takes the default of the catalogue and is marked
+///   `softwareDefault`; an entered choice is marked `userSelected`, also
+///   where it equals the default; no other value gains a default); the
+///   entry `configurations`; the register of the software's assumptions;
+///   every assumption of the engineer. Which elements a choice or an entry
+///   of the register applies to is found by the calculation: until then
+///   every choice and the whole register are listed with an empty
+///   `appliesTo`, and no entry is formed for an input, an elected option,
+///   an override or an exclusion claim.
+/// - The notes of the engineer, each held against the state of its entry:
+///   `BasisEntry.note` with `current`, and `orphanNotes` for a note whose
+///   entry is not in the record.
+/// - `diagnostics`, Errors first: `duplicate-id` for two assumptions with
+///   one id and for two notes on one entry, `user-assumption-incomplete`,
+///   `basis-note-stale`, then `engine-not-implemented`. The other
+///   diagnostics of the model are raised by the calculation.
 pub fn evaluate(project: &Project) -> Evaluation {
+    let record = basis_record::study_record(project);
+    let mut diagnostics = record.diagnostics;
+    let not_implemented = catalog::DiagnosticCode::EngineNotImplemented;
+    diagnostics.push(Diagnostic {
+        severity: Severity::Info,
+        code: not_implemented,
+        // The text of the catalogue, which the document of the engineering
+        // basis quotes (architecture 22.6, item 4).
+        message: catalog::diagnostics()
+            .into_iter()
+            .find(|info| info.code == not_implemented)
+            .map(|info| info.when)
+            .unwrap_or_default(),
+        at: None,
+        related: Vec::new(),
+    });
+    // Errors, then Warnings, then Infos, each in the order raised.
+    diagnostics.sort_by_key(|diagnostic| match diagnostic.severity {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Info => 2,
+    });
     Evaluation {
         engine_version: version().to_string(),
         standard: STANDARD.to_string(),
@@ -133,20 +190,15 @@ pub fn evaluate(project: &Project) -> Evaluation {
         configurations: ConfigurationBasis {
             enumerated: project.operating_configurations.is_empty(),
             max_enumerated_units: model::MAX_ENUMERATED_UNITS as u32,
-            entered: Vec::new(),
+            entered: basis_record::entered_configurations(project),
         },
         summary: Summary::default(),
         devices: Vec::new(),
         elements: Vec::new(),
         nodes: Vec::new(),
-        assumptions: Vec::new(),
-        diagnostics: vec![Diagnostic {
-            severity: Severity::Info,
-            code: catalog::DiagnosticCode::EngineNotImplemented,
-            message: "The calculation engine is not implemented yet.".to_string(),
-            at: None,
-            related: Vec::new(),
-        }],
+        basis: record.basis,
+        orphan_notes: record.orphan_notes,
+        diagnostics,
     }
 }
 
@@ -171,7 +223,8 @@ pub fn load_project_json(project_json: &str) -> Result<String, EngineError> {
     serde_json::to_string(&loaded).map_err(|e| EngineError::Serialize(e.to_string()))
 }
 
-/// JSON in, JSON out form of [`evaluate`].
+/// JSON in, JSON out form of [`evaluate`]: the project file is read as
+/// [`parse_project`] reads it, and the `Evaluation` is returned as JSON.
 pub fn evaluate_json(project_json: &str) -> Result<String, EngineError> {
     let project = parse_project(project_json)?;
     serde_json::to_string(&evaluate(&project)).map_err(|e| EngineError::Serialize(e.to_string()))
