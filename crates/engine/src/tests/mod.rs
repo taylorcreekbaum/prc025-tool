@@ -2152,8 +2152,9 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
             if others.any(|other| change(at, "another value", Some(other))) {
                 replaced.insert(field_of(at));
             } else if value.is_string() && key_of(at) == "type" {
-                // The tag of a record whose other forms need other fields.
-                // It cannot be changed alone; the fields are walked.
+                // The tag of a record whose other forms need other fields:
+                // no file differs from this one in the tag alone, and the
+                // fields are walked.
             } else if value.is_boolean() || value.is_number() || value.is_string() {
                 no_other_value.push(format!("{at} = {value}"));
             }
@@ -4241,6 +4242,45 @@ fn v1_dropped_keys_never_go_without_a_word() {
         assert!(told[0].contains("is not an object"), "{told:?}");
     }
     assert_eq!(loaded.warnings.len(), 2, "{:?}", loaded.warnings);
+    // A value that a row converts and that is not of the kind version 1
+    // had: the name of a CT or VT that is no text, an elected power that is
+    // no number. Each is quoted in a note and nothing is made of it.
+    let converted = json!({ "schemaVersion": 1, "nodes": [
+        { "id": "5", "component": { "type": "ct" } },
+        { "id": "r", "component": { "type": "relay", "elements": [
+            { "id": "e", "function": { "type": "overcurrent" }, "ct": 5, "vt": ["v"] },
+        ] } },
+        { "id": "res", "component": { "type": "asyncResource",
+            "capabilityCurve": [{ "timeS": 0.0, "multiple": 1.0 }],
+            "electedMw": "100", "electedMvar": "20" } },
+    ], "edges": [
+        { "id": "s", "kind": "signal", "from": { "node": "5", "port": "s" },
+          "to": { "node": "r", "port": "i" } },
+    ] });
+    let loaded = load_project(&converted.to_string()).unwrap();
+    let element = "nodes[1].component.elements[0]";
+    for (path, value) in [
+        (format!("{element}.currentInputs"), "CT \"5\""),
+        (format!("{element}.voltageInput"), "VT \"[\"v\"]\""),
+    ] {
+        let told = notes_at(&loaded, &path);
+        assert_eq!(told.len(), 1, "{path}: {:?}", loaded.warnings);
+        assert!(told[0].contains(value), "{told:?}");
+        assert!(told[0].contains("not carried over"), "{told:?}");
+    }
+    // The number 5 is not the name of the CT with the id "5".
+    assert_eq!(
+        relay_of(&loaded, "r").elements[0].current_inputs,
+        Vec::<String>::new()
+    );
+    let told = notes_at(&loaded, "nodes[2].component.reportedMva");
+    assert_eq!(told.len(), 2, "{:?}", loaded.warnings);
+    assert!(told[0].contains("\"electedMw\"") && told[0].contains("(\"100\")"));
+    assert!(told[1].contains("\"electedMvar\"") && told[1].contains("(\"20\")"));
+    let Component::AsyncResource(resource) = &loaded.project.nodes[2].component else {
+        panic!("an asynchronous resource");
+    };
+    assert_eq!(resource.reported_mva, None);
 }
 
 #[test]

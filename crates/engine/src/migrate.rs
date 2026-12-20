@@ -38,8 +38,9 @@ use crate::EngineError;
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct LoadWarning {
-    /// `unknown-field`: a key of the file is not known to this version and
-    /// will be dropped when the project is saved. `migration-note`: a
+    /// `unknown-field`: a key of the file is not known to the version of
+    /// the format the file is written in. It is not read and will be
+    /// dropped when the project is saved. `migration-note`: a
     /// migration step could not carry a value over unchanged, or left a
     /// choice to be made. `display-value-reset`: a display-only value could
     /// not be read and was replaced by its default, or a rotation was
@@ -645,7 +646,7 @@ fn kind(value: &Value) -> (&'static str, &'static str) {
 /// object also from a list, by the position of its values, and the value of
 /// an enumeration also from an object with that one key. The file format
 /// has neither form, and a selection read by position is not one the file
-/// states (architecture 20.2, step 4).
+/// states (architecture 20.2, step 5).
 fn compare_with_written(
     file: &Value,
     written: &Value,
@@ -1476,11 +1477,15 @@ fn v2_relay(
                 Some("distance" | "voltageRestrained" | "voltageControlled")
             );
 
-            // Current: a list of inputs, empty when nothing was named.
-            let named = take(element, "ct").and_then(|v| v.as_str().map(str::to_string));
+            // Current: a list of inputs, empty when nothing was named. A
+            // name that is no text names no CT of the file; the note below
+            // quotes it like every other name that is not found.
+            let named = take(element, "ct");
             let index = named
                 .as_ref()
+                .and_then(Value::as_str)
                 .and_then(|id| cts.iter().position(|known| known == id));
+            let named = named.map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
             let current = index
                 .map(|index| json!([input_id("i", index)]))
                 .unwrap_or(json!([]));
@@ -1493,10 +1498,13 @@ fn v2_relay(
                     .push((element_path.clone(), cts[ct].clone()));
             }
             // Voltage: one input or none.
-            let named_vt = take(element, "vt").and_then(|v| v.as_str().map(str::to_string));
+            let named_vt = take(element, "vt");
             let vt_index = named_vt
                 .as_ref()
+                .and_then(Value::as_str)
                 .and_then(|id| vts.iter().position(|known| known == id));
+            let named_vt =
+                named_vt.map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
             let voltage = vt_index
                 .map(|index| json!(input_id("v", index)))
                 .unwrap_or(Value::Null);
@@ -2004,8 +2012,21 @@ fn v2_async_resource(resource: &mut Map<String, Value>, path: &str, notes: &mut 
     };
     resource.insert("capabilityCurve".to_string(), curve);
 
-    let mw = take(resource, "electedMw").and_then(|v| v.as_f64());
-    let mvar = take(resource, "electedMvar").and_then(|v| v.as_f64());
+    let mut elected = |key: &str| -> Option<f64> {
+        let value = take(resource, key)?;
+        let number = value.as_f64();
+        if number.is_none() {
+            note(
+                notes,
+                format!("{path}.reportedMva"),
+                &format!(
+                    "File format 1 held \"{key}\" with a value that is not a number ({value}). It is not carried over."
+                ),
+            );
+        }
+        number
+    };
+    let (mw, mvar) = (elected("electedMw"), elected("electedMvar"));
     match (mw, mvar) {
         (Some(mw), Some(mvar)) => {
             resource.insert("reportedMva".to_string(), json!(mw.hypot(mvar)));

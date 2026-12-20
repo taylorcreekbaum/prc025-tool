@@ -3868,9 +3868,9 @@ and a list of warnings. Five steps:
    degrees of either sign and any size and brought to the nearest of 0, 90,
    180 and 270 (a value half-way between two of them to the larger: 45
    becomes 90, -90 becomes 270). A display-only value that cannot be read
-   (wrong type, or `null` where a value is required) is replaced by its
-   default; an entry of `annotations` or `waypoints` that cannot be read is
-   left out. Every replacement and omission, and every rotation that was
+   (wrong type, also in the sense of step 5, or `null` where a value is
+   required) is replaced by its default; an entry of `annotations` or
+   `waypoints` that cannot be read is left out. Every replacement and omission, and every rotation that was
    not a multiple of 90, is reported as `display-value-reset` with its
    path. A display-only value never stops a file from opening and never
    changes a result.
@@ -3890,6 +3890,15 @@ and a list of warnings. Five steps:
 5. The typed project is written back to a JSON value and compared, key by
    key, with the migrated value. Every key of the file that the typed
    project does not write is reported as `unknown-field` with its path.
+   A value that the file holds as another kind of JSON value than the
+   typed project writes is a wrong type as in step 4 and is refused in the
+   same way: a list where the format has an object, or an object where it
+   has the text of an enumeration, for example
+   `study: invalid type: sequence, expected an object`. [Tool] The typed
+   reader takes an object from a list by the position of its entries;
+   without this comparison `"elementOverride": ["notSubject"]` would take
+   an element out of the study, and `"study": []` in a version 1 file
+   would pass the row of `restraintEvaluation` (section 20.3) unseen.
 
 Unknown keys never stop a file from opening. They are not kept: saving the
 project drops them, and the warning says so. The user interface shows the
@@ -3920,20 +3929,38 @@ where it does not.
    out of the study: an element that version 1 took out by a statement is
    evaluated until the engineer records the statement again.
 5. A key of version 1 whose value states nothing in version 2 is dropped
-   without a note: `appliedOn = auto`, `tripsGenerator = true`,
-   `scheme = standalone` and `exportOnly = true`.
+   without a note: `voltageIteration = converged`, `appliedOn = auto`,
+   `tripsGenerator = true`, `scheme = standalone` and `exportOnly = true`,
+   and each of these keys when it is absent or `null`. Every other value
+   of such a key is dropped with a `migration-note` that quotes it, also a
+   value that version 1 did not know and would have refused
+   (`tripsGenerator = "false"`, `voltageIteration = 7`): the step removes
+   the key before step 4 of section 20.2 can see its type, so it never
+   removes one without a word unless it stated nothing. The element, or
+   the relays on the line, are then evaluated.
+6. A key that version 1 did not know is not read, whatever version 2
+   would make of it: `elementOverride`, `pickupTolerance` and
+   `timeTolerance` of an element, `operatingConfigurations`, `assumptions`
+   and `basisNotes` of the project, `study.capabilitySum`, and every other
+   key that is not in the format of version 1. Version 1 ignored such a
+   key, so the file never meant it. The step removes it before the rows
+   run and reports it as `unknown-field` with its version 1 path. No
+   element leaves the study, and none gains Option 5b, by a key that
+   version 1 did not read. [Tool] The keys of version 1 are a fixed table
+   in the step, taken from the model of version 1; it does not change
+   when version 2 gains a key.
 
 | Version 1 | Version 2 |
 | --- | --- |
-| `study.voltageIteration` (`converged`, `standardOnePercent`) | not carried over: the closed form of section 8.5 is the only method. For `standardOnePercent` a note at `study`: the closed form is used (0.999615 against 0.999610 per unit on the standard's Option 1b example) |
+| `study.voltageIteration` (`converged`, `standardOnePercent`) | not carried over: the closed form of section 8.5 is the only method. For `standardOnePercent` a note at `study`: the closed form is used (0.999615 against 0.999610 per unit on the standard's Option 1b example). Any other value: a note at `study` that quotes it (item 5) |
 | `study.restraintEvaluation` absent | `atCalculatedVoltage` (what version 1 did), so an existing study is not changed silently. The value is then entered in the file, and the basis record shows the choice as selected (section 22.2); the default of version 2 for a new study is `atFullVoltage` |
 | `study.capabilitySum`, `study.reactiveWithSynchronous`, `study.parallelExportPaths` absent | not entered. The defaults of the catalogue are in effect and are reported as defaults of the software (section 22.2). No migrated element gains Option 5b by the default of its sum: the option stays unavailable until a curve reference and the tolerances are entered (below), and its result then names the sum in effect |
 | relay `programmed` (one CT ratio, one VT ratio, base values) and elements naming `ct`, `vt`. An element measured the CT it named, or "the only CT wired to the relay"; version 1 never summed CTs | one relay input for every CT and every VT of the relay: first those named by its elements, then those wired to it and named by none (`i`, `i2`, ..., `v`, `v2`, ...), each with the programmed ratio (note when there is more than one); every signal edge re-pointed to the input of its CT or VT, so that two CTs are never left on one input (note for a CT or VT that no element named); a CT or VT that an element named without a drawn signal edge gets the edge (note); `baseMva`, `baseKv` moved to the relay |
-| element `ct`, `vt` | `currentInputs` (a list with the input of the named CT) and `voltageInput`. Nothing named: an empty list or no voltage input; with several inputs of that kind the choice is then a missing input (note). A name that is not a CT or VT of the file is not carried over (note) |
+| element `ct`, `vt` | `currentInputs` (a list with the input of the named CT) and `voltageInput`. Nothing named: an empty list or no voltage input; with several inputs of that kind the choice is then a missing input (note). A name that is not a CT or VT of the file, also one that is no text, is not carried over (note that quotes it) |
 | element `exclusion.number = N` | `exclusion.exclusion = eN` |
 | element `scheme = distanceSupervisor` | the key is dropped. Without an exclusion claim: a claim of Exclusion 3 without supervised element (note). With a claim of another exclusion: that claim is kept and the note says that the supervisor role was not carried over |
 | element `scheme` with any other value than `standalone` and `distanceSupervisor` (supervisory element of a communication-assisted scheme) | not carried over; note on the element: the element is evaluated until "not subject to PRC-025" is recorded on it (override of kind `notSubject`, section 16.4) |
-| element `tripsGenerator = false` | not carried over; note on the element: the element is evaluated until "not subject to PRC-025" is recorded on it |
+| element `tripsGenerator = false` | not carried over; note on the element: the element is evaluated until "not subject to PRC-025" is recorded on it. A value that is neither `true` nor `false`: a note on the element that quotes it (item 5); the element is evaluated |
 | element `optionOverride` | `elementOverride` of kind `calculation` with that `option` and the four text fields empty. It is an election where the option lies in the cell the tool derives; outside that cell the override needs its reason, and the element is `Incomplete` until it is entered (section 16.4, rule 5) |
 | element `appliedOn` other than `auto` | not carried over; note on the element: the tool now determines the application from the position of the current transformers; set an override with the application if another is meant |
 | element `simulation` | `simulations` (list with that one entry) |
@@ -3954,7 +3981,7 @@ where it does not.
 | `transformer3W` `w1Kv`, `w2Kv`, `w3Kv`, `maxMva` | windings `w1`, `w2`, `w3` with rated voltage and that rating; role as above; `detc` not stated (note: version 1 had no tap data and used the rated voltages) |
 | `uatMeasurement` | unchanged (note: Option 13b now needs `associatedUnits` and the date) |
 | `asyncResource` capability curve (list of points) | `capabilityCurve` with interpolation `step` and an empty reference (note); an empty or absent list becomes "not entered" (note: version 1 read it as a flat 1.0 per unit) |
-| `asyncResource` `electedMw`, `electedMvar` | `reportedMva = sqrt(MW^2 + Mvar^2)` |
+| `asyncResource` `electedMw`, `electedMvar` | `reportedMva = sqrt(MW^2 + Mvar^2)`. With one of the two only, or a value that is not a number: `reportedMva` not entered (note; a value that is not a number is quoted) |
 | trip unit without `plugA` | left empty (note: version 1 used the sensor rating) |
 | `ct` without `secondaryA` | 5 A (what version 1 assumed) |
 | `ct` without `connection` | `wye`, the version 1 default (version 2 has no default) |
@@ -3962,22 +3989,28 @@ where it does not.
 | 51V-R, 51V-C without `voltageUnit` | `secondaryVoltsLineToLine`, the version 1 default (version 2 has no default) |
 | relay `programmed` without `nominalVoltageBasis` | `lineToLine` on every voltage input, the version 1 default (version 2 has no default) |
 | distance of shape mho, lens or quadrilateral without `reverseOffset` (version 1 read it as 0) | `offset` not entered (note: enter the offset of the relay, 0 for a characteristic through the origin) |
-| `line` with `exportOnly = false` | not carried over; note at the line: the statement that the line is not used exclusively to export energy is now made on each relay (section 4.3); and note on every element with CTs on a terminal of the line: the element is evaluated until "not subject to PRC-025" is recorded on it. An element has CTs on a terminal of the line when one of its CTs, or for a trip unit its breaker, has a terminal in the electrical node (section 3.1) of port `a` or `b` of the line |
+| `line` with `exportOnly = false` | not carried over; note at the line: the statement that the line is not used exclusively to export energy is now made on each relay (section 4.3); and note on every element with CTs on a terminal of the line: the element is evaluated until "not subject to PRC-025" is recorded on it. An element has CTs on a terminal of the line when one of its CTs, or for a trip unit its breaker, has a terminal in the electrical node (section 3.1) of port `a` or `b` of the line. A value of `exportOnly` that is neither `true` nor `false`: a note at the line that quotes it (item 5); the relays on the line are evaluated |
 | `vt` without `ratioSecondary` | 1 |
 
 The notes on tap changers are written for transformers whose ratio is used
 (roles `gsu`, `collector`, `interconnection`). The objects `programmed` and
 `tap` are consumed by the step; keys in them that version 1 did not know
-are reported as `unknown-field` by the step itself, with their version 1
-path, because step 4 of section 20.2 no longer sees them.
+are reported under item 6 like every other. A `programmed` or a `tap` that
+is not an object cannot be read: nothing of it is carried over, the values
+it would hold are not entered, and a `migration-note` at its path says so.
+A `study` that is not an object is left as it is by the step and is
+refused by section 20.2, step 4 or 5, so that no file opens with the row
+of `restraintEvaluation` left out.
 
 Version 1 had no time tolerance; version 2 reads none until both of its
 terms are entered (section 14.2), so no migrated element gains Option 5b or
 an exclusion check by a value that was assumed.
 
 Fixtures: `crates/engine/tests/fixtures/project-v1.json` and one file per
-case in `crates/engine/tests/fixtures/v1/` (`a-` to `j-`). The files stay
-as they are; what they are expected to load as follows the table above.
+case in `crates/engine/tests/fixtures/v1/`; the test
+`every_v1_case_is_tested` holds their list. A file stays as it is once it
+is there; what the files are expected to load as follows the items and the
+table above.
 
 ## 21. Report interface
 

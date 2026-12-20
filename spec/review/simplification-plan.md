@@ -1034,7 +1034,7 @@ every number is a section of the rules.
 | 39 | UAT classes decided with every UAT open | KEEP, widened: every UAT is open for all topology (section 2.1, item 4); register entry `uat-is-a-load` | One network in place of two | 5.5; fixture `t10c-paralleled-uats` |
 | 40 | A custom curve is never read slower than its points | KEEP | Numerical method | 14.1 |
 | 41 | Element summing inputs with different ratios: lowest effective ratio | NOT-SUPPORTED: `summed-inputs-different-ratio`. Summing inputs of equal ratio stays | A relay-specific scaling rule; the engineer models the element on one input and records the assumption | 11.4; diagnostic `summed-inputs-different-ratio`; fixtures `t12-*` |
-| 42 | Migration from file format 1 | KEEP, retargeted to the new model (section 6.3 of this plan) | The owner has a build that writes format 1 files; a later build must open them | 20.3; `migrate.rs`; fixtures `project-v1.json`, `v1/a-` to `j-` |
+| 42 | Migration from file format 1 | KEEP, retargeted to the new model (section 6.3 of this plan) | The owner has a build that writes format 1 files; a later build must open them | 20.3; `migrate.rs`; fixtures `project-v1.json`, `v1/*.json` (one file per case) |
 | 43 | Relay location node by the smallest `g - u` | MERGE: the grid-side node of the cut; without a split the first node of `T` in file order (section 2.3, rule 6; section 3.2, rule 8) | A split gives the node; the other cases need no ranking | 5.3 |
 | 44 | "At a unit" only when nothing but the unit and VTs | MERGE: section 2.3, row 8, "the unit alone" | Same test, made on the part behind | 5.4 rule 2 |
 | 45 | Parallel GSUs as a current divider within 0.5 % of ratio | NOT-SUPPORTED: `parallel-gsu` when the in-service ratios differ. With equal ratios the options that need only the ratio are evaluated and the "b" options are `notAvailable` (`parallel-flow-not-determined`, kept, reworded). The current divider and the 0.5 % group are removed | The engineer draws one equivalent transformer or enters the voltage; nothing else about such a plant is undetermined | 8.5 ("transformers in parallel"); 10.1; `ParallelGroupUse`, `VoltageBasis.parallelGroup`, `TransformerFlow.share`; fixtures `v04-*`, `vb09-*` |
@@ -1297,8 +1297,10 @@ Fixtures (50 cases under `crates/engine/tests/fixtures/cases`).
   4,111.7 A, found by the sets of section 2.3), `vb12-51vr-at-full-voltage`
   (Warning renamed), `vb18-twelve-feeders` (one case, no `allUnitsOnly`).
 - In the other 24 cases only names change. The `project` block of every
-  remaining fixture, of `project-v2.json` and of `spec/examples/S1.json` to
-  `S4.json` is rewritten for the removed and new fields.
+  remaining fixture and of `project-v2.json` is rewritten for the removed
+  and new fields. `spec/examples/S1.json` to `S4.json` hold the worked
+  examples of the standard and no project; the model change does not
+  affect them.
 
 Rough size, as an estimate: about 700 lines of the rules are removed and
 about 400 are added (3242 to about 2950); diagnostic codes 94 to 77; status
@@ -1462,7 +1464,8 @@ Every row that is "not carried over" moves the element toward being
 evaluated, never out of the study. All other rows of section 20.3 stand
 (relay inputs, tap changers, curves, defaults written out). The fixtures
 `project-v1.json` and `v1/a-` to `j-` stay; their expected results follow the
-table.
+table. Each row that is new has a case file of its own beside them (`v1/k-`
+onward); the test `every_v1_case_is_tested` holds the list.
 
 ### 6.4 Order of application
 
@@ -1488,8 +1491,9 @@ rules) is written in its final form in batch 1, together with its code table.
    `migrate.rs` (section 6.3 of this plan), `fingerprint.rs`, the field
    specifications and field paths of `catalog.rs`, the `project` block of
    every fixture, `project-v2.json`, `project-v1.json` and `v1/*.json` with
-   their tests, `spec/examples/S1.json` to `S4.json`, the project sample of
-   `crates/engine/src/tests/samples.rs`.
+   their tests, the project sample of
+   `crates/engine/src/tests/samples.rs`. `spec/examples/S1.json` to
+   `S4.json` hold no project and are not changed.
 3. *Result contract and catalogue content.* Owns `crates/engine/src/result.rs`
    (section 6.2 of this plan, "Result", and the removals of section 6.1), the
    content of `catalog.rs` (choices with their defaults, the not-supported
