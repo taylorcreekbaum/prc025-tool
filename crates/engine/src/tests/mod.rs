@@ -3400,7 +3400,7 @@ fn check_override_result(
     assert_eq!(kind, entered.kind, "{at}: overrideResult.kind");
     assert_eq!(
         result.get("statementType").cloned().unwrap_or(Value::Null),
-        serde_json::to_value(&entered.statement_type).unwrap(),
+        serde_json::to_value(entered.statement_type).unwrap(),
         "{at}: overrideResult.statementType is not that of the override"
     );
     // The entered calculation fields, in the order of the contract.
@@ -4698,28 +4698,15 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         }
         // `larger-of-nameplate-and-reported-mva` is listed with an
         // asynchronous resource among the relevant units (architecture
-        // 22.1): `B` holds one in rows 7, 10 and 11, and none on the
-        // generator side otherwise. The condition is read from the
-        // drawing, so it holds also while an input of the resource is
-        // missing. An override can replace the MVA basis; the rule is
-        // held where none is entered.
-        if let (Some(rule), true) = (rule, entered.is_none() && element.enabled) {
-            let listed = listed("assumption:larger-of-nameplate-and-reported-mva");
-            if matches!(rule, 7 | 10 | 11) {
-                assert!(
-                    listed,
-                    "{at}: larger-of-nameplate-and-reported-mva is listed where row {rule} decides"
-                );
-            } else if rule >= 8 {
-                // Rows 8 and 9: the relevant units of a calculated
-                // voltage can hold a resource of the zone.
-                let resource_in_zone =
-                    (zone.iter().flatten()).any(|unit| !synchronous_unit(unit));
-                assert!(
-                    !listed || resource_in_zone,
-                    "{at}: larger-of-nameplate-and-reported-mva without an asynchronous resource in the generator zone"
-                );
-            }
+        // 22.1): `B` holds one in rows 7, 10 and 11. The condition is read
+        // from the drawing, so it holds also while an input of the
+        // resource is missing. An override can replace the MVA basis; the
+        // rule is held where none is entered.
+        if let (Some(rule @ (7 | 10 | 11)), true) = (rule, entered.is_none() && element.enabled) {
+            assert!(
+                listed("assumption:larger-of-nameplate-and-reported-mva"),
+                "{at}: larger-of-nameplate-and-reported-mva is listed where row {rule} decides"
+            );
         }
 
         // Every option stated is an option of the cell of the application

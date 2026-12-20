@@ -2302,7 +2302,6 @@ fn sample_elements() -> Vec<ElementResult> {
             path_to_grid: to_grid(&[("t1", "T1")]),
             transformers: vec![t1.clone()],
             description: s("The neutral-side current transformer CT-G1N measures unit G1 alone. G1 reaches the grid through GSU transformer T1: generator side, synchronous, row 8 of the application table."),
-            ..no_derivation()
         },
         application: Some(Application::SyncGenerator),
         generation: Some(generation(GenerationType::Synchronous, vec![g1()], Vec::new())),

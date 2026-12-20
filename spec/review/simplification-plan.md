@@ -1296,7 +1296,28 @@ Fixtures (50 cases under `crates/engine/tests/fixtures/cases`).
   marked), `vb07-walk-toward-the-gsu` (same application and the same
   4,111.7 A, found by the sets of section 2.3), `vb12-51vr-at-full-voltage`
   (Warning renamed), `vb18-twelve-feeders` (one case, no `allUnitsOnly`).
-- In the other 24 cases only names change. The `project` block of every
+- Seven more, found when the expected results were written (30 of the 47
+  in all). In three the expected result follows from the table of section
+  2.3 of this plan and was not listed above: `t11-neutral-side-ct` (the
+  51 between the bus of the unit and the GSU has the unit alone behind
+  it: `syncGenerator`, Option 2a, in place of `gsuSync`, Option 8a; the
+  same number), `v05-figure5-unit-terminal-with-tap` (the 67 on the
+  neutral-side CTs receives a verdict under Options 9a to 9c; the 51V-R
+  receives a verdict under Option 8a, marked) and
+  `v08-unit-count-not-entered` (the one resource symbol is the whole
+  generator zone: `gsuAsync`, Option 11, in place of Options 5a and 5b).
+  In four the project received a second feeder, so that the case keeps
+  what it tests, Option 5b at a feeder relay:
+  `v01-custom-curve-above-last-point`,
+  `v01-custom-curve-below-first-point`, `v10-capability-below-rated`
+  and `v20-tolerance-not-entered`. With one resource symbol `B` equals
+  `Z` (row 11 of section 2.3: `gsuAsync`, and Option 5b is in no cell);
+  a second resource symbol on the collector bus, `res-2`, which is not
+  behind the feeder relay, makes `B` smaller than `Z` (row 10:
+  `asyncGenerator`, Options 5a and 5b). The same second feeder was added
+  to `v09-option-5b-arithmetic-sum` and `v09-option-5b-vector-sum` of the
+  list above: six projects in all.
+- In the other 17 cases only names change. The `project` block of every
   remaining fixture and of `project-v2.json` is rewritten for the removed
   and new fields. `spec/examples/S1.json` to `S4.json` hold the worked
   examples of the standard and no project; the model change does not
@@ -1504,7 +1525,7 @@ rules) is written in its final form in batch 1, together with its code table.
    (defaults, families, section 23 against the register, the release check
    of the feature-request contact).
 4. *Fixtures, tests and bindings.* Owns the `expected` blocks that change
-   (23 cases), the 21 new fixtures and `example_projects()`, the fixture
+   (30 cases, section 6.1 of this plan), the 21 new fixtures and `example_projects()`, the fixture
    tests (`case_fixtures_follow_the_contract`, the scope test, the basis
    keys), `docs/calculation-basis.md` where it names removed machinery, the
    generated TypeScript bindings (`crates/engine/bindings`, copied to
