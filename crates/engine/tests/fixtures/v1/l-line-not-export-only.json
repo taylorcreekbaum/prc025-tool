@@ -136,6 +136,14 @@
           ]
         }
       }
+    },
+    {
+      "id": "cable",
+      "component": {
+        "type": "line",
+        "nominalKv": 0.48,
+        "exportOnly": false
+      }
     }
   ],
   "edges": [
@@ -143,11 +151,11 @@
       "id": "p1",
       "kind": "power",
       "from": {
-        "node": "grid",
-        "port": "t"
+        "node": "tap",
+        "port": "p1"
       },
       "to": {
-        "node": "l1",
+        "node": "ct1",
         "port": "a"
       }
     },
@@ -167,28 +175,16 @@
       "id": "p3",
       "kind": "power",
       "from": {
-        "node": "tap",
-        "port": "p1"
+        "node": "grid",
+        "port": "t"
       },
       "to": {
-        "node": "ct1",
+        "node": "l1",
         "port": "a"
       }
     },
     {
       "id": "p4",
-      "kind": "power",
-      "from": {
-        "node": "b1",
-        "port": "a"
-      },
-      "to": {
-        "node": "tap",
-        "port": "p2"
-      }
-    },
-    {
-      "id": "p5",
       "kind": "power",
       "from": {
         "node": "ct1",
@@ -200,7 +196,7 @@
       }
     },
     {
-      "id": "p6",
+      "id": "p5",
       "kind": "power",
       "from": {
         "node": "hv",
@@ -212,7 +208,7 @@
       }
     },
     {
-      "id": "p7",
+      "id": "p6",
       "kind": "power",
       "from": {
         "node": "ct2",
@@ -220,6 +216,18 @@
       },
       "to": {
         "node": "l2",
+        "port": "a"
+      }
+    },
+    {
+      "id": "p7",
+      "kind": "power",
+      "from": {
+        "node": "b1",
+        "port": "b"
+      },
+      "to": {
+        "node": "cable",
         "port": "a"
       }
     },

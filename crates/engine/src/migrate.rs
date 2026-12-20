@@ -406,6 +406,55 @@ fn without(root: &Value, path: &[Segment], leave_out: &[&Segment]) -> Value {
     copy
 }
 
+/// A copy of `root` with `key` added, as `null`, to the object at `path`.
+fn with_null(root: &Value, path: &[Segment], key: &str) -> Value {
+    let mut copy = root.clone();
+    let mut target = Some(&mut copy);
+    for step in path {
+        target = target.and_then(|value| child_mut(value, step));
+    }
+    if let Some(Value::Object(object)) = target {
+        object.insert(key.to_string(), Value::Null);
+    }
+    copy
+}
+
+/// The object that lacks a required key, below the position serde reports.
+/// It is found on the way down: it is the first object in which the key,
+/// once added, changes the failure (a key the object does not know is not
+/// read). Until then the failure lies in the child without which it changes.
+fn locate_missing(root: &Value, mut path: Vec<Segment>, key: &str, message: &str) -> Vec<Segment> {
+    let reported = path.clone();
+    let same = |value: Value| {
+        try_typed(&value)
+            .err()
+            .is_some_and(|(at, text)| at == reported && text == message)
+    };
+    loop {
+        let mut here = Some(root);
+        for step in &path {
+            here = here.and_then(|value| child(value, step));
+        }
+        let children: Vec<Segment> = match here {
+            Some(Value::Object(object)) => {
+                if !object.contains_key(key) && !same(with_null(root, &path, key)) {
+                    return path;
+                }
+                object.keys().cloned().map(Segment::Key).collect()
+            }
+            Some(Value::Array(items)) => (0..items.len()).map(Segment::Index).collect(),
+            _ => return path,
+        };
+        let holder = children
+            .into_iter()
+            .find(|candidate| !same(without(root, &path, &[candidate])));
+        match holder {
+            Some(segment) => path.push(segment),
+            None => return path,
+        }
+    }
+}
+
 /// Follow a refused value below the position serde reports. serde reads an
 /// object with a `type` tag as a whole and reports every failure inside it
 /// at the object. The refused value is found by leaving out one key (or one
@@ -414,9 +463,12 @@ fn without(root: &Value, path: &[Segment], leave_out: &[&Segment]) -> Value {
 /// always fails; it is told apart from a required key by leaving out both,
 /// because the missing tag is then reported first.
 fn locate(root: &Value, mut path: Vec<Segment>, message: &str) -> Vec<Segment> {
-    // A missing key is reported at its object, which is its position.
-    if message.starts_with("missing field") {
-        return path;
+    // A missing key is reported at the object that lacks it.
+    let missing = message
+        .strip_prefix("missing field `")
+        .and_then(|rest| rest.strip_suffix('`'));
+    if let Some(key) = missing {
+        return locate_missing(root, path, key, message);
     }
     // Where serde reported the failure; it reports the same place for every
     // failure inside the same tagged object.
@@ -1203,7 +1255,7 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             notes,
             path.to_string(),
             &format!(
-                "File format 1 held a scheme role for this element ({role}). It is not carried over: the element is evaluated until \"not subject to PRC-025\" is recorded on it."
+                "File format 1 held a scheme role for this element ({role}). It is not carried over: the element is evaluated until \"not subject to PRC-025\" is recorded on it, which applies to the supervisory element of a scheme that cannot trip for loss of communications."
             ),
         );
     }

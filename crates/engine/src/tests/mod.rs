@@ -609,10 +609,11 @@ fn element_override_is_stored_as_entered() {
         })
     );
 
-    // An override without its kind does not load. (The loader reports a
-    // missing key at the tagged object that holds it, here the relay.)
-    let message = invalid_project(&project(json!({})));
-    assert!(message.ends_with("missing field `kind`"), "{message}");
+    // An override without its kind does not load.
+    assert_eq!(
+        invalid_project(&project(json!({}))),
+        format!("{AT}: missing field `kind`")
+    );
 
     for (value, path, message) in [
         (json!("notSubject"), AT.to_string(), "invalid type: string"),
@@ -1335,7 +1336,13 @@ fn v1_file_is_migrated() {
     };
     let curve = pv1.capability_curve.as_ref().unwrap();
     assert_eq!(curve.points.len(), 2);
+    // No reference is invented for the curve: Option 5b stays unavailable
+    // until it is entered, and a note says so.
     assert_eq!(curve.reference, "");
+    assert_eq!(
+        notes_at(&loaded, "nodes[7].component.capabilityCurve.reference").len(),
+        1
+    );
     assert!((pv1.reported_mva.unwrap() - 47.5f64.hypot(15.6)).abs() < 1e-12);
     let Component::AsyncResource(pv2) = component("pv2") else {
         panic!()
@@ -1395,7 +1402,7 @@ fn v1_file_is_migrated() {
         1
     );
     assert_eq!(
-        notes_at(&loaded, "nodes[13].component.elements[0]"),
+        notes_at(&loaded, "nodes[12].component.elements[0]"),
         Vec::<&str>::new()
     );
     assert_eq!(e21.simulations.len(), 1);
@@ -1582,6 +1589,45 @@ fn load_errors_name_the_path_of_the_value() {
     );
     let no_id = r#"{"schemaVersion":2,"nodes":[{"component":{"type":"bus"}}]}"#;
     assert_eq!(invalid_project(no_id), "nodes[0]: missing field `id`");
+    // Also inside a tagged object: the object that lacks the key is named,
+    // not the component that holds it.
+    let relay = |element: Value| {
+        json!({ "schemaVersion": 2, "nodes": [{ "id": "r", "component": {
+            "type": "relay",
+            "elements": [{ "id": "first", "function": { "type": "overcurrent" } }, element]
+        } }] })
+        .to_string()
+    };
+    for (element, expected) in [
+        (
+            json!({ "function": { "type": "distance" } }),
+            "nodes[0].component.elements[1]: missing field `id`",
+        ),
+        (
+            json!({ "id": "e", "function": { "reach": 7.0 } }),
+            "nodes[0].component.elements[1].function: missing field `type`",
+        ),
+        (
+            json!({ "id": "e", "function": { "type": "distance" }, "exclusion": { "justification": "x" } }),
+            "nodes[0].component.elements[1].exclusion: missing field `exclusion`",
+        ),
+        (
+            json!({ "id": "e" }),
+            "nodes[0].component.elements[1]: missing field `function`",
+        ),
+    ] {
+        assert_eq!(invalid_project(&relay(element)), expected);
+    }
+    let no_config = r#"{"schemaVersion":2,"nodes":[{"id":"r","component":{"type":"relay","inputs":[{"id":"i"}]}}]}"#;
+    assert_eq!(
+        invalid_project(no_config),
+        "nodes[0].component.inputs[0]: missing field `config`"
+    );
+    let no_tag = r#"{"schemaVersion":2,"nodes":[{"id":"x","component":{"nominalKv":345}}]}"#;
+    assert_eq!(
+        invalid_project(no_tag),
+        "nodes[0].component: missing field `type`"
+    );
     // `null` is a value only of fields that can be "not entered".
     let null_name = r#"{"schemaVersion":2,"nodes":[{"id":"b","name":null,"component":{"type":"bus","nominalKv":null}}]}"#;
     assert!(
@@ -3189,6 +3235,10 @@ fn v1_cts_are_never_summed_by_migration() {
         .warnings
         .iter()
         .any(|w| w.path == "nodes[2].component.inputs" && w.message.contains("\"ct2\"")));
+    // Every input carries the one ratio that version 1 held for the relay.
+    assert!(notes_at(&loaded, "nodes[2].component.inputs")
+        .iter()
+        .any(|m| m.contains("More than one CT or VT belongs to this relay")));
 }
 
 #[test]
@@ -3448,28 +3498,45 @@ fn v1_line_statement_is_not_carried_over() {
     assert_eq!(
         notes,
         [
-            // The line itself; the export-only line `l2` (nodes[6]) has none.
+            // The two lines; the export-only line `l2` (nodes[6]) has none.
+            "nodes[10].component",
             "nodes[1].component",
-            // `ct1` has port `a` in the node of port `b` of the line, through
+            // `ct1` has port `a` in the node of port `b` of `l1`, through
             // the bus `tap`. `ct2` lies beyond `ct1`: elements[1] has none.
             "nodes[7].component.elements[0]",
             // An element that names no CT measures the only CT of its relay.
             "nodes[8].component.elements[0]",
-            // The breaker of a trip unit plays the role of the CT.
+            // The breaker of a trip unit plays the role of the CT: its port
+            // `b` is in the node of port `a` of the cable.
             "nodes[9].component.tripUnit.elements[0]",
         ]
     );
-    let on_line = notes_at(&loaded, "nodes[7].component.elements[0]");
-    assert!(on_line[0].contains("line \"l1\""), "{on_line:?}");
-    assert!(on_line[0].contains("evaluated until \"not subject to PRC-025\" is recorded"));
-    assert!(notes_at(&loaded, "nodes[1].component")[0].contains("now made on each relay"));
-    // No element is taken out of the study by the migration.
-    for id in ["r1", "r2"] {
-        assert!(relay_of(&loaded, id)
-            .elements
-            .iter()
-            .all(|e| e.enabled && e.element_override.is_none() && e.exclusion.is_none()));
+    for path in ["nodes[1].component", "nodes[10].component"] {
+        let at_line = notes_at(&loaded, path);
+        assert_eq!(at_line.len(), 1, "{path}");
+        assert!(at_line[0].contains("now made on each relay"), "{path}");
     }
+    // Each element is told once, with the line it is on.
+    for (path, line) in [
+        ("nodes[7].component.elements[0]", "line \"l1\""),
+        ("nodes[8].component.elements[0]", "line \"l1\""),
+        ("nodes[9].component.tripUnit.elements[0]", "line \"cable\""),
+    ] {
+        let told = notes_at(&loaded, path);
+        assert_eq!(told.len(), 1, "{path}");
+        assert!(told[0].contains(line), "{told:?}");
+        assert!(told[0].contains("evaluated until \"not subject to PRC-025\" is recorded"));
+    }
+    // No element is taken out of the study by the migration.
+    let Component::Breaker(breaker) = &loaded.project.nodes[9].component else {
+        panic!()
+    };
+    assert!(relay_of(&loaded, "r1")
+        .elements
+        .iter()
+        .chain(&relay_of(&loaded, "r2").elements)
+        .chain(&breaker.trip_unit.as_ref().unwrap().elements)
+        .all(|e| e.enabled && e.element_override.is_none() && e.exclusion.is_none()));
     // The line carries no statement any more.
     assert_eq!(
         loaded.project.nodes[1].component,
@@ -3550,6 +3617,24 @@ fn v1_tap_changers_assert_nothing() {
         "nodes[3].component.associatedUnits"
     ));
     assert!(detc_note(4));
+    // Keys that version 1 left out take their version 1 defaults: a tap
+    // changer acts on the high-voltage winding, a transformer is a GSU.
+    let loaded = load_project(
+        &json!({ "schemaVersion": 1, "nodes": [
+            { "id": "t2", "component": { "type": "transformer2W", "tap": { "kind": "detc", "inServiceKv": 337.8 } } },
+            { "id": "t3", "component": { "type": "transformer3W" } },
+        ] })
+        .to_string(),
+    )
+    .unwrap();
+    assert!(matches!(
+        &transformer_of(&loaded, "t2").detc,
+        Some(DetcEntry::Fitted(d)) if d.winding == WindingPort::Hv
+    ));
+    let Component::Transformer3W(t3) = &loaded.project.nodes[1].component else {
+        panic!()
+    };
+    assert_eq!(t3.role, Some(TransformerRole::Gsu));
 }
 
 #[test]
