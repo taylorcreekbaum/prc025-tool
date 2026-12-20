@@ -864,9 +864,10 @@ fn sample_override_results_follow_the_rules() {
 /// connection, an edge, a field path for a component); when `neededBy`
 /// names an option that does not list the input; when an input is required
 /// on an element that is not `Incomplete`; when a Warning follows an Info
-/// or an Error is not listed first; and when the sample no longer shows a
-/// missing input of every kind, a port, a reference to an edge and both
-/// orders of severity.
+/// or an Error is not listed first; when the contradiction of kind and
+/// curve is reported elsewhere than at the kind; and when the sample no
+/// longer shows a missing input of every kind, a port, a reference to an
+/// edge and both orders of severity.
 #[test]
 fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
     let sample = samples::full_evaluation();
@@ -1046,6 +1047,16 @@ fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
                 Some(Severity::Error),
                 "{id}"
             );
+        }
+        // 9.1: a kind that contradicts the curve is reported at the kind.
+        for diagnostic in &element.diagnostics {
+            if diagnostic.code == DiagnosticCode::OvercurrentKindContradictsCurve {
+                assert_eq!(
+                    diagnostic.at.as_ref().map(|at| at.path.as_str()),
+                    Some("function.kind"),
+                    "{id}"
+                );
+            }
         }
         let referred = element
             .diagnostics

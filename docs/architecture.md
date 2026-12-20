@@ -2623,8 +2623,14 @@ Rules:
    "15 minutes or greater".
 6. An excluded element has no verdict and no governing option. Its options
    are still calculated and listed for information where the inputs allow
-   (Exclusion 7 needs their limits). The checks made are reported in
-   `ExclusionResult.checkDetail`. On an element with an override of kind
+   (Exclusion 7 needs their limits). An option that lacks an input is
+   `missingInputs` and lists what it lacks, like the option of any other
+   element (section 10.1); such an input is not required
+   (`MissingInput.required` is false), because the element is excluded
+   without it. This holds also for the elements of a trip unit stated
+   non-adjustable whose settings are not entered. The checks made are
+   reported in `ExclusionResult.checkDetail`. On an element with an
+   override of kind
    `calculation` that needs a reason (section 16.4) the checks of
    Exclusions 6 and 7 are made in the run with the override: with the
    application and the units in effect and with the limits of that run.
@@ -4237,7 +4243,7 @@ force when it was calculated.
 | `effect` | `conservative`, `neutral` or `lessConservative` (`AssumptionEffect`) for a register entry and for a choice; `null` for every other kind. |
 | `howToChange` | Text for the reader: the input, the choice or the override that changes what is in effect, or "fixed". For a register entry it is the text of the register. For every other kind it names the field that holds the selection: the field of the choice (`ChoiceInfo.field`), `operatingConfigurations`, the fields of the input (section 22.3), `elementOverride` or `exclusion` of the element, `assumptions[<id>]`. |
 | `by`, `date` | Who and when, where the engineer's record holds them: an override, an elected option, an assumption of the engineer. Empty otherwise. |
-| `appliesTo` | The ids of the elements the entry applies to, in file order. Empty: the entry holds for the whole study (rule 8). |
+| `appliesTo` | The ids of the elements the entry applies to, in file order. Empty: the entry holds for the whole study, or it applies to no element (rule 8). |
 | `note` | The note of the engineer on this entry, or `null` (`EngineerNote`: `text`, `writtenFor`, `current`, `by`, `date`; section 22.4). |
 
 Kinds, keys and what each entry holds:
@@ -4284,7 +4290,8 @@ Rules:
    `configurations`, when at least one configuration was evaluated for the
    element, and every assumption of the engineer for the whole study. A
    choice that the engineer selected and that affected no element has an
-   empty `appliesTo` and is named by no element.
+   empty `appliesTo` and is named by no element; so has an assumption of
+   the engineer that names only disabled elements (section 22.4, rule 3).
 9. With an override that needs a reason, the basis of the element is that
    of the result the `ElementResult` holds (section 16.4): the entries of
    the run with the override for the kind `calculation`, and those of the
@@ -4652,7 +4659,11 @@ An assumption of the engineer and a note change no number.
    every other case the entry holds for the whole study: no id is entered,
    or an id names other equipment, or an id names nothing in the project
    (a unit that was removed). What was entered is printed in either case
-   (`state` of the entry).
+   (`state` of the entry). Where every id names such an element, relay or
+   breaker and none of the elements named is enabled, the entry applies to
+   no element: its `appliesTo` is empty (section 22, rule 7), no element
+   names it in its `basis`, and it is not read as an assumption for the
+   whole study.
 4. `statement`, `by` and `date` are required. A field is empty when it
    holds no character other than white space. An assumption with an empty
    required field raises `user-assumption-incomplete` (Warning) at the

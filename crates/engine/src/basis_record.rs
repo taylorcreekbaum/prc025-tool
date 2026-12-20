@@ -401,7 +401,10 @@ fn user_entry(assumption: &UserAssumption, project: &Project) -> BasisEntry {
         }
     }
     // In file order, without the disabled elements, which are evaluated for
-    // nothing and are in no `applies_to` (architecture 22, rule 7).
+    // nothing and are in no `applies_to` (architecture 22, rule 7). An
+    // assumption that names only disabled elements so applies to no
+    // element; `state` prints what was entered, and it is not an assumption
+    // for the whole study (architecture 22.4, rule 3).
     let applies_to = if every_id_names_elements {
         all_elements()
             .filter(|element| element.enabled && named_elements.contains(element.id.as_str()))
