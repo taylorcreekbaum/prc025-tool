@@ -592,7 +592,7 @@ struct Wired {
     vts: Vec<String>,
 }
 
-/// What `v2_relay` asks of the edges: wires to re-point and wires to add.
+/// What the pass over the nodes leaves for the pass over the edges.
 #[derive(Default)]
 struct WiringChanges {
     /// (relay id, CT or VT id, new port): every signal edge between the two
@@ -601,12 +601,16 @@ struct WiringChanges {
     /// (CT or VT id, relay id, port): a signal edge that version 1 implied
     /// by naming the CT or VT on an element and that was not drawn.
     additions: Vec<(String, String, String)>,
+    /// (path of an element, id of the CT it measures, or of its breaker for
+    /// the element of a trip unit): read for the elements on a line whose
+    /// statement is not carried over.
+    measured: Vec<(String, String)>,
 }
 
 /// Version 1 to version 2 (architecture 20.3).
 ///
-/// Principle: the migrated file means what version 1 read, or says where
-/// it does not.
+/// Principle: the migrated file means what version 1 read, or a note says
+/// where it does not.
 /// - A key that is absent from a version 1 file is given its version 1
 ///   default wherever version 2 has no default or a different one
 ///   (transformer role `gsu`, CT secondary 5 A, VT ratio secondary 1,
@@ -619,20 +623,44 @@ struct WiringChanges {
 ///   de-energised tap changer beside an on-load one), version 2 leaves the
 ///   value open, so that the options that need it report a missing input,
 ///   and a note is written. Nothing is assumed in its place.
+/// - A statement or a selection that version 2 holds only as an override
+///   with its reason (an application chosen by hand, a scheme role, "does
+///   not trip the generator", a line that is not export-only) is not carried
+///   over: the key is dropped and a note says so. No override is written in
+///   its place, because version 1 held no reason, author or date for it.
+///   The element is then evaluated until the engineer records the statement
+///   again: a study can lose a result by migration and never gains a pass.
+/// - A key whose value states nothing in version 2 is dropped without a
+///   note (`appliedOn = auto`, `tripsGenerator = true`,
+///   `scheme = standalone`, `exportOnly = true`).
 fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
     let Some(project) = root.as_object_mut() else {
         return;
     };
 
-    // Study settings.
+    // Compliance choices. The three that version 1 did not have stay "not
+    // entered": the defaults of the catalogue are then in effect and are
+    // reported as defaults of the software.
     let study = project.entry("study").or_insert_with(|| json!({}));
     if let Some(study) = study.as_object_mut() {
-        if study.get("voltageIteration").and_then(Value::as_str) == Some("converged") {
-            study.insert("voltageIteration".to_string(), json!("exact"));
+        // The closed form is the only method of version 2 (architecture
+        // 8.5); it equals the converged iteration of version 1.
+        if take(study, "voltageIteration") == Some(json!("standardOnePercent")) {
+            note(
+                notes,
+                "study".to_string(),
+                "File format 1 calculated the voltage of the \"b\" options by the iteration of the standard's example, stopped below 1 % change. That method is not carried over: this version uses the closed-form solution (0.999615 against 0.999610 per unit on the standard's Option 1b example).",
+            );
         }
-        study
-            .entry("restraintEvaluation")
-            .or_insert_with(|| json!("atCalculatedVoltage"));
+        // What version 1 did is entered, so that an existing study is not
+        // changed silently: the default of version 2 is the comparison at
+        // full voltage, which can pass an element that version 1 failed.
+        if study.get("restraintEvaluation").is_none_or(Value::is_null) {
+            study.insert(
+                "restraintEvaluation".to_string(),
+                json!("atCalculatedVoltage"),
+            );
+        }
     }
 
     // Which CTs and VTs are wired to which relay. Version 1 let an element
@@ -681,6 +709,8 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
     }
 
     let mut changes = WiringChanges::default();
+    // Ids of the lines whose statement "not export-only" is not carried over.
+    let mut not_export_only: Vec<String> = Vec::new();
     if let Some(nodes) = project.get_mut("nodes").and_then(Value::as_array_mut) {
         for (index, node) in nodes.iter_mut().enumerate() {
             let node_id = node
@@ -730,11 +760,10 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                                 if let Some(element) = element.as_object_mut() {
                                     element.remove("ct");
                                     element.remove("vt");
-                                    v2_element(
-                                        element,
-                                        &format!("{path}.tripUnit.elements[{i}]"),
-                                        notes,
-                                    );
+                                    let element_path = format!("{path}.tripUnit.elements[{i}]");
+                                    v2_element(element, &element_path, notes);
+                                    // The breaker plays the role of the CT.
+                                    changes.measured.push((element_path, node_id.clone()));
                                 }
                             }
                         }
@@ -752,14 +781,14 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                         .or_insert_with(|| json!("wye"));
                 }
                 "line" => {
-                    let not_export_only =
-                        component.get("exportOnly").and_then(Value::as_bool) == Some(false);
-                    if not_export_only {
+                    // `exportOnly = true` states nothing in version 2.
+                    if take(component, "exportOnly") == Some(json!(false)) {
                         note(
                             notes,
-                            format!("{path}.exportBasis"),
-                            "The line is marked as not export-only and file format 1 held no basis for that statement. Relays on the line are not taken out of the study until the basis is entered.",
+                            path,
+                            "File format 1 held the statement that this line is not used exclusively to export energy from the plant, which took the relays on it out of the study. The statement is not carried over: it is now made on each relay, as the engineer's determination \"not subject to PRC-025\" with its reason.",
                         );
+                        not_export_only.push(node_id);
                     }
                 }
                 "vt" => {
@@ -768,6 +797,34 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                         .or_insert_with(|| json!(1.0));
                 }
                 _ => {}
+            }
+        }
+    }
+
+    // The elements that a line statement took out of the study in version 1
+    // are evaluated in version 2; each is told so. An element has CTs on a
+    // terminal of the line when one of its CTs, or for a trip unit its
+    // breaker, has a terminal in the electrical node of port `a` or `b` of
+    // the line.
+    let power_edges = project
+        .get("edges")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    for line in &not_export_only {
+        let at_line = terminals_at_line(line, power_edges, &kind_of);
+        for (element_path, device) in &changes.measured {
+            let on_line = ["a", "b"]
+                .iter()
+                .any(|port| at_line.contains(&(device.clone(), port.to_string())));
+            if on_line {
+                note(
+                    notes,
+                    element_path.clone(),
+                    &format!(
+                        "File format 1 took this element out of the study because line \"{line}\" was marked as not used exclusively to export energy. That statement is not carried over: the element is evaluated until \"not subject to PRC-025\" is recorded on it."
+                    ),
+                );
             }
         }
     }
@@ -799,6 +856,43 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                 "from": { "node": source, "port": "s" },
                 "to": { "node": relay, "port": port },
             }));
+        }
+    }
+}
+
+/// The terminals of the electrical nodes of ports `a` and `b` of a line
+/// (architecture 3.1): every terminal joined to one of the two ports,
+/// directly or through other terminals, by power edges. A terminal is a
+/// node id with a port; all ports of a bus are one terminal.
+fn terminals_at_line(
+    line: &str,
+    edges: &[Value],
+    kind_of: &std::collections::BTreeMap<String, String>,
+) -> std::collections::BTreeSet<(String, String)> {
+    let terminal = |end: &Value| {
+        let node = end["node"].as_str()?;
+        let is_bus = kind_of.get(node).map(String::as_str) == Some("bus");
+        let port = if is_bus { "" } else { end["port"].as_str()? };
+        Some((node.to_string(), port.to_string()))
+    };
+    let joined: Vec<_> = edges
+        .iter()
+        .filter(|edge| edge["kind"].as_str() == Some("power"))
+        .filter_map(|edge| Some((terminal(&edge["from"])?, terminal(&edge["to"])?)))
+        .collect();
+    let mut reached: std::collections::BTreeSet<(String, String)> = ["a", "b"]
+        .map(|port| (line.to_string(), port.to_string()))
+        .into();
+    loop {
+        let before = reached.len();
+        for (from, to) in &joined {
+            if reached.contains(from) || reached.contains(to) {
+                reached.insert(from.clone());
+                reached.insert(to.clone());
+            }
+        }
+        if reached.len() == before {
+            return reached;
         }
     }
 }
@@ -979,6 +1073,13 @@ fn v2_relay(
                 .map(|index| json!([input_id("i", index)]))
                 .unwrap_or(json!([]));
             element.insert("currentInputs".to_string(), current);
+            // The CT the element measures in version 2: that of the input it
+            // names, or that of the only current input of the relay.
+            if let Some(ct) = index.or((cts.len() == 1).then_some(0)) {
+                changes
+                    .measured
+                    .push((element_path.clone(), cts[ct].clone()));
+            }
             // Voltage: one input or none.
             let named_vt = take(element, "vt").and_then(|v| v.as_str().map(str::to_string));
             let vt_index = named_vt
@@ -1032,16 +1133,45 @@ fn v2_relay(
 
 /// Protective element (relay or trip unit).
 fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<LoadWarning>) {
-    // An overridden application now needs a basis.
-    if element
-        .get("appliedOn")
-        .and_then(Value::as_str)
-        .is_some_and(|applied_on| applied_on != "auto")
-    {
+    // An application chosen by hand is not carried over; `auto` states
+    // nothing in version 2.
+    if let Some(applied_on) = take(element, "appliedOn").filter(|v| v != "auto") {
         note(
             notes,
-            format!("{path}.appliedOnBasis"),
-            "The application of the element was chosen by hand and file format 1 held no basis for the choice. Enter why the application derived from the diagram is replaced.",
+            path.to_string(),
+            &format!(
+                "File format 1 held an application chosen by hand for this element ({applied_on}). It is not carried over: the tool now determines the application from the position of the current transformers. Set an override with the application if another is meant."
+            ),
+        );
+    }
+    // "Does not trip the generator" is not carried over; `true` states
+    // nothing in version 2.
+    if take(element, "tripsGenerator") == Some(json!(false)) {
+        note(
+            notes,
+            path.to_string(),
+            "File format 1 held the statement that the operation of this element does not trip the generator. It is not carried over: the element is evaluated until \"not subject to PRC-025\" is recorded on it.",
+        );
+    }
+    // The option the entity elected is the override of kind `calculation`
+    // with that option alone. It needs no reason while the option lies in
+    // the cell the tool derives (architecture 16.4).
+    if let Some(option) = take(element, "optionOverride") {
+        element.insert(
+            "elementOverride".to_string(),
+            json!({
+                "kind": "calculation",
+                "application": null,
+                "option": option,
+                "unitsBehind": null,
+                "load": null,
+                "voltageKv": null,
+                "statementType": null,
+                "reason": "",
+                "reference": "",
+                "by": "",
+                "date": "",
+            }),
         );
     }
     // Exclusion claim: number -> identifier.
@@ -1063,9 +1193,20 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             }
         }
     }
-    // The distance-supervisor scheme role is now a claim of Exclusion 3.
-    if element.get("scheme").and_then(Value::as_str) == Some("distanceSupervisor") {
-        element.insert("scheme".to_string(), json!("standalone"));
+    // Scheme role. `standalone` states nothing in version 2; the distance
+    // supervisor is a claim of Exclusion 3; every other role (supervisory
+    // element of a communication-assisted scheme) is not carried over.
+    let scheme = take(element, "scheme").filter(|v| v != "standalone");
+    if let Some(role) = scheme.as_ref().filter(|v| *v != "distanceSupervisor") {
+        note(
+            notes,
+            path.to_string(),
+            &format!(
+                "File format 1 held a scheme role for this element ({role}). It is not carried over: the element is evaluated until \"not subject to PRC-025\" is recorded on it."
+            ),
+        );
+    }
+    if scheme.is_some_and(|v| v == "distanceSupervisor") {
         let claimed = element
             .get("exclusion")
             .and_then(|claim| claim.get("exclusion"))
@@ -1178,7 +1319,7 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
                 ("time51", Some("definiteTime")) => note(
                     notes,
                     format!("{path}.function.kind"),
-                    "The element is entered as an inverse-time element (51) with a definite-time curve. This version enters a definite-time element as kind 50 with its delay, so the element is not evaluated until the kind or the curve is changed. As a stand-alone 50 on the high side of the GSU it is put up for review, where file format 1 gave it the verdict of a 51.",
+                    "The element is entered as an inverse-time element (51) with a definite-time curve. This version enters a definite-time element as kind 50 with its delay, so the element is not evaluated until the kind or the curve is changed. Entered as a 50 at the interconnection it is evaluated under a row of Table 1 written for another relay type and carries the mark \"extends Table 1\".",
                 ),
                 ("instantaneous50", Some(family)) if family != "definiteTime" => note(
                     notes,
