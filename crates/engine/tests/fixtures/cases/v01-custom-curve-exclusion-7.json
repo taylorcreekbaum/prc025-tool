@@ -300,7 +300,7 @@
           "13a": {
             "availability": "available",
             "limit": 3765.3,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           }
         },

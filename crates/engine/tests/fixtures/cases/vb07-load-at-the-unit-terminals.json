@@ -312,8 +312,8 @@
         "options": {
           "8a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           }
         },
@@ -349,8 +349,8 @@
         "options": {
           "9a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           }
         },
@@ -388,8 +388,8 @@
         "options": {
           "8a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           }
         },

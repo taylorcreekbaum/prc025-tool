@@ -375,6 +375,7 @@
         "status": "incomplete",
         "statusCode": "inputs-missing",
         "applicationRule": 8,
+        "application": "syncGenerator",
         "zoneUnitIds": [
           "g1"
         ],
@@ -459,8 +460,8 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           }
         },

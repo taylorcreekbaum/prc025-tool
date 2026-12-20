@@ -379,8 +379,8 @@
         "options": {
           "14a": {
             "availability": "available",
-            "limit": 64.64,
-            "unit": "ohm primary"
+            "limit": 64.6388,
+            "unit": "ohmPrimary"
           },
           "14b": {
             "availability": "missingInputs"
@@ -411,7 +411,7 @@
           "15a": {
             "availability": "available",
             "limit": 2619.3,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true
           },
           "15b": {
@@ -447,7 +447,7 @@
           "15a": {
             "availability": "available",
             "limit": 2619.3,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true,
             "marginPercent": 14.5
           }

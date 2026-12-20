@@ -2,7 +2,7 @@
   "id": "v03-remote-end-relay",
   "title": "Relays at the plant end and at the remote end of a generator tie line; a simulation taken at the GSU high side",
   "source": "Verification finding V-03, V-13; PRC-025-2 example for Option 14b",
-  "notes": "Both cuts split the network with the unit behind: class interconnection, application interconnectionSync. CT-P is at the plant end of line L1: the node on the line side reaches the grid and no unit, so it is the relay location node. No line lies between CT-P and the high-voltage terminal of T1: a simulation must be located at gsuHighSide, and the entered one is used (14b: 351.9^2 / (1.15 x |700 + j440.7|) = 130.18 ohm primary = 26.04 ohm secondary, the standard's example). CT-R is at the remote end: the node on the BUS-R side is the relay location node; every way from CT-R to T1 passes L1, so the required location is remoteEndOfLine and the high-side result is not usable for rr-21 (simulation-not-usable, 14b invalidInputs). rp-21-no-case carries the same result without a description of the simulated case: it is not usable either (D7: the provenance includes the case). 14a = 64.64 ohm primary and 15a = 2619.3 A: S = 700 + j921.06 MVA at 0.85 x 345 kV. Every element is Compliant by its 'a' option; 15b is missingInputs.",
+  "notes": "Both cuts split the network with the unit behind: class interconnection, application interconnectionSync. CT-P is at the plant end of line L1: the node on the line side reaches the grid and no unit, so it is the relay location node. No line lies between CT-P and the high-voltage terminal of T1: a simulation must be located at gsuHighSide, and the entered one is used (14b: 351.9^2 / (1.15 x |700 + j440.7|) = 130.1799 ohm primary = 26.036 ohm secondary, the standard's example). CT-R is at the remote end: the node on the BUS-R side is the relay location node; every way from CT-R to T1 passes L1, so the required location is remoteEndOfLine and the high-side result is not usable for rr-21 (simulation-not-usable, 14b invalidInputs). rp-21-no-case carries the same result without a description of the simulated case: it is not usable either (D7: the provenance includes the case). 14a = 64.6388 ohm primary and 15a = 2619.3 A: S = 1.15 x (700 + j921.06) MVA = 1330.40 MVA at 0.85 x 345 kV = 293.25 kV. Every element is Compliant by its 'a' option; 15b is missingInputs.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -486,14 +486,14 @@
         "options": {
           "14a": {
             "availability": "available",
-            "limit": 64.64,
-            "unit": "ohm primary",
+            "limit": 64.6388,
+            "unit": "ohmPrimary",
             "met": true
           },
           "14b": {
             "availability": "available",
-            "limit": 130.18,
-            "unit": "ohm primary",
+            "limit": 130.1799,
+            "unit": "ohmPrimary",
             "met": true
           }
         },
@@ -530,8 +530,8 @@
         "options": {
           "14a": {
             "availability": "available",
-            "limit": 64.64,
-            "unit": "ohm primary",
+            "limit": 64.6388,
+            "unit": "ohmPrimary",
             "met": true
           },
           "14b": {
@@ -572,7 +572,7 @@
           "15a": {
             "availability": "available",
             "limit": 2619.3,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true
           },
           "15b": {
@@ -610,8 +610,8 @@
         "options": {
           "14a": {
             "availability": "available",
-            "limit": 64.64,
-            "unit": "ohm primary",
+            "limit": 64.6388,
+            "unit": "ohmPrimary",
             "met": true
           },
           "14b": {
@@ -654,7 +654,7 @@
           "15a": {
             "availability": "available",
             "limit": 2619.3,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true
           },
           "15b": {

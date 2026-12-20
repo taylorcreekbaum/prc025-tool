@@ -226,13 +226,13 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary"
+            "limit": 42991,
+            "unit": "aPrimary"
           },
           "2b": {
             "availability": "available",
-            "limit": 40857.3,
-            "unit": "A primary"
+            "limit": 40857,
+            "unit": "aPrimary"
           }
         },
         "exclusion": {

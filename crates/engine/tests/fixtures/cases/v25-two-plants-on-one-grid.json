@@ -336,7 +336,7 @@
      "15a": {
       "availability": "available",
       "limit": 954.9,
-      "unit": "A primary",
+      "unit": "aPrimary",
       "met": true,
       "marginPercent": 0.5
      }

@@ -341,7 +341,7 @@
           "15a": {
             "availability": "available",
             "limit": 954.9,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true
           }
         },
@@ -373,7 +373,7 @@
           "2a": {
             "availability": "available",
             "limit": 8217.1,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true
           }
         },

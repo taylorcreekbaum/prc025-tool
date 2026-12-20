@@ -568,7 +568,7 @@
      "11": {
       "availability": "available",
       "limit": 6526.6,
-      "unit": "A primary",
+      "unit": "aPrimary",
       "met": true,
       "marginPercent": 22.6,
       "configurations": 1
@@ -611,12 +611,12 @@
      "f11",
      "f12"
     ],
-    "reachAtLoadAngle": 5.6697,
+    "reachAtLoadAngle": 5.670,
     "options": {
      "10": {
       "availability": "available",
       "limit": 3.0519,
-      "unit": "ohm primary",
+      "unit": "ohmPrimary",
       "met": true,
       "marginPercent": 65.2,
       "configurations": 1
@@ -660,12 +660,12 @@
      "f11",
      "f12"
     ],
-    "reachAtLoadAngle": 4.0,
+    "reachAtLoadAngle": 4.000,
     "options": {
      "10": {
       "availability": "available",
       "limit": 3.0519,
-      "unit": "ohm primary",
+      "unit": "ohmPrimary",
       "met": true,
       "marginPercent": 75.4,
       "configurations": 1

@@ -290,13 +290,13 @@
           "1a": {
             "availability": "available",
             "limit": 0.2795,
-            "unit": "ohm primary",
+            "unit": "ohmPrimary",
             "met": false
           },
           "1b": {
             "availability": "available",
             "limit": 0.3094,
-            "unit": "ohm primary",
+            "unit": "ohmPrimary",
             "met": false
           }
         },
@@ -349,13 +349,13 @@
           "1a": {
             "availability": "available",
             "limit": 0.2795,
-            "unit": "ohm primary",
+            "unit": "ohmPrimary",
             "met": false
           },
           "1b": {
             "availability": "available",
             "limit": 0.3094,
-            "unit": "ohm primary",
+            "unit": "ohmPrimary",
             "met": true
           }
         },

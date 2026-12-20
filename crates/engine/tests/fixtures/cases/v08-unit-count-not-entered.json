@@ -221,7 +221,8 @@
         ],
         "basis": [
           "assumption:switching-state-as-drawn",
-          "assumption:application-by-ct-position"
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva"
         ]
       }
     }

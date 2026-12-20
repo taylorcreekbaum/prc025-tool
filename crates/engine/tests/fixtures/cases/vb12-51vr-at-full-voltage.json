@@ -270,23 +270,23 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true,
             "marginPercent": 4.7,
-            "restraintVoltagePu": 0.9048,
+            "restraintVoltagePu": 0.90476,
             "restraintMultiplier": 0.9048,
-            "effectivePickup": 40714.3
+            "effectivePickup": 40714
           },
           "2b": {
             "availability": "available",
-            "limit": 40857.3,
-            "unit": "A primary",
+            "limit": 40857,
+            "unit": "aPrimary",
             "met": true,
             "marginPercent": 10.1,
-            "restraintVoltagePu": 0.952,
-            "restraintMultiplier": 0.952,
-            "effectivePickup": 42840.6
+            "restraintVoltagePu": 0.95201,
+            "restraintMultiplier": 0.9520,
+            "effectivePickup": 42841
           },
           "2c": {
             "availability": "missingInputs"

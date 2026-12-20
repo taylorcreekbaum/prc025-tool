@@ -271,13 +271,13 @@
           "13a": {
             "availability": "available",
             "limit": 150.6,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           },
           "13b": {
             "availability": "available",
             "limit": 60.0,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true
           }
         },

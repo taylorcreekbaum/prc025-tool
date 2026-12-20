@@ -270,7 +270,7 @@
           "5a": {
             "availability": "available",
             "limit": 1370.6,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           },
           "5b": {

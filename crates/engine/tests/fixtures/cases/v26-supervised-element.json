@@ -450,8 +450,8 @@
     "options": {
      "2a": {
       "availability": "available",
-      "limit": 42991.0,
-      "unit": "A primary",
+      "limit": 42991,
+      "unit": "aPrimary",
       "met": true,
       "marginPercent": 27.9
      }
@@ -519,14 +519,15 @@
     "status": "compliant",
     "statusCode": "meets-option",
     "applicationRule": 8,
+    "application": "syncGenerator",
     "zoneUnitIds": [
      "g1"
     ],
     "options": {
      "2a": {
       "availability": "available",
-      "limit": 42991.2,
-      "unit": "A primary",
+      "limit": 42991,
+      "unit": "aPrimary",
       "met": true,
       "marginPercent": 27.9
      }

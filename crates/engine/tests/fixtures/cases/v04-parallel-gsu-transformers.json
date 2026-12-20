@@ -378,8 +378,8 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.2,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           },
           "2b": {

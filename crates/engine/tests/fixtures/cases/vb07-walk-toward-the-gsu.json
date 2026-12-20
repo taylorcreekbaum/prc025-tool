@@ -342,7 +342,7 @@
           "11": {
             "availability": "available",
             "limit": 4111.7,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           }
         },
@@ -379,7 +379,7 @@
           "5a": {
             "availability": "available",
             "limit": 4111.7,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           },
           "5b": {

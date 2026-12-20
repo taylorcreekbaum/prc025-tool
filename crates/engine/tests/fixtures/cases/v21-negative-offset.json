@@ -274,7 +274,7 @@
      "1a": {
       "availability": "available",
       "limit": 0.2795,
-      "unit": "ohm primary",
+      "unit": "ohmPrimary",
       "met": false,
       "marginPercent": -12.3
      }

@@ -453,7 +453,7 @@
           "1a": {
             "availability": "available",
             "limit": 0.2795,
-            "unit": "ohm primary"
+            "unit": "ohmPrimary"
           }
         },
         "diagnosticsAbsent": [
@@ -495,8 +495,8 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.0,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           }
         },
@@ -535,8 +535,8 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.0,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true
           }
         },
@@ -574,8 +574,8 @@
         "options": {
           "2a": {
             "availability": "available",
-            "limit": 42991.0,
-            "unit": "A primary",
+            "limit": 42991,
+            "unit": "aPrimary",
             "met": true,
             "marginPercent": 4.7
           }

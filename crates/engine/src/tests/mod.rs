@@ -3275,6 +3275,19 @@ fn relay_type(element: &ProtectionElement) -> crate::result::FunctionCode {
     }
 }
 
+/// The options of the derived cell of an application and a relay type
+/// (architecture 9.2), each option of a hybrid pair by itself.
+fn cell_options(
+    catalog: &Catalog,
+    application: Application,
+    relay_type: crate::result::FunctionCode,
+) -> Vec<&str> {
+    (catalog.derived_cells.iter())
+        .filter(|cell| cell.application == application && cell.element_types.contains(&relay_type))
+        .flat_map(|cell| cell.options.iter().flat_map(|option| option.split('+')))
+        .collect()
+}
+
 /// The text of a status and whether the status rests on an override
 /// (architecture 21.1, table of the status texts, and 17.2). `kind` is the
 /// kind of the `overrideResult` of the element, `same_without` whether the
@@ -3342,13 +3355,16 @@ fn basis_rank(catalog: &Catalog, key: &str, element_id: &str) -> Option<(u8, usi
 /// the contract) and `withoutOverride`: the status of the run without the
 /// override with its code, the application, the governing option with its
 /// margin where that run ends in a verdict, and the codes of its "not
-/// supported" reasons and of its Errors. Returns the kind and the status
-/// of the run without the override.
+/// supported" reasons and of its Errors. The governing option of that run
+/// is an option of the cell of its application and the relay type of the
+/// element: the run has no election. Returns the kind and the status of
+/// the run without the override.
 fn check_override_result(
     at: &str,
     catalog: &Catalog,
     result: &Value,
     entered: &ElementOverride,
+    relay_type: crate::result::FunctionCode,
 ) -> (OverrideKind, crate::result::Status) {
     use crate::result::{OverrideField, Status};
     let keys = |value: &Value, allowed: &[&str], required: &[&str], what: &str| {
@@ -3444,9 +3460,8 @@ fn check_override_result(
             .any(|info| info.code.as_str() == code && info.status == status),
         "{at}: withoutOverride: status code {code} is not a code of {status:?}"
     );
-    if let Some(application) = without.get("application") {
-        let _: Application = parse(application, at);
-    }
+    let application =
+        (without.get("application")).map(|application| parse::<Application>(application, at));
     let reasons = strings(&without["notSupported"]);
     for code in &reasons {
         assert!(
@@ -3491,9 +3506,21 @@ fn check_override_result(
             catalog.options.iter().any(|info| info.id == option),
             "{at}: withoutOverride: option {option}"
         );
-        let margin = without["marginPercent"]
-            .as_f64()
-            .unwrap_or_else(|| panic!("{at}: withoutOverride.marginPercent"));
+        // The run without the override has no election: its governing
+        // option is one of the cell that the tool derives.
+        let application = application.unwrap_or_else(|| {
+            panic!("{at}: withoutOverride.application is not stated beside the governing option")
+        });
+        assert!(
+            cell_options(catalog, application, relay_type).contains(&option),
+            "{at}: withoutOverride: option {option} is not in the cell of {application:?} for {relay_type:?}"
+        );
+        let margin = stated_number(
+            at,
+            "withoutOverride.marginPercent",
+            &without["marginPercent"],
+            MARGIN_DECIMALS,
+        );
         assert_eq!(
             margin > 0.0,
             status == Status::Compliant,
@@ -3506,11 +3533,14 @@ fn check_override_result(
 /// One case fixture against the contract and the rules. It panics with the
 /// place of the first fault.
 ///
-/// The project must load without a warning. `expected.elements` holds one
-/// expectation for every protective element of the project, keyed by the
-/// element id. An expectation states what the fixture is about and no
-/// more, with one exception: the keys of `ElementResult.basis` are stated
-/// for every element (architecture 22, rule 11). Its keys:
+/// A case holds `id`, `title`, `source`, `notes`, `project` and `expected`
+/// and no other key. The project must load without a warning.
+/// `expected.elements` holds one expectation for every protective element
+/// of the project, keyed by the element id. An expectation states what the
+/// fixture is about and no more, with these exceptions: the keys of
+/// `ElementResult.basis` are stated for every element (architecture 22,
+/// rule 11), the application is stated wherever options are, and what the
+/// project itself decides is stated (below). Its keys:
 ///
 /// - `status` with `statusCode`; `statusText`, the text of architecture
 ///   21.1, and `byOverride`, whether the element is counted in
@@ -3530,6 +3560,45 @@ fn check_override_result(
 /// `expected.basis` states entries of `Evaluation.basis` by key, each with
 /// its `source` and, where the rules fix it, its `state`. `expected.anywhere`
 /// holds diagnostics expected somewhere in the evaluation, or nowhere.
+///
+/// *Numbers.* A stated number is the number that the engine prints for the
+/// `Quantity` it stands for: the value rounded half away from zero to the
+/// decimals of its unit (architecture 17.4; `decimals_of`). The engine will
+/// be held against it by rounding `Quantity.value` in the same way and
+/// comparing the two for equality; no tolerance is applied, and pass or
+/// fail of an option is stated by `met`, never read from a rounded number.
+/// The units: `limit` in the `unit` stated beside it, a `Unit` of the
+/// contract (`aPrimary`, `ohmPrimary`, `kv`); `effectivePickup` and the two
+/// sums of `capabilityCurrent` in primary amperes; `reachAtLoadAngle` in
+/// relay ohms; `restraintVoltagePu` per unit; `restraintMultiplier` without
+/// unit; `capabilityCurrent.limitingTimeS` in seconds; `marginPercent` and
+/// `clearancePercent` with one decimal.
+///
+/// *What the project decides* is held against the expectation, because a
+/// status that contradicts the project would otherwise be taken as the
+/// acceptance value (architecture 16.1):
+///
+/// - rule 2: an override that needs a reason and lacks a required field
+///   (architecture 16.4, rule 5) leaves the element `Incomplete`, code
+///   `inputs-missing`, with a missing input at `elementOverride.<field>`;
+/// - rule 5: an overcurrent element whose kind contradicts the family of
+///   its curve (architecture 9.1) is `Incomplete`, code `model-error`, and
+///   lists `overcurrent-kind-contradicts-curve`;
+/// - rules 8 and 9: the codes `low-side-uat` and `no-generating-unit-behind`
+///   are those of rows 1 and 5 of architecture 6;
+/// - rule 11: `Excluded` is the status of an element whose claim (or
+///   non-adjustable trip unit) is in the project, with the exclusion result
+///   of that claim stated, effective, its check not failed, and the code
+///   `exclusion-<n>` of that exclusion; an exclusion result that is
+///   effective belongs to no other status;
+/// - rule 14 (architecture 10.3): with the code `meets-no-option` no stated
+///   option is met, an elected option decides alone, a margin and a
+///   clearance have the sign of the outcome.
+///
+/// The row of architecture 6 is held against the types of the units of the
+/// generator zone, and the compliance choices `capability-sum` and
+/// `restrained-overcurrent-voltage` against the calculated options they act
+/// on (architecture 22.2).
 fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     use crate::result::{
         Availability, BasisSource, CharacteristicOrientation, ExclusionCheck, InputUse,
@@ -3612,6 +3681,10 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     Component::SyncGenerator(_) | Component::AsyncResource(_)
                 )
         })
+    };
+    let synchronous_unit = |id: &str| {
+        (project.nodes.iter())
+            .any(|n| n.id == id && matches!(n.component, Component::SyncGenerator(_)))
     };
 
     for key in case["expected"].as_object().unwrap().keys() {
@@ -4114,7 +4187,10 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         }
         match (entered, override_result) {
             (Some(entered), Some(result)) if overridden => {
-                without = Some(check_override_result(&at, &catalog, result, entered));
+                let relay_type = relay_type(element);
+                without = Some(check_override_result(
+                    &at, &catalog, result, entered, relay_type,
+                ));
             }
             (_, None) if !overridden => {}
             _ => panic!(
@@ -4170,13 +4246,251 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             ),
         }
 
-        // The exclusion claim, or the trip unit stated non-adjustable.
+        // Rule 2 of architecture 16.1 and rule 5 of 16.4: an override that
+        // needs a reason and lacks a required field is not applied. The
+        // element is `Incomplete` with the code `inputs-missing`
+        // (`model-error` where `override-invalid` is raised as well), and
+        // each empty field is a missing input at `elementOverride.<field>`.
+        // The count by override is then false: it follows from the status,
+        // above. An election has no required field.
+        let raised = expectation
+            .get("diagnostics")
+            .map_or(Vec::new(), strings);
+        let raises = |code: &str| raised.iter().any(|raised| raised == code);
+        let mut empty = Vec::new();
+        if let Some(entered) = entered.filter(|_| overridden) {
+            let with_reference = entered.kind != OverrideKind::Calculation
+                || entered.load.is_some()
+                || entered.voltage_kv.is_some();
+            for (field, text, required) in [
+                ("reason", &entered.reason, true),
+                ("reference", &entered.reference, with_reference),
+                ("by", &entered.by, true),
+                ("date", &entered.date, true),
+            ] {
+                if required && text.trim().is_empty() {
+                    empty.push(field);
+                }
+            }
+        }
+        let unfinished = !empty.is_empty() && !raises("override-invalid");
+        if !empty.is_empty() {
+            let code = if unfinished {
+                "inputs-missing"
+            } else {
+                "model-error"
+            };
+            assert!(
+                status == Some(Status::Incomplete) && expectation["statusCode"] == json!(code),
+                "{at}: the override lacks {empty:?}: the element is Incomplete, {code} (architecture 16.1, rule 2)"
+            );
+        }
+        for field in ["reason", "reference", "by", "date"] {
+            let path = format!("elementOverride.{field}");
+            let missing = (expectation.get("missing").and_then(Value::as_array))
+                .is_some_and(|missing| {
+                    missing
+                        .iter()
+                        .any(|m| m["at"] == json!(element_id) && m["path"] == json!(path))
+                });
+            if empty.contains(&field) {
+                assert!(
+                    missing || !unfinished,
+                    "{at}: the empty field {path} of the override is not stated as a missing input"
+                );
+            } else {
+                assert!(
+                    !missing,
+                    "{at}: {path} is stated as a missing input, and it is entered or not required"
+                );
+            }
+        }
+
+        // Kind and curve of an overcurrent element (architecture 9.1). A
+        // contradiction is an Error on the element's own record: the
+        // diagnostic is listed, and rule 5 of architecture 16.1 gives
+        // `Incomplete`, `model-error`, unless rule 2 decided before it.
+        // With a statement or an own evaluation of the engineer (rules 3
+        // and 4) the run without the override shows it.
+        if let ElementFunction::Overcurrent(settings) = &element.function {
+            let family = settings.curve.as_ref().map(|curve| curve.family);
+            let contradicts = element.enabled
+                && match settings.kind {
+                    OvercurrentKind::Instantaneous50 => {
+                        family.is_some_and(|family| family != CurveFamily::DefiniteTime)
+                    }
+                    OvercurrentKind::Time51 => family == Some(CurveFamily::DefiniteTime),
+                    _ => false,
+                };
+            let code = "overcurrent-kind-contradicts-curve";
+            assert_eq!(
+                raises(code),
+                contradicts,
+                "{at}: {code} is raised where the kind {:?} and the curve family {family:?} contradict each other, and only there",
+                settings.kind
+            );
+            if contradicts {
+                let incomplete = match kind {
+                    Some(OverrideKind::NotSubject | OverrideKind::OwnEvaluation) => {
+                        let without = &expectation["overrideResult"]["withoutOverride"];
+                        without["status"] == json!("incomplete")
+                            && without["statusCode"] == json!("model-error")
+                            && strings(&without["errors"]).iter().any(|error| error == code)
+                    }
+                    _ => {
+                        status == Some(Status::Incomplete)
+                            && (unfinished || expectation["statusCode"] == json!("model-error"))
+                    }
+                };
+                assert!(
+                    incomplete,
+                    "{at}: {code}: the element is Incomplete, model-error (architecture 16.1, rule 5)"
+                );
+            }
+        }
+
+        // A diagnostic is not expected on the element and absent at once.
+        let located = expectation
+            .get("diagnosticsAt")
+            .and_then(Value::as_object)
+            .map_or(Vec::new(), |located| located.keys().cloned().collect());
+        let absent = expectation
+            .get("diagnosticsAbsent")
+            .map_or(Vec::new(), strings);
+        for code in raised.iter().chain(&located) {
+            assert!(
+                !absent.contains(code) && !nowhere.contains(code),
+                "{at}: diagnostic {code} is expected and expected absent"
+            );
+        }
+
+        // The verdict and the outcomes of the options (architecture 10.3):
+        // with the code `meets-no-option` no option is met, and an elected
+        // option decides alone.
+        let code = expectation.get("statusCode").and_then(Value::as_str);
+        let options = expectation.get("options").and_then(Value::as_object);
+        for (option, outcome) in options.into_iter().flatten() {
+            let met = outcome.get("met").and_then(Value::as_bool);
+            assert!(
+                !(code == Some("meets-no-option") && met == Some(true)),
+                "{at}: option {option} is met beside the code meets-no-option"
+            );
+            let is_elected = elected
+                && entered.is_some_and(|entered| entered.option.as_deref() == Some(option));
+            if let (true, Some(met), Some(Status::Compliant | Status::NonCompliant)) =
+                (is_elected, met, status)
+            {
+                assert_eq!(
+                    met,
+                    status == Some(Status::Compliant),
+                    "{at}: the elected option {option} decides the verdict"
+                );
+            }
+        }
+
+        // The compliance choices that act on a calculated option are part
+        // of the basis of the element (architecture 22.2, table of the
+        // elements a choice affected): `capability-sum` with a calculated
+        // Option 5b, `restrained-overcurrent-voltage` on a 51V-R with a
+        // calculated current option other than Option 5b.
+        for choice in &catalog.choices {
+            let restrained = match choice.id {
+                crate::catalog::ChoiceId::CapabilitySum => false,
+                crate::catalog::ChoiceId::RestrainedOvercurrentVoltage => true,
+                _ => continue,
+            };
+            let key = format!("choice:{}", choice.id);
+            let of_type =
+                !restrained || matches!(element.function, ElementFunction::VoltageRestrained(_));
+            let acted_on = |availability: &str| {
+                options.into_iter().flatten().any(|(option, outcome)| {
+                    choice.affects.contains(option)
+                        && (outcome["availability"] == json!("available"))
+                            == (availability == "available")
+                })
+            };
+            if of_type && acted_on("available") {
+                assert!(
+                    listed(&key),
+                    "{at}: {key} is not listed although an option it acts on is calculated"
+                );
+            }
+            if listed(&key) {
+                assert!(of_type, "{at}: {key} on an element that is no 51V-R");
+                // Option 5b is the one option `capability-sum` acts on.
+                assert!(
+                    restrained || !acted_on("other"),
+                    "{at}: {key} is listed although Option 5b is not calculated"
+                );
+            }
+        }
+
+        // The exclusion claim, or the trip unit stated non-adjustable
+        // (architecture 15 and 16.1, rule 11). `Excluded` is the status of
+        // an element whose claim holds, and of no other: the exclusion
+        // result is then stated, it is that of the claim in the project,
+        // its check did not fail and the status code names it.
+        let claimed = if non_adjustable.contains(element_id.as_str()) {
+            Some(ExclusionId::E8)
+        } else {
+            element.exclusion.as_ref().map(|claim| claim.exclusion)
+        }
+        .filter(|_| element.enabled);
         assert_eq!(
             listed(&format!("exclusion:{element_id}")),
-            element.enabled
-                && (element.exclusion.is_some() || non_adjustable.contains(element_id.as_str())),
+            claimed.is_some(),
             "{at}: the exclusion of the element and the basis key exclusion:{element_id} do not agree"
         );
+        let excluded = status == Some(Status::Excluded);
+        let exclusion = expectation.get("exclusion");
+        if let Some(stated) = exclusion {
+            let claimed = claimed.unwrap_or_else(|| {
+                panic!("{at}: an exclusion result is stated and the element claims no exclusion")
+            });
+            assert_eq!(
+                parse::<ExclusionId>(&stated["exclusion"], &at),
+                claimed,
+                "{at}: exclusion.exclusion is not the exclusion that the element claims"
+            );
+            // The tool checks Exclusions 3, 6 and 7 and no other.
+            let check: ExclusionCheck = parse(&stated["check"], &at);
+            let checked = matches!(
+                claimed,
+                ExclusionId::E3 | ExclusionId::E6 | ExclusionId::E7
+            );
+            assert_eq!(
+                check != ExclusionCheck::NotCheckable,
+                checked,
+                "{at}: exclusion.check {check:?} is not a check of {claimed:?}"
+            );
+            let effective = stated["effective"] == json!(true);
+            assert!(
+                !(effective && check == ExclusionCheck::Failed),
+                "{at}: exclusion.effective beside a failed check"
+            );
+            assert_eq!(
+                effective, excluded,
+                "{at}: exclusion.effective and the status Excluded do not agree"
+            );
+        }
+        if excluded {
+            let claimed = claimed.unwrap_or_else(|| {
+                panic!(
+                    "{at}: Excluded without an exclusion claim (basis key exclusion:{element_id})"
+                )
+            });
+            assert!(
+                exclusion.is_some(),
+                "{at}: the exclusion result of an excluded element is not stated"
+            );
+            let stored = serde_json::to_value(claimed).unwrap();
+            let number = stored.as_str().unwrap().trim_start_matches('e');
+            assert_eq!(
+                expectation["statusCode"],
+                json!(format!("exclusion-{number}")),
+                "{at}: the status code of an element excluded under {claimed:?}"
+            );
+        }
 
         // The mark "extends Table 1": a verdict whose basis names an entry
         // that extends Table 1 carries it, and no other element does
@@ -4285,12 +4599,38 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     zone.len() >= least,
                     "{at}: row {rule} needs a generator zone of at least {least} units"
                 );
+                // The types of the units: `B` is synchronous in rows 8 and
+                // 9, asynchronous in rows 10 and 11 and holds both types
+                // in row 7. `B` is a part of `Z`, and all of it in rows 9
+                // and 11.
+                let synchronous = |units: &[String]| {
+                    units.iter().filter(|unit| synchronous_unit(unit)).count()
+                };
+                let of_row = |units: &[String], all: bool| {
+                    let synchronous = synchronous(units);
+                    let asynchronous = units.len() - synchronous;
+                    match rule {
+                        7 => synchronous > 0 && asynchronous > 0,
+                        8 | 9 if all => asynchronous == 0,
+                        8 | 9 => synchronous > 0,
+                        _ if all => synchronous == 0,
+                        _ => asynchronous > 0,
+                    }
+                };
+                assert!(
+                    of_row(zone, matches!(rule, 9 | 11)),
+                    "{at}: the generator zone does not hold the units of row {rule}"
+                );
                 let entered_units = entered.is_some_and(|entered| entered.units_behind.is_some());
                 if let (Some(behind), false) = (expectation.get("unitsBehind"), entered_units) {
                     let behind = strings(behind);
                     assert!(
                         behind.iter().all(|unit| zone.contains(unit)),
                         "{at}: a unit behind that is not in the generator zone"
+                    );
+                    assert!(
+                        of_row(&behind, true),
+                        "{at}: the units behind are not those of row {rule}"
                     );
                     match rule {
                         9 | 11 => {
@@ -4307,6 +4647,41 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         } else {
             assert!(zone.is_none(), "{at}: zoneUnitIds without applicationRule");
         }
+        // The codes of rows 1 and 5 (architecture 16.1, rules 8 and 9):
+        // where the row or the class is stated it is that of the code, and
+        // the element lists the register entry that takes it out of the
+        // study (architecture 6). Without an override no other element
+        // lists that entry.
+        let by_location = [
+            ("low-side-uat", 1, LocationClass::UatLowSide),
+            ("no-generating-unit-behind", 5, LocationClass::NoGeneration),
+        ]
+        .into_iter()
+        .find(|(of_row, _, _)| code == Some(*of_row));
+        if let Some((code, row, class)) = by_location {
+            assert!(
+                rule.is_none_or(|rule| rule == row),
+                "{at}: the code {code} is that of row {row}"
+            );
+            if let Some(stated) = expectation.get("locationClass") {
+                assert_eq!(
+                    parse::<LocationClass>(stated, &at),
+                    class,
+                    "{at}: class of the code {code}"
+                );
+            }
+        }
+        let outside = listed("assumption:outside-table-1-by-location");
+        assert!(
+            outside || by_location.is_none(),
+            "{at}: outside-table-1-by-location is listed with the codes low-side-uat and no-generating-unit-behind"
+        );
+        if entered.is_none() && status.is_some() {
+            assert!(
+                !outside || by_location.is_some(),
+                "{at}: outside-table-1-by-location without the code low-side-uat or no-generating-unit-behind"
+            );
+        }
         // `application-by-ct-position` is listed where rows 8 to 11 decide
         // and no override selects the application (architecture 22.1).
         let by_position = listed("assumption:application-by-ct-position");
@@ -4321,21 +4696,56 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 "{at}: application-by-ct-position is listed where rows 8 to 11 decide"
             );
         }
+        // `larger-of-nameplate-and-reported-mva` is listed with an
+        // asynchronous resource among the relevant units (architecture
+        // 22.1): `B` holds one in rows 7, 10 and 11, and none on the
+        // generator side otherwise. The condition is read from the
+        // drawing, so it holds also while an input of the resource is
+        // missing. An override can replace the MVA basis; the rule is
+        // held where none is entered.
+        if let (Some(rule), true) = (rule, entered.is_none() && element.enabled) {
+            let listed = listed("assumption:larger-of-nameplate-and-reported-mva");
+            if matches!(rule, 7 | 10 | 11) {
+                assert!(
+                    listed,
+                    "{at}: larger-of-nameplate-and-reported-mva is listed where row {rule} decides"
+                );
+            } else if rule >= 8 {
+                // Rows 8 and 9: the relevant units of a calculated
+                // voltage can hold a resource of the zone.
+                let resource_in_zone =
+                    (zone.iter().flatten()).any(|unit| !synchronous_unit(unit));
+                assert!(
+                    !listed || resource_in_zone,
+                    "{at}: larger-of-nameplate-and-reported-mva without an asynchronous resource in the generator zone"
+                );
+            }
+        }
 
         // Every option stated is an option of the cell of the application
         // and the relay type (architecture 9.2), or the option that the
         // override names. Option 5b is thereby in the cell of
         // `asyncGenerator` and in no other.
-        if let (Some(application), Some(options)) = (application, expectation.get("options")) {
+        // The options are those of a cell, so the application is stated
+        // with them. An election lies inside the cell (architecture 10.3,
+        // rule 2); an option named outside it is an override that needs a
+        // reason.
+        assert!(
+            options.is_none() || application.is_some(),
+            "{at}: options are stated without the application"
+        );
+        if let Some(application) = application {
             let relay_type = relay_type(element);
-            let mut cell: Vec<&str> = (catalog.derived_cells.iter())
-                .filter(|cell| {
-                    cell.application == application && cell.element_types.contains(&relay_type)
-                })
-                .flat_map(|cell| cell.options.iter().flat_map(|option| option.split('+')))
-                .collect();
-            cell.extend(entered.and_then(|entered| entered.option.as_deref()));
-            for option in options.as_object().unwrap().keys() {
+            let mut cell = cell_options(&catalog, application, relay_type);
+            let named = entered.and_then(|entered| entered.option.as_deref());
+            if let (true, Some(named)) = (elected, named) {
+                assert!(
+                    cell.contains(&named),
+                    "{at}: the elected option {named} is not in the cell of {application:?} for {relay_type:?}"
+                );
+            }
+            cell.extend(named);
+            for option in options.into_iter().flatten().map(|(option, _)| option) {
                 assert!(
                     cell.contains(&option.as_str()),
                     "{at}: option {option} is not in the cell of {application:?} for {relay_type:?}"
@@ -4387,6 +4797,60 @@ fn case_fixtures_follow_the_contract() {
     }
 }
 
+/// The decimals that the check of the case fixtures asks of a stated
+/// number are those of the table of architecture 17.4, unit by unit.
+#[test]
+fn stated_numbers_have_the_decimals_of_the_rules() {
+    use crate::result::Unit;
+    let section = rules_between("### 17.4 Displayed numbers", "## 18. Diagnostics");
+    let mut units = Vec::new();
+    for row in rows_under(section, "| Unit | Decimals") {
+        // "3", "2 (margins and clearances: 1, ...)", "1 below 10 000,
+        // otherwise 0": the decimals below a threshold and from it on.
+        let first = |text: &str| -> usize {
+            let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
+            digits
+                .parse()
+                .unwrap_or_else(|_| panic!("decimals of {}", row[0]))
+        };
+        let (threshold, from_there) = match row[1].split_once(" below ") {
+            Some((_, rest)) => {
+                let (threshold, decimals) = rest.split_once(", otherwise ").unwrap();
+                let threshold: f64 = threshold.replace(' ', "").parse().unwrap();
+                (Some(threshold), first(decimals))
+            }
+            None => (None, first(row[1])),
+        };
+        for name in code_names(row[0]) {
+            let unit: Unit = parse(&json!(name), "architecture 17.4");
+            assert_eq!(decimals_of(unit, 1.0), first(row[1]), "{name}");
+            assert_eq!(decimals_of(unit, 1.0e9), from_there, "{name}");
+            if let Some(threshold) = threshold {
+                assert_eq!(decimals_of(unit, threshold - 0.001), first(row[1]), "{name}");
+                assert_eq!(decimals_of(unit, threshold), from_there, "{name}");
+                assert_eq!(decimals_of(unit, -threshold), from_there, "{name}");
+            }
+            units.push(name.to_string());
+        }
+        if row[1].contains("margins and clearances") {
+            assert!(row[1].contains(&format!("margins and clearances: {MARGIN_DECIMALS},")));
+        }
+    }
+    let cfg = ts_rs::Config::default();
+    assert_eq!(units, union_values(&Unit::export_to_string(&cfg).unwrap()));
+
+    // A number is stated with the decimals of its unit or fewer.
+    let stated = |number: f64, decimals: usize| {
+        std::panic::catch_unwind(|| stated_number("here", "limit", &json!(number), decimals))
+    };
+    assert_eq!(stated(42991.0, 0).ok(), Some(42991.0));
+    assert_eq!(stated(4.0, 3).ok(), Some(4.0));
+    assert_eq!(stated(64.6388, 4).ok(), Some(64.6388));
+    assert_eq!(stated(-5.3, 1).ok(), Some(-5.3));
+    assert!(stated(42991.2, 0).is_err());
+    assert!(stated(64.63877, 4).is_err());
+}
+
 /// The check of the case fixtures can fail. Each row alters one fixture
 /// the way a stale or wrong fixture would look and names a part of the
 /// message the check must give for it.
@@ -4406,6 +4870,14 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
     }
     fn basis(value: &mut Value) -> &mut Vec<Value> {
         value["basis"].as_array_mut().unwrap()
+    }
+    /// The element as the project of the case holds it.
+    fn entered<'a>(case: &'a mut Value, id: &str) -> &'a mut Value {
+        (case["project"]["nodes"].as_array_mut().unwrap().iter_mut())
+            .filter_map(|node| node.get_mut("component")?.get_mut("elements")?.as_array_mut())
+            .flatten()
+            .find(|element| element["id"] == json!(id))
+            .unwrap_or_else(|| panic!("the project has no element {id}"))
     }
     let rows: &[(&str, Alter, &str)] = &[
         // A key of the derivation that the contract no longer has.
@@ -4564,6 +5036,256 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             "v01-custom-curve-exclusion-7",
             |case| element(case, "e51")["exclusion"]["claimed"] = json!(true),
             "exclusion.claimed",
+        ),
+        // A key of the case that nothing reads.
+        (
+            "t11-neutral-side-ct",
+            |case| case["expectedResult"] = json!({}),
+            "unknown key \"expectedResult\" of the case",
+        ),
+        // Kind and curve (architecture 9.1 and 16.1, rule 5): a definite
+        // time delay entered on a 51 is an Error of the element, whatever
+        // the expectation claims for it. The first row is the fixture as
+        // it was written before the rule was held against the project.
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| entered(case, "rg-51")["function"]["kind"] = json!("time51"),
+            "overcurrent-kind-contradicts-curve is raised where the kind",
+        ),
+        (
+            "v24-kind-and-curve-at-the-interconnection",
+            |case| remove(element(case, "rh-50-inverse"), "diagnostics"),
+            "overcurrent-kind-contradicts-curve is raised where the kind",
+        ),
+        (
+            "v24-kind-and-curve-at-the-interconnection",
+            |case| {
+                let element = element(case, "rh-51-definite-time");
+                element["status"] = json!("nonCompliant");
+                element["statusCode"] = json!("meets-no-option");
+            },
+            "the element is Incomplete, model-error",
+        ),
+        // The override that lacks a required field (architecture 16.1,
+        // rule 2): applied all the same, its missing input left out, and
+        // a missing input at a field that is entered.
+        (
+            "v17-statements-need-a-basis",
+            |case| {
+                let element = element(case, "r2-51");
+                element["status"] = json!("notApplicable");
+                element["statusCode"] = json!("not-subject-by-statement");
+                element["statusText"] = json!("Not applicable (engineer's statement)");
+                element["byOverride"] = json!(true);
+            },
+            "the override lacks [\"reason\"]",
+        ),
+        (
+            "v17-statements-need-a-basis",
+            |case| remove(element(case, "r0-claimed-no-evidence"), "missing"),
+            "the empty field elementOverride.reference of the override is not stated",
+        ),
+        (
+            "v17-statements-need-a-basis",
+            |case| {
+                element(case, "r1-51")["missing"] =
+                    json!([{ "at": "r1-51", "path": "elementOverride.reason" }])
+            },
+            "elementOverride.reason is stated as a missing input",
+        ),
+        // The exclusion (architecture 16.1, rule 11): Excluded without a
+        // claim in the project, without the exclusion result, beside a
+        // result that is not effective, under another exclusion or code
+        // than the one claimed; a result that is effective beside another
+        // status or beside a failed check.
+        (
+            "v20-tolerance-not-entered",
+            |case| {
+                let element = element(case, "rf-51-zero");
+                element["status"] = json!("excluded");
+                element["statusCode"] = json!("exclusion-7");
+            },
+            "Excluded without an exclusion claim",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| remove(element(case, "rg-51"), "exclusion"),
+            "the exclusion result of an excluded element is not stated",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| element(case, "rg-51")["exclusion"]["effective"] = json!(false),
+            "exclusion.effective and the status Excluded do not agree",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| element(case, "rg-51")["exclusion"]["exclusion"] = json!("e6"),
+            "is not the exclusion that the element claims",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| element(case, "rg-51")["statusCode"] = json!("exclusion-6"),
+            "the status code of an element excluded under E7",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| element(case, "rg-51")["exclusion"]["check"] = json!("notCheckable"),
+            "is not a check of E7",
+        ),
+        (
+            "v01-custom-curve-exclusion-7",
+            |case| {
+                element(case, "e51")["exclusion"] =
+                    json!({ "exclusion": "e7", "check": "verified", "effective": true })
+            },
+            "exclusion.effective and the status Excluded do not agree",
+        ),
+        (
+            "v26-supervised-element",
+            |case| element(case, "r1-50-fd-long")["exclusion"]["effective"] = json!(true),
+            "exclusion.effective beside a failed check",
+        ),
+        // The codes of rows 1 and 5 of architecture 6.
+        (
+            "t10c-paralleled-uats",
+            |case| element(case, "rla-51")["statusCode"] = json!("no-generating-unit-behind"),
+            "the code no-generating-unit-behind is that of row 5",
+        ),
+        (
+            "t10c-paralleled-uats",
+            |case| {
+                basis(element(case, "rla-51"))
+                    .retain(|key| key != "assumption:outside-table-1-by-location")
+            },
+            "outside-table-1-by-location is listed with the codes",
+        ),
+        // The application and the cell (architecture 9.2 and 10.3):
+        // options without the application, a governing option of the run
+        // without the override outside its cell, an election outside the
+        // derived cell.
+        (
+            "v06-relay-between-unit-and-gsu",
+            |case| remove(element(case, "r1-51"), "application"),
+            "options are stated without the application",
+        ),
+        (
+            "v16-option-5b-on-the-gsu",
+            |case| {
+                element(case, "rt-51-override")["overrideResult"]["withoutOverride"]
+                    ["governingOption"] = json!("5a")
+            },
+            "withoutOverride: option 5a is not in the cell of GsuAsync",
+        ),
+        (
+            "v19-two-unverified-ratios",
+            |case| {
+                entered(case, "r1-21")["elementOverride"]["option"] = json!("7a");
+                case["expected"]["basis"]["elected:r1-21"]["state"] = json!("7a");
+            },
+            "the elected option 7a is not in the cell of SyncGenerator",
+        ),
+        // The verdict and the outcomes (architecture 10.2 and 10.3).
+        (
+            "v01-custom-curve-above-last-point",
+            |case| element(case, "e51")["options"]["5a"]["met"] = json!(true),
+            "option 5a is met beside the code meets-no-option",
+        ),
+        (
+            "v09-option-5b-vector-sum",
+            |case| element(case, "rf-50")["options"]["5b"]["clearancePercent"] = json!(-3.8),
+            "clearancePercent -3.8 does not have the sign of the outcome",
+        ),
+        (
+            "v20-tolerance-not-entered",
+            |case| element(case, "rf-51-no-minus")["options"]["5b"]["met"] = json!(true),
+            "met of an option that is not available",
+        ),
+        // The row and the types of the units of the generator zone.
+        (
+            "v20-tolerance-not-entered",
+            |case| element(case, "rf-51-e7")["applicationRule"] = json!(9),
+            "the generator zone does not hold the units of row 9",
+        ),
+        // The compliance choices and the options they act on
+        // (architecture 22.2).
+        (
+            "v20-tolerance-not-entered",
+            |case| {
+                basis(element(case, "rf-51-zero")).retain(|key| key != "choice:capability-sum")
+            },
+            "choice:capability-sum is not listed although an option it acts on is calculated",
+        ),
+        (
+            "v20-tolerance-not-entered",
+            |case| {
+                basis(element(case, "rf-51-no-minus")).insert(0, json!("choice:capability-sum"))
+            },
+            "choice:capability-sum is listed although Option 5b is not calculated",
+        ),
+        (
+            "v06-relay-between-unit-and-gsu",
+            |case| {
+                basis(element(case, "r1-51vr"))
+                    .retain(|key| key != "choice:restrained-overcurrent-voltage")
+            },
+            "choice:restrained-overcurrent-voltage is not listed although",
+        ),
+        (
+            "v06-relay-between-unit-and-gsu",
+            |case| {
+                basis(element(case, "r1-51"))
+                    .insert(0, json!("choice:restrained-overcurrent-voltage"))
+            },
+            "choice:restrained-overcurrent-voltage on an element that is no 51V-R",
+        ),
+        // The register entry of the MVA basis of an asynchronous resource
+        // is listed also while an input of the resource is missing.
+        (
+            "v08-unit-count-not-entered",
+            |case| {
+                basis(element(case, "rf-51"))
+                    .retain(|key| key != "assumption:larger-of-nameplate-and-reported-mva")
+            },
+            "larger-of-nameplate-and-reported-mva is listed where row 11 decides",
+        ),
+        // A diagnostic expected and expected absent.
+        (
+            "v26-supervised-element",
+            |case| {
+                element(case, "r1-50-fd-long")["diagnosticsAbsent"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!("exclusion-check-failed"))
+            },
+            "diagnostic exclusion-check-failed is expected and expected absent",
+        ),
+        // Numbers and units (architecture 17.4): a unit that is no `Unit`
+        // of the contract, a limit with more decimals than its unit
+        // prints, a limit without its unit.
+        (
+            "t11-neutral-side-ct",
+            |case| element(case, "rd-51")["options"]["2a"]["unit"] = json!("A primary"),
+            "is not a value of the contract",
+        ),
+        (
+            "t11-neutral-side-ct",
+            |case| element(case, "rd-51")["options"]["2a"]["limit"] = json!(42991.2),
+            "limit 42991.2 is not rounded to the 0 decimals of its unit",
+        ),
+        (
+            "t16-gsu-high-side-with-bus",
+            |case| element(case, "r1-21")["options"]["14a"]["limit"] = json!(64.63877),
+            "limit 64.63877 is not rounded to the 4 decimals of its unit",
+        ),
+        (
+            "t11-neutral-side-ct",
+            |case| remove(&mut element(case, "rd-51")["options"]["2a"], "unit"),
+            "limit without its unit",
+        ),
+        (
+            "vb18-twelve-feeders",
+            |case| element(case, "rt-21")["reachAtLoadAngle"] = json!(5.6697),
+            "reachAtLoadAngle 5.6697 is not rounded to the 3 decimals of its unit",
         ),
     ];
     let paths = written_paths();

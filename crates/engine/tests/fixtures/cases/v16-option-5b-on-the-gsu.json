@@ -434,7 +434,7 @@
           "11": {
             "availability": "available",
             "limit": 4510.5,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": true,
             "marginPercent": 10.9
           }
@@ -470,7 +470,7 @@
           "11": {
             "availability": "available",
             "limit": 4510.5,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           }
         },
@@ -512,7 +512,7 @@
           "5a": {
             "availability": "available",
             "limit": 4510.5,
-            "unit": "A primary",
+            "unit": "aPrimary",
             "met": false
           },
           "5b": {
