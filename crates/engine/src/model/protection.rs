@@ -1,4 +1,6 @@
-//! Relays, trip units, their inputs and their protective elements as set.
+//! Relays, trip units, their inputs and their protective elements as set,
+//! with what the engineer determines for an element in place of the tool
+//! ([`ElementOverride`]).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -202,9 +204,9 @@ pub struct TripUnit {
     pub settings_date: String,
     /// Installed current sensor rating, primary amperes.
     pub sensor_a: Option<f64>,
-    /// Installed rating plug, primary amperes. Not entered means
-    /// `MissingInputs` for settings in multiples of the plug; the sensor
-    /// rating is not assumed.
+    /// Installed rating plug, primary amperes. Not entered is a missing
+    /// input for settings in multiples of the plug; the sensor rating is
+    /// not assumed.
     pub plug_a: Option<f64>,
     /// Long-time pickup (Ir), primary amperes, for devices whose long-time
     /// element is not entered as an element. Settings in multiples of the
@@ -212,7 +214,8 @@ pub struct TripUnit {
     /// when there is one, otherwise this value.
     pub long_time_pickup_a: Option<f64>,
     /// True when the device has no adjustable settings. This is the only
-    /// way to state Exclusion 8: every element of the device is `Excluded`.
+    /// way to state Exclusion 8: every element of the device is `Excluded`
+    /// and the statement is an entry of the basis record (architecture 15).
     pub non_adjustable: bool,
     /// Elements of a trip unit have no relay inputs: `current_inputs` and
     /// `voltage_input` are ignored.
@@ -224,6 +227,13 @@ pub struct TripUnit {
 // ---------------------------------------------------------------------------
 
 /// One load-responsive protective element of a relay or trip unit.
+///
+/// The element carries its settings and what it measures. Where it is
+/// applied, which rows of Table 1 it falls under and which generation it
+/// carries are derived from the diagram. The engineer replaces any of
+/// these, or takes the element out of the study, with `element_override`
+/// and its reason; no other field of the element states an application, a
+/// scheme or an exemption.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -258,55 +268,17 @@ pub struct ProtectionElement {
     pub voltage_input: Option<String>,
     #[serde(default)]
     pub direction: Direction,
-    /// Role in a communication-assisted scheme. Read only for instantaneous
-    /// overcurrent elements of the interconnection class (Options 15, 16,
-    /// 18, 19); ignored elsewhere with `scheme-role-ignored` (Info).
-    #[serde(default)]
-    pub scheme: SchemeRole,
-    /// Why the scheme role applies (required for
-    /// `commSchemeSupervisorNoTripOnLoss`).
-    #[serde(default)]
-    pub scheme_basis: String,
-    /// Override of the derived application (architecture 6).
-    #[serde(default)]
-    pub applied_on: AppliedOn,
-    /// Why the derived application is replaced. Required for every value of
-    /// `applied_on` other than `auto`; empty makes the element `Incomplete`.
-    /// It is printed with the result (`application-overridden`, Info).
-    #[serde(default)]
-    pub applied_on_basis: String,
-    /// False states that operation of the element does not trip the
-    /// associated generator. Read only for elements of the unit auxiliary
-    /// transformer class, where Option 13 is limited to relays whose
-    /// operation trips the generator; ignored elsewhere with
-    /// `trips-generator-flag-ignored` (Info).
-    #[serde(default = "yes")]
-    pub trips_generator: bool,
-    /// Why operation does not trip the generator. Required when
-    /// `trips_generator` is false; otherwise the element is `Incomplete`.
-    #[serde(default)]
-    pub trips_generator_basis: String,
-    /// A non-empty justification states that the element is not
-    /// load-responsive (for example a differential or a ground element
-    /// entered by mistake). With `not_load_responsive_reference` the element
-    /// is `NotApplicable`, reason `not-load-responsive`; the claim is not
-    /// verified by the tool, is printed and raises
-    /// `not-load-responsive-claimed` (Info).
-    #[serde(default)]
-    pub not_load_responsive: String,
-    /// Evidence for that statement (settings file, instruction manual,
-    /// drawing). Required with it: a statement without evidence makes the
-    /// element `Incomplete`.
-    #[serde(default)]
-    pub not_load_responsive_reference: String,
-    /// Claim of one of the Attachment 1 exclusions.
+    /// Claim of one of the Attachment 1 exclusions. `None`: no claim.
     #[serde(default)]
     pub exclusion: Option<ExclusionClaim>,
-    /// Table 1 option the entity elects for this element (for example
-    /// `1b`). When set it alone decides the verdict (owner decision D1). For
-    /// a hybrid application the synchronous option of the pair is named.
+    /// What the engineer determines for this element in place of the tool:
+    /// another calculation, the statement that the element is not subject
+    /// to PRC-025, or an evaluation made outside the tool (architecture
+    /// 16.4). `None` (`null` in the file) when nothing is determined by the
+    /// engineer. Field paths name its fields also while it is `None`
+    /// (`elementOverride.unitsBehind`).
     #[serde(default)]
-    pub option_override: Option<String>,
+    pub element_override: Option<ElementOverride>,
     /// Simulation results for the generation seen by this element at the
     /// relay location (Options 1c, 2c, 7c, 8c, 9c, 14b, 15b, 16b; D7).
     #[serde(default)]
@@ -320,9 +292,6 @@ pub struct ProtectionElement {
     /// and the checks of Exclusions 6 and 7.
     #[serde(default)]
     pub time_tolerance: Option<TimeTolerance>,
-    /// Acceptance of a result that Table 1 does not directly address (D6).
-    #[serde(default)]
-    pub acceptance: Option<Acceptance>,
     /// Conversion of the settings of a distance, 51V-R or 51V-C element fed
     /// from delta-connected CTs (architecture 11.2). Required there; not
     /// read for other elements or on wye CTs.
@@ -392,46 +361,6 @@ pub enum Direction {
     TowardAuxiliaryLoad,
 }
 
-/// Role of an overcurrent element of kind 50 (instantaneous or
-/// definite-time, directional or not) in a communication-assisted scheme
-/// (Options 15, 16, 18, 19; architecture 9.3).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum SchemeRole {
-    /// The element trips by itself.
-    #[default]
-    Standalone,
-    /// Supervisory element of a current-based communication-assisted scheme
-    /// that can trip for loss of communications: covered by Table 1.
-    CommSchemeSupervisorTripsOnLoss,
-    /// Supervisory element of a scheme that cannot trip for loss of
-    /// communications: outside the Table 1 rows. `NotApplicable`, reason
-    /// `comm-supervisor-no-trip-on-loss`; `scheme_basis` is required.
-    CommSchemeSupervisorNoTripOnLoss,
-}
-
-/// Override of the application derived from the diagram.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum AppliedOn {
-    /// Derived from the relay location. Default.
-    #[default]
-    Auto,
-    /// Generating unit or aggregation Element (Options 1 to 6). Accepted
-    /// only for a generator-side location.
-    GeneratingUnit,
-    /// Generator side of the GSU (Options 7 to 12). Accepted only for a
-    /// generator-side location.
-    Gsu,
-    /// Accepted only where the derived class is already interconnection.
-    Interconnection,
-    /// Accepted only where the derived class is already unit auxiliary
-    /// transformer.
-    Uat,
-}
-
 /// The eight exclusions of Attachment 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -482,27 +411,169 @@ pub struct ExclusionClaim {
     pub supervised_element: Option<String>,
 }
 
-/// Acceptance by the entity of a result that Table 1 does not directly
-/// address (owner decision D6). It takes effect only when all four text
-/// fields are filled in and `covers` names every beyond-Table-1 reason
-/// currently reported for the element.
+// ---------------------------------------------------------------------------
+// The engineer's determination
+// ---------------------------------------------------------------------------
+
+/// What the engineer determines for one element in place of the tool
+/// (architecture 16.4). Whatever the tool determines, the engineer can
+/// replace, with a reason.
+///
+/// Which fields belong to which kind: `application`, `option`,
+/// `units_behind`, `load` and `voltage_kv` to `calculation`;
+/// `statement_type` to `notSubject`; the four texts to every kind. A field
+/// is *entered* when it is not `None`; `load` is entered when the object is
+/// present, also with a component that is not entered. A field that does
+/// not belong to the kind and is entered raises `override-invalid` (Error):
+/// no entered value is ignored silently. A text is empty when it holds no
+/// character other than white space.
+///
+/// A calculation in which `option` alone is entered, naming an option of
+/// the cell the tool derives, is the *election* of owner decision D1: it
+/// needs no reason and is not counted as an override. Every other override
+/// needs `reason`, `by` and `date`; `reference` is required for the kinds
+/// `notSubject` and `ownEvaluation` and whenever `load` or `voltage_kv` is
+/// entered. A required text that is empty is a missing input and makes the
+/// element `Incomplete`.
+///
+/// `kind` has no default: an override that is present always states what
+/// it is, and a file that holds an override without it does not load.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ElementOverride {
+    /// What the engineer determines.
+    pub kind: OverrideKind,
+    /// Kind `calculation`: the rows of Table 1 to use. Any of the nine
+    /// applications; with it the location no longer decides the status.
+    #[serde(default)]
+    pub application: Option<Application>,
+    /// Kind `calculation`: the Table 1 option that decides, for example
+    /// `1b`. Under a hybrid application the synchronous option of the pair.
+    /// It must be an option of the family of the element and of the
+    /// application in effect.
+    #[serde(default)]
+    pub option: Option<String>,
+    /// Kind `calculation`: the generating units of the criterion, node ids
+    /// of `syncGenerator` and `asyncResource` symbols. At least one, none
+    /// twice. Excludes `load`.
+    #[serde(default)]
+    pub units_behind: Option<Vec<String>>,
+    /// Kind `calculation`: the criterion, entered. Requires `option`;
+    /// excludes `units_behind`.
+    #[serde(default)]
+    pub load: Option<EnteredLoad>,
+    /// Kind `calculation`: the voltage of the option, entered, line-to-line
+    /// kV, above 0. Used as it is: no per-unit factor, ratio or tap is
+    /// applied to it. Requires `option`.
+    #[serde(default)]
+    pub voltage_kv: Option<f64>,
+    /// Kind `notSubject`: which of the four statements the standard knows
+    /// is made. `None`: another reason, given in `reason`.
+    #[serde(default)]
+    pub statement_type: Option<StatementType>,
+    /// Why. The tool requires the reason and does not judge it.
+    #[serde(default)]
+    pub reason: String,
+    /// The evidence: the document the determination rests on.
+    #[serde(default)]
+    pub reference: String,
+    /// Who made the determination.
+    #[serde(default)]
+    pub by: String,
+    /// When, ISO date `YYYY-MM-DD`.
+    #[serde(default)]
+    pub date: String,
+}
+
+/// The three kinds of an [`ElementOverride`] (architecture 16.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OverrideKind {
+    /// Another calculation: the application, the option that decides, the
+    /// generating units of the criterion or the criterion itself, the
+    /// voltage. The status is that of the procedure with the override; a
+    /// verdict reads "Compliant (override)" or "Non-compliant (override)".
+    Calculation,
+    /// The element is not subject to PRC-025: `NotApplicable`,
+    /// `not-subject-by-statement`. The statement is accepted on any element
+    /// and is never verified; the result shows what the tool determines
+    /// without it.
+    NotSubject,
+    /// An evaluation made outside the tool, admissible where the tool gives
+    /// no verdict of its own (`NotSupported` or `Incomplete` without the
+    /// override): `EntityEvaluated`, `own-evaluation`. Never `Compliant`.
+    OwnEvaluation,
+}
+
+/// Table 1 application of an element (architecture 6): the rows of Table 1
+/// it falls under. Derived from the location of the CTs, or selected by the
+/// engineer in [`ElementOverride::application`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Application {
+    /// Synchronous generating unit (Options 1 to 3).
+    SyncGenerator,
+    /// Asynchronous generating unit or aggregation Element (Options 4 to 6).
+    AsyncGenerator,
+    /// Generator side of the GSU, synchronous (Options 7 to 9).
+    GsuSync,
+    /// Generator side of the GSU, asynchronous only (Options 10 to 12).
+    GsuAsync,
+    /// Generator side of the GSU, both types (hybrid rule).
+    GsuHybrid,
+    /// Unit auxiliary transformer (Option 13).
+    Uat,
+    /// High side of the GSU or remote end of the line, synchronous
+    /// (Options 14 to 16).
+    InterconnectionSync,
+    /// The same, asynchronous only (Options 17 to 19).
+    InterconnectionAsync,
+    /// The same, both types (hybrid rule).
+    InterconnectionHybrid,
+}
+
+/// The criterion `S_c` of an option as the engineer enters it
+/// ([`ElementOverride::load`]): `S_c = criterion_mw + j criterion_mvar`,
+/// with the 115 %, 130 % or 150 % of the Table 1 row included. It is used
+/// in every configuration and no factor of Table 1 is applied to it. A
+/// component that is not entered is a missing input and is never read as
+/// 0; the two are not both 0.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
-pub struct Acceptance {
-    /// Person who accepts the result.
-    pub accepted_by: String,
-    /// ISO `YYYY-MM-DD`.
-    pub date: String,
-    /// Why the calculated result is an adequate basis.
-    pub justification: String,
-    /// The entity's analysis or simulation that supports it.
-    pub reference: String,
-    /// Codes of the beyond-Table-1 reasons the acceptance was given for
-    /// (architecture 16.3; the codes of `catalog().beyondTable1`). A reason
-    /// that appears later is not covered. An entry that is not such a code
-    /// covers nothing and raises `acceptance-code-unknown`.
-    pub covers: Vec<String>,
+pub struct EnteredLoad {
+    /// Real Power of the criterion, MW, not below 0.
+    pub criterion_mw: Option<f64>,
+    /// Reactive Power of the criterion, Mvar, of either sign.
+    pub criterion_mvar: Option<f64>,
+}
+
+/// The four statements the standard knows by which an element is not
+/// subject to PRC-025 ([`ElementOverride::statement_type`]). The tool makes
+/// no admissibility check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum StatementType {
+    /// The element is not load-responsive (Requirement R1 applies to
+    /// load-responsive protective relays).
+    NotLoadResponsive,
+    /// The relay is on a Transmission line that is not used exclusively to
+    /// export energy from the plant: it is subject to PRC-023
+    /// (Applicability 4.2 and Figure 3). Self-check
+    /// `statement-on-only-path` (Warning) when the element is the only
+    /// connection of generating units to the Transmission system.
+    TransmissionLine,
+    /// A unit auxiliary transformer relay whose operation does not trip the
+    /// generator (Option 13 is limited to relays whose operation does).
+    DoesNotTripGenerator,
+    /// The supervisory element of a communication-assisted scheme that
+    /// cannot trip for loss of communications (Options 15, 16, 18 and 19
+    /// name the supervisory element of a scheme that can).
+    SchemeCannotTripOnLossOfComms,
 }
 
 /// Manufacturer pickup tolerance (architecture 14.2).
@@ -974,15 +1045,18 @@ pub struct VoltageRestrainedSettings {
     pub unit: CurrentUnit,
     /// Voltage at and above which the pickup is not reduced (1.0 on the
     /// voltage axis of the restraint characteristic), in `voltage_unit`. No
-    /// fallback: when not entered, the comparison at the option's voltage is
-    /// `MissingInputs`.
+    /// fallback to a rated voltage: when not entered, the comparison at the
+    /// option's voltage is not made. Under the choice `atFullVoltage` the
+    /// element is then evaluated like a 51 (`restraint-data-not-entered`,
+    /// Info); under `atCalculatedVoltage` the option is `missingInputs`
+    /// (architecture 13.1).
     pub full_restraint_voltage: Option<f64>,
     /// Unit of `full_restraint_voltage`. No default: a line-to-neutral value
     /// read as line-to-line is sqrt(3) too low. Not entered is a missing
     /// input wherever the voltage is used.
     pub voltage_unit: Option<VoltageUnit>,
-    /// Pickup multiplier versus voltage. `None` means not entered: the
-    /// comparison at the option's voltage is then `MissingInputs`.
+    /// Pickup multiplier versus voltage. `None` means not entered, with
+    /// the same consequence as for `full_restraint_voltage`.
     pub restraint: Option<RestraintCharacteristic>,
     pub curve: Option<TimeCurve>,
 }
@@ -1031,7 +1105,9 @@ pub struct RestraintPoint {
 #[ts(export)]
 pub struct VoltageControlledSettings {
     /// Overcurrent pickup, in `unit`. Reported for information: Options 3
-    /// and 6 test the control voltage only.
+    /// and 6 test the control voltage only. Under a current option that an
+    /// override elects for the element it is the tested setting
+    /// (architecture 13.2).
     pub pickup: Option<f64>,
     pub unit: CurrentUnit,
     /// Voltage below which the overcurrent element is enabled, in

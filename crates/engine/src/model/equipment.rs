@@ -50,7 +50,9 @@ pub struct Grid {
 // Generating units and other shunt equipment
 // ---------------------------------------------------------------------------
 
-/// A synchronous generating unit.
+/// A synchronous generating unit. Every generating unit of the project is a
+/// unit of the study: none is left out of a count, and a unit is taken out
+/// of service by an operating configuration only (architecture 4.1).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -71,7 +73,8 @@ pub struct SyncGenerator {
     /// A capability higher than the reported one that the entity elects to
     /// base settings on, MW. Must be >= `gross_mw_reported` (diagnostic
     /// `elected-below-reported`, Error). When entered it replaces the
-    /// reported value as the Real Power basis.
+    /// reported value as the Real Power basis and is listed in the basis
+    /// record as a selection made through an input (`elected-mw`).
     pub elected_mw: Option<f64>,
     /// Where the reported capability comes from (document, submission).
     /// Documentation only; empty means the project-level reference applies.
@@ -81,15 +84,6 @@ pub struct SyncGenerator {
     /// Result of a field-forcing simulation for this unit alone, at the
     /// generator terminals (Options 1c, 2c, 7c, 8c, 9c; owner decision D7).
     pub field_forcing: Option<SimulationResult>,
-    /// Read only for a unit that reaches a grid only through a transformer
-    /// of role `uat`: why the unit is not a generating unit of the study
-    /// (for example an emergency diesel generator on the auxiliary bus).
-    /// With this statement, and a nameplate not above the rating of that
-    /// transformer, the unit is not counted (`generation-behind-uat`,
-    /// Warning). Without it the elements that have the unit behind them are
-    /// `Incomplete` (`generation-behind-uat-no-basis`, Error; architecture
-    /// 4.1).
-    pub not_counted_basis: String,
 }
 
 /// Externally simulated Reactive Power and coincident voltage (owner
@@ -159,7 +153,9 @@ pub enum DepressedVoltageLocation {
 }
 
 /// One or more identical asynchronous resources (inverter-based or
-/// induction machines) represented by one symbol.
+/// induction machines) represented by one symbol: one feeder or the whole
+/// plant. Like every generating unit it is a unit of the study
+/// (architecture 4.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -184,7 +180,8 @@ pub struct AsyncResource {
     /// to the Transmission Planner, MVA. When entered and larger than the
     /// aggregate nameplate it replaces the nameplate as the MVA basis; when
     /// smaller the nameplate is kept (information diagnostic
-    /// `reported-below-nameplate`).
+    /// `reported-below-nameplate`). An entered value is listed in the basis
+    /// record as a selection made through an input (`reported-mva`).
     pub reported_mva: Option<f64>,
     /// Where the reported or nameplate capability comes from. Documentation
     /// only.
@@ -195,8 +192,6 @@ pub struct AsyncResource {
     /// not entered: Option 5b is then not available. A missing curve never
     /// means a flat 1.0.
     pub capability_curve: Option<CapabilityCurve>,
-    /// As `SyncGenerator.not_counted_basis`.
-    pub not_counted_basis: String,
 }
 
 impl Default for AsyncResource {
@@ -211,7 +206,6 @@ impl Default for AsyncResource {
             capability_reference: String::new(),
             capability_date: String::new(),
             capability_curve: None,
-            not_counted_basis: String::new(),
         }
     }
 }
@@ -269,9 +263,12 @@ pub enum CurveInterpolation {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct ReactiveDevice {
-    /// `synchronousCondenser` raises the warning
-    /// `synchronous-condenser-not-addressed`; the device is then treated
-    /// like the other kinds.
+    /// Every kind contributes `rated_mvar` in the same way. A
+    /// `synchronousCondenser` is treated like the other kinds,
+    /// without the 150 % that Table 1 applies to a synchronous generating
+    /// unit; no diagnostic is raised, and the register entry
+    /// `synchronous-condenser-as-static-device` is listed on every element
+    /// that has such a device behind it (architecture 4.1, item 6).
     pub kind: ReactiveKind,
     /// Rated Reactive Power supplied to the system at nominal voltage, Mvar
     /// (positive). Devices that only absorb are entered as 0 or left out.
@@ -318,9 +315,9 @@ pub struct Load {
 #[ts(export)]
 pub struct Transformer2W {
     /// What the transformer is in the plant. `None` means not stated: every
-    /// element whose classification or voltage depends on the transformer is
-    /// `Incomplete` (diagnostic `transformer-role-missing`). There is no
-    /// default role.
+    /// element connected to the transformer, with every transformer
+    /// conducting, is `Incomplete` (diagnostic `transformer-role-missing`,
+    /// architecture 4.2). There is no default role.
     pub role: Option<TransformerRole>,
     /// Maximum nameplate rating, MVA (highest cooling stage). Used by
     /// Option 13a for a unit auxiliary transformer.
@@ -333,8 +330,8 @@ pub struct Transformer2W {
     /// Rated voltage of the low-voltage winding at the nominal ratio,
     /// line-to-line kV.
     pub lv_kv: Option<f64>,
-    /// De-energised tap changer. `None` means not stated: every voltage that
-    /// uses the ratio of this transformer is then `MissingInputs`. A
+    /// De-energised tap changer. `None` means not stated: every option whose
+    /// voltage uses the ratio of this transformer is then `missingInputs`. A
     /// transformer without one is entered as `notFitted`.
     pub detc: Option<DetcEntry>,
     /// On-load tap changer. `None` means the transformer has none.
@@ -351,7 +348,7 @@ pub struct Transformer2W {
     /// from the generator bus or from the high-voltage bus), so it is
     /// entered; the engine never derives it. Used only to decide whether
     /// `uatMeasurement` was taken at a high enough output (architecture
-    /// 9.4): while it is empty Option 13b is `MissingInputs`. Option 13a
+    /// 9.4): while it is empty Option 13b is `missingInputs`. Option 13a
     /// does not need it.
     pub associated_units: Vec<String>,
 }
@@ -378,7 +375,9 @@ pub enum TransformerRole {
     /// part of the ratio chain of generator-side relays.
     Interconnection,
     /// A transformer that supplies load only (station service not needed to
-    /// keep a unit online, excitation, lighting).
+    /// keep a unit online, excitation, lighting). The role is listed in the
+    /// basis record as a selection made through an input
+    /// (`transformer-role-other`).
     Other,
 }
 
@@ -416,8 +415,8 @@ pub struct Detc {
     /// Winding the tap changer acts on.
     pub winding: WindingPort,
     /// Voltage of that winding on the in-service tap, line-to-line kV. The
-    /// standard requires the actual tap in service. Not entered means
-    /// `MissingInputs`; the rated voltage is not assumed.
+    /// standard requires the actual tap in service. Not entered is a missing
+    /// input; the rated voltage is not assumed.
     #[serde(default)]
     pub in_service_kv: Option<f64>,
     /// Tap position as marked on the nameplate (e.g. `3` or `C`).
@@ -485,9 +484,10 @@ pub enum ImpedanceEntry {
         #[serde(default)]
         x_over_r: Option<f64>,
     },
-    /// Impedance magnitude only. `resistance` is a required choice with no
-    /// default: while it is `None`, every option that needs the impedance is
-    /// `MissingInputs` and names this field.
+    /// Impedance magnitude only. `resistance` is a required selection with
+    /// no default: while it is `None`, every option that needs the impedance
+    /// is `missingInputs` and names this field. The selection is listed in
+    /// the basis record (`impedance-resistance`).
     #[serde(rename_all = "camelCase")]
     ZOnly {
         #[serde(default)]
@@ -566,8 +566,10 @@ pub struct UatMeasurement {
 /// Three-winding transformer (owner decision D4).
 ///
 /// As a GSU or collector transformer between a relay and the Transmission
-/// system it is evaluated with a complex star equivalent and every result
-/// that depends on it is marked beyond Table 1. As a unit auxiliary
+/// system it enters the voltages by its in-service ratio and, for a
+/// calculated voltage, by its complex star equivalent. The element receives
+/// its verdict with the mark "extends Table 1" (register entry
+/// `three-winding-star-equivalent`, architecture 8.6). As a unit auxiliary
 /// transformer it is fully covered by Options 13a and 13b through winding
 /// `w1`, its high-voltage winding, and is not marked.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -619,7 +621,14 @@ pub struct Winding {
 // Lines and breakers
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// A series conductor with a nominal voltage and a length for the record
+/// (architecture 4.3). It has no impedance: no voltage drop is calculated
+/// along it. It carries no statement about its use, and every relay with
+/// CTs on it is in the study. That a relay on a Transmission line is subject
+/// to PRC-023 and not to PRC-025 is the engineer's statement on the
+/// element: an [`ElementOverride`](super::ElementOverride) of kind
+/// `notSubject` with the statement type `transmissionLine`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Line {
@@ -628,50 +637,25 @@ pub struct Line {
     /// at the relay location; for generator-side relays it is the second
     /// source, after the bus (architecture 8.1).
     pub nominal_kv: Option<f64>,
-    /// True when the line is used exclusively to export energy directly
-    /// from a generating unit or plant to the Transmission system (it may
-    /// also supply plant loads). False puts every relay applied on the line
-    /// outside PRC-025: `NotApplicable`, reason `transmission-line-prc-023`
-    /// (PRC-025-2 Figure 3; such relays belong to PRC-023). Not read for a
-    /// line on the generator side of the GSU, which is a series conductor
-    /// of the plant (`line-on-generator-side`, architecture 5.4).
-    pub export_only: bool,
-    /// Why the line is, or is not, an export-only line. Required when
-    /// `export_only` is false: that statement takes every relay on the line
-    /// out of the study, so without a basis those elements are `Incomplete`
-    /// (architecture 4.3). Otherwise documentation only.
-    pub export_basis: String,
     /// Line length with its unit, e.g. `12.4 mi`. Documentation only.
     pub length: String,
 }
 
-impl Default for Line {
-    fn default() -> Self {
-        Self {
-            nominal_kv: None,
-            export_only: true,
-            export_basis: String::new(),
-            length: String::new(),
-        }
-    }
-}
-
+/// A breaker or switch, with an integral trip unit where it has one.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Breaker {
-    /// True when the breaker (or switch) is open in the studied state of
-    /// the plant. An open device does not connect its two sides. Other
-    /// switching states are not evaluated (warning
-    /// `alternate-configuration-not-evaluated` on affected elements).
+    /// True for a device drawn open: it does not connect its two sides. One
+    /// switching state of the plant is studied, the state as drawn, and no
+    /// other state is evaluated (register entry `switching-state-as-drawn`,
+    /// architecture 1.2 and 3.1). An element whose part behind ends at a
+    /// device drawn open carries the Warning `open-device-bounds-element`;
+    /// a generating unit that a device drawn open cuts off from every grid
+    /// symbol raises `generating-unit-not-connected` (Error). A unit is
+    /// taken out of service by an operating configuration, not by an open
+    /// breaker.
     pub normally_open: bool,
-    /// Why the device is never closed with generation connected through
-    /// it (interlock, operating procedure, with its reference). Read only
-    /// where closing the device would put a generating unit behind an
-    /// element that has none in the studied state: without this statement
-    /// such an element is `Incomplete` (`generation-behind-open-device`),
-    /// not `NotApplicable` (architecture 5.5).
-    pub normally_open_basis: String,
     /// Integral low-voltage trip unit (L / S / I) with its settings. The
     /// breaker's current sensor plays the role of the CT: the relay location
     /// is the breaker itself.
@@ -750,7 +734,11 @@ pub enum VtConnection {
     OpenDelta,
 }
 
-/// Provenance of an installed instrument transformer ratio.
+/// Provenance of an installed instrument transformer ratio. Where the
+/// ratio programmed in the relay differs from the installed one, the
+/// verdict uses the installed ratio whatever the source (register entry
+/// `installed-ratios-used`), and the stated source is listed in the basis
+/// record (`installed-ratio-source`; architecture 11.3, item 4).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -764,11 +752,11 @@ pub struct RatioBasis {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum RatioSource {
-    /// Not verified. When the programmed ratio of the relay differs from an
-    /// unverified installed ratio, either value may be the true one: the
-    /// element can be `Compliant` only if it passes under every combination
-    /// of the installed and the programmed value of each such ratio
-    /// (architecture 11.3, item 4).
+    /// Not verified: nobody confirmed the installed value. Used without a
+    /// mismatch it raises `ratio-basis-unverified` (Info). When the
+    /// programmed ratio of the relay differs from it, the element is still
+    /// evaluated on the installed ratio and `ratio-mismatch-unverified`
+    /// (Warning) names this field as the value the verdict rests on.
     #[default]
     Unverified,
     Drawing,

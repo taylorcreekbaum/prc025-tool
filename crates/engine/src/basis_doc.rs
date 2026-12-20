@@ -22,7 +22,8 @@ use crate::catalog::{
     catalog, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic, BasisOrigin, Catalog,
     ChoiceId, ChoiceInfo, ChoiceOption, DiagnosticCode, NotSupportedCode, OptionFamily,
 };
-use crate::result::{Application, FunctionCode};
+use crate::model::Application;
+use crate::result::FunctionCode;
 
 /// The title of the document.
 pub(crate) const TITLE: &str =

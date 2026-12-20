@@ -129,10 +129,7 @@ fn defaults_cannot_produce_a_pass() {
                 assert_eq!(t.w1, Winding::default());
                 assert_eq!(t.z12, ImpedanceData::default());
             }
-            Component::Line(line) => {
-                assert_eq!(line.nominal_kv, None);
-                assert!(line.export_only);
-            }
+            Component::Line(line) => assert_eq!(line.nominal_kv, None),
             Component::Breaker(b) => {
                 assert!(!b.normally_open);
                 assert_eq!(b.trip_unit, None);
@@ -186,20 +183,39 @@ fn defaults_cannot_produce_a_pass() {
         serde_json::from_value(json!({ "reach": 8.3, "offset": 0.0 })).unwrap();
     assert_eq!(through_origin.offset, Some(0.0));
 
-    // A statement that takes an element out of the study has no default
-    // basis, and a conversion the tool cannot derive has no default value.
-    let line: Line = serde_json::from_value(json!({ "exportOnly": false })).unwrap();
-    assert!(line.export_basis.is_empty());
-    let breaker: Breaker = serde_json::from_value(json!({ "normallyOpen": true })).unwrap();
-    assert!(breaker.normally_open_basis.is_empty());
-    let element: ProtectionElement = serde_json::from_value(
-        json!({ "id": "e", "function": { "type": "distance" }, "appliedOn": "generatingUnit",
-                "notLoadResponsive": "Ground element" }),
-    )
-    .unwrap();
-    assert!(element.applied_on_basis.is_empty());
-    assert!(element.not_load_responsive_reference.is_empty());
+    // What the engineer determines has no default, and a conversion the
+    // tool cannot derive has no default value. An element as stored holds
+    // no override; an override has no kind until it is given one; an
+    // override with its kind alone enters nothing; a criterion entered
+    // with one component holds "not entered" in the other, never zero.
+    let element: ProtectionElement =
+        serde_json::from_value(json!({ "id": "e", "function": { "type": "distance" } })).unwrap();
+    assert_eq!(element.element_override, None);
+    assert_eq!(element.exclusion, None);
     assert_eq!(element.delta_ct_conversion, None);
+    assert!(serde_json::from_value::<ElementOverride>(json!({})).is_err());
+    let bare: ElementOverride = serde_json::from_value(json!({ "kind": "calculation" })).unwrap();
+    assert_eq!(
+        bare,
+        ElementOverride {
+            kind: OverrideKind::Calculation,
+            application: None,
+            option: None,
+            units_behind: None,
+            load: None,
+            voltage_kv: None,
+            statement_type: None,
+            reason: String::new(),
+            reference: String::new(),
+            by: String::new(),
+            date: String::new(),
+        }
+    );
+    let load: EnteredLoad = serde_json::from_value(json!({ "criterionMw": 805.0 })).unwrap();
+    assert_eq!(
+        (load.criterion_mw, load.criterion_mvar),
+        (Some(805.0), None)
+    );
     assert_eq!(
         DeltaCtConversion::default(),
         DeltaCtConversion {
@@ -210,7 +226,6 @@ fn defaults_cannot_produce_a_pass() {
     );
     let simulation = SimulationResult::default();
     assert!(simulation.case.is_empty() && simulation.location.is_none());
-    assert_eq!(SyncGenerator::default().not_counted_basis, "");
 
     // Finding V-20: the tolerances on the side that favours Option 5b and
     // the checks of Exclusions 6 and 7 have no default. A tolerance entered
@@ -256,25 +271,76 @@ fn defaults_cannot_produce_a_pass() {
     }
 }
 
+/// Architecture 22.2, 19.3 (item 7) and 20.1: each of the four compliance
+/// choices is one typed field of the study settings that is `null` until
+/// the engineer enters it. The model holds no default of its own: the
+/// default is that of the catalogue, and "not entered" stays distinct from
+/// the same option entered.
 #[test]
-fn study_defaults_follow_the_owner_decisions() {
+fn compliance_choices_are_null_until_entered() {
     let study = StudySettings::default();
-    assert_eq!(study.voltage_iteration, VoltageIteration::Exact);
     assert_eq!(
-        study.restraint_evaluation,
-        RestraintEvaluation::AtFullVoltage
+        (
+            study.restraint_evaluation,
+            study.capability_sum,
+            study.reactive_with_synchronous,
+            study.parallel_export_paths
+        ),
+        (None, None, None, None)
+    );
+    let written = json!({ "restraintEvaluation": null, "capabilitySum": null, "reactiveWithSynchronous": null, "parallelExportPaths": null });
+    assert_eq!(serde_json::to_value(&study).unwrap(), written);
+    assert_eq!(new_project().study, study);
+    // Absent and `null` both read as "not entered".
+    assert_eq!(
+        serde_json::from_value::<StudySettings>(json!({})).unwrap(),
+        study
     );
     assert_eq!(
-        study.reactive_with_synchronous,
-        ReactiveWithSynchronous::Exclude
+        serde_json::from_value::<StudySettings>(written).unwrap(),
+        study
     );
-    // The stricter sum of the Option 5b capability is the default (finding
-    // V-09): it cannot pass an element the standard's example would fail.
-    assert_eq!(study.capability_sum, CapabilitySum::Arithmetic);
-    assert_eq!(
-        serde_json::to_value(&study).unwrap(),
-        json!({ "voltageIteration": "exact", "restraintEvaluation": "atFullVoltage", "reactiveWithSynchronous": "exclude", "capabilitySum": "arithmetic" })
-    );
+
+    let catalog = catalog();
+    assert_eq!(catalog.choices.len(), 4);
+    for choice in &catalog.choices {
+        let key = choice.field.strip_prefix("study.").unwrap();
+        // The option that is the default of the catalogue, entered, is not
+        // the field left open: the record tells the two apart.
+        let text = json!({ "schemaVersion": SCHEMA_VERSION, "study": { key: choice.default_option } })
+            .to_string();
+        let loaded = load_project(&text).unwrap();
+        assert_eq!(loaded.warnings, [], "{key}");
+        assert_ne!(loaded.project.study, study, "{key}");
+        let saved = serde_json::to_value(&loaded.project).unwrap();
+        assert_eq!(saved["study"][key], json!(choice.default_option));
+        let others = saved["study"].as_object().unwrap();
+        assert!(others.iter().all(|(k, v)| k == key || v.is_null()));
+        assert_ne!(
+            study_fingerprint(&loaded.project),
+            study_fingerprint(&new_project())
+        );
+        // A value that is no option of the choice does not load: no state
+        // exists in which a selection is replaced by a default.
+        let wrong = json!({ "schemaVersion": SCHEMA_VERSION, "study": { key: "notAnOption" } });
+        let message = invalid_project(&wrong.to_string());
+        assert!(
+            message.starts_with(&format!("{}: unknown variant", choice.field)),
+            "{message}"
+        );
+    }
+
+    // The setting of the voltage iteration is no part of the model: the
+    // closed form is the only method (architecture 8.5). A file that still
+    // holds the key loads, and the key is reported and not kept.
+    let old = json!({ "schemaVersion": SCHEMA_VERSION, "study": { "voltageIteration": "exact" } });
+    let loaded = load_project(&old.to_string()).unwrap();
+    assert_eq!(loaded.project, new_project());
+    assert!(has_warning(
+        &loaded,
+        "unknown-field",
+        "study.voltageIteration"
+    ));
 }
 
 #[test]
@@ -284,11 +350,10 @@ fn element_templates_are_unset_and_distinct() {
     assert_eq!(ids.len(), 8);
     for template in &templates {
         let element = &template.element;
-        assert!(element.enabled && element.trips_generator);
+        assert!(element.enabled);
         assert!(element.id.is_empty());
         assert_eq!(element.exclusion, None);
-        assert_eq!(element.option_override, None);
-        assert_eq!(element.acceptance, None);
+        assert_eq!(element.element_override, None);
         match &element.function {
             ElementFunction::Distance(d) => {
                 assert_eq!((d.reach, d.mta_deg, d.offset), (None, None, None));
@@ -310,9 +375,39 @@ fn element_templates_are_unset_and_distinct() {
     let minimal: ProtectionElement =
         serde_json::from_value(json!({ "id": "e", "function": { "type": "overcurrent" } }))
             .unwrap();
-    assert!(minimal.enabled && minimal.trips_generator);
+    assert!(minimal.enabled);
     assert_eq!(minimal.direction, Direction::NonDirectional);
-    assert_eq!(minimal.applied_on, AppliedOn::Auto);
+    // It states nothing about its application and claims nothing: the
+    // override and the exclusion claim are written as `null`.
+    let written = serde_json::to_value(&minimal).unwrap();
+    assert_eq!(written["elementOverride"], Value::Null);
+    assert_eq!(written["exclusion"], Value::Null);
+    let keys: Vec<&str> = written
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "currentInputs",
+            "deltaCtConversion",
+            "direction",
+            "elementOverride",
+            "enabled",
+            "exclusion",
+            "function",
+            "id",
+            "label",
+            "notes",
+            "pickupTolerance",
+            "settingGroup",
+            "simulations",
+            "timeTolerance",
+            "voltageInput"
+        ]
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -399,23 +494,47 @@ fn full_project_exercises_every_variant() {
         "\"selU4\"",
         "\"percent\"",
         "\"band\"",
-        // exclusions, acceptance, simulations, configurations
+        // exclusions, simulations, configurations
         "\"e3\"",
         "\"e6\"",
         "\"supervisedElement\":\"e21\"",
-        "\"acceptance\":{",
-        "\"covers\":[\"multi-winding-transformer\"]",
         "\"remoteEndOfLine\"",
         "\"generatorBus\"",
         "\"operatingConfigurations\":[{",
         // capability curve
         "\"capabilityCurve\":{",
         "\"logLog\"",
-        "\"vectorAtRatedPowerFactor\"",
-        // statements with their basis, conversion on delta CTs
-        "\"appliedOnBasis\":\"Relay 21G",
-        "\"notLoadResponsiveReference\":\"Settings file",
-        "\"normallyOpenBasis\":\"Key interlock",
+        // compliance choices: entered, entered with the default of the
+        // catalogue, and not entered
+        "\"restraintEvaluation\":\"atCalculatedVoltage\"",
+        "\"capabilitySum\":\"vectorAtRatedPowerFactor\"",
+        "\"reactiveWithSynchronous\":\"addAt130Percent\"",
+        "\"parallelExportPaths\":null",
+        // the engineer's determination: none, the three kinds, every field
+        // of a calculation, an election, the statements
+        "\"elementOverride\":null",
+        "\"kind\":\"calculation\"",
+        "\"kind\":\"notSubject\"",
+        "\"kind\":\"ownEvaluation\"",
+        "\"application\":\"syncGenerator\"",
+        "\"option\":\"1c\"",
+        "\"unitsBehind\":[\"g1\"]",
+        "\"load\":{\"criterionMw\":805.0,\"criterionMvar\":1151.3}",
+        "\"voltageKv\":20.81",
+        "\"elementOverride\":{\"kind\":\"calculation\",\"application\":null,\"option\":\"15a\",\"unitsBehind\":null,\"load\":null,\"voltageKv\":null,\"statementType\":null,\"reason\":\"\",\"reference\":\"\",\"by\":\"\",\"date\":\"\"}",
+        "\"statementType\":\"notLoadResponsive\"",
+        "\"statementType\":\"transmissionLine\"",
+        "\"statementType\":\"doesNotTripGenerator\"",
+        "\"statementType\":\"schemeCannotTripOnLossOfComms\"",
+        "\"statementType\":null",
+        // assumptions and notes of the engineer
+        "\"assumptions\":[{",
+        "\"appliesTo\":[\"sst\",\"e51u\"]",
+        "\"appliesTo\":[]",
+        "\"basisNotes\":[{",
+        "\"entry\":\"choice:capability-sum\"",
+        // a device drawn open, conversion on delta CTs
+        "\"normallyOpen\":true",
         "\"deltaCtConversion\":{",
         "\"connection\":\"delta\"",
         "\"unitCount\":20",
@@ -667,12 +786,11 @@ fn v1_file_is_migrated() {
         .collect();
     assert_eq!(unknown, Vec::<&LoadWarning>::new());
 
-    // Study: renamed value; the version 1 default of the restraint
-    // comparison is kept because the file meant it.
-    assert_eq!(project.study.voltage_iteration, VoltageIteration::Exact);
+    // Study: the version 1 default of the restraint comparison is entered
+    // because the file meant it (architecture 20.3).
     assert_eq!(
         project.study.restraint_evaluation,
-        RestraintEvaluation::AtCalculatedVoltage
+        Some(RestraintEvaluation::AtCalculatedVoltage)
     );
     assert!(project.operating_configurations.is_empty());
 
@@ -801,7 +919,11 @@ fn v1_file_is_migrated() {
     let e21 = element("e21");
     assert_eq!(e21.current_inputs, ["i"]);
     assert_eq!(e21.voltage_input.as_deref(), Some("v"));
-    assert_eq!(e21.option_override.as_deref(), Some("1b"));
+    // The elected option is an override of kind `calculation` with that
+    // option (architecture 20.3).
+    let elected = e21.element_override.as_ref();
+    assert_eq!(elected.map(|o| o.kind), Some(OverrideKind::Calculation));
+    assert_eq!(elected.and_then(|o| o.option.as_deref()), Some("1b"));
     assert_eq!(e21.simulations.len(), 1);
     assert_eq!(e21.simulations[0].max_mvar, Some(1250.0));
     assert_eq!(e21.simulations[0].location, None);
@@ -852,7 +974,6 @@ fn v1_file_is_migrated() {
         .any(|w| w.path.ends_with("elements[2].direction")));
 
     let fault_detector = element("e50fd");
-    assert_eq!(fault_detector.scheme, SchemeRole::Standalone);
     assert_eq!(
         fault_detector.exclusion.as_ref().unwrap().exclusion,
         ExclusionId::E3
@@ -1179,6 +1300,121 @@ fn fingerprint_ignores_layout_and_follows_study_data() {
     assert_eq!(study_fingerprint_json(&json).unwrap(), base);
 }
 
+/// Architecture 21.2: everything the engineer chose or determined is part
+/// of the fingerprint, so that a report is tied to the basis it prints.
+#[test]
+fn fingerprint_follows_what_the_engineer_chose_or_determined() {
+    let project = samples::full_project();
+    let base = study_fingerprint(&project);
+    let elements = |project: &mut Project| -> &mut Vec<ProtectionElement> {
+        project
+            .nodes
+            .iter_mut()
+            .find_map(|node| match &mut node.component {
+                Component::Relay(relay) => Some(&mut relay.elements),
+                _ => None,
+            })
+            .expect("the sample has a relay")
+    };
+    let changes: Vec<(&str, Box<dyn Fn(&mut Project)>)> = vec![
+        (
+            "a choice entered with the option that is the default of the catalogue",
+            Box::new(|p| {
+                assert_eq!(p.study.parallel_export_paths, None);
+                p.study.parallel_export_paths = Some(ParallelExportPaths::AllConnectedGeneration);
+            }),
+        ),
+        (
+            "a choice taken back",
+            Box::new(|p| {
+                assert!(p.study.capability_sum.is_some());
+                p.study.capability_sum = None;
+            }),
+        ),
+        (
+            "another option of a choice",
+            Box::new(|p| p.study.restraint_evaluation = Some(RestraintEvaluation::AtFullVoltage)),
+        ),
+        (
+            "an operating configuration",
+            Box::new(|p| p.operating_configurations[0].basis.push('.')),
+        ),
+        (
+            "an override removed",
+            Box::new(move |p| {
+                let element = &mut elements(p)[0];
+                assert!(element.element_override.is_some());
+                element.element_override = None;
+            }),
+        ),
+        (
+            "the voltage of an override",
+            Box::new(move |p| {
+                let entered = elements(p)
+                    .iter_mut()
+                    .filter_map(|e| e.element_override.as_mut())
+                    .find(|o| o.voltage_kv.is_some())
+                    .expect("the sample has an entered voltage");
+                entered.voltage_kv = Some(20.82);
+            }),
+        ),
+        (
+            "a criterion entered where none was",
+            Box::new(move |p| {
+                let element = elements(p)
+                    .iter_mut()
+                    .filter_map(|e| e.element_override.as_mut())
+                    .find(|o| o.load.is_none())
+                    .unwrap();
+                element.load = Some(EnteredLoad::default());
+            }),
+        ),
+        (
+            "the reason of an override",
+            Box::new(move |p| {
+                let element = &mut elements(p)[0];
+                element.element_override.as_mut().unwrap().reason.push('.');
+            }),
+        ),
+        (
+            "an exclusion claim",
+            Box::new(move |p| {
+                let claim = elements(p)
+                    .iter_mut()
+                    .find_map(|e| e.exclusion.as_mut())
+                    .expect("the sample has an exclusion claim");
+                claim.justification.push('.');
+            }),
+        ),
+        (
+            "an assumption of the engineer",
+            Box::new(|p| p.assumptions[0].statement.push('.')),
+        ),
+        (
+            "an assumption removed",
+            Box::new(|p| {
+                p.assumptions.pop();
+            }),
+        ),
+        (
+            "the state a note was written for",
+            Box::new(|p| p.basis_notes[0].written_for = "arithmetic".to_string()),
+        ),
+        (
+            "a note removed",
+            Box::new(|p| p.basis_notes.clear()),
+        ),
+    ];
+    let mut seen = BTreeSet::from([base.clone()]);
+    for (what, change) in changes {
+        let mut changed = project.clone();
+        change(&mut changed);
+        let fingerprint = study_fingerprint(&changed);
+        assert_ne!(fingerprint, base, "{what} does not change the fingerprint");
+        assert!(seen.insert(fingerprint), "{what}: a fingerprint seen before");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Catalogue
 // ---------------------------------------------------------------------------
@@ -1305,9 +1541,10 @@ fn codes_are_unique_kebab_case_and_documented() {
     }
 }
 
-/// Hard ranges that keep a value from producing a pass (architecture 14.3
-/// and 11.2): a capability multiple is never below 1.0, and the factor of a
-/// delta CT conversion is greater than 0.
+/// Hard ranges that keep a value from producing a pass (architecture 14.3,
+/// 11.2 and 16.4, rule 9): a capability multiple is never below 1.0, the
+/// factor of a delta CT conversion is greater than 0, and the numbers of
+/// an override have the ranges of architecture 19.3, item 6.
 #[test]
 fn hard_ranges_exclude_values_that_would_pass() {
     let fields = catalog().fields;
@@ -1324,6 +1561,40 @@ fn hard_ranges_exclude_values_that_would_pass() {
     let angle = spec("deltaCtConversion.angleDeg");
     assert_eq!((angle.min, angle.max), (Some(-180.0), Some(180.0)));
     assert!(angle.min_inclusive && angle.max_inclusive);
+
+    // The table of architecture 19.3, item 6, row by row: path, unit and
+    // hard range; no usual range; scope `element`, every element type.
+    let section = rules_between("### 19.3 Field rules", "## 20. File format and migration");
+    let rows: Vec<Vec<&str>> = section
+        .lines()
+        .filter(|line| line.starts_with("| `elementOverride."))
+        .map(cells)
+        .collect();
+    assert_eq!(rows.len(), 3);
+    let of_override: Vec<&str> = fields
+        .iter()
+        .filter(|f| f.path.starts_with("elementOverride"))
+        .map(|f| f.path.as_str())
+        .collect();
+    let listed: Vec<&str> = rows.iter().map(|row| code_names(row[0])[0]).collect();
+    assert_eq!(of_override, listed);
+    for row in rows {
+        let rule = spec(code_names(row[0])[0]);
+        assert_eq!(rule.scope, FieldScope::Element, "{}", rule.path);
+        assert_eq!(rule.kind, "", "{}", rule.path);
+        assert_eq!(rule.unit, row[1], "{}", rule.path);
+        let range = (rule.min, rule.min_inclusive, rule.max);
+        let written = match row[2] {
+            "not below 0" => (Some(0.0), true, None),
+            "above 0" => (Some(0.0), false, None),
+            "none: either sign" => (None, false, None),
+            other => panic!("{}: the test does not know the range \"{other}\"", rule.path),
+        };
+        assert_eq!(range, written, "{}", rule.path);
+        assert_eq!(row[3], "none", "{}", rule.path);
+        assert_eq!((rule.usual_min, rule.usual_max), (None, None));
+        assert!(rule.allowed.is_empty());
+    }
 }
 
 #[test]
@@ -1336,6 +1607,22 @@ fn field_specs_name_existing_fields() {
         .iter()
         .map(|t| serde_json::to_value(&t.element).unwrap())
         .collect();
+    // An override with every field entered: the paths below
+    // `elementOverride` are followed to their end.
+    let entered_override = serde_json::to_value(ElementOverride {
+        kind: OverrideKind::Calculation,
+        application: Some(Application::Uat),
+        option: Some(String::new()),
+        units_behind: Some(Vec::new()),
+        load: Some(EnteredLoad::default()),
+        voltage_kv: Some(1.0),
+        statement_type: Some(StatementType::NotLoadResponsive),
+        reason: String::new(),
+        reference: String::new(),
+        by: String::new(),
+        date: String::new(),
+    })
+    .unwrap();
     let mut seen = BTreeSet::new();
     for spec in catalog().fields {
         assert!(
@@ -1380,6 +1667,14 @@ fn field_specs_name_existing_fields() {
                             .any(|e| e["function"].get(second).is_some()),
                         "function {} has no field {second}",
                         spec.kind
+                    );
+                }
+                if first == "elementOverride" {
+                    let pointer = spec.path["elementOverride".len()..].replace('.', "/");
+                    assert!(
+                        entered_override.pointer(&pointer).is_some(),
+                        "an override has no field {}",
+                        spec.path
                     );
                 }
             }
@@ -1565,6 +1860,19 @@ fn every_numeric_input_has_a_field_spec() {
             elements.extend(list.as_array().cloned().unwrap_or_default());
         }
     }
+    // An override that is not entered cannot be opened by the exploration,
+    // because it has no kind until the engineer gives it one: every
+    // template is explored once more with an override.
+    let with_override: Vec<Value> = catalog
+        .element_templates
+        .iter()
+        .map(|template| {
+            let mut element = serde_json::to_value(&template.element).unwrap();
+            element["elementOverride"] = json!({ "kind": "calculation" });
+            element
+        })
+        .collect();
+    elements.extend(with_override);
     let mut tags = BTreeSet::new();
     nodes.iter().for_each(|node| type_tags(node, &mut tags));
     elements
@@ -1644,6 +1952,13 @@ fn every_numeric_input_has_a_field_spec() {
         (false, "distance", "function.polygon[].r"),
         (false, "overcurrent", "pickupTolerance.noTripMultiple"),
         (false, "overcurrent", "simulations[].coincidentKv"),
+        (false, "distance", "elementOverride.load.criterionMw"),
+        (
+            false,
+            "voltageControlled",
+            "elementOverride.load.criterionMvar",
+        ),
+        (false, "voltageRestrained", "elementOverride.voltageKv"),
     ] {
         assert!(
             found.contains(&(expected.0, expected.1.to_string(), expected.2.to_string())),
@@ -1688,8 +2003,39 @@ fn contract_roots_export_to_typescript() {
         "OperatingConfiguration",
         "StudySettings",
         "Annotation",
+        "assumptions",
+        "UserAssumption",
+        "basisNotes",
+        "BasisNote",
     ] {
         assert!(project.contains(name), "Project.ts lacks {name}");
+    }
+    // A value that is not entered is `null` in the declarations as well.
+    let study = StudySettings::export_to_string(&cfg).unwrap();
+    for field in [
+        "restraintEvaluation: RestraintEvaluation | null",
+        "capabilitySum: CapabilitySum | null",
+        "reactiveWithSynchronous: ReactiveWithSynchronous | null",
+        "parallelExportPaths: ParallelExportPaths | null",
+    ] {
+        assert!(study.contains(field), "StudySettings.ts lacks {field}");
+    }
+    let element = ProtectionElement::export_to_string(&cfg).unwrap();
+    assert!(element.contains("elementOverride: ElementOverride | null"));
+    let determination = ElementOverride::export_to_string(&cfg).unwrap();
+    for field in [
+        "kind: OverrideKind",
+        "application: Application | null",
+        "option: string | null",
+        "unitsBehind: Array<string> | null",
+        "load: EnteredLoad | null",
+        "voltageKv: number | null",
+        "statementType: StatementType | null",
+    ] {
+        assert!(
+            determination.contains(field),
+            "ElementOverride.ts lacks {field}"
+        );
     }
     let evaluation = Evaluation::export_to_string(&cfg).unwrap();
     for name in [
@@ -1817,8 +2163,8 @@ fn strings(value: &Value) -> Vec<String> {
 #[test]
 fn case_fixtures_follow_the_contract() {
     use crate::result::{
-        Application, Availability, CharacteristicOrientation, ExclusionCheck, LocationClass,
-        MeasurementUse, SplitOutcome, Status,
+        Availability, CharacteristicOrientation, ExclusionCheck, LocationClass, MeasurementUse,
+        SplitOutcome, Status,
     };
     let catalog = catalog();
     let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code.as_str() == code);
@@ -2447,9 +2793,9 @@ fn v1_values_without_default_are_written_or_left_open() {
         restrained.voltage_unit,
         Some(VoltageUnit::SecondaryVoltsLineToNeutral)
     );
-    // An application chosen by hand now needs a basis.
-    assert_eq!(relay.elements[2].applied_on, AppliedOn::GeneratingUnit);
-    assert!(relay.elements[2].applied_on_basis.is_empty());
+    // An application chosen by hand is not carried over and no override
+    // is written in its place (architecture 20.3).
+    assert_eq!(relay.elements[2].element_override, None);
     assert!(has_warning(
         &loaded,
         "migration-note",
@@ -2558,10 +2904,7 @@ fn v1_supervisor_note_matches_the_claim() {
         .map(|e| e.exclusion.as_ref().unwrap().exclusion)
         .collect();
     assert_eq!(claims, [ExclusionId::E3, ExclusionId::E5, ExclusionId::E3]);
-    assert!(relay
-        .elements
-        .iter()
-        .all(|e| e.scheme == SchemeRole::Standalone));
+    assert!(relay.elements.iter().all(|e| e.element_override.is_none()));
     let message = |index: usize| {
         loaded
             .warnings

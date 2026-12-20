@@ -19,6 +19,14 @@
 //!
 //! Everything else is part of the fingerprint, including names, references,
 //! notes, the ids of edges and the order of nodes, edges and elements.
+//!
+//! Part of it is therefore everything the engineer chose or determined: the
+//! compliance choices in `study` (a choice that is not entered, `null`,
+//! differs from the same option entered), the operating configurations,
+//! `elementOverride` and the exclusion claim of every element, and the
+//! lists `assumptions` and `basisNotes` of the project. After a change of
+//! a choice, an override, an assumption or a note an evaluation is stale
+//! and no report is built from it.
 
 use serde_json::Value;
 

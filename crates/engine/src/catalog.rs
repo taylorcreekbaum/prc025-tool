@@ -11,12 +11,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::model::{
-    CurrentUnit, CurveFamily, Direction, DistanceSettings, ElementFunction, ExclusionId,
-    ImpedanceUnit, OffsetForm, OvercurrentKind, OvercurrentSettings, ProtectionElement,
-    RestraintCharacteristic, RestraintPoint, VoltageControlledSettings, VoltageRestrainedSettings,
-    VoltageUnit, MAX_ENUMERATED_UNITS,
+    Application, CurrentUnit, CurveFamily, Direction, DistanceSettings, ElementFunction,
+    ExclusionId, ImpedanceUnit, OffsetForm, OvercurrentKind, OvercurrentSettings,
+    ProtectionElement, RestraintCharacteristic, RestraintPoint, VoltageControlledSettings,
+    VoltageRestrainedSettings, VoltageUnit, MAX_ENUMERATED_UNITS,
 };
-use crate::result::{Application, DeviceKind, FunctionCode, Severity, Status, VoltageKind};
+use crate::result::{DeviceKind, FunctionCode, Severity, Status, VoltageKind};
 use crate::table1_text::TABLE1_TEXTS;
 
 pub use crate::catalog_basis::{
@@ -1068,6 +1068,13 @@ pub fn field_specs() -> Vec<FieldSpec> {
         e("", "pickupTolerance.mustTripMultiple", "Must-trip multiple", "x").positive().usual(1.0, 1.5),
         e("", "timeTolerance.minusPercent", "Time tolerance, minus", "%").non_negative().below(50.0),
         e("", "timeTolerance.minusSeconds", "Time tolerance, minus", "s").non_negative(),
+        // The numbers of an override (architecture 16.4, rule 9, and 19.3,
+        // item 6). The Reactive Power of the criterion may have either sign
+        // and has no hard range; that the two components are not both 0 is
+        // a rule between fields.
+        e("", "elementOverride.load.criterionMw", "Criterion entered by the engineer, Real Power", "MW").non_negative(),
+        e("", "elementOverride.load.criterionMvar", "Criterion entered by the engineer, Reactive Power", "Mvar"),
+        e("", "elementOverride.voltageKv", "Voltage entered by the engineer", "kV").positive(),
     ];
     // Impedance entry of two-winding transformers and of each winding pair.
     for (kind, prefix) in [
@@ -1295,20 +1302,11 @@ fn template(
             },
             voltage_input: (on_relay && uses_voltage).then(|| "v".to_string()),
             direction,
-            scheme: Default::default(),
-            scheme_basis: String::new(),
-            applied_on: Default::default(),
-            applied_on_basis: String::new(),
-            trips_generator: true,
-            trips_generator_basis: String::new(),
-            not_load_responsive: String::new(),
-            not_load_responsive_reference: String::new(),
             exclusion: None,
-            option_override: None,
+            element_override: None,
             simulations: Vec::new(),
             pickup_tolerance: None,
             time_tolerance: None,
-            acceptance: None,
             delta_ct_conversion: None,
             notes: String::new(),
         },

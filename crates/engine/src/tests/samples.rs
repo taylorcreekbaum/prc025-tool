@@ -59,22 +59,30 @@ fn element(id: &str, label: &str, function: ElementFunction) -> ProtectionElemen
         current_inputs: Vec::new(),
         voltage_input: None,
         direction: Direction::NonDirectional,
-        scheme: SchemeRole::Standalone,
-        scheme_basis: String::new(),
-        applied_on: AppliedOn::Auto,
-        applied_on_basis: String::new(),
-        trips_generator: true,
-        trips_generator_basis: String::new(),
-        not_load_responsive: String::new(),
-        not_load_responsive_reference: String::new(),
         exclusion: None,
-        option_override: None,
+        element_override: None,
         simulations: Vec::new(),
         pickup_tolerance: None,
         time_tolerance: None,
-        acceptance: None,
         delta_ct_conversion: None,
         notes: String::new(),
+    }
+}
+
+/// An override of the given kind with its four texts and nothing else.
+fn determination(kind: OverrideKind, reason: &str, reference: &str) -> ElementOverride {
+    ElementOverride {
+        kind,
+        application: None,
+        option: None,
+        units_behind: None,
+        load: None,
+        voltage_kv: None,
+        statement_type: None,
+        reason: s(reason),
+        reference: s(reference),
+        by: s("A. Engineer"),
+        date: s("2026-01-15"),
     }
 }
 
@@ -439,11 +447,13 @@ pub fn full_project() -> Project {
             }],
             notes: s("Sample data."),
         },
+        // Three choices entered, one of them with the option that is also
+        // the default of the catalogue; the fourth is not entered.
         study: StudySettings {
-            voltage_iteration: VoltageIteration::StandardOnePercent,
-            restraint_evaluation: RestraintEvaluation::AtCalculatedVoltage,
-            reactive_with_synchronous: ReactiveWithSynchronous::AddAt130Percent,
-            capability_sum: CapabilitySum::VectorAtRatedPowerFactor,
+            restraint_evaluation: Some(RestraintEvaluation::AtCalculatedVoltage),
+            capability_sum: Some(CapabilitySum::VectorAtRatedPowerFactor),
+            reactive_with_synchronous: Some(ReactiveWithSynchronous::AddAt130Percent),
+            parallel_export_paths: None,
         },
         operating_configurations: vec![
             OperatingConfiguration {
@@ -459,6 +469,33 @@ pub fn full_project() -> Project {
                 basis: s("Night"),
             },
         ],
+        assumptions: vec![
+            UserAssumption {
+                id: s("ua-1"),
+                title: s("Station service transformer"),
+                statement: s(
+                    "SST supplies building services only and is not needed to keep G1 online.",
+                ),
+                applies_to: vec![s("sst"), s("e51u")],
+                reference: s("One-line E-001, sheet 3"),
+                by: s("A. Engineer"),
+                date: s("2026-01-15"),
+            },
+            UserAssumption {
+                id: s("ua-2"),
+                statement: s("The capabilities are those of the 2025 submission."),
+                by: s("A. Engineer"),
+                date: s("2026-01-15"),
+                ..UserAssumption::default()
+            },
+        ],
+        basis_notes: vec![BasisNote {
+            entry: s("choice:capability-sum"),
+            text: s("The inverter manufacturer confirms that the units share one power factor."),
+            written_for: s("vectorAtRatedPowerFactor"),
+            by: s("B. Reviewer"),
+            date: s("2026-01-20"),
+        }],
         nodes: vec![
             node(
                 "grid",
@@ -478,8 +515,6 @@ pub fn full_project() -> Project {
                 120.0,
                 Component::Line(Line {
                     nominal_kv: Some(345.0),
-                    export_only: false,
-                    export_basis: s("Networked line, see one-line E-001"),
                     length: s("12.4 mi"),
                 }),
             ),
@@ -499,7 +534,6 @@ pub fn full_project() -> Project {
                     capability_reference: s("MOD-025 test report 2024"),
                     capability_date: s("2024-08-14"),
                     field_forcing: Some(simulation(SimulationLocation::GeneratorBus, None)),
-                    not_counted_basis: String::new(),
                 }),
             ),
             node("uat", "UAT1", 80.0, 240.0, Component::Transformer2W(uat)),
@@ -538,7 +572,6 @@ pub fn full_project() -> Project {
                 280.0,
                 Component::Breaker(Breaker {
                     normally_open: false,
-                    normally_open_basis: String::new(),
                     trip_unit: Some(trip_unit),
                 }),
             ),
@@ -549,9 +582,6 @@ pub fn full_project() -> Project {
                 200.0,
                 Component::Breaker(Breaker {
                     normally_open: true,
-                    normally_open_basis: s(
-                        "Key interlock K-12 with 52-PV1, operating procedure OP-7",
-                    ),
                     trip_unit: None,
                 }),
             ),
@@ -583,7 +613,6 @@ pub fn full_project() -> Project {
                         interpolation: CurveInterpolation::LogLog,
                         reference: s("Inverter data sheet DS-2500, section 4"),
                     }),
-                    not_counted_basis: String::new(),
                 }),
             ),
             node(
@@ -740,22 +769,22 @@ fn relay_elements() -> Vec<ProtectionElement> {
             current_inputs: vec![s("w2")],
             voltage_input: Some(s("v")),
             direction: Direction::TowardTransmission,
-            applied_on: AppliedOn::GeneratingUnit,
-            applied_on_basis: s("Relay 21G of the unit protection, drawing E-110"),
-            option_override: Some(s("1c")),
+            // The application, the option and the units, each with the
+            // reason the override then needs.
+            element_override: Some(ElementOverride {
+                application: Some(Application::SyncGenerator),
+                option: Some(s("1c")),
+                units_behind: Some(vec![s("g1")]),
+                ..determination(
+                    OverrideKind::Calculation,
+                    "Relay 21G of the unit protection: the unit rows apply.",
+                    "Drawing E-110",
+                )
+            }),
             simulations: vec![
                 simulation(SimulationLocation::GeneratorBus, Some("all")),
                 simulation(SimulationLocation::RemoteEndOfLine, None),
             ],
-            acceptance: Some(Acceptance {
-                accepted_by: s("B. Reviewer"),
-                date: s("2026-01-20"),
-                justification: s(
-                    "Star-equivalent calculation reviewed against the planning model.",
-                ),
-                reference: s("Calculation C-204"),
-                covers: vec![s("multi-winding-transformer")],
-            }),
             notes: s("Backup distance."),
             ..element("e21", "21P1", ElementFunction::Distance(mho))
         },
@@ -765,20 +794,42 @@ fn relay_elements() -> Vec<ProtectionElement> {
             ..element("e21l", "21P2", ElementFunction::Distance(lens))
         },
         ProtectionElement {
-            applied_on: AppliedOn::Gsu,
-            applied_on_basis: s("Transformer backup protection, drawing E-110"),
+            // A criterion and a voltage entered by the engineer.
+            element_override: Some(ElementOverride {
+                application: Some(Application::GsuSync),
+                option: Some(s("7a")),
+                load: Some(EnteredLoad {
+                    criterion_mw: Some(805.0),
+                    criterion_mvar: Some(1151.3),
+                }),
+                voltage_kv: Some(20.81),
+                ..determination(
+                    OverrideKind::Calculation,
+                    "Transformer backup protection; criterion from the planning study.",
+                    "Calculation C-204",
+                )
+            }),
             ..element("e21q", "21P3", ElementFunction::Distance(quadrilateral))
         },
         ProtectionElement {
-            applied_on: AppliedOn::Interconnection,
-            applied_on_basis: s("Line protection, drawing E-120"),
+            // An evaluation made outside the tool.
+            element_override: Some(determination(
+                OverrideKind::OwnEvaluation,
+                "Reshaped characteristic evaluated with the relay manufacturer's tool.",
+                "Calculation C-311",
+            )),
             ..element("e21p", "21P4", ElementFunction::Distance(polygon))
         },
         ProtectionElement {
             current_inputs: vec![s("w1"), s("w2")],
             direction: Direction::TowardTransmission,
-            scheme: SchemeRole::CommSchemeSupervisorTripsOnLoss,
-            scheme_basis: s("POTT scheme with loss-of-channel trip"),
+            // An election: the option alone, no text.
+            element_override: Some(ElementOverride {
+                option: Some(s("15a")),
+                by: String::new(),
+                date: String::new(),
+                ..determination(OverrideKind::Calculation, "", "")
+            }),
             ..element(
                 "e67",
                 "67P1",
@@ -794,8 +845,15 @@ fn relay_elements() -> Vec<ProtectionElement> {
             )
         },
         ProtectionElement {
-            scheme: SchemeRole::CommSchemeSupervisorNoTripOnLoss,
             direction: Direction::TowardGeneration,
+            element_override: Some(ElementOverride {
+                statement_type: Some(StatementType::SchemeCannotTripOnLossOfComms),
+                ..determination(
+                    OverrideKind::NotSubject,
+                    "Supervisory element of a blocking scheme that cannot trip for loss of the channel.",
+                    "Logic diagram L-20",
+                )
+            }),
             ..element(
                 "e50",
                 "50P2",
@@ -854,10 +912,14 @@ fn relay_elements() -> Vec<ProtectionElement> {
         },
         ProtectionElement {
             direction: Direction::TowardAuxiliaryLoad,
-            trips_generator: false,
-            trips_generator_basis: s(
-                "Trips the auxiliary bus feeder only; see logic diagram L-12.",
-            ),
+            element_override: Some(ElementOverride {
+                statement_type: Some(StatementType::DoesNotTripGenerator),
+                ..determination(
+                    OverrideKind::NotSubject,
+                    "Trips the auxiliary bus feeder only.",
+                    "Logic diagram L-12",
+                )
+            }),
             ..element(
                 "e51u",
                 "51UAT",
@@ -879,10 +941,14 @@ fn relay_elements() -> Vec<ProtectionElement> {
             )
         },
         ProtectionElement {
-            not_load_responsive: s("Entered for the time-current plot only; ground element."),
-            not_load_responsive_reference: s("Settings file R1-2025-06, group 1"),
-            applied_on: AppliedOn::Uat,
-            applied_on_basis: s("Feeder to UAT1, drawing E-130"),
+            element_override: Some(ElementOverride {
+                statement_type: Some(StatementType::NotLoadResponsive),
+                ..determination(
+                    OverrideKind::NotSubject,
+                    "Entered for the time-current plot only; ground element.",
+                    "Settings file R1-2025-06, group 1",
+                )
+            }),
             ..element(
                 "e51c",
                 "51C",
@@ -920,6 +986,12 @@ fn relay_elements() -> Vec<ProtectionElement> {
         ProtectionElement {
             current_inputs: vec![s("w2")],
             voltage_input: Some(s("v")),
+            // Another reason than the four statements the standard knows.
+            element_override: Some(determination(
+                OverrideKind::NotSubject,
+                "Out of service since the relay replacement; kept for the record.",
+                "Work order WO-5120",
+            )),
             ..element(
                 "e51vr",
                 "51V-R",
@@ -973,15 +1045,25 @@ fn relay_elements() -> Vec<ProtectionElement> {
                 }),
             )
         },
-        element(
-            "e51vp",
-            "51V-C2",
-            ElementFunction::VoltageControlled(VoltageControlledSettings {
-                control_voltage: Some(16.0),
-                voltage_unit: Some(VoltageUnit::PrimaryKvLineToLine),
-                ..VoltageControlledSettings::default()
+        ProtectionElement {
+            element_override: Some(ElementOverride {
+                statement_type: Some(StatementType::TransmissionLine),
+                ..determination(
+                    OverrideKind::NotSubject,
+                    "Relay of the networked line L1, which is not used exclusively to export energy.",
+                    "One-line E-001",
+                )
             }),
-        ),
+            ..element(
+                "e51vp",
+                "51V-C2",
+                ElementFunction::VoltageControlled(VoltageControlledSettings {
+                    control_voltage: Some(16.0),
+                    voltage_unit: Some(VoltageUnit::PrimaryKvLineToLine),
+                    ..VoltageControlledSettings::default()
+                }),
+            )
+        },
     ]
 }
 
@@ -1196,7 +1278,6 @@ pub fn full_evaluation() -> Evaluation {
         function: FunctionCode::Distance,
         function_text: s("21"),
         direction: Direction::TowardTransmission,
-        scheme: SchemeRole::Standalone,
         trips_generator: true,
         setting_group: s("1"),
         status: Status::NotSupported,
@@ -1246,8 +1327,6 @@ pub fn full_evaluation() -> Evaluation {
             on_gsu: Some(true),
             at_unit: Some(false),
             application_candidates: vec![Application::GsuSync],
-            applied_on_derived: Some(AppliedOn::Gsu),
-            applied_on_resolved: Some(AppliedOn::GeneratingUnit),
             simulation_location: Some(SimulationLocation::GeneratorBus),
             applied_on_element: Some(node_ref("gsu", "T1")),
             nominal_kv: Some(q(22.0, Unit::Kv, "22.000 kV")),

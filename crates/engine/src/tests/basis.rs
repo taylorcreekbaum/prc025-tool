@@ -15,8 +15,8 @@ use crate::catalog::{
     feature_request_sentence, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic,
     BasisOrigin, Catalog, ChoiceId, OptionFamily, FEATURE_REQUEST_CONTACT,
 };
-use crate::model::StudySettings;
-use crate::result::{Application, FunctionCode};
+use crate::model::{Application, StudySettings};
+use crate::result::FunctionCode;
 use crate::{catalog, default_components, default_elements};
 
 /// A name that a table of the rules writes in code form (an id, a value of a

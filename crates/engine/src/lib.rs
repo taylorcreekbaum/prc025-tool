@@ -79,6 +79,8 @@ pub fn new_project() -> Project {
         info: Default::default(),
         study: Default::default(),
         operating_configurations: Vec::new(),
+        assumptions: Vec::new(),
+        basis_notes: Vec::new(),
         nodes: Vec::new(),
         edges: Vec::new(),
         annotations: Vec::new(),

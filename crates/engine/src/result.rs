@@ -26,7 +26,7 @@ use ts_rs::TS;
 
 use crate::catalog::{Assumption, DiagnosticCode, NotSupportedCode, StatusCode};
 use crate::model::{
-    AppliedOn, Direction, ExclusionId, ProjectInfo, ReactiveKind, RestraintEvaluation, SchemeRole,
+    Application, Direction, ExclusionId, ProjectInfo, ReactiveKind, RestraintEvaluation,
     SimulationLocation, StudySettings, TransformerRole,
 };
 
@@ -447,32 +447,6 @@ pub enum FunctionCode {
     TripUnitInstantaneous,
 }
 
-/// Table 1 application of an element.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum Application {
-    /// Synchronous generating unit (Options 1 to 3).
-    SyncGenerator,
-    /// Asynchronous generating unit or aggregation Element (Options 4 to 6).
-    AsyncGenerator,
-    /// Generator side of the GSU, synchronous (Options 7 to 9).
-    GsuSync,
-    /// Generator side of the GSU, asynchronous only (Options 10 to 12).
-    GsuAsync,
-    /// Generator side of the GSU, both types (hybrid rule).
-    GsuHybrid,
-    /// Unit auxiliary transformer (Option 13).
-    Uat,
-    /// High side of the GSU or remote end of the line, synchronous
-    /// (Options 14 to 16).
-    InterconnectionSync,
-    /// The same, asynchronous only (Options 17 to 19).
-    InterconnectionAsync,
-    /// The same, both types (hybrid rule).
-    InterconnectionHybrid,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -514,7 +488,6 @@ pub struct ElementResult {
     /// Display form of `function`, e.g. `21`, `51V-R`, `67 (time)`.
     pub function_text: String,
     pub direction: Direction,
-    pub scheme: SchemeRole,
     pub trips_generator: bool,
     pub setting_group: String,
 
@@ -681,9 +654,6 @@ pub struct Derivation {
     /// `applied_on` decide (architecture 6): two entries for an element
     /// that is both on the GSU and at a unit, otherwise one.
     pub application_candidates: Vec<Application>,
-    /// Application class before and after `applied_on` is considered.
-    pub applied_on_derived: Option<AppliedOn>,
-    pub applied_on_resolved: Option<AppliedOn>,
     /// `location` a simulation result must have to be used by this element
     /// (architecture 8.7). `None` where no simulation option exists.
     pub simulation_location: Option<SimulationLocation>,
