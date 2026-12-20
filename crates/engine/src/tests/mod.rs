@@ -3175,7 +3175,11 @@ fn written_paths() -> WrittenPaths {
     for (_, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();
         let project = load_project(&case["project"].to_string()).unwrap().project;
-        collect_paths(&serde_json::to_value(&project).unwrap(), "", &mut paths.project);
+        collect_paths(
+            &serde_json::to_value(&project).unwrap(),
+            "",
+            &mut paths.project,
+        );
         for node in &project.nodes {
             let written = serde_json::to_value(node).unwrap();
             let kind = written["component"]["type"].as_str().unwrap().to_string();
@@ -3248,9 +3252,7 @@ fn status_text(
         (S::Compliant, Some(K::Calculation)) => ("Compliant (override)", true),
         (S::NonCompliant, None) => ("Non-compliant", false),
         (S::NonCompliant, Some(K::Calculation)) => ("Non-compliant (override)", true),
-        (S::NotApplicable, Some(K::NotSubject)) => {
-            ("Not applicable (engineer's statement)", true)
-        }
+        (S::NotApplicable, Some(K::NotSubject)) => ("Not applicable (engineer's statement)", true),
         (S::NotApplicable, Some(K::Calculation)) if !same_without => {
             ("Not applicable (override)", true)
         }
@@ -3314,15 +3316,27 @@ fn check_override_result(
             .as_object()
             .unwrap_or_else(|| panic!("{at}: {what} is not an object"));
         for key in object.keys() {
-            assert!(allowed.contains(&key.as_str()), "{at}: {what}.{key} is not a key");
+            assert!(
+                allowed.contains(&key.as_str()),
+                "{at}: {what}.{key} is not a key"
+            );
         }
         for key in required {
-            assert!(object.contains_key(*key), "{at}: {what}.{key} is not stated");
+            assert!(
+                object.contains_key(*key),
+                "{at}: {what}.{key} is not stated"
+            );
         }
     };
     keys(
         result,
-        &["kind", "statementType", "selfContained", "fields", "withoutOverride"],
+        &[
+            "kind",
+            "statementType",
+            "selfContained",
+            "fields",
+            "withoutOverride",
+        ],
         &["kind", "selfContained", "fields", "withoutOverride"],
         "overrideResult",
     );
@@ -3567,10 +3581,15 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         for (key, entry) in entries.as_object().unwrap() {
             let at = format!("{name}, basis entry {key}");
             for stated in entry.as_object().unwrap().keys() {
-                assert!(["source", "state"].contains(&stated.as_str()), "{at}: {stated}");
+                assert!(
+                    ["source", "state"].contains(&stated.as_str()),
+                    "{at}: {stated}"
+                );
             }
             let source: BasisSource = parse(&entry["source"], &at);
-            let state = entry.get("state").map(|state| state.as_str().expect("a text"));
+            let state = entry
+                .get("state")
+                .map(|state| state.as_str().expect("a text"));
             let (kind, id) = key.split_once(':').unwrap_or((key.as_str(), ""));
             match kind {
                 // Formed without a calculation: source and state are those
@@ -3601,8 +3620,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     let entered = match kind {
                         "exclusion" => (element.exclusion.as_ref())
                             .map(|claim| serde_json::to_value(claim.exclusion).unwrap()),
-                        _ => (element.element_override.as_ref())
-                            .map(|entered| json!(entered.option)),
+                        _ => {
+                            (element.element_override.as_ref()).map(|entered| json!(entered.option))
+                        }
                     };
                     let entered = entered.unwrap_or_else(|| panic!("{at}: nothing is entered"));
                     if let (Some(state), true) = (state, kind != "override") {
@@ -3935,7 +3955,10 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         });
         let listed = |key: &str| basis.iter().any(|listed| listed == key);
         if !element.enabled {
-            assert!(basis.is_empty(), "{at}: basis of an element that is not enabled");
+            assert!(
+                basis.is_empty(),
+                "{at}: basis of an element that is not enabled"
+            );
         }
 
         // The override: an election has the entry `elected:<id>` and no
@@ -3944,7 +3967,10 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         let elected = listed(&format!("elected:{element_id}"));
         let overridden = listed(&format!("override:{element_id}"));
         let override_result = expectation.get("overrideResult");
-        let entered = element.element_override.as_ref().filter(|_| element.enabled);
+        let entered = element
+            .element_override
+            .as_ref()
+            .filter(|_| element.enabled);
         assert_eq!(
             entered.is_some(),
             elected || overridden,
@@ -3980,9 +4006,14 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         match status {
             Some(status) => {
                 let same_without = without.is_some_and(|(_, without)| without == status);
-                let (text, by_override) = status_text(status, kind, same_without)
-                    .unwrap_or_else(|| panic!("{at}: {status:?} with an override of kind {kind:?}"));
-                for (key, follows) in [("statusText", json!(text)), ("byOverride", json!(by_override))] {
+                let (text, by_override) =
+                    status_text(status, kind, same_without).unwrap_or_else(|| {
+                        panic!("{at}: {status:?} with an override of kind {kind:?}")
+                    });
+                for (key, follows) in [
+                    ("statusText", json!(text)),
+                    ("byOverride", json!(by_override)),
+                ] {
                     match expectation.get(key) {
                         Some(stated) => assert_eq!(
                             *stated, follows,
@@ -4052,8 +4083,11 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         let application = (expectation.get("application"))
             .map(|application| parse::<Application>(application, &at));
         let zone = expectation.get("zoneUnitIds").map(strings);
-        let selected = override_result
-            .is_some_and(|result| strings(&result["fields"]).iter().any(|f| f == "application"));
+        let selected = override_result.is_some_and(|result| {
+            strings(&result["fields"])
+                .iter()
+                .any(|f| f == "application")
+        });
         if let Some(rule) = rule {
             use Application as A;
             let class = match rule {
@@ -4077,7 +4111,11 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 && matches!(element.function, ElementFunction::Overcurrent(_));
             let applications: &[Application] = match rule {
                 4 => &[A::Uat],
-                6 => &[A::InterconnectionSync, A::InterconnectionAsync, A::InterconnectionHybrid],
+                6 => &[
+                    A::InterconnectionSync,
+                    A::InterconnectionAsync,
+                    A::InterconnectionHybrid,
+                ],
                 7 => &[A::GsuHybrid],
                 8 if directional => &[A::SyncGenerator, A::GsuSync],
                 8 => &[A::SyncGenerator],
@@ -4133,8 +4171,13 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         "{at}: a unit behind that is not in the generator zone"
                     );
                     match rule {
-                        9 | 11 => assert_eq!(behind.len(), zone.len(), "{at}: B equals Z in row {rule}"),
-                        10 => assert!(behind.len() < zone.len(), "{at}: B is smaller than Z in row 10"),
+                        9 | 11 => {
+                            assert_eq!(behind.len(), zone.len(), "{at}: B equals Z in row {rule}")
+                        }
+                        10 => assert!(
+                            behind.len() < zone.len(),
+                            "{at}: B is smaller than Z in row 10"
+                        ),
                         _ => {}
                     }
                 }
@@ -4234,7 +4277,10 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         element
     }
     fn remove(value: &mut Value, key: &str) {
-        assert!(value.as_object_mut().unwrap().remove(key).is_some(), "no key {key}");
+        assert!(
+            value.as_object_mut().unwrap().remove(key).is_some(),
+            "no key {key}"
+        );
     }
     fn basis(value: &mut Value) -> &mut Vec<Value> {
         value["basis"].as_array_mut().unwrap()
@@ -4280,7 +4326,9 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         ),
         (
             "t11-neutral-side-ct",
-            |case| basis(element(case, "rd-51")).push(json!("assumption:units-at-gross-capability")),
+            |case| {
+                basis(element(case, "rd-51")).push(json!("assumption:units-at-gross-capability"))
+            },
             "is not a key of the record",
         ),
         (
@@ -4303,7 +4351,10 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         ),
         (
             "v06-relay-between-unit-and-gsu",
-            |case| basis(element(case, "r1-51")).retain(|key| key != "assumption:application-by-ct-position"),
+            |case| {
+                basis(element(case, "r1-51"))
+                    .retain(|key| key != "assumption:application-by-ct-position")
+            },
             "application-by-ct-position is listed",
         ),
         // The application of the rules before this revision: the rows of
@@ -4316,7 +4367,10 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         ),
         (
             "v08-unit-count-not-entered",
-            |case| element(case, "rf-51")["options"] = json!({ "5b": { "availability": "missingInputs" } }),
+            |case| {
+                element(case, "rf-51")["options"] =
+                    json!({ "5b": { "availability": "missingInputs" } })
+            },
             "option 5b is not in the cell of GsuAsync",
         ),
         (
@@ -4348,7 +4402,12 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         ),
         (
             "figure3-line-relays-two-grids",
-            |case| remove(&mut element(case, "r2-51")["overrideResult"]["withoutOverride"], "marginPercent"),
+            |case| {
+                remove(
+                    &mut element(case, "r2-51")["overrideResult"]["withoutOverride"],
+                    "marginPercent",
+                )
+            },
             "governing option and margin are stated for a verdict",
         ),
         // The mark "extends Table 1": left out, and stated without an entry.
@@ -4365,13 +4424,16 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         // The record of the study: the source and the state of an entry.
         (
             "v09-option-5b-vector-sum",
-            |case| case["expected"]["basis"]["choice:capability-sum"]["source"] = json!("userSelected"),
+            |case| {
+                case["expected"]["basis"]["choice:capability-sum"]["source"] = json!("userSelected")
+            },
             "basis entry choice:capability-sum: source",
         ),
         (
             "v11-open-device-and-unit-behind-uat",
             |case| {
-                case["expected"]["basis"]["assumption:switching-state-as-drawn"]["state"] = json!("52-x")
+                case["expected"]["basis"]["assumption:switching-state-as-drawn"]["state"] =
+                    json!("52-x")
             },
             "basis entry assumption:switching-state-as-drawn: state",
         ),
@@ -4390,7 +4452,8 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             check_case(name, &case, &paths)
         }));
-        let payload = outcome.expect_err(&format!("{name}: the altered fixture passes ({message})"));
+        let payload =
+            outcome.expect_err(&format!("{name}: the altered fixture passes ({message})"));
         let failure = payload
             .downcast_ref::<String>()
             .cloned()
