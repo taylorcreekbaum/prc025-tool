@@ -1546,6 +1546,101 @@ fn invalid_project(text: &str) -> String {
     }
 }
 
+/// Architecture 20.2, step 4: an object is read by its keys. The typed
+/// parser would read one from a list, by the position of the values, and a
+/// value of an enumeration from an object; the loader refuses both, in a
+/// file of either version, so that no selection is entered by position and
+/// no row of the migration is passed over.
+#[test]
+fn a_list_is_not_read_as_an_object() {
+    let element = |extra: Value| {
+        let mut element = json!({ "id": "e", "function": { "type": "overcurrent" } });
+        for (key, value) in extra.as_object().unwrap() {
+            element[key] = value.clone();
+        }
+        json!([{ "id": "r", "component": { "type": "relay", "elements": [element] } }])
+    };
+    for version in [1, 2] {
+        let file = |key: &str, value: Value| {
+            let mut file = json!({ "schemaVersion": version });
+            file[key] = value;
+            file.to_string()
+        };
+        for (key, value, path) in [
+            ("study", json!([]), "study"),
+            ("study", json!(["atFullVoltage"]), "study"),
+            ("info", json!([]), "info"),
+            (
+                "nodes",
+                json!([["n", "", 0, 0, 0, null, "", { "type": "bus" }]]),
+                "nodes[0]",
+            ),
+            (
+                "nodes",
+                json!([{ "id": "n", "component": ["bus"] }]),
+                "nodes[0].component",
+            ),
+            (
+                "nodes",
+                element(json!({ "function": ["overcurrent"] })),
+                "nodes[0].component.elements[0].function",
+            ),
+            (
+                "edges",
+                json!([{ "id": "e", "kind": "power", "from": ["a", "t"], "to": { "node": "b", "port": "t" } }]),
+                "edges[0].from",
+            ),
+        ] {
+            assert_eq!(
+                invalid_project(&file(key, value)),
+                format!("{path}: invalid type: sequence, expected an object"),
+                "version {version}"
+            );
+        }
+        // An enumeration is a text, not an object that holds the text as
+        // its key.
+        assert_eq!(
+            invalid_project(&file("study", json!({ "restraintEvaluation": { "atFullVoltage": null } }))),
+            "study.restraintEvaluation: invalid type: map, expected a string",
+            "version {version}"
+        );
+    }
+    // The keys that only file format 2 has.
+    let file = |key: &str, value: Value| {
+        let mut file = json!({ "schemaVersion": 2 });
+        file[key] = value;
+        file.to_string()
+    };
+    for (key, value, path) in [
+        (
+            "nodes",
+            element(json!({ "elementOverride": ["notSubject"] })),
+            "nodes[0].component.elements[0].elementOverride",
+        ),
+        (
+            "nodes",
+            element(json!({ "elementOverride": { "kind": "calculation", "load": [100.0, 20.0] } })),
+            "nodes[0].component.elements[0].elementOverride.load",
+        ),
+        ("assumptions", json!([["ua-1", "", "A statement"]]), "assumptions[0]"),
+        ("basisNotes", json!([["choice:capability-sum", "A note"]]), "basisNotes[0]"),
+        (
+            "operatingConfigurations",
+            json!([["all", "All units", ["g1"]]]),
+            "operatingConfigurations[0]",
+        ),
+    ] {
+        assert_eq!(
+            invalid_project(&file(key, value)),
+            format!("{path}: invalid type: sequence, expected an object")
+        );
+    }
+    assert_eq!(
+        invalid_project(&file("study", json!({ "capabilitySum": { "arithmetic": null } }))),
+        "study.capabilitySum: invalid type: map, expected a string"
+    );
+}
+
 /// Architecture 20.2, step 4: the message of a refused value begins with
 /// its JSON path, also inside the tagged objects that serde reads as a
 /// whole.
@@ -1618,6 +1713,33 @@ fn load_errors_name_the_path_of_the_value() {
     ] {
         assert_eq!(invalid_project(&relay(element)), expected);
     }
+    // Several parts lack the same key: the first in the order of the file
+    // is named, not the list or the object that holds them.
+    let relay = |elements: Value| {
+        json!({ "schemaVersion": 2, "nodes": [{ "id": "r", "component": {
+            "type": "relay", "elements": elements
+        } }] })
+        .to_string()
+    };
+    let no_kind = |id: &str| json!({ "id": id, "function": { "type": "overcurrent" }, "elementOverride": {} });
+    let complete = json!({ "id": "ok", "function": { "type": "overcurrent" } });
+    assert_eq!(
+        invalid_project(&relay(json!([no_kind("a"), no_kind("b")]))),
+        "nodes[0].component.elements[0].elementOverride: missing field `kind`"
+    );
+    assert_eq!(
+        invalid_project(&relay(json!([complete, no_kind("a"), no_kind("b")]))),
+        "nodes[0].component.elements[1].elementOverride: missing field `kind`"
+    );
+    assert_eq!(
+        invalid_project(&relay(json!([{ "function": { "type": "distance" } }, {}]))),
+        "nodes[0].component.elements[0]: missing field `id`"
+    );
+    let two_keys = r#"{"schemaVersion":2,"nodes":[{"id":"t","component":{"type":"transformer2W","impedance":{"entry":{}},"detc":{}}}]}"#;
+    assert_eq!(
+        invalid_project(two_keys),
+        "nodes[0].component.detc: missing field `type`"
+    );
     let no_config = r#"{"schemaVersion":2,"nodes":[{"id":"r","component":{"type":"relay","inputs":[{"id":"i"}]}}]}"#;
     assert_eq!(
         invalid_project(no_config),
@@ -1729,6 +1851,39 @@ fn display_only_values_never_stop_a_file() {
     assert_eq!(loaded.project.saved_by, None);
     assert!(loaded.project.annotations.is_empty());
     // None of it is study data.
+    assert_eq!(
+        study_fingerprint(&loaded.project),
+        study_fingerprint(&samples::full_project())
+    );
+
+    // A display-only object written as a list of its values is not read
+    // by position (step 5 would refuse it): it cannot be read, and like
+    // every display-only value it is reset or left out with a warning.
+    let mut value = serde_json::to_value(samples::full_project()).unwrap();
+    value["savedBy"] = json!(["PRC-025 Loadability Studio", "9.9"]);
+    value["annotations"] = json!([["a1", 10.0, 20.0, "A note"]]);
+    value["nodes"][bus]["component"]["style"] = json!({ "bar": null });
+    value["edges"][0]["waypoints"] = json!([[1.0, 2.0], {"x": 3.0, "y": 4.0}]);
+    let loaded = load_project(&value.to_string()).unwrap();
+    let mut paths: Vec<&str> = loaded
+        .warnings
+        .iter()
+        .inspect(|w| assert_eq!(w.code, "display-value-reset", "{w:?}"))
+        .map(|w| w.path.as_str())
+        .collect();
+    paths.sort_unstable();
+    let mut expected = vec![
+        "savedBy".to_string(),
+        "annotations[0]".to_string(),
+        format!("nodes[{bus}].component.style"),
+        "edges[0].waypoints[0]".to_string(),
+    ];
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+    assert_eq!(
+        loaded.project.edges[0].waypoints,
+        [DiagramPoint { x: 3.0, y: 4.0 }]
+    );
     assert_eq!(
         study_fingerprint(&loaded.project),
         study_fingerprint(&samples::full_project())
@@ -2671,6 +2826,7 @@ const V1_CASES: &[(&str, &str)] = fixtures!("v1":
     "k-statements-not-carried-over",
     "l-line-not-export-only",
     "m-study-choices",
+    "n-keys-of-version-2",
 );
 
 fn parse<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> T {
@@ -2687,8 +2843,56 @@ fn strings(value: &Value) -> Vec<String> {
         .collect()
 }
 
+/// Whether `path` (architecture 19.1) names a key that `target` writes:
+/// every key of the path exists in the object before it, and every index in
+/// its list. Below a value that is not entered (`null`) the target writes
+/// nothing, and the rest of the path is not checked there: the path of a
+/// missing input is used also while its object is `null`
+/// (`elementOverride.reason`).
+fn path_is_written(target: &Value, path: &str) -> bool {
+    let mut value = target;
+    for segment in path.split('.').filter(|segment| !segment.is_empty()) {
+        let mut parts = segment.split('[');
+        let key = parts.next().unwrap();
+        if value.is_null() {
+            return true;
+        }
+        let Some(next) = value.get(key) else {
+            return false;
+        };
+        value = next;
+        for index in parts {
+            if value.is_null() {
+                return true;
+            }
+            let position = index.trim_end_matches(']').parse::<usize>().ok();
+            let Some(next) = position.and_then(|position| value.get(position)) else {
+                return false;
+            };
+            value = next;
+        }
+    }
+    true
+}
+
 #[test]
 fn case_fixtures_follow_the_contract() {
+    // The check of the paths can fail.
+    let written = json!({ "component": { "detc": null, "inputs": [{ "config": {} }] } });
+    for (path, known) in [
+        ("", true),
+        ("component", true),
+        ("component.detc", true),
+        ("component.detc.inServiceKv", true),
+        ("component.inputs[0].config", true),
+        ("component.exportBasis", false),
+        ("component.inputs[1].config", false),
+        ("component.inputs[0].ratio", false),
+        ("exportBasis", false),
+    ] {
+        assert_eq!(path_is_written(&written, path), known, "{path}");
+    }
+
     use crate::result::{
         Availability, CharacteristicOrientation, ExclusionCheck, LocationClass, MeasurementUse,
         SplitOutcome, Status,
@@ -2715,7 +2919,20 @@ fn case_fixtures_follow_the_contract() {
         let node_ids: BTreeSet<&str> = project.nodes.iter().map(|n| n.id.as_str()).collect();
         let mut element_ids = BTreeSet::new();
         let mut input_ids = BTreeSet::new();
+        // Every protective element as the project writes it, by id.
+        let mut written_elements = std::collections::BTreeMap::new();
         for node in &project.nodes {
+            let elements = match &node.component {
+                Component::Relay(relay) => relay.elements.as_slice(),
+                Component::Breaker(breaker) => breaker
+                    .trip_unit
+                    .as_ref()
+                    .map_or(&[][..], |trip_unit| trip_unit.elements.as_slice()),
+                _ => &[],
+            };
+            for element in elements {
+                written_elements.insert(element.id.as_str(), serde_json::to_value(element).unwrap());
+            }
             match &node.component {
                 Component::Relay(relay) => {
                     element_ids.extend(relay.elements.iter().map(|e| e.id.as_str()));
@@ -2801,20 +3018,21 @@ fn case_fixtures_follow_the_contract() {
                                     || element_ids.contains(id),
                                 "{at}: missing input at {id}"
                             );
+                            // The path names a key that the target writes
+                            // (architecture 19.1 and 19.2): a path into a
+                            // field that the model no longer has fails.
                             let path = missing["path"].as_str().unwrap();
-                            let root = path.split(['.', '[']).next().unwrap();
-                            let known = if id == "project" {
-                                // Target `project` (architecture 19.2).
-                                serde_json::to_value(project).unwrap().get(root).is_some()
-                            } else if node_ids.contains(id) {
-                                root == "component"
+                            let target = if id == "project" {
+                                serde_json::to_value(project).unwrap()
+                            } else if let Some(node) = project.nodes.iter().find(|n| n.id == id) {
+                                serde_json::to_value(node).unwrap()
                             } else {
-                                serde_json::to_value(default_elements()[0].element.clone())
-                                    .unwrap()
-                                    .get(root)
-                                    .is_some()
+                                written_elements[id].clone()
                             };
-                            assert!(known, "{at}: missing input path {path}");
+                            assert!(
+                                path_is_written(&target, path),
+                                "{at}: missing input path {path} at {id}"
+                            );
                         }
                     }
                     "locationClass" => {
@@ -3143,25 +3361,28 @@ fn every_v1_case_is_tested() {
         "k-statements-not-carried-over",
         "l-line-not-export-only",
         "m-study-choices",
+        "n-keys-of-version-2",
     ];
     let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
     assert_eq!(files, tested);
     for name in tested {
         let loaded = v1_case(name);
         // Every key of version 1 is carried over, converted or dropped by
-        // the step: nothing but a note is left, and only the two keys that
-        // version 1 did not know either are reported as unknown.
+        // the step: nothing but a note is left. Reported as unknown are
+        // only the keys that version 1 did not know: two that version 2
+        // does not know either, and the keys of version 2 that the last
+        // case holds.
         let unknown = loaded
             .warnings
             .iter()
             .filter(|w| w.code == "unknown-field")
             .count();
-        assert_eq!(
-            unknown,
-            if name == "g-unknown-keys" { 2 } else { 0 },
-            "{name}: {:?}",
-            loaded.warnings
-        );
+        let expected = match name {
+            "g-unknown-keys" => 2,
+            "n-keys-of-version-2" => 8,
+            _ => 0,
+        };
+        assert_eq!(unknown, expected, "{name}: {:?}", loaded.warnings);
         assert_eq!(
             loaded.warnings.len() - unknown,
             migration_notes(&loaded).len(),
@@ -3650,6 +3871,183 @@ fn v1_unknown_keys_of_consumed_objects_are_reported() {
         "unknown-field",
         "nodes[1].component.programmed.frequencyHz"
     ));
+}
+
+/// Architecture 20.3, item 6: a key that version 1 did not know is not read,
+/// whatever version 2 would make of it. Version 1 ignored such keys, so a
+/// version 1 file cannot take an element out of the study by an override,
+/// open Option 5b by tolerances, or enter a choice, a configuration, an
+/// assumption or a note.
+#[test]
+fn v1_keys_of_version_2_are_not_read() {
+    let loaded = v1_case("n-keys-of-version-2");
+    let mut unknown: Vec<&str> = loaded
+        .warnings
+        .iter()
+        .filter(|w| w.code == "unknown-field")
+        .inspect(|w| assert!(w.message.contains("not a key of file format 1"), "{w:?}"))
+        .map(|w| w.path.as_str())
+        .collect();
+    unknown.sort_unstable();
+    assert_eq!(
+        unknown,
+        [
+            "assumptions",
+            "basisNotes",
+            "nodes[0].component.reportedMva",
+            "nodes[2].component.elements[0].elementOverride",
+            "nodes[2].component.elements[1].pickupTolerance",
+            "nodes[2].component.elements[1].timeTolerance",
+            "operatingConfigurations",
+            "study.capabilitySum",
+        ]
+    );
+    let project = &loaded.project;
+    assert!(project.operating_configurations.is_empty());
+    assert!(project.assumptions.is_empty());
+    assert!(project.basis_notes.is_empty());
+    // The rows of the step still apply: the comparison version 1 made is
+    // entered, the choices it did not have stay "not entered".
+    assert_eq!(
+        project.study,
+        StudySettings {
+            restraint_evaluation: Some(RestraintEvaluation::AtCalculatedVoltage),
+            ..Default::default()
+        }
+    );
+    // No element leaves the study and none gains Option 5b.
+    for element in &relay_of(&loaded, "r1").elements {
+        assert!(element.enabled, "{}", element.id);
+        assert_eq!(element.element_override, None, "{}", element.id);
+        assert_eq!(element.pickup_tolerance, None, "{}", element.id);
+        assert_eq!(element.time_tolerance, None, "{}", element.id);
+        assert_eq!(element.current_inputs, ["i"], "{}", element.id);
+    }
+    let Component::AsyncResource(resource) = &project.nodes[0].component else {
+        panic!()
+    };
+    assert_eq!(resource.reported_mva, None);
+    // The same holds for a value that is no object: the key is not read.
+    let by_position = json!({ "schemaVersion": 1, "nodes": [{ "id": "r", "component": {
+        "type": "relay",
+        "elements": [{
+            "id": "e",
+            "function": { "type": "overcurrent" },
+            "elementOverride": ["notSubject"]
+        }]
+    } }] });
+    let loaded = load_project(&by_position.to_string()).unwrap();
+    assert_eq!(relay_of(&loaded, "r").elements[0].element_override, None);
+    assert!(has_warning(
+        &loaded,
+        "unknown-field",
+        "nodes[0].component.elements[0].elementOverride"
+    ));
+}
+
+/// Architecture 20.3, item 5: a dropped key goes without a note only when
+/// its value states nothing. Every other value is quoted in a note, also
+/// one that version 1 did not know.
+#[test]
+fn v1_dropped_keys_never_go_without_a_word() {
+    let file = |study: Value, element: Value, line: Value| {
+        let mut relay_element = json!({ "id": "e", "function": { "type": "overcurrent" } });
+        for (key, value) in element.as_object().unwrap() {
+            relay_element[key] = value.clone();
+        }
+        let mut line_component = json!({ "type": "line" });
+        for (key, value) in line.as_object().unwrap() {
+            line_component[key] = value.clone();
+        }
+        json!({ "schemaVersion": 1, "study": study, "nodes": [
+            { "id": "r", "component": { "type": "relay", "elements": [relay_element] } },
+            { "id": "l", "component": line_component },
+        ] })
+        .to_string()
+    };
+    // What states nothing, and a key that is absent or empty.
+    for (study, element, line) in [
+        (json!({}), json!({}), json!({})),
+        (
+            json!({ "voltageIteration": "converged" }),
+            json!({ "tripsGenerator": true, "appliedOn": "auto", "scheme": "standalone" }),
+            json!({ "exportOnly": true }),
+        ),
+        (
+            json!({ "voltageIteration": null }),
+            json!({ "tripsGenerator": null, "appliedOn": null, "scheme": null }),
+            json!({ "exportOnly": null }),
+        ),
+    ] {
+        let loaded = load_project(&file(study.clone(), element, line)).unwrap();
+        assert_eq!(loaded.warnings, [], "{study}");
+    }
+    // A value that version 1 did not know, one key at a time: one note,
+    // at the place of the row, with the value.
+    let nothing = || json!({});
+    for (study, element, line, path, value) in [
+        (json!({ "voltageIteration": 7 }), nothing(), nothing(), "study", "7"),
+        (
+            json!({ "voltageIteration": "bogus" }),
+            nothing(),
+            nothing(),
+            "study",
+            "\"bogus\"",
+        ),
+        (
+            nothing(),
+            json!({ "tripsGenerator": "false" }),
+            nothing(),
+            "nodes[0].component.elements[0]",
+            "\"false\"",
+        ),
+        (
+            nothing(),
+            json!({ "tripsGenerator": 0 }),
+            nothing(),
+            "nodes[0].component.elements[0]",
+            "(0)",
+        ),
+        (
+            nothing(),
+            nothing(),
+            json!({ "exportOnly": "false" }),
+            "nodes[1].component",
+            "\"false\"",
+        ),
+        (
+            nothing(),
+            nothing(),
+            json!({ "exportOnly": 0 }),
+            "nodes[1].component",
+            "(0)",
+        ),
+    ] {
+        let loaded = load_project(&file(study, element, line)).unwrap();
+        let notes = migration_notes(&loaded);
+        assert_eq!(loaded.warnings.len(), 1, "{path} {value}: {:?}", loaded.warnings);
+        assert_eq!(notes.len(), 1, "{path} {value}");
+        assert_eq!(notes[0].0, path);
+        assert!(notes[0].1.contains(value), "{}", notes[0].1);
+        assert!(notes[0].1.contains("not carried over"), "{}", notes[0].1);
+        // The element is evaluated: nothing takes it out of the study.
+        let element = &relay_of(&loaded, "r").elements[0];
+        assert!(element.enabled && element.element_override.is_none());
+    }
+    // An object that the step consumes whole and that is no object: the
+    // typed parser never sees the key, so the step says that nothing of it
+    // was read.
+    let consumed = json!({ "schemaVersion": 1, "nodes": [
+        { "id": "r", "component": { "type": "relay", "programmed": [5000, 5] } },
+        { "id": "t", "component": { "type": "transformer2W", "role": "uat", "tap": "detc" } },
+    ] });
+    let loaded = load_project(&consumed.to_string()).unwrap();
+    for path in ["nodes[0].component.programmed", "nodes[1].component.tap"] {
+        let told = notes_at(&loaded, path);
+        assert_eq!(told.len(), 1, "{path}: {:?}", loaded.warnings);
+        assert!(told[0].contains("is not an object"), "{told:?}");
+    }
+    assert_eq!(loaded.warnings.len(), 2, "{:?}", loaded.warnings);
 }
 
 #[test]

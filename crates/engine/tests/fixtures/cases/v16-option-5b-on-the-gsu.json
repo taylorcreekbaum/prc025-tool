@@ -1,8 +1,8 @@
 {
   "id": "v16-option-5b-on-the-gsu",
-  "title": "A relay that carries the whole asynchronous plant is evaluated under the GSU rows: Option 11, and Option 5b is not open to it",
+  "title": "A relay that carries the whole asynchronous plant is evaluated under the GSU rows: Option 11 and no Option 5b. Option 5b is reached there only by the engineer's override with its reason",
   "source": "Verification finding V-16",
-  "notes": "CT-T is between the collector bus and the GSU and carries every resource of the generator zone: application gsuAsync, Option 11 = 4,510.5 A; the pickup of 4,000 A does not meet it (rt-51-auto: NonCompliant). Option 5b is not among its options; the capability at 900 s, 3,469.6 A as the vector sum (the default of the choice capability-sum) and 3,690 A as the arithmetic sum, would have let the 4,000 A pickup pass it. rt-51-override: the engineer selects the rows of the generating unit by an override of kind calculation with application = asyncGenerator, its reason, author and date; the application is asyncGenerator, Option 5a is the same 4,510.5 A and is not met, and Option 5b is notAvailable: NonCompliant. rt-51-no-basis: the same override with an empty reason is Incomplete (inputs-missing), with elementOverride.reason as the missing input.",
+  "notes": "CT-T is between the collector bus and the GSU and carries every resource of the generator zone: application gsuAsync, Option 11 = 4,510.5 A; the pickup of 4,000 A does not meet it (rt-51-auto: NonCompliant). Option 5b is not in the derived cell (design rules, section 6, rule 1, and section 14.4), although the capability curve and the tolerances of the element are entered. rt-51-override: the engineer selects the rows of the generating unit by an override of kind calculation with application = asyncGenerator, its reason, author and date. The rules name this as the one way Option 5b is reached outside the derived cell. The application is asyncGenerator; Option 5a is the same 4,510.5 A and is not met. Option 5b is available, because everything its test reads is entered: the capability curve of the resource with its reference, the curve of the element, the low side of the pickup tolerance and both terms of the time tolerance (each entered as 0). V = 345 x 22 / 346.5 = 21.905 kV. The curve of the resource is 1.1 up to 10 s and 1.0 from there on. Capability by the vector sum (the default of the choice capability-sum): 3,783.5 A just before 10 s and 3,469.6 A just before 900 s; by the arithmetic sum 4,006.3 A and 3,690.0 A. The element (IEEE very inverse, time dial 3, pickup 4,000 A) cannot operate within tau below I_op(tau) = 4000 x sqrt(1 + 19.61 / (tau / 3 - 0.491)): 11,242 A at 10 s and 4,128.9 A at 900 s. The limiting time is 900 s and the clearance is 4128.9 / 3469.6 - 1 = +19.0 % (4128.9 / 3690.0 - 1 = +11.9 % by the arithmetic sum, so the choice does not change the outcome). Option 5b is met and governs: Compliant, shown as \"Compliant (override)\". The same setting without the override is the NonCompliant of rt-51-auto: the verdict of rt-51-override rests on the engineer's determination, and the record shows it with its reason. rt-51-no-basis: the same override with an empty reason is Incomplete (inputs-missing), with elementOverride.reason as the missing input.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -442,8 +442,13 @@
         "application": "asyncGenerator",
         "onGsu": true,
         "atUnit": false,
-        "status": "nonCompliant",
-        "statusCode": "meets-no-option",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "capabilityCurrent": {
+          "arithmetic": 3690.0,
+          "vector": 3469.6,
+          "limitingTimeS": 900.0
+        },
         "options": {
           "5a": {
             "availability": "available",
@@ -452,9 +457,14 @@
             "met": false
           },
           "5b": {
-            "availability": "notAvailable"
+            "availability": "available",
+            "met": true,
+            "clearancePercent": 19.0
           }
-        }
+        },
+        "diagnosticsAbsent": [
+          "choice-changes-outcome"
+        ]
       },
       "rt-51-no-basis": {
         "status": "incomplete",

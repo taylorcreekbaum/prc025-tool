@@ -2,7 +2,7 @@
   "id": "v17-statements-need-a-basis",
   "title": "A statement that a relay is on a line not used exclusively to export energy, with and without its reason; a statement that an element is not load-responsive, with and without its reference",
   "source": "Verification finding V-17",
-  "notes": "A statement is an override of kind notSubject on the element, with its statementType, reason, reference, author and date. r1-51, on line L1, carries the statement that the relay is on a Transmission line not used exclusively to export energy (transmissionLine), complete: it is NotApplicable by that statement (not-subject-by-statement). G1 still reaches the grid through L2, so statement-on-only-path is not raised. r2-51, on line L2, carries the same statement with an empty reason: it is Incomplete (inputs-missing) until the reason is entered. A statement that an element is not load-responsive (notLoadResponsive) needs its reference in the same way: r0-claimed is NotApplicable by statement, and r0-claimed-no-evidence, whose reference is empty, is Incomplete with elementOverride.reference as the missing input. r0-51, without a statement, is evaluated: Option 15a = 2619.3 A, met.",
+  "notes": "A statement is an override of kind notSubject on the element, with its statementType, reason, reference, author and date. r1-51, on line L1, carries the statement that the relay is on a Transmission line not used exclusively to export energy (transmissionLine), complete: it is NotApplicable by that statement (not-subject-by-statement). G1 still reaches the grid through L2, so statement-on-only-path is not raised. r2-51, on line L2, carries the same statement with an empty reason: it is Incomplete (inputs-missing) until the reason is entered, with elementOverride.reason as the missing input. A statement that an element is not load-responsive (notLoadResponsive) needs its reference in the same way: r0-claimed is NotApplicable by statement, and r0-claimed-no-evidence, whose reference is empty, is Incomplete with elementOverride.reference as the missing input. r0-51, without a statement, is evaluated: Option 15a = 2619.3 A, met.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -503,8 +503,8 @@
         "statusCode": "inputs-missing",
         "missing": [
           {
-            "at": "l2",
-            "path": "component.exportBasis"
+            "at": "r2-51",
+            "path": "elementOverride.reason"
           }
         ]
       }

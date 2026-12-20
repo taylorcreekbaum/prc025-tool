@@ -712,369 +712,272 @@ fn take(object: &mut Map<String, Value>, key: &str) -> Option<Value> {
     object.remove(key).filter(|v| !v.is_null())
 }
 
-/// What file format 1 held under a key.
-#[derive(Clone, Copy)]
-enum V1 {
-    /// A value without keys of its own: a number, a text, a list of texts.
-    Value,
-    /// An object with these keys.
-    Object(V1Keys),
-    /// A list of objects with these keys.
-    List(V1Keys),
-    /// An object whose keys follow from its `type`.
-    Tagged(&'static [(&'static str, V1Keys)]),
+/// Remove the object `key` that the step consumes whole (`programmed`,
+/// `tap`) and return it; empty when the key is absent or null. A value of
+/// another kind is no object of version 1: nothing of it is read, and a
+/// note says so, because the typed parser never sees the key.
+fn take_object(
+    object: &mut Map<String, Value>,
+    key: &str,
+    path: &str,
+    notes: &mut Vec<LoadWarning>,
+) -> Map<String, Value> {
+    match take(object, key) {
+        None => Map::new(),
+        Some(Value::Object(found)) => found,
+        Some(other) => {
+            note(
+                notes,
+                format!("{path}.{key}"),
+                &format!(
+                    "\"{key}\" is not an object ({other}) and could not be read. Nothing of it is carried over: the values it would hold are not entered."
+                ),
+            );
+            Map::new()
+        }
+    }
 }
 
-type V1Keys = &'static [(&'static str, V1)];
+/// The keys file format 1 knew in one object: the model of the version that
+/// wrote such files, which no longer changes.
+struct V1Object {
+    /// The keys that hold a value without keys of its own (a number, a text,
+    /// a list of texts), separated by spaces.
+    values: &'static str,
+    /// The keys that hold objects.
+    parts: &'static [(&'static str, V1Part)],
+}
 
-/// The keys file format 1 knew, object by object: the model of the version
-/// that wrote such files, which no longer changes. Version 1 ignored every
-/// other key, and [`keep_v1_keys`] makes the step do the same.
-const V1_PROJECT: V1Keys = &[
-    ("schemaVersion", V1::Value),
-    ("info", V1::Object(V1_INFO)),
-    ("study", V1::Object(V1_STUDY)),
-    ("nodes", V1::List(V1_NODE)),
-    ("edges", V1::List(V1_EDGE)),
-];
-const V1_INFO: V1Keys = &[
-    ("facilityName", V1::Value),
-    ("entityName", V1::Value),
-    ("ncrId", V1::Value),
-    ("functions", V1::Value),
-    ("region", V1::Value),
-    ("transmissionPlanner", V1::Value),
-    ("capabilityReference", V1::Value),
-    ("documentNumber", V1::Value),
-    ("revision", V1::Value),
-    ("studyDate", V1::Value),
-    ("preparedBy", V1::Object(V1_SIGNATORY)),
-    ("reviewedBy", V1::Object(V1_SIGNATORY)),
-    ("approvedBy", V1::Object(V1_SIGNATORY)),
-    ("revisionHistory", V1::List(V1_REVISION)),
-    ("notes", V1::Value),
-];
-const V1_SIGNATORY: V1Keys = &[
-    ("name", V1::Value),
-    ("title", V1::Value),
-    ("date", V1::Value),
-];
-const V1_REVISION: V1Keys = &[
-    ("revision", V1::Value),
-    ("date", V1::Value),
-    ("description", V1::Value),
-    ("by", V1::Value),
-];
-const V1_STUDY: V1Keys = &[
-    ("voltageIteration", V1::Value),
-    ("restraintEvaluation", V1::Value),
-];
-const V1_NODE: V1Keys = &[
-    ("id", V1::Value),
-    ("name", V1::Value),
-    ("x", V1::Value),
-    ("y", V1::Value),
-    ("rotation", V1::Value),
-    ("size", V1::Value),
-    ("notes", V1::Value),
-    ("component", V1::Tagged(V1_COMPONENTS)),
-];
-const V1_EDGE: V1Keys = &[
-    ("id", V1::Value),
-    ("kind", V1::Value),
-    ("from", V1::Object(V1_PORT)),
-    ("to", V1::Object(V1_PORT)),
-];
-const V1_PORT: V1Keys = &[("node", V1::Value), ("port", V1::Value)];
-const V1_COMPONENTS: &[(&str, V1Keys)] = &[
-    ("bus", &[("type", V1::Value), ("nominalKv", V1::Value)]),
-    ("grid", &[("type", V1::Value), ("nominalKv", V1::Value)]),
+/// What file format 1 held under a key of [`V1Object::parts`].
+enum V1Part {
+    /// An object.
+    Object(&'static V1Object),
+    /// A list of objects.
+    List(&'static V1Object),
+    /// An object whose keys follow from its `type`.
+    Tagged(&'static [(&'static str, V1Object)]),
+}
+
+const fn v1(values: &'static str, parts: &'static [(&'static str, V1Part)]) -> V1Object {
+    V1Object { values, parts }
+}
+
+const V1_PROJECT: V1Object = v1(
+    "schemaVersion",
+    &[
+        ("info", V1Part::Object(&V1_INFO)),
+        ("study", V1Part::Object(&V1_STUDY)),
+        ("nodes", V1Part::List(&V1_NODE)),
+        ("edges", V1Part::List(&V1_EDGE)),
+    ],
+);
+const V1_INFO: V1Object = v1(
+    "facilityName entityName ncrId functions region transmissionPlanner capabilityReference documentNumber revision studyDate notes",
+    &[
+        ("preparedBy", V1Part::Object(&V1_SIGNATORY)),
+        ("reviewedBy", V1Part::Object(&V1_SIGNATORY)),
+        ("approvedBy", V1Part::Object(&V1_SIGNATORY)),
+        ("revisionHistory", V1Part::List(&V1_REVISION)),
+    ],
+);
+const V1_SIGNATORY: V1Object = v1("name title date", &[]);
+const V1_REVISION: V1Object = v1("revision date description by", &[]);
+const V1_STUDY: V1Object = v1("voltageIteration restraintEvaluation", &[]);
+const V1_NODE: V1Object = v1(
+    "id name x y rotation size notes",
+    &[("component", V1Part::Tagged(V1_COMPONENTS))],
+);
+const V1_EDGE: V1Object = v1(
+    "id kind",
+    &[
+        ("from", V1Part::Object(&V1_PORT)),
+        ("to", V1Part::Object(&V1_PORT)),
+    ],
+);
+const V1_PORT: V1Object = v1("node port", &[]);
+const V1_COMPONENTS: &[(&str, V1Object)] = &[
+    ("bus", v1("type nominalKv", &[])),
+    ("grid", v1("type nominalKv", &[])),
     (
         "syncGenerator",
-        &[
-            ("type", V1::Value),
-            ("nameplateMva", V1::Value),
-            ("ratedPf", V1::Value),
-            ("ratedKv", V1::Value),
-            ("grossMwReported", V1::Value),
-            ("electedMw", V1::Value),
-            ("fieldForcing", V1::Object(V1_SIMULATION)),
-        ],
+        v1(
+            "type nameplateMva ratedPf ratedKv grossMwReported electedMw",
+            &[("fieldForcing", V1Part::Object(&V1_SIMULATION))],
+        ),
     ),
     (
         "asyncResource",
-        &[
-            ("type", V1::Value),
-            ("technology", V1::Value),
-            ("unitMva", V1::Value),
-            ("unitCount", V1::Value),
-            ("ratedPf", V1::Value),
-            ("ratedKv", V1::Value),
-            ("electedMw", V1::Value),
-            ("electedMvar", V1::Value),
-            ("capabilityCurve", V1::List(V1_CURVE_POINT)),
-        ],
+        v1(
+            "type technology unitMva unitCount ratedPf ratedKv electedMw electedMvar",
+            &[("capabilityCurve", V1Part::List(&V1_CURVE_POINT))],
+        ),
     ),
-    (
-        "reactiveDevice",
-        &[
-            ("type", V1::Value),
-            ("kind", V1::Value),
-            ("ratedMvar", V1::Value),
-        ],
-    ),
-    ("load", &[("type", V1::Value), ("mva", V1::Value)]),
+    ("reactiveDevice", v1("type kind ratedMvar", &[])),
+    ("load", v1("type mva", &[])),
     (
         "transformer2W",
-        &[
-            ("type", V1::Value),
-            ("role", V1::Value),
-            ("baseMva", V1::Value),
-            ("maxMva", V1::Value),
-            ("hvKv", V1::Value),
-            ("lvKv", V1::Value),
-            ("tap", V1::Object(V1_TAP)),
-            ("zPercent", V1::Value),
-            ("xOverR", V1::Value),
-            ("vectorGroup", V1::Value),
-            ("uatMeasurement", V1::Object(V1_UAT_MEASUREMENT)),
-        ],
+        v1(
+            "type role baseMva maxMva hvKv lvKv zPercent xOverR vectorGroup",
+            &[
+                ("tap", V1Part::Object(&V1_TAP)),
+                ("uatMeasurement", V1Part::Object(&V1_UAT_MEASUREMENT)),
+            ],
+        ),
     ),
-    (
-        "transformer3W",
-        &[
-            ("type", V1::Value),
-            ("role", V1::Value),
-            ("w1Kv", V1::Value),
-            ("w2Kv", V1::Value),
-            ("w3Kv", V1::Value),
-            ("maxMva", V1::Value),
-        ],
-    ),
-    (
-        "line",
-        &[
-            ("type", V1::Value),
-            ("nominalKv", V1::Value),
-            ("exportOnly", V1::Value),
-            ("length", V1::Value),
-        ],
-    ),
+    ("transformer3W", v1("type role w1Kv w2Kv w3Kv maxMva", &[])),
+    ("line", v1("type nominalKv exportOnly length", &[])),
     (
         "breaker",
-        &[
-            ("type", V1::Value),
-            ("normallyOpen", V1::Value),
-            ("tripUnit", V1::Object(V1_TRIP_UNIT)),
-        ],
+        v1(
+            "type normallyOpen",
+            &[("tripUnit", V1Part::Object(&V1_TRIP_UNIT))],
+        ),
     ),
     (
         "ct",
-        &[
-            ("type", V1::Value),
-            ("primaryA", V1::Value),
-            ("secondaryA", V1::Value),
-            ("connection", V1::Value),
-            ("basis", V1::Object(V1_RATIO_BASIS)),
-        ],
+        v1(
+            "type primaryA secondaryA connection",
+            &[("basis", V1Part::Object(&V1_RATIO_BASIS))],
+        ),
     ),
     (
         "vt",
-        &[
-            ("type", V1::Value),
-            ("ratioPrimary", V1::Value),
-            ("ratioSecondary", V1::Value),
-            ("connection", V1::Value),
-            ("basis", V1::Object(V1_RATIO_BASIS)),
-        ],
+        v1(
+            "type ratioPrimary ratioSecondary connection",
+            &[("basis", V1Part::Object(&V1_RATIO_BASIS))],
+        ),
     ),
     (
         "relay",
-        &[
-            ("type", V1::Value),
-            ("manufacturer", V1::Value),
-            ("model", V1::Value),
-            ("preset", V1::Value),
-            ("settingsReference", V1::Value),
-            ("programmed", V1::Object(V1_PROGRAMMED)),
-            ("elements", V1::List(V1_ELEMENT)),
-        ],
+        v1(
+            "type manufacturer model preset settingsReference",
+            &[
+                ("programmed", V1Part::Object(&V1_PROGRAMMED)),
+                ("elements", V1Part::List(&V1_ELEMENT)),
+            ],
+        ),
     ),
 ];
-const V1_SIMULATION: V1Keys = &[
-    ("maxMvar", V1::Value),
-    ("coincidentKv", V1::Value),
-    ("reference", V1::Value),
-];
-const V1_CURVE_POINT: V1Keys = &[("timeS", V1::Value), ("multiple", V1::Value)];
-const V1_TAP: V1Keys = &[
-    ("kind", V1::Value),
-    ("side", V1::Value),
-    ("inServiceKv", V1::Value),
-    ("minKv", V1::Value),
-    ("maxKv", V1::Value),
-];
-const V1_UAT_MEASUREMENT: V1Keys = &[
-    ("currentA", V1::Value),
-    ("busKv", V1::Value),
-    ("generatorMw", V1::Value),
-    ("reference", V1::Value),
-];
-const V1_TRIP_UNIT: V1Keys = &[
-    ("manufacturer", V1::Value),
-    ("model", V1::Value),
-    ("settingsReference", V1::Value),
-    ("sensorA", V1::Value),
-    ("plugA", V1::Value),
-    ("nonAdjustable", V1::Value),
-    ("elements", V1::List(V1_ELEMENT)),
-];
-const V1_RATIO_BASIS: V1Keys = &[("source", V1::Value), ("reference", V1::Value)];
-const V1_PROGRAMMED: V1Keys = &[
-    ("ctPrimaryA", V1::Value),
-    ("ctSecondaryA", V1::Value),
-    ("vtRatio", V1::Value),
-    ("nominalCurrentA", V1::Value),
-    ("nominalVoltageV", V1::Value),
-    ("nominalVoltageBasis", V1::Value),
-    ("baseMva", V1::Value),
-    ("baseKv", V1::Value),
-];
-const V1_ELEMENT: V1Keys = &[
-    ("id", V1::Value),
-    ("label", V1::Value),
-    ("enabled", V1::Value),
-    ("function", V1::Tagged(V1_FUNCTIONS)),
-    ("ct", V1::Value),
-    ("vt", V1::Value),
-    ("direction", V1::Value),
-    ("scheme", V1::Value),
-    ("appliedOn", V1::Value),
-    ("tripsGenerator", V1::Value),
-    ("exclusion", V1::Object(V1_EXCLUSION)),
-    ("optionOverride", V1::Value),
-    ("simulation", V1::Object(V1_SIMULATION)),
-    ("tolerancePercent", V1::Value),
-];
-const V1_EXCLUSION: V1Keys = &[("number", V1::Value), ("justification", V1::Value)];
-const V1_FUNCTIONS: &[(&str, V1Keys)] = &[
+const V1_SIMULATION: V1Object = v1("maxMvar coincidentKv reference", &[]);
+const V1_CURVE_POINT: V1Object = v1("timeS multiple", &[]);
+const V1_TAP: V1Object = v1("kind side inServiceKv minKv maxKv", &[]);
+const V1_UAT_MEASUREMENT: V1Object = v1("currentA busKv generatorMw reference", &[]);
+const V1_TRIP_UNIT: V1Object = v1(
+    "manufacturer model settingsReference sensorA plugA nonAdjustable",
+    &[("elements", V1Part::List(&V1_ELEMENT))],
+);
+const V1_RATIO_BASIS: V1Object = v1("source reference", &[]);
+const V1_PROGRAMMED: V1Object = v1(
+    "ctPrimaryA ctSecondaryA vtRatio nominalCurrentA nominalVoltageV nominalVoltageBasis baseMva baseKv",
+    &[],
+);
+const V1_ELEMENT: V1Object = v1(
+    "id label enabled ct vt direction scheme appliedOn tripsGenerator optionOverride tolerancePercent",
+    &[
+        ("function", V1Part::Tagged(V1_FUNCTIONS)),
+        ("exclusion", V1Part::Object(&V1_EXCLUSION)),
+        ("simulation", V1Part::Object(&V1_SIMULATION)),
+    ],
+);
+const V1_EXCLUSION: V1Object = v1("number justification", &[]);
+const V1_FUNCTIONS: &[(&str, V1Object)] = &[
     (
         "distance",
-        &[
-            ("type", V1::Value),
-            ("shape", V1::Value),
-            ("reach", V1::Value),
-            ("reverseOffset", V1::Value),
-            ("resistiveReach", V1::Value),
-            ("unit", V1::Value),
-            ("mtaDeg", V1::Value),
-            ("lensAngleDeg", V1::Value),
-            ("loadEncroachment", V1::Object(V1_LOAD_ENCROACHMENT)),
-            ("blinders", V1::Object(V1_BLINDERS)),
-        ],
+        v1(
+            "type shape reach reverseOffset resistiveReach unit mtaDeg lensAngleDeg",
+            &[
+                ("loadEncroachment", V1Part::Object(&V1_LOAD_ENCROACHMENT)),
+                ("blinders", V1Part::Object(&V1_BLINDERS)),
+            ],
+        ),
     ),
     (
         "overcurrent",
-        &[
-            ("type", V1::Value),
-            ("kind", V1::Value),
-            ("pickup", V1::Value),
-            ("unit", V1::Value),
-            ("curve", V1::Object(V1_CURVE)),
-        ],
+        v1(
+            "type kind pickup unit",
+            &[("curve", V1Part::Object(&V1_CURVE))],
+        ),
     ),
     (
         "voltageRestrained",
-        &[
-            ("type", V1::Value),
-            ("pickup", V1::Value),
-            ("unit", V1::Value),
-            ("fullRestraintVoltage", V1::Value),
-            ("voltageUnit", V1::Value),
-            ("minimumMultiplier", V1::Value),
-            ("curve", V1::Object(V1_CURVE)),
-        ],
+        v1(
+            "type pickup unit fullRestraintVoltage voltageUnit minimumMultiplier",
+            &[("curve", V1Part::Object(&V1_CURVE))],
+        ),
     ),
     (
         "voltageControlled",
-        &[
-            ("type", V1::Value),
-            ("pickup", V1::Value),
-            ("unit", V1::Value),
-            ("controlVoltage", V1::Value),
-            ("voltageUnit", V1::Value),
-            ("curve", V1::Object(V1_CURVE)),
-        ],
+        v1(
+            "type pickup unit controlVoltage voltageUnit",
+            &[("curve", V1Part::Object(&V1_CURVE))],
+        ),
     ),
 ];
-const V1_LOAD_ENCROACHMENT: V1Keys = &[
-    ("reach", V1::Value),
-    ("positiveAngleDeg", V1::Value),
-    ("negativeAngleDeg", V1::Value),
-];
-const V1_BLINDERS: V1Keys = &[("resistiveReach", V1::Value), ("angleDeg", V1::Value)];
-const V1_CURVE: V1Keys = &[
-    ("family", V1::Value),
-    ("timeDial", V1::Value),
-    ("definiteTimeS", V1::Value),
-    ("points", V1::List(V1_CURVE_POINT)),
-];
+const V1_LOAD_ENCROACHMENT: V1Object = v1("reach positiveAngleDeg negativeAngleDeg", &[]);
+const V1_BLINDERS: V1Object = v1("resistiveReach angleDeg", &[]);
+const V1_CURVE: V1Object = v1(
+    "family timeDial definiteTimeS",
+    &[("points", V1Part::List(&V1_CURVE_POINT))],
+);
 
-/// Remove from a version 1 value every key that version 1 did not know and
-/// report it as `unknown-field` with its version 1 path (architecture 20.3,
-/// item 6). Version 1 ignored such keys. Left in place, a key that version 2
-/// reads would be read with its version 2 meaning: an `elementOverride`
-/// would take an element out of the study, tolerances would open Option 5b,
-/// and no note would say that version 1 read none of it. The rows of the
-/// step run on what is left, so they see the keys of version 1 alone.
+/// Remove from an object of a version 1 file every key that version 1 did
+/// not know, here and in the objects below it, and report each as
+/// `unknown-field` with its version 1 path (architecture 20.3, item 6).
+/// Version 1 ignored such keys. Left in place, a key that version 2 reads
+/// would be read with its version 2 meaning: an `elementOverride` would
+/// take an element out of the study, tolerances would open Option 5b, and
+/// no note would say that version 1 read none of it. The rows of the step
+/// run on what is left, so they see the keys of version 1 alone.
 ///
 /// A value that is not of the kind version 1 had in its place (an object, a
-/// list, a known `type`) is left as it is; the typed parser refuses it.
-fn keep_v1_keys(value: &mut Value, shape: V1, path: &str, notes: &mut Vec<LoadWarning>) {
-    match shape {
-        V1::Value => {}
-        V1::List(keys) => {
-            if let Value::Array(items) = value {
-                for (index, item) in items.iter_mut().enumerate() {
-                    keep_v1_keys(item, V1::Object(keys), &format!("{path}[{index}]"), notes);
+/// list, an object with a known `type`) is left as it is: the loader
+/// refuses it, or the row that consumes it writes a note.
+fn keep_v1_keys(value: &mut Value, known: &V1Object, path: &str, notes: &mut Vec<LoadWarning>) {
+    let Value::Object(object) = value else {
+        return;
+    };
+    let at = |key: &str| {
+        if path.is_empty() {
+            key.to_string()
+        } else {
+            format!("{path}.{key}")
+        }
+    };
+    let unknown: Vec<String> = object
+        .keys()
+        .filter(|key| {
+            !known.values.split(' ').any(|value| value == *key)
+                && !known.parts.iter().any(|(part, _)| part == key)
+        })
+        .cloned()
+        .collect();
+    for key in unknown {
+        object.remove(&key);
+        notes.push(LoadWarning {
+            code: "unknown-field".to_string(),
+            path: at(&key),
+            message: format!(
+                "\"{key}\" is not a key of file format 1, which ignored it. It is not read and will not be written when the project is saved."
+            ),
+        });
+    }
+    for (key, part) in known.parts {
+        let Some(child) = object.get_mut(*key) else {
+            continue;
+        };
+        match part {
+            V1Part::Object(keys) => keep_v1_keys(child, keys, &at(key), notes),
+            V1Part::List(keys) => {
+                if let Value::Array(items) = child {
+                    for (index, item) in items.iter_mut().enumerate() {
+                        keep_v1_keys(item, keys, &format!("{}[{index}]", at(key)), notes);
+                    }
                 }
             }
-        }
-        V1::Tagged(variants) => {
-            let tag = value.get("type").and_then(Value::as_str);
-            if let Some((_, keys)) = variants.iter().find(|(name, _)| Some(*name) == tag) {
-                keep_v1_keys(value, V1::Object(keys), path, notes);
-            }
-        }
-        V1::Object(keys) => {
-            let Value::Object(object) = value else {
-                return;
-            };
-            let at = |key: &str| {
-                if path.is_empty() {
-                    key.to_string()
-                } else {
-                    format!("{path}.{key}")
-                }
-            };
-            let unknown: Vec<String> = object
-                .keys()
-                .filter(|key| !keys.iter().any(|(known, _)| known == key))
-                .cloned()
-                .collect();
-            for key in unknown {
-                object.remove(&key);
-                notes.push(LoadWarning {
-                    code: "unknown-field".to_string(),
-                    path: at(&key),
-                    message: format!(
-                        "\"{key}\" is not a key of file format 1, which ignored it. It is not read and will not be written when the project is saved."
-                    ),
-                });
-            }
-            for (key, shape) in keys {
-                if let Some(child) = object.get_mut(*key) {
-                    keep_v1_keys(child, *shape, &at(key), notes);
+            V1Part::Tagged(variants) => {
+                let tag = child.get("type").and_then(Value::as_str);
+                if let Some((_, keys)) = variants.iter().find(|(name, _)| Some(*name) == tag) {
+                    keep_v1_keys(child, keys, &at(key), notes);
                 }
             }
         }
@@ -1137,7 +1040,7 @@ struct WiringChanges {
 ///   would make of it ([`keep_v1_keys`]): it is removed before the rows run
 ///   and reported as `unknown-field`.
 fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
-    keep_v1_keys(root, V1::Object(V1_PROJECT), "", notes);
+    keep_v1_keys(root, &V1_PROJECT, "", notes);
     let Some(project) = root.as_object_mut() else {
         return;
     };
@@ -1441,9 +1344,7 @@ fn v2_relay(
     changes: &mut WiringChanges,
     notes: &mut Vec<LoadWarning>,
 ) {
-    let programmed = take(relay, "programmed")
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
+    let programmed = take_object(relay, "programmed", path, notes);
     let value = |key: &str| programmed.get(key).cloned().unwrap_or(Value::Null);
 
     // CTs and VTs named by the elements, in order of appearance. A name
@@ -1978,9 +1879,7 @@ fn v2_transformer2w(
         .unwrap_or_default()
         .to_string();
     let ratio_used = matches!(role.as_str(), "gsu" | "collector" | "interconnection");
-    let tap = take(transformer, "tap")
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
+    let tap = take_object(transformer, "tap", path, notes);
     let winding = tap
         .get("side")
         .cloned()
