@@ -2,7 +2,7 @@
  "id": "v26-supervised-element",
  "title": "Exclusion 3: the supervised element is a distance element on the same current transformers, and the check covers the proviso only",
  "source": "Findings V-26 and VB-21; architecture 15; PRC-025-2 Attachment 1, Exclusion 3; the standard's Option 1a example",
- "notes": "Relay R1 at the terminals of the unit carries two distance elements: 21 reaches 5.917 ohm secondary on the load ray and meets Option 1a (limit 6.9865 ohm secondary); 21-long reaches 8.517 ohm and meets neither Option 1a nor Option 1b (7.735 ohm secondary in the standard's example). A fault detector that names the compliant 21 on its own CTs is Excluded; the tool has checked the proviso (the distance element is set in accordance with the standard) and says that the supervision itself rests on the justification. One that names the non-compliant 21 fails the check and is evaluated as a 50: 11 A secondary on 25000/5 is 55000 A against 42991.2 A (Option 2a). A claim that names the element itself, an overcurrent element, or a distance element fed from other CTs (relay R2 on the high side of the GSU names the 21 of R1) is a defect of the model: Exclusion 3 is for fault detectors employed to supervise the distance element, and a compliant 21 elsewhere in the plant excludes nothing.",
+ "notes": "Relay R1 at the terminals of the unit carries two distance elements: 21 reaches 5.917 ohm secondary on the load ray and meets Option 1a (limit 6.9865 ohm secondary); 21-long reaches 8.517 ohm and meets neither Option 1a nor Option 1b (7.735 ohm secondary in the standard's example). A fault detector that names the compliant 21 on its own CTs is Excluded; the tool has checked the proviso (the distance element is set in accordance with the standard) and says that the supervision itself rests on the justification. One that names the non-compliant 21 fails the check and is evaluated as a 50: 11 A secondary on 25000/5 is 55000 A against 42991.2 A (Option 2a). A claim that names the element itself, an overcurrent element, or a distance element fed from other CTs (relay R2 on the high side of the GSU names the 21 of R1) is a defect of the model: Exclusion 3 is for fault detectors employed to supervise the distance element, and a compliant 21 elsewhere in the plant excludes nothing. r1-51, the time-overcurrent element of R1 that one of the claims names, is set at 55000 A and meets Option 2a (+27.9 %): Compliant.",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -385,17 +385,103 @@
  "expected": {
   "elements": {
    "r1-21": {
-    "application": "syncGenerator",
     "status": "compliant",
-    "statusCode": "meets-option"
+    "statusCode": "meets-option",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "zoneUnitIds": [
+     "g1"
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray",
+     "input:impedance-resistance"
+    ]
    },
    "r1-21-long": {
     "status": "nonCompliant",
-    "statusCode": "meets-no-option"
+    "statusCode": "meets-no-option",
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray",
+     "input:impedance-resistance"
+    ]
+   },
+   "r1-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "zoneUnitIds": [
+     "g1"
+    ],
+    "options": {
+     "2a": {
+      "availability": "available",
+      "limit": 42991.0,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 27.9
+     }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "input:impedance-resistance"
+    ]
    },
    "r1-50-fd": {
     "status": "excluded",
     "statusCode": "exclusion-3",
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
+    ],
     "exclusion": {
      "exclusion": "e3",
      "check": "verified",
@@ -408,11 +494,43 @@
     },
     "diagnostics": [
      "exclusion-3-supervision-not-verified"
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:setting-compared-as-set",
+     "assumption:exclusion-3-check",
+     "input:impedance-resistance",
+     "exclusion:r1-50-fd"
     ]
    },
    "r1-50-fd-long": {
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
+    ],
+    "options": {
+     "2a": {
+      "availability": "available",
+      "limit": 42991.2,
+      "unit": "A primary",
+      "met": true,
+      "marginPercent": 27.9
+     }
+    },
     "exclusion": {
      "exclusion": "e3",
      "check": "failed",
@@ -429,48 +547,82 @@
     "diagnosticsAbsent": [
      "exclusion-3-supervision-not-verified"
     ],
-    "options": {
-     "2a": {
-      "availability": "available",
-      "limit": 42991.2,
-      "unit": "A primary",
-      "met": true,
-      "marginPercent": 27.9
-     }
-    }
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:exclusion-3-check",
+     "input:impedance-resistance",
+     "exclusion:r1-50-fd-long"
+    ]
    },
    "r1-50-self": {
     "status": "incomplete",
     "statusCode": "model-error",
-    "diagnostics": [
-     "supervised-element-invalid"
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
     ],
     "supervisedElement": {
      "elementId": "r1-50-self",
      "valid": false
-    }
+    },
+    "diagnostics": [
+     "supervised-element-invalid"
+    ],
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "exclusion:r1-50-self"
+    ]
    },
    "r1-50-names-51": {
     "status": "incomplete",
     "statusCode": "model-error",
-    "diagnostics": [
-     "supervised-element-invalid"
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
     ],
     "supervisedElement": {
      "elementId": "r1-51",
      "valid": false
-    }
+    },
+    "diagnostics": [
+     "supervised-element-invalid"
+    ],
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "exclusion:r1-50-names-51"
+    ]
    },
    "r2-50-other-cts": {
     "status": "incomplete",
     "statusCode": "model-error",
-    "diagnostics": [
-     "supervised-element-invalid"
-    ],
+    "applicationRule": 6,
     "supervisedElement": {
      "elementId": "r1-21",
      "valid": false
-    }
+    },
+    "diagnostics": [
+     "supervised-element-invalid"
+    ],
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "exclusion:r2-50-other-cts"
+    ]
    }
   }
  }

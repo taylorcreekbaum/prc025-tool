@@ -374,28 +374,34 @@
       "rx-51": {
         "status": "incomplete",
         "statusCode": "inputs-missing",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "options": {
+          "2a": {
+            "availability": "missingInputs"
+          }
+        },
         "missing": [
           {
             "at": "ct-x",
             "path": "component.connection"
           }
         ],
-        "options": {
-          "2a": {
-            "availability": "missingInputs"
-          }
-        }
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
       },
       "ry-21": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "incomplete",
         "statusCode": "inputs-missing",
-        "missing": [
-          {
-            "at": "ry-21",
-            "path": "function.offset"
-          }
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "1a": {
@@ -404,35 +410,51 @@
           "1b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "missing": [
+          {
+            "at": "ry-21",
+            "path": "function.offset"
+          }
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
       },
       "ry-51vc": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "incomplete",
         "statusCode": "inputs-missing",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "options": {
+          "3": {
+            "availability": "missingInputs"
+          }
+        },
         "missing": [
           {
             "at": "ry-51vc",
             "path": "function.voltageUnit"
           }
         ],
-        "options": {
-          "3": {
-            "availability": "missingInputs"
-          }
-        }
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
       },
       "ry-51vr": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
-        "missing": [
-          {
-            "at": "ry",
-            "path": "component.inputs[1].config.nominalVoltageBasis"
-          }
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "2a": {
@@ -441,7 +463,32 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "missing": [
+          {
+            "at": "ry",
+            "path": "component.inputs[1].config.nominalVoltageBasis"
+          }
+        ],
+        "basis": [
+          "choice:restrained-overcurrent-voltage",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
       }
     }
   }

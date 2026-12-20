@@ -251,12 +251,22 @@
     }
   },
   "expected": {
+    "basis": {
+      "choice:restrained-overcurrent-voltage": {
+        "source": "userSelected",
+        "state": "atFullVoltage"
+      }
+    },
     "elements": {
       "r1-51vr": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "2a": {
             "availability": "available",
@@ -284,6 +294,26 @@
         },
         "diagnostics": [
           "choice-changes-outcome"
+        ],
+        "basis": [
+          "choice:restrained-overcurrent-voltage",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:restraint-multiplier-from-points",
+          "input:impedance-resistance"
         ]
       }
     }

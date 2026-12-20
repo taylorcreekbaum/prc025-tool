@@ -2,7 +2,7 @@
   "id": "v10-capability-below-rated",
   "title": "A capability curve that falls below the rated current of the resource",
   "source": "Verification finding V-10",
-  "notes": "The curve gives 1.1 x up to 10 s and 0.9 x afterwards. A multiple below 1.0 is outside the hard range of the field and the curve is invalid (capability-curve-invalid): Option 5b is invalidInputs. Read as entered, the capability after 10 s would be 0.9 x 3,163 + 527 = 3,374 A and an element set at 3,600 A, which is below the rated output of the plant with its reactive devices (3,690 A), would meet Option 5b.",
+  "notes": "RF is a feeder relay: the three 40 MVA resources and the reactive devices are behind it, a second feeder on the collector bus (RES-2, 10 MVA) is not, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. The curve gives 1.1 x up to 10 s and 0.9 x afterwards. A multiple below 1.0 is outside the hard range of the field and the curve is invalid (capability-curve-invalid): Option 5b is invalidInputs. Read as entered, the capability after 10 s would be 0.9 x 3,163 + 527 = 3,374 A and an element set at 3,600 A, which is below the rated output of the feeder with its reactive devices (3,690 A), would meet Option 5b. Option 5a = 4,510.5 A is not met: NonCompliant. RT, on the low-voltage side of the GSU, carries both feeders: gsuAsync, Option 11 = 4,850.5 A, met by 5,000 A (+3.1 %).",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -120,6 +120,18 @@
             "interpolation": "step",
             "reference": "Fixture data sheet"
           }
+        }
+      },
+      {
+        "id": "res-2",
+        "name": "RES-2",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 10.0,
+          "unitCount": 1,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0
         }
       },
       {
@@ -328,6 +340,18 @@
         }
       },
       {
+        "id": "p-res-2",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p2"
+        },
+        "to": {
+          "node": "res-2",
+          "port": "t"
+        }
+      },
+      {
         "id": "s1",
         "kind": "signal",
         "from": {
@@ -356,12 +380,14 @@
   "expected": {
     "elements": {
       "rf-50": {
-        "locationClass": "generatorSide",
-        "application": "asyncGenerator",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
-        "diagnostics": [
-          "capability-curve-invalid"
+        "locationClass": "generatorSide",
+        "applicationRule": 10,
+        "application": "asyncGenerator",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
         ],
         "options": {
           "5a": {
@@ -373,7 +399,65 @@
           "5b": {
             "availability": "invalidInputs"
           }
-        }
+        },
+        "diagnostics": [
+          "capability-curve-invalid"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
+      },
+      "rt-51": {
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
+        ],
+        "options": {
+          "11": {
+            "availability": "available",
+            "limit": 4850.5,
+            "unit": "A primary",
+            "met": true,
+            "marginPercent": 3.1
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:asynchronous-resources-in-service-together",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

@@ -228,11 +228,25 @@
   ]
  },
  "expected": {
+  "basis": {
+   "input:installed-ratio-source": {
+    "source": "userSelected",
+    "state": "ct1=unverified; vt1=unverified"
+   },
+   "elected:r1-21": {
+    "source": "userSelected",
+    "state": "1a"
+   }
+  },
   "elements": {
    "r1-21": {
-    "application": "syncGenerator",
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "zoneUnitIds": [
+     "g1"
+    ],
     "options": {
      "1a": {
       "availability": "available",
@@ -249,12 +263,38 @@
      "ct-ratio-mismatch",
      "vt-ratio-mismatch",
      "ratio-mismatch-unverified"
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:installed-ratios-used",
+     "assumption:distance-tested-along-load-ray",
+     "input:impedance-resistance",
+     "input:installed-ratio-source",
+     "elected:r1-21"
     ]
    },
    "r1-51": {
-    "application": "syncGenerator",
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "zoneUnitIds": [
+     "g1"
+    ],
     "options": {
      "2a": {
       "availability": "available",
@@ -270,6 +310,26 @@
     ],
     "diagnosticsAbsent": [
      "vt-ratio-mismatch"
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:installed-ratios-used",
+     "input:impedance-resistance",
+     "input:installed-ratio-source"
     ]
    }
   }

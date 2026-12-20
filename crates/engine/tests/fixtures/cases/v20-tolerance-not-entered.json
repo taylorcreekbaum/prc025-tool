@@ -2,7 +2,7 @@
  "id": "v20-tolerance-not-entered",
  "title": "A tolerance entered without its low-side value is a missing input of Option 5b and of the exclusion checks, never zero",
  "source": "Finding V-20; architecture 14.2, 14.4 and 15",
- "notes": "Feeder relay of three 40 MVA resources at 0.85 pf (application asyncGenerator, not on the GSU). Option 5a: 1.30 x 120 MVA at 21.905 kV gives I_lim = 4111.7 A; the pickup of 5000 A meets it, so each element is Compliant by Option 5a (D1). Option 5b reads the lowest pickup and the fastest time. Entered without minusPercent, without noTripMultiple, or with one of the two terms of the time tolerance, Option 5b is missingInputs with the path of the value that is not entered; read as zero, the absent value would raise the lowest pickup or the fastest time and favour the test. An entered zero is a value: rf-51-zero has Option 5b available. A claim of Exclusion 7 whose check lacks the low-side tolerance leaves the element Incomplete.",
+ "notes": "Feeder relay of three 40 MVA resources at 0.85 pf; a second feeder on the collector bus (RES-2, 10 MVA) is not behind it, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. Option 5a: 1.30 x 120 MVA at 21.905 kV gives I_lim = 4111.7 A; the pickup of 5000 A meets it, so each element is Compliant by Option 5a (D1). Option 5b reads the lowest pickup and the fastest time. Entered without minusPercent, without noTripMultiple, or with one of the two terms of the time tolerance, Option 5b is missingInputs with the path of the value that is not entered; read as zero, the absent value would raise the lowest pickup or the fastest time and favour the test. An entered zero is a value: rf-51-zero has Option 5b available. A claim of Exclusion 7 whose check lacks the low-side tolerance leaves the element Incomplete.",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -106,6 +106,18 @@
       "interpolation": "step",
       "reference": "Fixture data sheet"
      }
+    }
+   },
+   {
+    "id": "res-2",
+    "name": "RES-2",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 10.0,
+     "unitCount": 1,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0
     }
    },
    {
@@ -325,6 +337,18 @@
     }
    },
    {
+    "id": "p-res-2",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p2"
+    },
+    "to": {
+     "node": "res-2",
+     "port": "t"
+    }
+   },
+   {
     "id": "s7",
     "kind": "signal",
     "from": {
@@ -341,9 +365,14 @@
  "expected": {
   "elements": {
    "rf-51-no-minus": {
-    "application": "asyncGenerator",
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 10,
+    "application": "asyncGenerator",
+    "zoneUnitIds": [
+     "res",
+     "res-2"
+    ],
     "options": {
      "5a": {
       "availability": "available",
@@ -361,12 +390,33 @@
       "at": "rf-51-no-minus",
       "path": "pickupTolerance.minusPercent"
      }
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
     ]
    },
    "rf-51-band-no-low": {
-    "application": "asyncGenerator",
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 10,
+    "application": "asyncGenerator",
+    "zoneUnitIds": [
+     "res",
+     "res-2"
+    ],
     "options": {
      "5a": {
       "availability": "available",
@@ -384,12 +434,33 @@
       "at": "rf-51-band-no-low",
       "path": "pickupTolerance.noTripMultiple"
      }
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
     ]
    },
    "rf-51-time-one-term": {
-    "application": "asyncGenerator",
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 10,
+    "application": "asyncGenerator",
+    "zoneUnitIds": [
+     "res",
+     "res-2"
+    ],
     "options": {
      "5a": {
       "availability": "available",
@@ -407,10 +478,31 @@
       "at": "rf-51-time-one-term",
       "path": "timeTolerance.minusSeconds"
      }
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
     ]
    },
    "rf-51-zero": {
+    "applicationRule": 10,
     "application": "asyncGenerator",
+    "zoneUnitIds": [
+     "res",
+     "res-2"
+    ],
     "options": {
      "5a": {
       "availability": "available",
@@ -422,16 +514,57 @@
      "5b": {
       "availability": "available"
      }
-    }
+    },
+    "basis": [
+     "choice:capability-sum",
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:option-5b-test-at-tolerance-limits",
+     "assumption:capability-in-multiples-of-basis-current",
+     "input:capability-curve-interpolation"
+    ]
    },
    "rf-51-e7": {
     "status": "incomplete",
     "statusCode": "inputs-missing",
+    "applicationRule": 10,
+    "zoneUnitIds": [
+     "res",
+     "res-2"
+    ],
     "missing": [
      {
       "at": "rf-51-e7",
       "path": "pickupTolerance.minusPercent"
      }
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:setting-compared-as-set",
+     "exclusion:rf-51-e7"
     ]
    }
   }

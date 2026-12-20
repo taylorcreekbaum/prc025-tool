@@ -276,10 +276,14 @@
   "expected": {
     "elements": {
       "e21-offset": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "orientation": "reversed",
         "reachAtLoadAngle": 8.366,
         "options": {
@@ -295,25 +299,52 @@
             "unit": "ohm primary",
             "met": false
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "assumption:distance-orientation-tested",
+          "input:impedance-resistance"
+        ]
       },
       "e21-plain": {
         "status": "notApplicable",
-        "statusCode": "directional-toward-generation"
+        "statusCode": "directional-toward-generation",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:distance-orientation-tested"
+        ]
       },
       "e21-nodir": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "orientation": "reversed",
         "reachAtLoadAngle": 7.414,
-        "diagnostics": [
-          "distance-orientation-not-stated"
-        ],
-        "diagnosticsAbsent": [
-          "more-precise-option-fails"
-        ],
         "options": {
           "1a": {
             "availability": "available",
@@ -327,11 +358,46 @@
             "unit": "ohm primary",
             "met": true
           }
-        }
+        },
+        "diagnostics": [
+          "distance-orientation-not-stated"
+        ],
+        "diagnosticsAbsent": [
+          "more-precise-option-fails"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "assumption:distance-orientation-tested",
+          "input:impedance-resistance"
+        ]
       },
       "e67-reverse": {
         "status": "notApplicable",
-        "statusCode": "directional-toward-generation"
+        "statusCode": "directional-toward-generation",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:outside-table-1-by-direction"
+        ]
       }
     }
   }

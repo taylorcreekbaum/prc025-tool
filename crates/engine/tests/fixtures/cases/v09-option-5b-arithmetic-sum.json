@@ -1,8 +1,8 @@
 {
   "id": "v09-option-5b-arithmetic-sum",
-  "title": "Option 5b example of the standard with study.capabilitySum = arithmetic, the stricter sum, selected by the engineer",
+  "title": "Option 5b example of the standard with the arithmetic sum, the stricter option of the choice capability-sum, selected by the engineer",
   "source": "Verification finding V-09; PRC-025-2 example for Option 5b, Eq. 71 to 76",
-  "notes": "The standard's Option 5b example: three resources of 40 MVA at 0.85 power factor, 15 + 5 Mvar of reactive devices, GSU 346.5/22 kV, V = 21.905 kV. Vector sum of the example: 102.0 MW + j83.2 Mvar = 131.6 MVA = 3,469.6 A (the standard prints 3,473 A from rounded values). Arithmetic sum: 3 x 1,054.3 + 527.1 = 3,690.0 A. The capability curve is flat at 1.0. An instantaneous element set at 3,600 A lies between the two. The arithmetic sum is entered in study.capabilitySum; the default of the choice is the vector sum. With the arithmetic sum the clearance is 3600 / 3690.0 - 1 = -2.4 %: Option 5b is not met, and choice-changes-outcome says that the vector sum would meet it. Both sums are reported. Option 5a and Option 11: 1.30 x 131.64 MVA = 4,510.5 A.",
+  "notes": "The standard's Option 5b example: three resources of 40 MVA at 0.85 power factor, 15 + 5 Mvar of reactive devices, GSU 346.5/22 kV, V = 21.905 kV. RF is the relay of that feeder; a second feeder on the collector bus (RES-2, 10 MVA) is not behind it, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. Vector sum of the example: 102.0 MW + j83.2 Mvar = 131.6 MVA = 3,469.6 A (the standard prints 3,473 A from rounded values). Arithmetic sum: 3 x 1,054.3 + 527.1 = 3,690.0 A. The capability curve is flat at 1.0. An instantaneous element set at 3,600 A lies between the two. The arithmetic sum is entered in the study (choice capability-sum, selected by the engineer); the default of the choice is the vector sum. With the arithmetic sum the clearance is 3600 / 3690.0 - 1 = -2.4 %: Option 5b is not met, and choice-changes-outcome says that the vector sum would meet it. Both sums are reported. Option 5a: 1.30 x 131.64 MVA = 4,510.5 A, not met: NonCompliant. RT, on the low-voltage side of the GSU, carries both feeders: B equals Z (row 11), gsuAsync, Option 11 = 1.30 x |110.5 + j88.48| MVA = 4,850.5 A, which the pickup of 5,000 A meets (+3.1 %); Option 5b is not in its cell.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -116,6 +116,18 @@
             "interpolation": "step",
             "reference": "Fixture data sheet"
           }
+        }
+      },
+      {
+        "id": "res-2",
+        "name": "RES-2",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 10.0,
+          "unitCount": 1,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0
         }
       },
       {
@@ -324,6 +336,18 @@
         }
       },
       {
+        "id": "p-res-2",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p2"
+        },
+        "to": {
+          "node": "res-2",
+          "port": "t"
+        }
+      },
+      {
         "id": "s1",
         "kind": "signal",
         "from": {
@@ -353,13 +377,23 @@
     }
   },
   "expected": {
+    "basis": {
+      "choice:capability-sum": {
+        "source": "userSelected",
+        "state": "arithmetic"
+      }
+    },
     "elements": {
       "rf-50": {
-        "locationClass": "generatorSide",
-        "application": "asyncGenerator",
-        "onGsu": false,
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 10,
+        "application": "asyncGenerator",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
+        ],
         "capabilityCurrent": {
           "arithmetic": 3690.0,
           "vector": 3469.6,
@@ -380,22 +414,66 @@
         },
         "diagnostics": [
           "choice-changes-outcome"
+        ],
+        "basis": [
+          "choice:capability-sum",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:option-5b-test-at-tolerance-limits",
+          "assumption:capability-in-multiples-of-basis-current",
+          "input:capability-curve-interpolation"
         ]
       },
       "rt-51": {
-        "locationClass": "generatorSide",
-        "application": "gsuAsync",
-        "onGsu": true,
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
+        ],
         "options": {
           "11": {
             "availability": "available",
-            "limit": 4510.5,
+            "limit": 4850.5,
             "unit": "A primary",
-            "met": true
+            "met": true,
+            "marginPercent": 3.1
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:asynchronous-resources-in-service-together",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

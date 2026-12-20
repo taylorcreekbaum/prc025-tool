@@ -314,13 +314,21 @@
   ]
  },
  "expected": {
+  "basis": {
+   "choice:parallel-export-paths": {
+    "source": "softwareDefault",
+    "state": "allConnectedGeneration"
+   }
+  },
   "elements": {
    "ra-51": {
-    "locationClass": "interconnection",
-    "application": "interconnectionSync",
-    "split": "bothSidesReachGrid",
-    "notSupported": [],
+    "status": "compliant",
+    "statusCode": "meets-option",
     "extendsTable1": true,
+    "split": "bothSidesReachGrid",
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
     "unitsBehind": [
      "g-a"
     ],
@@ -333,8 +341,20 @@
       "marginPercent": 0.5
      }
     },
-    "status": "compliant",
-    "statusCode": "meets-option"
+    "notSupported": [],
+    "basis": [
+     "choice:parallel-export-paths",
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
    }
   }
  }

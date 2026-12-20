@@ -1,8 +1,8 @@
 {
  "id": "vb18-twelve-feeders",
- "title": "Twelve feeder symbols and no operating configuration: the options that all units in service govern are evaluated, the others wait for configurations",
- "source": "Finding VB-18; architecture 7 items 5 and 6; owner decision D2",
- "notes": "A wind plant drawn as 12 feeders of 10 x 2.5 MVA at 0.95 pf on a 34.5 kV collector bus, GSU 138/34.5 kV, relay on the low side of the GSU (application gsuAsync). No operating configuration is entered and the elements have 12 relevant units, more than the bound of 8: the 4095 combinations are not enumerated. Option 11 (51): I_lim = 1.30 x 300 MVA / (sqrt(3) x 34.500 kV) = 6526.6 A with every feeder in service; any other combination has a smaller apparent power at the same voltage and a lower limit, so this case is the most restrictive and is evaluated alone. The pickup of 8000 A meets it (+22.6 %). Option 10 (21): |Z_lim| = 3.0519 ohm primary = 16.2769 ohm secondary at 18.19 deg. The plain mho through the origin (12 ohm secondary at 80 deg) reaches 5.6697 ohm secondary on the load ray (+65.2 %); for such a circle the product of apparent power and reach on the load ray is largest with every unit in service, so it is evaluated for that case alone. With load encroachment the reach depends on the load angle and a combination of fewer units can be the less favourable one: Option 10 is not calculated until operating configurations are entered, and the element is Incomplete.",
+ "title": "Twelve feeder symbols and no operating configuration: one case, every feeder in service",
+ "source": "Finding VB-18; architecture 7, item 5; owner decision D2",
+ "notes": "A wind plant drawn as 12 feeders of 10 x 2.5 MVA at 0.95 pf on a 34.5 kV collector bus, GSU 138/34.5 kV, relay on the low side of the GSU: every feeder is behind it and B equals Z (architecture 6, row 11), application gsuAsync. No operating configuration is entered. The asynchronous resource symbols are taken in service or out of service together, as one group (architecture 7, item 5; register entry asynchronous-resources-in-service-together): the relevant units have one member, and every element is evaluated for one case, every feeder in service, whatever the number of feeder symbols. Option 11 (51): I_lim = 1.30 x 300 MVA / (sqrt(3) x 34.500 kV) = 6526.6 A; the pickup of 8000 A meets it (+22.6 %). Option 10 (21): |Z_lim| = 3.0519 ohm primary = 16.2769 ohm secondary at 18.19 deg. The plain mho through the origin (12 ohm secondary at 80 deg) reaches 5.6697 ohm secondary on the load ray (+65.2 %). With load encroachment (impedance arc of 4 ohm secondary between -30 and +30 deg) the load region beyond 4 ohm is removed on the load ray: the reach there is 4.0000 ohm secondary (+75.4 %). Each option lists one configuration.",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -531,23 +531,11 @@
  "expected": {
   "elements": {
    "rt-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
     "locationClass": "generatorSide",
+    "applicationRule": 11,
     "application": "gsuAsync",
-    "onGsu": true,
-    "atUnit": false,
-    "walks": [
-     {
-      "direction": "gridWard",
-      "end": "transformerTerminal",
-      "endedAt": "t1",
-      "port": "lv"
-     },
-     {
-      "direction": "unitWard",
-      "end": "bus",
-      "endedAt": "bus-c"
-     }
-    ],
     "unitsBehind": [
      "f01",
      "f02",
@@ -562,8 +550,20 @@
      "f11",
      "f12"
     ],
-    "status": "compliant",
-    "statusCode": "meets-option",
+    "zoneUnitIds": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
     "options": {
      "11": {
       "availability": "available",
@@ -573,12 +573,44 @@
       "marginPercent": 22.6,
       "configurations": 1
      }
-    }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:asynchronous-resources-in-service-together",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
    },
    "rt-21": {
-    "application": "gsuAsync",
     "status": "compliant",
     "statusCode": "meets-option",
+    "applicationRule": 11,
+    "application": "gsuAsync",
+    "zoneUnitIds": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
     "reachAtLoadAngle": 5.6697,
     "options": {
      "10": {
@@ -589,18 +621,74 @@
       "marginPercent": 65.2,
       "configurations": 1
      }
-    }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:asynchronous-resources-in-service-together",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
    },
    "rt-21-load-encroachment": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "applicationRule": 11,
     "application": "gsuAsync",
+    "zoneUnitIds": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "reachAtLoadAngle": 4.0,
     "options": {
      "10": {
       "availability": "available",
       "limit": 3.0519,
       "unit": "ohm primary",
+      "met": true,
+      "marginPercent": 75.4,
       "configurations": 1
      }
-    }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:asynchronous-resources-in-service-together",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
    }
   }
  }

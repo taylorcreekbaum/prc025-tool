@@ -322,16 +322,21 @@
     ]
   },
   "expected": {
+    "basis": {
+      "assumption:switching-state-as-drawn": {
+        "source": "userSelected",
+        "state": "52-n"
+      }
+    },
     "elements": {
       "rt-51": {
-        "locationClass": "generatorSide",
-        "application": "gsuAsync",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
-        "onGsu": true,
-        "atUnit": false,
-        "applicationCandidates": [
-          "gsuAsync"
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res"
         ],
         "options": {
           "11": {
@@ -340,15 +345,36 @@
             "unit": "A primary",
             "met": false
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:ratio-chain-through-every-transformer",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       },
       "rt-51-unit": {
-        "locationClass": "generatorSide",
-        "application": "asyncGenerator",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
-        "onGsu": true,
-        "atUnit": false,
+        "statusText": "Non-compliant (override)",
+        "byOverride": true,
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "asyncGenerator",
+        "zoneUnitIds": [
+          "res"
+        ],
         "options": {
           "5a": {
             "availability": "available",
@@ -373,6 +399,39 @@
             "at": "rt-51-unit",
             "path": "timeTolerance"
           }
+        ],
+        "overrideResult": {
+          "kind": "calculation",
+          "selfContained": false,
+          "fields": [
+            "application"
+          ],
+          "withoutOverride": {
+            "status": "nonCompliant",
+            "statusCode": "meets-no-option",
+            "application": "gsuAsync",
+            "governingOption": "11",
+            "marginPercent": -12.4,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:ratio-chain-through-every-transformer",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:rt-51-unit"
         ]
       }
     }

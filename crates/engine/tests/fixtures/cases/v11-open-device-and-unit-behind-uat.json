@@ -2,7 +2,7 @@
   "id": "v11-open-device-and-unit-behind-uat",
   "title": "Generating units that reach the grid only through a unit auxiliary transformer: every element is not supported",
   "source": "Verification finding V-11",
-  "notes": "The diesel generators DG-A and DG-B (5 MVA each) are connected on the low-voltage side of the unit auxiliary transformers TU-A and TU-B and reach the grid only through them. The tool treats a unit auxiliary transformer as a load and does not place such a unit: the reason generation-behind-uat is raised on every enabled element, once for each of the two units, and every element is NotSupported, also the relays on the feeders X and Y, whose breakers 52-X and 52-Y to G2 and G3 are drawn open. Where it is derived the class is still reported: noGeneration for CT-Y, uat for CT-UA with TU-A (Option 13a notAvailable), uatLowSide for CT-LA.",
+  "notes": "The diesel generators DG-A and DG-B (5 MVA each) are connected on the low-voltage side of the unit auxiliary transformers TU-A and TU-B and reach the grid only through them. The tool treats a unit auxiliary transformer as a load and does not place such a unit: the reason generation-behind-uat is raised on every enabled element, once for each of the two units, and every element is NotSupported (architecture 16.1, rule 7, which comes before rules 8 and 9: no element is declared NotApplicable while a drawn unit is not placed). That holds also for the relays on the feeders X and Y, which end at the breakers 52-X and 52-Y, drawn open with nothing drawn beyond them: open-device-bounds-element names the breaker on each. Where it is derived the class is still reported: noGeneration for CT-X and CT-Y, uat for CT-UA with TU-A and for CT-UB with TU-B (Option 13a notAvailable), uatLowSide for CT-LA and CT-LB. A generating unit drawn beyond a breaker that is drawn open is another case: generating-unit-not-connected, an Error on every element (fixture v11-generating-unit-not-connected).",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -111,18 +111,6 @@
         }
       },
       {
-        "id": "g2",
-        "name": "G2",
-        "component": {
-          "type": "syncGenerator",
-          "nameplateMva": 50.0,
-          "ratedPf": 0.85,
-          "ratedKv": 22.0,
-          "grossMwReported": 40.0,
-          "electedMw": null
-        }
-      },
-      {
         "id": "ct-y",
         "name": "CT-Y",
         "component": {
@@ -158,18 +146,6 @@
         "component": {
           "type": "breaker",
           "normallyOpen": true
-        }
-      },
-      {
-        "id": "g3",
-        "name": "G3",
-        "component": {
-          "type": "syncGenerator",
-          "nameplateMva": 50.0,
-          "ratedPf": 0.85,
-          "ratedKv": 22.0,
-          "grossMwReported": 40.0,
-          "electedMw": null
         }
       },
       {
@@ -629,18 +605,6 @@
         }
       },
       {
-        "id": "x5",
-        "kind": "power",
-        "from": {
-          "node": "52-x",
-          "port": "b"
-        },
-        "to": {
-          "node": "g2",
-          "port": "t"
-        }
-      },
-      {
         "id": "y1",
         "kind": "power",
         "from": {
@@ -686,18 +650,6 @@
         "to": {
           "node": "52-y",
           "port": "a"
-        }
-      },
-      {
-        "id": "y5",
-        "kind": "power",
-        "from": {
-          "node": "52-y",
-          "port": "b"
-        },
-        "to": {
-          "node": "g3",
-          "port": "t"
         }
       },
       {
@@ -919,33 +871,53 @@
     ]
   },
   "expected": {
+    "basis": {
+      "assumption:switching-state-as-drawn": {
+        "source": "userSelected",
+        "state": "52-x, 52-y"
+      }
+    },
     "elements": {
       "rx-51": {
         "status": "notSupported",
         "statusCode": "not-supported",
-        "notSupported": [
-          "generation-behind-uat",
-          "generation-behind-uat"
-        ]
-      },
-      "ry-51": {
         "locationClass": "noGeneration",
-        "status": "notSupported",
-        "statusCode": "not-supported",
-        "notSupported": [
-          "generation-behind-uat",
-          "generation-behind-uat"
-        ]
-      },
-      "rua-51": {
-        "locationClass": "uat",
-        "application": "uat",
-        "status": "notSupported",
-        "statusCode": "not-supported",
+        "applicationRule": 5,
         "notSupported": [
           "generation-behind-uat",
           "generation-behind-uat"
         ],
+        "diagnostics": [
+          "open-device-bounds-element"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
+        ]
+      },
+      "ry-51": {
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "locationClass": "noGeneration",
+        "applicationRule": 5,
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
+        ],
+        "diagnostics": [
+          "open-device-bounds-element"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
+        ]
+      },
+      "rua-51": {
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "uats": [
           "tu-a"
         ],
@@ -953,31 +925,65 @@
           "13a": {
             "availability": "notAvailable"
           }
-        }
-      },
-      "rla-51": {
-        "locationClass": "uatLowSide",
-        "status": "notSupported",
-        "statusCode": "not-supported",
+        },
         "notSupported": [
           "generation-behind-uat",
           "generation-behind-uat"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
+        ]
+      },
+      "rla-51": {
+        "status": "notSupported",
+        "statusCode": "not-supported",
+        "locationClass": "uatLowSide",
+        "applicationRule": 1,
+        "notSupported": [
+          "generation-behind-uat",
+          "generation-behind-uat"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
         ]
       },
       "rub-51": {
         "status": "notSupported",
         "statusCode": "not-supported",
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
+        "uats": [
+          "tu-b"
+        ],
+        "options": {
+          "13a": {
+            "availability": "notAvailable"
+          }
+        },
         "notSupported": [
           "generation-behind-uat",
           "generation-behind-uat"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
         ]
       },
       "rlb-51": {
         "status": "notSupported",
         "statusCode": "not-supported",
+        "locationClass": "uatLowSide",
+        "applicationRule": 1,
         "notSupported": [
           "generation-behind-uat",
           "generation-behind-uat"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
         ]
       }
     }

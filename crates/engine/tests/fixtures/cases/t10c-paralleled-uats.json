@@ -2,7 +2,7 @@
   "id": "t10c-paralleled-uats",
   "title": "Two unit auxiliary transformers with a closed tie between their low-voltage buses",
   "source": "Finding VB-02; review scenario topology T10(c)",
-  "notes": "On the network as drawn no cut splits (the other UAT and the tie close the loop). The UAT classes are decided on the network with every UAT opened (architecture 5.5): CT-A and CT-B are each of class uat with their own 30 MVA transformer, 13a = 1.5 x 30000 / (sqrt(3) x 22) = 1180.9 A; no parallel-paths reason; the generator output never enters. CT-LA on the low-voltage side is uatLowSide.",
+  "notes": "On the study network every transformer of role uat is open (architecture 5.4, item 1): the closed tie between the two low-voltage buses is no parallel path. The cuts of CT-A and CT-B split; no generating unit is behind them and the high-voltage terminal of their own UAT is (architecture 6, row 4): each is of class uat with its own 30 MVA transformer, 13a = 1.5 x 30000 / (sqrt(3) x 22) = 1180.9 A; no parallel-paths reason; the generator output never enters. CT-LA on the low-voltage side reaches a grid symbol only with the UATs joined (row 1): uatLowSide, NotApplicable (low-side-uat).",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -515,15 +515,15 @@
   "expected": {
     "elements": {
       "ra-51": {
-        "split": "bothSidesReachGrid",
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "split": "split",
         "locationClass": "uat",
+        "applicationRule": 4,
         "application": "uat",
-        "notSupported": [],
         "uats": [
           "tu-a"
         ],
-        "status": "compliant",
-        "statusCode": "meets-option",
         "options": {
           "13a": {
             "availability": "available",
@@ -534,18 +534,28 @@
           "13b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:loads-not-subtracted",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       },
       "rb-51": {
-        "split": "bothSidesReachGrid",
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "split": "split",
         "locationClass": "uat",
+        "applicationRule": 4,
         "application": "uat",
-        "notSupported": [],
         "uats": [
           "tu-b"
         ],
-        "status": "nonCompliant",
-        "statusCode": "meets-no-option",
         "options": {
           "13a": {
             "availability": "available",
@@ -556,12 +566,29 @@
           "13b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:loads-not-subtracted",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       },
       "rla-51": {
-        "locationClass": "uatLowSide",
         "status": "notApplicable",
-        "statusCode": "low-side-uat"
+        "statusCode": "low-side-uat",
+        "split": "neitherSideReachesGrid",
+        "locationClass": "uatLowSide",
+        "applicationRule": 1,
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:outside-table-1-by-location"
+        ]
       }
     }
   }

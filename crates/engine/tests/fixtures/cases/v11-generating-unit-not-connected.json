@@ -195,8 +195,16 @@
       "r1-51": {
         "status": "incomplete",
         "statusCode": "model-error",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
         "diagnostics": [
           "generating-unit-not-connected"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
         ]
       }
     }

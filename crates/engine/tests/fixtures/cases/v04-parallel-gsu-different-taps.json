@@ -2,7 +2,7 @@
   "id": "v04-parallel-gsu-different-taps",
   "title": "Two GSU transformers in parallel on different taps",
   "source": "Verification finding V-04",
-  "notes": "T2 is on a tap of 337.8375 kV, 2.5 percent below T1. The two transformers are not a parallel group (architecture 8.5): the model does not determine the flow through each, the calculated-voltage options are notAvailable and parallel-flow-not-determined is raised. The 'a' options use the lowest voltage of the two transformer paths, 0.95 x 345 x 22 / 346.5 = 20.810 kV (through T2 it is 21.343 kV).",
+  "notes": "T1 and T2 join BUS-G and BUS-H; T2 is on a tap of 337.8375 kV, 2.5 percent below T1. Two transformers of role gsu serve the generator zone and their in-service ratios differ (architecture 6, rule 5): no voltage is referred through a ratio the tool had to pick. RG (CT-G, at the unit: row 8, syncGenerator) is NotSupported with the reason parallel-gsu; every option is notAvailable and parallel-flow-not-determined is not raised. RT (CT-T1) is on one of the two transformers: its cut does not split and a node of the cut reaches the grid only through a GSU (architecture 5.3, case 2): NotSupported with the reason parallel-paths, without a class.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -366,15 +366,14 @@
   "expected": {
     "elements": {
       "rg-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
-        "split": "split",
-        "atUnit": true,
-        "onGsu": false,
         "status": "notSupported",
         "statusCode": "not-supported",
-        "notSupported": [
-          "parallel-gsu"
+        "split": "split",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "2a": {
@@ -387,19 +386,30 @@
             "availability": "notAvailable"
           }
         },
+        "notSupported": [
+          "parallel-gsu"
+        ],
         "diagnosticsAbsent": [
           "parallel-flow-not-determined"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
         ]
       },
       "rt-51": {
-        "split": "bothSidesReachGrid",
         "status": "notSupported",
         "statusCode": "not-supported",
+        "split": "bothSidesReachGrid",
+        "applicationRule": 3,
         "notSupported": [
           "parallel-paths"
         ],
         "diagnosticsAbsent": [
           "parallel-flow-not-determined"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn"
         ]
       }
     }

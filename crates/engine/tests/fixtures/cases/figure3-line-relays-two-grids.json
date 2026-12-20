@@ -1,8 +1,8 @@
 {
   "id": "figure3-line-relays-two-grids",
-  "title": "PRC-025-2 Figure 3: R1 on the GSU, R2 and R3 on a network line between two grid symbols",
+  "title": "PRC-025-2 Figure 3: R1 between the GSU and bus A, R2 and R3 on a network line between two grid symbols",
   "source": "Review scenarios compliance[3] (S4) and topology T05; finding VB-01; PRC-025-2 Figure 3",
-  "notes": "CT-R1 is between the GSU and bus A: its cut splits with G1 behind, class interconnection, application interconnectionSync, Option 15a = 2619.3 A, met. CT-R2 and CT-R3 are at the two ends of the network line L-AC between bus A and grid C; a second line, L-AD, joins bus A to grid D. Their cuts do not split (bothSidesReachGrid). Each of the two elements carries the engineer's statement that the relay is on a Transmission line not used exclusively to export energy from the plant (override of kind notSubject, statementType transmissionLine, with reason, reference, author and date): both relays are NotApplicable by that statement (not-subject-by-statement). No relay is drawn on L-AD, so no statement is entered for that line. No 'not supported' reason is raised on them, and statement-on-only-path is not raised, because neither cut splits with a unit behind.",
+  "notes": "CT-R1 is between the GSU and bus A: its cut splits with G1 behind, class interconnection, application interconnectionSync, Option 15a = 2619.3 A, met. CT-R2 and CT-R3 are at the two ends of the network line L-AC between bus A and grid C; a second line, L-AD, joins bus A to grid D. Their cuts do not split (bothSidesReachGrid). Each of the two elements carries the engineer's statement that the relay is on a Transmission line not used exclusively to export energy from the plant (override of kind notSubject, statementType transmissionLine, with reason, reference, author and date): both relays are NotApplicable by that statement (not-subject-by-statement), shown as \"Not applicable (engineer's statement)\" and counted as resting on an override. The result shows beside the statement what the tool determines without it (overrideResult.withoutOverride): each element is on one of several export paths and, under the default of the choice parallel-export-paths, is evaluated for all connected generation (G1): class interconnection, Option 15a = 2619.3 A, the pickup of 3000 A meets it (+14.5 %), Compliant. The basis keys listed are those of that run, for information, with the entry of the override. No relay is drawn on L-AD, so no statement is entered for that line. No 'not supported' reason is raised on them, and statement-on-only-path is not raised, because neither cut splits with a unit behind.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -443,13 +443,20 @@
     ]
   },
   "expected": {
+    "basis": {
+      "choice:parallel-export-paths": {
+        "source": "softwareDefault",
+        "state": "allConnectedGeneration"
+      }
+    },
     "elements": {
       "r1-51": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
-        "split": "split",
         "status": "compliant",
         "statusCode": "meets-option",
+        "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "options": {
           "15a": {
             "availability": "available",
@@ -457,24 +464,134 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       },
       "r2-51": {
-        "split": "bothSidesReachGrid",
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
+        "statusText": "Not applicable (engineer's statement)",
+        "byOverride": true,
+        "split": "bothSidesReachGrid",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
+        "unitsBehind": [
+          "g1"
+        ],
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true,
+            "marginPercent": 14.5
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        },
         "notSupported": [],
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "transmissionLine",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "compliant",
+            "statusCode": "meets-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": 14.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
         "diagnosticsAbsent": [
           "statement-on-only-path"
+        ],
+        "basis": [
+          "choice:parallel-export-paths",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r2-51"
         ]
       },
       "r3-51": {
-        "split": "bothSidesReachGrid",
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
+        "statusText": "Not applicable (engineer's statement)",
+        "byOverride": true,
+        "split": "bothSidesReachGrid",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
+        "unitsBehind": [
+          "g1"
+        ],
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "A primary",
+            "met": true,
+            "marginPercent": 14.5
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        },
         "notSupported": [],
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "transmissionLine",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "compliant",
+            "statusCode": "meets-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": 14.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
         "diagnosticsAbsent": [
           "statement-on-only-path"
+        ],
+        "basis": [
+          "choice:parallel-export-paths",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r3-51"
         ]
       }
     }

@@ -291,15 +291,11 @@
   "expected": {
     "elements": {
       "e51": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
-        "exclusion": {
-          "exclusion": "e7",
-          "check": "failed",
-          "effective": false
-        },
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "options": {
           "13a": {
             "availability": "available",
@@ -308,9 +304,26 @@
             "met": false
           }
         },
+        "exclusion": {
+          "exclusion": "e7",
+          "check": "failed",
+          "effective": false
+        },
         "diagnostics": [
           "exclusion-check-failed",
           "custom-curve-starts-above-pickup"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:loads-not-subtracted",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:custom-curve-not-slower-than-points",
+          "assumption:exclusion-7-check",
+          "exclusion:e51"
         ]
       }
     }

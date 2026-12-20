@@ -257,14 +257,16 @@
         ],
         "diagnostics": [
           "summed-cts-different-voltage-level"
-        ]
+        ],
+        "basis": []
       },
       "r1-high": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
         "status": "compliant",
         "statusCode": "meets-option",
         "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "cutDeviceIds": [
           "ct-h"
         ],
@@ -273,9 +275,6 @@
           "bus-h",
           "ct-h"
         ],
-        "diagnosticsAbsent": [
-          "summed-cts-different-voltage-level"
-        ],
         "options": {
           "15a": {
             "availability": "available",
@@ -283,7 +282,22 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "diagnosticsAbsent": [
+          "summed-cts-different-voltage-level"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

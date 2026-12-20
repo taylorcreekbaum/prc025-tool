@@ -517,14 +517,13 @@
     "elements": {
       "rn-21": {
         "locationClass": "generatorSide",
+        "applicationRule": 8,
         "application": "syncGenerator",
-        "atUnit": true,
-        "onGsu": false,
-        "applicationCandidates": [
-          "syncGenerator"
-        ],
         "cutDeviceIds": [
           "ct-n"
+        ],
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "1a": {
@@ -533,17 +532,39 @@
             "unit": "ohm primary",
             "met": true
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:neutral-side-ct-measures-its-unit",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "input:impedance-resistance"
+        ]
       },
       "rn-67": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
-        "atUnit": true,
-        "onGsu": false,
         "status": "compliant",
         "statusCode": "meets-option",
-        "notSupported": [],
         "extendsTable1": false,
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "gsuSync",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "9a": {
             "availability": "available",
@@ -551,15 +572,35 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:neutral-side-ct-measures-its-unit",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
       },
       "rt-21": {
         "locationClass": "generatorSide",
+        "applicationRule": 9,
         "application": "gsuSync",
-        "atUnit": false,
-        "onGsu": true,
-        "applicationCandidates": [
-          "gsuSync"
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "7a": {
@@ -568,19 +609,38 @@
             "unit": "ohm primary",
             "met": true
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:loads-not-subtracted",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "input:impedance-resistance"
+        ]
       },
       "rt-67": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
-        "atUnit": false,
-        "onGsu": true,
-        "applicationCandidates": [
-          "gsuSync"
-        ],
         "status": "compliant",
         "statusCode": "meets-option",
-        "notSupported": [],
+        "locationClass": "generatorSide",
+        "applicationRule": 9,
+        "application": "gsuSync",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "9a": {
             "availability": "available",
@@ -588,20 +648,39 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:loads-not-subtracted",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
       },
       "rt-51vr": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
-        "atUnit": false,
-        "onGsu": true,
-        "applicationCandidates": [
-          "gsuSync"
-        ],
         "status": "compliant",
         "statusCode": "meets-option",
-        "notSupported": [],
         "extendsTable1": true,
+        "locationClass": "generatorSide",
+        "applicationRule": 9,
+        "application": "gsuSync",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "8a": {
             "availability": "available",
@@ -609,17 +688,41 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "choice:restrained-overcurrent-voltage",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:loads-not-subtracted",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:row-of-nearest-relay-type",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:restraint-multiplier-from-points",
+          "input:impedance-resistance"
+        ]
       },
       "ru-51": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "uats": [
           "tu"
         ],
-        "notSupported": [],
         "options": {
           "13a": {
             "availability": "available",
@@ -630,7 +733,17 @@
           "13b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:loads-not-subtracted",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

@@ -2,7 +2,7 @@
   "id": "v08-unit-count-not-entered",
   "title": "An asynchronous resource without a number of units",
   "source": "Verification finding V-08",
-  "notes": "The symbol stands for 40 MVA units and does not say how many. Read as one unit the Option 5a limit would be 1,370.6 A and a pickup of 4,000 A would pass; with three units it is 4,112 A. The number of units is a missing input.",
+  "notes": "The symbol stands for 40 MVA units and does not say how many. The relay carries the only resource symbol of the generator zone: B equals Z (architecture 6, row 11), gsuAsync, Option 11. Read as one unit the Option 11 limit would be 1,370.6 A and a pickup of 4,000 A would pass; with three units it is 4,112 A. The number of units is a missing input, Option 11 is missingInputs and the element is Incomplete.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -200,24 +200,29 @@
   "expected": {
     "elements": {
       "rf-51": {
-        "locationClass": "generatorSide",
-        "application": "asyncGenerator",
         "status": "incomplete",
         "statusCode": "inputs-missing",
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res"
+        ],
+        "options": {
+          "11": {
+            "availability": "missingInputs"
+          }
+        },
         "missing": [
           {
             "at": "res",
             "path": "component.unitCount"
           }
         ],
-        "options": {
-          "5a": {
-            "availability": "missingInputs"
-          },
-          "5b": {
-            "availability": "missingInputs"
-          }
-        }
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
       }
     }
   }

@@ -256,10 +256,11 @@
   "expected": {
     "elements": {
       "e51": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "uats": [
           "tu"
         ],
@@ -275,7 +276,16 @@
             "availability": "missingInputs"
           }
         },
-        "diagnostics": []
+        "diagnostics": [],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:loads-not-subtracted",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

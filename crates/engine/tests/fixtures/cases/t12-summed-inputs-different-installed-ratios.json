@@ -2,7 +2,7 @@
   "id": "t12-summed-inputs-different-installed-ratios",
   "title": "A relay that sums inputs W (3000/5) and X (2000/5), each programmed with its installed ratio",
   "source": "Finding VB-03; review scenario topology T12; ui-model finding 0",
-  "notes": "Different installed ratios on summed inputs are a correct installation when each input is programmed with its own ratio: both effective ratios are 600 and no Error is raised. The tool converts a setting through one ratio and does not evaluate an element that sums inputs of different installed ratios: both elements are NotSupported with the reason summed-inputs-different-ratio, and neither ct-ratio-mismatch nor summed-ct-ratio-mismatch is raised.",
+  "notes": "Different installed ratios on summed inputs are a correct installation when each input is programmed with its own ratio: no programmed ratio differs from its installed ratio and no Error is raised. The tool converts a setting through one ratio and does not evaluate an element that sums inputs of different installed ratios: both elements are NotSupported with the reason summed-inputs-different-ratio, every option is notAvailable, and neither ct-ratio-mismatch nor summed-ct-ratio-mismatch is raised.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -392,14 +392,12 @@
   "expected": {
     "elements": {
       "r-21": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
-        "split": "split",
         "status": "notSupported",
         "statusCode": "not-supported",
-        "notSupported": [
-          "summed-inputs-different-ratio"
-        ],
+        "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "cutDeviceIds": [
           "ct-a",
           "ct-b"
@@ -409,32 +407,42 @@
             "availability": "notAvailable"
           }
         },
+        "notSupported": [
+          "summed-inputs-different-ratio"
+        ],
         "diagnosticsAbsent": [
           "ct-ratio-mismatch",
           "summed-ct-ratio-mismatch"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn"
         ]
       },
       "r-51": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
+        "status": "notSupported",
+        "statusCode": "not-supported",
         "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "cutDeviceIds": [
           "ct-a",
           "ct-b"
-        ],
-        "status": "notSupported",
-        "statusCode": "not-supported",
-        "notSupported": [
-          "summed-inputs-different-ratio"
         ],
         "options": {
           "15a": {
             "availability": "notAvailable"
           }
         },
+        "notSupported": [
+          "summed-inputs-different-ratio"
+        ],
         "diagnosticsAbsent": [
           "ct-ratio-mismatch",
           "summed-ct-ratio-mismatch"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn"
         ]
       }
     }

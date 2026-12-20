@@ -402,19 +402,20 @@
         "statusCode": "model-error",
         "diagnostics": [
           "transformer-winding-order"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
         ]
       },
       "rv-51": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "uats": [
           "tu2"
-        ],
-        "notSupported": [],
-        "diagnosticsAbsent": [
-          "transformer-winding-order"
         ],
         "options": {
           "13a": {
@@ -426,7 +427,20 @@
           "13b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "notSupported": [],
+        "diagnosticsAbsent": [
+          "transformer-winding-order"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:loads-not-subtracted",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

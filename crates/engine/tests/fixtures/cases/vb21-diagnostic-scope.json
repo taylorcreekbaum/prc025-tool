@@ -2,7 +2,7 @@
  "id": "vb21-diagnostic-scope",
  "title": "A transformer without a role concerns every element connected to it; an edge raises one edge diagnostic",
  "source": "Finding VB-21; architecture 3.3 and 4.2",
- "notes": "Transformer T-X on the 345 kV bus beside the GSU has no role. As a unit auxiliary transformer it would be opened for the classes of section 5.5, as an interconnection transformer or a second GSU it would change the paths that the classes and the voltages are read from: until the role is entered the location of no element connected to it is known, on the high side of the GSU (RH) or at the generator (RG, connected to it through the GSU). Both are Incomplete; neither is evaluated on a guess. The signal edge from CT-H to port z of RH names a port the relay does not have: it raises edge-dangling and nothing else, although a signal edge that ends on something that is not an input is also what signal-wiring-invalid describes.",
+ "notes": "Transformer T-X on the 345 kV bus beside the GSU has no role. As a unit auxiliary transformer it would be open on the study network (architecture 5.4, item 1), as an interconnection transformer or a second GSU it would change the paths that the classes and the voltages are read from: until the role is entered the location of no element connected to it is known, on the high side of the GSU (RH) or at the generator (RG, connected to it through the GSU). Both are Incomplete; neither is evaluated on a guess. The signal edge from CT-H to port z of RH names a port the relay does not have: it raises edge-dangling and nothing else, although a signal edge that ends on something that is not an input is also what signal-wiring-invalid describes.",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -324,22 +324,6 @@
   ]
  },
  "expected": {
-  "elements": {
-   "rh-51": {
-    "status": "incomplete",
-    "statusCode": "model-error",
-    "diagnostics": [
-     "transformer-role-missing"
-    ]
-   },
-   "rg-51": {
-    "status": "incomplete",
-    "statusCode": "model-error",
-    "diagnostics": [
-     "transformer-role-missing"
-    ]
-   }
-  },
   "anywhere": {
    "diagnostics": [
     "edge-dangling",
@@ -349,6 +333,28 @@
     "signal-wiring-invalid",
     "edge-kind-mismatch"
    ]
+  },
+  "elements": {
+   "rh-51": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "transformer-role-missing"
+    ],
+    "basis": [
+     "assumption:switching-state-as-drawn"
+    ]
+   },
+   "rg-51": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "diagnostics": [
+     "transformer-role-missing"
+    ],
+    "basis": [
+     "assumption:switching-state-as-drawn"
+    ]
+   }
   }
  }
 }

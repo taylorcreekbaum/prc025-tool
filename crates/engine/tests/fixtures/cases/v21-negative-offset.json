@@ -246,6 +246,10 @@
    "r1-21-negative-reverse-offset": {
     "status": "incomplete",
     "statusCode": "model-error",
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
+    ],
     "diagnostics": [
      "value-out-of-range"
     ],
@@ -253,24 +257,17 @@
      "value-out-of-range": [
       "function.offset"
      ]
-    }
-   },
-   "r1-21-quadrilateral": {
-    "status": "incomplete",
-    "statusCode": "model-error",
-    "diagnostics": [
-     "value-out-of-range"
-    ],
-    "diagnosticsAt": {
-     "value-out-of-range": [
-      "function.offset"
-     ]
-    }
+    },
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position"
+    ]
    },
    "r1-21-diameter-and-offset": {
+    "applicationRule": 8,
     "application": "syncGenerator",
-    "diagnosticsAbsent": [
-     "value-out-of-range"
+    "zoneUnitIds": [
+     "g1"
     ],
     "reachAtLoadAngle": 7.845,
     "options": {
@@ -281,7 +278,49 @@
       "met": false,
       "marginPercent": -12.3
      }
-    }
+    },
+    "diagnosticsAbsent": [
+     "value-out-of-range"
+    ],
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray",
+     "input:impedance-resistance"
+    ]
+   },
+   "r1-21-quadrilateral": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "applicationRule": 8,
+    "zoneUnitIds": [
+     "g1"
+    ],
+    "diagnostics": [
+     "value-out-of-range"
+    ],
+    "diagnosticsAt": {
+     "value-out-of-range": [
+      "function.offset"
+     ]
+    },
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position"
+    ]
    }
   }
  }

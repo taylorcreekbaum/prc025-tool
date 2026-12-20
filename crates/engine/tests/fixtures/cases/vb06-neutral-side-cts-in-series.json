@@ -2,7 +2,7 @@
   "id": "vb06-neutral-side-cts-in-series",
   "title": "Two CTs in series on the neutral lead of a generator; a neutral lead with a breaker drawn on it",
   "source": "Verification finding VB-06; review scenario topology T11",
-  "notes": "Port n of G1 carries CT-N1, and CT-N2 follows it in series with nothing drawn beyond: the neutral chain of G1 holds port n and CT terminals only, so both are neutral-side CTs of G1 (architecture 5.2). Neither raises ct-not-in-series, and each measures G1 and nothing else, although G2 is on the same bus: syncGenerator, at a unit, Option 2a = 42,991.2 A for G1 alone. The neutral chain of G2 holds a terminal of breaker 52-X: CT-X is not a neutral-side CT and raises ct-not-in-series; its element is Incomplete, not NotApplicable for want of generation behind it.",
+  "notes": "Port n of G1 carries CT-N1, and CT-N2 follows it in series with nothing drawn beyond: the neutral chain of G1 holds port n and CT terminals only, so both are neutral-side CTs of G1 (architecture 5.2). Neither raises ct-not-in-series, and each measures G1 and nothing else, although G2 is on the same bus: B is G1, the generator zone holds G1 and G2 (architecture 6, row 8), syncGenerator, Option 2a = 42,991.2 A for G1 alone. The neutral chain of G2 holds a terminal of breaker 52-X: CT-X is not a neutral-side CT and raises ct-not-in-series; its element is Incomplete, not NotApplicable for want of generation behind it.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -393,17 +393,17 @@
   "expected": {
     "elements": {
       "ra-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
-        "atUnit": true,
-        "onGsu": false,
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
         "cutDeviceIds": [
           "ct-n1"
         ],
-        "diagnosticsAbsent": [
-          "ct-not-in-series"
+        "zoneUnitIds": [
+          "g1",
+          "g2"
         ],
         "options": {
           "2a": {
@@ -412,20 +412,42 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "diagnosticsAbsent": [
+          "ct-not-in-series"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:neutral-side-ct-measures-its-unit",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
       },
       "rb-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
-        "atUnit": true,
-        "onGsu": false,
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
         "cutDeviceIds": [
           "ct-n2"
         ],
-        "diagnosticsAbsent": [
-          "ct-not-in-series"
+        "zoneUnitIds": [
+          "g1",
+          "g2"
         ],
         "options": {
           "2a": {
@@ -434,14 +456,37 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "diagnosticsAbsent": [
+          "ct-not-in-series"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:neutral-side-ct-measures-its-unit",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
       },
       "rc-51": {
         "status": "incomplete",
         "statusCode": "model-error",
         "diagnostics": [
           "ct-not-in-series"
-        ]
+        ],
+        "basis": []
       }
     }
   }

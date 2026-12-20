@@ -2,7 +2,7 @@
   "id": "v14-no-criterion-and-delta-cts",
   "title": "A distance element at a UAT with and without an own evaluation of the engineer; elements on delta-connected CTs",
   "source": "Verification finding V-14",
-  "notes": "Table 1 has no criterion for a distance element at a UAT: nothing is calculated. Without a record of the engineer the element is NotSupported with the reason no-table1-criterion (ru-21). With the engineer's own evaluation (ru-21-accepted: an override of kind ownEvaluation with its reason, reference, author and date), the status is EntityEvaluated (own-evaluation), which is not Compliant; the reason stays listed. CT-G is delta-connected. A distance element on it needs the entered conversion: without it the element is Incomplete, with the factor, the angle and the reference of the conversion as missing inputs; with it (factor 1, angle 0) the element is calculated like any other, Option 1a = 0.2795 ohm primary is met and delta-ct-conversion-entered is raised. Neither carries a 'not supported' reason. The plain 51 is converted with 1/sqrt(3): 9.0 A x 5000 / sqrt(3) = 25980.8 A, below the 2a limit of 42991.2 A: NonCompliant.",
+  "notes": "Table 1 has no criterion for a distance element at a UAT: nothing is calculated. Without a record of the engineer the element is NotSupported with the reason no-table1-criterion (ru-21). With the engineer's own evaluation (ru-21-accepted: an override of kind ownEvaluation with its reason, reference, author and date), the status is EntityEvaluated (own-evaluation), shown as \"Evaluated by the engineer\" with the tool's own status, Not supported, beside it; it is not Compliant, and the reason stays listed. CT-G is delta-connected. A distance element on it needs the entered conversion: without it the element is Incomplete, with the factor, the angle and the reference of the conversion as missing inputs; with it (factor 1, angle 0) the element is calculated like any other, Option 1a = 0.2795 ohm primary is met and delta-ct-conversion-entered is raised. Neither carries a 'not supported' reason. The plain 51 is converted with 1/sqrt(3): 9.0 A x 5000 / sqrt(3) = 25980.8 A, below the 2a limit of 42991.2 A: NonCompliant.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -453,29 +453,64 @@
   "expected": {
     "elements": {
       "ru-21": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "notSupported",
         "statusCode": "not-supported",
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "notSupported": [
           "no-table1-criterion"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load"
         ]
       },
       "ru-21-accepted": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "entityEvaluated",
         "statusCode": "own-evaluation",
+        "statusText": "Evaluated by the engineer",
+        "byOverride": true,
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "notSupported": [
           "no-table1-criterion"
+        ],
+        "overrideResult": {
+          "kind": "ownEvaluation",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "notSupported",
+            "statusCode": "not-supported",
+            "application": "uat",
+            "notSupported": [
+              "no-table1-criterion"
+            ],
+            "errors": []
+          }
+        },
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "override:ru-21-accepted"
         ]
       },
       "rg-21": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "incomplete",
         "statusCode": "inputs-missing",
-        "notSupported": [],
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "options": {
+          "1a": {
+            "availability": "missingInputs"
+          }
+        },
         "missing": [
           {
             "at": "rg-21",
@@ -490,20 +525,21 @@
             "path": "deltaCtConversion.reference"
           }
         ],
-        "options": {
-          "1a": {
-            "availability": "missingInputs"
-          }
-        }
+        "notSupported": [],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position"
+        ]
       },
       "rg-21-converted": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
-        "notSupported": [],
-        "diagnostics": [
-          "delta-ct-conversion-entered"
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "1a": {
@@ -512,13 +548,42 @@
             "unit": "ohm primary",
             "met": true
           }
-        }
+        },
+        "notSupported": [],
+        "diagnostics": [
+          "delta-ct-conversion-entered"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "input:impedance-resistance",
+          "input:delta-ct-conversion"
+        ]
       },
       "rg-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "2a": {
             "availability": "available",
@@ -526,7 +591,27 @@
             "unit": "A primary",
             "met": false
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:delta-ct-overcurrent-by-sqrt3",
+          "input:impedance-resistance"
+        ]
       }
     }
   }

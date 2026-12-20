@@ -2,7 +2,7 @@
   "id": "v01-custom-curve-above-last-point",
   "title": "Option 5b with a custom curve that ends at 1.5 x pickup",
   "source": "Finding V-01",
-  "notes": "Capability 2.2 x for 2 s = 2319.4 A, 2.03 times the lowest pickup of 1140 A and above the last point of the curve. The time of the last point (4 s) is not held: the element is taken to operate without delay above 1.5 x 1140 = 1710 A, so I_op(2 s) = 1710 A, clearance -26.3 %. An extremely inverse curve through (1.5, 4 s) operates in 1.61 s at that current.",
+  "notes": "E51 is a feeder relay: RES is behind it, and a second resource on the generator bus (RES-2) is not, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. Capability 2.2 x for 2 s = 2319.4 A, 2.03 times the lowest pickup of 1140 A and above the last point of the curve. The time of the last point (4 s) is not held: the element is taken to operate without delay above 1.5 x 1140 = 1710 A, so I_op(2 s) = 1710 A, clearance -26.3 %. An extremely inverse curve through (1.5, 4 s) operates in 1.61 s at that current.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -98,6 +98,18 @@
             "interpolation": "step",
             "reference": "Fixture data sheet"
           }
+        }
+      },
+      {
+        "id": "res-2",
+        "name": "RES-2",
+        "component": {
+          "type": "asyncResource",
+          "technology": "batteryStorage",
+          "unitMva": 10.0,
+          "unitCount": 1,
+          "ratedPf": 0.95,
+          "ratedKv": 22.0
         }
       },
       {
@@ -217,6 +229,18 @@
         }
       },
       {
+        "id": "p-res-2",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "res-2",
+          "port": "t"
+        }
+      },
+      {
         "id": "s1",
         "kind": "signal",
         "from": {
@@ -233,10 +257,15 @@
   "expected": {
     "elements": {
       "e51": {
-        "locationClass": "generatorSide",
-        "application": "asyncGenerator",
         "status": "nonCompliant",
         "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 10,
+        "application": "asyncGenerator",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
+        ],
         "options": {
           "5a": {
             "availability": "available",
@@ -252,6 +281,27 @@
         },
         "diagnostics": [
           "custom-curve-too-short"
+        ],
+        "basis": [
+          "choice:capability-sum",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:option-5b-test-at-tolerance-limits",
+          "assumption:capability-in-multiples-of-basis-current",
+          "assumption:custom-curve-not-slower-than-points",
+          "input:capability-curve-interpolation"
         ]
       }
     }

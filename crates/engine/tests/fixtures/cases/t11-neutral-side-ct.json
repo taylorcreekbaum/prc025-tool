@@ -2,7 +2,7 @@
   "id": "t11-neutral-side-ct",
   "title": "Neutral-side CT with nothing drawn beyond it; CT directly on the generator terminal; CT between bus and GSU",
   "source": "Review scenario topology T11 (relay A); finding VB-06",
-  "notes": "CT-N has one terminal on port n of G1 and nothing on the other: it is a neutral-side CT and is exempt from ct-not-in-series (architecture 5.2). It measures G1 and nothing else: application syncGenerator. Option 1a: 0.2795 ohm primary = 6.987 ohm secondary with 25000/5 and 200:1; Option 2a: 42,991 A (V = 0.95 x 345 x 22 / 346.5 = 20.81 kV, S = 700 + j1151.3 MVA). CT-3, between BUS-G and the GSU, is on the GSU and not at a unit: gsuSync, Option 8a, the same number.",
+  "notes": "CT-N has one terminal on port n of G1 and nothing on the other: it is a neutral-side CT and is exempt from ct-not-in-series (architecture 5.2). It measures G1 and nothing else: application syncGenerator (architecture 6, row 8). Option 1a: 0.2795 ohm primary = 6.987 ohm secondary with 25000/5 and 200:1; Option 2a: 42,991 A (V = 0.95 x 345 x 22 / 346.5 = 20.81 kV, S = 1.15 x (700 + j1151.3) MVA). CT-1 at the generator terminals and CT-3 between BUS-G and the GSU each have G1 alone in the part behind; the bus, the breaker, the CTs and the VT do not count (architecture 5.4, item 6): row 8, syncGenerator, Option 2a, the same number.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -441,9 +441,13 @@
     "elements": {
       "ra-21": {
         "locationClass": "generatorSide",
+        "applicationRule": 8,
         "application": "syncGenerator",
         "cutDeviceIds": [
           "ct-n"
+        ],
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "1a": {
@@ -454,13 +458,40 @@
         },
         "diagnosticsAbsent": [
           "ct-not-in-series"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:neutral-side-ct-measures-its-unit",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "input:impedance-resistance"
         ]
       },
       "ra-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "cutDeviceIds": [
+          "ct-n"
+        ],
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "2a": {
             "availability": "available",
@@ -472,15 +503,35 @@
         "diagnosticsAbsent": [
           "ct-not-in-series"
         ],
-        "cutDeviceIds": [
-          "ct-n"
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:neutral-side-ct-measures-its-unit",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
         ]
       },
       "rb-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
           "2a": {
             "availability": "available",
@@ -491,21 +542,62 @@
         },
         "diagnosticsAbsent": [
           "ct-not-in-series"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
         ]
       },
       "rd-51": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
+        ],
         "options": {
-          "8a": {
+          "2a": {
             "availability": "available",
             "limit": 42991.0,
             "unit": "A primary",
-            "met": true
+            "met": true,
+            "marginPercent": 4.7
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
       }
     }
   }

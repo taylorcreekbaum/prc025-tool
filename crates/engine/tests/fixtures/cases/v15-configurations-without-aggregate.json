@@ -265,12 +265,24 @@
     ]
   },
   "expected": {
+    "basis": {
+      "configurations": {
+        "source": "userSelected",
+        "state": "c1=g1; c2=g2"
+      }
+    },
     "elements": {
       "rt-51": {
-        "locationClass": "generatorSide",
-        "application": "gsuSync",
         "status": "compliant",
         "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 9,
+        "application": "gsuSync",
+        "zoneUnitIds": [
+          "g1",
+          "g2",
+          "g3"
+        ],
         "options": {
           "8a": {
             "availability": "available",
@@ -282,6 +294,24 @@
         "diagnostics": [
           "aggregate-configuration-not-evaluated",
           "unit-never-in-service"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
         ]
       }
     }

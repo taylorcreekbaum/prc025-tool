@@ -215,17 +215,13 @@
   "expected": {
     "elements": {
       "rg-51": {
-        "locationClass": "generatorSide",
-        "application": "syncGenerator",
         "status": "excluded",
         "statusCode": "exclusion-7",
-        "exclusion": {
-          "exclusion": "e7",
-          "check": "verified",
-          "effective": true
-        },
-        "diagnosticsAbsent": [
-          "exclusion-not-applicable-to-element"
+        "locationClass": "generatorSide",
+        "applicationRule": 8,
+        "application": "syncGenerator",
+        "zoneUnitIds": [
+          "g1"
         ],
         "options": {
           "2a": {
@@ -238,7 +234,34 @@
             "limit": 40857.3,
             "unit": "A primary"
           }
-        }
+        },
+        "exclusion": {
+          "exclusion": "e7",
+          "check": "verified",
+          "effective": true
+        },
+        "diagnosticsAbsent": [
+          "exclusion-not-applicable-to-element"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:setting-compared-as-set",
+          "assumption:exclusion-7-check",
+          "input:impedance-resistance",
+          "exclusion:rg-51"
+        ]
       }
     }
   }

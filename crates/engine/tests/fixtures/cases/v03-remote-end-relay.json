@@ -472,17 +472,17 @@
   "expected": {
     "elements": {
       "rp-21": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
         "split": "split",
-        "simulationLocation": "gsuHighSide",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "relayLocationNodeIds": [
           "ct-p",
           "l1"
         ],
-        "notSupported": [],
-        "status": "compliant",
-        "statusCode": "meets-option",
+        "simulationLocation": "gsuHighSide",
         "options": {
           "14a": {
             "availability": "available",
@@ -496,20 +496,37 @@
             "unit": "ohm primary",
             "met": true
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:simulation-at-real-power-basis",
+          "assumption:simulation-place-of-the-relay",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray",
+          "input:simulation-bounds-every-configuration"
+        ]
       },
       "rp-21-no-case": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
         "split": "split",
-        "simulationLocation": "gsuHighSide",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "relayLocationNodeIds": [
           "ct-p",
           "l1"
         ],
-        "notSupported": [],
-        "status": "compliant",
-        "statusCode": "meets-option",
+        "simulationLocation": "gsuHighSide",
         "options": {
           "14a": {
             "availability": "available",
@@ -521,22 +538,36 @@
             "availability": "invalidInputs"
           }
         },
+        "notSupported": [],
         "diagnostics": [
           "simulation-not-usable"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray"
         ]
       },
       "rp-51": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
         "split": "split",
-        "simulationLocation": "gsuHighSide",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "relayLocationNodeIds": [
           "ct-p",
           "l1"
         ],
-        "notSupported": [],
-        "status": "compliant",
-        "statusCode": "meets-option",
+        "simulationLocation": "gsuHighSide",
         "options": {
           "15a": {
             "availability": "available",
@@ -547,22 +578,35 @@
           "15b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       },
       "rr-21": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
         "split": "split",
-        "simulationLocation": "remoteEndOfLine",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "relayLocationNodeIds": [
           "ct-r",
           "bus-r",
           "grid",
           "vt-r"
         ],
-        "notSupported": [],
-        "status": "compliant",
-        "statusCode": "meets-option",
+        "simulationLocation": "remoteEndOfLine",
         "options": {
           "14a": {
             "availability": "available",
@@ -574,24 +618,38 @@
             "availability": "invalidInputs"
           }
         },
+        "notSupported": [],
         "diagnostics": [
           "simulation-not-usable"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray"
         ]
       },
       "rr-51": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
+        "status": "compliant",
+        "statusCode": "meets-option",
         "split": "split",
-        "simulationLocation": "remoteEndOfLine",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "relayLocationNodeIds": [
           "ct-r",
           "bus-r",
           "grid",
           "vt-r"
         ],
-        "notSupported": [],
-        "status": "compliant",
-        "statusCode": "meets-option",
+        "simulationLocation": "remoteEndOfLine",
         "options": {
           "15a": {
             "availability": "available",
@@ -602,7 +660,20 @@
           "15b": {
             "availability": "missingInputs"
           }
-        }
+        },
+        "notSupported": [],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       }
     }
   }

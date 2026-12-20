@@ -2,7 +2,7 @@
   "id": "v17-statements-need-a-basis",
   "title": "A statement that a relay is on a line not used exclusively to export energy, with and without its reason; a statement that an element is not load-responsive, with and without its reference",
   "source": "Verification finding V-17",
-  "notes": "A statement is an override of kind notSubject on the element, with its statementType, reason, reference, author and date. r1-51, on line L1, carries the statement that the relay is on a Transmission line not used exclusively to export energy (transmissionLine), complete: it is NotApplicable by that statement (not-subject-by-statement). G1 still reaches the grid through L2, so statement-on-only-path is not raised. r2-51, on line L2, carries the same statement with an empty reason: it is Incomplete (inputs-missing) until the reason is entered, with elementOverride.reason as the missing input. A statement that an element is not load-responsive (notLoadResponsive) needs its reference in the same way: r0-claimed is NotApplicable by statement, and r0-claimed-no-evidence, whose reference is empty, is Incomplete with elementOverride.reference as the missing input. r0-51, without a statement, is evaluated: Option 15a = 2619.3 A, met.",
+  "notes": "A statement is an override of kind notSubject on the element, with its statementType, reason, reference, author and date. r1-51, on line L1, carries the statement that the relay is on a Transmission line not used exclusively to export energy (transmissionLine), complete: it is NotApplicable by that statement (not-subject-by-statement), shown as \"Not applicable (engineer's statement)\". G1 still reaches the grid through L2, so statement-on-only-path is not raised. r2-51, on line L2, carries the same statement with an empty reason: it is Incomplete (inputs-missing) until the reason is entered, with elementOverride.reason as the missing input. A statement that an element is not load-responsive (notLoadResponsive) needs its reference in the same way: r0-claimed is NotApplicable by statement, and r0-claimed-no-evidence, whose reference is empty, is Incomplete with elementOverride.reference as the missing input. r0-51, without a statement, is evaluated: Option 15a = 2619.3 A, met. The result shows beside the statement what the tool determines without it (overrideResult.withoutOverride): r1-51 and r2-51, each on one of the two export lines, are evaluated for all connected generation under the default of the choice parallel-export-paths, Option 15a = 2619.3 A, Compliant with +14.5 %; r0-claimed and r0-claimed-no-evidence, set at 300 A, are NonCompliant under Option 15a (-88.5 %). An unfinished statement is not applied: the other parts of the result are those of the run without it.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -461,13 +461,20 @@
     ]
   },
   "expected": {
+    "basis": {
+      "choice:parallel-export-paths": {
+        "source": "softwareDefault",
+        "state": "allConnectedGeneration"
+      }
+    },
     "elements": {
       "r0-51": {
-        "locationClass": "interconnection",
-        "application": "interconnectionSync",
-        "split": "split",
         "status": "compliant",
         "statusCode": "meets-option",
+        "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
         "options": {
           "15a": {
             "availability": "available",
@@ -475,37 +482,175 @@
             "unit": "A primary",
             "met": true
           }
-        }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
       },
       "r0-claimed": {
         "status": "notApplicable",
-        "statusCode": "not-subject-by-statement"
+        "statusCode": "not-subject-by-statement",
+        "statusText": "Not applicable (engineer's statement)",
+        "byOverride": true,
+        "applicationRule": 6,
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "notLoadResponsive",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "nonCompliant",
+            "statusCode": "meets-no-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": -88.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r0-claimed"
+        ]
       },
       "r0-claimed-no-evidence": {
         "status": "incomplete",
         "statusCode": "inputs-missing",
+        "statusText": "Incomplete",
+        "byOverride": false,
+        "applicationRule": 6,
         "missing": [
           {
             "at": "r0-claimed-no-evidence",
             "path": "elementOverride.reference"
           }
+        ],
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "notLoadResponsive",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "nonCompliant",
+            "statusCode": "meets-no-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": -88.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r0-claimed-no-evidence"
         ]
       },
       "r1-51": {
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
+        "statusText": "Not applicable (engineer's statement)",
+        "byOverride": true,
+        "applicationRule": 6,
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "transmissionLine",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "compliant",
+            "statusCode": "meets-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": 14.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
         "diagnosticsAbsent": [
           "statement-on-only-path"
+        ],
+        "basis": [
+          "choice:parallel-export-paths",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r1-51"
         ]
       },
       "r2-51": {
         "status": "incomplete",
         "statusCode": "inputs-missing",
+        "statusText": "Incomplete",
+        "byOverride": false,
+        "applicationRule": 6,
         "missing": [
           {
             "at": "r2-51",
             "path": "elementOverride.reason"
           }
+        ],
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "transmissionLine",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "compliant",
+            "statusCode": "meets-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": 14.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "basis": [
+          "choice:parallel-export-paths",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r2-51"
         ]
       }
     }

@@ -295,13 +295,11 @@
   "expected": {
     "elements": {
       "rf-51": {
-        "locationClass": "uat",
-        "application": "uat",
         "status": "notSupported",
         "statusCode": "not-supported",
-        "notSupported": [
-          "shared-uat-feeder"
-        ],
+        "locationClass": "uat",
+        "applicationRule": 4,
+        "application": "uat",
         "options": {
           "13a": {
             "availability": "notAvailable"
@@ -309,7 +307,15 @@
           "13b": {
             "availability": "notAvailable"
           }
-        }
+        },
+        "notSupported": [
+          "shared-uat-feeder"
+        ],
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:uat-is-a-load",
+          "input:transformer-role-other"
+        ]
       }
     }
   }
