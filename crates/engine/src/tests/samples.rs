@@ -4492,12 +4492,48 @@ fn uses_mismatched_vt(element: &ElementResult) -> bool {
             .is_some_and(|input| input.mismatch)
 }
 
+/// Whether the result of the element holds the parts of the run without its
+/// override (architecture 16.4, result rule 3): the override is a statement
+/// or an own evaluation, which change the status and nothing else, or it is
+/// a calculation that rule 2 of architecture 16.1 decides, because a
+/// required text is empty or `override-invalid` is raised, and that is
+/// applied in no part.
+fn holds_run_without_override(element: &ElementResult) -> bool {
+    let Some(determined) = &element.override_result else {
+        return false;
+    };
+    if determined.kind != OverrideKind::Calculation {
+        return true;
+    }
+    let entered_number = determined.fields.iter().any(|entered| {
+        matches!(
+            entered.field,
+            OverrideField::Load | OverrideField::VoltageKv
+        )
+    });
+    let empty = |text: &String| text.trim().is_empty();
+    empty(&determined.reason)
+        || empty(&determined.by)
+        || empty(&determined.date)
+        || (entered_number && empty(&determined.reference))
+        || element
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == DiagnosticCode::OverrideInvalid)
+}
+
 /// The keys of the entries that apply to an element by name: the choices
 /// and the register entries by the tables of architecture 22.1 and 22.2,
 /// read on what the sample states about the element; the selections made
 /// through inputs by the table of 22.3; its own determinations; the
 /// assumptions of the engineer that name it; and whatever its calculation
 /// steps name. In no particular order.
+///
+/// With an override that needs a reason the entries are those of the result
+/// the element holds (architecture 22, rule 9). Where that is the run
+/// without the override, the register entry of the verdict is read from the
+/// status of that run, which the element reports in `withoutOverride` and
+/// not as its own status.
 fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
     use StatusCode as C;
     use VoltageKind as V;
@@ -4523,12 +4559,15 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
     let mismatch = (derivation.is_some_and(|d| d.current_inputs.iter().any(|i| i.mismatch))
         || uses_mismatched_vt(element))
         && !element.settings.is_empty();
-    let application_selected = element.override_result.as_ref().is_some_and(|o| {
-        o.kind == OverrideKind::Calculation
-            && o.fields
-                .iter()
-                .any(|f| f.field == OverrideField::Application)
-    });
+    let run_without = holds_run_without_override(element);
+    // An override that is not applied selects nothing.
+    let application_selected = !run_without
+        && element.override_result.as_ref().is_some_and(|o| {
+            o.kind == OverrideKind::Calculation
+                && o.fields
+                    .iter()
+                    .any(|f| f.field == OverrideField::Application)
+        });
     let calculated: Vec<&OptionResult> = element
         .options
         .iter()
@@ -4568,7 +4607,16 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
     let asynchronous = generation.is_some_and(|g| !g.asynchronous.is_empty());
     let synchronous = generation.is_some_and(|g| !g.synchronous.is_empty());
     let reactive = generation.is_some_and(|g| !g.reactive_devices.is_empty());
-    let verdict = matches!(element.status, Status::Compliant | Status::NonCompliant);
+    // A verdict was formed by architecture 10.3 in the run whose parts the
+    // result holds: the status of the element, or that of the run without
+    // the override.
+    let is_verdict = |status: Status| matches!(status, Status::Compliant | Status::NonCompliant);
+    let verdict = is_verdict(element.status)
+        || (run_without
+            && element
+                .override_result
+                .as_ref()
+                .is_some_and(|o| is_verdict(o.without_override.status)));
 
     let mut register: Vec<&str> = Vec::new();
     let mut add = |applies: bool, entries: &[&'static str]| {

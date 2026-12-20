@@ -450,6 +450,39 @@ fn rests_on_override(element: &ElementResult) -> bool {
     }
 }
 
+/// Whether the result of an element holds the parts of the run without its
+/// override (architecture 16.4, result rule 3): always for a statement and
+/// an own evaluation, which change the status and nothing else, and for a
+/// calculation where rule 2 of architecture 16.1 decides: a required text
+/// of the override is empty (16.4, rule 5), or `override-invalid` is raised.
+fn holds_run_without_override(element: &ElementResult) -> bool {
+    let Some(determined) = &element.override_result else {
+        return false;
+    };
+    if determined.kind != OverrideKind::Calculation {
+        return true;
+    }
+    let entered_number = determined.fields.iter().any(|entered| {
+        matches!(
+            entered.field,
+            OverrideField::Load | OverrideField::VoltageKv
+        )
+    });
+    let lacks_a_text = [
+        (&determined.reason, true),
+        (&determined.reference, entered_number),
+        (&determined.by, true),
+        (&determined.date, true),
+    ]
+    .iter()
+    .any(|(text, required)| *required && text.trim().is_empty());
+    let invalid = element
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == DiagnosticCode::OverrideInvalid);
+    lacks_a_text || invalid
+}
+
 /// The counts of architecture 17.2, taken from the elements.
 fn counted(elements: &[ElementResult]) -> Summary {
     let mut summary = Summary::default();
@@ -1140,8 +1173,12 @@ fn part_of_record(kind: BasisKind) -> u8 {
 /// register or of a choice is re-worded in the sample, when a default of
 /// the software is shown as a selection, when a register entry or an input
 /// that applies to no element is listed, when `extendsTable1` is set
-/// otherwise than by the entries of the element, and when a determination
-/// of the engineer is missing from the record or listed without one.
+/// otherwise than by the entries of the element, when a determination of
+/// the engineer is missing from the record or listed without one, and when
+/// the register entry `verdict-by-any-met-option` is listed without a
+/// verdict or left out where one was formed: by the element, or, where the
+/// result holds the parts of the run without the override (rule 9), by that
+/// run.
 #[test]
 fn sample_basis_record_follows_the_rules() {
     let sample = samples::full_evaluation();
@@ -1375,6 +1412,7 @@ fn sample_basis_record_follows_the_rules() {
     );
 
     let mut extended = Vec::new();
+    let mut verdict_of_run_without = Vec::new();
     for element in &sample.elements {
         let id = &element.element_id;
         // Rule 8: the entries that hold the element, the entry of the
@@ -1407,6 +1445,31 @@ fn sample_basis_record_follows_the_rules() {
             element.exclusion.is_some(),
             "{id}"
         );
+        // The register entry of the verdict (architecture 22.1) is listed
+        // exactly where a verdict was formed by section 10.3 in the run
+        // whose basis the element lists (rule 9): the status of the
+        // element, or, where the result holds the parts of the run without
+        // the override, the status of that run.
+        let without = element
+            .override_result
+            .as_ref()
+            .map(|determined| determined.without_override.status);
+        let formed = verdict(element.status)
+            || (holds_run_without_override(element) && without.is_some_and(verdict));
+        assert_eq!(
+            names("assumption:verdict-by-any-met-option".to_string()),
+            element.enabled && formed,
+            "{id}: verdict-by-any-met-option is listed where a verdict was formed, by the element or by the run without its override, and only there"
+        );
+        if element.enabled && formed && !verdict(element.status) {
+            verdict_of_run_without.push((
+                element
+                    .override_result
+                    .as_ref()
+                    .map(|determined| determined.kind),
+                element.status,
+            ));
+        }
         let extends = verdict(element.status)
             && record
                 .iter()
@@ -1444,6 +1507,17 @@ fn sample_basis_record_follows_the_rules() {
         .elements
         .iter()
         .any(|element| verdict(element.status) && !element.extends_table1));
+    // The sample shows the verdict of the run without the override in the
+    // basis of a statement and of an override that is not applied.
+    for shown in [
+        (Some(OverrideKind::NotSubject), Status::NotApplicable),
+        (Some(OverrideKind::Calculation), Status::Incomplete),
+    ] {
+        assert!(
+            verdict_of_run_without.contains(&shown),
+            "the sample shows no basis of a run without the override that ended in a verdict for {shown:?}"
+        );
+    }
     // A choice that is not entered and one that is; a default of the
     // software and a selection in the register.
     for kind in [BasisKind::Choice, BasisKind::SoftwareAssumption] {

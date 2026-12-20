@@ -3530,6 +3530,222 @@ fn check_override_result(
     (kind, status)
 }
 
+/// What the project itself shows of the exclusion claim of an element
+/// (architecture 15): each reason for which the claim cannot make the
+/// element `Excluded`, whatever an expectation states for it.
+#[derive(Default)]
+struct ClaimReading {
+    /// Errors on the claim, each with the code of its diagnostic and what
+    /// raises it: the exclusion is not open to the type of the element
+    /// (column "Applies to" and rule 2), the supervised element that is
+    /// named cannot be one (row 3 and rule 8), Exclusion 8 is claimed on an
+    /// element (row 8). The element is `Incomplete`, `model-error`.
+    errors: Vec<(&'static str, String)>,
+    /// The paths of the required statements and of the inputs of the check
+    /// that are not entered (rules 1 and 4; the tolerances: architecture
+    /// 14.2). Each is a missing input and the element is `Incomplete`.
+    lacking: Vec<String>,
+    /// Why the claim cannot be taken to hold where neither list says it:
+    /// whether the exclusion is open to the element cannot be read from
+    /// what is entered, or the supervised element is not evaluated.
+    open: Option<String>,
+    /// Exclusion 3: the id of the supervised element, where the claim
+    /// names an element that can be one.
+    supervised: Option<String>,
+}
+
+/// The exclusion claim of an element as the project holds it, read by the
+/// table and the rules of architecture 15. `elements` holds every
+/// protective element of the project by id. What needs the derivation is
+/// not read here: the application of Exclusion 6 (`check_case` reads it
+/// where the expectation states it), the current transformers of the
+/// element that Exclusion 3 names, the available option of Exclusion 7.
+fn read_claim(
+    element: &ProtectionElement,
+    elements: &std::collections::BTreeMap<&str, &ProtectionElement>,
+) -> ClaimReading {
+    use crate::result::FunctionCode as F;
+    let mut reading = ClaimReading::default();
+    let Some(claim) = &element.exclusion else {
+        return reading;
+    };
+    let relay_type = relay_type(element);
+    let not_open = |to: &str| {
+        (
+            "exclusion-not-applicable-to-element",
+            format!(
+                "Exclusion {} is open to {to}, and the element is reported as {relay_type:?}",
+                serde_json::to_value(claim.exclusion)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .trim_start_matches('e')
+            ),
+        )
+    };
+    if claim.exclusion == ExclusionId::E8 {
+        reading.errors.push((
+            "exclusion-8-not-claimable",
+            "Exclusion 8 is stated on the trip unit, not claimed on an element".to_string(),
+        ));
+        return reading;
+    }
+    // Rule 1: the justification for every claim, the evidence for the
+    // exclusions that the tool cannot check.
+    if claim.justification.trim().is_empty() {
+        reading.lacking.push("exclusion.justification".to_string());
+    }
+    let curve = match &element.function {
+        ElementFunction::Overcurrent(settings) => settings.curve.as_ref(),
+        _ => None,
+    };
+    // Whether the checks of Exclusions 6 and 7 can be made: they read the
+    // curve, the low side of the pickup tolerance and both terms of the
+    // time tolerance, and none of them has a default.
+    let inputs_of_the_check = |reading: &mut ClaimReading| {
+        if curve.is_none() {
+            reading.lacking.push("function.curve".to_string());
+        }
+        let low_side = match &element.pickup_tolerance {
+            None => Some("pickupTolerance"),
+            Some(PickupTolerance::Percent { minus_percent, .. }) => minus_percent
+                .is_none()
+                .then_some("pickupTolerance.minusPercent"),
+            Some(PickupTolerance::Band {
+                no_trip_multiple, ..
+            }) => no_trip_multiple
+                .is_none()
+                .then_some("pickupTolerance.noTripMultiple"),
+        };
+        reading.lacking.extend(low_side.map(str::to_string));
+        match &element.time_tolerance {
+            None => reading.lacking.push("timeTolerance".to_string()),
+            Some(tolerance) => {
+                for (term, entered) in [
+                    ("timeTolerance.minusPercent", tolerance.minus_percent),
+                    ("timeTolerance.minusSeconds", tolerance.minus_seconds),
+                ] {
+                    if entered.is_none() {
+                        reading.lacking.push(term.to_string());
+                    }
+                }
+            }
+        }
+    };
+    match claim.exclusion {
+        ExclusionId::E1 | ExclusionId::E2 | ExclusionId::E4 | ExclusionId::E5 => {
+            if claim.evidence_reference.trim().is_empty() {
+                reading
+                    .lacking
+                    .push("exclusion.evidenceReference".to_string());
+            }
+        }
+        ExclusionId::E3 if relay_type != F::Instantaneous => {
+            (reading.errors).push(not_open("an instantaneous overcurrent element (50)"));
+        }
+        ExclusionId::E3 => {
+            let code = "supervised-element-invalid";
+            match claim.supervised_element.as_deref() {
+                None => reading
+                    .lacking
+                    .push("exclusion.supervisedElement".to_string()),
+                Some(name) if name.trim().is_empty() => reading
+                    .lacking
+                    .push("exclusion.supervisedElement".to_string()),
+                Some(name) if name == element.id => reading.errors.push((
+                    code,
+                    "the supervised element that is named is the claiming element itself"
+                        .to_string(),
+                )),
+                Some(name) => match elements.get(name) {
+                    None => reading
+                        .errors
+                        .push((code, format!("the supervised element {name} is no element"))),
+                    Some(named) if !matches!(named.function, ElementFunction::Distance(_)) => {
+                        reading.errors.push((
+                            code,
+                            format!("the supervised element {name} is no distance element"),
+                        ))
+                    }
+                    Some(named) => {
+                        // A disabled element is not evaluated and holds no
+                        // exclusion (rule 9).
+                        if !named.enabled {
+                            reading.open =
+                                Some(format!("the supervised element {name} is not enabled"));
+                        }
+                        reading.supervised = Some(name.to_string());
+                    }
+                },
+            }
+        }
+        ExclusionId::E6 if relay_type != F::TimeOvercurrent => {
+            reading.errors.push(not_open("a 51 element"));
+        }
+        ExclusionId::E6 => {
+            // The extremely inverse families of the row; a parametric
+            // curve with the exponent 2.
+            let extremely_inverse = curve.and_then(|curve| match curve.family {
+                CurveFamily::IeeeExtremelyInverse
+                | CurveFamily::IecExtremelyInverse
+                | CurveFamily::SelU4
+                | CurveFamily::GeIacExtremelyInverse
+                | CurveFamily::GeAnsiExtremelyInverse => Some(true),
+                CurveFamily::Parametric => (curve.equation)
+                    .and_then(|equation| equation.p)
+                    .map(|exponent| exponent == 2.0),
+                _ => Some(false),
+            });
+            match (curve, extremely_inverse) {
+                (Some(curve), Some(false)) => reading.errors.push((
+                    "exclusion-not-applicable-to-element",
+                    format!(
+                        "Exclusion 6 is open to an extremely inverse curve, and the family is {:?}",
+                        curve.family
+                    ),
+                )),
+                (Some(_), None) => {
+                    reading.open =
+                        Some("the exponent of the parametric curve is not entered".to_string());
+                    inputs_of_the_check(&mut reading);
+                }
+                _ => inputs_of_the_check(&mut reading),
+            }
+        }
+        ExclusionId::E7 => {
+            // A time-delayed overcurrent element: 51, 67 time, long-time,
+            // short-time, and a 50 or 67 instantaneous with a definite time
+            // delay above 0. Without a curve such an element operates in
+            // 0 s (architecture 14.1).
+            let time_delayed = match relay_type {
+                F::TimeOvercurrent
+                | F::DirectionalTimeOvercurrent
+                | F::TripUnitLongTime
+                | F::TripUnitShortTime => Ok(true),
+                F::Instantaneous | F::DirectionalInstantaneous => match curve {
+                    None => Ok(false),
+                    Some(curve) if curve.family == CurveFamily::DefiniteTime => curve
+                        .definite_time_s
+                        .map(|delay| delay > 0.0)
+                        .ok_or("the definite time delay of the element is not entered"),
+                    // An Error of its own (architecture 9.1).
+                    Some(_) => Err("kind and curve of the element contradict each other"),
+                },
+                _ => Ok(false),
+            };
+            match time_delayed {
+                Ok(true) => inputs_of_the_check(&mut reading),
+                Ok(false) => reading.errors.push(not_open(
+                    "a time-delayed overcurrent element (a 50 or 67 instantaneous only with a definite time delay above 0)",
+                )),
+                Err(why) => reading.open = Some(why.to_string()),
+            }
+        }
+        ExclusionId::E8 => {}
+    }
+    reading
+}
+
 /// One case fixture against the contract and the rules. It panics with the
 /// place of the first fault.
 ///
@@ -3591,6 +3807,19 @@ fn check_override_result(
 ///   of that claim stated, effective, its check not failed, and the code
 ///   `exclusion-<n>` of that exclusion; an exclusion result that is
 ///   effective belongs to no other status;
+/// - rule 11 and architecture 15: a claim that cannot hold as the project
+///   holds it never gives `Excluded` (`read_claim`). The exclusion is not
+///   open to the type of the element, the supervised element that is named
+///   cannot be one, or Exclusion 8 is claimed on an element: the Error is
+///   listed and the element is `Incomplete`, `model-error` (rule 5). A
+///   required statement or an input of the check is not entered: the
+///   element has no verdict, and where rule 13 gives the status, each is a
+///   stated missing input at its path. The supervised element is not
+///   enabled or is expected otherwise than `Compliant`, or Exclusion 6 is
+///   claimed under a stated application other than `syncGenerator`: the
+///   element is not `Excluded`.
+///   `supervisedElement` names the element of the claim, with the status
+///   expected of it;
 /// - rule 14 (architecture 10.3): with the code `meets-no-option` no stated
 ///   option is met, an elected option decides alone, a margin and a
 ///   clearance have the sign of the outcome.
@@ -3598,7 +3827,12 @@ fn check_override_result(
 /// The row of architecture 6 is held against the types of the units of the
 /// generator zone, and the compliance choices `capability-sum` and
 /// `restrained-overcurrent-voltage` against the calculated options they act
-/// on (architecture 22.2).
+/// on (architecture 22.2). The register entry `verdict-by-any-met-option`
+/// is listed exactly where a verdict was formed in the run whose basis the
+/// element lists (architecture 22, rule 9): the status of the element is a
+/// verdict, or the result holds the parts of the run without the override
+/// (a statement, an own evaluation, an override that is not applied) and
+/// that run ended in one.
 fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     use crate::result::{
         Availability, BasisSource, CharacteristicOrientation, ExclusionCheck, InputUse,
@@ -4306,12 +4540,28 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             }
         }
 
+        // An Error on the element's own record (architecture 16.1, rule 5)
+        // gives `Incomplete`, `model-error`, unless rule 2 decided before
+        // it. With a statement or an own evaluation of the engineer (rules
+        // 3 and 4) the run without the override shows it.
+        let own_error_decides = |code: &str| match kind {
+            Some(OverrideKind::NotSubject | OverrideKind::OwnEvaluation) => {
+                let without = &expectation["overrideResult"]["withoutOverride"];
+                without["status"] == json!("incomplete")
+                    && without["statusCode"] == json!("model-error")
+                    && strings(&without["errors"])
+                        .iter()
+                        .any(|error| error == code)
+            }
+            _ => {
+                status == Some(Status::Incomplete)
+                    && (unfinished || expectation["statusCode"] == json!("model-error"))
+            }
+        };
+
         // Kind and curve of an overcurrent element (architecture 9.1). A
         // contradiction is an Error on the element's own record: the
-        // diagnostic is listed, and rule 5 of architecture 16.1 gives
-        // `Incomplete`, `model-error`, unless rule 2 decided before it.
-        // With a statement or an own evaluation of the engineer (rules 3
-        // and 4) the run without the override shows it.
+        // diagnostic is listed, and the Error decides as above.
         if let ElementFunction::Overcurrent(settings) = &element.function {
             let family = settings.curve.as_ref().map(|curve| curve.family);
             let contradicts = element.enabled
@@ -4330,22 +4580,8 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 settings.kind
             );
             if contradicts {
-                let incomplete = match kind {
-                    Some(OverrideKind::NotSubject | OverrideKind::OwnEvaluation) => {
-                        let without = &expectation["overrideResult"]["withoutOverride"];
-                        without["status"] == json!("incomplete")
-                            && without["statusCode"] == json!("model-error")
-                            && strings(&without["errors"])
-                                .iter()
-                                .any(|error| error == code)
-                    }
-                    _ => {
-                        status == Some(Status::Incomplete)
-                            && (unfinished || expectation["statusCode"] == json!("model-error"))
-                    }
-                };
                 assert!(
-                    incomplete,
+                    own_error_decides(code),
                     "{at}: {code}: the element is Incomplete, model-error (architecture 16.1, rule 5)"
                 );
             }
@@ -4488,6 +4724,158 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 expectation["statusCode"],
                 json!(format!("exclusion-{number}")),
                 "{at}: the status code of an element excluded under {claimed:?}"
+            );
+        }
+        // What the project shows of the claim (architecture 15) is held
+        // against the expectation: a claim that cannot hold never gives
+        // `Excluded`, whatever the expected block states.
+        let mut reading = match claimed {
+            Some(_) => read_claim(element, &elements),
+            None => ClaimReading::default(),
+        };
+        if non_adjustable.contains(element_id.as_str()) {
+            // The statement on the trip unit excludes the element (rule 11
+            // of architecture 16.1) before a statement or an input of a
+            // claim of its own is asked for (rule 13). An Error on the
+            // claim still decides (rule 5).
+            reading.lacking.clear();
+            reading.open = None;
+            reading.supervised = None;
+        }
+        // Exclusion 3 holds only while the supervised element is
+        // `Compliant` (architecture 15, rule 9): its status is read from
+        // its own expectation, where that states one.
+        let supervised_status = (reading.supervised.as_ref())
+            .and_then(|name| expected.get(name))
+            .and_then(|of_supervised| of_supervised.get("status"))
+            .map(|status| parse::<Status>(status, &at));
+        let cannot_hold = (reading.errors.first())
+            .map(|(code, why)| format!("{why} ({code})"))
+            .or_else(|| (reading.lacking.first()).map(|path| format!("{path} is not entered")))
+            .or_else(|| reading.open.clone())
+            .or_else(|| {
+                (supervised_status.filter(|status| *status != Status::Compliant)).map(|status| {
+                    format!("the supervised element is expected {status:?}, not Compliant")
+                })
+            })
+            .or_else(|| {
+                // Exclusion 6 is that of a synchronous generating unit:
+                // the application is read where the expectation states it.
+                (expectation.get("application"))
+                    .map(|application| parse::<Application>(application, &at))
+                    .filter(|application| {
+                        claimed == Some(ExclusionId::E6)
+                            && *application != Application::SyncGenerator
+                    })
+                    .map(|application| {
+                        format!(
+                            "Exclusion 6 is open under the application syncGenerator, and the application is {application:?}"
+                        )
+                    })
+            });
+        if let Some(why) = &cannot_hold {
+            assert!(
+                !excluded,
+                "{at}: Excluded although the claim cannot hold: {why} (architecture 15)"
+            );
+        }
+        // An Error on the claim is listed and decides (architecture 15,
+        // rules 2 and 8; 16.1, rule 5).
+        for (code, why) in &reading.errors {
+            assert!(
+                raises(code),
+                "{at}: {code} is raised: {why} (architecture 15)"
+            );
+            assert!(
+                own_error_decides(code),
+                "{at}: {code}: the element is Incomplete, model-error (architecture 16.1, rule 5)"
+            );
+        }
+        // A required statement or an input of the check that is not
+        // entered leaves the element without a verdict (architecture 15,
+        // rules 1 and 4; 16.1, rule 13). It is a missing input at its own
+        // path, stated where that rule gives the status: `Incomplete`,
+        // `inputs-missing`, with no empty field of an override before it.
+        // The three fields of the claim are a missing input in no other
+        // case.
+        if !reading.lacking.is_empty() {
+            assert!(
+                !matches!(status, Some(Status::Compliant | Status::NonCompliant)),
+                "{at}: a verdict although the exclusion claim lacks {:?}: the element is Incomplete (architecture 16.1, rule 13)",
+                reading.lacking
+            );
+        }
+        let asked = status == Some(Status::Incomplete)
+            && code == Some("inputs-missing")
+            && empty.is_empty();
+        let stated_missing = |path: &str| {
+            (expectation.get("missing").and_then(Value::as_array)).is_some_and(|missing| {
+                missing
+                    .iter()
+                    .any(|m| m["at"] == json!(element_id) && m["path"] == json!(path))
+            })
+        };
+        for path in &reading.lacking {
+            assert!(
+                stated_missing(path) || !asked,
+                "{at}: {path}, which the exclusion claim needs, is not stated as a missing input"
+            );
+        }
+        for field in ["justification", "evidenceReference", "supervisedElement"] {
+            let path = format!("exclusion.{field}");
+            assert!(
+                reading.lacking.contains(&path) || !stated_missing(&path),
+                "{at}: {path} is stated as a missing input, and it is entered or not required"
+            );
+        }
+        // `ExclusionResult.supervisedElement`: the element that the claim
+        // of Exclusion 3 names, not valid where the project shows that it
+        // cannot be one, and with the status expected of that element.
+        if let Some(stated) = expectation.get("supervisedElement") {
+            let named = (element.exclusion.as_ref())
+                .filter(|claim| claim.exclusion == ExclusionId::E3)
+                .and_then(|claim| claim.supervised_element.as_deref());
+            assert_eq!(
+                stated["elementId"].as_str(),
+                named,
+                "{at}: supervisedElement.elementId is not the element that the claim of Exclusion 3 names"
+            );
+            let invalid =
+                (reading.errors.iter()).any(|(code, _)| *code == "supervised-element-invalid");
+            assert!(
+                !(invalid && stated["valid"] == json!(true)),
+                "{at}: supervisedElement.valid for an element that cannot be the supervised one"
+            );
+            if let (Some(status), Some(of_element)) = (stated.get("status"), supervised_status) {
+                assert_eq!(
+                    parse::<Status>(status, &at),
+                    of_element,
+                    "{at}: supervisedElement.status is not the status expected of that element"
+                );
+            }
+        }
+
+        // The register entry of the verdict (architecture 22.1) is listed
+        // exactly where a verdict was formed by section 10.3 in the run
+        // whose basis the element lists (architecture 22, rule 9): the
+        // status of the element, or the status of the run without the
+        // override where the result holds the parts of that run. It does
+        // for a statement and an own evaluation, and for a calculation
+        // that rule 2 of architecture 16.1 decides (16.4, result rule 3).
+        if let Some(status) = status {
+            let is_verdict =
+                |status: Status| matches!(status, Status::Compliant | Status::NonCompliant);
+            let run_without = match kind {
+                Some(OverrideKind::Calculation) => !empty.is_empty() || raises("override-invalid"),
+                Some(_) => true,
+                None => false,
+            };
+            let formed = is_verdict(status)
+                || (run_without && without.is_some_and(|(_, without)| is_verdict(without)));
+            assert_eq!(
+                listed("assumption:verdict-by-any-met-option"),
+                formed,
+                "{at}: verdict-by-any-met-option is listed where a verdict was formed, by the element or by the run without its override, and only there"
             );
         }
 
@@ -4872,6 +5260,29 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             .find(|element| element["id"] == json!(id))
             .unwrap_or_else(|| panic!("the project has no element {id}"))
     }
+    /// The expectation of an element as a stale block would state it:
+    /// excluded under the exclusion of that number, with the check named
+    /// and without a missing input.
+    fn exclude(case: &mut Value, id: &str, number: u8, check: &str) {
+        let element = element(case, id);
+        element["status"] = json!("excluded");
+        element["statusCode"] = json!(format!("exclusion-{number}"));
+        element["exclusion"] = json!({
+            "exclusion": format!("e{number}"),
+            "check": check,
+            "effective": true,
+        });
+        element.as_object_mut().unwrap().remove("missing");
+    }
+    const VERDICT: &str = "assumption:verdict-by-any-met-option";
+    fn unlist_verdict(case: &mut Value, id: &str) {
+        let keys = basis(element(case, id));
+        assert!(
+            keys.contains(&json!(VERDICT)),
+            "{id} does not list {VERDICT}"
+        );
+        keys.retain(|key| key != VERDICT);
+    }
     let rows: &[(&str, Alter, &str)] = &[
         // A key of the derivation that the contract no longer has.
         (
@@ -5137,6 +5548,264 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             "v26-supervised-element",
             |case| element(case, "r1-50-fd-long")["exclusion"]["effective"] = json!(true),
             "exclusion.effective beside a failed check",
+        ),
+        // The claim as the project holds it (architecture 15): `Excluded`
+        // is refused where the claim cannot hold. A required statement or
+        // an input of the check is not entered (rules 1 and 4): the low
+        // side of the pickup tolerance in both of its forms and as a
+        // whole, the time tolerance and one of its terms, the curve, the
+        // justification, the evidence of an exclusion that the tool cannot
+        // check, the name of the supervised element.
+        (
+            "v20-tolerance-not-entered",
+            |case| exclude(case, "rf-51-e7", 7, "verified"),
+            "Excluded although the claim cannot hold: pickupTolerance.minusPercent is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| {
+                entered(case, "rg-51")["pickupTolerance"] =
+                    json!({ "type": "band", "mustTripMultiple": 1.2 })
+            },
+            "Excluded although the claim cannot hold: pickupTolerance.noTripMultiple is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| remove(entered(case, "rg-51"), "pickupTolerance"),
+            "Excluded although the claim cannot hold: pickupTolerance is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| remove(entered(case, "rg-51"), "timeTolerance"),
+            "Excluded although the claim cannot hold: timeTolerance is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| remove(&mut entered(case, "rg-51")["timeTolerance"], "minusSeconds"),
+            "Excluded although the claim cannot hold: timeTolerance.minusSeconds is not entered",
+        ),
+        (
+            "v01-custom-curve-exclusion-7",
+            |case| {
+                remove(&mut entered(case, "e51")["function"], "curve");
+                exclude(case, "e51", 7, "verified");
+            },
+            "Excluded although the claim cannot hold: function.curve is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| entered(case, "rg-51")["exclusion"]["justification"] = json!(" "),
+            "Excluded although the claim cannot hold: exclusion.justification is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| {
+                let claim = &mut entered(case, "rg-51")["exclusion"];
+                claim["exclusion"] = json!("e1");
+                claim["evidenceReference"] = json!("");
+                exclude(case, "rg-51", 1, "notCheckable");
+            },
+            "Excluded although the claim cannot hold: exclusion.evidenceReference is not entered",
+        ),
+        (
+            "v26-supervised-element",
+            |case| remove(&mut entered(case, "r1-50-fd")["exclusion"], "supervisedElement"),
+            "Excluded although the claim cannot hold: exclusion.supervisedElement is not entered",
+        ),
+        // The exclusion is not open to the element (rule 2): Exclusion 7
+        // to a 50 without a delay or with a delay of 0, Exclusion 6 to a
+        // 50 and to a 51 whose curve is not extremely inverse, Exclusion 3
+        // to a 51 and to a 67, Exclusion 8 to a claim on an element. A
+        // delay that is not entered does not show that the 50 is
+        // time-delayed. Exclusion 6 is not open under a stated application
+        // other than that of the synchronous generating unit.
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| remove(&mut entered(case, "rg-51")["function"], "curve"),
+            "Excluded although the claim cannot hold: Exclusion 7 is open to a time-delayed overcurrent element",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| entered(case, "rg-51")["function"]["curve"]["definiteTimeS"] = json!(0.0),
+            "and the element is reported as Instantaneous (exclusion-not-applicable-to-element)",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| remove(&mut entered(case, "rg-51")["function"]["curve"], "definiteTimeS"),
+            "Excluded although the claim cannot hold: the definite time delay of the element is not entered",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| {
+                entered(case, "rg-51")["exclusion"]["exclusion"] = json!("e6");
+                exclude(case, "rg-51", 6, "verified");
+            },
+            "Excluded although the claim cannot hold: Exclusion 6 is open to a 51 element",
+        ),
+        (
+            "v01-custom-curve-exclusion-7",
+            |case| {
+                entered(case, "e51")["exclusion"]["exclusion"] = json!("e6");
+                exclude(case, "e51", 6, "verified");
+            },
+            "Excluded although the claim cannot hold: Exclusion 6 is open to an extremely inverse curve, and the family is Custom",
+        ),
+        (
+            "v01-custom-curve-exclusion-7",
+            |case| {
+                let entered = entered(case, "e51");
+                entered["exclusion"]["exclusion"] = json!("e6");
+                entered["function"]["curve"] =
+                    json!({ "family": "ieeeExtremelyInverse", "timeDial": 5.0 });
+                exclude(case, "e51", 6, "verified");
+            },
+            "Excluded although the claim cannot hold: Exclusion 6 is open under the application syncGenerator, and the application is Uat",
+        ),
+        (
+            "v26-supervised-element",
+            |case| entered(case, "r1-50-fd")["function"]["kind"] = json!("time51"),
+            "Excluded although the claim cannot hold: Exclusion 3 is open to an instantaneous overcurrent element (50), and the element is reported as TimeOvercurrent",
+        ),
+        (
+            "v26-supervised-element",
+            |case| entered(case, "r1-50-fd")["direction"] = json!("towardTransmission"),
+            "Exclusion 3 is open to an instantaneous overcurrent element (50), and the element is reported as DirectionalInstantaneous",
+        ),
+        (
+            "v18-exclusion-7-at-a-generator",
+            |case| {
+                entered(case, "rg-51")["exclusion"]["exclusion"] = json!("e8");
+                exclude(case, "rg-51", 8, "notCheckable");
+            },
+            "Excluded although the claim cannot hold: Exclusion 8 is stated on the trip unit",
+        ),
+        // The supervised element of Exclusion 3 (rules 8 and 9): the
+        // claiming element itself, no element, no distance element, an
+        // element that is not enabled, an element expected otherwise than
+        // Compliant.
+        (
+            "v26-supervised-element",
+            |case| {
+                entered(case, "r1-50-fd")["exclusion"]["supervisedElement"] = json!("r1-50-fd")
+            },
+            "Excluded although the claim cannot hold: the supervised element that is named is the claiming element itself",
+        ),
+        (
+            "v26-supervised-element",
+            |case| entered(case, "r1-50-fd")["exclusion"]["supervisedElement"] = json!("r1-99"),
+            "Excluded although the claim cannot hold: the supervised element r1-99 is no element",
+        ),
+        (
+            "v26-supervised-element",
+            |case| entered(case, "r1-50-fd")["exclusion"]["supervisedElement"] = json!("r1-51"),
+            "Excluded although the claim cannot hold: the supervised element r1-51 is no distance element",
+        ),
+        (
+            "v26-supervised-element",
+            |case| {
+                entered(case, "r1-21")["enabled"] = json!(false);
+                *element(case, "r1-21") = json!({
+                    "status": "notApplicable",
+                    "statusCode": "element-disabled",
+                    "basis": [],
+                });
+            },
+            "Excluded although the claim cannot hold: the supervised element r1-21 is not enabled",
+        ),
+        (
+            "v26-supervised-element",
+            |case| exclude(case, "r1-50-fd-long", 3, "verified"),
+            "Excluded although the claim cannot hold: the supervised element is expected NonCompliant, not Compliant",
+        ),
+        // What follows from the claim besides: an Error on it is listed
+        // and decides; a claim that lacks an input gives no verdict, and
+        // the input is stated as missing; a field of the claim that is
+        // entered or not required is no missing input.
+        (
+            "v26-supervised-element",
+            |case| remove(element(case, "r1-50-self"), "diagnostics"),
+            "supervised-element-invalid is raised: the supervised element that is named is the claiming element itself",
+        ),
+        (
+            "v26-supervised-element",
+            |case| element(case, "r1-50-names-51")["statusCode"] = json!("inputs-missing"),
+            "supervised-element-invalid: the element is Incomplete, model-error",
+        ),
+        (
+            "v20-tolerance-not-entered",
+            |case| {
+                let element = element(case, "rf-51-e7");
+                element["status"] = json!("nonCompliant");
+                element["statusCode"] = json!("meets-no-option");
+            },
+            "a verdict although the exclusion claim lacks [\"pickupTolerance.minusPercent\"]",
+        ),
+        (
+            "v20-tolerance-not-entered",
+            |case| remove(element(case, "rf-51-e7"), "missing"),
+            "pickupTolerance.minusPercent, which the exclusion claim needs, is not stated as a missing input",
+        ),
+        (
+            "v20-tolerance-not-entered",
+            |case| {
+                element(case, "rf-51-e7")["missing"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({ "at": "rf-51-e7", "path": "exclusion.evidenceReference" }))
+            },
+            "exclusion.evidenceReference is stated as a missing input, and it is entered or not required",
+        ),
+        // `supervisedElement` of the expectation against the claim and
+        // against the expectation of the element it names.
+        (
+            "v26-supervised-element",
+            |case| element(case, "r1-50-fd")["supervisedElement"]["elementId"] = json!("r1-21-long"),
+            "supervisedElement.elementId is not the element that the claim of Exclusion 3 names",
+        ),
+        (
+            "v26-supervised-element",
+            |case| {
+                element(case, "r1-50-names-51")["supervisedElement"] =
+                    json!({ "elementId": "r1-51", "valid": true, "status": "compliant" })
+            },
+            "supervisedElement.valid for an element that cannot be the supervised one",
+        ),
+        (
+            "v26-supervised-element",
+            |case| {
+                element(case, "r1-50-fd-long")["supervisedElement"]["status"] = json!("compliant")
+            },
+            "supervisedElement.status is not the status expected of that element",
+        ),
+        // The register entry of the verdict (architecture 22.1 and 22,
+        // rule 9): left out beside a verdict, beside a statement whose run
+        // without the override ended in a verdict, and beside an override
+        // that is not applied; listed where no verdict was formed.
+        (
+            "t11-neutral-side-ct",
+            |case| unlist_verdict(case, "rd-51"),
+            "verdict-by-any-met-option is listed where a verdict was formed",
+        ),
+        (
+            "t16-gsu-high-side-with-bus",
+            |case| unlist_verdict(case, "r2-51"),
+            "element r2-51: verdict-by-any-met-option is listed where a verdict was formed",
+        ),
+        (
+            "v16-option-5b-on-the-gsu",
+            |case| unlist_verdict(case, "rt-51-no-basis"),
+            "element rt-51-no-basis: verdict-by-any-met-option is listed where a verdict was formed",
+        ),
+        (
+            "v26-supervised-element",
+            |case| {
+                let keys = basis(element(case, "r1-50-fd"));
+                let next = (keys.iter())
+                    .position(|key| key == "assumption:setting-compared-as-set")
+                    .unwrap();
+                keys.insert(next, json!(VERDICT));
+            },
+            "element r1-50-fd: verdict-by-any-met-option is listed where a verdict was formed, by the element or by the run without its override, and only there",
         ),
         // The codes of rows 1 and 5 of architecture 6.
         (
