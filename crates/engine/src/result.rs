@@ -418,7 +418,7 @@ pub struct InputUse {
     /// True when installed and programmed ratio differ (architecture 11.3,
     /// item 1). Reported per input.
     pub mismatch: bool,
-    /// True for the reference input of the element    /// True for the reference input of the element: the first current input
+    /// True for the reference input of the element: the first current input
     /// it names, whose ratios convert its settings (architecture 11.4).
     /// False for every other input and in `DeviceResult.inputs`.
     pub reference: bool,

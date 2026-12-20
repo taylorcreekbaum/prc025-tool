@@ -3,6 +3,7 @@
 
 mod basis;
 mod basis_doc;
+mod contract;
 mod samples;
 
 use std::collections::BTreeSet;

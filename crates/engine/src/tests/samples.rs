@@ -1069,9 +1069,11 @@ fn relay_elements() -> Vec<ProtectionElement> {
 // Evaluation
 // ---------------------------------------------------------------------------
 
+/// A quantity of the sample. The raw value is kept to six decimals, so that
+/// it is the same number after it was written to JSON and read back.
 fn q(value: f64, unit: Unit, text: &str) -> Quantity {
     Quantity {
-        value,
+        value: (value * 1e6).round() / 1e6,
         unit,
         text: s(text),
     }
