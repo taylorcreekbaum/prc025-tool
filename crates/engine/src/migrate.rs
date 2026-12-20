@@ -17,10 +17,13 @@
 //!    whose message begins with the JSON path of that value; a required key
 //!    that is absent is reported with the path of the object that lacks it.
 //! 5. The typed project is written back to a JSON value and compared with
-//!    the migrated value: every object key of the file that the typed
-//!    project does not write is reported as `unknown-field`. Unknown keys
-//!    never stop a file from opening and are never kept: saving the project
-//!    drops them, which the warning says.
+//!    the migrated value. A value that the typed project writes as another
+//!    kind of JSON value (a list where the format has an object) was read
+//!    by position, not by its keys: it is a wrong type and is refused like
+//!    the wrong types of step 4. Every object key of the file that the
+//!    typed project does not write is reported as `unknown-field`. Unknown
+//!    keys never stop a file from opening and are never kept: saving the
+//!    project drops them, which the warning says.
 
 use serde::de::{DeserializeOwned, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -81,7 +84,8 @@ pub fn load_project(project_json: &str) -> Result<LoadedProject, EngineError> {
     let written =
         serde_json::to_value(&project).map_err(|e| EngineError::Serialize(e.to_string()))?;
     let mut path = String::new();
-    unknown_fields(&value, &written, &mut path, &mut warnings);
+    compare_with_written(&value, &written, &mut path, &mut warnings)
+        .map_err(EngineError::InvalidProject)?;
     Ok(LoadedProject {
         project,
         migrated_from,
@@ -190,6 +194,18 @@ fn display_warning(path: &str, message: String) -> LoadWarning {
     }
 }
 
+/// Whether `value` can be read as a `T`: it is parsed, and written back as
+/// the same kind of JSON value at every place (step 5 refuses an object
+/// that was read from a list).
+fn readable<T: DeserializeOwned + Serialize>(value: &Value) -> bool {
+    serde_json::from_value::<T>(value.clone())
+        .ok()
+        .and_then(|typed| serde_json::to_value(typed).ok())
+        .is_some_and(|written| {
+            compare_with_written(value, &written, &mut String::new(), &mut Vec::new()).is_ok()
+        })
+}
+
 /// Replace `object[key]` by the default of `T` when it cannot be read as `T`.
 fn reset_unless<T: DeserializeOwned + Default + Serialize>(
     object: &mut Map<String, Value>,
@@ -200,7 +216,7 @@ fn reset_unless<T: DeserializeOwned + Default + Serialize>(
     let Some(slot) = object.get_mut(key) else {
         return;
     };
-    if serde_json::from_value::<T>(slot.clone()).is_err() {
+    if !readable::<T>(slot) {
         *slot = serde_json::to_value(T::default()).unwrap_or(Value::Null);
         warnings.push(display_warning(
             path,
@@ -211,7 +227,7 @@ fn reset_unless<T: DeserializeOwned + Default + Serialize>(
 
 /// Leave out the entries of the list `object[key]` that cannot be read as
 /// `T`; a value that is not a list becomes an empty list.
-fn retain_readable<T: DeserializeOwned>(
+fn retain_readable<T: DeserializeOwned + Serialize>(
     object: &mut Map<String, Value>,
     key: &str,
     path: &str,
@@ -224,7 +240,7 @@ fn retain_readable<T: DeserializeOwned>(
         Value::Array(items) => {
             let mut index = 0;
             items.retain(|item| {
-                let readable = serde_json::from_value::<T>(item.clone()).is_ok();
+                let readable = readable::<T>(item);
                 if !readable {
                     warnings.push(display_warning(
                         &format!("{path}[{index}]"),
@@ -420,10 +436,40 @@ fn with_null(root: &Value, path: &[Segment], key: &str) -> Value {
     copy
 }
 
+/// A copy of `root` in which the value at `path` keeps only the first
+/// `keep` of its parts. The parts of a value are its children that are
+/// objects or lists; a number or a text lacks no key and always stays.
+fn with_first_parts(root: &Value, path: &[Segment], keep: usize) -> Value {
+    let mut copy = root.clone();
+    let mut target = Some(&mut copy);
+    for step in path {
+        target = target.and_then(|value| child_mut(value, step));
+    }
+    let mut seen = 0;
+    let mut stays = |value: &Value| {
+        if !(value.is_object() || value.is_array()) {
+            return true;
+        }
+        seen += 1;
+        seen <= keep
+    };
+    match target {
+        Some(Value::Object(object)) => object.retain(|_, value| stays(value)),
+        Some(Value::Array(items)) => items.retain(|value| stays(value)),
+        _ => {}
+    }
+    copy
+}
+
 /// The object that lacks a required key, below the position serde reports.
 /// It is found on the way down: it is the first object in which the key,
 /// once added, changes the failure (a key the object does not know is not
-/// read). Until then the failure lies in the child without which it changes.
+/// read). Until then the failure lies in one of the parts of the value.
+/// serde reads the parts in the order of the file and reports the first
+/// failure, so that part is the first one with which the failure is there
+/// while every later part is left out. Several parts may lack the same key
+/// (two elements of one relay): leaving out one of them changes nothing,
+/// and the first is the one serde reported.
 fn locate_missing(root: &Value, mut path: Vec<Segment>, key: &str, message: &str) -> Vec<Segment> {
     let reported = path.clone();
     let same = |value: Value| {
@@ -431,26 +477,39 @@ fn locate_missing(root: &Value, mut path: Vec<Segment>, key: &str, message: &str
             .err()
             .is_some_and(|(at, text)| at == reported && text == message)
     };
+    let is_part = |value: &Value| value.is_object() || value.is_array();
     loop {
         let mut here = Some(root);
         for step in &path {
             here = here.and_then(|value| child(value, step));
         }
-        let children: Vec<Segment> = match here {
+        let parts: Vec<Segment> = match here {
             Some(Value::Object(object)) => {
                 if !object.contains_key(key) && !same(with_null(root, &path, key)) {
                     return path;
                 }
-                object.keys().cloned().map(Segment::Key).collect()
+                object
+                    .iter()
+                    .filter(|(_, value)| is_part(value))
+                    .map(|(key, _)| Segment::Key(key.clone()))
+                    .collect()
             }
-            Some(Value::Array(items)) => (0..items.len()).map(Segment::Index).collect(),
+            Some(Value::Array(items)) => items
+                .iter()
+                .enumerate()
+                .filter(|(_, value)| is_part(value))
+                .map(|(index, _)| Segment::Index(index))
+                .collect(),
             _ => return path,
         };
-        let holder = children
-            .into_iter()
-            .find(|candidate| !same(without(root, &path, &[candidate])));
-        match holder {
-            Some(segment) => path.push(segment),
+        // With every part the failure is the one reported. The smallest
+        // number of parts with which it is there ends at the part that
+        // holds it; with no part at all it lies in none of them.
+        let needed = (0..parts.len())
+            .find(|keep| same(with_first_parts(root, &path, *keep)))
+            .unwrap_or(parts.len());
+        match needed.checked_sub(1) {
+            Some(holder) => path.push(parts[holder].clone()),
             None => return path,
         }
     }
@@ -565,8 +624,34 @@ pub fn migrate(
     Ok(Some(found))
 }
 
-/// Report every object key of `file` that `written` does not have.
-fn unknown_fields(file: &Value, written: &Value, path: &mut String, out: &mut Vec<LoadWarning>) {
+/// The kind of a JSON value: as the typed parser names a value it found,
+/// and as the file format names the value it has in that place.
+fn kind(value: &Value) -> (&'static str, &'static str) {
+    match value {
+        Value::Null => ("null", "null"),
+        Value::Bool(_) => ("boolean", "a boolean"),
+        Value::Number(_) => ("number", "a number"),
+        Value::String(_) => ("string", "a string"),
+        Value::Array(_) => ("sequence", "a list"),
+        Value::Object(_) => ("map", "an object"),
+    }
+}
+
+/// Step 5: compare the value of the file with what the typed project writes.
+///
+/// Every object key of `file` that `written` does not have is reported as
+/// `unknown-field`. A value that is written as another kind of JSON value
+/// than the file holds is refused, with its path: the typed parser reads an
+/// object also from a list, by the position of its values, and the value of
+/// an enumeration also from an object with that one key. The file format
+/// has neither form, and a selection read by position is not one the file
+/// states (architecture 20.2, step 4).
+fn compare_with_written(
+    file: &Value,
+    written: &Value,
+    path: &mut String,
+    out: &mut Vec<LoadWarning>,
+) -> Result<(), String> {
     match (file, written) {
         (Value::Object(file), Value::Object(written)) => {
             for (key, value) in file {
@@ -576,7 +661,7 @@ fn unknown_fields(file: &Value, written: &Value, path: &mut String, out: &mut Ve
                 }
                 path.push_str(key);
                 match written.get(key) {
-                    Some(known) => unknown_fields(value, known, path, out),
+                    Some(known) => compare_with_written(value, known, path, out)?,
                     None => out.push(LoadWarning {
                         code: "unknown-field".to_string(),
                         path: path.clone(),
@@ -592,12 +677,22 @@ fn unknown_fields(file: &Value, written: &Value, path: &mut String, out: &mut Ve
             for (index, (value, known)) in file.iter().zip(written).enumerate() {
                 let length = path.len();
                 path.push_str(&format!("[{index}]"));
-                unknown_fields(value, known, path, out);
+                compare_with_written(value, known, path, out)?;
                 path.truncate(length);
             }
         }
+        _ if std::mem::discriminant(file) != std::mem::discriminant(written) => {
+            let (found, expected) = (kind(file).0, kind(written).1);
+            let message = format!("invalid type: {found}, expected {expected}");
+            return Err(if path.is_empty() {
+                message
+            } else {
+                format!("{path}: {message}")
+            });
+        }
         _ => {}
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -617,23 +712,372 @@ fn take(object: &mut Map<String, Value>, key: &str) -> Option<Value> {
     object.remove(key).filter(|v| !v.is_null())
 }
 
-/// Report the keys of a version 1 object that the migration consumes whole
-/// (`tap`, `programmed`) and that version 1 did not know: step 4 of the
-/// loader never sees them.
-fn unknown_keys(
-    object: &Map<String, Value>,
-    known: &[&str],
-    path: &str,
-    notes: &mut Vec<LoadWarning>,
-) {
-    for key in object.keys().filter(|key| !known.contains(&key.as_str())) {
-        notes.push(LoadWarning {
-            code: "unknown-field".to_string(),
-            path: format!("{path}.{key}"),
-            message: format!(
-                "\"{key}\" is not known to this version of the file format. It is ignored and will not be written when the project is saved."
-            ),
-        });
+/// What file format 1 held under a key.
+#[derive(Clone, Copy)]
+enum V1 {
+    /// A value without keys of its own: a number, a text, a list of texts.
+    Value,
+    /// An object with these keys.
+    Object(V1Keys),
+    /// A list of objects with these keys.
+    List(V1Keys),
+    /// An object whose keys follow from its `type`.
+    Tagged(&'static [(&'static str, V1Keys)]),
+}
+
+type V1Keys = &'static [(&'static str, V1)];
+
+/// The keys file format 1 knew, object by object: the model of the version
+/// that wrote such files, which no longer changes. Version 1 ignored every
+/// other key, and [`keep_v1_keys`] makes the step do the same.
+const V1_PROJECT: V1Keys = &[
+    ("schemaVersion", V1::Value),
+    ("info", V1::Object(V1_INFO)),
+    ("study", V1::Object(V1_STUDY)),
+    ("nodes", V1::List(V1_NODE)),
+    ("edges", V1::List(V1_EDGE)),
+];
+const V1_INFO: V1Keys = &[
+    ("facilityName", V1::Value),
+    ("entityName", V1::Value),
+    ("ncrId", V1::Value),
+    ("functions", V1::Value),
+    ("region", V1::Value),
+    ("transmissionPlanner", V1::Value),
+    ("capabilityReference", V1::Value),
+    ("documentNumber", V1::Value),
+    ("revision", V1::Value),
+    ("studyDate", V1::Value),
+    ("preparedBy", V1::Object(V1_SIGNATORY)),
+    ("reviewedBy", V1::Object(V1_SIGNATORY)),
+    ("approvedBy", V1::Object(V1_SIGNATORY)),
+    ("revisionHistory", V1::List(V1_REVISION)),
+    ("notes", V1::Value),
+];
+const V1_SIGNATORY: V1Keys = &[
+    ("name", V1::Value),
+    ("title", V1::Value),
+    ("date", V1::Value),
+];
+const V1_REVISION: V1Keys = &[
+    ("revision", V1::Value),
+    ("date", V1::Value),
+    ("description", V1::Value),
+    ("by", V1::Value),
+];
+const V1_STUDY: V1Keys = &[
+    ("voltageIteration", V1::Value),
+    ("restraintEvaluation", V1::Value),
+];
+const V1_NODE: V1Keys = &[
+    ("id", V1::Value),
+    ("name", V1::Value),
+    ("x", V1::Value),
+    ("y", V1::Value),
+    ("rotation", V1::Value),
+    ("size", V1::Value),
+    ("notes", V1::Value),
+    ("component", V1::Tagged(V1_COMPONENTS)),
+];
+const V1_EDGE: V1Keys = &[
+    ("id", V1::Value),
+    ("kind", V1::Value),
+    ("from", V1::Object(V1_PORT)),
+    ("to", V1::Object(V1_PORT)),
+];
+const V1_PORT: V1Keys = &[("node", V1::Value), ("port", V1::Value)];
+const V1_COMPONENTS: &[(&str, V1Keys)] = &[
+    ("bus", &[("type", V1::Value), ("nominalKv", V1::Value)]),
+    ("grid", &[("type", V1::Value), ("nominalKv", V1::Value)]),
+    (
+        "syncGenerator",
+        &[
+            ("type", V1::Value),
+            ("nameplateMva", V1::Value),
+            ("ratedPf", V1::Value),
+            ("ratedKv", V1::Value),
+            ("grossMwReported", V1::Value),
+            ("electedMw", V1::Value),
+            ("fieldForcing", V1::Object(V1_SIMULATION)),
+        ],
+    ),
+    (
+        "asyncResource",
+        &[
+            ("type", V1::Value),
+            ("technology", V1::Value),
+            ("unitMva", V1::Value),
+            ("unitCount", V1::Value),
+            ("ratedPf", V1::Value),
+            ("ratedKv", V1::Value),
+            ("electedMw", V1::Value),
+            ("electedMvar", V1::Value),
+            ("capabilityCurve", V1::List(V1_CURVE_POINT)),
+        ],
+    ),
+    (
+        "reactiveDevice",
+        &[
+            ("type", V1::Value),
+            ("kind", V1::Value),
+            ("ratedMvar", V1::Value),
+        ],
+    ),
+    ("load", &[("type", V1::Value), ("mva", V1::Value)]),
+    (
+        "transformer2W",
+        &[
+            ("type", V1::Value),
+            ("role", V1::Value),
+            ("baseMva", V1::Value),
+            ("maxMva", V1::Value),
+            ("hvKv", V1::Value),
+            ("lvKv", V1::Value),
+            ("tap", V1::Object(V1_TAP)),
+            ("zPercent", V1::Value),
+            ("xOverR", V1::Value),
+            ("vectorGroup", V1::Value),
+            ("uatMeasurement", V1::Object(V1_UAT_MEASUREMENT)),
+        ],
+    ),
+    (
+        "transformer3W",
+        &[
+            ("type", V1::Value),
+            ("role", V1::Value),
+            ("w1Kv", V1::Value),
+            ("w2Kv", V1::Value),
+            ("w3Kv", V1::Value),
+            ("maxMva", V1::Value),
+        ],
+    ),
+    (
+        "line",
+        &[
+            ("type", V1::Value),
+            ("nominalKv", V1::Value),
+            ("exportOnly", V1::Value),
+            ("length", V1::Value),
+        ],
+    ),
+    (
+        "breaker",
+        &[
+            ("type", V1::Value),
+            ("normallyOpen", V1::Value),
+            ("tripUnit", V1::Object(V1_TRIP_UNIT)),
+        ],
+    ),
+    (
+        "ct",
+        &[
+            ("type", V1::Value),
+            ("primaryA", V1::Value),
+            ("secondaryA", V1::Value),
+            ("connection", V1::Value),
+            ("basis", V1::Object(V1_RATIO_BASIS)),
+        ],
+    ),
+    (
+        "vt",
+        &[
+            ("type", V1::Value),
+            ("ratioPrimary", V1::Value),
+            ("ratioSecondary", V1::Value),
+            ("connection", V1::Value),
+            ("basis", V1::Object(V1_RATIO_BASIS)),
+        ],
+    ),
+    (
+        "relay",
+        &[
+            ("type", V1::Value),
+            ("manufacturer", V1::Value),
+            ("model", V1::Value),
+            ("preset", V1::Value),
+            ("settingsReference", V1::Value),
+            ("programmed", V1::Object(V1_PROGRAMMED)),
+            ("elements", V1::List(V1_ELEMENT)),
+        ],
+    ),
+];
+const V1_SIMULATION: V1Keys = &[
+    ("maxMvar", V1::Value),
+    ("coincidentKv", V1::Value),
+    ("reference", V1::Value),
+];
+const V1_CURVE_POINT: V1Keys = &[("timeS", V1::Value), ("multiple", V1::Value)];
+const V1_TAP: V1Keys = &[
+    ("kind", V1::Value),
+    ("side", V1::Value),
+    ("inServiceKv", V1::Value),
+    ("minKv", V1::Value),
+    ("maxKv", V1::Value),
+];
+const V1_UAT_MEASUREMENT: V1Keys = &[
+    ("currentA", V1::Value),
+    ("busKv", V1::Value),
+    ("generatorMw", V1::Value),
+    ("reference", V1::Value),
+];
+const V1_TRIP_UNIT: V1Keys = &[
+    ("manufacturer", V1::Value),
+    ("model", V1::Value),
+    ("settingsReference", V1::Value),
+    ("sensorA", V1::Value),
+    ("plugA", V1::Value),
+    ("nonAdjustable", V1::Value),
+    ("elements", V1::List(V1_ELEMENT)),
+];
+const V1_RATIO_BASIS: V1Keys = &[("source", V1::Value), ("reference", V1::Value)];
+const V1_PROGRAMMED: V1Keys = &[
+    ("ctPrimaryA", V1::Value),
+    ("ctSecondaryA", V1::Value),
+    ("vtRatio", V1::Value),
+    ("nominalCurrentA", V1::Value),
+    ("nominalVoltageV", V1::Value),
+    ("nominalVoltageBasis", V1::Value),
+    ("baseMva", V1::Value),
+    ("baseKv", V1::Value),
+];
+const V1_ELEMENT: V1Keys = &[
+    ("id", V1::Value),
+    ("label", V1::Value),
+    ("enabled", V1::Value),
+    ("function", V1::Tagged(V1_FUNCTIONS)),
+    ("ct", V1::Value),
+    ("vt", V1::Value),
+    ("direction", V1::Value),
+    ("scheme", V1::Value),
+    ("appliedOn", V1::Value),
+    ("tripsGenerator", V1::Value),
+    ("exclusion", V1::Object(V1_EXCLUSION)),
+    ("optionOverride", V1::Value),
+    ("simulation", V1::Object(V1_SIMULATION)),
+    ("tolerancePercent", V1::Value),
+];
+const V1_EXCLUSION: V1Keys = &[("number", V1::Value), ("justification", V1::Value)];
+const V1_FUNCTIONS: &[(&str, V1Keys)] = &[
+    (
+        "distance",
+        &[
+            ("type", V1::Value),
+            ("shape", V1::Value),
+            ("reach", V1::Value),
+            ("reverseOffset", V1::Value),
+            ("resistiveReach", V1::Value),
+            ("unit", V1::Value),
+            ("mtaDeg", V1::Value),
+            ("lensAngleDeg", V1::Value),
+            ("loadEncroachment", V1::Object(V1_LOAD_ENCROACHMENT)),
+            ("blinders", V1::Object(V1_BLINDERS)),
+        ],
+    ),
+    (
+        "overcurrent",
+        &[
+            ("type", V1::Value),
+            ("kind", V1::Value),
+            ("pickup", V1::Value),
+            ("unit", V1::Value),
+            ("curve", V1::Object(V1_CURVE)),
+        ],
+    ),
+    (
+        "voltageRestrained",
+        &[
+            ("type", V1::Value),
+            ("pickup", V1::Value),
+            ("unit", V1::Value),
+            ("fullRestraintVoltage", V1::Value),
+            ("voltageUnit", V1::Value),
+            ("minimumMultiplier", V1::Value),
+            ("curve", V1::Object(V1_CURVE)),
+        ],
+    ),
+    (
+        "voltageControlled",
+        &[
+            ("type", V1::Value),
+            ("pickup", V1::Value),
+            ("unit", V1::Value),
+            ("controlVoltage", V1::Value),
+            ("voltageUnit", V1::Value),
+            ("curve", V1::Object(V1_CURVE)),
+        ],
+    ),
+];
+const V1_LOAD_ENCROACHMENT: V1Keys = &[
+    ("reach", V1::Value),
+    ("positiveAngleDeg", V1::Value),
+    ("negativeAngleDeg", V1::Value),
+];
+const V1_BLINDERS: V1Keys = &[("resistiveReach", V1::Value), ("angleDeg", V1::Value)];
+const V1_CURVE: V1Keys = &[
+    ("family", V1::Value),
+    ("timeDial", V1::Value),
+    ("definiteTimeS", V1::Value),
+    ("points", V1::List(V1_CURVE_POINT)),
+];
+
+/// Remove from a version 1 value every key that version 1 did not know and
+/// report it as `unknown-field` with its version 1 path (architecture 20.3,
+/// item 6). Version 1 ignored such keys. Left in place, a key that version 2
+/// reads would be read with its version 2 meaning: an `elementOverride`
+/// would take an element out of the study, tolerances would open Option 5b,
+/// and no note would say that version 1 read none of it. The rows of the
+/// step run on what is left, so they see the keys of version 1 alone.
+///
+/// A value that is not of the kind version 1 had in its place (an object, a
+/// list, a known `type`) is left as it is; the typed parser refuses it.
+fn keep_v1_keys(value: &mut Value, shape: V1, path: &str, notes: &mut Vec<LoadWarning>) {
+    match shape {
+        V1::Value => {}
+        V1::List(keys) => {
+            if let Value::Array(items) = value {
+                for (index, item) in items.iter_mut().enumerate() {
+                    keep_v1_keys(item, V1::Object(keys), &format!("{path}[{index}]"), notes);
+                }
+            }
+        }
+        V1::Tagged(variants) => {
+            let tag = value.get("type").and_then(Value::as_str);
+            if let Some((_, keys)) = variants.iter().find(|(name, _)| Some(*name) == tag) {
+                keep_v1_keys(value, V1::Object(keys), path, notes);
+            }
+        }
+        V1::Object(keys) => {
+            let Value::Object(object) = value else {
+                return;
+            };
+            let at = |key: &str| {
+                if path.is_empty() {
+                    key.to_string()
+                } else {
+                    format!("{path}.{key}")
+                }
+            };
+            let unknown: Vec<String> = object
+                .keys()
+                .filter(|key| !keys.iter().any(|(known, _)| known == key))
+                .cloned()
+                .collect();
+            for key in unknown {
+                object.remove(&key);
+                notes.push(LoadWarning {
+                    code: "unknown-field".to_string(),
+                    path: at(&key),
+                    message: format!(
+                        "\"{key}\" is not a key of file format 1, which ignored it. It is not read and will not be written when the project is saved."
+                    ),
+                });
+            }
+            for (key, shape) in keys {
+                if let Some(child) = object.get_mut(*key) {
+                    keep_v1_keys(child, *shape, &at(key), notes);
+                }
+            }
+        }
     }
 }
 
@@ -684,27 +1128,45 @@ struct WiringChanges {
 ///   The element is then evaluated until the engineer records the statement
 ///   again: a study can lose a result by migration and never gains a pass.
 /// - A key whose value states nothing in version 2 is dropped without a
-///   note (`appliedOn = auto`, `tripsGenerator = true`,
-///   `scheme = standalone`, `exportOnly = true`).
+///   note (`voltageIteration = converged`, `appliedOn = auto`,
+///   `tripsGenerator = true`, `scheme = standalone`, `exportOnly = true`).
+///   Every other value of such a key is dropped with a note that quotes it,
+///   also a value that version 1 did not know: a key is never removed
+///   without a word unless it stated nothing.
+/// - A key that version 1 did not know is not read, whatever version 2
+///   would make of it ([`keep_v1_keys`]): it is removed before the rows run
+///   and reported as `unknown-field`.
 fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
+    keep_v1_keys(root, V1::Object(V1_PROJECT), "", notes);
     let Some(project) = root.as_object_mut() else {
         return;
     };
 
     // Compliance choices. The three that version 1 did not have stay "not
     // entered": the defaults of the catalogue are then in effect and are
-    // reported as defaults of the software.
+    // reported as defaults of the software. A `study` that is not an object
+    // is left as it is: no row can be applied to it, and the loader refuses
+    // it (steps 4 and 5), so that no file opens with the row left out.
     let study = project.entry("study").or_insert_with(|| json!({}));
     if let Some(study) = study.as_object_mut() {
         // The closed form is the only method of version 2 (architecture
         // 8.5): the setting is dropped, with a note where version 1 used
         // the iteration of the standard's example.
-        if take(study, "voltageIteration") == Some(json!("standardOnePercent")) {
-            note(
+        match take(study, "voltageIteration") {
+            None => {}
+            Some(method) if method == "converged" => {}
+            Some(method) if method == "standardOnePercent" => note(
                 notes,
                 "study".to_string(),
                 "File format 1 calculated the voltage of the \"b\" options by the iteration of the standard's example, stopped below 1 % change. That method is not carried over: this version uses the closed-form solution (0.999615 against 0.999610 per unit on the standard's Option 1b example).",
-            );
+            ),
+            Some(other) => note(
+                notes,
+                "study".to_string(),
+                &format!(
+                    "File format 1 held a method for the voltage of the \"b\" options that it did not know ({other}). It is not carried over: this version uses the closed-form solution."
+                ),
+            ),
         }
         // What version 1 did is entered, so that an existing study is not
         // changed silently: the default of version 2 is the comparison at
@@ -836,13 +1298,23 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                 }
                 "line" => {
                     // `exportOnly = true` states nothing in version 2.
-                    if take(component, "exportOnly") == Some(json!(false)) {
-                        note(
+                    match take(component, "exportOnly") {
+                        None | Some(Value::Bool(true)) => {}
+                        Some(Value::Bool(false)) => {
+                            note(
+                                notes,
+                                path,
+                                "File format 1 held the statement that this line is not used exclusively to export energy from the plant, which took the relays on it out of the study. The statement is not carried over: it is now made on each relay, as the engineer's determination \"not subject to PRC-025\" with its reason.",
+                            );
+                            not_export_only.push(node_id);
+                        }
+                        Some(other) => note(
                             notes,
                             path,
-                            "File format 1 held the statement that this line is not used exclusively to export energy from the plant, which took the relays on it out of the study. The statement is not carried over: it is now made on each relay, as the engineer's determination \"not subject to PRC-025\" with its reason.",
-                        );
-                        not_export_only.push(node_id);
+                            &format!(
+                                "File format 1 held \"exportOnly\" for this line with a value that is neither true nor false ({other}). It is not carried over: the relays on the line are evaluated. That a line is not used exclusively to export energy from the plant is now stated on each relay, as the engineer's determination \"not subject to PRC-025\" with its reason."
+                            ),
+                        ),
                     }
                 }
                 "vt" => {
@@ -972,21 +1444,6 @@ fn v2_relay(
     let programmed = take(relay, "programmed")
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();
-    unknown_keys(
-        &programmed,
-        &[
-            "ctPrimaryA",
-            "ctSecondaryA",
-            "vtRatio",
-            "nominalCurrentA",
-            "nominalVoltageV",
-            "nominalVoltageBasis",
-            "baseMva",
-            "baseKv",
-        ],
-        &format!("{path}.programmed"),
-        notes,
-    );
     let value = |key: &str| programmed.get(key).cloned().unwrap_or(Value::Null);
 
     // CTs and VTs named by the elements, in order of appearance. A name
@@ -1200,12 +1657,20 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
     }
     // "Does not trip the generator" is not carried over; `true` states
     // nothing in version 2.
-    if take(element, "tripsGenerator") == Some(json!(false)) {
-        note(
+    match take(element, "tripsGenerator") {
+        None | Some(Value::Bool(true)) => {}
+        Some(Value::Bool(false)) => note(
             notes,
             path.to_string(),
             "File format 1 held the statement that the operation of this element does not trip the generator. It is not carried over: the element is evaluated until \"not subject to PRC-025\" is recorded on it.",
-        );
+        ),
+        Some(other) => note(
+            notes,
+            path.to_string(),
+            &format!(
+                "File format 1 held \"tripsGenerator\" for this element with a value that is neither true nor false ({other}). It is not carried over: the element is evaluated. If its operation does not trip the generator, record \"not subject to PRC-025\" on it."
+            ),
+        ),
     }
     // The option the entity elected is the override of kind `calculation`
     // with that option alone. It needs no reason while the option lies in
@@ -1428,9 +1893,7 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             // Version 1 blinder reach: perpendicular distance from the
             // origin.
             if let Some(blinders) = function.get_mut("blinders").and_then(Value::as_object_mut) {
-                blinders
-                    .entry("measure")
-                    .or_insert_with(|| json!("perpendicular"));
+                blinders.insert("measure".to_string(), json!("perpendicular"));
             }
             if let Some(load) = function
                 .get_mut("loadEncroachment")
@@ -1518,12 +1981,6 @@ fn v2_transformer2w(
     let tap = take(transformer, "tap")
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();
-    unknown_keys(
-        &tap,
-        &["kind", "side", "inServiceKv", "minKv", "maxKv"],
-        &format!("{path}.tap"),
-        notes,
-    );
     let winding = tap
         .get("side")
         .cloned()
@@ -1608,7 +2065,6 @@ fn v2_transformer3w(
             "File format 1 had no tap data for three-winding transformers and used the rated winding voltages. State whether a de-energised tap changer is fitted and its in-service tap.",
         );
     }
-    uat_measurement_note(transformer, path, notes);
     let max_mva = take(transformer, "maxMva").unwrap_or(Value::Null);
     for (old, new) in [("w1Kv", "w1"), ("w2Kv", "w2"), ("w3Kv", "w3")] {
         let rated_kv = take(transformer, old).unwrap_or(Value::Null);
