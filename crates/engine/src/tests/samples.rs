@@ -1316,6 +1316,7 @@ fn sync_unit(
         nameplate_mw: Some(mw(nameplate * pf)),
         capability_reference: s("MOD-025 test report 2024"),
         capability_date: s("2024-08-14"),
+        has_simulation: false,
     }
 }
 
@@ -2095,7 +2096,14 @@ fn sample_elements() -> Vec<ElementResult> {
 
     // ---- Equipment --------------------------------------------------------
     let g1 = || sync_unit(("g1", "G1"), 903.0, 0.85, 22.0, 700.0, Some(710.0));
-    let g2 = || sync_unit(("g2", "G2"), 250.0, 0.9, 18.0, 225.0, None);
+    // A field-forcing result is entered on G2 alone. No element uses it:
+    // those of 11G2 are not supported, and those of 11T2A are evaluated
+    // without a split, where no simulation result is used (architecture
+    // 8.7, rule 3, and 16.4, rule 8).
+    let g2 = || SyncUnitSummary {
+        has_simulation: true,
+        ..sync_unit(("g2", "G2"), 250.0, 0.9, 18.0, 225.0, None)
+    };
     let g3 = || sync_unit(("g3", "G3"), 40.0, 0.8, 13.8, 32.0, None);
     let pv1 = || AsyncUnitSummary {
         has_capability_curve: true,
@@ -3963,74 +3971,127 @@ fn sample_elements() -> Vec<ElementResult> {
         Status::Compliant,
         StatusCode::MeetsOption,
     );
-    let sc_g3 = load(36.8, 55.2);
-    let v_g3_b = VoltageBasis {
-        per_unit: Some(pu(0.97246)),
-        nominal_kv: Some(kv(345.0)),
-        nominal_source: Some(NominalSource::Bus),
-        nominal_source_node: Some(node_ref("hv", "345 kV")),
-        ratio_product: Some(number(13.8 / 345.0)),
-        ratio_transformer_ids: ids(&["t3"]),
-        method: Some(VoltageMethod::ThreeWindingStar),
-        iterations: Some(4),
-        ..voltage(
-            VoltageKind::CalculatedThreeWinding,
-            Some(13.42),
-            "Calculated at the 13.8 kV bus through the star equivalent of T3",
-        )
-    };
-    let mut o2b = calculated(
-        "2b",
-        &["g3"],
-        v_g3_b,
-        Some(sc_g3.clone()),
-        min_pickup(2854.1, 600.0),
-        "pickup",
-        above(3200.0, 2854.1),
-    );
-    o2b.steps.insert(
-        0,
-        voltage_step(
-            "star equivalent of the design rules, section 8.6",
-            &[
-                "nominal-voltage-is-system-nominal",
-                "calculated-voltage-per-unit-convention",
-                "calculated-voltage-flow-of-the-zone",
-                "three-winding-star-equivalent",
-            ],
-            13.42,
-        ),
-    );
-    o2b.governing = true;
-    e.options = vec![
-        in_sync(
-            calculated(
-                "2a",
-                &["g3"],
-                nominal_voltage(
-                    VoltageKind::TurnsRatio,
-                    0.95,
-                    345.0,
-                    hv_bus,
-                    Some((13.8 / 345.0, "t3")),
-                ),
-                Some(sc_g3),
-                min_pickup(2921.6, 600.0),
-                "pickup",
-                above(3200.0, 2921.6),
-            ),
+    // The options of an overcurrent element on CT-G3: 2a and 2b calculated,
+    // 2c without a simulation result.
+    let g3_current = |element: &str, pickup_a: f64| {
+        let sc_g3 = load(36.8, 55.2);
+        let v_g3_b = VoltageBasis {
+            per_unit: Some(pu(0.97246)),
+            nominal_kv: Some(kv(345.0)),
+            nominal_source: Some(NominalSource::Bus),
+            nominal_source_node: Some(node_ref("hv", "345 kV")),
+            ratio_product: Some(number(13.8 / 345.0)),
+            ratio_transformer_ids: ids(&["t3"]),
+            method: Some(VoltageMethod::ThreeWindingStar),
+            iterations: Some(4),
+            ..voltage(
+                VoltageKind::CalculatedThreeWinding,
+                Some(13.42),
+                "Calculated at the 13.8 kV bus through the star equivalent of T3",
+            )
+        };
+        let mut o2b = calculated(
+            "2b",
             &["g3"],
-            None,
-        ),
-        in_sync(o2b, &["g3"], None),
-        not_simulated("2c", &rg3, "g3-51"),
-    ];
+            v_g3_b,
+            Some(sc_g3.clone()),
+            min_pickup(2854.1, 600.0),
+            "pickup",
+            above(pickup_a, 2854.1),
+        );
+        o2b.steps.insert(
+            0,
+            voltage_step(
+                "star equivalent of the design rules, section 8.6",
+                &[
+                    "nominal-voltage-is-system-nominal",
+                    "calculated-voltage-per-unit-convention",
+                    "calculated-voltage-flow-of-the-zone",
+                    "three-winding-star-equivalent",
+                ],
+                13.42,
+            ),
+        );
+        vec![
+            in_sync(
+                calculated(
+                    "2a",
+                    &["g3"],
+                    nominal_voltage(
+                        VoltageKind::TurnsRatio,
+                        0.95,
+                        345.0,
+                        hv_bus,
+                        Some((13.8 / 345.0, "t3")),
+                    ),
+                    Some(sc_g3),
+                    min_pickup(2921.6, 600.0),
+                    "pickup",
+                    above(pickup_a, 2921.6),
+                ),
+                &["g3"],
+                None,
+            ),
+            in_sync(o2b, &["g3"], None),
+            not_simulated("2c", &rg3, element),
+        ]
+    };
+    e.options = g3_current("g3-51", 3200.0);
+    e.options[1].governing = true;
     e.governing_option = Some(s("2b"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["2a", "2b"]);
     e.configurations = both.clone();
     e.missing = e.options[2].missing.clone();
     e.settings = vec![pickup(&rg3, "g3-51", 3200.0, 600.0)];
+    elements.push(e);
+
+    // 50G: an override of kind calculation that is not finished. Its reason
+    // is not entered, so the override is not applied and decides the status
+    // (architecture 16.1, rule 2, and 16.4, rule 5): the other parts are
+    // those of the run without it, in which both calculated options are
+    // met, and no option governs.
+    let mut e = rg3.element(
+        "g3-50",
+        "50G",
+        F::Instantaneous,
+        NonDirectional,
+        Status::Incomplete,
+        StatusCode::InputsMissing,
+    );
+    e.options = g3_current("g3-50", 4000.0);
+    e.options_met = ids(&["2a", "2b"]);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rg3, "g3-50", 4000.0, 600.0)];
+    e.missing = vec![missing(
+        at_element("rg3", "g3-50", "elementOverride.reason"),
+        MissingKind::Value,
+        "the reason for the override",
+        "11G3",
+        "Enter the reason for the override of 50G, or remove the override.",
+        &[],
+        true,
+    )];
+    e.missing.extend(e.options[2].missing.clone());
+    e.override_result = Some(OverrideResult {
+        reason: String::new(),
+        reference: String::new(),
+        ..determination_result(
+            OverrideKind::Calculation,
+            None,
+            vec![field(OverrideField::UnitsBehind, "G3", Some("G3"), None)],
+            without(
+                Status::Compliant,
+                StatusCode::MeetsOption,
+                Some(Application::SyncGenerator),
+                Some(("2b", above(4000.0, 2854.1))),
+                &[],
+                &[],
+            ),
+            "",
+            "",
+        )
+    });
     elements.push(e);
 
     // ---- 51PV: feeder of PV1 and C1 on the 34.5 kV winding of T3 ----------
@@ -4897,7 +4958,7 @@ fn sample_devices(elements: &[ElementResult]) -> Vec<DeviceResult> {
         device("ru1l", "SEL", "SEL-751", Status::NotSupported, 0),
         device("ru2", "SEL", "SEL-751", Status::NonCompliant, 1),
         device("rst", "SEL", "SEL-751", Status::NotApplicable, 0),
-        device("rg3", "SEL", "SEL-700G", Status::Compliant, 0),
+        device("rg3", "SEL", "SEL-700G", Status::Incomplete, 0),
         device("rpv", "SEL", "SEL-751", Status::Incomplete, 0),
         device("brk-inv", "ABB", "Tmax T5 TMA", Status::Excluded, 0),
     ];
@@ -5120,7 +5181,9 @@ pub fn full_evaluation() -> Evaluation {
     // severity in the order raised (the order of lists of `result.rs`;
     // architecture 18, scope rule 1, for the Error).
     for element in elements.iter_mut() {
-        element.diagnostics.sort_by_key(|diagnostic| by_severity(diagnostic.severity));
+        element
+            .diagnostics
+            .sort_by_key(|diagnostic| by_severity(diagnostic.severity));
     }
 
     // The record, in its order: choices, configurations and register as the
@@ -5264,12 +5327,12 @@ pub fn full_evaluation() -> Evaluation {
             entered: configurations(&["all", "sync"]),
         },
         summary: Summary {
-            total: 37,
+            total: 38,
             compliant: 7,
             compliant_by_override: 2,
             non_compliant: 2,
             non_compliant_by_override: 1,
-            incomplete: 2,
+            incomplete: 3,
             not_supported: 4,
             entity_evaluated: 1,
             excluded: 10,

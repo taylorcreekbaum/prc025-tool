@@ -642,13 +642,18 @@ fn sample_counts_and_roll_ups_follow_the_rules() {
 /// by own evaluation without the override that makes it, when the entered
 /// fields of an override are listed in another order than the rules give,
 /// when the run without the override ends in a verdict without its
-/// governing option and margin, and when Exclusion 3 is shown without the
-/// supervised element.
+/// governing option and margin, when Exclusion 3 is shown without the
+/// supervised element, when an override with an empty required field is
+/// applied (a verdict, a governing option, a count by override) or is
+/// shown without the missing input at that field, when a missing input
+/// asks for a text of an override that is entered or not required, and
+/// when the sample no longer shows an unfinished override.
 #[test]
 fn sample_override_results_follow_the_rules() {
     let sample = samples::full_evaluation();
     let order = names_of(&declared_types(), "OverrideField");
     let mut kinds = BTreeSet::new();
+    let mut unfinished = Vec::new();
     for element in &sample.elements {
         let id = &element.element_id;
         let Some(determined) = &element.override_result else {
@@ -661,11 +666,85 @@ fn sample_override_results_follow_the_rules() {
             continue;
         };
         kinds.insert(format!("{:?}", determined.kind));
-        for required in [&determined.reason, &determined.by, &determined.date] {
-            assert!(
-                !required.trim().is_empty(),
-                "{id}: an override without reason, author or date"
+        // Architecture 16.4, rule 5: the reason, the author and the date
+        // are required, and the reference for a statement, an own
+        // evaluation and an entered criterion or voltage. An empty one is
+        // a required missing input at its field, and no other missing
+        // input names these fields.
+        let entered_number = determined.fields.iter().any(|entered| {
+            matches!(
+                entered.field,
+                OverrideField::Load | OverrideField::VoltageKv
+            )
+        });
+        let texts = [
+            ("reason", &determined.reason, true),
+            (
+                "reference",
+                &determined.reference,
+                determined.kind != OverrideKind::Calculation || entered_number,
+            ),
+            ("by", &determined.by, true),
+            ("date", &determined.date, true),
+        ];
+        let mut lacks_a_text = false;
+        for (name, text, required) in texts {
+            let path = format!("elementOverride.{name}");
+            let asked: Vec<&MissingInput> = element
+                .missing
+                .iter()
+                .filter(|missing| missing.at.path == path)
+                .collect();
+            let empty = required && text.trim().is_empty();
+            lacks_a_text |= empty;
+            assert_eq!(asked.len(), usize::from(empty), "{id}: {path}");
+            for missing in asked {
+                assert!(
+                    missing.required && missing.kind == MissingKind::Value,
+                    "{id}: {path}"
+                );
+                assert_eq!(missing.at.target, RefTarget::Element, "{id}: {path}");
+                assert_eq!(missing.at.element_id.as_ref(), Some(id), "{id}: {path}");
+            }
+        }
+        if lacks_a_text {
+            // Architecture 16.1, rule 2 and note 2, and 16.4, result rule 3:
+            // the override decides and is not applied, in no part. The
+            // other parts are those of the run without it, and no option
+            // governs.
+            unfinished.push(id.clone());
+            let invalid = element
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == DiagnosticCode::OverrideInvalid);
+            assert_eq!(element.status, Status::Incomplete, "{id}");
+            assert_eq!(
+                element.status_code,
+                if invalid {
+                    StatusCode::ModelError
+                } else {
+                    StatusCode::InputsMissing
+                },
+                "{id}"
             );
+            assert!(
+                element.governing_option.is_none() && element.governing_basis.is_none(),
+                "{id}: an unfinished override with a governing option"
+            );
+            assert!(
+                !rests_on_override(element),
+                "{id}: counted by an override that is not applied"
+            );
+            let run = &determined.without_override;
+            assert_eq!(element.application, run.application, "{id}");
+            if let (Some(option), Some(margin)) = (&run.governing_option, &run.margin_percent) {
+                let governing = element
+                    .options
+                    .iter()
+                    .find(|listed| listed.option == *option)
+                    .unwrap_or_else(|| panic!("{id}: Option {option} is not listed"));
+                assert_eq!(governing.margin_percent.as_ref(), Some(margin), "{id}");
+            }
         }
         let positions: Vec<usize> = determined
             .fields
@@ -739,6 +818,10 @@ fn sample_override_results_follow_the_rules() {
         assert_eq!(status_of_code, Some(run.status), "{id}");
     }
     assert_eq!(kinds.len(), 3, "{kinds:?}");
+    assert!(
+        !unfinished.is_empty(),
+        "the sample shows no override with an empty required field"
+    );
     assert!(sample.elements.iter().any(|element| {
         element
             .override_result
@@ -765,6 +848,262 @@ fn sample_override_results_follow_the_rules() {
             );
         }
     }
+}
+
+/// Architecture 10.1 to 10.3, 15 (rule 6), 16.1 (note 5), 17.3, 18 and 19.2
+/// on the sample, with the order of lists that `result.rs` defines: what an
+/// element says of its options, its missing inputs and its diagnostics
+/// agrees, and every reference has the form of its target.
+///
+/// Fails when `optionsMet` leaves out an option that is met or lists one
+/// that is not; when an option is `missingInputs` without saying what is
+/// missing, or lists a missing input in another state; when a margin does
+/// not have the sign of its outcome; when an element without a verdict has
+/// a governing option; when a missing connection or component is addressed
+/// otherwise than the table of section 19.2 gives (a port outside a power
+/// connection, an edge, a field path for a component); when `neededBy`
+/// names an option that does not list the input; when an input is required
+/// on an element that is not `Incomplete`; when a Warning follows an Info
+/// or an Error is not listed first; and when the sample no longer shows a
+/// missing input of every kind, a port, a reference to an edge and both
+/// orders of severity.
+#[test]
+fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
+    let sample = samples::full_evaluation();
+    let rank = |severity: Severity| match severity {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Info => 2,
+    };
+    let ranks = |list: &[Diagnostic]| -> Vec<u8> {
+        list.iter()
+            .map(|diagnostic| rank(diagnostic.severity))
+            .collect()
+    };
+    let in_order = |list: &[Diagnostic]| ranks(list).windows(2).all(|pair| pair[0] <= pair[1]);
+    // The ids set for each target (architecture 19.2).
+    let ids_of_target = |at: &InputRef| {
+        let set = (
+            at.node_id.is_some(),
+            at.element_id.is_some(),
+            at.edge_id.is_some(),
+        );
+        set == match at.target {
+            RefTarget::Project => (false, false, false),
+            RefTarget::Node => (true, false, false),
+            RefTarget::Element => (true, true, false),
+            RefTarget::Edge => (false, false, true),
+        }
+    };
+    let relay_input = |path: &str| {
+        path.strip_prefix("component.inputs[")
+            .and_then(|rest| rest.strip_suffix(']'))
+            .is_some_and(|index| !index.is_empty() && index.chars().all(|c| c.is_ascii_digit()))
+    };
+
+    let mut forms = BTreeSet::new();
+    for element in &sample.elements {
+        let id = &element.element_id;
+
+        // 10.3: `optionsMet` lists every met option, in the order of the
+        // options, with or without a verdict.
+        let met: Vec<&String> = element
+            .options
+            .iter()
+            .filter(|option| {
+                option.availability == Availability::Available && option.pass == Some(true)
+            })
+            .map(|option| &option.option)
+            .collect();
+        assert_eq!(
+            element.options_met.iter().collect::<Vec<_>>(),
+            met,
+            "{id}: optionsMet"
+        );
+        for option in &element.options {
+            let of = format!("{id}, Option {}", option.option);
+            // 10.1: `missingInputs` says what is missing, and no other
+            // state lists a missing input.
+            assert_eq!(
+                option.availability == Availability::MissingInputs,
+                !option.missing.is_empty(),
+                "{of}: the state and the list of missing inputs"
+            );
+            // 10.2: an outcome and a margin for a calculated option and for
+            // no other; the margin is positive exactly when it is met.
+            match (option.availability, option.pass, &option.margin_percent) {
+                (Availability::Available, Some(pass), Some(margin)) => {
+                    assert_eq!(pass, margin.value > 0.0, "{of}: the sign of the margin")
+                }
+                (Availability::Available, _, _) => panic!("{of}: calculated without an outcome"),
+                (_, None, None) => {}
+                _ => panic!("{of}: an outcome without a calculation"),
+            }
+            for missing in &option.missing {
+                assert!(element.missing.contains(missing), "{of}: {missing:?}");
+                assert!(
+                    missing.needed_by.contains(&option.option),
+                    "{of}: {missing:?}"
+                );
+            }
+        }
+
+        // 10.3, 15 (rule 6) and 16.4: an option governs where the element
+        // has a verdict, and nowhere else.
+        let governing: Vec<&String> = element
+            .options
+            .iter()
+            .filter(|option| option.governing)
+            .map(|option| &option.option)
+            .collect();
+        assert_eq!(
+            element.governing_option.is_some(),
+            verdict(element.status),
+            "{id}"
+        );
+        assert_eq!(
+            governing,
+            element.governing_option.iter().collect::<Vec<_>>(),
+            "{id}"
+        );
+        assert_eq!(
+            element.governing_basis.is_some(),
+            element.governing_option.is_some(),
+            "{id}"
+        );
+
+        // 17.3, item 1, and 19.2: the form of every missing input.
+        let incomplete_without_statement =
+            element.override_result.as_ref().is_some_and(|determined| {
+                determined.kind != OverrideKind::Calculation
+                    && determined.without_override.status == Status::Incomplete
+            });
+        for missing in &element.missing {
+            let at = &missing.at;
+            assert!(ids_of_target(at), "{id}: {at:?}");
+            let in_form = match missing.kind {
+                MissingKind::Connection => {
+                    at.target == RefTarget::Node
+                        && match &missing.port {
+                            Some(port) => !port.is_empty() && at.path.is_empty(),
+                            None => relay_input(&at.path),
+                        }
+                }
+                MissingKind::Component => {
+                    (at.target == RefTarget::Node && at.path.is_empty())
+                        || (at.target == RefTarget::Project && at.path == "nodes")
+                }
+                MissingKind::Value | MissingKind::Choice => {
+                    missing.port.is_none() && at.target != RefTarget::Edge && !at.path.is_empty()
+                }
+            };
+            assert!(
+                in_form,
+                "{id}: a missing {:?} is not addressed like this: {missing:?}",
+                missing.kind
+            );
+            forms.insert(match (missing.kind, missing.port.is_some()) {
+                (MissingKind::Value, _) => "a value",
+                (MissingKind::Choice, _) => "a choice",
+                (MissingKind::Connection, true) => "a power connection",
+                (MissingKind::Connection, false) => "a relay input",
+                (MissingKind::Component, _) => "a component",
+            });
+            for needed in &missing.needed_by {
+                let option = element
+                    .options
+                    .iter()
+                    .find(|option| option.option == *needed)
+                    .unwrap_or_else(|| panic!("{id}: neededBy names Option {needed}"));
+                assert!(option.missing.contains(missing), "{id}: {missing:?}");
+            }
+            // 10.3: required is what leaves the element `Incomplete`. An
+            // excluded element needs none of them (15, rule 6).
+            if missing.required {
+                assert!(
+                    element.status == Status::Incomplete || incomplete_without_statement,
+                    "{id}: a required input on an element that is not incomplete: {missing:?}"
+                );
+            }
+        }
+        if element.status_code == StatusCode::InputsMissing {
+            assert!(
+                element.missing.iter().any(|missing| missing.required),
+                "{id}: inputs-missing without a required missing input"
+            );
+        }
+
+        // Diagnostics by severity; the Error that decides is listed first
+        // (16.1, note 5, and 18, scope rule 1).
+        assert!(
+            in_order(&element.diagnostics),
+            "{id}: {:?}",
+            ranks(&element.diagnostics)
+        );
+        if element.status_code == StatusCode::ModelError {
+            assert_eq!(
+                element.diagnostics.first().map(|first| first.severity),
+                Some(Severity::Error),
+                "{id}"
+            );
+        }
+        let referred = element
+            .diagnostics
+            .iter()
+            .flat_map(|diagnostic| diagnostic.at.iter().chain(&diagnostic.related))
+            .chain(element.inputs.iter().filter_map(|input| input.at.as_ref()))
+            .chain(element.settings.iter().map(|setting| &setting.at));
+        for at in referred {
+            assert!(ids_of_target(at), "{id}: {at:?}");
+        }
+    }
+    assert!(
+        in_order(&sample.diagnostics),
+        "{:?}",
+        ranks(&sample.diagnostics)
+    );
+    for diagnostic in &sample.diagnostics {
+        for at in diagnostic.at.iter().chain(&diagnostic.related) {
+            assert!(ids_of_target(at), "{at:?}");
+        }
+    }
+
+    // The sample shows what these rules are about.
+    for form in ["a value", "a choice", "a power connection", "a component"] {
+        assert!(
+            forms.contains(form),
+            "the sample shows no missing input: {form}"
+        );
+    }
+    let holds = |list: &[Diagnostic], severity: Severity| {
+        list.iter()
+            .any(|diagnostic| diagnostic.severity == severity)
+    };
+    assert!(sample.elements.iter().any(|element| {
+        holds(&element.diagnostics, Severity::Warning)
+            && holds(&element.diagnostics, Severity::Info)
+    }));
+    assert!(
+        holds(&sample.diagnostics, Severity::Error)
+            && holds(&sample.diagnostics, Severity::Warning)
+    );
+    assert!(sample.diagnostics.iter().any(|diagnostic| diagnostic
+        .at
+        .as_ref()
+        .is_some_and(|at| at.target == RefTarget::Edge && at.path == "to")));
+    // An excluded element with met options, and one whose options lack
+    // inputs.
+    let excluded = |element: &&ElementResult| element.status == Status::Excluded;
+    assert!(sample
+        .elements
+        .iter()
+        .filter(excluded)
+        .any(|element| !element.options_met.is_empty()));
+    assert!(sample
+        .elements
+        .iter()
+        .filter(excluded)
+        .any(|element| !element.missing.is_empty()));
 }
 
 /// The position of a kind in the order of the record (architecture 22).
@@ -1738,15 +2077,18 @@ fn notes_are_held_against_the_state_of_their_entry() {
 /// Architecture 22.4, rules 2 to 5: every assumption of the engineer is an
 /// entry `user:<id>` with the engineer's own texts; it applies to the
 /// enabled elements it names, a relay standing for its elements, and to the
-/// whole study as soon as one id names other equipment or nothing; an empty
-/// required field and a repeated id are reported and the entry stays.
+/// whole study as soon as one id names other equipment or nothing; an
+/// assumption that names only disabled elements applies to no element and
+/// is not turned into one for the whole study; an empty required field and
+/// a repeated id are reported and the entry stays.
 ///
 /// Fails when the texts of the engineer are changed, when a disabled
 /// element is listed in `appliesTo`, when an assumption that names other
 /// equipment is tied to elements, when `state` does not print what was
-/// entered, when the second assumption of an id replaces the first, and
-/// when `user-assumption-incomplete` is raised at another field than the
-/// first empty one or is missing.
+/// entered, when an assumption written for a disabled element is printed
+/// as one for the whole study, when the second assumption of an id
+/// replaces the first, and when `user-assumption-incomplete` is raised at
+/// another field than the first empty one or is missing.
 #[test]
 fn assumptions_of_the_engineer_are_entries_of_the_record() {
     let mut project = samples::full_project();
@@ -1773,7 +2115,10 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
         relay.elements[0].id.clone(),
         relay.elements[0].label.clone(),
     );
-    let disabled = relay.elements[1].id.clone();
+    let disabled = (
+        relay.elements[1].id.clone(),
+        relay.elements[1].label.clone(),
+    );
     let enabled: Vec<String> = relay
         .elements
         .iter()
@@ -1781,6 +2126,7 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
         .map(|element| element.id.clone())
         .collect();
     assert!(!first.1.is_empty() && !relay_name.is_empty() && !other.1.is_empty());
+    assert!(!disabled.1.is_empty());
 
     project.basis_notes.clear();
     project.assumptions = vec![
@@ -1789,7 +2135,8 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
         assumed("study", &[]),
         assumed("mixed", &[&first.0, &other.0]),
         assumed("gone", &[&first.0, "removed-unit"]),
-        assumed("off", &[&disabled]),
+        assumed("off", &[&disabled.0]),
+        assumed("on-and-off", &[&disabled.0, &first.0]),
         UserAssumption {
             statement: "A second assumption under the id of the first.".to_string(),
             ..assumed("element", &[])
@@ -1823,6 +2170,7 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
             "user:mixed",
             "user:gone",
             "user:off",
+            "user:on-and-off",
             "user:no-statement",
             "user:no-date"
         ]
@@ -1864,7 +2212,7 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
         (vec![first.0.clone()], first.1.clone())
     );
     assert_eq!(shown("user:relay"), (enabled.clone(), relay_name.clone()));
-    assert!(!enabled.contains(&disabled));
+    assert!(!enabled.contains(&disabled.0));
     assert_eq!(
         shown("user:study"),
         (Vec::new(), "the whole study".to_string())
@@ -1877,8 +2225,18 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
         shown("user:gone"),
         (Vec::new(), format!("{}, removed-unit", first.1))
     );
-    // A disabled element is evaluated for nothing and is in no list.
-    assert!(shown("user:off").0.is_empty());
+    // A disabled element is evaluated for nothing and is in no list
+    // (architecture 22, rule 7). An assumption that names nothing else
+    // applies to no element: the entry prints what was entered and does not
+    // read "the whole study" (architecture 22.4, rule 3).
+    assert_eq!(shown("user:off"), (Vec::new(), disabled.1.clone()));
+    assert_eq!(
+        shown("user:on-and-off"),
+        (
+            vec![first.0.clone()],
+            format!("{}, {}", disabled.1, first.1)
+        )
+    );
 
     assert_eq!(
         paths_of(&evaluation, DiagnosticCode::DuplicateId),
@@ -1922,6 +2280,93 @@ fn assumptions_of_the_engineer_are_entries_of_the_record() {
         named.1.split(", ").count(),
         project.assumptions[0].applies_to.len()
     );
+}
+
+/// The order of `Evaluation.diagnostics`, as `result.rs` defines the order
+/// of its lists and `evaluate` documents it: Errors, then Warnings, then
+/// Infos, and within one severity the order in which they were raised.
+///
+/// The project raises them in another order: a Warning for an assumption
+/// without a statement, the Error for a repeated id, a Warning for an
+/// assumption without a date, a Warning for a stale note, the Error for a
+/// second note on one entry, a Warning for a note without an entry, and
+/// the Info of this build last.
+///
+/// Fails when `evaluate` returns the diagnostics as raised, without
+/// ordering them, and when the ordering changes the order raised within a
+/// severity.
+#[test]
+fn diagnostics_of_the_study_are_listed_by_severity_then_as_raised() {
+    let mut project = new_project();
+    project.assumptions = vec![
+        UserAssumption {
+            statement: String::new(),
+            ..assumed("open", &[])
+        },
+        assumed("twice", &[]),
+        assumed("twice", &[]),
+        UserAssumption {
+            date: String::new(),
+            ..assumed("undated", &[])
+        },
+    ];
+    project.basis_notes = vec![
+        note_for("configurations", "another state"),
+        note_for("configurations", "enumerated"),
+        note_for("choice:no-such-choice", ""),
+    ];
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    let listed: Vec<(DiagnosticCode, Severity, String)> = evaluation
+        .diagnostics
+        .iter()
+        .map(|diagnostic| {
+            (
+                diagnostic.code,
+                diagnostic.severity,
+                diagnostic
+                    .at
+                    .as_ref()
+                    .map(|at| at.path.clone())
+                    .unwrap_or_default(),
+            )
+        })
+        .collect();
+    let expected = [
+        (
+            DiagnosticCode::DuplicateId,
+            Severity::Error,
+            "assumptions[twice]",
+        ),
+        (
+            DiagnosticCode::DuplicateId,
+            Severity::Error,
+            "basisNotes[configurations]",
+        ),
+        (
+            DiagnosticCode::UserAssumptionIncomplete,
+            Severity::Warning,
+            "assumptions[open].statement",
+        ),
+        (
+            DiagnosticCode::UserAssumptionIncomplete,
+            Severity::Warning,
+            "assumptions[undated].date",
+        ),
+        (
+            DiagnosticCode::BasisNoteStale,
+            Severity::Warning,
+            "basisNotes[configurations]",
+        ),
+        (
+            DiagnosticCode::BasisNoteStale,
+            Severity::Warning,
+            "basisNotes[choice:no-such-choice]",
+        ),
+        (DiagnosticCode::EngineNotImplemented, Severity::Info, ""),
+    ]
+    .map(|(code, severity, path)| (code, severity, path.to_string()));
+    assert_eq!(listed, expected);
 }
 
 fn shown_of(evaluation: &Evaluation, key: &str) -> (Vec<String>, String) {
@@ -1992,9 +2437,145 @@ fn evaluate_is_total_and_calculates_nothing() {
 // The types and the rules
 // ---------------------------------------------------------------------------
 
+/// The records of the result contract for which the rules give no table of
+/// fields (architecture 17.1 describes them in words): each with its
+/// fields as the interface and the report read them, in the order
+/// declared. The nine records with a table in the rules are held against
+/// that table by `result_types_carry_the_names_of_the_rules` and are not
+/// repeated here.
+const RECORDS: &[(&str, &str)] = &[
+    (
+        "AsyncUnitSummary",
+        "nodeId name unitMva unitCount ratedPf ratedKv nameplateMva reportedMva mvaBasis capabilityReference capabilityDate hasCapabilityCurve",
+    ),
+    (
+        "CalcStep",
+        "symbol description formula substitution result value angleDeg unit reference basis",
+    ),
+    (
+        "CharacteristicOutcome",
+        "operatingIntervals reachAtLoadAngle orientation clearancePercent limitingTimeS limitingCurrent capabilityArithmetic capabilityVector text",
+    ),
+    ("ConfigurationBasis", "enumerated maxEnumeratedUnits entered"),
+    (
+        "ConfigurationOutcome",
+        "configurationId configurationName inServiceBehind inServiceThroughTransformer transformerFlows load voltageKv voltagePu limit pass marginPercent restraint governing calculated note",
+    ),
+    ("ConfigurationSummary", "id name basis inService"),
+    (
+        "Derivation",
+        "currentInputs voltageInput cutDeviceIds split behindNodeIds gridNodeIds relayLocationNodeIds locationClass generationType zoneUnitIds applicationRule simulationLocation nominalKv nominalSource pathToGrid transformers description",
+    ),
+    (
+        "DeviceResult",
+        "deviceId deviceName kind manufacturer model responsibleEntity settingsReference settingsFile settingsRevision settingsDate status byOverride elementIds inputs tccPlot",
+    ),
+    ("Diagnostic", "severity code message at related"),
+    (
+        "ExclusionResult",
+        "exclusion number text justification evidenceReference check checkDetail supervisedElement supervisedByOverride effective",
+    ),
+    (
+        "GenerationBehind",
+        "generationType synchronous asynchronous reactiveDevices reactiveDevicesIncluded syncMw syncNameplateMw asyncMva reactiveDeviceMvar",
+    ),
+    ("ImpedanceUsed", "pair baseMva rPu xPu xOverR source lookupMva outOfRange text"),
+    ("InputRef", "target nodeId elementId edgeId path"),
+    ("InputUse", "inputId inputLabel sources installedRatio programmedRatio mismatch reference"),
+    ("InputValue", "name symbol value at sourceName reference"),
+    ("Limit", "kind primary secondary inSettingUnit loadAngleDeg maxReachAtMta statement"),
+    ("LoadPoint", "pMw qMvar sMva angleDeg"),
+    ("MissingInput", "at kind port expects nodeName description neededBy required"),
+    ("NodeRef", "id name"),
+    (
+        "NodeResult",
+        "nodeId worstSeverity errors warnings infos missingRequired missingOptional status",
+    ),
+    (
+        "OptionResult",
+        "option rows precisionRank availability availabilityReason missing elected governing enteredCriterion configurations governingConfigurationId voltage load steps limit comparedSetting pass marginPercent restraint characteristic basis notes",
+    ),
+    ("Quantity", "value unit text"),
+    ("ReachInterval", "from to"),
+    ("ReactiveSummary", "nodeId name kind ratedMvar"),
+    (
+        "RestraintOutcome",
+        "deciding fullRestraintKv restraintVoltagePu restraintMultiplier effectivePickup passAtFullVoltage passAtCalculatedVoltage marginAtFullVoltage marginAtCalculatedVoltage",
+    ),
+    ("RxLoadPoint", "option configurationId r x operates governing"),
+    ("RxPlot", "secondaryPerPrimary shapes loadPoints"),
+    ("RxPoint", "r x"),
+    ("RxShape", "id role option closed openEnded points"),
+    (
+        "SettingInterpretation",
+        "id at role quantity entered relaySecondary angleDeg actualPrimary programmedPrimary ctMismatch vtMismatch steps",
+    ),
+    ("SupervisedElement", "elementId at elementLabel deviceId deviceName valid status statusCode"),
+    (
+        "SyncUnitSummary",
+        "nodeId name nameplateMva ratedPf ratedKv reportedMw electedMw mwBasis nameplateMw capabilityReference capabilityDate hasSimulation",
+    ),
+    ("Table1Row", "option applicationText relayTypeText busVoltageText settingCriteriaText"),
+    ("TccMarker", "label role option currentA timeS"),
+    ("TccPlot", "series markers"),
+    ("TccPoint", "currentA timeS"),
+    ("TccSeries", "id label role elementId option points"),
+    ("TransformerFlow", "transformer mw mvar"),
+    (
+        "TransformerOnPath",
+        "id name role relaySidePort gridSidePort relaySideKv gridSideKv ratio tapBasis inRatioChain impedance",
+    ),
+    (
+        "UatUse",
+        "transformer maxMva ratedCurrent associatedUnits associatedMw measuredCurrent measurementMw measurement",
+    ),
+    (
+        "VoltageBasis",
+        "kind voltageKv perUnit nominalKv nominalSource nominalSourceNode ratioProduct ratioTransformerIds method iterations simulationReference text",
+    ),
+];
+
+/// The closed sets of the result contract that are not held against a list
+/// of the rules by the same test: each with its values as written in a
+/// result, in the order declared.
+const SETS: &[(&str, &str)] = &[
+    ("Availability", "available missingInputs invalidInputs notAvailable"),
+    ("CharacteristicOrientation", "asEntered reversed"),
+    ("DeviceKind", "relay tripUnit"),
+    ("ExclusionCheck", "verified notCheckable failed"),
+    (
+        "FunctionCode",
+        "distance instantaneous timeOvercurrent directionalInstantaneous directionalTimeOvercurrent voltageRestrained voltageControlled tripUnitLongTime tripUnitShortTime tripUnitInstantaneous",
+    ),
+    ("GenerationType", "synchronous asynchronous hybrid"),
+    ("GoverningBasis", "elected largestMargin smallestShortfall"),
+    ("ImpedanceSource", "enteredRAndX enteredZAndXOverR typicalXOverR pureReactance"),
+    ("LimitKind", "maxImpedance minPickup maxVoltage characteristicClearance"),
+    ("LocationClass", "uat uatLowSide generatorSide interconnection noGeneration"),
+    ("MeasurementUse", "notEntered incomplete usable notUsable"),
+    ("NominalSource", "bus line grid uatWinding simulation"),
+    ("RefTarget", "project node element edge"),
+    ("RxRole", "characteristic operatingRegion blinder loadEncroachment limit mtaLine loadRay"),
+    ("SettingRole", "tested supporting informational"),
+    ("Severity", "error warning info"),
+    ("SplitOutcome", "split bothSidesReachGrid neitherSideReachesGrid"),
+    (
+        "Status",
+        "compliant nonCompliant incomplete excluded notApplicable notSupported entityEvaluated",
+    ),
+    ("TccMarkerRole", "pickup limit ratedCurrent checkPoint"),
+    ("TccRole", "nominal lowerTolerance upperTolerance capability atOptionVoltage"),
+    (
+        "Unit",
+        "kv vSecondaryLineToLine vSecondaryLineToNeutral aPrimary aSecondary ohmPrimary ohmSecondary mva mw mvar perUnit percent degree second dimensionless",
+    ),
+];
+
 /// Architecture 16.4, 17.1, 17.2, 17.3 and 22: the parts of a result carry
 /// the names the rules give them, in the order of the rules, and the closed
-/// sets hold the values the rules list.
+/// sets hold the values the rules list. Every other record and closed set
+/// of the contract has the fields and values written down in [`RECORDS`]
+/// and [`SETS`].
 ///
 /// Fails when a field of `Evaluation`, `Summary`, `OverrideResult`,
 /// `OverriddenField`, `WithoutOverride`, `BasisEntry`, `EngineerNote` or
@@ -2003,7 +2584,10 @@ fn evaluate_is_total_and_calculates_nothing() {
 /// or one is added that they do not name, and when a value of
 /// `OverrideField`, `BasisKind`, `BasisSource`, `BasisOrigin`,
 /// `AssumptionEffect`, `VoltageKind`, `VoltageMethod` or `MissingKind`
-/// differs from the rules.
+/// differs from the rules. Fails as well when a field of any other record
+/// of `result.rs`, or a value of any other closed set, is added, removed,
+/// renamed or moved and the list here is not changed with it, and when a
+/// record or a set is declared that neither the rules nor the lists hold.
 #[test]
 fn result_types_carry_the_names_of_the_rules() {
     let declared = declared_types();
@@ -2161,4 +2745,63 @@ fn result_types_carry_the_names_of_the_rules() {
             }
         }
     }
+
+    // Every other record and closed set of `result.rs`: as written down in
+    // the two lists. A change of a name or of the order is a change of the
+    // contract that the interface and the report read.
+    let by_rules = [
+        "Evaluation",
+        "ElementResult",
+        "Summary",
+        "NotSupportedReason",
+        "OverrideResult",
+        "OverriddenField",
+        "WithoutOverride",
+        "BasisEntry",
+        "EngineerNote",
+        "MissingKind",
+        "VoltageKind",
+        "VoltageMethod",
+        "OverrideField",
+        "BasisKind",
+        "BasisSource",
+    ];
+    let written = |list: &[(&str, &str)], name: &str| -> Option<Vec<String>> {
+        list.iter()
+            .find(|(listed, _)| *listed == name)
+            .map(|(_, parts)| parts.split_whitespace().map(str::to_string).collect())
+    };
+    for (name, (module, shape)) in &declared.0 {
+        if module != "result" {
+            continue;
+        }
+        let (list, found) = match shape {
+            Shape::Record(_) => (RECORDS, fields(name)),
+            Shape::Names(values) => (SETS, values.clone()),
+            Shape::Union => panic!("{name}: a result holds no union of records"),
+        };
+        match written(list, name) {
+            Some(parts) => {
+                assert!(
+                    !by_rules.contains(&name.as_str()),
+                    "{name} is held against the rules: take it off the list"
+                );
+                assert_eq!(found, parts, "{name}");
+            }
+            None => assert!(
+                by_rules.contains(&name.as_str()),
+                "{name} is in no list of the contract: {found:?}"
+            ),
+        }
+    }
+    for (name, _) in RECORDS.iter().chain(SETS) {
+        assert!(
+            declared
+                .0
+                .get(*name)
+                .is_some_and(|(module, _)| module == "result"),
+            "{name} is listed and is no type of result.rs"
+        );
+    }
+    assert!(by_rules.iter().all(|name| declared.0.contains_key(*name)));
 }

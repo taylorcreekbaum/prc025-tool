@@ -3707,7 +3707,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             }
         }
         // A code is not expected somewhere and nowhere at once.
-        nowhere = anywhere.get("diagnosticsAbsent").map_or(Vec::new(), strings);
+        nowhere = anywhere
+            .get("diagnosticsAbsent")
+            .map_or(Vec::new(), strings);
         for code in anywhere.get("diagnostics").map_or(Vec::new(), strings) {
             assert!(
                 !nowhere.contains(&code),
@@ -3934,9 +3936,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                                     );
                                 }
                                 "limit" => {
-                                    let unit = outcome.get("unit").unwrap_or_else(|| {
-                                        panic!("{at}: {what} without its unit")
-                                    });
+                                    let unit = outcome
+                                        .get("unit")
+                                        .unwrap_or_else(|| panic!("{at}: {what} without its unit"));
                                     let unit: Unit = parse(unit, &at);
                                     let limit = expected.as_f64().unwrap_or_default();
                                     stated_number(&at, &what, expected, decimals_of(unit, limit));
@@ -4253,9 +4255,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         // each empty field is a missing input at `elementOverride.<field>`.
         // The count by override is then false: it follows from the status,
         // above. An election has no required field.
-        let raised = expectation
-            .get("diagnostics")
-            .map_or(Vec::new(), strings);
+        let raised = expectation.get("diagnostics").map_or(Vec::new(), strings);
         let raises = |code: &str| raised.iter().any(|raised| raised == code);
         let mut empty = Vec::new();
         if let Some(entered) = entered.filter(|_| overridden) {
@@ -4287,8 +4287,8 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         }
         for field in ["reason", "reference", "by", "date"] {
             let path = format!("elementOverride.{field}");
-            let missing = (expectation.get("missing").and_then(Value::as_array))
-                .is_some_and(|missing| {
+            let missing =
+                (expectation.get("missing").and_then(Value::as_array)).is_some_and(|missing| {
                     missing
                         .iter()
                         .any(|m| m["at"] == json!(element_id) && m["path"] == json!(path))
@@ -4335,7 +4335,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         let without = &expectation["overrideResult"]["withoutOverride"];
                         without["status"] == json!("incomplete")
                             && without["statusCode"] == json!("model-error")
-                            && strings(&without["errors"]).iter().any(|error| error == code)
+                            && strings(&without["errors"])
+                                .iter()
+                                .any(|error| error == code)
                     }
                     _ => {
                         status == Some(Status::Incomplete)
@@ -4375,8 +4377,8 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 !(code == Some("meets-no-option") && met == Some(true)),
                 "{at}: option {option} is met beside the code meets-no-option"
             );
-            let is_elected = elected
-                && entered.is_some_and(|entered| entered.option.as_deref() == Some(option));
+            let is_elected =
+                elected && entered.is_some_and(|entered| entered.option.as_deref() == Some(option));
             if let (true, Some(met), Some(Status::Compliant | Status::NonCompliant)) =
                 (is_elected, met, status)
             {
@@ -4454,10 +4456,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             );
             // The tool checks Exclusions 3, 6 and 7 and no other.
             let check: ExclusionCheck = parse(&stated["check"], &at);
-            let checked = matches!(
-                claimed,
-                ExclusionId::E3 | ExclusionId::E6 | ExclusionId::E7
-            );
+            let checked = matches!(claimed, ExclusionId::E3 | ExclusionId::E6 | ExclusionId::E7);
             assert_eq!(
                 check != ExclusionCheck::NotCheckable,
                 checked,
@@ -4603,9 +4602,8 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 // 9, asynchronous in rows 10 and 11 and holds both types
                 // in row 7. `B` is a part of `Z`, and all of it in rows 9
                 // and 11.
-                let synchronous = |units: &[String]| {
-                    units.iter().filter(|unit| synchronous_unit(unit)).count()
-                };
+                let synchronous =
+                    |units: &[String]| units.iter().filter(|unit| synchronous_unit(unit)).count();
                 let of_row = |units: &[String], all: bool| {
                     let synchronous = synchronous(units);
                     let asynchronous = units.len() - synchronous;
@@ -4813,7 +4811,11 @@ fn stated_numbers_have_the_decimals_of_the_rules() {
             assert_eq!(decimals_of(unit, 1.0), first(row[1]), "{name}");
             assert_eq!(decimals_of(unit, 1.0e9), from_there, "{name}");
             if let Some(threshold) = threshold {
-                assert_eq!(decimals_of(unit, threshold - 0.001), first(row[1]), "{name}");
+                assert_eq!(
+                    decimals_of(unit, threshold - 0.001),
+                    first(row[1]),
+                    "{name}"
+                );
                 assert_eq!(decimals_of(unit, threshold), from_there, "{name}");
                 assert_eq!(decimals_of(unit, -threshold), from_there, "{name}");
             }
@@ -4861,7 +4863,11 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
     /// The element as the project of the case holds it.
     fn entered<'a>(case: &'a mut Value, id: &str) -> &'a mut Value {
         (case["project"]["nodes"].as_array_mut().unwrap().iter_mut())
-            .filter_map(|node| node.get_mut("component")?.get_mut("elements")?.as_array_mut())
+            .filter_map(|node| {
+                node.get_mut("component")?
+                    .get_mut("elements")?
+                    .as_array_mut()
+            })
             .flatten()
             .find(|element| element["id"] == json!(id))
             .unwrap_or_else(|| panic!("the project has no element {id}"))
@@ -5197,16 +5203,12 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         // (architecture 22.2).
         (
             "v20-tolerance-not-entered",
-            |case| {
-                basis(element(case, "rf-51-zero")).retain(|key| key != "choice:capability-sum")
-            },
+            |case| basis(element(case, "rf-51-zero")).retain(|key| key != "choice:capability-sum"),
             "choice:capability-sum is not listed although an option it acts on is calculated",
         ),
         (
             "v20-tolerance-not-entered",
-            |case| {
-                basis(element(case, "rf-51-no-minus")).insert(0, json!("choice:capability-sum"))
-            },
+            |case| basis(element(case, "rf-51-no-minus")).insert(0, json!("choice:capability-sum")),
             "choice:capability-sum is listed although Option 5b is not calculated",
         ),
         (

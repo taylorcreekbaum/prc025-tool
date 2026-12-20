@@ -318,10 +318,11 @@ pub struct Diagnostic {
 pub struct MissingInput {
     pub at: InputRef,
     pub kind: MissingKind,
-    /// Kind `connection` at a node, for a power connection that is not
-    /// drawn: the port of the node (architecture 3.1) that needs it. `None`
-    /// for every other missing input; the missing wiring of a relay input
-    /// is addressed by `at` (`inputs[id]`).
+    /// Kind `connection` at a node with an empty path, for a power
+    /// connection that is not drawn: the port of the node (architecture
+    /// 3.1) that needs it. `None` for every other missing input; a CT or VT
+    /// that is not wired to a relay input is addressed by `at` alone (the
+    /// relay, `component.inputs[n]`; architecture 19.2).
     pub port: Option<String>,
     /// What is expected there, e.g. `kV, line-to-line` or
     /// `a CT wired to this input`. Text for a person: a consumer prints it
@@ -826,6 +827,9 @@ pub struct SyncUnitSummary {
     /// Unit or project capability reference, whichever applies.
     pub capability_reference: String,
     pub capability_date: String,
+    /// True when a field-forcing result is entered on the unit
+    /// (`component.fieldForcing`, architecture 8.7, rule 3).
+    pub has_simulation: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -1447,7 +1451,11 @@ pub struct BasisEntry {
     pub by: String,
     pub date: String,
     /// Ids of the elements the entry applies to, in file order. Empty: the
-    /// entry holds for the whole study.
+    /// entry holds for the whole study, or it applies to no element: a
+    /// choice the engineer selected that affected none, and an assumption
+    /// of the engineer that names only disabled elements (architecture 22,
+    /// rule 8, and 22.4, rule 3). [`ElementResult::basis`] says for each
+    /// element which entries apply to it.
     pub applies_to: Vec<String>,
     /// The note of the engineer on this entry, for the kinds `choice`,
     /// `softwareAssumption`, `inputSelection` and
