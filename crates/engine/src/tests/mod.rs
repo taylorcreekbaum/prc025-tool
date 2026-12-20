@@ -2993,11 +2993,15 @@ macro_rules! fixtures {
 
 /// Review cases with the result the rules of docs/architecture.md give for
 /// them. Each file holds `id`, `title`, `source`, `notes`, a version 2
-/// `project` and `expected.elements`, keyed by element id. The expected
-/// numbers were checked by script when the files were written; they are the
-/// acceptance values for the calculation engine. Until the engine exists
-/// this test keeps the files inside the contract: the projects must load
-/// without a warning and every expected name and code must exist.
+/// `project` and `expected`: `elements`, keyed by element id, and where
+/// the case is about them `basis` and `anywhere` (see `check_case`). The
+/// expected numbers were calculated by script when the files were written;
+/// they are the acceptance values for the calculation engine. Until the
+/// engine exists `check_case` keeps the files inside the contract and the
+/// rules: the projects must load without a warning, every expected name,
+/// code and path must exist, and what an expectation states about the
+/// application, the override, the basis and the mark "extends Table 1"
+/// must agree with the project and with itself.
 const CASES: &[(&str, &str)] = fixtures!("cases":
     "figure3-line-relays-two-grids",
     "t10c-paralleled-uats",
@@ -3112,6 +3116,1070 @@ fn path_is_written(target: &Value, path: &str) -> bool {
     true
 }
 
+/// `path` with `[]` in place of every index.
+fn path_shape(path: &str) -> String {
+    let mut shape = String::new();
+    let mut in_index = false;
+    for character in path.chars() {
+        match character {
+            '[' => {
+                in_index = true;
+                shape.push_str("[]");
+            }
+            ']' => in_index = false,
+            _ if in_index => {}
+            _ => shape.push(character),
+        }
+    }
+    shape
+}
+
+/// Every key path that `value` writes, with `[]` for the items of a list.
+/// A key whose value is not entered (`null`) is a path as well.
+fn collect_paths(value: &Value, prefix: &str, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, value) in map {
+                let path = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}.{key}")
+                };
+                collect_paths(value, &path, out);
+                out.insert(path);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_paths(item, &format!("{prefix}[]"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The key paths that the projects of the case fixtures write: by a
+/// project, by a node of each component type and by a protective element.
+/// `path_is_written` cannot follow a path below a value that is not
+/// entered; such a path is held against these.
+#[derive(Default)]
+struct WrittenPaths {
+    project: BTreeSet<String>,
+    /// By the `type` of the component.
+    nodes: std::collections::BTreeMap<String, BTreeSet<String>>,
+    elements: BTreeSet<String>,
+}
+
+fn written_paths() -> WrittenPaths {
+    let mut paths = WrittenPaths::default();
+    for (_, text) in CASES {
+        let case: Value = serde_json::from_str(text).unwrap();
+        let project = load_project(&case["project"].to_string()).unwrap().project;
+        collect_paths(&serde_json::to_value(&project).unwrap(), "", &mut paths.project);
+        for node in &project.nodes {
+            let written = serde_json::to_value(node).unwrap();
+            let kind = written["component"]["type"].as_str().unwrap().to_string();
+            collect_paths(&written, "", paths.nodes.entry(kind).or_default());
+            for element in protective_elements(&node.component) {
+                let written = serde_json::to_value(element).unwrap();
+                collect_paths(&written, "", &mut paths.elements);
+            }
+        }
+    }
+    paths
+}
+
+/// Whether a path stated by a fixture is a path of the model: the target
+/// writes it as far as its values are entered, and one project of the
+/// fixtures writes the whole of it. A path below a value that is not
+/// entered (`deltaCtConversion.factor` while the object is `null`) is
+/// therefore not accepted unseen.
+fn path_is_known(target: &Value, path: &str, examples: &BTreeSet<String>) -> bool {
+    path_is_written(target, path) && (path.is_empty() || examples.contains(&path_shape(path)))
+}
+
+/// The protective elements a node holds: those of a relay, or of the trip
+/// unit of a breaker.
+fn protective_elements(component: &Component) -> &[ProtectionElement] {
+    match component {
+        Component::Relay(relay) => relay.elements.as_slice(),
+        Component::Breaker(breaker) => breaker
+            .trip_unit
+            .as_ref()
+            .map_or(&[][..], |trip_unit| trip_unit.elements.as_slice()),
+        _ => &[],
+    }
+}
+
+/// The relay type an element is reported as (architecture 9.1).
+fn relay_type(element: &ProtectionElement) -> crate::result::FunctionCode {
+    use crate::result::FunctionCode as F;
+    let directional = element.direction != Direction::NonDirectional;
+    match &element.function {
+        ElementFunction::Distance(_) => F::Distance,
+        ElementFunction::VoltageRestrained(_) => F::VoltageRestrained,
+        ElementFunction::VoltageControlled(_) => F::VoltageControlled,
+        ElementFunction::Overcurrent(settings) => match settings.kind {
+            OvercurrentKind::Instantaneous50 if directional => F::DirectionalInstantaneous,
+            OvercurrentKind::Instantaneous50 => F::Instantaneous,
+            OvercurrentKind::Time51 if directional => F::DirectionalTimeOvercurrent,
+            OvercurrentKind::Time51 => F::TimeOvercurrent,
+            OvercurrentKind::TripUnitLongTime => F::TripUnitLongTime,
+            OvercurrentKind::TripUnitShortTime => F::TripUnitShortTime,
+            OvercurrentKind::TripUnitInstantaneous => F::TripUnitInstantaneous,
+        },
+    }
+}
+
+/// The text of a status and whether the status rests on an override
+/// (architecture 21.1, table of the status texts, and 17.2). `kind` is the
+/// kind of the `overrideResult` of the element, `same_without` whether the
+/// run without the override ends in the same status. `None` for a
+/// combination the rules do not have.
+fn status_text(
+    status: crate::result::Status,
+    kind: Option<OverrideKind>,
+    same_without: bool,
+) -> Option<(&'static str, bool)> {
+    use crate::result::Status as S;
+    use OverrideKind as K;
+    Some(match (status, kind) {
+        (S::Compliant, None) => ("Compliant", false),
+        (S::Compliant, Some(K::Calculation)) => ("Compliant (override)", true),
+        (S::NonCompliant, None) => ("Non-compliant", false),
+        (S::NonCompliant, Some(K::Calculation)) => ("Non-compliant (override)", true),
+        (S::NotApplicable, Some(K::NotSubject)) => {
+            ("Not applicable (engineer's statement)", true)
+        }
+        (S::NotApplicable, Some(K::Calculation)) if !same_without => {
+            ("Not applicable (override)", true)
+        }
+        (S::NotApplicable, None | Some(K::Calculation)) => ("Not applicable", false),
+        (S::EntityEvaluated, Some(K::OwnEvaluation)) => ("Evaluated by the engineer", true),
+        (S::Incomplete, _) => ("Incomplete", false),
+        (S::NotSupported, _) => ("Not supported", false),
+        (S::Excluded, Some(K::Calculation)) if !same_without => ("Excluded (override)", true),
+        (S::Excluded, None | Some(K::Calculation)) => ("Excluded", false),
+        _ => return None,
+    })
+}
+
+/// Part and position of a key of `ElementResult.basis` in the order of the
+/// record (architecture 22, parts 1 to 5): the choices in the order of the
+/// catalogue, `configurations`, the register in its order, the inputs in
+/// the order of their list, then the elected option or the override of the
+/// element and its exclusion claim. `None` for a key the record cannot hold
+/// for the element: an id that the catalogue does not have, the entry of
+/// another element, an assumption of the engineer (`user:<id>`, part 6,
+/// which a fixture does not state).
+fn basis_rank(catalog: &Catalog, key: &str, element_id: &str) -> Option<(u8, usize)> {
+    if key == "configurations" {
+        return Some((2, 0));
+    }
+    let (kind, id) = key.split_once(':')?;
+    match kind {
+        "choice" => (catalog.choices.iter())
+            .position(|choice| choice.id.to_string() == id)
+            .map(|position| (1, position)),
+        "assumption" => (catalog.assumptions.iter())
+            .position(|assumption| assumption.id == id)
+            .map(|position| (3, position)),
+        "input" => (catalog.basis_inputs.iter())
+            .position(|input| input.id == id)
+            .map(|position| (4, position)),
+        "elected" | "override" if id == element_id => Some((5, 0)),
+        "exclusion" if id == element_id => Some((5, 1)),
+        _ => None,
+    }
+}
+
+/// The expectation `overrideResult` of an element against the override as
+/// the project holds it (architecture 16.4, `OverrideResult`). It states
+/// `kind`, `statementType` where the override has one, `selfContained`,
+/// `fields` (the names of the entered calculation fields, in the order of
+/// the contract) and `withoutOverride`: the status of the run without the
+/// override with its code, the application, the governing option with its
+/// margin where that run ends in a verdict, and the codes of its "not
+/// supported" reasons and of its Errors. Returns the kind and the status
+/// of the run without the override.
+fn check_override_result(
+    at: &str,
+    catalog: &Catalog,
+    result: &Value,
+    entered: &ElementOverride,
+) -> (OverrideKind, crate::result::Status) {
+    use crate::result::{OverrideField, Status};
+    let keys = |value: &Value, allowed: &[&str], required: &[&str], what: &str| {
+        let object = value
+            .as_object()
+            .unwrap_or_else(|| panic!("{at}: {what} is not an object"));
+        for key in object.keys() {
+            assert!(allowed.contains(&key.as_str()), "{at}: {what}.{key} is not a key");
+        }
+        for key in required {
+            assert!(object.contains_key(*key), "{at}: {what}.{key} is not stated");
+        }
+    };
+    keys(
+        result,
+        &["kind", "statementType", "selfContained", "fields", "withoutOverride"],
+        &["kind", "selfContained", "fields", "withoutOverride"],
+        "overrideResult",
+    );
+    let kind: OverrideKind = parse(&result["kind"], at);
+    assert_eq!(kind, entered.kind, "{at}: overrideResult.kind");
+    assert_eq!(
+        result.get("statementType").cloned().unwrap_or(Value::Null),
+        serde_json::to_value(&entered.statement_type).unwrap(),
+        "{at}: overrideResult.statementType is not that of the override"
+    );
+    // The entered calculation fields, in the order of the contract.
+    let mut fields = Vec::new();
+    if kind == OverrideKind::Calculation {
+        for (field, is_entered) in [
+            (OverrideField::Application, entered.application.is_some()),
+            (OverrideField::Option, entered.option.is_some()),
+            (OverrideField::UnitsBehind, entered.units_behind.is_some()),
+            (OverrideField::Load, entered.load.is_some()),
+            (OverrideField::VoltageKv, entered.voltage_kv.is_some()),
+        ] {
+            if is_entered {
+                fields.push(serde_json::to_value(field).unwrap());
+            }
+        }
+    }
+    assert_eq!(
+        result["fields"],
+        Value::Array(fields.clone()),
+        "{at}: overrideResult.fields are not the entered calculation fields"
+    );
+    // Self-contained: every quantity of the limit is entered; the voltage
+    // is one of them for every option that can be (architecture 16.4).
+    let self_contained = result["selfContained"]
+        .as_bool()
+        .unwrap_or_else(|| panic!("{at}: overrideResult.selfContained"));
+    assert!(
+        !self_contained
+            || ["application", "option", "voltageKv"]
+                .iter()
+                .all(|field| fields.contains(&json!(field))),
+        "{at}: overrideResult.selfContained without the entered quantities"
+    );
+
+    let without = &result["withoutOverride"];
+    keys(
+        without,
+        &[
+            "status",
+            "statusCode",
+            "application",
+            "governingOption",
+            "marginPercent",
+            "notSupported",
+            "errors",
+        ],
+        &["status", "statusCode", "notSupported", "errors"],
+        "overrideResult.withoutOverride",
+    );
+    let status: Status = parse(&without["status"], at);
+    let code = without["statusCode"].as_str().unwrap_or_default();
+    assert!(
+        catalog
+            .status_codes
+            .iter()
+            .any(|info| info.code.as_str() == code && info.status == status),
+        "{at}: withoutOverride: status code {code} is not a code of {status:?}"
+    );
+    if let Some(application) = without.get("application") {
+        let _: Application = parse(application, at);
+    }
+    let reasons = strings(&without["notSupported"]);
+    for code in &reasons {
+        assert!(
+            (catalog.not_supported.iter()).any(|reason| reason.code.as_str() == code),
+            "{at}: withoutOverride: \"not supported\" code {code}"
+        );
+    }
+    // As for the element itself (architecture 16.1): not supported has a
+    // reason, and a verdict is reached only when none is left.
+    match status {
+        Status::NotSupported => assert!(
+            !reasons.is_empty(),
+            "{at}: withoutOverride: not supported without a reason"
+        ),
+        Status::Compliant | Status::NonCompliant => assert!(
+            reasons.is_empty(),
+            "{at}: withoutOverride: a reason beside a verdict"
+        ),
+        _ => {}
+    }
+    for code in strings(&without["errors"]) {
+        assert!(
+            catalog.diagnostics.iter().any(|diagnostic| {
+                diagnostic.code.as_str() == code
+                    && diagnostic.severity == crate::result::Severity::Error
+            }),
+            "{at}: withoutOverride: {code} is not an Error of the catalogue"
+        );
+    }
+    // The governing option and its margin are those of a verdict.
+    let verdict = matches!(status, Status::Compliant | Status::NonCompliant);
+    for key in ["governingOption", "marginPercent"] {
+        assert_eq!(
+            without.get(key).is_some(),
+            verdict,
+            "{at}: withoutOverride.{key}: governing option and margin are stated for a verdict, and only for one"
+        );
+    }
+    if verdict {
+        let option = without["governingOption"].as_str().unwrap_or_default();
+        assert!(
+            catalog.options.iter().any(|info| info.id == option),
+            "{at}: withoutOverride: option {option}"
+        );
+        let margin = without["marginPercent"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{at}: withoutOverride.marginPercent"));
+        assert_eq!(
+            margin > 0.0,
+            status == Status::Compliant,
+            "{at}: withoutOverride: margin {margin} beside {status:?}"
+        );
+    }
+    (kind, status)
+}
+
+/// One case fixture against the contract and the rules. It panics with the
+/// place of the first fault.
+///
+/// The project must load without a warning. `expected.elements` holds one
+/// expectation for every protective element of the project, keyed by the
+/// element id. An expectation states what the fixture is about and no
+/// more, with one exception: the keys of `ElementResult.basis` are stated
+/// for every element (architecture 22, rule 11). Its keys:
+///
+/// - `status` with `statusCode`; `statusText`, the text of architecture
+///   21.1, and `byOverride`, whether the element is counted in
+///   `DeviceResult.byOverride` (architecture 17.2): both are stated with
+///   `overrideResult` and follow from it, they are not fields of the result;
+///   `extendsTable1`, `notSupported`, `missing`;
+/// - of `Derivation`: `split`, `locationClass`, `applicationRule`,
+///   `zoneUnitIds`, `cutDeviceIds`, `relayLocationNodeIds`,
+///   `simulationLocation`, `inputs`;
+/// - `application`, `unitsBehind`, `uats`, `measurement`, `options` by
+///   option id, `orientation`, `reachAtLoadAngle`, `capabilityCurrent`,
+///   `exclusion`, `supervisedElement`;
+/// - `overrideResult` (see `check_override_result`);
+/// - `basis`: the keys of `ElementResult.basis`, in the order of the record;
+/// - `diagnostics`, `diagnosticsAbsent`, `diagnosticsAt`.
+///
+/// `expected.basis` states entries of `Evaluation.basis` by key, each with
+/// its `source` and, where the rules fix it, its `state`. `expected.anywhere`
+/// holds diagnostics expected somewhere in the evaluation, or nowhere.
+fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
+    use crate::result::{
+        Availability, BasisSource, CharacteristicOrientation, ExclusionCheck, InputUse,
+        LocationClass, MeasurementUse, SplitOutcome, Status,
+    };
+    let catalog = catalog();
+    let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code.as_str() == code);
+
+    assert_eq!(case["id"], json!(name));
+    for key in ["title", "source", "notes"] {
+        assert!(
+            case[key].as_str().is_some_and(|text| !text.is_empty()),
+            "{name}: {key} is empty"
+        );
+    }
+    let loaded = load_project(&case["project"].to_string()).unwrap();
+    assert_eq!(loaded.warnings, [], "{name}");
+    assert_eq!(loaded.migrated_from, None, "{name}");
+    let project = &loaded.project;
+    // The placeholder engine must accept the project. It forms the part of
+    // the basis record that needs no calculation: every choice with the
+    // option in effect, the entry of the configurations and the register.
+    let record = evaluate(project).basis;
+
+    let node_ids: BTreeSet<&str> = project.nodes.iter().map(|n| n.id.as_str()).collect();
+    let mut input_ids = BTreeSet::new();
+    // Every protective element of the project, by id; as the project
+    // writes it; and the elements of a trip unit stated non-adjustable.
+    let mut elements = std::collections::BTreeMap::new();
+    let mut written_elements = std::collections::BTreeMap::new();
+    let mut non_adjustable = BTreeSet::new();
+    for node in &project.nodes {
+        for element in protective_elements(&node.component) {
+            elements.insert(element.id.as_str(), element);
+            written_elements.insert(element.id.as_str(), serde_json::to_value(element).unwrap());
+        }
+        match &node.component {
+            Component::Relay(relay) => {
+                input_ids.extend(relay.inputs.iter().map(|i| i.id.as_str()));
+                for element in &relay.elements {
+                    for input in &element.current_inputs {
+                        assert!(
+                            relay.inputs.iter().any(|i| i.id == *input),
+                            "{name}: element {} names input {input}",
+                            element.id
+                        );
+                    }
+                }
+            }
+            Component::Breaker(breaker) => {
+                if let Some(trip_unit) = breaker.trip_unit.as_ref().filter(|t| t.non_adjustable) {
+                    non_adjustable.extend(trip_unit.elements.iter().map(|e| e.id.as_str()));
+                }
+            }
+            _ => {}
+        }
+    }
+    let generating_unit = |id: &str| {
+        project.nodes.iter().any(|n| {
+            n.id == id
+                && matches!(
+                    n.component,
+                    Component::SyncGenerator(_) | Component::AsyncResource(_)
+                )
+        })
+    };
+
+    for key in case["expected"].as_object().unwrap().keys() {
+        assert!(
+            ["basis", "anywhere", "elements"].contains(&key.as_str()),
+            "{name}: {key}"
+        );
+    }
+    // Diagnostics expected somewhere in the evaluation, on an element
+    // or in `Evaluation.diagnostics`, and diagnostics expected nowhere.
+    if let Some(anywhere) = case["expected"].get("anywhere") {
+        for (key, codes) in anywhere.as_object().unwrap() {
+            assert!(
+                ["diagnostics", "diagnosticsAbsent"].contains(&key.as_str()),
+                "{name}"
+            );
+            for code in strings(codes) {
+                assert!(diagnostic(&code), "{name}: diagnostic {code}");
+            }
+        }
+    }
+    // Entries of `Evaluation.basis` (architecture 22, table of the kinds).
+    if let Some(entries) = case["expected"].get("basis") {
+        for (key, entry) in entries.as_object().unwrap() {
+            let at = format!("{name}, basis entry {key}");
+            for stated in entry.as_object().unwrap().keys() {
+                assert!(["source", "state"].contains(&stated.as_str()), "{at}: {stated}");
+            }
+            let source: BasisSource = parse(&entry["source"], &at);
+            let state = entry.get("state").map(|state| state.as_str().expect("a text"));
+            let (kind, id) = key.split_once(':').unwrap_or((key.as_str(), ""));
+            match kind {
+                // Formed without a calculation: source and state are those
+                // of the record of this project.
+                "choice" | "configurations" | "assumption" => {
+                    let formed = (record.iter())
+                        .find(|formed| formed.key == *key)
+                        .unwrap_or_else(|| panic!("{at}: the record has no such entry"));
+                    assert_eq!(source, formed.source, "{at}: source");
+                    if let Some(state) = state {
+                        assert_eq!(state, formed.state, "{at}: state");
+                    }
+                }
+                // Formed by the calculation. All are selections of the
+                // engineer; the state of two of them is in the project.
+                "input" => {
+                    assert!(
+                        catalog.basis_inputs.iter().any(|input| input.id == id),
+                        "{at}: no input of the list of architecture 22.3"
+                    );
+                    assert_eq!(source, BasisSource::UserSelected, "{at}: source");
+                }
+                "elected" | "override" | "exclusion" => {
+                    let element = elements
+                        .get(id)
+                        .unwrap_or_else(|| panic!("{at}: no element {id}"));
+                    assert_eq!(source, BasisSource::UserSelected, "{at}: source");
+                    let entered = match kind {
+                        "exclusion" => (element.exclusion.as_ref())
+                            .map(|claim| serde_json::to_value(claim.exclusion).unwrap()),
+                        _ => (element.element_override.as_ref())
+                            .map(|entered| json!(entered.option)),
+                    };
+                    let entered = entered.unwrap_or_else(|| panic!("{at}: nothing is entered"));
+                    if let (Some(state), true) = (state, kind != "override") {
+                        assert_eq!(json!(state), entered, "{at}: state");
+                    }
+                }
+                _ => panic!("{at}: not a key of the basis record"),
+            }
+        }
+    }
+
+    let expected = case["expected"]["elements"].as_object().unwrap();
+    assert!(!expected.is_empty(), "{name}");
+    for element_id in elements.keys() {
+        assert!(
+            expected.contains_key(*element_id),
+            "{name}, element {element_id}: no expectation (architecture 22, rule 11)"
+        );
+    }
+    for (element_id, expectation) in expected {
+        let at = format!("{name}, element {element_id}");
+        let element = *elements
+            .get(element_id.as_str())
+            .unwrap_or_else(|| panic!("{at}: unknown"));
+        let mut status = None;
+        let mut reasons: Option<Vec<String>> = None;
+        let mut extends = None;
+        let mut basis: Option<Vec<String>> = None;
+        for (key, value) in expectation.as_object().unwrap() {
+            match key.as_str() {
+                "status" => status = Some(parse::<Status>(value, &at)),
+                "statusCode" => {}
+                // Checked together below.
+                "statusText" | "byOverride" | "overrideResult" => {}
+                "simulationLocation" => {
+                    let _: SimulationLocation = parse(value, &at);
+                }
+                "orientation" => {
+                    let _: CharacteristicOrientation = parse(value, &at);
+                }
+                "reachAtLoadAngle" => assert!(value.is_number(), "{at}"),
+                "capabilityCurrent" => {
+                    for stated in value.as_object().unwrap().keys() {
+                        assert!(
+                            ["arithmetic", "vector", "limitingTimeS"].contains(&stated.as_str()),
+                            "{at}: capabilityCurrent.{stated}"
+                        );
+                    }
+                    let number = |key: &str| {
+                        value[key]
+                            .as_f64()
+                            .unwrap_or_else(|| panic!("{at}: capabilityCurrent.{key}"))
+                    };
+                    // The arithmetic sum is never below the vector sum.
+                    assert!(number("arithmetic") >= number("vector"), "{at}");
+                    assert!(number("limitingTimeS") > 0.0, "{at}");
+                }
+                "missing" => {
+                    for missing in value.as_array().unwrap() {
+                        for stated in missing.as_object().unwrap().keys() {
+                            assert!(["at", "path"].contains(&stated.as_str()), "{at}: {stated}");
+                        }
+                        let id = missing["at"].as_str().unwrap();
+                        // The path names a key that the target writes
+                        // (architecture 19.1 and 19.2): a path into a
+                        // field that the model no longer has fails, also
+                        // below a value that is not entered.
+                        let path = missing["path"].as_str().unwrap();
+                        let (target, examples) = if id == "project" {
+                            (serde_json::to_value(project).unwrap(), &paths.project)
+                        } else if let Some(node) = project.nodes.iter().find(|n| n.id == id) {
+                            let target = serde_json::to_value(node).unwrap();
+                            let kind = target["component"]["type"].as_str().unwrap();
+                            let examples = &paths.nodes[kind];
+                            (target, examples)
+                        } else if let Some(element) = written_elements.get(id) {
+                            (element.clone(), &paths.elements)
+                        } else {
+                            panic!("{at}: missing input at {id}")
+                        };
+                        assert!(
+                            path_is_known(&target, path, examples),
+                            "{at}: missing input path {path} at {id}"
+                        );
+                    }
+                }
+                "locationClass" => {
+                    let _: LocationClass = parse(value, &at);
+                }
+                "application" => {
+                    let _: Application = parse(value, &at);
+                }
+                "split" => {
+                    let _: SplitOutcome = parse(value, &at);
+                }
+                // The row of the table of architecture 6 that decided.
+                "applicationRule" => assert!(
+                    value.as_u64().is_some_and(|rule| (1..=11).contains(&rule)),
+                    "{at}: applicationRule {value}"
+                ),
+                "measurement" => {
+                    let _: MeasurementUse = parse(value, &at);
+                }
+                "options" => {
+                    for (option, outcome) in value.as_object().unwrap() {
+                        assert!(
+                            catalog.options.iter().any(|o| o.id == *option),
+                            "{at}: option {option}"
+                        );
+                        {
+                            let _: Availability = parse(&outcome["availability"], &at);
+                        };
+                        for (key, expected) in outcome.as_object().unwrap() {
+                            assert!(
+                                [
+                                    "availability",
+                                    "limit",
+                                    "unit",
+                                    "met",
+                                    "clearancePercent",
+                                    "marginPercent",
+                                    "restraintVoltagePu",
+                                    "restraintMultiplier",
+                                    "effectivePickup",
+                                    "configurations",
+                                    "rows",
+                                ]
+                                .contains(&key.as_str()),
+                                "{at}: option key {key}"
+                            );
+                            match key.as_str() {
+                                // The number of configuration outcomes.
+                                "configurations" => assert!(expected.is_u64(), "{at}"),
+                                // Ids of `OptionResult.rows`.
+                                "rows" => {
+                                    for row in strings(expected) {
+                                        assert!(
+                                            catalog.options.iter().any(|o| o.id == row),
+                                            "{at}: Table 1 row {row}"
+                                        );
+                                    }
+                                }
+                                _ => {}
+                            }
+                            // The margin has the sign of the outcome
+                            // (architecture 10.2).
+                            if key == "marginPercent" {
+                                let margin = expected.as_f64().unwrap();
+                                assert_eq!(
+                                    outcome["met"],
+                                    json!(margin > 0.0),
+                                    "{at}: margin {margin} of option {option}"
+                                );
+                            }
+                        }
+                    }
+                }
+                "diagnostics" | "diagnosticsAbsent" => {
+                    for code in strings(value) {
+                        assert!(diagnostic(&code), "{at}: diagnostic {code}");
+                    }
+                }
+                // Diagnostics located at fields of the element, by code.
+                "diagnosticsAt" => {
+                    for (code, located) in value.as_object().unwrap() {
+                        assert!(diagnostic(code), "{at}: diagnostic {code}");
+                        for path in strings(located) {
+                            assert!(
+                                path_is_known(
+                                    &written_elements[element_id.as_str()],
+                                    &path,
+                                    &paths.elements
+                                ),
+                                "{at}: path {path} of diagnostic {code}"
+                            );
+                        }
+                    }
+                }
+                // Codes of `ElementResult.notSupported` in the order of
+                // the list: one entry for each reason, lifted or not.
+                "notSupported" => {
+                    reasons = Some(strings(value));
+                    for code in reasons.iter().flatten() {
+                        assert!(
+                            catalog
+                                .not_supported
+                                .iter()
+                                .any(|n| n.code.as_str() == code),
+                            "{at}: \"not supported\" code {code}"
+                        );
+                    }
+                }
+                // The mark "extends Table 1" beside the status of an
+                // element with a verdict (architecture 17.1).
+                "extendsTable1" => {
+                    assert!(value.is_boolean(), "{at}: {key}");
+                    extends = value.as_bool();
+                }
+                "uats" | "cutDeviceIds" | "relayLocationNodeIds" => {
+                    for id in strings(value) {
+                        assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
+                    }
+                }
+                // `Derivation.currentInputs`, with the keys of the contract.
+                "inputs" => {
+                    let contract = serde_json::to_value(InputUse::default()).unwrap();
+                    for input in value.as_array().unwrap() {
+                        for stated in input.as_object().unwrap().keys() {
+                            assert!(contract.get(stated).is_some(), "{at}: inputs: {stated}");
+                        }
+                        let id = input["inputId"].as_str().unwrap();
+                        assert!(input_ids.contains(id), "{at}: input {id}");
+                        {
+                            let _: InputUse = parse(input, &at);
+                        };
+                    }
+                }
+                "exclusion" => {
+                    for stated in value.as_object().unwrap().keys() {
+                        assert!(
+                            ["exclusion", "check", "effective"].contains(&stated.as_str()),
+                            "{at}: exclusion.{stated}"
+                        );
+                    }
+                    {
+                        let _: ExclusionId = parse(&value["exclusion"], &at);
+                    };
+                    {
+                        let _: ExclusionCheck = parse(&value["check"], &at);
+                    };
+                    assert!(value["effective"].is_boolean(), "{at}");
+                }
+                // The counted generating units behind the element, and
+                // the units of its generator zone (`Derivation.zoneUnitIds`).
+                "unitsBehind" | "zoneUnitIds" => {
+                    for id in strings(value) {
+                        assert!(generating_unit(&id), "{at}: {id} is not a generating unit");
+                    }
+                }
+                // `ExclusionResult.supervisedElement` (architecture 15).
+                "supervisedElement" => {
+                    for stated in value.as_object().unwrap().keys() {
+                        assert!(
+                            ["elementId", "valid", "status"].contains(&stated.as_str()),
+                            "{at}: supervisedElement.{stated}"
+                        );
+                    }
+                    let id = value["elementId"].as_str().unwrap();
+                    assert!(value["valid"].is_boolean(), "{at}");
+                    if value["valid"] == json!(true) {
+                        assert!(elements.contains_key(id), "{at}: element {id}");
+                        let _: Status = parse(&value["status"], &at);
+                    } else {
+                        assert!(value.get("status").is_none(), "{at}");
+                    }
+                }
+                // The keys of `ElementResult.basis`, in the order of the
+                // record; none twice.
+                "basis" => {
+                    let keys = strings(value);
+                    let mut last = None;
+                    for key in &keys {
+                        let rank = basis_rank(&catalog, key, element_id);
+                        assert!(
+                            rank.is_some(),
+                            "{at}: basis key {key} is not a key of the record for this element"
+                        );
+                        assert!(
+                            last < rank,
+                            "{at}: basis key {key} is repeated or not in the order of the record"
+                        );
+                        last = rank;
+                    }
+                    basis = Some(keys);
+                }
+                other => panic!("{at}: unknown expectation \"{other}\""),
+            }
+        }
+        if let Some(code) = expectation.get("statusCode").and_then(Value::as_str) {
+            let info = catalog
+                .status_codes
+                .iter()
+                .find(|s| s.code.as_str() == code)
+                .unwrap_or_else(|| panic!("{at}: status code {code}"));
+            assert_eq!(Some(info.status), status, "{at}: status of {code}");
+        }
+        // The status and its code are given together.
+        assert_eq!(
+            status.is_some(),
+            expectation.get("statusCode").is_some(),
+            "{at}: status without code, or code without status"
+        );
+        // Architecture 16.1. `NotSupported` (rules 7 and 12) has at least
+        // one reason, and its reasons are asserted. A verdict (rule 14)
+        // is reached only when no reason is left: no fixture of this set
+        // lifts a reason by an override, so an element with a verdict
+        // lists none. The rules before rule 12 decide whatever reasons
+        // are listed (section 16.3): the other statuses are not bound.
+        if let Some(status) = status {
+            match status {
+                Status::NotSupported => assert!(
+                    reasons.as_ref().is_some_and(|r| !r.is_empty()),
+                    "{at}: not supported without a reason"
+                ),
+                Status::Compliant | Status::NonCompliant => assert!(
+                    reasons.as_ref().is_none_or(|r| r.is_empty()),
+                    "{at}: a reason that is not lifted beside a verdict"
+                ),
+                _ => {}
+            }
+            // Nothing is calculated for an arrangement that is not
+            // supported (architecture 10.1 and 16.3, rule 3): no option
+            // is available and none carries a number.
+            if status == Status::NotSupported {
+                if let Some(options) = expectation.get("options") {
+                    for (option, outcome) in options.as_object().unwrap() {
+                        assert_eq!(
+                            outcome,
+                            &json!({ "availability": "notAvailable" }),
+                            "{at}: option {option} of an element that is not supported"
+                        );
+                    }
+                }
+            }
+        }
+
+        // The basis of the element (architecture 22, rules 7 to 11).
+        let basis = basis.unwrap_or_else(|| {
+            panic!("{at}: the keys of the basis are not stated (architecture 22, rule 11)")
+        });
+        let listed = |key: &str| basis.iter().any(|listed| listed == key);
+        if !element.enabled {
+            assert!(basis.is_empty(), "{at}: basis of an element that is not enabled");
+        }
+
+        // The override: an election has the entry `elected:<id>` and no
+        // `overrideResult`; every other override needs a reason, has the
+        // entry `override:<id>` and an `overrideResult` (architecture 16.4).
+        let elected = listed(&format!("elected:{element_id}"));
+        let overridden = listed(&format!("override:{element_id}"));
+        let override_result = expectation.get("overrideResult");
+        let entered = element.element_override.as_ref().filter(|_| element.enabled);
+        assert_eq!(
+            entered.is_some(),
+            elected || overridden,
+            "{at}: the override of the element and the basis keys elected:/override: do not agree"
+        );
+        let mut without = None;
+        if let Some(entered) = entered {
+            // An election enters the option and no other calculation field.
+            let option_alone = entered.kind == OverrideKind::Calculation
+                && entered.option.is_some()
+                && entered.application.is_none()
+                && entered.units_behind.is_none()
+                && entered.load.is_none()
+                && entered.voltage_kv.is_none();
+            assert!(
+                !elected || option_alone,
+                "{at}: elected:{element_id} for an override that needs a reason"
+            );
+        }
+        match (entered, override_result) {
+            (Some(entered), Some(result)) if overridden => {
+                without = Some(check_override_result(&at, &catalog, result, entered));
+            }
+            (_, None) if !overridden => {}
+            _ => panic!(
+                "{at}: overrideResult is stated for an override that needs a reason (basis key override:{element_id}), and only for one"
+            ),
+        }
+        // The text of the status and the count by override follow from the
+        // status and the override (architecture 21.1 and 17.2). They are
+        // stated wherever an override needs a reason.
+        let kind = without.map(|(kind, _)| kind);
+        match status {
+            Some(status) => {
+                let same_without = without.is_some_and(|(_, without)| without == status);
+                let (text, by_override) = status_text(status, kind, same_without)
+                    .unwrap_or_else(|| panic!("{at}: {status:?} with an override of kind {kind:?}"));
+                for (key, follows) in [("statusText", json!(text)), ("byOverride", json!(by_override))] {
+                    match expectation.get(key) {
+                        Some(stated) => assert_eq!(
+                            *stated, follows,
+                            "{at}: {key} does not follow from the status and the override"
+                        ),
+                        None => assert!(kind.is_none(), "{at}: {key} is not stated"),
+                    }
+                }
+                let by_statement = expectation["statusCode"] == json!("not-subject-by-statement");
+                assert_eq!(
+                    by_statement,
+                    status == Status::NotApplicable && kind == Some(OverrideKind::NotSubject),
+                    "{at}: the code not-subject-by-statement and the statement do not agree"
+                );
+                // An own evaluation is admissible only where the tool
+                // gives no verdict of its own (architecture 16.4).
+                if status == Status::EntityEvaluated {
+                    assert!(
+                        matches!(
+                            without,
+                            Some((_, Status::NotSupported | Status::Incomplete))
+                        ),
+                        "{at}: an own evaluation beside a status of the tool that it cannot replace"
+                    );
+                }
+            }
+            None => assert!(
+                override_result.is_none()
+                    && expectation.get("statusText").is_none()
+                    && expectation.get("byOverride").is_none(),
+                "{at}: statusText, byOverride or overrideResult without the status"
+            ),
+        }
+
+        // The exclusion claim, or the trip unit stated non-adjustable.
+        assert_eq!(
+            listed(&format!("exclusion:{element_id}")),
+            element.enabled
+                && (element.exclusion.is_some() || non_adjustable.contains(element_id.as_str())),
+            "{at}: the exclusion of the element and the basis key exclusion:{element_id} do not agree"
+        );
+
+        // The mark "extends Table 1": a verdict whose basis names an entry
+        // that extends Table 1 carries it, and no other element does
+        // (architecture 22.1, rule 5).
+        let extending = basis.iter().any(|key| {
+            record
+                .iter()
+                .any(|entry| entry.key == *key && entry.extends_table1)
+        });
+        let verdict = matches!(status, Some(Status::Compliant | Status::NonCompliant));
+        match extends {
+            Some(stated) => assert_eq!(
+                stated,
+                verdict && extending,
+                "{at}: the mark \"extends Table 1\" is that of a verdict whose basis names an entry that extends Table 1"
+            ),
+            None => assert!(
+                !(verdict && extending),
+                "{at}: the mark \"extends Table 1\" is not stated"
+            ),
+        }
+
+        // The row of the table of architecture 6, the class, the derived
+        // application, the split and the generator zone agree.
+        let rule = expectation.get("applicationRule").and_then(Value::as_u64);
+        let application = (expectation.get("application"))
+            .map(|application| parse::<Application>(application, &at));
+        let zone = expectation.get("zoneUnitIds").map(strings);
+        let selected = override_result
+            .is_some_and(|result| strings(&result["fields"]).iter().any(|f| f == "application"));
+        if let Some(rule) = rule {
+            use Application as A;
+            let class = match rule {
+                1 => Some(LocationClass::UatLowSide),
+                2 | 3 => None,
+                4 => Some(LocationClass::Uat),
+                5 => Some(LocationClass::NoGeneration),
+                6 => Some(LocationClass::Interconnection),
+                _ => Some(LocationClass::GeneratorSide),
+            };
+            if let Some(stated) = expectation.get("locationClass") {
+                assert_eq!(
+                    Some(parse::<LocationClass>(stated, &at)),
+                    class,
+                    "{at}: class of row {rule}"
+                );
+            }
+            // A 67 at a synchronous unit that is the only unit on its GSU
+            // is decided by row 8 and evaluated as `gsuSync` (rule 2).
+            let directional = element.direction != Direction::NonDirectional
+                && matches!(element.function, ElementFunction::Overcurrent(_));
+            let applications: &[Application] = match rule {
+                4 => &[A::Uat],
+                6 => &[A::InterconnectionSync, A::InterconnectionAsync, A::InterconnectionHybrid],
+                7 => &[A::GsuHybrid],
+                8 if directional => &[A::SyncGenerator, A::GsuSync],
+                8 => &[A::SyncGenerator],
+                9 => &[A::GsuSync],
+                10 => &[A::AsyncGenerator],
+                11 => &[A::GsuAsync],
+                _ => &[],
+            };
+            // Where an override selects the application, the derived one
+            // is that of the run without the override.
+            let derived = if selected {
+                (override_result.and_then(|result| result["withoutOverride"].get("application")))
+                    .map(|application| parse::<Application>(application, &at))
+            } else {
+                application
+            };
+            if let Some(derived) = derived {
+                assert!(
+                    applications.contains(&derived),
+                    "{at}: application {derived:?} is not that of row {rule}"
+                );
+            }
+            if let Some(split) = expectation.get("split") {
+                let outcomes: &[SplitOutcome] = match rule {
+                    1 | 2 => &[SplitOutcome::NeitherSideReachesGrid],
+                    3 => &[SplitOutcome::BothSidesReachGrid],
+                    5 | 6 => &[SplitOutcome::Split, SplitOutcome::BothSidesReachGrid],
+                    _ => &[SplitOutcome::Split],
+                };
+                assert!(
+                    outcomes.contains(&parse::<SplitOutcome>(split, &at)),
+                    "{at}: split of row {rule}"
+                );
+            }
+            // Rows 7 to 11 compare the units behind, `B`, with the units
+            // of the generator zone, `Z`: the zone is stated for them.
+            assert_eq!(
+                zone.is_some(),
+                rule >= 7,
+                "{at}: zoneUnitIds is stated for rows 7 to 11, and only for them"
+            );
+            if let Some(zone) = &zone {
+                let least = if matches!(rule, 7 | 10) { 2 } else { 1 };
+                assert!(
+                    zone.len() >= least,
+                    "{at}: row {rule} needs a generator zone of at least {least} units"
+                );
+                let entered_units = entered.is_some_and(|entered| entered.units_behind.is_some());
+                if let (Some(behind), false) = (expectation.get("unitsBehind"), entered_units) {
+                    let behind = strings(behind);
+                    assert!(
+                        behind.iter().all(|unit| zone.contains(unit)),
+                        "{at}: a unit behind that is not in the generator zone"
+                    );
+                    match rule {
+                        9 | 11 => assert_eq!(behind.len(), zone.len(), "{at}: B equals Z in row {rule}"),
+                        10 => assert!(behind.len() < zone.len(), "{at}: B is smaller than Z in row 10"),
+                        _ => {}
+                    }
+                }
+            }
+        } else {
+            assert!(zone.is_none(), "{at}: zoneUnitIds without applicationRule");
+        }
+        // `application-by-ct-position` is listed where rows 8 to 11 decide
+        // and no override selects the application (architecture 22.1).
+        let by_position = listed("assumption:application-by-ct-position");
+        let rows_8_to_11 = rule.is_some_and(|rule| rule >= 8);
+        assert!(
+            !by_position || rows_8_to_11,
+            "{at}: application-by-ct-position without one of the rows 8 to 11"
+        );
+        if entered.is_none() && element.enabled {
+            assert_eq!(
+                by_position, rows_8_to_11,
+                "{at}: application-by-ct-position is listed where rows 8 to 11 decide"
+            );
+        }
+
+        // Every option stated is an option of the cell of the application
+        // and the relay type (architecture 9.2), or the option that the
+        // override names. Option 5b is thereby in the cell of
+        // `asyncGenerator` and in no other.
+        if let (Some(application), Some(options)) = (application, expectation.get("options")) {
+            let relay_type = relay_type(element);
+            let mut cell: Vec<&str> = (catalog.derived_cells.iter())
+                .filter(|cell| {
+                    cell.application == application && cell.element_types.contains(&relay_type)
+                })
+                .flat_map(|cell| cell.options.iter().flat_map(|option| option.split('+')))
+                .collect();
+            cell.extend(entered.and_then(|entered| entered.option.as_deref()));
+            for option in options.as_object().unwrap().keys() {
+                assert!(
+                    cell.contains(&option.as_str()),
+                    "{at}: option {option} is not in the cell of {application:?} for {relay_type:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn case_fixtures_follow_the_contract() {
     // The check of the paths can fail.
@@ -3129,347 +4197,209 @@ fn case_fixtures_follow_the_contract() {
     ] {
         assert_eq!(path_is_written(&written, path), known, "{path}");
     }
+    // Below a value that is not entered the path must be one that a
+    // project of the fixtures writes.
+    let mut examples = BTreeSet::new();
+    collect_paths(
+        &json!({ "component": { "detc": { "inServiceKv": 1.0 }, "inputs": [{ "config": {} }] } }),
+        "",
+        &mut examples,
+    );
+    for (path, known) in [
+        ("component.detc.inServiceKv", true),
+        ("component.inputs[0].config", true),
+        ("component.detc.tapKv", false),
+        ("component.inputs[1].config", false),
+    ] {
+        assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
+    }
 
-    use crate::result::{
-        Availability, CharacteristicOrientation, ExclusionCheck, LocationClass, MeasurementUse,
-        SplitOutcome, Status,
-    };
-    let catalog = catalog();
-    let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code.as_str() == code);
     assert_eq!(CASES.len(), 47);
+    let paths = written_paths();
     for (name, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();
-        assert_eq!(case["id"], json!(name));
-        for key in ["title", "source", "notes"] {
-            assert!(
-                case[key].as_str().is_some_and(|text| !text.is_empty()),
-                "{name}: {key} is empty"
-            );
-        }
-        let loaded = load_project(&case["project"].to_string()).unwrap();
-        assert_eq!(loaded.warnings, [], "{name}");
-        assert_eq!(loaded.migrated_from, None, "{name}");
-        let project = &loaded.project;
-        // The placeholder engine must accept the project.
-        let _ = evaluate(project);
+        check_case(name, &case, &paths);
+    }
+}
 
-        let node_ids: BTreeSet<&str> = project.nodes.iter().map(|n| n.id.as_str()).collect();
-        let mut element_ids = BTreeSet::new();
-        let mut input_ids = BTreeSet::new();
-        // Every protective element as the project writes it, by id.
-        let mut written_elements = std::collections::BTreeMap::new();
-        for node in &project.nodes {
-            let elements = match &node.component {
-                Component::Relay(relay) => relay.elements.as_slice(),
-                Component::Breaker(breaker) => breaker
-                    .trip_unit
-                    .as_ref()
-                    .map_or(&[][..], |trip_unit| trip_unit.elements.as_slice()),
-                _ => &[],
-            };
-            for element in elements {
-                written_elements
-                    .insert(element.id.as_str(), serde_json::to_value(element).unwrap());
-            }
-            match &node.component {
-                Component::Relay(relay) => {
-                    element_ids.extend(relay.elements.iter().map(|e| e.id.as_str()));
-                    input_ids.extend(relay.inputs.iter().map(|i| i.id.as_str()));
-                    for element in &relay.elements {
-                        for input in &element.current_inputs {
-                            assert!(
-                                relay.inputs.iter().any(|i| i.id == *input),
-                                "{name}: element {} names input {input}",
-                                element.id
-                            );
-                        }
-                    }
-                }
-                Component::Breaker(breaker) => {
-                    if let Some(trip_unit) = &breaker.trip_unit {
-                        element_ids.extend(trip_unit.elements.iter().map(|e| e.id.as_str()));
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        // Diagnostics expected somewhere in the evaluation, on an element
-        // or in `Evaluation.diagnostics`, and diagnostics expected nowhere.
-        if let Some(anywhere) = case["expected"].get("anywhere") {
-            for (key, codes) in anywhere.as_object().unwrap() {
-                assert!(
-                    ["diagnostics", "diagnosticsAbsent"].contains(&key.as_str()),
-                    "{name}"
-                );
-                for code in strings(codes) {
-                    assert!(diagnostic(&code), "{name}: diagnostic {code}");
-                }
-            }
-        }
-        for key in case["expected"].as_object().unwrap().keys() {
-            assert!(
-                ["elements", "anywhere"].contains(&key.as_str()),
-                "{name}: {key}"
-            );
-        }
-        let expected = case["expected"]["elements"].as_object().unwrap();
-        assert!(!expected.is_empty(), "{name}");
-        for (element_id, expectation) in expected {
-            let at = format!("{name}, element {element_id}");
-            assert!(element_ids.contains(element_id.as_str()), "{at}: unknown");
-            let mut status = None;
-            let mut reasons: Option<Vec<String>> = None;
-            let mut extends = None;
-            for (key, value) in expectation.as_object().unwrap() {
-                match key.as_str() {
-                    "status" => status = Some(parse::<Status>(value, &at)),
-                    "statusCode" => {}
-                    "simulationLocation" => {
-                        let _: SimulationLocation = parse(value, &at);
-                    }
-                    "orientation" => {
-                        let _: CharacteristicOrientation = parse(value, &at);
-                    }
-                    "reachAtLoadAngle" => assert!(value.is_number(), "{at}"),
-                    "capabilityCurrent" => {
-                        let number = |key: &str| {
-                            value[key]
-                                .as_f64()
-                                .unwrap_or_else(|| panic!("{at}: capabilityCurrent.{key}"))
-                        };
-                        // The arithmetic sum is never below the vector sum.
-                        assert!(number("arithmetic") >= number("vector"), "{at}");
-                        assert!(number("limitingTimeS") > 0.0, "{at}");
-                    }
-                    "missing" => {
-                        for missing in value.as_array().unwrap() {
-                            let id = missing["at"].as_str().unwrap();
-                            assert!(
-                                id == "project"
-                                    || node_ids.contains(id)
-                                    || element_ids.contains(id),
-                                "{at}: missing input at {id}"
-                            );
-                            // The path names a key that the target writes
-                            // (architecture 19.1 and 19.2): a path into a
-                            // field that the model no longer has fails.
-                            let path = missing["path"].as_str().unwrap();
-                            let target = if id == "project" {
-                                serde_json::to_value(project).unwrap()
-                            } else if let Some(node) = project.nodes.iter().find(|n| n.id == id) {
-                                serde_json::to_value(node).unwrap()
-                            } else {
-                                written_elements[id].clone()
-                            };
-                            assert!(
-                                path_is_written(&target, path),
-                                "{at}: missing input path {path} at {id}"
-                            );
-                        }
-                    }
-                    "locationClass" => {
-                        let _: LocationClass = parse(value, &at);
-                    }
-                    "application" => {
-                        let _: Application = parse(value, &at);
-                    }
-                    "split" => {
-                        let _: SplitOutcome = parse(value, &at);
-                    }
-                    "measurement" => {
-                        let _: MeasurementUse = parse(value, &at);
-                    }
-                    "options" => {
-                        for (option, outcome) in value.as_object().unwrap() {
-                            assert!(
-                                catalog.options.iter().any(|o| o.id == *option),
-                                "{at}: option {option}"
-                            );
-                            {
-                                let _: Availability = parse(&outcome["availability"], &at);
-                            };
-                            for (key, expected) in outcome.as_object().unwrap() {
-                                assert!(
-                                    [
-                                        "availability",
-                                        "limit",
-                                        "unit",
-                                        "met",
-                                        "clearancePercent",
-                                        "marginPercent",
-                                        "restraintVoltagePu",
-                                        "restraintMultiplier",
-                                        "effectivePickup",
-                                        "configurations",
-                                        "rows",
-                                    ]
-                                    .contains(&key.as_str()),
-                                    "{at}: option key {key}"
-                                );
-                                match key.as_str() {
-                                    // The number of configuration outcomes.
-                                    "configurations" => assert!(expected.is_u64(), "{at}"),
-                                    // Ids of `OptionResult.rows`.
-                                    "rows" => {
-                                        for row in strings(expected) {
-                                            assert!(
-                                                catalog.options.iter().any(|o| o.id == row),
-                                                "{at}: Table 1 row {row}"
-                                            );
-                                        }
-                                    }
-                                    _ => {}
-                                }
-                                // The margin has the sign of the outcome
-                                // (architecture 10.2).
-                                if key == "marginPercent" {
-                                    let margin = expected.as_f64().unwrap();
-                                    assert_eq!(
-                                        outcome["met"],
-                                        json!(margin > 0.0),
-                                        "{at}: margin {margin} of option {option}"
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    "diagnostics" | "diagnosticsAbsent" => {
-                        for code in strings(value) {
-                            assert!(diagnostic(&code), "{at}: diagnostic {code}");
-                        }
-                    }
-                    "diagnosticsAt" => {
-                        for code in value.as_object().unwrap().keys() {
-                            assert!(diagnostic(code), "{at}: diagnostic {code}");
-                        }
-                    }
-                    // Codes of `ElementResult.notSupported` in the order of
-                    // the list: one entry for each reason, lifted or not.
-                    "notSupported" => {
-                        reasons = Some(strings(value));
-                        for code in reasons.iter().flatten() {
-                            assert!(
-                                catalog
-                                    .not_supported
-                                    .iter()
-                                    .any(|n| n.code.as_str() == code),
-                                "{at}: \"not supported\" code {code}"
-                            );
-                        }
-                    }
-                    // The mark "extends Table 1" beside the status of an
-                    // element with a verdict (architecture 17.1).
-                    "extendsTable1" => {
-                        assert!(value.is_boolean(), "{at}: {key}");
-                        extends = value.as_bool();
-                    }
-                    "uats" | "cutDeviceIds" | "relayLocationNodeIds" => {
-                        for id in strings(value) {
-                            assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
-                        }
-                    }
-                    "inputs" => {
-                        for input in value.as_array().unwrap() {
-                            let id = input["inputId"].as_str().unwrap();
-                            assert!(input_ids.contains(id), "{at}: input {id}");
-                            {
-                                let _: crate::result::InputUse = parse(input, &at);
-                            };
-                        }
-                    }
-                    "exclusion" => {
-                        {
-                            let _: ExclusionId = parse(&value["exclusion"], &at);
-                        };
-                        {
-                            let _: ExclusionCheck = parse(&value["check"], &at);
-                        };
-                        assert!(value["effective"].is_boolean(), "{at}");
-                    }
-                    "settings" => assert!(value.is_object(), "{at}"),
-                    // The counted generating units behind the element.
-                    "unitsBehind" => {
-                        for id in strings(value) {
-                            let unit = project.nodes.iter().find(|n| n.id == id);
-                            assert!(
-                                unit.is_some_and(|n| matches!(
-                                    n.component,
-                                    Component::SyncGenerator(_) | Component::AsyncResource(_)
-                                )),
-                                "{at}: {id} is not a generating unit"
-                            );
-                        }
-                    }
-                    // `ExclusionResult.supervisedElement` (architecture 15).
-                    "supervisedElement" => {
-                        let id = value["elementId"].as_str().unwrap();
-                        assert!(value["valid"].is_boolean(), "{at}");
-                        if value["valid"] == json!(true) {
-                            assert!(element_ids.contains(id), "{at}: element {id}");
-                            let _: Status = parse(&value["status"], &at);
-                        } else {
-                            assert!(value.get("status").is_none(), "{at}");
-                        }
-                    }
-                    other => panic!("{at}: unknown expectation \"{other}\""),
-                }
-            }
-            if let Some(code) = expectation.get("statusCode").and_then(Value::as_str) {
-                let info = catalog
-                    .status_codes
-                    .iter()
-                    .find(|s| s.code.as_str() == code)
-                    .unwrap_or_else(|| panic!("{at}: status code {code}"));
-                assert_eq!(Some(info.status), status, "{at}: status of {code}");
-            }
-            // The status and its code are given together.
-            assert_eq!(
-                status.is_some(),
-                expectation.get("statusCode").is_some(),
-                "{at}: status without code, or code without status"
-            );
-            // Architecture 16.1. `NotSupported` (rules 7 and 12) has at least
-            // one reason, and its reasons are asserted. A verdict (rule 14)
-            // is reached only when no reason is left: no fixture of this set
-            // lifts a reason by an override, so an element with a verdict
-            // lists none. The rules before rule 12 decide whatever reasons
-            // are listed (section 16.3): the other statuses are not bound.
-            if let Some(status) = status {
-                match status {
-                    Status::NotSupported => assert!(
-                        reasons.as_ref().is_some_and(|r| !r.is_empty()),
-                        "{at}: not supported without a reason"
-                    ),
-                    Status::Compliant | Status::NonCompliant => assert!(
-                        reasons.as_ref().is_none_or(|r| r.is_empty()),
-                        "{at}: a reason that is not lifted beside a verdict"
-                    ),
-                    _ => {}
-                }
-                // Nothing is calculated for an arrangement that is not
-                // supported (architecture 10.1 and 16.3, rule 3): no option
-                // is available and none carries a number.
-                if status == Status::NotSupported {
-                    if let Some(options) = expectation.get("options") {
-                        for (option, outcome) in options.as_object().unwrap() {
-                            assert_eq!(
-                                outcome,
-                                &json!({ "availability": "notAvailable" }),
-                                "{at}: option {option} of an element that is not supported"
-                            );
-                        }
-                    }
-                }
-                // The mark belongs to a verdict (architecture 17.1).
-                if extends == Some(true) {
-                    assert!(
-                        matches!(status, Status::Compliant | Status::NonCompliant),
-                        "{at}: the mark \"extends Table 1\" without a verdict"
-                    );
-                }
-            }
-        }
+/// The check of the case fixtures can fail. Each row alters one fixture
+/// the way a stale or wrong fixture would look and names a part of the
+/// message the check must give for it.
+#[test]
+fn case_fixture_check_finds_stale_and_wrong_expectations() {
+    type Alter = fn(&mut Value);
+    fn element<'a>(case: &'a mut Value, id: &str) -> &'a mut Value {
+        let element = &mut case["expected"]["elements"][id];
+        assert!(element.is_object(), "the fixture has no element {id}");
+        element
+    }
+    fn remove(value: &mut Value, key: &str) {
+        assert!(value.as_object_mut().unwrap().remove(key).is_some(), "no key {key}");
+    }
+    fn basis(value: &mut Value) -> &mut Vec<Value> {
+        value["basis"].as_array_mut().unwrap()
+    }
+    let rows: &[(&str, Alter, &str)] = &[
+        // A key of the derivation that the contract no longer has.
+        (
+            "v06-relay-between-unit-and-gsu",
+            |case| element(case, "r1-51")["onGsu"] = json!(false),
+            "unknown expectation \"onGsu\"",
+        ),
+        // A path that the model does not have, at a written object and
+        // below an object that is not entered.
+        (
+            "v08-unit-count-not-entered",
+            |case| element(case, "rf-51")["missing"][0]["path"] = json!("component.units"),
+            "missing input path component.units",
+        ),
+        (
+            "v14-no-criterion-and-delta-cts",
+            |case| element(case, "rg-21")["missing"][0]["path"] = json!("deltaCtConversion.ratio"),
+            "missing input path deltaCtConversion.ratio",
+        ),
+        (
+            "v21-negative-offset",
+            |case| {
+                element(case, "r1-21-negative-reverse-offset")["diagnosticsAt"]
+                    ["value-out-of-range"] = json!(["function.reverseOffset"])
+            },
+            "path function.reverseOffset",
+        ),
+        // The basis: not stated, an element left out, a key the register
+        // does not have, a wrong order, a key that contradicts the project.
+        (
+            "t11-neutral-side-ct",
+            |case| remove(element(case, "rd-51"), "basis"),
+            "the keys of the basis are not stated",
+        ),
+        (
+            "t11-neutral-side-ct",
+            |case| remove(&mut case["expected"]["elements"], "rd-51"),
+            "no expectation",
+        ),
+        (
+            "t11-neutral-side-ct",
+            |case| basis(element(case, "rd-51")).push(json!("assumption:units-at-gross-capability")),
+            "is not a key of the record",
+        ),
+        (
+            "t11-neutral-side-ct",
+            |case| basis(element(case, "rd-51")).swap(0, 1),
+            "not in the order of the record",
+        ),
+        (
+            "v26-supervised-element",
+            |case| basis(element(case, "r1-50-fd")).retain(|key| key != "exclusion:r1-50-fd"),
+            "the exclusion of the element",
+        ),
+        (
+            "v19-two-unverified-ratios",
+            |case| {
+                let keys = basis(element(case, "r1-21"));
+                *keys.last_mut().unwrap() = json!("override:r1-21");
+            },
+            "overrideResult is stated for an override that needs a reason",
+        ),
+        (
+            "v06-relay-between-unit-and-gsu",
+            |case| basis(element(case, "r1-51")).retain(|key| key != "assumption:application-by-ct-position"),
+            "application-by-ct-position is listed",
+        ),
+        // The application of the rules before this revision: the rows of
+        // the GSU for a relay that carries one unit alone, and Option 5b
+        // for a relay that carries the whole plant.
+        (
+            "t11-neutral-side-ct",
+            |case| element(case, "rd-51")["application"] = json!("gsuSync"),
+            "is not that of row 8",
+        ),
+        (
+            "v08-unit-count-not-entered",
+            |case| element(case, "rf-51")["options"] = json!({ "5b": { "availability": "missingInputs" } }),
+            "option 5b is not in the cell of GsuAsync",
+        ),
+        (
+            "v09-option-5b-arithmetic-sum",
+            |case| element(case, "rf-50")["zoneUnitIds"] = json!(["res"]),
+            "row 10 needs a generator zone of at least 2 units",
+        ),
+        // The override: its result left out, a wrong text, a wrong count,
+        // a field that is not the entered one, a verdict without margin.
+        (
+            "v16-option-5b-on-the-gsu",
+            |case| remove(element(case, "rt-51-override"), "overrideResult"),
+            "overrideResult is stated for an override that needs a reason",
+        ),
+        (
+            "v16-option-5b-on-the-gsu",
+            |case| element(case, "rt-51-override")["statusText"] = json!("Compliant"),
+            "statusText does not follow",
+        ),
+        (
+            "v17-statements-need-a-basis",
+            |case| element(case, "r2-51")["byOverride"] = json!(true),
+            "byOverride does not follow",
+        ),
+        (
+            "vb07-walk-toward-the-gsu",
+            |case| element(case, "rt-51-unit")["overrideResult"]["fields"] = json!([]),
+            "overrideResult.fields are not the entered calculation fields",
+        ),
+        (
+            "figure3-line-relays-two-grids",
+            |case| remove(&mut element(case, "r2-51")["overrideResult"]["withoutOverride"], "marginPercent"),
+            "governing option and margin are stated for a verdict",
+        ),
+        // The mark "extends Table 1": left out, and stated without an entry.
+        (
+            "v24-kind-and-curve-at-the-interconnection",
+            |case| remove(element(case, "rh-50-supervisor"), "extendsTable1"),
+            "the mark \"extends Table 1\" is not stated",
+        ),
+        (
+            "v24-kind-and-curve-at-the-interconnection",
+            |case| element(case, "rh-51-inverse")["extendsTable1"] = json!(true),
+            "the mark \"extends Table 1\" is that of a verdict",
+        ),
+        // The record of the study: the source and the state of an entry.
+        (
+            "v09-option-5b-vector-sum",
+            |case| case["expected"]["basis"]["choice:capability-sum"]["source"] = json!("userSelected"),
+            "basis entry choice:capability-sum: source",
+        ),
+        (
+            "v11-open-device-and-unit-behind-uat",
+            |case| {
+                case["expected"]["basis"]["assumption:switching-state-as-drawn"]["state"] = json!("52-x")
+            },
+            "basis entry assumption:switching-state-as-drawn: state",
+        ),
+        // A key inside an expectation that the check does not know.
+        (
+            "v01-custom-curve-exclusion-7",
+            |case| element(case, "e51")["exclusion"]["claimed"] = json!(true),
+            "exclusion.claimed",
+        ),
+    ];
+    let paths = written_paths();
+    for (name, alter, message) in rows {
+        let text = CASES.iter().find(|(case, _)| case == name).unwrap().1;
+        let mut case: Value = serde_json::from_str(text).unwrap();
+        alter(&mut case);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            check_case(name, &case, &paths)
+        }));
+        let payload = outcome.expect_err(&format!("{name}: the altered fixture passes ({message})"));
+        let failure = payload
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| payload.downcast_ref::<&str>().map(|text| text.to_string()))
+            .unwrap_or_default();
+        assert!(
+            failure.contains(message),
+            "{name}: the altered fixture fails with\n  {failure}\ninstead of\n  {message}"
+        );
     }
 }
 
