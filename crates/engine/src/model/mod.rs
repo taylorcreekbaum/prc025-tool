@@ -92,6 +92,8 @@ pub struct Project {
     pub saved_by: Option<SavedBy>,
     #[serde(default)]
     pub info: ProjectInfo,
+    /// The compliance choices of the study (architecture 22.2), each `null`
+    /// until the engineer enters it.
     #[serde(default)]
     pub study: StudySettings,
     /// Named sets of generating units that can be in service together

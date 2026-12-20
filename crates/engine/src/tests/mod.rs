@@ -307,8 +307,9 @@ fn compliance_choices_are_null_until_entered() {
         let key = choice.field.strip_prefix("study.").unwrap();
         // The option that is the default of the catalogue, entered, is not
         // the field left open: the record tells the two apart.
-        let text = json!({ "schemaVersion": SCHEMA_VERSION, "study": { key: choice.default_option } })
-            .to_string();
+        let text =
+            json!({ "schemaVersion": SCHEMA_VERSION, "study": { key: choice.default_option } })
+                .to_string();
         let loaded = load_project(&text).unwrap();
         assert_eq!(loaded.warnings, [], "{key}");
         assert_ne!(loaded.project.study, study, "{key}");
@@ -408,6 +409,457 @@ fn element_templates_are_unset_and_distinct() {
             "voltageInput"
         ]
     );
+}
+
+// ---------------------------------------------------------------------------
+// The engineer's determination, assumptions and notes
+// ---------------------------------------------------------------------------
+
+/// The values of a TypeScript union of string literals, in the order
+/// declared: the closed list of a plain enumeration of the contract.
+fn union_values(declaration: &str) -> Vec<String> {
+    let body = declaration.rsplit_once(" = ").expect("a type alias").1;
+    body.split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect()
+}
+
+/// The rows of the table of the rules that begins with `header`.
+fn rows_under(section: &'static str, header: &str) -> Vec<Vec<&'static str>> {
+    assert!(section.contains(header), "the rules have no table {header}");
+    section
+        .lines()
+        .skip_while(|line| !line.starts_with(header))
+        .skip(2)
+        .take_while(|line| line.starts_with('|'))
+        .map(cells)
+        .collect()
+}
+
+/// The names in code form of the first cell of every row, in order.
+fn first_names(rows: &[Vec<&'static str>]) -> Vec<String> {
+    rows.iter()
+        .flat_map(|row| code_names(row[0]))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The keys of the JSON form of a value, in the order the type declares
+/// them.
+fn keys_in_order<T: serde::Serialize>(value: &T) -> Vec<String> {
+    let text = serde_json::to_string(value).unwrap();
+    let object = serde_json::to_value(value).unwrap();
+    let mut keys: Vec<(usize, String)> = object
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(|key| {
+            let at = text.find(&format!("\"{key}\":")).unwrap();
+            (at, key.clone())
+        })
+        .collect();
+    keys.sort();
+    keys.into_iter().map(|(_, key)| key).collect()
+}
+
+/// Architecture 16.4: the override record of the model has the fields, the
+/// kinds and the statement types of the rules, under their names and in
+/// their order, and the nine applications of section 6.
+#[test]
+fn override_model_matches_the_architecture() {
+    let section = rules_between(
+        "### 16.4 The engineer's determination",
+        "## 17. Result contract",
+    );
+    let cfg = ts_rs::Config::default();
+
+    let kinds = first_names(&rows_under(section, "| `kind` | The engineer determines |"));
+    assert_eq!(kinds, ["calculation", "notSubject", "ownEvaluation"]);
+    assert_eq!(
+        union_values(&OverrideKind::export_to_string(&cfg).unwrap()),
+        kinds
+    );
+
+    let statements = first_names(&rows_under(
+        section,
+        "| `statementType` | Statement | Passage |",
+    ));
+    assert_eq!(
+        statements,
+        [
+            "notLoadResponsive",
+            "transmissionLine",
+            "doesNotTripGenerator",
+            "schemeCannotTripOnLossOfComms"
+        ]
+    );
+    assert_eq!(
+        union_values(&StatementType::export_to_string(&cfg).unwrap()),
+        statements
+    );
+
+    let fields = first_names(&rows_under(section, "| Field | Kind | Content |"));
+    let entered = ElementOverride {
+        kind: OverrideKind::Calculation,
+        application: Some(Application::GsuHybrid),
+        option: Some("7a".to_string()),
+        units_behind: Some(vec!["g1".to_string()]),
+        load: Some(EnteredLoad {
+            criterion_mw: Some(805.0),
+            criterion_mvar: Some(-12.5),
+        }),
+        voltage_kv: Some(20.81),
+        statement_type: Some(StatementType::TransmissionLine),
+        reason: "r".to_string(),
+        reference: "d".to_string(),
+        by: "b".to_string(),
+        date: "2026-01-15".to_string(),
+    };
+    assert_eq!(keys_in_order(&entered), fields);
+    assert_eq!(fields.len(), 11);
+    let load = entered.load.clone().unwrap();
+    assert_eq!(keys_in_order(&load), ["criterionMw", "criterionMvar"]);
+    for name in ["EnteredLoad", "criterionMw", "criterionMvar"] {
+        assert!(section.contains(&format!("`{name}`")), "{name}");
+    }
+    // The record round trips as entered, a negative Reactive Power included.
+    let back: ElementOverride =
+        serde_json::from_value(serde_json::to_value(&entered).unwrap()).unwrap();
+    assert_eq!(back, entered);
+
+    let applications = union_values(&Application::export_to_string(&cfg).unwrap());
+    assert_eq!(
+        applications,
+        [
+            "syncGenerator",
+            "asyncGenerator",
+            "gsuSync",
+            "gsuAsync",
+            "gsuHybrid",
+            "uat",
+            "interconnectionSync",
+            "interconnectionAsync",
+            "interconnectionHybrid"
+        ]
+    );
+    let location = rules_between(
+        "## 6. Application by location",
+        "## 7. Operating configurations",
+    );
+    for application in &applications {
+        assert!(
+            location.contains(&format!("`{application}`")),
+            "section 6 does not name {application}"
+        );
+    }
+}
+
+/// Architecture 16.4, 20.1 and 20.2 (step 4): an override is stored as
+/// entered. "Not entered" is `null` and differs from zero, from an empty
+/// list and from an empty criterion; a value outside a closed list, a wrong
+/// type or an override without its kind does not load.
+#[test]
+fn element_override_is_stored_as_entered() {
+    const AT: &str = "nodes[0].component.elements[0].elementOverride";
+    let project = |element_override: Value| {
+        json!({ "schemaVersion": SCHEMA_VERSION, "nodes": [{ "id": "r", "component": {
+            "type": "relay",
+            "elements": [{ "id": "e", "function": { "type": "overcurrent" }, "elementOverride": element_override }]
+        }}]})
+        .to_string()
+    };
+    let read = |element_override: Value| -> Option<ElementOverride> {
+        let loaded = load_project(&project(element_override)).unwrap();
+        assert_eq!(loaded.warnings, []);
+        let Component::Relay(relay) = &loaded.project.nodes[0].component else {
+            panic!()
+        };
+        relay.elements[0].element_override.clone()
+    };
+
+    // Nothing determined by the engineer.
+    assert_eq!(read(Value::Null), None);
+
+    // The kind alone: nothing else is entered, and every key is written.
+    let bare = read(json!({ "kind": "ownEvaluation" })).unwrap();
+    assert_eq!(
+        serde_json::to_value(&bare).unwrap(),
+        json!({ "kind": "ownEvaluation", "application": null, "option": null, "unitsBehind": null,
+                "load": null, "voltageKv": null, "statementType": null,
+                "reason": "", "reference": "", "by": "", "date": "" })
+    );
+
+    // A criterion is entered when the object is present, also without its
+    // components; a list of units is entered when it is present, also
+    // empty. Zero is a value and not "not entered".
+    let entered = read(json!({ "kind": "calculation", "load": {}, "unitsBehind": [] })).unwrap();
+    assert_eq!(entered.load, Some(EnteredLoad::default()));
+    assert_eq!(entered.units_behind, Some(Vec::new()));
+    let zero = read(json!({ "kind": "calculation", "voltageKv": 0.0,
+                            "load": { "criterionMw": 0.0, "criterionMvar": null } }))
+    .unwrap();
+    assert_eq!(zero.voltage_kv, Some(0.0));
+    assert_eq!(
+        zero.load,
+        Some(EnteredLoad {
+            criterion_mw: Some(0.0),
+            criterion_mvar: None
+        })
+    );
+
+    // An override without its kind does not load. (The loader reports a
+    // missing key at the tagged object that holds it, here the relay.)
+    let message = invalid_project(&project(json!({})));
+    assert!(message.ends_with("missing field `kind`"), "{message}");
+
+    for (value, path, message) in [
+        (json!("notSubject"), AT.to_string(), "invalid type: string"),
+        (
+            json!({ "kind": null }),
+            format!("{AT}.kind"),
+            "invalid type: null",
+        ),
+        (
+            json!({ "kind": "election" }),
+            format!("{AT}.kind"),
+            "unknown variant `election`",
+        ),
+        (
+            json!({ "kind": "calculation", "application": "gsu" }),
+            format!("{AT}.application"),
+            "unknown variant `gsu`",
+        ),
+        (
+            json!({ "kind": "notSubject", "statementType": "notLoadResponsiv" }),
+            format!("{AT}.statementType"),
+            "unknown variant `notLoadResponsiv`",
+        ),
+        (
+            json!({ "kind": "calculation", "voltageKv": "20.81" }),
+            format!("{AT}.voltageKv"),
+            "invalid type: string",
+        ),
+        (
+            json!({ "kind": "calculation", "load": { "criterionMw": "805" } }),
+            format!("{AT}.load.criterionMw"),
+            "invalid type: string",
+        ),
+        (
+            json!({ "kind": "calculation", "unitsBehind": "g1" }),
+            format!("{AT}.unitsBehind"),
+            "invalid type: string",
+        ),
+        (
+            json!({ "kind": "calculation", "reason": null }),
+            format!("{AT}.reason"),
+            "invalid type: null",
+        ),
+    ] {
+        let text = invalid_project(&project(value));
+        assert!(text.starts_with(&format!("{path}: {message}")), "{text}");
+    }
+
+    // A key the record does not have is reported and not kept.
+    let loaded = load_project(&project(
+        json!({ "kind": "calculation", "option": "1a", "acceptedBy": "B. Reviewer" }),
+    ))
+    .unwrap();
+    assert_eq!(loaded.warnings.len(), 1);
+    assert!(has_warning(
+        &loaded,
+        "unknown-field",
+        &format!("{AT}.acceptedBy")
+    ));
+}
+
+/// Architecture 22.4 and 20.1: the assumptions and the notes of the
+/// engineer are two lists of the project, empty until an entry is made,
+/// with the fields of the rules under their names.
+#[test]
+fn assumptions_and_notes_are_lists_of_the_project() {
+    let empty = serde_json::to_value(new_project()).unwrap();
+    assert_eq!(empty["assumptions"], json!([]));
+    assert_eq!(empty["basisNotes"], json!([]));
+
+    let section = rules_between(
+        "### 22.4 Assumptions and notes of the engineer",
+        "### 22.5 What the report prints",
+    );
+    let assumption = UserAssumption {
+        id: "ua-1".to_string(),
+        title: "t".to_string(),
+        statement: "s".to_string(),
+        applies_to: vec!["e21".to_string()],
+        reference: "d".to_string(),
+        by: "b".to_string(),
+        date: "2026-01-15".to_string(),
+    };
+    assert_eq!(
+        keys_in_order(&assumption),
+        first_names(&rows_under(
+            section,
+            "| Field of `UserAssumption` (`Project.assumptions`) |"
+        ))
+    );
+    let note = BasisNote {
+        entry: "choice:capability-sum".to_string(),
+        text: "t".to_string(),
+        written_for: "vectorAtRatedPowerFactor".to_string(),
+        by: "b".to_string(),
+        date: "2026-01-20".to_string(),
+    };
+    assert_eq!(
+        keys_in_order(&note),
+        first_names(&rows_under(
+            section,
+            "| Field of `BasisNote` (`Project.basisNotes`) |"
+        ))
+    );
+
+    // An entry holds what was entered and nothing else; what makes an
+    // assumption incomplete is decided by the evaluation, not by the file.
+    let text = json!({ "schemaVersion": SCHEMA_VERSION,
+        "assumptions": [{ "id": "ua-1", "statement": "The tie breaker stays open." }],
+        "basisNotes": [{ "entry": "assumption:switching-state-as-drawn", "text": "Interlock K-12." }] })
+    .to_string();
+    let loaded = load_project(&text).unwrap();
+    assert_eq!(loaded.warnings, []);
+    assert_eq!(
+        loaded.project.assumptions,
+        [UserAssumption {
+            id: "ua-1".to_string(),
+            statement: "The tie breaker stays open.".to_string(),
+            ..UserAssumption::default()
+        }]
+    );
+    assert_eq!(
+        loaded.project.basis_notes,
+        [BasisNote {
+            entry: "assumption:switching-state-as-drawn".to_string(),
+            text: "Interlock K-12.".to_string(),
+            ..BasisNote::default()
+        }]
+    );
+    let saved = serde_json::to_value(&loaded.project).unwrap();
+    assert_eq!(
+        saved["assumptions"][0],
+        json!({ "id": "ua-1", "title": "", "statement": "The tie breaker stays open.",
+                "appliesTo": [], "reference": "", "by": "", "date": "" })
+    );
+    assert_eq!(
+        saved["basisNotes"][0],
+        json!({ "entry": "assumption:switching-state-as-drawn", "text": "Interlock K-12.",
+                "writtenFor": "", "by": "", "date": "" })
+    );
+
+    // A wrong type is refused with its path; an unknown key is reported.
+    let wrong = json!({ "schemaVersion": SCHEMA_VERSION, "assumptions": [{ "id": "ua-1", "appliesTo": "e21" }] });
+    let message = invalid_project(&wrong.to_string());
+    assert!(
+        message.starts_with("assumptions[0].appliesTo: invalid type: string"),
+        "{message}"
+    );
+    let wrong = json!({ "schemaVersion": SCHEMA_VERSION, "basisNotes": { "entry": "x" } });
+    let message = invalid_project(&wrong.to_string());
+    assert!(
+        message.starts_with("basisNotes: invalid type: map"),
+        "{message}"
+    );
+    let unknown = json!({ "schemaVersion": SCHEMA_VERSION, "basisNotes": [{ "entry": "x", "current": true }] });
+    let loaded = load_project(&unknown.to_string()).unwrap();
+    assert_eq!(loaded.warnings.len(), 1);
+    assert!(has_warning(
+        &loaded,
+        "unknown-field",
+        "basisNotes[0].current"
+    ));
+}
+
+/// The statements and selections that left the model with the
+/// simplification of the rules (plan, section 6.1): the typed project does
+/// not hold them. A file of the current format that still has such a key
+/// loads, the key is reported as unknown and is not kept, and the element
+/// or component reads as one without it: nothing is taken out of the study
+/// and no option is elected by a key the model does not know.
+#[test]
+fn removed_statements_are_not_read() {
+    let text = json!({ "schemaVersion": SCHEMA_VERSION,
+        "study": { "voltageIteration": "standardOnePercent" },
+        "nodes": [
+            { "id": "g", "component": { "type": "syncGenerator", "notCountedBasis": "Emergency diesel" } },
+            { "id": "pv", "component": { "type": "asyncResource", "notCountedBasis": "Test unit" } },
+            { "id": "l", "component": { "type": "line", "exportOnly": false, "exportBasis": "Networked" } },
+            { "id": "b", "component": { "type": "breaker", "normallyOpen": true, "normallyOpenBasis": "Interlock" } },
+            { "id": "r", "component": { "type": "relay", "elements": [{
+                "id": "e", "function": { "type": "overcurrent" },
+                "scheme": "commSchemeSupervisorNoTripOnLoss", "schemeBasis": "Blocking scheme",
+                "appliedOn": "uat", "appliedOnBasis": "Feeder",
+                "tripsGenerator": false, "tripsGeneratorBasis": "Feeder trip only",
+                "notLoadResponsive": "Ground element", "notLoadResponsiveReference": "Settings file",
+                "optionOverride": "13a",
+                "acceptance": { "acceptedBy": "B. Reviewer", "covers": ["multi-winding-transformer"] }
+            }] } }
+        ] })
+    .to_string();
+    let loaded = load_project(&text).unwrap();
+    let mut unknown: Vec<&str> = loaded
+        .warnings
+        .iter()
+        .inspect(|w| assert_eq!(w.code, "unknown-field", "{w:?}"))
+        .map(|w| w.path.as_str())
+        .collect();
+    unknown.sort_unstable();
+    let mut expected = vec![
+        "study.voltageIteration",
+        "nodes[0].component.notCountedBasis",
+        "nodes[1].component.notCountedBasis",
+        "nodes[2].component.exportOnly",
+        "nodes[2].component.exportBasis",
+        "nodes[3].component.normallyOpenBasis",
+        "nodes[4].component.elements[0].scheme",
+        "nodes[4].component.elements[0].schemeBasis",
+        "nodes[4].component.elements[0].appliedOn",
+        "nodes[4].component.elements[0].appliedOnBasis",
+        "nodes[4].component.elements[0].tripsGenerator",
+        "nodes[4].component.elements[0].tripsGeneratorBasis",
+        "nodes[4].component.elements[0].notLoadResponsive",
+        "nodes[4].component.elements[0].notLoadResponsiveReference",
+        "nodes[4].component.elements[0].optionOverride",
+        "nodes[4].component.elements[0].acceptance",
+    ];
+    expected.sort_unstable();
+    assert_eq!(unknown, expected);
+
+    let project = &loaded.project;
+    assert_eq!(project.study, StudySettings::default());
+    let component = |index: usize| &project.nodes[index].component;
+    assert_eq!(
+        *component(0),
+        Component::SyncGenerator(SyncGenerator::default())
+    );
+    assert_eq!(
+        *component(1),
+        Component::AsyncResource(AsyncResource::default())
+    );
+    assert_eq!(*component(2), Component::Line(Line::default()));
+    // The device is still drawn open: that is the drawing, not a statement.
+    assert_eq!(
+        *component(3),
+        Component::Breaker(Breaker {
+            normally_open: true,
+            trip_unit: None
+        })
+    );
+    let Component::Relay(relay) = component(4) else {
+        panic!()
+    };
+    let plain: ProtectionElement =
+        serde_json::from_value(json!({ "id": "e", "function": { "type": "overcurrent" } }))
+            .unwrap();
+    assert_eq!(relay.elements, [plain]);
+    assert_eq!(relay.elements[0].element_override, None);
 }
 
 // ---------------------------------------------------------------------------
@@ -1306,7 +1758,7 @@ fn fingerprint_ignores_layout_and_follows_study_data() {
 fn fingerprint_follows_what_the_engineer_chose_or_determined() {
     let project = samples::full_project();
     let base = study_fingerprint(&project);
-    let elements = |project: &mut Project| -> &mut Vec<ProtectionElement> {
+    fn elements(project: &mut Project) -> &mut Vec<ProtectionElement> {
         project
             .nodes
             .iter_mut()
@@ -1315,8 +1767,9 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
                 _ => None,
             })
             .expect("the sample has a relay")
-    };
-    let changes: Vec<(&str, Box<dyn Fn(&mut Project)>)> = vec![
+    }
+    type Change = Box<dyn Fn(&mut Project)>;
+    let changes: Vec<(&str, Change)> = vec![
         (
             "a choice entered with the option that is the default of the catalogue",
             Box::new(|p| {
@@ -1341,7 +1794,7 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
         ),
         (
             "an override removed",
-            Box::new(move |p| {
+            Box::new(|p| {
                 let element = &mut elements(p)[0];
                 assert!(element.element_override.is_some());
                 element.element_override = None;
@@ -1349,7 +1802,7 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
         ),
         (
             "the voltage of an override",
-            Box::new(move |p| {
+            Box::new(|p| {
                 let entered = elements(p)
                     .iter_mut()
                     .filter_map(|e| e.element_override.as_mut())
@@ -1360,7 +1813,7 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
         ),
         (
             "a criterion entered where none was",
-            Box::new(move |p| {
+            Box::new(|p| {
                 let element = elements(p)
                     .iter_mut()
                     .filter_map(|e| e.element_override.as_mut())
@@ -1371,14 +1824,14 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
         ),
         (
             "the reason of an override",
-            Box::new(move |p| {
+            Box::new(|p| {
                 let element = &mut elements(p)[0];
                 element.element_override.as_mut().unwrap().reason.push('.');
             }),
         ),
         (
             "an exclusion claim",
-            Box::new(move |p| {
+            Box::new(|p| {
                 let claim = elements(p)
                     .iter_mut()
                     .find_map(|e| e.exclusion.as_mut())
@@ -1400,10 +1853,7 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
             "the state a note was written for",
             Box::new(|p| p.basis_notes[0].written_for = "arithmetic".to_string()),
         ),
-        (
-            "a note removed",
-            Box::new(|p| p.basis_notes.clear()),
-        ),
+        ("a note removed", Box::new(|p| p.basis_notes.clear())),
     ];
     let mut seen = BTreeSet::from([base.clone()]);
     for (what, change) in changes {
@@ -1411,7 +1861,10 @@ fn fingerprint_follows_what_the_engineer_chose_or_determined() {
         change(&mut changed);
         let fingerprint = study_fingerprint(&changed);
         assert_ne!(fingerprint, base, "{what} does not change the fingerprint");
-        assert!(seen.insert(fingerprint), "{what}: a fingerprint seen before");
+        assert!(
+            seen.insert(fingerprint),
+            "{what}: a fingerprint seen before"
+        );
     }
 }
 
@@ -1588,7 +2041,10 @@ fn hard_ranges_exclude_values_that_would_pass() {
             "not below 0" => (Some(0.0), true, None),
             "above 0" => (Some(0.0), false, None),
             "none: either sign" => (None, false, None),
-            other => panic!("{}: the test does not know the range \"{other}\"", rule.path),
+            other => panic!(
+                "{}: the test does not know the range \"{other}\"",
+                rule.path
+            ),
         };
         assert_eq!(range, written, "{}", rule.path);
         assert_eq!(row[3], "none", "{}", rule.path);

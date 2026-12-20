@@ -46,8 +46,13 @@ pub fn load_project_json(project_json: &str) -> Result<String, JsError> {
     prc025_engine::load_project_json(project_json).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// Reference data of the contract (JSON `Catalog`): options, exclusions,
-/// codes, field rules, relay presets, element templates, assumptions.
+/// Reference data of the contract (JSON `Catalog`): the Table 1 options
+/// with their families and derived cells, the exclusions, the diagnostic,
+/// status and "not supported" codes, the feature-request sentence, the
+/// field rules, the relay presets, the element templates, the compliance
+/// choices, the register of the software's assumptions with its topics,
+/// the inputs the basis record lists, and the bound of the enumeration of
+/// operating configurations.
 #[wasm_bindgen]
 pub fn catalog_json() -> String {
     serde_json::to_string(&prc025_engine::catalog()).expect("catalog serialises")

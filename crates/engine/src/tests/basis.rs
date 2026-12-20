@@ -516,12 +516,14 @@ fn choices_match_the_architecture() {
         [("parallel-export-paths", "allConnectedGeneration")]
     );
 
-    // The stored selection: one field of the study settings for each choice,
-    // which accepts the ids of the options and nothing else.
+    // The stored selection: exactly one typed field of the study settings
+    // for each choice. It is not entered (`null`) until the engineer
+    // selects an option, it accepts the ids of the options and nothing
+    // else, and an entered option is kept as entered, the default included.
     let study = serde_json::to_value(StudySettings::default()).unwrap();
     let mut keys = BTreeSet::new();
     let mut not_in_model = Vec::new();
-    let mut other_default = Vec::new();
+    let mut own_default = Vec::new();
     for choice in choices {
         let key = choice.field.strip_prefix("study.");
         let key = key.unwrap_or_else(|| panic!("{} is no field of the study", choice.field));
@@ -530,33 +532,39 @@ fn choices_match_the_architecture() {
             not_in_model.push(choice.field.as_str());
             continue;
         }
-        if study[key] != json!(choice.default_option) {
-            other_default.push(choice.field.as_str());
+        if !study[key].is_null() {
+            own_default.push(choice.field.as_str());
         }
         for option in &choice.options {
             let mut entered = study.clone();
             entered[key] = json!(option.id);
-            assert!(
-                serde_json::from_value::<StudySettings>(entered).is_ok(),
-                "{} does not accept the option {}",
-                choice.field,
-                option.id
-            );
+            let read = serde_json::from_value::<StudySettings>(entered.clone());
+            let read = read.unwrap_or_else(|error| {
+                panic!(
+                    "{} does not accept the option {}: {error}",
+                    choice.field, option.id
+                )
+            });
+            assert_eq!(serde_json::to_value(read).unwrap(), entered);
         }
         let mut wrong = study.clone();
         wrong[key] = json!("notAnOption");
         assert!(serde_json::from_value::<StudySettings>(wrong).is_err());
     }
-    // The field of the fourth choice is written with the file format (the
-    // model of architecture 20). Take it off this list when the study
-    // settings hold it: its options are then checked like the others.
-    assert_eq!(not_in_model, ["study.parallelExportPaths"]);
-    // The option in effect while nothing is entered is the default of the
-    // catalogue. The study settings still start the second choice at the
-    // arithmetic sum; the rules give the vector sum, and the model follows
-    // with the file format (architecture 20). Take the field off this list
-    // then.
-    assert_eq!(other_default, ["study.capabilitySum"]);
+    // Every choice has its field in the model.
+    assert_eq!(not_in_model, Vec::<&str>::new());
+    // No field holds a default of the model beside the default of the
+    // catalogue: while nothing is entered the option in effect is
+    // `defaultOption`, and the record says "default of the software".
+    assert_eq!(own_default, Vec::<&str>::new());
+    // The study settings hold the four choices and nothing else.
+    let fields: BTreeSet<&str> = study
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(fields, keys);
 }
 
 // ---------------------------------------------------------------------------

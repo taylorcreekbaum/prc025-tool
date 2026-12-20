@@ -386,7 +386,10 @@ pub enum ExclusionId {
     E8,
 }
 
-/// Claim of an Attachment 1 exclusion (architecture 15).
+/// Claim of an Attachment 1 exclusion (architecture 15). The engine checks
+/// what the model lets it check; for the rest the claim is reported as
+/// "claimed, not verified by the tool". Every claim is an entry of the
+/// basis record (`exclusion:<elementId>`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -404,9 +407,9 @@ pub struct ExclusionClaim {
     /// supervises. It must name another element that is a distance element
     /// and is fed from the same current transformers as this one
     /// (`supervised-element-invalid` otherwise). The exclusion holds only
-    /// while that element is enabled and its status is `Compliant`
-    /// (architecture 15); that this element is employed to supervise it
-    /// rests on `justification`.
+    /// while that element is enabled and its status is `Compliant`, by the
+    /// tool or by an override (architecture 15); that this element is
+    /// employed to supervise it rests on `justification`.
     #[serde(default)]
     pub supervised_element: Option<String>,
 }
