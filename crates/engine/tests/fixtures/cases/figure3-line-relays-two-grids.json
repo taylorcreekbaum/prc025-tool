@@ -2,7 +2,7 @@
   "id": "figure3-line-relays-two-grids",
   "title": "PRC-025-2 Figure 3: R1 on the GSU, R2 and R3 on a network line between two grid symbols",
   "source": "Review scenarios compliance[3] (S4) and topology T05; finding VB-01; PRC-025-2 Figure 3",
-  "notes": "CT-R1 is between the GSU and bus A: its cut splits with G1 behind, class interconnection, application interconnectionSync, Option 15a = 2619.3 A, met. CT-R2 and CT-R3 are at the two ends of the network line L-AC between bus A and grid C; a second line, L-AD, joins bus A to grid D. Their cuts do not split (bothSidesReachGrid). The lines are stated not to be used exclusively to export energy from the plant: both relays are NotApplicable by that statement (not-subject-by-statement). No 'not supported' reason is raised on them, and statement-on-only-path is not raised, because neither cut splits with a unit behind.",
+  "notes": "CT-R1 is between the GSU and bus A: its cut splits with G1 behind, class interconnection, application interconnectionSync, Option 15a = 2619.3 A, met. CT-R2 and CT-R3 are at the two ends of the network line L-AC between bus A and grid C; a second line, L-AD, joins bus A to grid D. Their cuts do not split (bothSidesReachGrid). Each of the two elements carries the engineer's statement that the relay is on a Transmission line not used exclusively to export energy from the plant (override of kind notSubject, statementType transmissionLine, with reason, reference, author and date): both relays are NotApplicable by that statement (not-subject-by-statement). No relay is drawn on L-AD, so no statement is entered for that line. No 'not supported' reason is raised on them, and statement-on-only-path is not raised, because neither cut splits with a unit behind.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -89,9 +89,7 @@
         "name": "L-AC",
         "component": {
           "type": "line",
-          "nominalKv": 345.0,
-          "exportOnly": false,
-          "exportBasis": "Fixture"
+          "nominalKv": 345.0
         }
       },
       {
@@ -129,9 +127,7 @@
         "name": "L-AD",
         "component": {
           "type": "line",
-          "nominalKv": 345.0,
-          "exportOnly": false,
-          "exportBasis": "Fixture"
+          "nominalKv": 345.0
         }
       },
       {
@@ -217,7 +213,15 @@
                   "timeDial": 3.0
                 }
               },
-              "currentInputs": []
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "transmissionLine",
+                "reason": "Fixture: L-AC is a network line between bus A and grid C and is not used exclusively to export energy from the plant",
+                "reference": "Fixture one-line diagram",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
             }
           ]
         }
@@ -253,7 +257,15 @@
                   "timeDial": 3.0
                 }
               },
-              "currentInputs": []
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "transmissionLine",
+                "reason": "Fixture: L-AC is a network line between bus A and grid C and is not used exclusively to export energy from the plant",
+                "reference": "Fixture one-line diagram",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
             }
           ]
         }

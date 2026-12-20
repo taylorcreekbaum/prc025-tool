@@ -1,8 +1,8 @@
 {
   "id": "v09-option-5b-arithmetic-sum",
-  "title": "Option 5b example of the standard under the default (arithmetic) capability sum",
+  "title": "Option 5b example of the standard with study.capabilitySum = arithmetic, the stricter sum, selected by the engineer",
   "source": "Verification finding V-09; PRC-025-2 example for Option 5b, Eq. 71 to 76",
-  "notes": "The standard's Option 5b example: three resources of 40 MVA at 0.85 power factor, 15 + 5 Mvar of reactive devices, GSU 346.5/22 kV, V = 21.905 kV. Vector sum of the example: 102.0 MW + j83.2 Mvar = 131.6 MVA = 3,469.6 A (the standard prints 3,473 A from rounded values). Arithmetic sum: 3 x 1,054.3 + 527.1 = 3,690.0 A. The capability curve is flat at 1.0. An instantaneous element set at 3,600 A lies between the two. With the arithmetic sum the clearance is 3600 / 3690.0 - 1 = -2.4 %: Option 5b is not met. Both sums are reported. Option 5a and Option 11: 1.30 x 131.64 MVA = 4,510.5 A.",
+  "notes": "The standard's Option 5b example: three resources of 40 MVA at 0.85 power factor, 15 + 5 Mvar of reactive devices, GSU 346.5/22 kV, V = 21.905 kV. Vector sum of the example: 102.0 MW + j83.2 Mvar = 131.6 MVA = 3,469.6 A (the standard prints 3,473 A from rounded values). Arithmetic sum: 3 x 1,054.3 + 527.1 = 3,690.0 A. The capability curve is flat at 1.0. An instantaneous element set at 3,600 A lies between the two. The arithmetic sum is entered in study.capabilitySum; the default of the choice is the vector sum. With the arithmetic sum the clearance is 3600 / 3690.0 - 1 = -2.4 %: Option 5b is not met, and choice-changes-outcome says that the vector sum would meet it. Both sums are reported. Option 5a and Option 11: 1.30 x 131.64 MVA = 4,510.5 A.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -347,7 +347,10 @@
           "port": "i"
         }
       }
-    ]
+    ],
+    "study": {
+      "capabilitySum": "arithmetic"
+    }
   },
   "expected": {
     "elements": {

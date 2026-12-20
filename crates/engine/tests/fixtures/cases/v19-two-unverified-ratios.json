@@ -2,7 +2,7 @@
  "id": "v19-two-unverified-ratios",
  "title": "A distance element with a mismatch on its CT ratio and on its VT ratio, both installed ratios unverified: the verdict uses the installed ratios, with the Warnings",
  "source": "Finding V-19; architecture 11.3 item 4; the standard's Option 1a example (700 MW, 903 MVA, 0.85 pf, 22 kV, GSU 346.5/22 kV)",
- "notes": "CT1 is drawn 25000/5 and VT1 24000:120, both without a verified basis; the relay is programmed 20000/5 and 180. Option 1a (elected): S = 1549.54 MVA at 58.70 deg, V = 20.8095 kV, |Z_lim| = 0.27946 ohm primary. The mho (6.6 ohm secondary at 85 deg, through the origin) reaches 5.9168 ohm secondary on the load ray. Z_pri = Z_sec x VTR / CTR with the installed ratios: 0.23667 ohm, Compliant with a margin of +15.3 %. No input is made missing on account of the mismatch and no verdict is formed for another combination of ratios (architecture 11.3, item 4). The element carries ct-ratio-mismatch, vt-ratio-mismatch and ratio-mismatch-unverified, the last once for the current input and once for the voltage input. The 51 (11 A secondary) uses the CT ratio only: 55000 A through the installed ratio against I_lim = 42991.2 A (Option 2a), Compliant with +27.9 %, with ct-ratio-mismatch and ratio-mismatch-unverified and without vt-ratio-mismatch.",
+ "notes": "CT1 is drawn 25000/5 and VT1 24000:120, both without a verified basis; the relay is programmed 20000/5 and 180. Option 1a (elected by an override of kind calculation that names the option alone): S = 1549.54 MVA at 58.70 deg, V = 20.8095 kV, |Z_lim| = 0.27946 ohm primary. The mho (6.6 ohm secondary at 85 deg, through the origin) reaches 5.9168 ohm secondary on the load ray. Z_pri = Z_sec x VTR / CTR with the installed ratios: 0.23667 ohm, Compliant with a margin of +15.3 %. No input is made missing on account of the mismatch and no verdict is formed for another combination of ratios (architecture 11.3, item 4). The element carries ct-ratio-mismatch, vt-ratio-mismatch and ratio-mismatch-unverified, the last once for the current input and once for the voltage input. The 51 (11 A secondary) uses the CT ratio only: 55000 A through the installed ratio against I_lim = 42991.2 A (Option 2a), Compliant with +27.9 %, with ct-ratio-mismatch and ratio-mismatch-unverified and without vt-ratio-mismatch.",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -128,7 +128,10 @@
        "currentInputs": [],
        "voltageInput": "v",
        "direction": "towardTransmission",
-       "optionOverride": "1a"
+       "elementOverride": {
+        "kind": "calculation",
+        "option": "1a"
+       }
       },
       {
        "id": "r1-51",

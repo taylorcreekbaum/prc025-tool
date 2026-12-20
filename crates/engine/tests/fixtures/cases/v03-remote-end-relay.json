@@ -75,9 +75,7 @@
         "name": "L1",
         "component": {
           "type": "line",
-          "nominalKv": 345.0,
-          "exportOnly": true,
-          "exportBasis": "Fixture"
+          "nominalKv": 345.0
         }
       },
       {

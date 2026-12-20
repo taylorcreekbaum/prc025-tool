@@ -1,8 +1,8 @@
 {
   "id": "v17-statements-need-a-basis",
-  "title": "A statement that a line is not used exclusively to export energy, with and without its basis; a statement that an element is not load-responsive, with and without its reference",
+  "title": "A statement that a relay is on a line not used exclusively to export energy, with and without its reason; a statement that an element is not load-responsive, with and without its reference",
   "source": "Verification finding V-17",
-  "notes": "L1 is stated not to be used exclusively to export energy, and the statement has a basis: the relay on it is NotApplicable by that statement (not-subject-by-statement). G1 still reaches the grid through L2, so statement-on-only-path is not raised. L2 carries the same statement without a basis: the relay on it is Incomplete (inputs-missing) until the basis is entered. A statement that an element is not load-responsive needs its reference in the same way: r0-claimed is NotApplicable by statement, and r0-claimed-no-evidence is Incomplete with the reference as the missing input. r0-51, without a statement, is evaluated: Option 15a = 2619.3 A, met.",
+  "notes": "A statement is an override of kind notSubject on the element, with its statementType, reason, reference, author and date. r1-51, on line L1, carries the statement that the relay is on a Transmission line not used exclusively to export energy (transmissionLine), complete: it is NotApplicable by that statement (not-subject-by-statement). G1 still reaches the grid through L2, so statement-on-only-path is not raised. r2-51, on line L2, carries the same statement with an empty reason: it is Incomplete (inputs-missing) until the reason is entered. A statement that an element is not load-responsive (notLoadResponsive) needs its reference in the same way: r0-claimed is NotApplicable by statement, and r0-claimed-no-evidence, whose reference is empty, is Incomplete with elementOverride.reference as the missing input. r0-51, without a statement, is evaluated: Option 15a = 2619.3 A, met.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -89,9 +89,7 @@
         "name": "L1",
         "component": {
           "type": "line",
-          "nominalKv": 345.0,
-          "exportOnly": false,
-          "exportBasis": "Fixture"
+          "nominalKv": 345.0
         }
       },
       {
@@ -113,8 +111,7 @@
         "name": "L2",
         "component": {
           "type": "line",
-          "nominalKv": 345.0,
-          "exportOnly": false
+          "nominalKv": 345.0
         }
       },
       {
@@ -180,8 +177,14 @@
                 }
               },
               "currentInputs": [],
-              "notLoadResponsive": "Fixture: ground overcurrent element entered for the time-current plot",
-              "notLoadResponsiveReference": "Fixture settings file, group 1"
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "notLoadResponsive",
+                "reason": "Fixture: ground overcurrent element entered for the time-current plot",
+                "reference": "Fixture settings file, group 1",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
             },
             {
               "id": "r0-claimed-no-evidence",
@@ -197,7 +200,14 @@
                 }
               },
               "currentInputs": [],
-              "notLoadResponsive": "Fixture: ground overcurrent element entered for the time-current plot"
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "notLoadResponsive",
+                "reason": "Fixture: ground overcurrent element entered for the time-current plot",
+                "reference": "",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
             }
           ]
         }
@@ -233,7 +243,15 @@
                   "timeDial": 3.0
                 }
               },
-              "currentInputs": []
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "transmissionLine",
+                "reason": "Fixture: L1 is a Transmission line that is not used exclusively to export energy from the plant",
+                "reference": "Fixture one-line diagram",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
             }
           ]
         }
@@ -269,7 +287,15 @@
                   "timeDial": 3.0
                 }
               },
-              "currentInputs": []
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "transmissionLine",
+                "reason": "",
+                "reference": "Fixture one-line diagram",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
             }
           ]
         }
@@ -461,7 +487,7 @@
         "missing": [
           {
             "at": "r0-claimed-no-evidence",
-            "path": "notLoadResponsiveReference"
+            "path": "elementOverride.reference"
           }
         ]
       },

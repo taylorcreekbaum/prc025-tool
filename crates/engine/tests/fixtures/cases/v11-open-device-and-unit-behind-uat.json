@@ -157,8 +157,7 @@
         "name": "52-Y",
         "component": {
           "type": "breaker",
-          "normallyOpen": true,
-          "normallyOpenBasis": "Fixture: key interlock with the breaker of G1, operating procedure OP-7"
+          "normallyOpen": true
         }
       },
       {
@@ -241,8 +240,7 @@
           "ratedPf": 0.8,
           "ratedKv": 4.16,
           "grossMwReported": 4.0,
-          "electedMw": null,
-          "notCountedBasis": "Fixture: emergency diesel generator, not a BES generating unit"
+          "electedMw": null
         }
       },
       {

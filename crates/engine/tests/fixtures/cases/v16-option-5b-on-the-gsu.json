@@ -2,7 +2,7 @@
   "id": "v16-option-5b-on-the-gsu",
   "title": "A relay that carries the whole asynchronous plant is evaluated under the GSU rows: Option 11, and Option 5b is not open to it",
   "source": "Verification finding V-16",
-  "notes": "CT-T is between the collector bus and the GSU and carries every resource of the generator zone: application gsuAsync, Option 11 = 4,510.5 A; the pickup of 4,000 A does not meet it (rt-51-auto: NonCompliant). Option 5b is not among its options; the capability of 3,690 A at 900 s would have let the 4,000 A pickup pass it. rt-51-override: the engineer selects the rows of the generating unit and states the basis; the application is asyncGenerator, Option 5a is the same 4,510.5 A and is not met, and Option 5b is notAvailable: NonCompliant. rt-51-no-basis: the same selection without its basis is Incomplete (inputs-missing), with the basis as the missing input.",
+  "notes": "CT-T is between the collector bus and the GSU and carries every resource of the generator zone: application gsuAsync, Option 11 = 4,510.5 A; the pickup of 4,000 A does not meet it (rt-51-auto: NonCompliant). Option 5b is not among its options; the capability at 900 s, 3,469.6 A as the vector sum (the default of the choice capability-sum) and 3,690 A as the arithmetic sum, would have let the 4,000 A pickup pass it. rt-51-override: the engineer selects the rows of the generating unit by an override of kind calculation with application = asyncGenerator, its reason, author and date; the application is asyncGenerator, Option 5a is the same 4,510.5 A and is not met, and Option 5b is notAvailable: NonCompliant. rt-51-no-basis: the same override with an empty reason is Incomplete (inputs-missing), with elementOverride.reason as the missing input.",
   "project": {
     "schemaVersion": 2,
     "info": {
@@ -232,6 +232,13 @@
                 }
               },
               "currentInputs": [],
+              "elementOverride": {
+                "kind": "calculation",
+                "application": "asyncGenerator",
+                "reason": "Fixture: the entity evaluates this relay as a relay of the aggregation Element",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              },
               "pickupTolerance": {
                 "type": "percent",
                 "minusPercent": 0.0,
@@ -240,9 +247,7 @@
               "timeTolerance": {
                 "minusPercent": 0.0,
                 "minusSeconds": 0.0
-              },
-              "appliedOn": "generatingUnit",
-              "appliedOnBasis": "Fixture: the entity evaluates this relay as a relay of the aggregation Element"
+              }
             },
             {
               "id": "rt-51-no-basis",
@@ -258,6 +263,13 @@
                 }
               },
               "currentInputs": [],
+              "elementOverride": {
+                "kind": "calculation",
+                "application": "asyncGenerator",
+                "reason": "",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              },
               "pickupTolerance": {
                 "type": "percent",
                 "minusPercent": 0.0,
@@ -266,8 +278,7 @@
               "timeTolerance": {
                 "minusPercent": 0.0,
                 "minusSeconds": 0.0
-              },
-              "appliedOn": "generatingUnit"
+              }
             }
           ]
         }
@@ -451,7 +462,7 @@
         "missing": [
           {
             "at": "rt-51-no-basis",
-            "path": "appliedOnBasis"
+            "path": "elementOverride.reason"
           }
         ]
       }
