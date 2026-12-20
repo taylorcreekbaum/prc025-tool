@@ -33,9 +33,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{
-    AssumptionEffect, BasisOrigin, DiagnosticCode, NotSupportedCode, StatusCode,
-};
+use crate::catalog::{AssumptionEffect, BasisOrigin, DiagnosticCode, NotSupportedCode, StatusCode};
 use crate::model::{
     Application, BasisNote, Direction, ExclusionId, OverrideKind, ProjectInfo, ReactiveKind,
     RestraintEvaluation, SimulationLocation, StatementType, StudySettings, TransformerRole,

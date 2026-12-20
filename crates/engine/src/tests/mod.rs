@@ -4475,7 +4475,10 @@ fn table1_texts_match_the_specification() {
     let pair = &of("l1-21").options[0];
     assert_eq!(pair.option, "14a+17");
     assert_eq!(
-        pair.rows.iter().map(|row| row.option.as_str()).collect::<Vec<_>>(),
+        pair.rows
+            .iter()
+            .map(|row| row.option.as_str())
+            .collect::<Vec<_>>(),
         ["14a", "17"]
     );
     let option = &of("g1-21").options[0];

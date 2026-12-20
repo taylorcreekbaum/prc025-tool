@@ -5,14 +5,19 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use ts_rs::TS;
 
-use super::{code_names, first_names, rows_under, rules_between, samples, union_values, CASES};
+use super::{
+    code_names, first_names, rows_under, rules_between, samples, union_values, V1_FIXTURE,
+    V2_FIXTURE,
+};
 use crate::catalog::{self, BasisOrigin, DiagnosticCode, NotSupportedCode, StatusCode};
 use crate::model::*;
 use crate::result::*;
-use crate::{evaluate, new_project, study_fingerprint};
+use crate::{
+    evaluate, load_project, new_project, parse_project, study_fingerprint, version, STANDARD,
+};
 
 // ---------------------------------------------------------------------------
 // The declared types of the contract
@@ -29,7 +34,7 @@ enum Shape {
 }
 
 /// Every declared type an `Evaluation` can hold, by name, with the module
-/// that declares it (`result`, `model` or `catalog`).
+/// that declares it (`result`, `model`, `catalog` or `catalog_basis`).
 struct Declared(BTreeMap<String, (String, Shape)>);
 
 impl ts_rs::TypeVisitor for Declared {
@@ -57,6 +62,22 @@ fn declared_types() -> Declared {
     let mut declared = Declared(BTreeMap::new());
     ts_rs::TypeVisitor::visit::<Evaluation>(&mut declared);
     declared
+}
+
+/// The fields of a record of the contract, in the order declared.
+fn fields_of(declared: &Declared, name: &str) -> Vec<String> {
+    match declared.0.get(name) {
+        Some((_, Shape::Record(fields))) => fields.iter().map(|(field, _)| field.clone()).collect(),
+        _ => panic!("{name} is no record of the contract"),
+    }
+}
+
+/// The names of a closed set of the contract, in the order declared.
+fn names_of(declared: &Declared, name: &str) -> Vec<String> {
+    match declared.0.get(name) {
+        Some((_, Shape::Names(names))) => names.clone(),
+        _ => panic!("{name} is no closed set of the contract"),
+    }
 }
 
 /// The parts of `text` between the separators that stand outside every
@@ -134,7 +155,10 @@ struct Shown {
 fn read(declared: &Declared, type_of: &str, value: &Value, shown: &mut Shown) -> bool {
     let type_of = type_of.trim();
     if let Some(inner) = type_of.strip_suffix("| null") {
-        return !value.is_null() && read(declared, inner, value, shown);
+        if value.is_null() {
+            return false;
+        }
+        return read(declared, inner, value, shown) || inner.trim() == "boolean";
     }
     if let Some(item) = type_of
         .strip_prefix("Array<")
@@ -157,6 +181,8 @@ fn read(declared: &Declared, type_of: &str, value: &Value, shown: &mut Shown) ->
             assert!(value.is_number(), "{value} is no number");
             true
         }
+        // An optional statement holds something as soon as it is made; a
+        // plain one when it is true, which an empty result never is.
         "boolean" => value
             .as_bool()
             .unwrap_or_else(|| panic!("{value} is neither true nor false")),
@@ -187,41 +213,1952 @@ fn read(declared: &Declared, type_of: &str, value: &Value, shown: &mut Shown) ->
     }
 }
 
+// ---------------------------------------------------------------------------
+// The evaluation sample
+// ---------------------------------------------------------------------------
+
+/// Fields that no value of the sample can hold, each with its reason.
+const NOT_SHOWN: &[(&str, &str)] = &[
+    // One statement for an evaluation, and the sample enters its
+    // configurations. The evaluation of the new project holds `true`.
+    ("ConfigurationBasis", "enumerated"),
+    // True where a distance element operates at the load point of an
+    // option. No distance element of the sample fails an option.
+    ("RxLoadPoint", "operates"),
+];
+
+/// The sample holds every type of the result contract, every field of each
+/// filled at least once, and every name of every closed set of a result.
+/// The types of the model that a result echoes (`ProjectInfo`,
+/// `StudySettings`, `Application` and the like) are held by the project
+/// sample, and the diagnostics have their own table.
+///
+/// Fails when a type, a field or a name is added to `result.rs`, or a
+/// status code, a "not supported" reason, an origin or an effect to the
+/// catalogue, and `samples::full_evaluation` is not extended; when
+/// `result.rs` declares a type that no part of an `Evaluation` holds; and
+/// when a case is taken out of the sample.
 #[test]
-fn experiment() {
+fn sample_holds_every_type_and_every_variant() {
     let declared = declared_types();
+    for line in include_str!("../result.rs").lines() {
+        let Some(rest) = line
+            .strip_prefix("pub struct ")
+            .or_else(|| line.strip_prefix("pub enum "))
+        else {
+            continue;
+        };
+        let name: String = rest.chars().take_while(|c| c.is_alphanumeric()).collect();
+        assert!(
+            declared.0.contains_key(&name),
+            "no part of an Evaluation holds a {name}"
+        );
+    }
+
     let sample = serde_json::to_value(samples::full_evaluation()).unwrap();
     let mut shown = Shown::default();
     read(&declared, "Evaluation", &sample, &mut shown);
+    let mut lacking = Vec::new();
     for (name, (module, shape)) in &declared.0 {
         match shape {
-            Shape::Record(fields) => {
-                let lacking: Vec<&str> = fields
+            Shape::Record(fields) if module == "result" => {
+                for (field, _) in fields {
+                    let holds = shown
+                        .fields
+                        .get(&(name.clone(), field.clone()))
+                        .copied()
+                        .unwrap_or(false);
+                    let excepted = NOT_SHOWN.contains(&(name.as_str(), field.as_str()));
+                    assert!(
+                        !(holds && excepted),
+                        "{name}.{field} is shown: take it off the list of exceptions"
+                    );
+                    if !holds && !excepted {
+                        lacking.push(format!("{name}.{field}"));
+                    }
+                }
+            }
+            Shape::Names(names)
+                if module == "result"
+                    || (module.starts_with("catalog") && name != "DiagnosticCode") =>
+            {
+                for value in names {
+                    if !shown.names.contains(&(name.clone(), value.clone())) {
+                        lacking.push(format!("{name} {value}"));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(lacking.is_empty(), "the sample does not show: {lacking:#?}");
+    // The closed sets of the catalogue that a result carries were read.
+    for name in [
+        "StatusCode",
+        "NotSupportedCode",
+        "BasisOrigin",
+        "AssumptionEffect",
+    ] {
+        assert!(declared.0[name].0.starts_with("catalog"), "{name}");
+    }
+}
+
+/// Architecture 16.2, 16.3 and 22: every status code is shown by an element
+/// with the status the catalogue gives the code, every "not supported"
+/// reason with the texts of the catalogue, lifted and not lifted, and every
+/// kind of basis entry.
+///
+/// Fails when a status code or a reason is added to the catalogue and the
+/// sample does not show it, when an element of the sample carries a code
+/// under another status than the catalogue states, when a reason is
+/// re-worded in the sample, and when a kind of entry is left out.
+#[test]
+fn sample_shows_every_status_code_reason_and_kind_of_entry() {
+    let sample = samples::full_evaluation();
+    let known = catalog::status_codes();
+    assert_eq!(known.len(), StatusCode::ALL.len());
+    for info in &known {
+        let with_code: Vec<&ElementResult> = sample
+            .elements
+            .iter()
+            .filter(|element| element.status_code == info.code)
+            .collect();
+        assert!(!with_code.is_empty(), "no element shows {}", info.code);
+        for element in with_code {
+            assert_eq!(element.status, info.status, "{}", element.element_id);
+            assert!(!element.status_reason.is_empty(), "{}", element.element_id);
+        }
+    }
+
+    let reasons = catalog::not_supported();
+    assert_eq!(reasons.len(), NotSupportedCode::ALL.len());
+    for info in &reasons {
+        let raised: Vec<&NotSupportedReason> = sample
+            .elements
+            .iter()
+            .flat_map(|element| &element.not_supported)
+            .filter(|reason| reason.code == info.code)
+            .collect();
+        assert!(!raised.is_empty(), "no element shows {}", info.code);
+        for reason in raised {
+            assert!(fills(&info.text, &reason.text), "{}", reason.text);
+            assert!(
+                fills(&info.way_forward, &reason.way_forward),
+                "{}",
+                reason.way_forward
+            );
+        }
+    }
+    for element in &sample.elements {
+        let open = element.not_supported.iter().any(|reason| !reason.lifted);
+        let lifted = element.not_supported.iter().any(|reason| reason.lifted);
+        let id = &element.element_id;
+        // A reason that is not lifted leaves no verdict.
+        assert!(!(open && verdict(element.status)), "{id}");
+        if element.status == Status::NotSupported {
+            assert!(open, "{id}: not supported without a reason");
+        }
+        // Only an override of kind calculation lifts a reason.
+        if lifted {
+            let kind = element
+                .override_result
+                .as_ref()
+                .map(|determined| determined.kind);
+            assert_eq!(kind, Some(OverrideKind::Calculation), "{id}");
+        }
+    }
+    let all_reasons = || {
+        sample
+            .elements
+            .iter()
+            .flat_map(|element| &element.not_supported)
+    };
+    assert!(all_reasons().any(|reason| reason.lifted));
+    assert!(all_reasons().any(|reason| !reason.lifted));
+    // The run without an override names reasons and Errors by their codes.
+    let without = || {
+        sample
+            .elements
+            .iter()
+            .filter_map(|element| element.override_result.as_ref())
+            .map(|determined| &determined.without_override)
+    };
+    assert!(without().any(|run| !run.not_supported.is_empty()));
+    assert!(without().any(|run| !run.errors.is_empty()));
+
+    let kinds: BTreeSet<String> = sample
+        .basis
+        .iter()
+        .map(|entry| {
+            serde_json::to_value(entry.kind)
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    for kind in names_of(&declared_types(), "BasisKind") {
+        assert!(kinds.contains(&kind), "no entry of the kind {kind}");
+    }
+}
+
+/// Whether `text` is the text of the catalogue with its places for names
+/// filled in.
+fn fills(template: &str, text: &str) -> bool {
+    let fixed: Vec<&str> = template.split("{name}").collect();
+    let Some((first, others)) = fixed.split_first() else {
+        return false;
+    };
+    let Some(mut rest) = text.strip_prefix(first) else {
+        return false;
+    };
+    if others.is_empty() {
+        return rest.is_empty();
+    }
+    for (index, part) in others.iter().enumerate() {
+        if index + 1 == others.len() {
+            return rest.ends_with(part);
+        }
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    true
+}
+
+fn verdict(status: Status) -> bool {
+    matches!(status, Status::Compliant | Status::NonCompliant)
+}
+
+/// Whether the status of an element rests on its override (architecture
+/// 17.2): a statement, an own evaluation, a verdict of a run with an
+/// override of kind calculation, or an exclusion or a "not applicable" that
+/// holds only with that override.
+fn rests_on_override(element: &ElementResult) -> bool {
+    let Some(determined) = &element.override_result else {
+        return false;
+    };
+    match determined.kind {
+        OverrideKind::NotSubject => element.status_code == StatusCode::NotSubjectByStatement,
+        OverrideKind::OwnEvaluation => element.status == Status::EntityEvaluated,
+        OverrideKind::Calculation => {
+            verdict(element.status)
+                || (matches!(element.status, Status::Excluded | Status::NotApplicable)
+                    && determined.without_override.status != element.status)
+        }
+    }
+}
+
+/// The counts of architecture 17.2, taken from the elements.
+fn counted(elements: &[ElementResult]) -> Summary {
+    let mut summary = Summary::default();
+    for element in elements {
+        if !element.enabled {
+            summary.disabled += 1;
+            continue;
+        }
+        summary.total += 1;
+        let by_calculation = element
+            .override_result
+            .as_ref()
+            .is_some_and(|determined| determined.kind == OverrideKind::Calculation);
+        let count = match (element.status, by_calculation) {
+            (Status::Compliant, false) => &mut summary.compliant,
+            (Status::Compliant, true) => &mut summary.compliant_by_override,
+            (Status::NonCompliant, false) => &mut summary.non_compliant,
+            (Status::NonCompliant, true) => &mut summary.non_compliant_by_override,
+            (Status::Incomplete, _) => &mut summary.incomplete,
+            (Status::NotSupported, _) => &mut summary.not_supported,
+            (Status::EntityEvaluated, _) => &mut summary.entity_evaluated,
+            (Status::Excluded, _) => &mut summary.excluded,
+            (Status::NotApplicable, _) => &mut summary.not_applicable,
+        };
+        *count += 1;
+        if element.status_code == StatusCode::NotSubjectByStatement {
+            summary.not_applicable_by_statement += 1;
+        }
+        if element.extends_table1 {
+            summary.extended_beyond_table1 += 1;
+        }
+    }
+    summary
+}
+
+/// Architecture 17.2 on the sample: the counts of `Summary` are those of
+/// the elements, every enabled element is in exactly one of the nine, a
+/// result by override is counted apart, and each relay reports the worst
+/// status of its enabled elements and how many of them rest on an override.
+///
+/// Fails when a status, an override or a count of the sample is changed
+/// without the other, when the roll-up of a relay is not the worst status
+/// in the order of section 16.1, when an element whose exclusion holds only
+/// with its override is not counted in `byOverride`, and when a diagnostic
+/// is listed both for the study and for an element.
+#[test]
+fn sample_counts_and_roll_ups_follow_the_rules() {
+    let sample = samples::full_evaluation();
+    let summary = &sample.summary;
+    assert_eq!(*summary, counted(&sample.elements));
+    assert_eq!(
+        summary.total,
+        summary.compliant
+            + summary.compliant_by_override
+            + summary.non_compliant
+            + summary.non_compliant_by_override
+            + summary.incomplete
+            + summary.not_supported
+            + summary.entity_evaluated
+            + summary.excluded
+            + summary.not_applicable
+    );
+    assert_eq!(
+        summary.total + summary.disabled,
+        sample.elements.len() as u32
+    );
+    // Every count is shown with a number of its own.
+    let counts = serde_json::to_value(summary).unwrap();
+    for (name, count) in counts.as_object().unwrap() {
+        assert_ne!(count, &json!(0), "the sample shows no element under {name}");
+    }
+    assert!(summary.not_applicable_by_statement < summary.not_applicable);
+
+    // Worst first (architecture 16.1, note 4).
+    let rank = |status: Status| match status {
+        Status::NonCompliant => 0,
+        Status::Incomplete => 1,
+        Status::NotSupported => 2,
+        Status::EntityEvaluated => 3,
+        Status::Compliant => 4,
+        Status::Excluded => 5,
+        Status::NotApplicable => 6,
+    };
+    let mut of_devices = Vec::new();
+    for device in &sample.devices {
+        let own: Vec<&ElementResult> = sample
+            .elements
+            .iter()
+            .filter(|element| element.device_id == device.device_id)
+            .collect();
+        let ids: Vec<&String> = own.iter().map(|element| &element.element_id).collect();
+        assert_eq!(device.element_ids.iter().collect::<Vec<_>>(), ids);
+        let enabled = || own.iter().filter(|element| element.enabled);
+        assert_eq!(
+            device.status,
+            enabled()
+                .map(|element| element.status)
+                .min_by_key(|status| rank(*status)),
+            "{}",
+            device.device_id
+        );
+        assert_eq!(
+            device.by_override,
+            enabled()
+                .filter(|element| rests_on_override(element))
+                .count() as u32,
+            "{}",
+            device.device_id
+        );
+        of_devices.extend(ids);
+        let node = sample
+            .nodes
+            .iter()
+            .find(|node| node.node_id == device.device_id)
+            .unwrap_or_else(|| panic!("no roll-up for the node of {}", device.device_id));
+        assert_eq!(node.status, device.status);
+    }
+    // Devices in the order of their elements; every element has its device.
+    let all: Vec<&String> = sample
+        .elements
+        .iter()
+        .map(|element| &element.element_id)
+        .collect();
+    assert_eq!(of_devices, all);
+    // An exclusion that holds only with the override of the element counts
+    // as by override and stays in `excluded`.
+    assert!(sample
+        .elements
+        .iter()
+        .any(|element| { element.status == Status::Excluded && rests_on_override(element) }));
+    let by_override: u32 = sample.devices.iter().map(|device| device.by_override).sum();
+    assert_eq!(
+        by_override,
+        summary.compliant_by_override
+            + summary.non_compliant_by_override
+            + summary.not_applicable_by_statement
+            + summary.entity_evaluated
+            + sample
+                .elements
+                .iter()
+                .filter(|element| !verdict(element.status)
+                    && element
+                        .override_result
+                        .as_ref()
+                        .is_some_and(|determined| determined.kind == OverrideKind::Calculation)
+                    && rests_on_override(element))
+                .count() as u32
+    );
+
+    // Roll-up per node: the counts and the worst severity agree.
+    let mut node_ids = BTreeSet::new();
+    for node in &sample.nodes {
+        assert!(node_ids.insert(&node.node_id), "{} twice", node.node_id);
+        let worst = if node.errors > 0 {
+            Some(Severity::Error)
+        } else if node.warnings > 0 {
+            Some(Severity::Warning)
+        } else if node.infos > 0 {
+            Some(Severity::Info)
+        } else {
+            None
+        };
+        assert_eq!(node.worst_severity, worst, "{}", node.node_id);
+    }
+
+    // A diagnostic is listed for the study or for elements, never for both,
+    // and once in each element (architecture 17.3, item 2).
+    for element in &sample.elements {
+        for (index, diagnostic) in element.diagnostics.iter().enumerate() {
+            assert!(!sample.diagnostics.contains(diagnostic), "{diagnostic:?}");
+            assert!(
+                !element.diagnostics[..index].contains(diagnostic),
+                "{}: {diagnostic:?} twice",
+                element.element_id
+            );
+        }
+        // A disabled element is listed and nothing else (architecture 16.1).
+        if !element.enabled {
+            assert_eq!(element.status_code, StatusCode::ElementDisabled);
+            assert!(element.derivation.is_none() && element.options.is_empty());
+            assert!(element.basis.is_empty() && element.diagnostics.is_empty());
+        }
+    }
+}
+
+/// Architecture 16.4 on the sample: an override that needs a reason is
+/// reported beside the run without it, and an election is not.
+///
+/// Fails when an element of the sample is given a status by statement or
+/// by own evaluation without the override that makes it, when the entered
+/// fields of an override are listed in another order than the rules give,
+/// when the run without the override ends in a verdict without its
+/// governing option and margin, and when Exclusion 3 is shown without the
+/// supervised element.
+#[test]
+fn sample_override_results_follow_the_rules() {
+    let sample = samples::full_evaluation();
+    let order = names_of(&declared_types(), "OverrideField");
+    let mut kinds = BTreeSet::new();
+    for element in &sample.elements {
+        let id = &element.element_id;
+        let Some(determined) = &element.override_result else {
+            assert_ne!(
+                element.status_code,
+                StatusCode::NotSubjectByStatement,
+                "{id}"
+            );
+            assert_ne!(element.status, Status::EntityEvaluated, "{id}");
+            continue;
+        };
+        kinds.insert(format!("{:?}", determined.kind));
+        for required in [&determined.reason, &determined.by, &determined.date] {
+            assert!(
+                !required.trim().is_empty(),
+                "{id}: an override without reason, author or date"
+            );
+        }
+        let positions: Vec<usize> = determined
+            .fields
+            .iter()
+            .map(|entered| {
+                let name = serde_json::to_value(entered.field).unwrap();
+                order.iter().position(|field| name == json!(field)).unwrap()
+            })
+            .collect();
+        assert!(
+            positions.windows(2).all(|pair| pair[0] < pair[1]),
+            "{id}: {positions:?}"
+        );
+        for entered in &determined.fields {
+            assert!(!entered.entered.is_empty(), "{id}");
+            if entered.ratio.is_some() {
+                assert!(
+                    matches!(
+                        entered.field,
+                        OverrideField::Load | OverrideField::VoltageKv
+                    ),
+                    "{id}"
+                );
+                assert!(
+                    entered.determined.is_some(),
+                    "{id}: a ratio without the determined value"
+                );
+            }
+        }
+        match determined.kind {
+            OverrideKind::Calculation => {
+                assert!(!determined.fields.is_empty(), "{id}");
+                assert!(determined.statement_type.is_none(), "{id}");
+            }
+            OverrideKind::NotSubject => {
+                assert_eq!(
+                    element.status_code,
+                    StatusCode::NotSubjectByStatement,
+                    "{id}"
+                );
+                assert!(determined.statement_type.is_some(), "{id}");
+            }
+            OverrideKind::OwnEvaluation => {
+                assert_eq!(element.status_code, StatusCode::OwnEvaluation, "{id}");
+                assert!(determined.statement_type.is_none(), "{id}");
+            }
+        }
+        if determined.kind != OverrideKind::Calculation {
+            // The override changes the status and nothing else.
+            assert!(
+                determined.fields.is_empty() && !determined.self_contained,
+                "{id}"
+            );
+            assert!(
+                element.governing_option.is_none() && element.governing_basis.is_none(),
+                "{id}"
+            );
+        }
+        let run = &determined.without_override;
+        assert_eq!(verdict(run.status), run.governing_option.is_some(), "{id}");
+        assert_eq!(verdict(run.status), run.margin_percent.is_some(), "{id}");
+        assert_eq!(
+            run.status_code == StatusCode::ModelError,
+            !run.errors.is_empty(),
+            "{id}"
+        );
+        let status_of_code = catalog::status_codes()
+            .into_iter()
+            .find(|info| info.code == run.status_code)
+            .map(|info| info.status);
+        assert_eq!(status_of_code, Some(run.status), "{id}");
+    }
+    assert_eq!(kinds.len(), 3, "{kinds:?}");
+    assert!(sample.elements.iter().any(|element| {
+        element
+            .override_result
+            .as_ref()
+            .is_some_and(|determined| determined.self_contained)
+    }));
+    // An election is the tool's own verdict: no override result.
+    assert!(sample.elements.iter().any(|element| {
+        element.override_result.is_none()
+            && element.elected_option.is_some()
+            && verdict(element.status)
+    }));
+    for element in &sample.elements {
+        if let Some(claim) = &element.exclusion {
+            assert_eq!(
+                claim.number == 3,
+                claim.supervised_element.is_some(),
+                "{}",
+                element.element_id
+            );
+            assert_eq!(
+                serde_json::to_value(claim.exclusion).unwrap(),
+                json!(format!("e{}", claim.number))
+            );
+        }
+    }
+}
+
+/// The position of a kind in the order of the record (architecture 22).
+fn part_of_record(kind: BasisKind) -> u8 {
+    match kind {
+        BasisKind::Choice => 1,
+        BasisKind::OperatingConfigurations => 2,
+        BasisKind::SoftwareAssumption => 3,
+        BasisKind::InputSelection => 4,
+        BasisKind::ElectedOption | BasisKind::ElementOverride | BasisKind::Exclusion => 5,
+        BasisKind::UserAssumption => 6,
+    }
+}
+
+/// Architecture 22 on the sample: the record is complete and in its order,
+/// every entry has the key, the source and the origin of its kind and the
+/// texts of the catalogue, every element names the entries that apply to it
+/// (rules 7 and 8), and the basis of an option is that of its steps
+/// (architecture 17.1).
+///
+/// Fails when an element of the sample names a key that is no entry, when
+/// an entry lists an element that does not name it, when a text of the
+/// register or of a choice is re-worded in the sample, when a default of
+/// the software is shown as a selection, when a register entry or an input
+/// that applies to no element is listed, when `extendsTable1` is set
+/// otherwise than by the entries of the element, and when a determination
+/// of the engineer is missing from the record or listed without one.
+#[test]
+fn sample_basis_record_follows_the_rules() {
+    let sample = samples::full_evaluation();
+    let record = &sample.basis;
+    let entered = serde_json::to_value(&sample.study).unwrap();
+    let enabled: Vec<&String> = sample
+        .elements
+        .iter()
+        .filter(|element| element.enabled)
+        .map(|element| &element.element_id)
+        .collect();
+    let element_of = |id: &str| {
+        sample
+            .elements
+            .iter()
+            .find(|element| element.element_id == id)
+            .unwrap_or_else(|| panic!("the record names {id}, which is no element"))
+    };
+
+    let mut keys = BTreeSet::new();
+    let mut parts = Vec::new();
+    for entry in record {
+        let key = entry.key.as_str();
+        assert!(keys.insert(key), "{key} twice");
+        parts.push(part_of_record(entry.kind));
+        // The elements, enabled and in file order.
+        let positions: Vec<usize> = entry
+            .applies_to
+            .iter()
+            .map(|id| {
+                enabled
                     .iter()
-                    .filter(|(field, _)| !shown.fields.get(&(name.clone(), field.clone())).copied().unwrap_or(false))
-                    .map(|(field, type_of)| { let _ = type_of; field.as_str() })
-                    .collect();
-                if !lacking.is_empty() {
-                    println!("LACK {module} {name}: {lacking:?}");
+                    .position(|element| *element == id)
+                    .unwrap_or_else(|| panic!("{key} applies to {id}, which is not evaluated"))
+            })
+            .collect();
+        assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{key}");
+        let by_engineer = !matches!(
+            entry.kind,
+            BasisKind::Choice | BasisKind::SoftwareAssumption
+        ) && key != "configurations";
+        if by_engineer {
+            assert_eq!(entry.source, BasisSource::UserSelected, "{key}");
+            assert_eq!(entry.origin, BasisOrigin::UserChoice, "{key}");
+            assert!(!entry.extends_table1, "{key}");
+        }
+        assert_eq!(
+            entry.effect.is_some(),
+            matches!(
+                entry.kind,
+                BasisKind::Choice | BasisKind::SoftwareAssumption
+            ),
+            "{key}"
+        );
+        let signed = matches!(
+            entry.kind,
+            BasisKind::ElectedOption | BasisKind::ElementOverride | BasisKind::UserAssumption
+        );
+        assert_eq!(
+            signed,
+            !entry.by.is_empty() && !entry.date.is_empty(),
+            "{key}"
+        );
+        if entry.note.is_some() {
+            assert!(
+                part_of_record(entry.kind) <= 4,
+                "{key}: a note on an entry of the engineer"
+            );
+        }
+        match entry.kind {
+            BasisKind::Choice => {
+                let choice = catalog::choices()
+                    .into_iter()
+                    .find(|choice| key == format!("choice:{}", choice.id))
+                    .unwrap_or_else(|| panic!("{key} is no choice of the catalogue"));
+                let option = choice
+                    .options
+                    .iter()
+                    .find(|option| option.id == entry.state)
+                    .unwrap_or_else(|| panic!("{key}: no option {}", entry.state));
+                assert_eq!(entry.title, choice.question);
+                assert_eq!(entry.statement, option.statement);
+                assert_eq!(entry.reference, choice.passage);
+                assert_eq!(entry.origin, option.origin.into());
+                assert_eq!(entry.extends_table1, option.extends_table1);
+                assert_eq!(entry.effect, Some(option.effect));
+                assert_eq!(entry.how_to_change, choice.field);
+                // Selected when entered, also when it equals the default.
+                let field = choice
+                    .field
+                    .strip_prefix("study.")
+                    .expect("a field of the study");
+                if entered[field].is_null() {
+                    assert_eq!(entry.source, BasisSource::SoftwareDefault, "{key}");
+                    assert_eq!(entry.state, choice.default_option, "{key}");
+                    // Listed because it affected an element.
+                    assert!(!entry.applies_to.is_empty(), "{key}");
+                } else {
+                    assert_eq!(entry.source, BasisSource::UserSelected, "{key}");
+                    assert_eq!(entered[field], json!(entry.state), "{key}");
                 }
             }
-            Shape::Names(names) => {
-                let lacking: Vec<&String> = names.iter().filter(|value| !shown.names.contains(&(name.clone(), (*value).clone()))).collect();
-                if !lacking.is_empty() {
-                    println!("LACK {module} {name}: {lacking:?}");
+            BasisKind::OperatingConfigurations => {
+                assert_eq!(key, "configurations");
+                assert!(entry.applies_to.is_empty());
+                assert_eq!(entry.source, BasisSource::UserSelected);
+                assert_eq!(entry.origin, BasisOrigin::UserChoice);
+                assert!(!sample.configurations.enumerated);
+            }
+            BasisKind::SoftwareAssumption => {
+                let assumption = catalog::assumptions_register()
+                    .into_iter()
+                    .find(|assumption| key == format!("assumption:{}", assumption.id))
+                    .unwrap_or_else(|| panic!("{key} is no entry of the register"));
+                assert_eq!(entry.title, assumption.title);
+                assert_eq!(entry.statement, assumption.statement);
+                assert_eq!(entry.reference, assumption.reference);
+                assert_eq!(entry.how_to_change, assumption.how_to_change);
+                assert_eq!(entry.origin, assumption.origin.into());
+                assert_eq!(entry.extends_table1, assumption.extends_table1);
+                assert_eq!(entry.effect, Some(assumption.effect));
+                assert_eq!(
+                    entry.source == BasisSource::UserSelected,
+                    !entry.state.is_empty(),
+                    "{key}"
+                );
+                assert!(
+                    !entry.applies_to.is_empty(),
+                    "{key} is applied to no element"
+                );
+            }
+            BasisKind::InputSelection => {
+                let input = catalog::basis_inputs()
+                    .into_iter()
+                    .find(|input| key == format!("input:{}", input.id))
+                    .unwrap_or_else(|| panic!("{key} is no input of the closed list"));
+                assert_eq!(entry.title, input.title);
+                assert_eq!(entry.statement, input.statement);
+                assert!(!entry.state.is_empty(), "{key}");
+                assert!(!entry.applies_to.is_empty(), "{key} is used by no element");
+            }
+            BasisKind::ElectedOption | BasisKind::ElementOverride | BasisKind::Exclusion => {
+                let (form, id) = key
+                    .split_once(':')
+                    .expect("a key with the id of its element");
+                assert_eq!(entry.applies_to, [id], "{key}");
+                let element = element_of(id);
+                match entry.kind {
+                    BasisKind::ElectedOption => {
+                        assert_eq!(form, "elected");
+                        assert_eq!(entry.title, "Elected option");
+                        assert!(element.override_result.is_none(), "{key}");
+                        assert_eq!(element.elected_option.as_ref(), Some(&entry.state), "{key}");
+                    }
+                    BasisKind::ElementOverride => {
+                        assert_eq!(form, "override");
+                        assert_eq!(entry.title, "Engineer's determination");
+                        let determined = element
+                            .override_result
+                            .as_ref()
+                            .expect("an override result");
+                        assert_eq!(entry.statement, determined.reason);
+                        assert_eq!(entry.reference, determined.reference);
+                        assert_eq!((&entry.by, &entry.date), (&determined.by, &determined.date));
+                        let kind = serde_json::to_value(determined.kind).unwrap();
+                        assert!(
+                            entry.state.starts_with(kind.as_str().unwrap()),
+                            "{key}: {}",
+                            entry.state
+                        );
+                    }
+                    _ => {
+                        assert_eq!(form, "exclusion");
+                        let claim = element.exclusion.as_ref().expect("an exclusion claim");
+                        assert_eq!(
+                            json!(entry.state),
+                            serde_json::to_value(claim.exclusion).unwrap()
+                        );
+                        assert_eq!(entry.statement, claim.justification);
+                        assert_eq!(entry.reference, claim.evidence_reference);
+                    }
                 }
             }
-            Shape::Union => println!("UNION {module} {name}"),
-        }
-    }
-    let source = include_str!("../result.rs");
-    for line in source.lines() {
-        if let Some(rest) = line.strip_prefix("pub struct ").or_else(|| line.strip_prefix("pub enum ")) {
-            let name = rest.split(|c: char| !c.is_alphanumeric()).next().unwrap();
-            if !declared.0.contains_key(name) {
-                println!("UNREACHED {name}");
+            BasisKind::UserAssumption => {
+                let own = samples::sample_study()
+                    .assumptions
+                    .into_iter()
+                    .find(|assumption| key == format!("user:{}", assumption.id))
+                    .unwrap_or_else(|| panic!("{key} is no assumption of the study"));
+                assert_eq!(entry.statement, own.statement);
+                assert_eq!(entry.how_to_change, format!("assumptions[{}]", own.id));
             }
         }
     }
-    println!("TYPES {}", declared.0.len());
+    assert!(
+        parts.windows(2).all(|pair| pair[0] <= pair[1]),
+        "the record is out of order: {parts:?}"
+    );
+    // Each part in its own order: the catalogue, the register, the list.
+    let in_order = |kind: BasisKind, order: Vec<String>| {
+        let positions: Vec<usize> = record
+            .iter()
+            .filter(|entry| entry.kind == kind)
+            .map(|entry| order.iter().position(|key| *key == entry.key).unwrap())
+            .collect();
+        assert!(
+            positions.windows(2).all(|pair| pair[0] < pair[1]),
+            "{kind:?}: {positions:?}"
+        );
+    };
+    in_order(
+        BasisKind::Choice,
+        catalog::choices()
+            .iter()
+            .map(|choice| format!("choice:{}", choice.id))
+            .collect(),
+    );
+    in_order(
+        BasisKind::SoftwareAssumption,
+        catalog::assumptions_register()
+            .iter()
+            .map(|assumption| format!("assumption:{}", assumption.id))
+            .collect(),
+    );
+    in_order(
+        BasisKind::InputSelection,
+        catalog::basis_inputs()
+            .iter()
+            .map(|input| format!("input:{}", input.id))
+            .collect(),
+    );
+
+    let mut extended = Vec::new();
+    for element in &sample.elements {
+        let id = &element.element_id;
+        // Rule 8: the entries that hold the element, the entry of the
+        // configurations when one was evaluated for it, and the
+        // assumptions of the engineer for the whole study.
+        let applying: Vec<&String> = record
+            .iter()
+            .filter(|entry| {
+                element.enabled
+                    && (entry.applies_to.contains(id)
+                        || (entry.key == "configurations" && !element.configurations.is_empty())
+                        || (entry.kind == BasisKind::UserAssumption && entry.applies_to.is_empty()))
+            })
+            .map(|entry| &entry.key)
+            .collect();
+        assert_eq!(element.basis.iter().collect::<Vec<_>>(), applying, "{id}");
+        let names = |key: String| element.basis.contains(&key);
+        assert_eq!(
+            names(format!("override:{id}")),
+            element.enabled && element.override_result.is_some(),
+            "{id}"
+        );
+        assert_eq!(
+            names(format!("elected:{id}")),
+            element.override_result.is_none() && element.elected_option.is_some(),
+            "{id}"
+        );
+        assert_eq!(
+            names(format!("exclusion:{id}")),
+            element.exclusion.is_some(),
+            "{id}"
+        );
+        let extends = verdict(element.status)
+            && record
+                .iter()
+                .any(|entry| entry.extends_table1 && element.basis.contains(&entry.key));
+        assert_eq!(element.extends_table1, extends, "{id}");
+        if extends {
+            extended.push(id.as_str());
+        }
+        for option in &element.options {
+            let of_steps: Vec<&String> = record
+                .iter()
+                .map(|entry| &entry.key)
+                .filter(|key| option.steps.iter().any(|step| step.basis.contains(*key)))
+                .collect();
+            assert_eq!(
+                option.basis.iter().collect::<Vec<_>>(),
+                of_steps,
+                "{id}, option {}",
+                option.option
+            );
+            for key in option.steps.iter().flat_map(|step| &step.basis) {
+                assert!(
+                    key.starts_with("assumption:") || key.starts_with("choice:"),
+                    "{id}: a step names {key}"
+                );
+                assert!(
+                    element.basis.contains(key),
+                    "{id}: {key} is not in the basis of the element"
+                );
+            }
+        }
+    }
+    assert_eq!(extended, ["l1-21", "g3-51", "pv-51"]);
+    assert!(sample
+        .elements
+        .iter()
+        .any(|element| verdict(element.status) && !element.extends_table1));
+    // A choice that is not entered and one that is; a default of the
+    // software and a selection in the register.
+    for kind in [BasisKind::Choice, BasisKind::SoftwareAssumption] {
+        for source in [BasisSource::SoftwareDefault, BasisSource::UserSelected] {
+            assert!(
+                record
+                    .iter()
+                    .any(|entry| entry.kind == kind && entry.source == source),
+                "no entry {kind:?} with the source {source:?}"
+            );
+        }
+    }
+}
+
+/// Architecture 22.4, rules 8 to 12, on the sample: a note that is current,
+/// a note written for another state and a note whose entry is not in the
+/// record are each shown as the rules say, with the Warning of the two that
+/// are not current.
+///
+/// Fails when the sample prints a stale note as current, drops the orphan
+/// note, or shows a note without its Warning.
+#[test]
+fn sample_shows_notes_current_stale_and_orphan() {
+    let sample = samples::full_evaluation();
+    let noted: Vec<(&BasisEntry, &EngineerNote)> = sample
+        .basis
+        .iter()
+        .filter_map(|entry| entry.note.as_ref().map(|note| (entry, note)))
+        .collect();
+    let mut stale = Vec::new();
+    for (entry, note) in &noted {
+        assert_eq!(
+            note.current,
+            note.written_for == entry.state,
+            "{}",
+            entry.key
+        );
+        if !note.current {
+            stale.push(format!("basisNotes[{}]", entry.key));
+        }
+    }
+    assert!(noted.iter().any(|(_, note)| note.current));
+    assert!(!stale.is_empty());
+    assert!(!sample.orphan_notes.is_empty());
+    for orphan in &sample.orphan_notes {
+        assert!(
+            !sample.basis.iter().any(|entry| entry.key == orphan.entry),
+            "{} is an entry of the record",
+            orphan.entry
+        );
+        stale.push(format!("basisNotes[{}]", orphan.entry));
+    }
+    assert_eq!(
+        noted.len() + sample.orphan_notes.len(),
+        samples::sample_study().basis_notes.len()
+    );
+    let mut warned = paths_of(&sample, DiagnosticCode::BasisNoteStale);
+    warned.sort();
+    stale.sort();
+    assert_eq!(warned, stale);
+    // The study-level part of the sample is what `evaluate` returns for its
+    // study, apart from the statement that nothing was calculated.
+    let study = evaluate(&samples::sample_study());
+    assert_eq!(sample.orphan_notes, study.orphan_notes);
+    assert_eq!(sample.input_fingerprint, study.input_fingerprint);
+    assert_eq!(sample.study, study.study);
+    assert_eq!(sample.project_info, study.project_info);
+}
+
+// ---------------------------------------------------------------------------
+// What `evaluate` returns without a calculation
+// ---------------------------------------------------------------------------
+
+fn entry_of<'a>(evaluation: &'a Evaluation, key: &str) -> &'a BasisEntry {
+    evaluation
+        .basis
+        .iter()
+        .find(|entry| entry.key == key)
+        .unwrap_or_else(|| panic!("the record has no entry {key}"))
+}
+
+/// The field paths of the diagnostics of the study with one code, in the
+/// order listed.
+fn paths_of(evaluation: &Evaluation, code: DiagnosticCode) -> Vec<String> {
+    evaluation
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == code)
+        .map(|diagnostic| {
+            let at = diagnostic.at.as_ref().expect("a diagnostic at a field");
+            assert_eq!(at.target, RefTarget::Project);
+            at.path.clone()
+        })
+        .collect()
+}
+
+fn note_for(entry: &str, written_for: &str) -> BasisNote {
+    BasisNote {
+        entry: entry.to_string(),
+        text: format!("Wording of the engineer for {entry}."),
+        written_for: written_for.to_string(),
+        by: "B. Reviewer".to_string(),
+        date: "2026-02-05".to_string(),
+    }
+}
+
+fn assumed(id: &str, applies_to: &[&str]) -> UserAssumption {
+    UserAssumption {
+        id: id.to_string(),
+        title: format!("Title of {id}"),
+        statement: format!("Statement of {id}."),
+        applies_to: applies_to.iter().map(|id| id.to_string()).collect(),
+        reference: format!("Reference of {id}"),
+        by: "A. Engineer".to_string(),
+        date: "2026-02-03".to_string(),
+    }
+}
+
+/// What every result of this build has in common: nothing calculated, the
+/// statement that says so, and the record of the study in its order.
+fn check_study_level(project: &Project, evaluation: &Evaluation) {
+    assert!(evaluation.elements.is_empty() && evaluation.devices.is_empty());
+    assert!(evaluation.nodes.is_empty());
+    assert_eq!(evaluation.summary, Summary::default());
+    assert_eq!(evaluation.engine_version, version());
+    assert_eq!(evaluation.standard, STANDARD);
+    assert_eq!(evaluation.schema_version, project.schema_version);
+    assert_eq!(evaluation.input_fingerprint, study_fingerprint(project));
+    assert_eq!(evaluation.project_info, project.info);
+    assert_eq!(evaluation.study, project.study);
+    assert_eq!(
+        evaluation.configurations.enumerated,
+        project.operating_configurations.is_empty()
+    );
+    assert_eq!(
+        evaluation.configurations.entered.len(),
+        project.operating_configurations.len()
+    );
+
+    // Errors, then Warnings, then the one Info.
+    let rank = |severity: Severity| match severity {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Info => 2,
+    };
+    let ranks: Vec<u8> = evaluation
+        .diagnostics
+        .iter()
+        .map(|d| rank(d.severity))
+        .collect();
+    assert!(ranks.windows(2).all(|pair| pair[0] <= pair[1]), "{ranks:?}");
+    let not_implemented: Vec<&Diagnostic> = evaluation
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == DiagnosticCode::EngineNotImplemented)
+        .collect();
+    assert_eq!(not_implemented.len(), 1);
+    assert_eq!(not_implemented[0].severity, Severity::Info);
+    assert!(not_implemented[0].at.is_none());
+    let text = catalog::diagnostics()
+        .into_iter()
+        .find(|info| info.code == DiagnosticCode::EngineNotImplemented)
+        .map(|info| info.when);
+    assert_eq!(Some(&not_implemented[0].message), text.as_ref());
+    for diagnostic in &evaluation.diagnostics {
+        let severity = catalog::diagnostics()
+            .into_iter()
+            .find(|info| info.code == diagnostic.code)
+            .map(|info| info.severity);
+        assert_eq!(Some(diagnostic.severity), severity, "{}", diagnostic.code);
+        assert!(!diagnostic.message.is_empty());
+    }
+
+    // The record: every choice, the configurations, the whole register,
+    // then the assumptions of the engineer.
+    let mut keys: Vec<String> = catalog::choices()
+        .iter()
+        .map(|choice| format!("choice:{}", choice.id))
+        .collect();
+    keys.push("configurations".to_string());
+    keys.extend(
+        catalog::assumptions_register()
+            .iter()
+            .map(|assumption| format!("assumption:{}", assumption.id)),
+    );
+    let of_software = keys.len();
+    let listed: Vec<&String> = evaluation.basis.iter().map(|entry| &entry.key).collect();
+    assert_eq!(listed[..of_software], keys.iter().collect::<Vec<_>>()[..]);
+    let unique: BTreeSet<&String> = listed.iter().copied().collect();
+    assert_eq!(unique.len(), listed.len(), "a key twice");
+    for entry in &evaluation.basis[of_software..] {
+        assert_eq!(entry.kind, BasisKind::UserAssumption, "{}", entry.key);
+    }
+    for entry in &evaluation.basis {
+        if let Some(note) = &entry.note {
+            assert_eq!(
+                note.current,
+                note.written_for == entry.state,
+                "{}",
+                entry.key
+            );
+            assert!(part_of_record(entry.kind) <= 4, "{}", entry.key);
+        }
+    }
+    let attached = evaluation
+        .basis
+        .iter()
+        .filter(|entry| entry.note.is_some())
+        .count();
+    assert_eq!(
+        attached + evaluation.orphan_notes.len(),
+        project.basis_notes.len(),
+        "a note was dropped"
+    );
+    // The result is plain data: it is written and read back unchanged.
+    let json = serde_json::to_string(evaluation).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Evaluation>(&json).unwrap(),
+        *evaluation
+    );
+}
+
+/// Ruling R2 and architecture 17.1 and 22: for a new project `evaluate`
+/// returns what was evaluated, no element result, the one statement that
+/// the calculation is not implemented, and the record of the study with
+/// every choice at the default of the catalogue, marked as the default of
+/// the software.
+///
+/// Fails when `evaluate` returns an element result or a count, leaves a
+/// choice that is not entered out of the record, marks a default as a
+/// selection, writes the default into the echo of the study settings, lists
+/// the register incompletely or with other texts, or adds a diagnostic.
+#[test]
+fn new_project_gives_the_record_of_the_defaults() {
+    let project = new_project();
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    assert_eq!(evaluation.diagnostics.len(), 1);
+    assert!(evaluation.orphan_notes.is_empty());
+    assert!(evaluation.configurations.enumerated);
+    assert_eq!(
+        evaluation.configurations.max_enumerated_units as usize,
+        MAX_ENUMERATED_UNITS
+    );
+
+    let echo = serde_json::to_value(&evaluation.study).unwrap();
+    for choice in catalog::choices() {
+        let entry = entry_of(&evaluation, &format!("choice:{}", choice.id));
+        let default = choice
+            .options
+            .iter()
+            .find(|option| option.id == choice.default_option)
+            .expect("the default is an option of the choice");
+        assert_eq!(entry.kind, BasisKind::Choice);
+        assert_eq!(entry.source, BasisSource::SoftwareDefault, "{}", entry.key);
+        assert_eq!(entry.state, default.id);
+        assert_eq!(entry.title, choice.question);
+        assert_eq!(entry.statement, default.statement);
+        assert_eq!(entry.reference, choice.passage);
+        assert_eq!(entry.origin, default.origin.into());
+        assert_eq!(entry.extends_table1, default.extends_table1);
+        assert_eq!(entry.effect, Some(default.effect));
+        assert_eq!(entry.how_to_change, choice.field);
+        // The echo holds what was entered: nothing.
+        let field = choice
+            .field
+            .strip_prefix("study.")
+            .expect("a field of the study");
+        assert!(echo[field].is_null(), "{field} gained a value");
+    }
+
+    let configurations = entry_of(&evaluation, "configurations");
+    assert_eq!(configurations.kind, BasisKind::OperatingConfigurations);
+    assert_eq!(configurations.source, BasisSource::SoftwareDefault);
+    assert_eq!(configurations.origin, BasisOrigin::EngineeringJudgement);
+    assert_eq!(configurations.state, "enumerated");
+    assert_eq!(configurations.title, "Operating configurations");
+    assert_eq!(configurations.how_to_change, "operatingConfigurations");
+    assert!(configurations.effect.is_none());
+
+    for assumption in catalog::assumptions_register() {
+        let entry = entry_of(&evaluation, &format!("assumption:{}", assumption.id));
+        assert_eq!(entry.kind, BasisKind::SoftwareAssumption);
+        assert_eq!(entry.source, BasisSource::SoftwareDefault, "{}", entry.key);
+        assert_eq!(entry.state, "", "{}", entry.key);
+        assert_eq!(entry.title, assumption.title);
+        assert_eq!(entry.statement, assumption.statement);
+        assert_eq!(entry.reference, assumption.reference);
+        assert_eq!(entry.how_to_change, assumption.how_to_change);
+        assert_eq!(entry.origin, assumption.origin.into());
+        assert_eq!(entry.extends_table1, assumption.extends_table1);
+        assert_eq!(entry.effect, Some(assumption.effect));
+    }
+    assert_eq!(
+        evaluation.basis.len(),
+        catalog::choices().len() + 1 + catalog::assumptions_register().len()
+    );
+    for entry in &evaluation.basis {
+        // Which elements an entry applies to is found by the calculation.
+        assert!(entry.applies_to.is_empty(), "{}", entry.key);
+        assert!(entry.note.is_none() && entry.by.is_empty() && entry.date.is_empty());
+    }
+}
+
+/// Ruling R3 and architecture 22.2: an entered choice is recorded as
+/// selected by the engineer with the option entered, also when that option
+/// is the default; a choice that is not entered takes the default of the
+/// catalogue as the default of the software; entering one choice changes no
+/// other.
+///
+/// Fails when `evaluate` compares the entered option with the default to
+/// find the source, takes the texts of another option than the one in
+/// effect, reads a choice from the wrong field of the study, or fills the
+/// echo of the study settings.
+#[test]
+fn an_entered_choice_is_a_selection_also_when_it_is_the_default() {
+    let choices = catalog::choices();
+    for choice in &choices {
+        let field = choice
+            .field
+            .strip_prefix("study.")
+            .expect("a field of the study");
+        let key = format!("choice:{}", choice.id);
+        assert_eq!(choice.options.len(), 2, "{key}");
+        for option in &choice.options {
+            let mut file = serde_json::to_value(new_project()).unwrap();
+            file["study"][field] = json!(option.id);
+            let project: Project = serde_json::from_value(file).unwrap();
+            let evaluation = evaluate(&project);
+            check_study_level(&project, &evaluation);
+            let entry = entry_of(&evaluation, &key);
+            assert_eq!(
+                entry.source,
+                BasisSource::UserSelected,
+                "{key} = {}",
+                option.id
+            );
+            assert_eq!(entry.state, option.id);
+            assert_eq!(entry.statement, option.statement);
+            assert_eq!(entry.origin, option.origin.into());
+            assert_eq!(entry.extends_table1, option.extends_table1);
+            assert_eq!(entry.effect, Some(option.effect));
+            assert_eq!(
+                serde_json::to_value(&evaluation.study).unwrap()[field],
+                json!(option.id)
+            );
+            for other in choices.iter().filter(|other| other.id != choice.id) {
+                let entry = entry_of(&evaluation, &format!("choice:{}", other.id));
+                assert_eq!(entry.source, BasisSource::SoftwareDefault, "{}", entry.key);
+                assert_eq!(entry.state, other.default_option, "{}", entry.key);
+            }
+        }
+    }
+
+    // The project sample enters three choices, one of them with the option
+    // that is also the default, and leaves the fourth open.
+    let project = samples::full_project();
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    let shown: Vec<(&str, BasisSource)> = evaluation.basis[..4]
+        .iter()
+        .map(|entry| (entry.state.as_str(), entry.source))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("atCalculatedVoltage", BasisSource::UserSelected),
+            ("vectorAtRatedPowerFactor", BasisSource::UserSelected),
+            ("addAt130Percent", BasisSource::UserSelected),
+            ("allConnectedGeneration", BasisSource::SoftwareDefault),
+        ]
+    );
+    assert_eq!(choices[1].default_option, "vectorAtRatedPowerFactor");
+    assert!(evaluation.study.parallel_export_paths.is_none());
+}
+
+/// Architecture 7 and 22: the entry `configurations` says whether the
+/// configurations were entered, with one item for each in its state and its
+/// name and basis text in the reference; the register entry of the
+/// switching state names the breakers drawn open and is then a selection of
+/// the engineer (architecture 22.1, rule 4).
+///
+/// Fails when the state of the entry is written in another form than
+/// `<id>=<units joined by +>` joined by `; `, when entered configurations
+/// are marked as a default, when the units of `ConfigurationBasis.entered`
+/// are not resolved to their names, and when a breaker drawn open leaves the
+/// switching state a default of the software.
+#[test]
+fn configurations_and_switching_state_are_recorded_as_entered() {
+    let project = samples::full_project();
+    let evaluation = evaluate(&project);
+    let entry = entry_of(&evaluation, "configurations");
+    assert_eq!(entry.source, BasisSource::UserSelected);
+    assert_eq!(entry.origin, BasisOrigin::UserChoice);
+    assert_eq!(entry.state, "all=g1+pv1; g1only=g1");
+    assert_eq!(
+        entry.statement,
+        "Only the entered configurations were evaluated."
+    );
+    assert_eq!(
+        entry.reference,
+        "All units: Normal operation; G1 alone: Night"
+    );
+    assert!(!entry.extends_table1 && entry.effect.is_none());
+
+    assert!(!evaluation.configurations.enumerated);
+    let entered = &evaluation.configurations.entered;
+    assert_eq!(entered.len(), 2);
+    assert_eq!(
+        (entered[0].id.as_str(), entered[0].name.as_str()),
+        ("all", "All units")
+    );
+    assert_eq!(entered[0].basis, "Normal operation");
+    for (summary, configuration) in entered.iter().zip(&project.operating_configurations) {
+        let ids: Vec<&String> = summary.in_service.iter().map(|unit| &unit.id).collect();
+        assert_eq!(ids, configuration.in_service.iter().collect::<Vec<_>>());
+        for unit in &summary.in_service {
+            let node = project
+                .nodes
+                .iter()
+                .find(|node| node.id == unit.id)
+                .expect("a unit of the diagram");
+            assert_eq!(unit.name, node.name);
+        }
+    }
+
+    let open: Vec<&str> = project
+        .nodes
+        .iter()
+        .filter(
+            |node| matches!(&node.component, Component::Breaker(breaker) if breaker.normally_open),
+        )
+        .map(|node| node.id.as_str())
+        .collect();
+    assert!(!open.is_empty(), "the project sample draws a breaker open");
+    let switching = entry_of(&evaluation, "assumption:switching-state-as-drawn");
+    assert_eq!(switching.source, BasisSource::UserSelected);
+    assert_eq!(switching.state, open.join(", "));
+    // Every other entry of the register stays a default without a state.
+    for entry in evaluation
+        .basis
+        .iter()
+        .filter(|entry| entry.kind == BasisKind::SoftwareAssumption)
+    {
+        if entry.key != switching.key {
+            assert_eq!(
+                (entry.source, entry.state.as_str()),
+                (BasisSource::SoftwareDefault, "")
+            );
+        }
+    }
+
+    // A unit that the diagram does not hold keeps its id and has no name.
+    let study = samples::sample_study();
+    let evaluation = evaluate(&study);
+    check_study_level(&study, &evaluation);
+    assert_eq!(
+        entry_of(&evaluation, "configurations").state,
+        "all=g1+g2+g3+pv1+bess1; sync=g1+g2+g3"
+    );
+    assert!(evaluation.configurations.entered[0]
+        .in_service
+        .iter()
+        .all(|unit| unit.name.is_empty()));
+}
+
+/// Architecture 22.4, rules 6 to 12: a note of the engineer is returned
+/// with its entry and is current exactly while `writtenFor` equals the
+/// state of the entry; a note written for another state is kept, marked and
+/// reported; a note whose entry is not in the record, or that names an
+/// entry of the engineer, is returned apart as stored; of two notes for one
+/// entry the first is the note of the entry. No note is lost.
+///
+/// Fails when a note is compared with anything but the state of its entry,
+/// when a stale note is returned as current or without `basis-note-stale`
+/// at `basisNotes[<entry>]`, when an orphan note is dropped, re-ordered or
+/// attached to an entry of the engineer, and when a second note replaces
+/// the first or is reported more than once.
+#[test]
+fn notes_are_held_against_the_state_of_their_entry() {
+    let stale = DiagnosticCode::BasisNoteStale;
+    let mut project = new_project();
+    project.basis_notes = vec![
+        note_for("choice:capability-sum", "vectorAtRatedPowerFactor"),
+        note_for("assumption:strict-comparison", ""),
+        note_for("configurations", "enumerated"),
+        note_for("assumption:switching-state-as-drawn", ""),
+    ];
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    assert_eq!(
+        evaluation.diagnostics.len(),
+        1,
+        "{:?}",
+        evaluation.diagnostics
+    );
+    assert!(evaluation.orphan_notes.is_empty());
+    for stored in &project.basis_notes {
+        let note = entry_of(&evaluation, &stored.entry)
+            .note
+            .as_ref()
+            .expect("the note of the entry");
+        assert!(note.current, "{}", stored.entry);
+        assert_eq!(
+            (&note.text, &note.written_for, &note.by, &note.date),
+            (&stored.text, &stored.written_for, &stored.by, &stored.date)
+        );
+    }
+
+    // Entering the option that is the default changes the source of the
+    // entry and not its state: the note stays current.
+    project.study.capability_sum = Some(CapabilitySum::VectorAtRatedPowerFactor);
+    let evaluation = evaluate(&project);
+    assert!(entry_of(&evaluation, "choice:capability-sum")
+        .note
+        .as_ref()
+        .is_some_and(|note| note.current));
+    assert!(paths_of(&evaluation, stale).is_empty());
+
+    // Another option, an entered configuration: two notes are stale.
+    project.study.capability_sum = Some(CapabilitySum::Arithmetic);
+    project.operating_configurations = vec![OperatingConfiguration {
+        id: "one".to_string(),
+        name: "One unit".to_string(),
+        in_service: vec!["g1".to_string()],
+        basis: "Outage".to_string(),
+    }];
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    assert_eq!(
+        paths_of(&evaluation, stale),
+        [
+            "basisNotes[choice:capability-sum]",
+            "basisNotes[configurations]"
+        ]
+    );
+    let changed = entry_of(&evaluation, "choice:capability-sum");
+    let note = changed.note.as_ref().expect("a stale note is kept");
+    assert_eq!(changed.state, "arithmetic");
+    assert_eq!(
+        (note.current, note.written_for.as_str()),
+        (false, "vectorAtRatedPowerFactor")
+    );
+    assert!(entry_of(&evaluation, "configurations")
+        .note
+        .as_ref()
+        .is_some_and(|note| !note.current));
+    assert!(entry_of(&evaluation, "assumption:strict-comparison")
+        .note
+        .as_ref()
+        .is_some_and(|note| note.current));
+    assert!(evaluation.orphan_notes.is_empty());
+    for diagnostic in &evaluation.diagnostics {
+        if diagnostic.code == stale {
+            assert_eq!(diagnostic.severity, Severity::Warning);
+        }
+    }
+
+    // Notes without an entry that takes a note: a key that is no entry, an
+    // entry of the engineer, and kinds that this build does not form.
+    let mut project = new_project();
+    project.assumptions = vec![assumed("ua-1", &[])];
+    project.basis_notes = vec![
+        note_for("choice:no-such-choice", "a"),
+        note_for("choice:capability-sum", "vectorAtRatedPowerFactor"),
+        note_for("user:ua-1", "the whole study"),
+        note_for("input:reported-mva", "pv1=52.00"),
+        note_for("assumption:no-such-entry", ""),
+        note_for("", ""),
+    ];
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    let orphans: Vec<BasisNote> = project
+        .basis_notes
+        .iter()
+        .filter(|note| note.entry != "choice:capability-sum")
+        .cloned()
+        .collect();
+    assert_eq!(evaluation.orphan_notes, orphans);
+    let expected: Vec<String> = orphans
+        .iter()
+        .map(|note| format!("basisNotes[{}]", note.entry))
+        .collect();
+    assert_eq!(paths_of(&evaluation, stale), expected);
+    assert!(entry_of(&evaluation, "user:ua-1").note.is_none());
+    assert_eq!(
+        evaluation
+            .basis
+            .iter()
+            .filter(|entry| entry.note.is_some())
+            .count(),
+        1
+    );
+
+    // Three notes for one entry: the first is its note, the others are
+    // returned apart, and the fault is reported once.
+    let mut project = new_project();
+    project.basis_notes = vec![
+        note_for("configurations", "enumerated"),
+        BasisNote {
+            text: "Second wording.".to_string(),
+            ..note_for("configurations", "enumerated")
+        },
+        BasisNote {
+            text: "Third wording.".to_string(),
+            ..note_for("configurations", "other")
+        },
+    ];
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    let note = entry_of(&evaluation, "configurations")
+        .note
+        .as_ref()
+        .expect("the first note");
+    assert_eq!(note.text, project.basis_notes[0].text);
+    assert_eq!(evaluation.orphan_notes, project.basis_notes[1..]);
+    assert_eq!(
+        paths_of(&evaluation, DiagnosticCode::DuplicateId),
+        ["basisNotes[configurations]"]
+    );
+    assert_eq!(evaluation.diagnostics[0].severity, Severity::Error);
+    assert!(paths_of(&evaluation, stale).is_empty());
+
+    // The project sample: its note was written for the option in effect,
+    // and a breaker drawn open makes a note on the switching state stale.
+    let mut project = samples::full_project();
+    project
+        .basis_notes
+        .push(note_for("assumption:switching-state-as-drawn", ""));
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+    assert!(entry_of(&evaluation, "choice:capability-sum")
+        .note
+        .as_ref()
+        .is_some_and(|note| note.current));
+    assert_eq!(
+        paths_of(&evaluation, stale),
+        ["basisNotes[assumption:switching-state-as-drawn]"]
+    );
+}
+
+/// Architecture 22.4, rules 2 to 5: every assumption of the engineer is an
+/// entry `user:<id>` with the engineer's own texts; it applies to the
+/// enabled elements it names, a relay standing for its elements, and to the
+/// whole study as soon as one id names other equipment or nothing; an empty
+/// required field and a repeated id are reported and the entry stays.
+///
+/// Fails when the texts of the engineer are changed, when a disabled
+/// element is listed in `appliesTo`, when an assumption that names other
+/// equipment is tied to elements, when `state` does not print what was
+/// entered, when the second assumption of an id replaces the first, and
+/// when `user-assumption-incomplete` is raised at another field than the
+/// first empty one or is missing.
+#[test]
+fn assumptions_of_the_engineer_are_entries_of_the_record() {
+    let mut project = samples::full_project();
+    let other = project
+        .nodes
+        .iter()
+        .find(|node| matches!(node.component, Component::Grid(_)))
+        .map(|node| (node.id.clone(), node.name.clone()))
+        .expect("a grid node");
+    let node = project
+        .nodes
+        .iter_mut()
+        .find(
+            |node| matches!(&node.component, Component::Relay(relay) if relay.elements.len() >= 2),
+        )
+        .expect("a relay with two elements");
+    let (relay_id, relay_name) = (node.id.clone(), node.name.clone());
+    let Component::Relay(relay) = &mut node.component else {
+        panic!("a relay");
+    };
+    relay.elements[0].enabled = true;
+    relay.elements[1].enabled = false;
+    let first = (
+        relay.elements[0].id.clone(),
+        relay.elements[0].label.clone(),
+    );
+    let disabled = relay.elements[1].id.clone();
+    let enabled: Vec<String> = relay
+        .elements
+        .iter()
+        .filter(|element| element.enabled)
+        .map(|element| element.id.clone())
+        .collect();
+    assert!(!first.1.is_empty() && !relay_name.is_empty() && !other.1.is_empty());
+
+    project.basis_notes.clear();
+    project.assumptions = vec![
+        assumed("element", &[&first.0]),
+        assumed("relay", &[&relay_id]),
+        assumed("study", &[]),
+        assumed("mixed", &[&first.0, &other.0]),
+        assumed("gone", &[&first.0, "removed-unit"]),
+        assumed("off", &[&disabled]),
+        UserAssumption {
+            statement: "A second assumption under the id of the first.".to_string(),
+            ..assumed("element", &[])
+        },
+        UserAssumption {
+            statement: "  ".to_string(),
+            by: String::new(),
+            ..assumed("no-statement", &[])
+        },
+        UserAssumption {
+            date: "\t".to_string(),
+            ..assumed("no-date", &[])
+        },
+        assumed("element", &[]),
+    ];
+    let evaluation = evaluate(&project);
+    check_study_level(&project, &evaluation);
+
+    let entries: Vec<&BasisEntry> = evaluation
+        .basis
+        .iter()
+        .filter(|entry| entry.kind == BasisKind::UserAssumption)
+        .collect();
+    let keys: Vec<&str> = entries.iter().map(|entry| entry.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        [
+            "user:element",
+            "user:relay",
+            "user:study",
+            "user:mixed",
+            "user:gone",
+            "user:off",
+            "user:no-statement",
+            "user:no-date"
+        ]
+    );
+    for entry in &entries {
+        let id = entry.key.strip_prefix("user:").unwrap();
+        let own = project
+            .assumptions
+            .iter()
+            .find(|assumption| assumption.id == id)
+            .unwrap();
+        assert_eq!(
+            (
+                &entry.title,
+                &entry.statement,
+                &entry.reference,
+                &entry.by,
+                &entry.date
+            ),
+            (
+                &own.title,
+                &own.statement,
+                &own.reference,
+                &own.by,
+                &own.date
+            )
+        );
+        assert_eq!(entry.source, BasisSource::UserSelected);
+        assert_eq!(entry.origin, BasisOrigin::UserChoice);
+        assert_eq!(entry.how_to_change, format!("assumptions[{id}]"));
+        assert!(entry.effect.is_none() && !entry.extends_table1 && entry.note.is_none());
+    }
+    let shown = |key: &str| {
+        let entry = entry_of(&evaluation, key);
+        (entry.applies_to.clone(), entry.state.clone())
+    };
+    assert_eq!(
+        shown("user:element"),
+        (vec![first.0.clone()], first.1.clone())
+    );
+    assert_eq!(shown("user:relay"), (enabled.clone(), relay_name.clone()));
+    assert!(!enabled.contains(&disabled));
+    assert_eq!(
+        shown("user:study"),
+        (Vec::new(), "the whole study".to_string())
+    );
+    assert_eq!(
+        shown("user:mixed"),
+        (Vec::new(), format!("{}, {}", first.1, other.1))
+    );
+    assert_eq!(
+        shown("user:gone"),
+        (Vec::new(), format!("{}, removed-unit", first.1))
+    );
+    // A disabled element is evaluated for nothing and is in no list.
+    assert!(shown("user:off").0.is_empty());
+
+    assert_eq!(
+        paths_of(&evaluation, DiagnosticCode::DuplicateId),
+        ["assumptions[element]"]
+    );
+    assert_eq!(
+        paths_of(&evaluation, DiagnosticCode::UserAssumptionIncomplete),
+        [
+            "assumptions[no-statement].statement",
+            "assumptions[no-date].date"
+        ]
+    );
+    let codes: Vec<DiagnosticCode> = evaluation
+        .diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.code)
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            DiagnosticCode::DuplicateId,
+            DiagnosticCode::UserAssumptionIncomplete,
+            DiagnosticCode::UserAssumptionIncomplete,
+            DiagnosticCode::EngineNotImplemented
+        ]
+    );
+
+    // The assumptions of the project sample, as entered there.
+    let project = samples::full_project();
+    let evaluation = evaluate(&project);
+    assert_eq!(
+        shown_of(&evaluation, "user:ua-2"),
+        (Vec::new(), "the whole study".to_string())
+    );
+    let named = shown_of(&evaluation, "user:ua-1");
+    assert!(
+        named.0.is_empty(),
+        "ua-1 names a transformer: it holds for the whole study"
+    );
+    assert_eq!(
+        named.1.split(", ").count(),
+        project.assumptions[0].applies_to.len()
+    );
+}
+
+fn shown_of(evaluation: &Evaluation, key: &str) -> (Vec<String>, String) {
+    let entry = entry_of(evaluation, key);
+    (entry.applies_to.clone(), entry.state.clone())
+}
+
+/// `evaluate` is total (ruling R2): it returns the study-level result for
+/// every project that loads, also one whose lists name things that do not
+/// exist, and never an element result.
+///
+/// Fails when `evaluate` panics on, or returns an error for, a project with
+/// empty or repeated ids, notes without an entry or configurations of units
+/// that are not drawn, when it returns an element, a device, a node or a
+/// count, and when its result does not survive being written and read.
+#[test]
+fn evaluate_is_total_and_calculates_nothing() {
+    let mut hostile = samples::full_project();
+    hostile.nodes.clear();
+    hostile.edges.clear();
+    hostile.assumptions.extend([
+        assumed("", &[""]),
+        assumed("", &["", ""]),
+        UserAssumption::default(),
+        UserAssumption::default(),
+    ]);
+    hostile.basis_notes.extend([
+        BasisNote::default(),
+        BasisNote::default(),
+        note_for("configurations", ""),
+        note_for("user:", ""),
+        note_for("choice:", ""),
+    ]);
+    hostile.operating_configurations.extend([
+        OperatingConfiguration::default(),
+        OperatingConfiguration {
+            id: "all".to_string(),
+            in_service: vec![String::new(), "nothing".to_string()],
+            ..OperatingConfiguration::default()
+        },
+    ]);
+    let migrated = load_project(V1_FIXTURE)
+        .expect("the version 1 fixture loads")
+        .project;
+    let stored = parse_project(V2_FIXTURE).expect("the version 2 fixture loads");
+    for project in [
+        new_project(),
+        samples::full_project(),
+        samples::sample_study(),
+        migrated,
+        stored,
+        hostile,
+    ] {
+        let evaluation = evaluate(&project);
+        check_study_level(&project, &evaluation);
+        // The JSON form gives the same result.
+        let text = serde_json::to_string(&project).unwrap();
+        let through_json: Evaluation =
+            serde_json::from_str(&crate::evaluate_json(&text).expect("a project that loads"))
+                .unwrap();
+        assert_eq!(through_json.basis, evaluation.basis);
+        assert_eq!(through_json.diagnostics, evaluation.diagnostics);
+        assert_eq!(through_json.orphan_notes, evaluation.orphan_notes);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The types and the rules
+// ---------------------------------------------------------------------------
+
+/// Architecture 16.4, 17.1, 17.2, 17.3 and 22: the parts of a result carry
+/// the names the rules give them, in the order of the rules, and the closed
+/// sets hold the values the rules list.
+///
+/// Fails when a field of `Evaluation`, `Summary`, `OverrideResult`,
+/// `OverriddenField`, `WithoutOverride`, `BasisEntry`, `EngineerNote` or
+/// `NotSupportedReason` is added, removed, renamed or moved without the
+/// rules, when a part of an `ElementResult` that the rules name is missing
+/// or one is added that they do not name, and when a value of
+/// `OverrideField`, `BasisKind`, `BasisSource`, `BasisOrigin`,
+/// `AssumptionEffect`, `VoltageKind`, `VoltageMethod` or `MissingKind`
+/// differs from the rules.
+#[test]
+fn result_types_carry_the_names_of_the_rules() {
+    let declared = declared_types();
+    let fields = |name: &str| fields_of(&declared, name);
+    let names = |name: &str| names_of(&declared, name);
+    let owned =
+        |list: &[&str]| -> Vec<String> { list.iter().map(|name| name.to_string()).collect() };
+
+    let rules = rules_between("## 17. Result contract", "### 17.4 Displayed numbers");
+    assert_eq!(
+        fields("Evaluation"),
+        first_names(&rows_under(rules, "| Part of `Evaluation` | Content |"))
+    );
+
+    // An element result: the parts of the table, the identification and
+    // the plot data.
+    let parts = first_names(&rows_under(rules, "| Part | Content |"));
+    let identification = owned(&[
+        "deviceId",
+        "deviceName",
+        "deviceKind",
+        "elementId",
+        "elementLabel",
+        "enabled",
+        "function",
+        "functionText",
+        "direction",
+        "settingGroup",
+    ]);
+    let plots = owned(&["rxPlot", "tccPlot"]);
+    let of_element = fields("ElementResult");
+    for part in &parts {
+        assert!(of_element.contains(part), "ElementResult has no {part}");
+    }
+    for field in &of_element {
+        assert!(
+            parts.contains(field) || identification.contains(field) || plots.contains(field),
+            "the rules name no part {field} of an ElementResult"
+        );
+    }
+    assert_eq!(of_element[..identification.len()], identification[..]);
+
+    // Summary: the total, the nine counts and the three further counts.
+    let (nine, further) = rules
+        .split_once("Three further counts:")
+        .expect("the rules give three further counts");
+    let mut counts = owned(&["total"]);
+    counts.extend(first_names(&rows_under(nine, "| Count | Elements |")));
+    counts.extend(first_names(&rows_under(further, "| Count | Elements |")));
+    assert_eq!(counts.len(), 13);
+    assert_eq!(fields("Summary"), counts);
+
+    assert_eq!(
+        names("MissingKind"),
+        ["value", "choice", "connection", "component"]
+    );
+    for value in names("MissingKind") {
+        assert!(
+            rules.contains(&format!("`{value}`")),
+            "section 17.3 does not name {value}"
+        );
+    }
+    assert_eq!(
+        fields("NotSupportedReason"),
+        ["code", "text", "wayForward", "related", "lifted"]
+    );
+    let kinds = names("VoltageKind");
+    assert_eq!(
+        kinds,
+        [
+            "turnsRatio",
+            "calculatedTwoWinding",
+            "calculatedThreeWinding",
+            "simulated",
+            "uatWindingNominal",
+            "lineNominal",
+            "notUsed",
+            "enteredByEngineer"
+        ]
+    );
+    assert_eq!(
+        names("VoltageMethod"),
+        ["exactClosedForm", "threeWindingStar"]
+    );
+    for value in kinds.iter().chain(&names("VoltageMethod")) {
+        assert!(
+            rules.contains(&format!("`{value}`")),
+            "section 17.1 does not name {value}"
+        );
+    }
+
+    // The override result (architecture 16.4).
+    let rules = rules_between(
+        "### 16.4 The engineer's determination",
+        "## 17. Result contract",
+    );
+    let rows = rows_under(rules, "| Part of `OverrideResult` | Content |");
+    assert_eq!(fields("OverrideResult"), first_names(&rows));
+    let content = |part: &str| {
+        let row = rows
+            .iter()
+            .find(|row| code_names(row[0]).contains(&part))
+            .unwrap_or_else(|| panic!("the rules have no part {part}"));
+        owned(&code_names(row[1]))
+    };
+    let entered = content("fields");
+    assert_eq!(entered[0], "OverriddenField");
+    assert_eq!(names("OverrideField"), entered[1..6]);
+    assert_eq!(
+        fields("OverriddenField"),
+        [&entered[6], &entered[8], &entered[9], &entered[10]].map(String::clone)
+    );
+    let without = content("withoutOverride");
+    assert_eq!(without[0], "WithoutOverride");
+    assert_eq!(fields("WithoutOverride"), without[1..]);
+
+    // The basis record (architecture 22).
+    let rules = rules_between("## 22. The basis record", "### 22.1 The register");
+    let rows = rows_under(rules, "| Field of `BasisEntry` | Content |");
+    assert_eq!(fields("BasisEntry"), first_names(&rows));
+    let content = |field: &str| {
+        let row = rows
+            .iter()
+            .find(|row| code_names(row[0]).contains(&field))
+            .unwrap_or_else(|| panic!("the rules have no field {field}"));
+        owned(&code_names(row[1]))
+    };
+    let kinds = names("BasisKind");
+    assert_eq!(content("kind")[..kinds.len()], kinds[..]);
+    assert_eq!(content("source")[..2], names("BasisSource")[..]);
+    assert_eq!(content("origin")[..4], names("BasisOrigin")[..]);
+    assert_eq!(content("effect")[..3], names("AssumptionEffect")[..]);
+    let note = content("note");
+    assert_eq!(fields("EngineerNote"), note[note.len() - 5..]);
+    // One row of the table of the kinds for every kind, with its key.
+    let of_kinds = rows_under(rules, "| `kind` | `key` | One entry for |");
+    let mut listed = first_names(&of_kinds);
+    listed.sort();
+    let mut sorted = kinds.clone();
+    sorted.sort();
+    assert_eq!(listed, sorted);
+    let sample = samples::full_evaluation();
+    for row in &of_kinds {
+        let kind = code_names(row[0])[0];
+        let form = code_names(row[1])[0];
+        let prefix = form.split('<').next().unwrap();
+        for entry in &sample.basis {
+            if serde_json::to_value(entry.kind).unwrap() == json!(kind) {
+                assert!(
+                    entry.key.starts_with(prefix),
+                    "{}: the key of a {kind} is {form}",
+                    entry.key
+                );
+                assert_eq!(entry.key == prefix, !form.contains('<'), "{}", entry.key);
+            }
+        }
+    }
 }

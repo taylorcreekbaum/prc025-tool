@@ -229,7 +229,10 @@ fn choice_entry(choice: &ChoiceInfo, study: &StudySettings) -> Option<BasisEntry
         BasisSource::SoftwareDefault
     };
     let in_effect = entered.unwrap_or_else(|| choice.default_option.clone());
-    let option = choice.options.iter().find(|option| option.id == in_effect)?;
+    let option = choice
+        .options
+        .iter()
+        .find(|option| option.id == in_effect)?;
     Some(BasisEntry {
         key: format!("choice:{}", choice.id),
         kind: BasisKind::Choice,
@@ -457,7 +460,12 @@ fn incomplete_assumption(assumption: &UserAssumption) -> Option<Diagnostic> {
 }
 
 /// A diagnostic at a field of the project.
-fn at_project(severity: Severity, code: DiagnosticCode, message: String, path: String) -> Diagnostic {
+fn at_project(
+    severity: Severity,
+    code: DiagnosticCode,
+    message: String,
+    path: String,
+) -> Diagnostic {
     Diagnostic {
         severity,
         code,
