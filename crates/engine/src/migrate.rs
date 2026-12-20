@@ -644,7 +644,8 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
     let study = project.entry("study").or_insert_with(|| json!({}));
     if let Some(study) = study.as_object_mut() {
         // The closed form is the only method of version 2 (architecture
-        // 8.5); it equals the converged iteration of version 1.
+        // 8.5): the setting is dropped, with a note where version 1 used
+        // the iteration of the standard's example.
         if take(study, "voltageIteration") == Some(json!("standardOnePercent")) {
             note(
                 notes,

@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "l-line-not-export-only"
+  },
+  "nodes": [
+    {
+      "id": "grid",
+      "component": {
+        "type": "grid",
+        "nominalKv": 345
+      }
+    },
+    {
+      "id": "l1",
+      "component": {
+        "type": "line",
+        "nominalKv": 345,
+        "exportOnly": false
+      }
+    },
+    {
+      "id": "tap",
+      "component": {
+        "type": "bus",
+        "nominalKv": 345
+      }
+    },
+    {
+      "id": "ct1",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "hv",
+      "component": {
+        "type": "bus",
+        "nominalKv": 345
+      }
+    },
+    {
+      "id": "ct2",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "l2",
+      "component": {
+        "type": "line",
+        "nominalKv": 345,
+        "exportOnly": true
+      }
+    },
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "on-line",
+            "ct": "ct1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          },
+          {
+            "id": "elsewhere",
+            "ct": "ct2",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "r2",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "only-ct",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1",
+      "component": {
+        "type": "breaker",
+        "tripUnit": {
+          "sensorA": 3200,
+          "plugA": 3200,
+          "elements": [
+            {
+              "id": "trip-unit",
+              "function": {
+                "type": "overcurrent",
+                "kind": "tripUnitLongTime",
+                "pickup": 0.8,
+                "unit": "multipleOfPlug",
+                "curve": null
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "p1",
+      "kind": "power",
+      "from": {
+        "node": "grid",
+        "port": "t"
+      },
+      "to": {
+        "node": "l1",
+        "port": "a"
+      }
+    },
+    {
+      "id": "p2",
+      "kind": "power",
+      "from": {
+        "node": "l1",
+        "port": "b"
+      },
+      "to": {
+        "node": "tap",
+        "port": "p0"
+      }
+    },
+    {
+      "id": "p3",
+      "kind": "power",
+      "from": {
+        "node": "tap",
+        "port": "p1"
+      },
+      "to": {
+        "node": "ct1",
+        "port": "a"
+      }
+    },
+    {
+      "id": "p4",
+      "kind": "power",
+      "from": {
+        "node": "b1",
+        "port": "a"
+      },
+      "to": {
+        "node": "tap",
+        "port": "p2"
+      }
+    },
+    {
+      "id": "p5",
+      "kind": "power",
+      "from": {
+        "node": "ct1",
+        "port": "b"
+      },
+      "to": {
+        "node": "hv",
+        "port": "p0"
+      }
+    },
+    {
+      "id": "p6",
+      "kind": "power",
+      "from": {
+        "node": "hv",
+        "port": "p1"
+      },
+      "to": {
+        "node": "ct2",
+        "port": "a"
+      }
+    },
+    {
+      "id": "p7",
+      "kind": "power",
+      "from": {
+        "node": "ct2",
+        "port": "b"
+      },
+      "to": {
+        "node": "l2",
+        "port": "a"
+      }
+    },
+    {
+      "id": "s1",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    },
+    {
+      "id": "s2",
+      "kind": "signal",
+      "from": {
+        "node": "ct2",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    },
+    {
+      "id": "s3",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r2",
+        "port": "i"
+      }
+    }
+  ]
+}

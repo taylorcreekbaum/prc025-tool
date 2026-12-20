@@ -1239,12 +1239,22 @@ fn v1_file_is_migrated() {
     assert_eq!(unknown, Vec::<&LoadWarning>::new());
 
     // Study: the version 1 default of the restraint comparison is entered
-    // because the file meant it (architecture 20.3).
+    // because the file meant it (architecture 20.3). The choices version 1
+    // did not have stay "not entered". The converged iteration of version 1
+    // is the closed form of version 2: dropped without a note.
     assert_eq!(
-        project.study.restraint_evaluation,
-        Some(RestraintEvaluation::AtCalculatedVoltage)
+        project.study,
+        StudySettings {
+            restraint_evaluation: Some(RestraintEvaluation::AtCalculatedVoltage),
+            capability_sum: None,
+            reactive_with_synchronous: None,
+            parallel_export_paths: None,
+        }
     );
+    assert_eq!(notes_at(&loaded, "study"), Vec::<&str>::new());
     assert!(project.operating_configurations.is_empty());
+    // `exportOnly = true` states nothing in version 2: dropped, no note.
+    assert_eq!(notes_at(&loaded, "nodes[2].component"), Vec::<&str>::new());
 
     let component = |id: &str| &project.nodes.iter().find(|n| n.id == id).unwrap().component;
 
@@ -1372,10 +1382,22 @@ fn v1_file_is_migrated() {
     assert_eq!(e21.current_inputs, ["i"]);
     assert_eq!(e21.voltage_input.as_deref(), Some("v"));
     // The elected option is an override of kind `calculation` with that
-    // option (architecture 20.3).
-    let elected = e21.element_override.as_ref();
-    assert_eq!(elected.map(|o| o.kind), Some(OverrideKind::Calculation));
-    assert_eq!(elected.and_then(|o| o.option.as_deref()), Some("1b"));
+    // option and nothing else (architecture 20.3); no other element has an
+    // override. `scheme = standalone`, `appliedOn = auto` and
+    // `tripsGenerator = true` state nothing: dropped without a note.
+    assert_eq!(e21.element_override, Some(elected("1b")));
+    assert_eq!(
+        relay
+            .elements
+            .iter()
+            .filter(|e| e.element_override.is_some())
+            .count(),
+        1
+    );
+    assert_eq!(
+        notes_at(&loaded, "nodes[13].component.elements[0]"),
+        Vec::<&str>::new()
+    );
     assert_eq!(e21.simulations.len(), 1);
     assert_eq!(e21.simulations[0].max_mvar, Some(1250.0));
     assert_eq!(e21.simulations[0].location, None);
@@ -2600,6 +2622,9 @@ const V1_CASES: &[(&str, &str)] = fixtures!("v1":
     "h-supervisor",
     "i-no-silent-defaults",
     "j-kind-and-curve",
+    "k-statements-not-carried-over",
+    "l-line-not-export-only",
+    "m-study-choices",
 );
 
 fn parse<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> T {
@@ -2982,6 +3007,44 @@ fn v1_case(name: &str) -> LoadedProject {
     loaded
 }
 
+/// Path and message of every migration note, in the order written.
+fn migration_notes(loaded: &LoadedProject) -> Vec<(&str, &str)> {
+    loaded
+        .warnings
+        .iter()
+        .filter(|w| w.code == "migration-note")
+        .map(|w| (w.path.as_str(), w.message.as_str()))
+        .collect()
+}
+
+/// The messages of the migration notes at one path.
+fn notes_at<'a>(loaded: &'a LoadedProject, path: &str) -> Vec<&'a str> {
+    migration_notes(loaded)
+        .into_iter()
+        .filter(|(at, _)| *at == path)
+        .map(|(_, message)| message)
+        .collect()
+}
+
+/// The override that an option elected in version 1 becomes (architecture
+/// 20.3): kind `calculation`, the option, nothing else, the four texts
+/// empty.
+fn elected(option: &str) -> ElementOverride {
+    ElementOverride {
+        kind: OverrideKind::Calculation,
+        application: None,
+        option: Some(option.to_string()),
+        units_behind: None,
+        load: None,
+        voltage_kv: None,
+        statement_type: None,
+        reason: String::new(),
+        reference: String::new(),
+        by: String::new(),
+        date: String::new(),
+    }
+}
+
 fn has_warning(loaded: &LoadedProject, code: &str, path: &str) -> bool {
     loaded
         .warnings
@@ -3031,16 +3094,31 @@ fn every_v1_case_is_tested() {
         "h-supervisor",
         "i-no-silent-defaults",
         "j-kind-and-curve",
+        "k-statements-not-carried-over",
+        "l-line-not-export-only",
+        "m-study-choices",
     ];
     let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
     assert_eq!(files, tested);
     for name in tested {
         let loaded = v1_case(name);
-        assert!(
-            loaded
-                .warnings
-                .iter()
-                .all(|w| w.code == "migration-note" || w.code == "unknown-field"),
+        // Every key of version 1 is carried over, converted or dropped by
+        // the step: nothing but a note is left, and only the two keys that
+        // version 1 did not know either are reported as unknown.
+        let unknown = loaded
+            .warnings
+            .iter()
+            .filter(|w| w.code == "unknown-field")
+            .count();
+        assert_eq!(
+            unknown,
+            if name == "g-unknown-keys" { 2 } else { 0 },
+            "{name}: {:?}",
+            loaded.warnings
+        );
+        assert_eq!(
+            loaded.warnings.len() - unknown,
+            migration_notes(&loaded).len(),
             "{name}"
         );
     }
@@ -3250,18 +3328,18 @@ fn v1_values_without_default_are_written_or_left_open() {
         Some(VoltageUnit::SecondaryVoltsLineToNeutral)
     );
     // An application chosen by hand is not carried over and no override
-    // is written in its place (architecture 20.3).
-    assert_eq!(relay.elements[2].element_override, None);
-    assert!(has_warning(
-        &loaded,
-        "migration-note",
-        "nodes[0].component.elements[2].appliedOnBasis"
-    ));
-    assert!(!has_warning(
-        &loaded,
-        "migration-note",
-        "nodes[0].component.elements[3].appliedOnBasis"
-    ));
+    // is written in its place (architecture 20.3). The note is on the
+    // element and says what to do if another application is meant.
+    assert!(relay.elements.iter().all(|e| e.element_override.is_none()));
+    let by_hand = notes_at(&loaded, "nodes[0].component.elements[2]");
+    assert_eq!(by_hand.len(), 1);
+    assert!(by_hand[0].contains("\"generatingUnit\""), "{by_hand:?}");
+    assert!(by_hand[0].contains("position of the current transformers"));
+    assert!(by_hand[0].contains("override with the application"));
+    assert_eq!(
+        notes_at(&loaded, "nodes[0].component.elements[3]"),
+        Vec::<&str>::new()
+    );
     // The programmed nominal voltage basis of version 1 is written out.
     let basis: Vec<Option<VoltageBasisKind>> = relay
         .inputs
@@ -3284,17 +3362,156 @@ fn v1_values_without_default_are_written_or_left_open() {
         _ => panic!(),
     };
     assert_eq!((count(3), count(4)), (Some(1), Some(20)));
-    // A line that is not export-only has no basis yet: reported.
-    assert!(has_warning(
-        &loaded,
-        "migration-note",
-        "nodes[5].component.exportBasis"
-    ));
-    assert!(!has_warning(
-        &loaded,
-        "migration-note",
-        "nodes[6].component.exportBasis"
-    ));
+    // The statement that a line is not export-only is not carried over,
+    // with a note at the line. No element has a CT on this line, so no
+    // element is told. An export-only line states nothing.
+    let line = notes_at(&loaded, "nodes[5].component");
+    assert_eq!(line.len(), 1);
+    assert!(line[0].contains("now made on each relay"), "{line:?}");
+    assert_eq!(notes_at(&loaded, "nodes[6].component"), Vec::<&str>::new());
+    assert!(migration_notes(&loaded)
+        .iter()
+        .all(|(_, message)| !message.contains("line \"l1\"")));
+}
+
+/// Architecture 20.3, item 4: a statement that version 2 holds only as an
+/// override with its reason is dropped with a note on the element, and no
+/// override is written in its place. The element is then evaluated: nothing
+/// in the migrated file takes it out of the study.
+#[test]
+fn v1_statements_are_not_carried_over() {
+    let loaded = v1_case("k-statements-not-carried-over");
+    let relay = relay_of(&loaded, "r1");
+    let Component::Breaker(breaker) = &loaded.project.nodes[1].component else {
+        panic!()
+    };
+    let trip_unit_element = &breaker.trip_unit.as_ref().unwrap().elements[0];
+    // The only overrides are the two elected options; none is a statement.
+    let overrides: Vec<Option<ElementOverride>> = relay
+        .elements
+        .iter()
+        .chain([trip_unit_element])
+        .map(|e| e.element_override.clone())
+        .collect();
+    assert_eq!(
+        overrides,
+        [None, None, None, Some(elected("8a")), Some(elected("13a"))]
+    );
+    assert!(relay
+        .elements
+        .iter()
+        .chain([trip_unit_element])
+        .all(|e| e.enabled && e.exclusion.is_none()));
+
+    let at = |index: usize| notes_at(&loaded, &format!("nodes[0].component.elements[{index}]"));
+    // `standalone`, `auto` and `true` state nothing: no note.
+    assert_eq!(at(0), Vec::<&str>::new());
+    // Supervisory element of a communication-assisted scheme.
+    assert_eq!(at(1).len(), 1);
+    assert!(at(1)[0].contains("\"commSchemeSupervisorNoTripOnLoss\""));
+    assert!(at(1)[0].contains("evaluated until \"not subject to PRC-025\" is recorded"));
+    // "Does not trip the generator".
+    assert_eq!(at(2).len(), 1);
+    assert!(at(2)[0].contains("does not trip the generator"));
+    assert!(at(2)[0].contains("evaluated until \"not subject to PRC-025\" is recorded"));
+    // Three statements on one element: three notes, and the elected option
+    // is kept beside them.
+    let three = at(3);
+    assert_eq!(three.len(), 3, "{three:?}");
+    assert!(three.iter().any(|m| m.contains("\"gsu\"")));
+    assert!(three
+        .iter()
+        .any(|m| m.contains("\"commSchemeSupervisorTripsOnLoss\"")));
+    assert!(three
+        .iter()
+        .any(|m| m.contains("does not trip the generator")));
+    // The element of a trip unit is migrated by the same rows.
+    let trip_unit = notes_at(&loaded, "nodes[1].component.tripUnit.elements[0]");
+    assert_eq!(trip_unit.len(), 1);
+    assert!(trip_unit[0].contains("does not trip the generator"));
+    // Nothing else is said about this file.
+    assert_eq!(loaded.warnings.len(), 6, "{:?}", loaded.warnings);
+}
+
+/// Architecture 20.3, row of the line that is not export-only: the
+/// statement is dropped with a note at the line, and every element with CTs
+/// on a terminal of the line is told that it is now evaluated.
+#[test]
+fn v1_line_statement_is_not_carried_over() {
+    let loaded = v1_case("l-line-not-export-only");
+    let mut notes: Vec<&str> = migration_notes(&loaded)
+        .into_iter()
+        .filter(|(_, message)| message.contains("export"))
+        .map(|(path, _)| path)
+        .collect();
+    notes.sort_unstable();
+    assert_eq!(
+        notes,
+        [
+            // The line itself; the export-only line `l2` (nodes[6]) has none.
+            "nodes[1].component",
+            // `ct1` has port `a` in the node of port `b` of the line, through
+            // the bus `tap`. `ct2` lies beyond `ct1`: elements[1] has none.
+            "nodes[7].component.elements[0]",
+            // An element that names no CT measures the only CT of its relay.
+            "nodes[8].component.elements[0]",
+            // The breaker of a trip unit plays the role of the CT.
+            "nodes[9].component.tripUnit.elements[0]",
+        ]
+    );
+    let on_line = notes_at(&loaded, "nodes[7].component.elements[0]");
+    assert!(on_line[0].contains("line \"l1\""), "{on_line:?}");
+    assert!(on_line[0].contains("evaluated until \"not subject to PRC-025\" is recorded"));
+    assert!(notes_at(&loaded, "nodes[1].component")[0].contains("now made on each relay"));
+    // No element is taken out of the study by the migration.
+    for id in ["r1", "r2"] {
+        assert!(relay_of(&loaded, id)
+            .elements
+            .iter()
+            .all(|e| e.enabled && e.element_override.is_none() && e.exclusion.is_none()));
+    }
+    // The line carries no statement any more.
+    assert_eq!(
+        loaded.project.nodes[1].component,
+        Component::Line(Line {
+            nominal_kv: Some(345.0),
+            length: String::new()
+        })
+    );
+}
+
+/// Architecture 20.3, rows of the study: the iteration of the standard's
+/// example is not carried over, with a note; a choice that version 1 held
+/// is kept as entered; the choices it did not have stay "not entered".
+#[test]
+fn v1_study_choices_are_entered_or_left_open() {
+    let loaded = v1_case("m-study-choices");
+    assert_eq!(
+        loaded.project.study,
+        StudySettings {
+            restraint_evaluation: Some(RestraintEvaluation::AtFullVoltage),
+            capability_sum: None,
+            reactive_with_synchronous: None,
+            parallel_export_paths: None,
+        }
+    );
+    let notes = migration_notes(&loaded);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert_eq!(notes[0].0, "study");
+    assert!(notes[0].1.contains("closed-form solution"));
+    assert!(notes[0].1.contains("0.999615 against 0.999610 per unit"));
+    assert_eq!(loaded.warnings.len(), 1);
+    // A restraint comparison that is absent or empty is the one version 1
+    // made: the default of version 2 could pass an element version 1 failed.
+    for study in ["{}", r#"{"restraintEvaluation":null}"#] {
+        let loaded = load_project(&format!(r#"{{"schemaVersion":1,"study":{study}}}"#)).unwrap();
+        assert_eq!(
+            loaded.project.study.restraint_evaluation,
+            Some(RestraintEvaluation::AtCalculatedVoltage),
+            "{study}"
+        );
+        assert_eq!(loaded.warnings, [], "{study}");
+    }
 }
 
 #[test]
@@ -3420,7 +3637,10 @@ fn v1_kind_and_curve_that_disagree_are_reported() {
     assert!(note(0)
         .unwrap()
         .contains("definite-time element as kind 50"));
-    assert!(note(0).unwrap().contains("put up for review"));
+    assert!(note(0).unwrap().contains("extends Table 1"));
+    assert!(migration_notes(&loaded)
+        .iter()
+        .all(|(_, message)| !message.contains("review")));
     assert!(note(1).unwrap().contains("ieeeVeryInverse"));
     assert!(note(2).unwrap().contains("ieeeExtremelyInverse"));
     // Entries that agree are not commented on.
