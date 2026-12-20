@@ -14,8 +14,17 @@
 //!   [`NotSupportedCode`] are enums whose JSON form is the stable
 //!   kebab-case text listed in `docs/architecture.md` and in `catalog()`,
 //!   so that a consumer can check every code it handles against the
-//!   exported type. Assumption ids are kebab-case strings (the register is
-//!   data, owner decision D8).
+//!   exported type. Kinds, roles, classes and sources are enums as well.
+//!   Nothing that a consumer needs is held in free text alone
+//!   (architecture 17.3).
+//! - How a result was obtained is part of it: the basis record
+//!   ([`Evaluation::basis`], architecture 22) lists everything that was
+//!   chosen or assumed, by the software or by the engineer, and every
+//!   element, option and calculation step names the entries it rests on by
+//!   their keys.
+//! - What rests on a determination of the engineer is shown beside what the
+//!   tool determines without it ([`OverrideResult`]) and is counted apart
+//!   ([`Summary`], architecture 17.2).
 //! - Lists have a defined order: elements in diagram order (nodes in file
 //!   order, then elements in entry order), options in Table 1 order,
 //!   configurations as defined in architecture 7, diagnostics by severity
@@ -24,10 +33,12 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{Assumption, DiagnosticCode, NotSupportedCode, StatusCode};
+use crate::catalog::{
+    AssumptionEffect, BasisOrigin, DiagnosticCode, NotSupportedCode, StatusCode,
+};
 use crate::model::{
-    Application, Direction, ExclusionId, ProjectInfo, ReactiveKind, RestraintEvaluation,
-    SimulationLocation, StudySettings, TransformerRole,
+    Application, BasisNote, Direction, ExclusionId, OverrideKind, ProjectInfo, ReactiveKind,
+    RestraintEvaluation, SimulationLocation, StatementType, StudySettings, TransformerRole,
 };
 
 // ---------------------------------------------------------------------------
@@ -52,7 +63,8 @@ pub struct Evaluation {
     pub input_fingerprint: String,
     /// Identification and sign-off data as evaluated.
     pub project_info: ProjectInfo,
-    /// Study settings as evaluated.
+    /// Study settings as entered. A compliance choice that is not entered
+    /// is `None` here; the option in effect is in its entry of `basis`.
     pub study: StudySettings,
     /// Operating configurations of the project as understood by the engine.
     pub configurations: ConfigurationBasis,
@@ -64,11 +76,19 @@ pub struct Evaluation {
     /// One entry per node that has a diagnostic, a missing input or a
     /// status, in diagram order.
     pub nodes: Vec<NodeResult>,
-    /// Register entries applied anywhere in this evaluation, in register
-    /// order (owner decision D8).
-    pub assumptions: Vec<Assumption>,
-    /// Diagnostics that do not belong to one element. Element diagnostics
-    /// are in [`ElementResult::diagnostics`]; no diagnostic is listed twice.
+    /// The basis record (architecture 22): one entry for everything that
+    /// was chosen or assumed for a result, by the software or by the
+    /// engineer. In this order: the compliance choices, the entry
+    /// `configurations`, the assumptions of the software that were applied,
+    /// the selections made through inputs, the determinations per element,
+    /// the assumptions of the engineer.
+    pub basis: Vec<BasisEntry>,
+    /// Notes of the engineer whose entry is not in the record, as stored
+    /// and in file order (architecture 22.4). None is dropped silently.
+    pub orphan_notes: Vec<BasisNote>,
+    /// Diagnostics that concern no element. Element diagnostics are in
+    /// [`ElementResult::diagnostics`]; no diagnostic is listed in both
+    /// places.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -81,9 +101,10 @@ pub struct ConfigurationBasis {
     /// of generating units was assumed possible.
     pub enumerated: bool,
     /// The bound of the enumeration (`MAX_ENUMERATED_UNITS`), counted on
-    /// the relevant units of each element. An element above it has
-    /// `OptionResult::all_units_only` or missing inputs on its options
-    /// (architecture 7, item 6).
+    /// the members of the relevant units of each element. For an element
+    /// above it nothing is enumerated: the configurations are a required
+    /// entry and its options have a missing input there (architecture 7,
+    /// item 6).
     pub max_enumerated_units: u32,
     /// The configurations entered in the project, with their units resolved.
     pub entered: Vec<ConfigurationSummary>,
@@ -103,32 +124,45 @@ pub struct ConfigurationSummary {
     pub in_service: Vec<NodeRef>,
 }
 
-/// Counts of enabled elements by status.
+/// Counts of the elements (architecture 17.2). Every enabled element is in
+/// exactly one of the nine counts from `compliant` to `not_applicable`, and
+/// `total` is their sum. What rests on a determination of the engineer is
+/// counted apart: nothing but `compliant` is a pass determined by the tool.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Summary {
     /// Enabled elements.
     pub total: u32,
+    /// `Compliant` by the tool's own determination: no override, or an
+    /// election.
     pub compliant: u32,
+    /// `Compliant` in the run with an override that needs a reason.
+    pub compliant_by_override: u32,
+    /// `NonCompliant` by the tool's own determination: no override, or an
+    /// election.
     pub non_compliant: u32,
+    /// `NonCompliant` in the run with an override that needs a reason.
+    pub non_compliant_by_override: u32,
     pub incomplete: u32,
-    pub excluded: u32,
-    pub not_applicable: u32,
-    /// Elements with the status `notSupported`: the arrangement is outside
-    /// the scope of the tool and nothing is calculated (architecture 16.3).
-    /// Not part of `compliant`.
+    /// Elements whose arrangement is outside the scope of the tool
+    /// (architecture 16.3). Nothing is calculated for them.
     pub not_supported: u32,
-    /// Elements for which the tool gives no verdict of its own and the
-    /// engineer records an evaluation made outside the tool (status
-    /// `entityEvaluated`, code `own-evaluation`). Not part of `compliant`.
+    /// Elements for which the engineer records an evaluation made outside
+    /// the tool (code `own-evaluation`).
     pub entity_evaluated: u32,
-    /// Elements that are not enabled (not part of `total`).
+    pub excluded: u32,
+    /// `NotApplicable`, by the tool or by statement.
+    pub not_applicable: u32,
+    /// Of `not_applicable`: the elements with the code
+    /// `not-subject-by-statement`, a statement of the engineer that the
+    /// tool does not verify.
+    pub not_applicable_by_statement: u32,
+    /// Of the four counts of verdicts: the elements with
+    /// [`ElementResult::extends_table1`].
+    pub extended_beyond_table1: u32,
+    /// Elements that are not enabled. They are in no other count.
     pub disabled: u32,
-    /// Of `not_applicable`, the elements that are outside the standard by a
-    /// statement of the engineer that the tool cannot verify (status code
-    /// `not-subject-by-statement`).
-    pub not_applicable_claimed: u32,
 }
 
 /// Status of an element (exact conditions: architecture 16).
@@ -145,7 +179,8 @@ pub enum Status {
     Incomplete,
     /// An Attachment 1 exclusion applies.
     Excluded,
-    /// The element is outside the standard; `status_code` says why.
+    /// The element is outside the standard, by the location, the direction
+    /// or a statement of the engineer; `status_code` says which.
     NotApplicable,
     /// The arrangement is outside the scope of the tool: at least one
     /// "not supported" reason is not lifted and nothing is calculated
@@ -351,6 +386,12 @@ pub struct DeviceResult {
     /// Worst status of the enabled elements, in the order of architecture
     /// 16.1, note 4. `None` when the device has no enabled element.
     pub status: Option<Status>,
+    /// Number of enabled elements of the device whose status rests on an
+    /// override of any kind (architecture 17.2): a verdict by override, a
+    /// statement, an own evaluation, and an element that is `Excluded` or
+    /// `NotApplicable` only with its override. A whole number; the roll-up
+    /// reads, for example, "Compliant, 2 by override".
+    pub by_override: u32,
     /// Ids of all elements of the device, enabled or not, in entry order.
     pub element_ids: Vec<String>,
     /// Inputs of the device with what is wired to each.
@@ -374,25 +415,13 @@ pub struct InputUse {
     pub installed_ratio: String,
     /// Programmed ratio as text.
     pub programmed_ratio: String,
-    /// True when installed and programmed ratio differ.
+    /// True when installed and programmed ratio differ (architecture 11.3,
+    /// item 1). Reported per input.
     pub mismatch: bool,
-    /// True when the installed ratio has no verified basis.
-    pub installed_unverified: bool,
-    /// Current inputs in the derivation of an element: the ratio that
-    /// converts the relay current of the element to primary amperes when
-    /// the whole current flows through the CTs of this input,
-    /// `CTR_i x CTR_p,ref / CTR_p` (architecture 11.4). Equal to the
-    /// installed ratio for an element with one input. `None` when a ratio
-    /// is missing, for voltage inputs and in `DeviceResult.inputs`.
-    /// Dimensionless.
-    pub effective_ratio: Option<Quantity>,
-    /// True for the reference input of the element: the first current input
-    /// it names, whose programmed ratio is the base of its settings.
+    /// True for the reference input of the element    /// True for the reference input of the element: the first current input
+    /// it names, whose ratios convert its settings (architecture 11.4).
+    /// False for every other input and in `DeviceResult.inputs`.
     pub reference: bool,
-    /// True for the input whose effective ratio is used for
-    /// `actualPrimary`: the lowest of the element's inputs, the first one
-    /// among equals.
-    pub governs: bool,
 }
 
 /// Roll-up for one node of the diagram.
@@ -447,22 +476,14 @@ pub enum FunctionCode {
     TripUnitInstantaneous,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum ApplicationSource {
-    /// Derived from the relay location on the diagram.
-    Derived,
-    /// `ProtectionElement.applied_on` overrides the derived application.
-    UserOverride,
-}
-
 /// Why an option governs (owner decision D1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum GoverningBasis {
-    /// The entity elected the option (`option_override`).
+    /// The engineer named the option: an election inside the derived cell,
+    /// or the option of an override that needs a reason (architecture
+    /// 16.4).
     Elected,
     /// No option elected: the passing option with the largest margin.
     LargestMargin,
@@ -471,7 +492,7 @@ pub enum GoverningBasis {
     SmallestShortfall,
 }
 
-/// Result for one protective element.
+/// Result for one protective element (architecture 17.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -484,26 +505,43 @@ pub struct ElementResult {
     /// False: listed only; `status` is `NotApplicable` with code
     /// `element-disabled` and nothing else is filled in.
     pub enabled: bool,
+    /// The element type as reported (architecture 9.1).
     pub function: FunctionCode,
     /// Display form of `function`, e.g. `21`, `51V-R`, `67 (time)`.
     pub function_text: String,
     pub direction: Direction,
-    pub trips_generator: bool,
     pub setting_group: String,
 
+    /// With an override that needs a reason, the status, its code and its
+    /// reason are those of the run with the override (architecture 16.1,
+    /// note 1); the outcome without it is in `override_result`.
     pub status: Status,
     /// Code of the condition that decided the status (architecture 16.2).
     pub status_code: StatusCode,
     /// The same as a sentence.
     pub status_reason: String,
+    /// True when the status is a verdict and `basis` names at least one
+    /// entry with `extends_table1`: the element is evaluated although no
+    /// row of Table 1 is written for its relay type at its location or for
+    /// its arrangement. The mark "extends Table 1" is shown beside the
+    /// status.
+    pub extends_table1: bool,
+    /// The "not supported" reasons of the element, in the order of the
+    /// table of architecture 16.3. Empty for an arrangement within the
+    /// scope of the tool. A reason that is not lifted makes the element
+    /// `NotSupported`.
+    pub not_supported: Vec<NotSupportedReason>,
+    /// Present for an override that needs a reason, also an invalid one:
+    /// what the engineer set, beside what the tool determines without it.
+    /// `None` for an election and for an element without an override.
+    pub override_result: Option<OverrideResult>,
 
     /// How the engine located the element. `None` only for a disabled
     /// element.
     pub derivation: Option<Derivation>,
+    /// The application in effect. Whether the engineer selected it is read
+    /// from `override_result.fields`.
     pub application: Option<Application>,
-    pub application_source: ApplicationSource,
-    /// Sentence that explains the application.
-    pub application_basis: String,
     /// Generation behind the element, all units in service.
     pub generation: Option<GenerationBehind>,
     /// Class `uat` only: the unit auxiliary transformers of the element
@@ -517,55 +555,31 @@ pub struct ElementResult {
     /// Every setting of the element converted to relay and primary
     /// quantities.
     pub settings: Vec<SettingInterpretation>,
-    /// All options of the application, calculable or not, in Table 1 order.
+    /// All options of the cell of the application and the relay type, and
+    /// an option elected outside it, calculable or not, in Table 1 order.
     pub options: Vec<OptionResult>,
-    /// Option that decides the verdict.
+    /// Option that decides the verdict. `None` without a verdict of the
+    /// run this result holds.
     pub governing_option: Option<String>,
     pub governing_basis: Option<GoverningBasis>,
     /// Ids of every available option the setting meets.
     pub options_met: Vec<String>,
-    /// `option_override` as entered, when valid.
+    /// The option the engineer named, when it is valid: an election, or
+    /// the option of an override.
     pub elected_option: Option<String>,
-    /// The verdict under every combination of the programmed and the
-    /// installed value of each ratio that is mismatched and not verified
-    /// (architecture 11.3, item 4). Empty when the element has no such
-    /// ratio. The first entry takes every installed ratio as drawn and is
-    /// the source of every other number of this result.
-    pub ratio_alternatives: Vec<RatioAlternative>,
-
-    /// The "not supported" reasons of the element, in the order of the
-    /// table of architecture 16.3. Empty for an arrangement within the
-    /// scope of the tool. A reason that is not lifted makes the element
-    /// `NotSupported`.
-    pub not_supported: Vec<NotSupportedReason>,
+    /// The exclusion claim and its check (architecture 15).
     pub exclusion: Option<ExclusionResult>,
-    /// Ids of the assumptions applied to this element (owner decision D8).
-    pub assumptions: Vec<String>,
+    /// Keys of the entries of [`Evaluation::basis`] that apply to the
+    /// element, in the order of the record (architecture 22, rule 8).
+    /// Empty for a disabled element.
+    pub basis: Vec<String>,
     /// Missing inputs of the element and of its options, without
     /// duplicates.
     pub missing: Vec<MissingInput>,
     pub rx_plot: Option<RxPlot>,
     pub tcc_plot: Option<TccPlot>,
+    /// Every diagnostic that concerns the element, once.
     pub diagnostics: Vec<Diagnostic>,
-}
-
-/// The verdict of an element under one combination of ratios (architecture
-/// 11.3, item 4).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct RatioAlternative {
-    /// Ids of the relay inputs whose programmed ratio is taken to be the
-    /// installed one in this combination, in the order of the element's
-    /// current inputs, then its voltage input. Empty: every installed ratio
-    /// is as drawn.
-    pub programmed_taken_for: Vec<String>,
-    /// `Compliant` or `NonCompliant`: the verdict of architecture 10.3 with
-    /// these ratios.
-    pub status: Status,
-    /// Governing option of that verdict and its margin.
-    pub governing_option: Option<String>,
-    pub margin_percent: Option<Quantity>,
 }
 
 /// Outcome of removing the relay's current transformers from the network.
@@ -596,8 +610,6 @@ pub enum LocationClass {
     /// High side of the GSU, or an Element that connects the GSU to the
     /// Transmission system.
     Interconnection,
-    /// On a line that is not used exclusively to export energy.
-    TransmissionLine,
     /// No generating unit behind the relay.
     NoGeneration,
 }
@@ -612,7 +624,8 @@ pub enum GenerationType {
 }
 
 /// How the engine located the element on the diagram: the cut, the two
-/// sides, the path to the grid and the transformers on it.
+/// sides, the generator zone, the row of the table of architecture 6 that
+/// decided, the path to the grid and the transformers on it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -642,25 +655,17 @@ pub struct Derivation {
     pub relay_location_node_ids: Vec<String>,
     pub location_class: Option<LocationClass>,
     pub generation_type: Option<GenerationType>,
-    /// The walks of architecture 5.4, one per node of the cut: grid-ward
-    /// walks first, each group in file order of the start node. Empty where
-    /// the walks were not made.
-    pub walks: Vec<WalkEnd>,
-    /// Whether the element is "on the GSU" and "at a unit" (architecture
-    /// 5.4), as the walks show. `None` where the walks were not made.
-    pub on_gsu: Option<bool>,
-    pub at_unit: Option<bool>,
-    /// Applications the location admits before the relay type and
-    /// `applied_on` decide (architecture 6): two entries for an element
-    /// that is both on the GSU and at a unit, otherwise one.
-    pub application_candidates: Vec<Application>,
+    /// Node ids of the generating units of the generator zone, `Z`
+    /// (architecture 5.4), in file order. The units behind, `B`, are among
+    /// `behind_node_ids`.
+    pub zone_unit_ids: Vec<String>,
+    /// The row of the table of architecture 6 that decided the class and
+    /// the application, 1 to 11. A whole number, printed as it is. `None`
+    /// where the derivation did not reach the table.
+    pub application_rule: Option<u8>,
     /// `location` a simulation result must have to be used by this element
     /// (architecture 8.7). `None` where no simulation option exists.
     pub simulation_location: Option<SimulationLocation>,
-    /// Equipment the relay is applied on: the first generating unit,
-    /// transformer, line or bus reached from the cut along the unbranched
-    /// series path.
-    pub applied_on_element: Option<NodeRef>,
     /// Nominal voltage at the relay location, with the node it was read
     /// from.
     pub nominal_kv: Option<Quantity>,
@@ -672,67 +677,6 @@ pub struct Derivation {
     pub transformers: Vec<TransformerOnPath>,
     /// The derivation as one paragraph.
     pub description: String,
-}
-
-/// Side of the cut on which a walk of architecture 5.4 starts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum WalkDirection {
-    /// The walk starts at a grid-side node of the cut.
-    GridWard,
-    /// The walk starts at a unit-side node of the cut.
-    UnitWard,
-}
-
-/// What ended a walk (architecture 5.4, table of the procedure).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum WalkEndKind {
-    /// Rule 1: a node that holds a `bus` symbol.
-    Bus,
-    /// Rule 2: port `t` of one generating unit with nothing else on the
-    /// node than VTs.
-    Unit,
-    /// Rule 3: a node that holds a `grid` symbol.
-    Grid,
-    /// Rules 2, 4 and 6: a node where the current divides.
-    Tap,
-    /// Rule 5: a node with no exit.
-    DeadEnd,
-    /// Rule 8: a terminal of a transformer.
-    TransformerTerminal,
-    /// Rule 9: a terminal of a line that is not a plant conductor.
-    LineTerminal,
-}
-
-/// One walk of architecture 5.4 and where it ended. The walks are what
-/// decides "on the GSU", "at a unit" and "on a line"; they are reported so
-/// that no consumer repeats the topology rules.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct WalkEnd {
-    pub direction: WalkDirection,
-    /// Diagram nodes that have a terminal in the electrical node of the cut
-    /// where the walk starts, in file order.
-    pub start_node_ids: Vec<String>,
-    pub end: WalkEndKind,
-    /// The equipment at which the walk ended: the bus, the generating
-    /// unit, the grid symbol, the transformer or the line. `None` for a tap
-    /// or a dead end, which are described by `end_node_ids`.
-    pub ended_at: Option<NodeRef>,
-    /// Port of `ended_at` that the walk reached (`hv`, `lv`, `w1` to `w3`,
-    /// `a`, `b`, `t`). `None` where the equipment has one terminal for the
-    /// walk (bus, grid) and for a tap or a dead end.
-    pub port: Option<String>,
-    /// Diagram nodes that have a terminal in the electrical node where the
-    /// walk ended, in file order.
-    pub end_node_ids: Vec<String>,
-    /// Breakers, CTs and plant conductors the walk passed through, in the
-    /// order passed.
-    pub passed: Vec<NodeRef>,
 }
 
 /// A transformer between the relay and the grid, as used.
@@ -797,16 +741,14 @@ pub struct ImpedanceUsed {
 }
 
 /// A unit auxiliary transformer of an element of class `uat` and how it
-/// entered Options 13a and 13b (architecture 9.4).
+/// entered Options 13a and 13b (architecture 9.4). Only the UATs of the
+/// element are listed; no limit is formed over other equipment on the same
+/// feeder.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct UatUse {
     pub transformer: NodeRef,
-    /// Role of the transformer. `uat` except on a feeder that also
-    /// supplies other transformers (reason `shared-uat-feeder`,
-    /// architecture 16.3): those are listed too.
-    pub role: Option<TransformerRole>,
     /// Maximum nameplate rating used by Option 13a, MVA (winding `w1` of a
     /// three-winding transformer).
     pub max_mva: Option<Quantity>,
@@ -986,9 +928,6 @@ pub struct SettingInterpretation {
     pub ct_mismatch: bool,
     /// True when programmed and installed VT ratio differ.
     pub vt_mismatch: bool,
-    /// True when a mismatch exists and an installed ratio has no verified
-    /// basis.
-    pub mismatch_unverified: bool,
     pub steps: Vec<CalcStep>,
 }
 
@@ -1049,17 +988,15 @@ pub struct OptionResult {
     pub availability: Availability,
     pub availability_reason: String,
     pub missing: Vec<MissingInput>,
-    /// True when the entity elected this option.
+    /// True when the engineer named this option (`elementOverride.option`).
     pub elected: bool,
     /// True when this option decides the verdict.
     pub governing: bool,
+    /// True when the criterion of the option was entered by the engineer
+    /// (`elementOverride.load`, architecture 9.4) and not formed by the
+    /// tool from the generation behind the element.
+    pub entered_criterion: bool,
 
-    /// True when no configuration is entered, the element has more than
-    /// `MAX_ENUMERATED_UNITS` relevant units and this option was evaluated
-    /// for every unit in service alone, because that case is the most
-    /// restrictive one for it (architecture 7, item 6). `configurations`
-    /// then holds that one outcome.
-    pub all_units_only: bool,
     /// One outcome per operating configuration evaluated (owner decision
     /// D2). The most restrictive one is the option's result and is the
     /// source of the fields below.
@@ -1084,8 +1021,9 @@ pub struct OptionResult {
     pub restraint: Option<RestraintOutcome>,
     /// 21 only, and Option 5b.
     pub characteristic: Option<CharacteristicOutcome>,
-    /// Ids of the assumptions applied to this option.
-    pub assumptions: Vec<String>,
+    /// Keys of the entries of [`Evaluation::basis`] applied to this option:
+    /// the union over its steps (architecture 17.1).
+    pub basis: Vec<String>,
     pub notes: Vec<String>,
 }
 
@@ -1109,6 +1047,10 @@ pub enum VoltageKind {
     LineNominal,
     /// No voltage enters the limit (Option 13b uses a measured current).
     NotUsed,
+    /// Entered by the engineer in the override of the element
+    /// (`elementOverride.voltageKv`) and used as it is: no per-unit value,
+    /// no ratio product and no method.
+    EnteredByEngineer,
 }
 
 /// Where a nominal voltage was read from.
@@ -1145,35 +1087,14 @@ pub struct VoltageBasis {
     /// Ids of the transformers whose ratio is a factor, in path order; the
     /// details are in `Derivation.transformers`.
     pub ratio_transformer_ids: Vec<String>,
-    /// Calculated voltages: the method actually used.
+    /// Calculated voltages: the method used.
     pub method: Option<VoltageMethod>,
     /// Calculated voltages: number of iterations (0 for the closed form).
+    /// A whole number, printed as it is.
     pub iterations: Option<u32>,
-    /// Calculated voltages through GSU transformers in parallel: the group
-    /// and the impedance that replaced the impedance of one transformer
-    /// (architecture 8.5). `None` for a single transformer.
-    pub parallel_group: Option<ParallelGroupUse>,
     /// Simulated voltages: reference, date and case of the simulation.
     pub simulation_reference: String,
     pub text: String,
-}
-
-/// A parallel group of GSU transformers as used by a calculated voltage
-/// (architecture 8.5).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ParallelGroupUse {
-    /// The transformers of the group, in file order.
-    pub transformers: Vec<NodeRef>,
-    /// MVA base of the impedance below: that of the first transformer.
-    pub base_mva: Quantity,
-    /// `1 / sum(Y_j)` of the group, per unit on `base_mva`.
-    pub r_pu: Quantity,
-    pub x_pu: Quantity,
-    /// The transformer with the lowest in-service ratio, whose ratio is
-    /// used for the voltage at the relay.
-    pub ratio_transformer: NodeRef,
 }
 
 /// Method of a calculated ("b") voltage as carried out.
@@ -1181,11 +1102,10 @@ pub struct ParallelGroupUse {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum VoltageMethod {
-    /// Closed form with complex impedance (D5).
+    /// Closed form with complex impedance (architecture 8.5).
     ExactClosedForm,
-    /// The standard's iteration from 0.95 per unit to less than 1 % change.
-    StandardOnePercent,
-    /// Iteration of the three-winding star equivalent to convergence (D4).
+    /// Iteration of the three-winding star equivalent to convergence
+    /// (architecture 8.6).
     ThreeWindingStar,
 }
 
@@ -1213,10 +1133,8 @@ pub struct ConfigurationOutcome {
     /// Generating units in service whose output flows through the
     /// transformer of the voltage calculation.
     pub in_service_through_transformer: Vec<String>,
-    /// Calculated ("b") voltages only: the transformers of role GSU that
-    /// carry that output, each with its share. One entry with share 1 for
-    /// a single transformer; several for transformers in parallel
-    /// (architecture 8.5).
+    /// Calculated ("b") voltages only: the flow through the GSU transformer
+    /// of the voltage calculation (architecture 8.5).
     pub transformer_flows: Vec<TransformerFlow>,
     pub load: Option<LoadPoint>,
     pub voltage_kv: Option<Quantity>,
@@ -1245,10 +1163,6 @@ pub struct ConfigurationOutcome {
 #[ts(export)]
 pub struct TransformerFlow {
     pub transformer: NodeRef,
-    /// Magnitude of the share of the total current, 0 to 1: admittance of
-    /// this transformer over the sum of the admittances of the parallel
-    /// group, on a common base. Dimensionless.
-    pub share: Quantity,
     /// Real and Reactive Power entering the low-voltage terminals of this
     /// transformer, MW and Mvar.
     pub mw: Quantity,
@@ -1274,9 +1188,13 @@ pub struct CalcStep {
     /// Angle of a complex result, degrees; raw, like `value`.
     pub angle_deg: Option<f64>,
     pub unit: Option<Unit>,
-    /// Citation: table row, equation or page of the standard, or an
-    /// assumption id.
+    /// Citation: table row, equation or page of the standard.
     pub reference: String,
+    /// Keys of the entries of [`Evaluation::basis`] that the step applies:
+    /// register entries (`assumption:<id>`) and compliance choices
+    /// (`choice:<id>`). A step that uses a value of the override says so in
+    /// its text.
+    pub basis: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1321,7 +1239,8 @@ pub struct Limit {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RestraintOutcome {
-    /// Comparison that decides `pass` (study setting).
+    /// Comparison that decides `pass`: the option in effect of the choice
+    /// `restrained-overcurrent-voltage`.
     pub deciding: RestraintEvaluation,
     /// Full restraint voltage in primary kV.
     pub full_restraint_kv: Option<Quantity>,
@@ -1366,8 +1285,8 @@ pub struct CharacteristicOutcome {
     pub limiting_current: Option<Quantity>,
     /// Option 5b: the capability current at that time by the arithmetic sum
     /// and by the vector sum of the standard's example (architecture 14.3).
-    /// Both are reported whichever `study.capabilitySum` selects for the
-    /// test.
+    /// Both are reported whichever option of the choice `capability-sum` is
+    /// in effect for the test.
     pub capability_arithmetic: Option<Quantity>,
     pub capability_vector: Option<Quantity>,
     pub text: String,
@@ -1397,6 +1316,203 @@ pub enum CharacteristicOrientation {
 }
 
 // ---------------------------------------------------------------------------
+// The engineer's determination
+// ---------------------------------------------------------------------------
+
+/// What the engineer set for an element in place of the tool, beside what
+/// the tool determines without it (architecture 16.4). Present for every
+/// override that needs a reason; an election has none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OverrideResult {
+    /// Kind of the override, as entered.
+    pub kind: OverrideKind,
+    /// Kind `notSubject`: the statement, as entered. `None` for another
+    /// reason and for the other kinds.
+    pub statement_type: Option<StatementType>,
+    /// True when the override enters every quantity of the limit, so that
+    /// nothing of the derivation is needed (architecture 16.4).
+    pub self_contained: bool,
+    /// One entry for every calculation field that is entered, in the order
+    /// `application`, `option`, `unitsBehind`, `load`, `voltageKv`. Empty
+    /// for the kinds `notSubject` and `ownEvaluation`.
+    pub fields: Vec<OverriddenField>,
+    /// The outcome of the run without the override.
+    pub without_override: WithoutOverride,
+    /// Reason, reference, author and date of the override, as entered.
+    pub reason: String,
+    pub reference: String,
+    pub by: String,
+    pub date: String,
+}
+
+/// One calculation field of an override: what the engineer entered and
+/// what the tool determines without the override.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OverriddenField {
+    pub field: OverrideField,
+    /// The entered value as text for a person, written by the engine with
+    /// the rules of architecture 17.4. Never parsed.
+    pub entered: String,
+    /// The value of the run without the override, as text: the application
+    /// the tool derives, the governing option, the units behind, the
+    /// criterion, the voltage. `None` where the tool has none.
+    pub determined: Option<String>,
+    /// Entered over determined, for `load` (magnitudes) and `voltageKv`,
+    /// where both exist. Dimensionless.
+    pub ratio: Option<Quantity>,
+}
+
+/// The calculation fields of an override (`ElementOverride`), in the order
+/// in which [`OverrideResult::fields`] lists them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OverrideField {
+    Application,
+    Option,
+    UnitsBehind,
+    Load,
+    VoltageKv,
+}
+
+/// The outcome of the run without the override (architecture 16.1, note 1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WithoutOverride {
+    pub status: Status,
+    pub status_code: StatusCode,
+    /// The application the tool derives, where it derives one.
+    pub application: Option<Application>,
+    /// Governing option and its margin, when that run ends in a verdict.
+    pub governing_option: Option<String>,
+    /// Percent, with sign.
+    pub margin_percent: Option<Quantity>,
+    /// Codes of the "not supported" reasons raised in that run.
+    pub not_supported: Vec<NotSupportedCode>,
+    /// Codes of the Errors that decided, when that run ends in `Incomplete`
+    /// with the code `model-error`: each code once, in the order of the
+    /// table of architecture 18. Empty otherwise.
+    pub errors: Vec<DiagnosticCode>,
+}
+
+// ---------------------------------------------------------------------------
+// The basis record
+// ---------------------------------------------------------------------------
+
+/// One entry of the basis record (architecture 22): something that was
+/// chosen or assumed for a result, by the software or by the engineer. An
+/// entry carries its full text, so that an evaluation is self-contained
+/// and the report prints the text that was in force when it was
+/// calculated. A consumer reads the key, the kind, the source and the
+/// origin and prints the texts as they are.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BasisEntry {
+    /// Unique in the record. Its form is given by the kind: `choice:<id>`,
+    /// `configurations`, `assumption:<id>`, `input:<id>`,
+    /// `elected:<elementId>`, `override:<elementId>`,
+    /// `exclusion:<elementId>`, `user:<id>`.
+    pub key: String,
+    pub kind: BasisKind,
+    /// Shown as "default of the software" or "selected by the engineer".
+    pub source: BasisSource,
+    /// Shown as "text of the standard", "worked example", "engineering
+    /// judgement" or "choice of the engineer".
+    pub origin: BasisOrigin,
+    /// True when, by the entry, the element is evaluated although no row
+    /// of Table 1 is written for its relay type at its location or for its
+    /// arrangement.
+    pub extends_table1: bool,
+    /// Short name.
+    pub title: String,
+    /// What is in effect, as a sentence. For an entry the software made it
+    /// is the software's own text; it is always printed.
+    pub statement: String,
+    /// What is in effect, in a fixed short form written by the engine: the
+    /// option of a choice, the entered values, the devices drawn open. A
+    /// note of the engineer is held against it.
+    pub state: String,
+    /// The passage of the standard, the section of the design rules, or the
+    /// reference the engineer entered.
+    pub reference: String,
+    /// For a register entry and for a choice. `None` for every other kind.
+    pub effect: Option<AssumptionEffect>,
+    /// Text for the reader: the input, the choice or the override that
+    /// changes what is in effect, or that it is fixed.
+    pub how_to_change: String,
+    /// Who and when, where the engineer's record holds them: an override,
+    /// an elected option, an assumption of the engineer. Empty otherwise.
+    pub by: String,
+    pub date: String,
+    /// Ids of the elements the entry applies to, in file order. Empty: the
+    /// entry holds for the whole study.
+    pub applies_to: Vec<String>,
+    /// The note of the engineer on this entry, for the kinds `choice`,
+    /// `softwareAssumption`, `inputSelection` and
+    /// `operatingConfigurations`.
+    pub note: Option<EngineerNote>,
+}
+
+/// What an entry of the basis record is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum BasisKind {
+    /// A compliance choice (architecture 22.2).
+    Choice,
+    /// An entry of the register of the software's assumptions
+    /// (architecture 22.1).
+    SoftwareAssumption,
+    /// An input of the closed list of architecture 22.3.
+    InputSelection,
+    /// The one entry `configurations` (architecture 7).
+    OperatingConfigurations,
+    /// An election inside the derived cell.
+    ElectedOption,
+    /// An override that needs a reason.
+    ElementOverride,
+    /// An exclusion claim, or a trip unit stated non-adjustable.
+    Exclusion,
+    /// An assumption of the engineer (architecture 22.4).
+    UserAssumption,
+}
+
+/// Who set what an entry of the basis record states.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum BasisSource {
+    /// The default of the software: nothing was entered.
+    SoftwareDefault,
+    /// Selected or entered by the engineer, also where the selection equals
+    /// the default.
+    UserSelected,
+}
+
+/// The note of the engineer on an entry the software made (architecture
+/// 22.4). It is printed with the software's statement, never in its place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct EngineerNote {
+    pub text: String,
+    /// The state of the entry when the note was written.
+    pub written_for: String,
+    /// True when `written_for` equals the present `state` of the entry,
+    /// character for character. A note that is not current is printed with
+    /// what it was written for.
+    pub current: bool,
+    pub by: String,
+    pub date: String,
+}
+
+// ---------------------------------------------------------------------------
 // Not supported, exclusion
 // ---------------------------------------------------------------------------
 
@@ -1414,9 +1530,9 @@ pub struct NotSupportedReason {
     pub way_forward: String,
     /// Ids of the nodes concerned.
     pub related: Vec<String>,
-    /// True when an override of the engineer supplies what the reason left
-    /// open: the element is then evaluated with the override and the reason
-    /// stays in the list.
+    /// True when an override of kind `calculation` supplies what the reason
+    /// left open: the element is then evaluated with the override and the
+    /// reason stays in the list.
     pub lifted: bool,
 }
 
@@ -1434,6 +1550,7 @@ pub enum ExclusionCheck {
     Failed,
 }
 
+/// An exclusion claim of Attachment 1 and its check (architecture 15).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -1446,12 +1563,18 @@ pub struct ExclusionResult {
     pub justification: String,
     pub evidence_reference: String,
     pub check: ExclusionCheck,
-    /// What was checked, with the numbers.
+    /// What was checked, with the numbers; with an override of kind
+    /// `calculation` it says that the check was made with the values of
+    /// the override.
     pub check_detail: String,
     /// Exclusion 3 only: the supervised element named by the claim and what
     /// the engine found for it. `None` for every other exclusion and when
     /// no element is named.
     pub supervised_element: Option<SupervisedElement>,
+    /// Exclusion 3 only: true when the supervised element is `Compliant`
+    /// by an override that needs its reason. The exclusion holds, and the
+    /// result says on what it rests (architecture 15, rule 9).
+    pub supervised_by_override: bool,
     /// True when the exclusion decides the status (`Excluded`).
     pub effective: bool,
 }
@@ -1476,7 +1599,7 @@ pub struct SupervisedElement {
     pub valid: bool,
     /// Status and status code of the named element in this evaluation.
     /// `None` when it is not valid. The exclusion holds only for an enabled
-    /// element with status `Compliant`.
+    /// element with status `Compliant`, by the tool or by override.
     pub status: Option<Status>,
     pub status_code: Option<StatusCode>,
 }
