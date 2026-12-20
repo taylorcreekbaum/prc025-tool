@@ -2,7 +2,7 @@
  "id": "v25-two-plants-on-one-grid",
  "title": "Two plants on one grid symbol: the relays on the two export lines of plant A do not count the units of plant B",
  "source": "Findings V-25 and VB-21; architecture 5.3 (outcome bothSidesReachGrid) and 22.2 (choice parallel-export-paths); PRC-025-2 Attachment 1, multiple lines",
- "notes": "Plant A (180 MW reported, 200 MVA at 0.9 pf) exports over two lines to the grid symbol; plant B (450 MW, 500 MVA at 0.9 pf) over a third line to the same symbol. Removing CT-A1 does not split the network: the relay is on one of several export paths. Under the default of the choice parallel-export-paths, behind is every node connected to the cut without passing a node that holds a grid symbol: plant A alone (unit g-a). Option 15a at 0.85 x 230 kV: plant A gives I_lim = 954.9 A, and the pickup of 960 A meets it (+0.5 %): Compliant, with the mark 'extends Table 1' and without a 'not supported' reason. With every connected unit counted, plant B would be added through the grid symbol and the limit would be 3342.1 A (-71.3 %), a criterion that is not that of the plant. The verdict needs no record of the engineer: ra-51-accepted and ra-51-misspelt are entered exactly like ra-51, without an override, and the three elements hold the same expected result.",
+ "notes": "Plant A (180 MW reported, 200 MVA at 0.9 pf) exports over two lines to the grid symbol; plant B (450 MW, 500 MVA at 0.9 pf) over a third line to the same symbol. Removing CT-A1 does not split the network: the relay is on one of several export paths. Under the default of the choice parallel-export-paths, behind is every node connected to the cut without passing a node that holds a grid symbol: plant A alone (unit g-a). Option 15a at 0.85 x 230 kV: plant A gives I_lim = 954.9 A, and the pickup of 960 A meets it (+0.5 %): Compliant, with the mark 'extends Table 1' and without a 'not supported' reason. With every connected unit counted, plant B would be added through the grid symbol and the limit would be 3342.1 A (-71.3 %), a criterion that is not that of the plant. The verdict needs no record of the engineer: ra-51 carries no override.",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -173,36 +173,6 @@
         }
        },
        "currentInputs": []
-      },
-      {
-       "id": "ra-51-accepted",
-       "label": "ra-51-accepted",
-       "function": {
-        "type": "overcurrent",
-        "kind": "time51",
-        "pickup": 4.0,
-        "unit": "secondaryAmps",
-        "curve": {
-         "family": "ieeeVeryInverse",
-         "timeDial": 3.0
-        }
-       },
-       "currentInputs": []
-      },
-      {
-       "id": "ra-51-misspelt",
-       "label": "ra-51-misspelt",
-       "function": {
-        "type": "overcurrent",
-        "kind": "time51",
-        "pickup": 4.0,
-        "unit": "secondaryAmps",
-        "curve": {
-         "family": "ieeeVeryInverse",
-         "timeDial": 3.0
-        }
-       },
-       "currentInputs": []
       }
      ]
     }
@@ -346,48 +316,6 @@
  "expected": {
   "elements": {
    "ra-51": {
-    "locationClass": "interconnection",
-    "application": "interconnectionSync",
-    "split": "bothSidesReachGrid",
-    "notSupported": [],
-    "extendsTable1": true,
-    "unitsBehind": [
-     "g-a"
-    ],
-    "options": {
-     "15a": {
-      "availability": "available",
-      "limit": 954.9,
-      "unit": "A primary",
-      "met": true,
-      "marginPercent": 0.5
-     }
-    },
-    "status": "compliant",
-    "statusCode": "meets-option"
-   },
-   "ra-51-accepted": {
-    "locationClass": "interconnection",
-    "application": "interconnectionSync",
-    "split": "bothSidesReachGrid",
-    "notSupported": [],
-    "extendsTable1": true,
-    "unitsBehind": [
-     "g-a"
-    ],
-    "options": {
-     "15a": {
-      "availability": "available",
-      "limit": 954.9,
-      "unit": "A primary",
-      "met": true,
-      "marginPercent": 0.5
-     }
-    },
-    "status": "compliant",
-    "statusCode": "meets-option"
-   },
-   "ra-51-misspelt": {
     "locationClass": "interconnection",
     "application": "interconnectionSync",
     "split": "bothSidesReachGrid",

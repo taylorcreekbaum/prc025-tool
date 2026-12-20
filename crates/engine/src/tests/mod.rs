@@ -1600,7 +1600,10 @@ fn a_list_is_not_read_as_an_object() {
         // An enumeration is a text, not an object that holds the text as
         // its key.
         assert_eq!(
-            invalid_project(&file("study", json!({ "restraintEvaluation": { "atFullVoltage": null } }))),
+            invalid_project(&file(
+                "study",
+                json!({ "restraintEvaluation": { "atFullVoltage": null } })
+            )),
             "study.restraintEvaluation: invalid type: map, expected a string",
             "version {version}"
         );
@@ -1622,8 +1625,16 @@ fn a_list_is_not_read_as_an_object() {
             element(json!({ "elementOverride": { "kind": "calculation", "load": [100.0, 20.0] } })),
             "nodes[0].component.elements[0].elementOverride.load",
         ),
-        ("assumptions", json!([["ua-1", "", "A statement"]]), "assumptions[0]"),
-        ("basisNotes", json!([["choice:capability-sum", "A note"]]), "basisNotes[0]"),
+        (
+            "assumptions",
+            json!([["ua-1", "", "A statement"]]),
+            "assumptions[0]",
+        ),
+        (
+            "basisNotes",
+            json!([["choice:capability-sum", "A note"]]),
+            "basisNotes[0]",
+        ),
         (
             "operatingConfigurations",
             json!([["all", "All units", ["g1"]]]),
@@ -1636,7 +1647,10 @@ fn a_list_is_not_read_as_an_object() {
         );
     }
     assert_eq!(
-        invalid_project(&file("study", json!({ "capabilitySum": { "arithmetic": null } }))),
+        invalid_project(&file(
+            "study",
+            json!({ "capabilitySum": { "arithmetic": null } })
+        )),
         "study.capabilitySum: invalid type: map, expected a string"
     );
 }
@@ -1977,118 +1991,285 @@ fn fingerprint_ignores_layout_and_follows_study_data() {
 
 /// Architecture 21.2: everything the engineer chose or determined is part
 /// of the fingerprint, so that a report is tied to the basis it prints.
+///
+/// The test walks the written sample and makes every change it can, one at
+/// a time: each value replaced by another one, each entered value taken
+/// back to "not entered", each list shortened by one entry. The fingerprint
+/// follows every change, except in the display-only keys (architecture
+/// 20.1, item 6) and in the port of an edge end on a bus (architecture
+/// 3.1), where it stays. A field that drops out of the fingerprint fails
+/// here, whichever it is.
 #[test]
 fn fingerprint_follows_what_the_engineer_chose_or_determined() {
+    use serde::Deserialize;
+
     let project = samples::full_project();
     let base = study_fingerprint(&project);
-    fn elements(project: &mut Project) -> &mut Vec<ProtectionElement> {
-        project
-            .nodes
-            .iter_mut()
-            .find_map(|node| match &mut node.component {
-                Component::Relay(relay) => Some(&mut relay.elements),
-                _ => None,
-            })
-            .expect("the sample has a relay")
+    let written = serde_json::to_value(&project).unwrap();
+
+    // Every place of the written project with its JSON pointer.
+    fn places<'a>(value: &'a Value, at: &str, out: &mut Vec<(String, &'a Value)>) {
+        match value {
+            Value::Object(map) => {
+                for (key, child) in map {
+                    places(child, &format!("{at}/{key}"), out);
+                }
+            }
+            Value::Array(items) => {
+                for (index, child) in items.iter().enumerate() {
+                    places(child, &format!("{at}/{index}"), out);
+                }
+            }
+            _ => {}
+        }
+        if !at.is_empty() {
+            out.push((at.to_string(), value));
+        }
     }
-    type Change = Box<dyn Fn(&mut Project)>;
-    let changes: Vec<(&str, Change)> = vec![
-        (
-            "a choice entered with the option that is the default of the catalogue",
-            Box::new(|p| {
-                assert_eq!(p.study.parallel_export_paths, None);
-                p.study.parallel_export_paths = Some(ParallelExportPaths::AllConnectedGeneration);
-            }),
-        ),
-        (
-            "a choice taken back",
-            Box::new(|p| {
-                assert!(p.study.capability_sum.is_some());
-                p.study.capability_sum = None;
-            }),
-        ),
-        (
-            "another option of a choice",
-            Box::new(|p| p.study.restraint_evaluation = Some(RestraintEvaluation::AtFullVoltage)),
-        ),
-        (
-            "an operating configuration",
-            Box::new(|p| p.operating_configurations[0].basis.push('.')),
-        ),
-        (
-            "an override removed",
-            Box::new(|p| {
-                let element = &mut elements(p)[0];
-                assert!(element.element_override.is_some());
-                element.element_override = None;
-            }),
-        ),
-        (
-            "the voltage of an override",
-            Box::new(|p| {
-                let entered = elements(p)
-                    .iter_mut()
-                    .filter_map(|e| e.element_override.as_mut())
-                    .find(|o| o.voltage_kv.is_some())
-                    .expect("the sample has an entered voltage");
-                entered.voltage_kv = Some(20.82);
-            }),
-        ),
-        (
-            "a criterion entered where none was",
-            Box::new(|p| {
-                let element = elements(p)
-                    .iter_mut()
-                    .filter_map(|e| e.element_override.as_mut())
-                    .find(|o| o.load.is_none())
-                    .unwrap();
-                element.load = Some(EnteredLoad::default());
-            }),
-        ),
-        (
-            "the reason of an override",
-            Box::new(|p| {
-                let element = &mut elements(p)[0];
-                element.element_override.as_mut().unwrap().reason.push('.');
-            }),
-        ),
-        (
-            "an exclusion claim",
-            Box::new(|p| {
-                let claim = elements(p)
-                    .iter_mut()
-                    .find_map(|e| e.exclusion.as_mut())
-                    .expect("the sample has an exclusion claim");
-                claim.justification.push('.');
-            }),
-        ),
-        (
-            "an assumption of the engineer",
-            Box::new(|p| p.assumptions[0].statement.push('.')),
-        ),
-        (
-            "an assumption removed",
-            Box::new(|p| {
-                p.assumptions.pop();
-            }),
-        ),
-        (
-            "the state a note was written for",
-            Box::new(|p| p.basis_notes[0].written_for = "arithmetic".to_string()),
-        ),
-        ("a note removed", Box::new(|p| p.basis_notes.clear())),
-    ];
-    let mut seen = BTreeSet::from([base.clone()]);
-    for (what, change) in changes {
-        let mut changed = project.clone();
-        change(&mut changed);
-        let fingerprint = study_fingerprint(&changed);
-        assert_ne!(fingerprint, base, "{what} does not change the fingerprint");
+    let mut all = Vec::new();
+    places(&written, "", &mut all);
+    fn is_index(part: &str) -> bool {
+        !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())
+    }
+    // The key a place is written under; for an entry of a list, the key of
+    // the list.
+    fn key_of(at: &str) -> &str {
+        at.rsplit('/').find(|part| !is_index(part)).unwrap()
+    }
+    // The place with its indices left out: `/assumptions/*/title`.
+    let field_of = |at: &str| -> String {
+        let parts = at
+            .split('/')
+            .map(|part| if is_index(part) { "*" } else { part });
+        parts.collect::<Vec<_>>().join("/")
+    };
+    // The values the sample holds under each key: what a value is replaced
+    // by when it is an option of an enumeration or is not entered.
+    let mut held: std::collections::BTreeMap<&str, Vec<&Value>> = Default::default();
+    for (at, value) in &all {
+        let values = held.entry(key_of(at)).or_default();
+        if !value.is_null() && !values.contains(value) {
+            values.push(value);
+        }
+    }
+    // Another option of each enumeration of which the sample holds one
+    // option only under its key.
+    let other_options = [
+        "atFullVoltage",
+        "arithmetic",
+        "exclude",
+        "remoteEndOfLine",
+        "step",
+        "windType4",
+        "capacitorBank",
+        "delta",
+        "openDelta",
+        "lineToNeutral",
+        "secondaryVolts",
+    ]
+    .map(Value::from);
+    let display_only = |at: &str| -> bool {
+        let is_bus = |node: &Value| node["component"]["type"] == "bus";
+        let parts: Vec<&str> = at.split('/').skip(1).collect();
+        match parts.as_slice() {
+            ["savedBy", ..] | ["annotations", ..] => true,
+            ["nodes", _, "x" | "y" | "rotation" | "size"] => true,
+            ["nodes", node, "component", "style"] => {
+                is_bus(&written["nodes"][node.parse::<usize>().unwrap()])
+            }
+            ["edges", _, "waypoints", ..] => true,
+            ["edges", edge, end @ ("from" | "to"), "port"] => {
+                let node = &written["edges"][edge.parse::<usize>().unwrap()][*end]["node"];
+                let nodes = written["nodes"].as_array().unwrap();
+                nodes.iter().any(|n| n["id"] == *node && is_bus(n))
+            }
+            _ => false,
+        }
+    };
+    // One change at `at`: another value in its place or, with `None`, the
+    // entry of a list removed. False when the file is then not read, or is
+    // read as the project it was; otherwise the fingerprint was checked.
+    let mut work = written.clone();
+    let mut change = |at: &str, what: &str, value: Option<&Value>| -> bool {
+        let (list, index) = at.rsplit_once('/').unwrap();
+        let changed = match value {
+            Some(value) => {
+                let place = work.pointer_mut(at).unwrap();
+                let before = std::mem::replace(place, value.clone());
+                let changed = Project::deserialize(&work);
+                *work.pointer_mut(at).unwrap() = before;
+                changed
+            }
+            None => {
+                let index: usize = index.parse().unwrap();
+                let entries = work.pointer_mut(list).unwrap().as_array_mut().unwrap();
+                let before = entries.remove(index);
+                let changed = Project::deserialize(&work);
+                let entries = work.pointer_mut(list).unwrap().as_array_mut().unwrap();
+                entries.insert(index, before);
+                changed
+            }
+        };
+        let Ok(changed) = changed else {
+            return false;
+        };
+        if study_fingerprint(&changed) != base {
+            assert!(!display_only(at), "{at}: {what} changes the fingerprint");
+            return true;
+        }
+        let same = serde_json::to_value(&changed).unwrap() == written;
         assert!(
-            seen.insert(fingerprint),
-            "{what}: a fingerprint seen before"
+            same || display_only(at),
+            "{at}: {what} does not change the fingerprint"
         );
+        !same
+    };
+
+    let mut replaced = BTreeSet::new();
+    let mut taken_back = BTreeSet::new();
+    let mut shortened = BTreeSet::new();
+    let mut no_other_value = Vec::new();
+    for (at, value) in &all {
+        let leaf = match value {
+            Value::Object(map) => map.is_empty(),
+            Value::Array(items) => items.is_empty(),
+            _ => true,
+        };
+        if leaf {
+            let mut candidates = Vec::new();
+            match value {
+                Value::Bool(flag) => candidates.push(json!(!flag)),
+                Value::Number(number) => candidates.push(match number.as_u64() {
+                    Some(whole) => json!(whole + 1),
+                    None => json!(number.as_f64().unwrap() + 1.0),
+                }),
+                Value::String(text) => candidates.push(json!(format!("{text}x"))),
+                _ => {}
+            }
+            candidates.extend(held[key_of(at)].iter().map(|other| (*other).clone()));
+            candidates.extend(other_options.iter().cloned());
+            let mut others = candidates.iter().filter(|other| other != value);
+            if others.any(|other| change(at, "another value", Some(other))) {
+                replaced.insert(field_of(at));
+            } else if value.is_string() && key_of(at) == "type" {
+                // The tag of a record whose other forms need other fields.
+                // It cannot be changed alone; the fields are walked.
+            } else if value.is_boolean() || value.is_number() || value.is_string() {
+                no_other_value.push(format!("{at} = {value}"));
+            }
+            // A value that is not entered and of which the sample holds no
+            // example is not walked; the lists below name the fields that
+            // must have been.
+        }
+        if is_index(at.rsplit('/').next().unwrap()) {
+            if change(at, "the entry removed", None) {
+                shortened.insert(field_of(at));
+            }
+        } else if !value.is_null() && change(at, "the value taken back", Some(&Value::Null)) {
+            taken_back.insert(field_of(at));
+        }
     }
+    assert!(
+        no_other_value.is_empty(),
+        "no other value that the format reads was found for {no_other_value:#?}"
+    );
+
+    // What the walk must have reached. An override, a claim, an assumption,
+    // a note and a configuration with every field of theirs, and the
+    // choices of the study:
+    let element = "/nodes/*/component/elements/*";
+    let mut fields: Vec<String> = Vec::new();
+    for field in [
+        "kind",
+        "application",
+        "option",
+        "unitsBehind/*",
+        "load/criterionMw",
+        "load/criterionMvar",
+        "voltageKv",
+        "statementType",
+        "reason",
+        "reference",
+        "by",
+        "date",
+    ] {
+        fields.push(format!("{element}/elementOverride/{field}"));
+    }
+    for field in [
+        "exclusion",
+        "justification",
+        "evidenceReference",
+        "supervisedElement",
+    ] {
+        fields.push(format!("{element}/exclusion/{field}"));
+    }
+    for field in [
+        "id",
+        "title",
+        "statement",
+        "appliesTo/*",
+        "reference",
+        "by",
+        "date",
+    ] {
+        fields.push(format!("/assumptions/*/{field}"));
+    }
+    for field in ["entry", "writtenFor", "text", "by", "date"] {
+        fields.push(format!("/basisNotes/*/{field}"));
+    }
+    for field in ["id", "name", "basis", "inService/*"] {
+        fields.push(format!("/operatingConfigurations/*/{field}"));
+    }
+    for field in [
+        "restraintEvaluation",
+        "capabilitySum",
+        "reactiveWithSynchronous",
+    ] {
+        fields.push(format!("/study/{field}"));
+    }
+    for field in &fields {
+        assert!(replaced.contains(field), "{field}: no value was replaced");
+    }
+    // A choice, an override, a criterion, a claim and a tolerance taken
+    // back, and each entered where none was (`null` replaced by the record
+    // of another element):
+    for field in [
+        "/study/restraintEvaluation".to_string(),
+        "/study/capabilitySum".to_string(),
+        "/study/reactiveWithSynchronous".to_string(),
+        format!("{element}/elementOverride"),
+        format!("{element}/elementOverride/load"),
+        format!("{element}/elementOverride/option"),
+        format!("{element}/exclusion"),
+        format!("{element}/pickupTolerance"),
+        format!("{element}/timeTolerance"),
+    ] {
+        assert!(taken_back.contains(&field), "{field}: not taken back");
+        if !field.starts_with("/study/") {
+            assert!(replaced.contains(&field), "{field}: entered nowhere");
+        }
+    }
+    // An entry of each list of the record removed:
+    for field in [
+        "/assumptions/*",
+        "/basisNotes/*",
+        "/operatingConfigurations/*",
+        "/operatingConfigurations/*/inService/*",
+        "/nodes/*",
+        "/edges/*",
+        "/nodes/*/component/elements/*",
+    ] {
+        assert!(shortened.contains(field), "{field}: no entry removed");
+    }
+
+    // The one case the walk cannot make, because the sample holds no
+    // example of the value: a choice entered with the option that is the
+    // default of the catalogue differs from the choice not entered
+    // (architecture 22.2).
+    let mut entered = project.clone();
+    assert_eq!(entered.study.parallel_export_paths, None);
+    entered.study.parallel_export_paths = Some(ParallelExportPaths::AllConnectedGeneration);
+    assert_ne!(study_fingerprint(&entered), base);
 }
 
 // ---------------------------------------------------------------------------
@@ -2931,7 +3112,8 @@ fn case_fixtures_follow_the_contract() {
                 _ => &[],
             };
             for element in elements {
-                written_elements.insert(element.id.as_str(), serde_json::to_value(element).unwrap());
+                written_elements
+                    .insert(element.id.as_str(), serde_json::to_value(element).unwrap());
             }
             match &node.component {
                 Component::Relay(relay) => {
@@ -3986,7 +4168,13 @@ fn v1_dropped_keys_never_go_without_a_word() {
     // at the place of the row, with the value.
     let nothing = || json!({});
     for (study, element, line, path, value) in [
-        (json!({ "voltageIteration": 7 }), nothing(), nothing(), "study", "7"),
+        (
+            json!({ "voltageIteration": 7 }),
+            nothing(),
+            nothing(),
+            "study",
+            "7",
+        ),
         (
             json!({ "voltageIteration": "bogus" }),
             nothing(),
@@ -4025,7 +4213,12 @@ fn v1_dropped_keys_never_go_without_a_word() {
     ] {
         let loaded = load_project(&file(study, element, line)).unwrap();
         let notes = migration_notes(&loaded);
-        assert_eq!(loaded.warnings.len(), 1, "{path} {value}: {:?}", loaded.warnings);
+        assert_eq!(
+            loaded.warnings.len(),
+            1,
+            "{path} {value}: {:?}",
+            loaded.warnings
+        );
         assert_eq!(notes.len(), 1, "{path} {value}");
         assert_eq!(notes[0].0, path);
         assert!(notes[0].1.contains(value), "{}", notes[0].1);
