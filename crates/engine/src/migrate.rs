@@ -14,7 +14,8 @@
 //!    value never stops a file from opening.
 //! 4. The migrated value is parsed into the typed [`Project`]. Keys that are
 //!    absent take their defaults. A value of the wrong type is an error
-//!    whose message begins with the JSON path of that value.
+//!    whose message begins with the JSON path of that value; a required key
+//!    that is absent is reported with the path of the object that lacks it.
 //! 5. The typed project is written back to a JSON value and compared with
 //!    the migrated value: every object key of the file that the typed
 //!    project does not write is reported as `unknown-field`. Unknown keys
