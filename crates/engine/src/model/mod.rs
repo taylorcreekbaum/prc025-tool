@@ -1,19 +1,25 @@
 //! Input data model (project file schema version 2).
 //!
 //! A [`Project`] is a one-line diagram (nodes joined by power and signal
-//! edges), the operating configurations of the plant and the study metadata
-//! needed for an evidence report. Everything the engine needs is entered on
-//! the diagram's components. The rules that turn this data into results are
-//! in `docs/architecture.md`; section numbers quoted here refer to it.
+//! edges), the operating configurations of the plant, the compliance choices
+//! of the study, the assumptions and notes of the engineer and the study
+//! metadata needed for an evidence report. What the engine calculates from
+//! is entered on the diagram's components; what the engineer determines in
+//! place of the tool is entered on the protective element
+//! ([`ElementOverride`]). The rules that turn this data into results are in
+//! `docs/architecture.md`; section numbers quoted here refer to it.
 //!
 //! Conventions
 //! - Numeric fields carry their unit in the name: `_kv` line-to-line kV,
 //!   `_mva`, `_mw`, `_mvar`, `_a` amperes, `_v` volts, `_deg` degrees, `_s`
 //!   seconds, `_percent`, `_pu` per unit. A field without a unit suffix has a
 //!   sibling field that states its unit (for example `pickup` and `unit`).
-//! - `Option<T>` means "not entered". A value that is not entered is never
-//!   replaced by a silent default: the options that need it are reported as
-//!   `MissingInputs` and the field is named in the result.
+//! - `Option<T>` means "not entered" and is written as `null`. A value that
+//!   is not entered is never replaced by a silent default: the options that
+//!   need it are `missingInputs` and the field is named in the result. A
+//!   compliance choice of [`StudySettings`] that is not entered takes the
+//!   default of the catalogue, and the basis record then reads "default of
+//!   the software" and not "selected by the engineer" (architecture 22.2).
 //! - Dates are text in ISO form `YYYY-MM-DD`. The engine never reads a clock.
 //! - Instrument transformer ratios on [`Ct`] / [`Vt`] are the ratios installed
 //!   in the field. Ratios stored on a [`RelayInput`] are what is programmed in
@@ -47,28 +53,33 @@ use ts_rs::TS;
 /// raise comes with one migration step in `crate::migrate`.
 pub const SCHEMA_VERSION: u32 = 2;
 
-/// Largest number of *relevant units of an element* for which the engine
-/// evaluates every combination of in-service units when
-/// [`Project::operating_configurations`] is empty (2^8 - 1 = 255
-/// combinations per element at most). The relevant units of an element are
-/// its counted generating units behind and, where it has an option with a
-/// calculated voltage, the units of that calculation (architecture 7,
-/// item 3). The bound is counted for each element, never over the unit
-/// symbols of the project.
+/// Largest number of *members* of the relevant units of an element for
+/// which the engine evaluates every combination when
+/// [`Project::operating_configurations`] is empty (2^8 - 1 = 255 sets per
+/// element at most).
 ///
-/// Above the bound the options for which "every unit in service" is the
-/// most restrictive case are evaluated for that case alone
-/// (`all-units-configuration-only`); every other option is not calculated
-/// (`configuration-enumeration-limit`) until operating configurations are
-/// entered (architecture 7, item 6).
+/// The relevant units of an element are the generating units behind it and,
+/// where it has an option with a calculated voltage, the units of that
+/// calculation (architecture 7, item 3). Their members are the synchronous
+/// units, one member each, and the group of all asynchronous resource
+/// symbols, one member: the resources are in service or out of service
+/// together (architecture 7, item 5). The bound is counted for each element,
+/// never over the unit symbols of the project.
+///
+/// Above the bound nothing is enumerated and the engine picks no reduced
+/// set of its own: the operating configurations are then a required entry,
+/// every option of the element is `missingInputs` with a missing input at
+/// `operatingConfigurations`, and the element is `Incomplete`
+/// (architecture 7, item 6).
 pub const MAX_ENUMERATED_UNITS: usize = 8;
 
 // ---------------------------------------------------------------------------
 // Project
 // ---------------------------------------------------------------------------
 
-/// A complete study: metadata, study settings, operating configurations and
-/// the one-line diagram.
+/// A complete study: metadata, compliance choices, operating
+/// configurations, the assumptions and notes of the engineer and the
+/// one-line diagram.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -84,10 +95,21 @@ pub struct Project {
     #[serde(default)]
     pub study: StudySettings,
     /// Named sets of generating units that can be in service together
-    /// (owner decision D2). Empty means every combination of generating
-    /// units is assumed possible, subject to [`MAX_ENUMERATED_UNITS`].
+    /// (owner decision D2, architecture 7). Only the entered configurations
+    /// are evaluated. Empty: every combination of the synchronous units is
+    /// assumed possible, the asynchronous resources in or out of service
+    /// together, up to [`MAX_ENUMERATED_UNITS`] members for an element.
     #[serde(default)]
     pub operating_configurations: Vec<OperatingConfiguration>,
+    /// Assumptions the engineer adds to the basis record (architecture
+    /// 22.4). Empty until one is entered. They change no number.
+    #[serde(default)]
+    pub assumptions: Vec<UserAssumption>,
+    /// The engineer's wording for entries the software made in the basis
+    /// record (architecture 22.4). Empty until one is entered. They change
+    /// no number.
+    #[serde(default)]
+    pub basis_notes: Vec<BasisNote>,
     #[serde(default)]
     pub nodes: Vec<Node>,
     #[serde(default)]
@@ -168,107 +190,118 @@ pub struct RevisionEntry {
     pub by: String,
 }
 
-/// Study-wide calculation choices. Every choice is listed in the result as
-/// an assumption with origin "user choice" (owner decision D8).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// The four compliance choices of the study (architecture 22.2): points
+/// the standard leaves open and engineers decide differently. All are
+/// study-wide; what holds for one element alone is entered as its
+/// [`ElementOverride`].
+///
+/// Each field is `None` (`null` in the file) until the engineer enters it.
+/// The default of the catalogue (`catalog().choices`) is then in effect and
+/// the basis record reads "default of the software". An entered value, also
+/// one equal to the default, reads "selected by the engineer". A value that
+/// is not one of the enumeration does not load. The fields are in the order
+/// of the catalogue.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct StudySettings {
-    /// How the generator bus voltage of the "b" options (1b, 2b, 7b, 8b, 9b)
-    /// is obtained for a two-winding GSU. Default [`VoltageIteration::Exact`].
-    pub voltage_iteration: VoltageIteration,
-    /// How a voltage-restrained (51V-R) pickup is compared with the limit.
-    /// Default [`RestraintEvaluation::AtFullVoltage`].
-    pub restraint_evaluation: RestraintEvaluation,
-    /// Treatment of static or dynamic reactive devices behind an element
-    /// that has only synchronous generation behind it. Default
-    /// [`ReactiveWithSynchronous::Exclude`].
-    pub reactive_with_synchronous: ReactiveWithSynchronous,
-    /// How the currents of several resources and reactive devices are added
-    /// for the capability of Option 5b. Default
-    /// [`CapabilitySum::Arithmetic`].
-    pub capability_sum: CapabilitySum,
+    /// Choice `restrained-overcurrent-voltage`: which pickup of a
+    /// voltage-restrained overcurrent element (51V-R) is compared with the
+    /// limit. Default of the catalogue: [`RestraintEvaluation::AtFullVoltage`].
+    pub restraint_evaluation: Option<RestraintEvaluation>,
+    /// Choice `capability-sum`: how the capabilities of the resources and
+    /// reactive devices behind an Option 5b element are added. Default of
+    /// the catalogue: [`CapabilitySum::VectorAtRatedPowerFactor`].
+    pub capability_sum: Option<CapabilitySum>,
+    /// Choice `reactive-devices-with-synchronous`: whether static or dynamic
+    /// reactive devices behind an element that has only synchronous
+    /// generation behind it are part of the criterion. Default of the
+    /// catalogue: [`ReactiveWithSynchronous::Exclude`].
+    pub reactive_with_synchronous: Option<ReactiveWithSynchronous>,
+    /// Choice `parallel-export-paths`: which generation an element on one
+    /// of several paths between the GSU and the Transmission system is
+    /// evaluated for. Default of the catalogue:
+    /// [`ParallelExportPaths::AllConnectedGeneration`].
+    pub parallel_export_paths: Option<ParallelExportPaths>,
 }
 
-impl Default for StudySettings {
-    fn default() -> Self {
-        Self {
-            voltage_iteration: VoltageIteration::Exact,
-            restraint_evaluation: RestraintEvaluation::AtFullVoltage,
-            reactive_with_synchronous: ReactiveWithSynchronous::Exclude,
-            capability_sum: CapabilitySum::Arithmetic,
-        }
-    }
-}
-
-/// Sum of the capability currents behind an Option 5b element
-/// (architecture 14.3). Both sums are always reported; this setting chooses
-/// the one the test uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum CapabilitySum {
-    /// The current magnitudes are added. Never below the vector sum, so it
-    /// cannot pass an element the other sum fails (3690 A on the standard's
-    /// Option 5b example, 6.35 % above the value printed there). Default.
-    Arithmetic,
-    /// The complex powers are added as in the standard's Option 5b example
-    /// (Eq. 71 to 76): each resource at its rated power factor, reactive
-    /// devices as Reactive Power (3470 A on that example; the standard
-    /// prints 3473 A from rounded values).
-    VectorAtRatedPowerFactor,
-}
-
-/// Method for the calculated generator bus voltage of a "b" option through a
-/// two-winding GSU (owner decision D5, architecture 8.5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum VoltageIteration {
-    /// Closed-form solution with the complex transformer impedance. With a
-    /// pure reactance it equals the fixed point of the standard's iteration
-    /// (0.99961 per unit on the standard's Option 1b example). Default.
-    Exact,
-    /// The iteration of the standard's worked example: start at 0.95 per
-    /// unit, stop when the voltage changes by less than 1 % of the previous
-    /// value (0.9998 per unit on the same example). Applies only when the
-    /// transformer impedance is a pure reactance; for any other impedance the
-    /// exact solution is used and the result says so.
-    StandardOnePercent,
-}
-
-/// Which 51V-R comparison decides pass or fail (architecture 13).
+/// Which 51V-R comparison decides an option (architecture 13.1). Both
+/// comparisons are calculated whichever decides; when the outcome of an
+/// option differs between them the Warning `choice-changes-outcome` is
+/// raised on the element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum RestraintEvaluation {
     /// The pickup setting at full restraint voltage is compared with the
-    /// limit, as in the standard's worked examples. The comparison at the
-    /// option's voltage is still calculated and shown; when it fails a
-    /// warning `restrained-pickup-below-limit` is raised. Default.
+    /// limit, as in the standard's worked examples. Default of the
+    /// catalogue. Without the restraint data the element is evaluated like
+    /// a 51 and `restraint-data-not-entered` (Info) says that the pickup at
+    /// the option's voltage was not checked.
     AtFullVoltage,
     /// The pickup as reduced by the restraint characteristic at the option's
-    /// bus voltage must exceed the limit. Stricter than the standard's
-    /// examples; needs the restraint characteristic and the full restraint
-    /// voltage of the element.
+    /// voltage must exceed the limit. The more conservative option; needs
+    /// the restraint characteristic and the full restraint voltage of the
+    /// element.
     AtCalculatedVoltage,
 }
 
-/// Reactive devices behind an element with synchronous generation only. The
-/// synchronous rows of Table 1 do not mention reactive devices; the
-/// asynchronous rows include them.
+/// Sum of the capabilities behind an Option 5b element (architecture 14.3).
+/// Both sums are calculated whichever is in effect; when the outcome of the
+/// option differs between them the Warning `choice-changes-outcome` is
+/// raised on the element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CapabilitySum {
+    /// The complex powers are added as in the standard's Option 5b example
+    /// (Eq. 71 to 76): each resource at its rated power factor, reactive
+    /// devices as Reactive Power (3470 A on that example; the standard
+    /// prints 3473 A from rounded values). Default of the catalogue.
+    VectorAtRatedPowerFactor,
+    /// The current magnitudes are added. Never below the vector sum, so it
+    /// can fail an element the vector sum passes and never the reverse
+    /// (3690 A on the same example: 6.35 % above the 3470 A of the vector
+    /// sum, 6.25 % above the 3473 A printed in the standard). The more
+    /// conservative option.
+    Arithmetic,
+}
+
+/// Reactive devices behind an element with synchronous generation only
+/// (architecture 5.6). The synchronous rows of Table 1 name no reactive
+/// device; the asynchronous rows include them. With an asynchronous unit in
+/// service behind the element the devices are always included; that is not
+/// part of the choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ReactiveWithSynchronous {
     /// Literal reading of the synchronous rows: the devices are left out of
-    /// the criterion. They are listed in the result with an information
-    /// diagnostic `reactive-device-not-in-synchronous-criterion`. Default.
+    /// the criterion and named on the element by the Info diagnostic
+    /// `reactive-device-not-in-synchronous-criterion`. Default of the
+    /// catalogue.
     Exclude,
     /// The rated Mvar of the devices is added as an asynchronous-type
     /// contribution (130 % of rated Mvar at zero power factor, vector sum
-    /// with the synchronous criterion). More restrictive.
+    /// with the synchronous criterion). The more conservative option.
     AddAt130Percent,
+}
+
+/// An element on one of several export paths: its cut does not split the
+/// diagram (two generator tie lines, a closed tie between blocks;
+/// architecture 5.3 and 6, rule 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ParallelExportPaths {
+    /// The element is evaluated for all generation connected to it without
+    /// passing through the Transmission system, as with every other path
+    /// out of service. Extends Table 1; never less restrictive than a
+    /// share. Default of the catalogue.
+    AllConnectedGeneration,
+    /// The element is `NotSupported` (`parallel-paths`); the engineer names
+    /// the generation or the criterion by an override.
+    NotEvaluated,
 }
 
 /// A set of generating units that can be in service together (D2).
@@ -290,6 +323,60 @@ pub struct OperatingConfiguration {
     pub basis: String,
 }
 
+/// An assumption the engineer adds to the basis record (architecture 22.4,
+/// entry `user:<id>`). It changes no number.
+///
+/// `statement`, `by` and `date` are required: an assumption with one of
+/// them empty raises `user-assumption-incomplete` (Warning) and is printed
+/// as incomplete. A text is empty when it holds no character other than
+/// white space.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct UserAssumption {
+    /// Unique among the assumptions of the project (`duplicate-id`). Field
+    /// paths name the assumption by it: `assumptions[<id>].statement`.
+    pub id: String,
+    /// Short name.
+    pub title: String,
+    /// The assumption, in the engineer's words. Required.
+    pub statement: String,
+    /// Ids of protective elements or nodes the assumption applies to.
+    /// Empty: the whole study.
+    pub applies_to: Vec<String>,
+    /// The document it rests on.
+    pub reference: String,
+    /// Who made the assumption. Required.
+    pub by: String,
+    /// When, ISO date `YYYY-MM-DD`. Required.
+    pub date: String,
+}
+
+/// The engineer's wording for an entry the software made in the basis
+/// record (architecture 22.4): a justification, a plant-specific basis, a
+/// disagreement. It is printed with the software's statement and never
+/// replaces it; it changes no number.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct BasisNote {
+    /// The key of the entry the note is written for, e.g.
+    /// `choice:capability-sum`. Field paths name the note by it:
+    /// `basisNotes[<entry>]`. One note per entry (`duplicate-id`).
+    pub entry: String,
+    /// The engineer's wording.
+    pub text: String,
+    /// The `state` of the entry when the note was written. The note is
+    /// current while this equals the present state of the entry, character
+    /// for character; otherwise it is kept, returned as not current and
+    /// reported by `basis-note-stale` (Warning).
+    pub written_for: String,
+    /// Who wrote the note.
+    pub by: String,
+    /// When, ISO date `YYYY-MM-DD`.
+    pub date: String,
+}
+
 /// Free text on the diagram. Display only.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -308,10 +395,10 @@ pub struct Annotation {
 
 /// A component placed on the one-line diagram.
 ///
-/// Ids of nodes, edges, operating configurations and protective elements are
-/// opaque strings. Node ids, edge ids and element ids must each be unique
-/// across the whole project (diagnostic `duplicate-id`, Error). Equal `name`
-/// tags on two nodes raise `duplicate-name` (Warning).
+/// Ids of nodes, edges, operating configurations, protective elements and
+/// assumptions are opaque strings. Each must be unique among its kind across
+/// the whole project (diagnostic `duplicate-id`, Error). Equal `name` tags
+/// on two nodes raise `duplicate-name` (Warning).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
