@@ -1007,14 +1007,36 @@ fn full_evaluation_round_trips() {
     assert_eq!(back, evaluation);
     // Keys the user interface and the report rely on.
     let value: Value = serde_json::from_str(&json).unwrap();
-    let element = &value["elements"][0];
+    for key in [
+        "engineVersion",
+        "standard",
+        "schemaVersion",
+        "inputFingerprint",
+        "projectInfo",
+        "study",
+        "configurations",
+        "summary",
+        "devices",
+        "elements",
+        "nodes",
+        "basis",
+        "orphanNotes",
+        "diagnostics",
+    ] {
+        assert!(value.get(key).is_some(), "Evaluation has no {key}");
+    }
+    let element = sample_element(&value, "g1-21");
     for key in [
         "status",
         "statusCode",
+        "statusReason",
+        "extendsTable1",
+        "notSupported",
+        "overrideResult",
         "derivation",
         "application",
-        "applicationSource",
         "generation",
+        "uats",
         "configurations",
         "inputs",
         "settings",
@@ -1022,9 +1044,9 @@ fn full_evaluation_round_trips() {
         "governingOption",
         "governingBasis",
         "optionsMet",
-        "notSupported",
+        "electedOption",
         "exclusion",
-        "assumptions",
+        "basis",
         "missing",
         "rxPlot",
         "tccPlot",
@@ -1032,24 +1054,29 @@ fn full_evaluation_round_trips() {
     ] {
         assert!(element.get(key).is_some(), "ElementResult has no {key}");
     }
-    let option = &element["options"][0];
+    let option = &element["options"][1];
+    assert_eq!(option["option"], "1b");
     for key in [
         "voltage",
         "configurations",
         "governingConfigurationId",
         "limit",
-        "restraint",
         "characteristic",
         "marginPercent",
+        "enteredCriterion",
+        "basis",
     ] {
         assert!(option.get(key).is_some(), "OptionResult has no {key}");
     }
     assert_eq!(option["voltage"]["voltageKv"]["text"], "21.896 kV");
-    // The margin is a quantity with its sign; a 51V-R reports the restraint
-    // voltage, the multiplier and the effective pickup per configuration.
-    assert_eq!(option["marginPercent"]["text"], "+10.8 %");
+    // The margin is a quantity with its sign.
+    assert_eq!(option["marginPercent"]["text"], "+18.8 %");
     let outcome = &option["configurations"][0];
     assert_eq!(outcome["marginPercent"]["unit"], "percent");
+    assert_eq!(outcome["transformerFlows"][0]["transformer"]["id"], "t1");
+    // A 51V-R reports the restraint voltage, the multiplier and the
+    // effective pickup per configuration.
+    let restrained = &sample_element(&value, "g1-51v")["options"][0]["configurations"][0];
     for key in [
         "restraintVoltagePu",
         "restraintMultiplier",
@@ -1058,18 +1085,20 @@ fn full_evaluation_round_trips() {
         "marginAtCalculatedVoltage",
     ] {
         assert!(
-            outcome["restraint"][key]["text"].is_string(),
+            restrained["restraint"][key]["text"].is_string(),
             "ConfigurationOutcome.restraint has no {key}"
         );
     }
-    assert_eq!(
-        option["voltage"]["parallelGroup"]["transformers"][1]["id"],
-        "gsu2"
-    );
-    assert_eq!(value["devices"][0]["status"], "notSupported");
-    assert_eq!(value["summary"]["notSupported"], 1);
-    assert_eq!(value["nodes"][0]["missingRequired"], 1);
-    assert_eq!(value["assumptions"][0]["origin"], "standardWorkedExample");
+}
+
+/// The result of one element of the evaluation sample, as JSON.
+fn sample_element<'a>(evaluation: &'a Value, id: &str) -> &'a Value {
+    evaluation["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|element| element["elementId"] == id)
+        .unwrap_or_else(|| panic!("the sample has no element {id}"))
 }
 
 /// Architecture 17.4: every number of an evaluation is a `Quantity`, except
@@ -1082,14 +1111,19 @@ fn displayed_numbers_are_quantities() {
         "maxEnumeratedUnits",
         "total",
         "compliant",
+        "compliantByOverride",
         "nonCompliant",
+        "nonCompliantByOverride",
         "incomplete",
         "excluded",
         "notApplicable",
         "notSupported",
         "entityEvaluated",
         "disabled",
-        "notApplicableClaimed",
+        "notApplicableByStatement",
+        "extendedBeyondTable1",
+        "byOverride",
+        "applicationRule",
         "errors",
         "warnings",
         "infos",
@@ -1143,31 +1177,49 @@ fn displayed_numbers_are_quantities() {
     walk(&value, "evaluation", &mut bare);
     assert_eq!(bare, Vec::<String>::new(), "numbers without text");
     // The sample fills the fields this rule was written for.
-    let element = &value["elements"][0];
-    for pointer in [
-        "/derivation/currentInputs/0/effectiveRatio",
-        "/derivation/transformers/0/ratio",
-        "/derivation/transformers/0/impedance/xPu",
-        "/generation/synchronous/0/mwBasis",
-        "/generation/asynchronous/0/mvaBasis",
-        "/generation/reactiveDevices/0/ratedMvar",
-        "/uats/0/maxMva",
-        "/settings/0/angleDeg",
-        "/options/0/voltage/perUnit",
-        "/options/0/voltage/ratioProduct",
-        "/options/0/limit/loadAngleDeg",
-        "/options/0/configurations/0/voltagePu",
-        "/options/0/configurations/0/transformerFlows/0/share",
-        "/options/0/characteristic/clearancePercent",
-        "/options/0/characteristic/limitingTimeS",
-        "/options/0/characteristic/operatingIntervals/0/to",
+    for (id, pointers) in [
+        (
+            "g1-21",
+            &[
+                "/derivation/transformers/0/ratio",
+                "/derivation/transformers/0/impedance/xPu",
+                "/generation/synchronous/0/mwBasis",
+                "/settings/0/angleDeg",
+                "/options/1/voltage/perUnit",
+                "/options/1/voltage/ratioProduct",
+                "/options/1/limit/loadAngleDeg",
+                "/options/1/configurations/0/voltagePu",
+                "/options/1/configurations/0/transformerFlows/0/mvar",
+                "/options/1/characteristic/operatingIntervals/0/to",
+            ][..],
+        ),
+        (
+            "pv-51",
+            &[
+                "/generation/asynchronous/0/mvaBasis",
+                "/generation/reactiveDevices/0/ratedMvar",
+                "/options/1/characteristic/clearancePercent",
+                "/options/1/characteristic/limitingTimeS",
+            ][..],
+        ),
+        ("u1-51", &["/uats/0/maxMva"][..]),
+        (
+            "t1-21",
+            &[
+                "/overrideResult/fields/2/ratio",
+                "/overrideResult/withoutOverride/marginPercent",
+            ][..],
+        ),
     ] {
-        assert!(
-            element
-                .pointer(pointer)
-                .is_some_and(|q| q["text"].is_string()),
-            "{pointer} is not a quantity"
-        );
+        let element = sample_element(&value, id);
+        for pointer in pointers {
+            assert!(
+                element
+                    .pointer(pointer)
+                    .is_some_and(|q| q["text"].is_string()),
+                "{id}{pointer} is not a quantity"
+            );
+        }
     }
 }
 
@@ -2904,7 +2956,9 @@ fn contract_roots_export_to_typescript() {
         "DeviceResult",
         "ElementResult",
         "NodeResult",
-        "Assumption",
+        "BasisEntry",
+        "orphanNotes",
+        "BasisNote",
         "ConfigurationBasis",
     ] {
         assert!(evaluation.contains(name), "Evaluation.ts lacks {name}");
@@ -3173,11 +3227,6 @@ fn case_fixtures_follow_the_contract() {
                     "simulationLocation" => {
                         let _: SimulationLocation = parse(value, &at);
                     }
-                    "applicationCandidates" => {
-                        let candidates: Vec<Application> = parse(value, &at);
-                        assert!(!candidates.is_empty(), "{at}");
-                    }
-                    "onGsu" | "atUnit" => assert!(value.is_boolean(), "{at}: {key}"),
                     "orientation" => {
                         let _: CharacteristicOrientation = parse(value, &at);
                     }
@@ -3338,21 +3387,6 @@ fn case_fixtures_follow_the_contract() {
                         assert!(value["effective"].is_boolean(), "{at}");
                     }
                     "settings" => assert!(value.is_object(), "{at}"),
-                    // `Derivation.walks` (architecture 5.4).
-                    "walks" => {
-                        for walk in value.as_array().unwrap() {
-                            {
-                                let _: crate::result::WalkDirection =
-                                    parse(&walk["direction"], &at);
-                            };
-                            {
-                                let _: crate::result::WalkEndKind = parse(&walk["end"], &at);
-                            };
-                            if let Some(id) = walk.get("endedAt").and_then(Value::as_str) {
-                                assert!(node_ids.contains(id), "{at}: walk ends at {id}");
-                            }
-                        }
-                    }
                     // The counted generating units behind the element.
                     "unitsBehind" => {
                         for id in strings(value) {
@@ -4429,7 +4463,21 @@ fn table1_texts_match_the_specification() {
     }
     // The sample result carries the row of its option, all four columns.
     let evaluation = samples::full_evaluation();
-    let option = &evaluation.elements[0].options[0];
+    let of = |id: &str| {
+        evaluation
+            .elements
+            .iter()
+            .find(|element| element.element_id == id)
+            .unwrap()
+    };
+    // A hybrid pair carries two rows, the synchronous row first.
+    let pair = &of("l1-21").options[0];
+    assert_eq!(pair.option, "14a+17");
+    assert_eq!(
+        pair.rows.iter().map(|row| row.option.as_str()).collect::<Vec<_>>(),
+        ["14a", "17"]
+    );
+    let option = &of("g1-21").options[0];
     assert_eq!(option.rows.len(), 1);
     let row = &option.rows[0];
     let info = options.iter().find(|o| o.id == option.option).unwrap();
@@ -4618,7 +4666,14 @@ fn codes_are_closed_sets() {
     assert!(!Status::decl(&cfg).contains("\"reviewRequired\""));
     // The typed fields of the result.
     let evaluation = samples::full_evaluation();
-    let element = &evaluation.elements[0];
+    let of = |id: &str| {
+        evaluation
+            .elements
+            .iter()
+            .find(|element| element.element_id == id)
+            .unwrap()
+    };
+    let element = of("g2-51");
     assert_eq!(element.status, Status::NotSupported);
     assert_eq!(element.status_code, StatusCode::NotSupported);
     assert_eq!(element.not_supported[0].code, NotSupportedCode::ParallelGsu);
@@ -4628,7 +4683,7 @@ fn codes_are_closed_sets() {
     assert_eq!(text["notSupported"][0]["code"], json!("parallel-gsu"));
     assert_eq!(text["notSupported"][0]["lifted"], json!(false));
     assert_eq!(
-        text["generation"]["reactiveDevices"][0]["kind"],
+        serde_json::to_value(of("pv-51")).unwrap()["generation"]["reactiveDevices"][0]["kind"],
         json!("statcom")
     );
 }

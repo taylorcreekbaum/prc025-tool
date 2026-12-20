@@ -1,10 +1,8 @@
-//! A project and an evaluation that use every structure of the contract.
-//! The values are plausible but they are test data, not a worked example.
+//! A project that uses every structure of the model and an evaluation that
+//! holds every type and every variant of the result contract. The values are
+//! plausible but they are test data, not a worked example.
 
-use crate::catalog::{
-    Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic, DiagnosticCode,
-    NotSupportedCode, StatusCode,
-};
+use crate::catalog::{DiagnosticCode, NotSupportedCode, StatusCode};
 use crate::model::*;
 use crate::result::*;
 
@@ -1106,496 +1104,2634 @@ fn at_element(node_id: &str, element_id: &str, path: &str) -> InputRef {
     }
 }
 
-/// An evaluation that uses every result structure.
-pub fn full_evaluation() -> Evaluation {
-    let project = full_project();
-    let configuration = ConfigurationSummary {
-        id: s("g1only"),
-        name: s("G1 alone"),
-        basis: s("Night"),
-        in_service: vec![node_ref("g1", "G1")],
+// ---------------------------------------------------------------------------
+// The evaluation sample: small builders
+// ---------------------------------------------------------------------------
+
+fn ids(list: &[&str]) -> Vec<String> {
+    list.iter().map(|id| s(id)).collect()
+}
+
+fn refs(list: &[(&str, &str)]) -> Vec<NodeRef> {
+    list.iter().map(|(id, name)| node_ref(id, name)).collect()
+}
+
+// Quantities with the text of architecture 17.4.
+
+fn kv(value: f64) -> Quantity {
+    q(value, Unit::Kv, &format!("{value:.3} kV"))
+}
+
+fn amps(value: f64) -> Quantity {
+    let text = if value < 10_000.0 {
+        format!("{value:.1} A")
+    } else {
+        format!("{value:.0} A")
     };
-    let input_use = InputUse {
-        input_id: s("w2"),
-        input_label: s("IW2"),
-        sources: vec![node_ref("ct1", "CT1"), node_ref("ctn", "CTN")],
-        installed_ratio: s("20000:5 wye"),
-        programmed_ratio: s("5000:1"),
-        mismatch: true,
-        installed_unverified: false,
-        effective_ratio: Some(q(4000.0, Unit::Dimensionless, "4000.0000")),
+    q(value, Unit::APrimary, &text)
+}
+
+fn a_sec(value: f64) -> Quantity {
+    q(value, Unit::ASecondary, &format!("{value:.3} A sec"))
+}
+
+fn ohm_pri(value: f64) -> Quantity {
+    q(value, Unit::OhmPrimary, &format!("{value:.4} ohm pri"))
+}
+
+fn ohm_sec(value: f64) -> Quantity {
+    q(value, Unit::OhmSecondary, &format!("{value:.3} ohm sec"))
+}
+
+fn mva(value: f64) -> Quantity {
+    q(value, Unit::Mva, &format!("{value:.2} MVA"))
+}
+
+fn mw(value: f64) -> Quantity {
+    q(value, Unit::Mw, &format!("{value:.2} MW"))
+}
+
+fn mvar(value: f64) -> Quantity {
+    q(value, Unit::Mvar, &format!("{value:.2} Mvar"))
+}
+
+fn pu(value: f64) -> Quantity {
+    q(value, Unit::PerUnit, &format!("{value:.5} pu"))
+}
+
+/// A margin or a clearance: one decimal, always with its sign.
+fn margin(value: f64) -> Quantity {
+    q(value, Unit::Percent, &format!("{value:+.1} %"))
+}
+
+fn percent(value: f64) -> Quantity {
+    q(value, Unit::Percent, &format!("{value:.2} %"))
+}
+
+fn deg(value: f64) -> Quantity {
+    q(value, Unit::Degree, &format!("{value:.2} deg"))
+}
+
+fn seconds(value: f64) -> Quantity {
+    let text = if value < 10.0 {
+        format!("{value:.3} s")
+    } else {
+        format!("{value:.1} s")
+    };
+    q(value, Unit::Second, &text)
+}
+
+fn number(value: f64) -> Quantity {
+    q(value, Unit::Dimensionless, &format!("{value:.4}"))
+}
+
+fn load(p: f64, reactive: f64) -> LoadPoint {
+    LoadPoint {
+        p_mw: mw(p),
+        q_mvar: mvar(reactive),
+        s_mva: mva(p.hypot(reactive)),
+        angle_deg: deg(reactive.atan2(p).to_degrees()),
+    }
+}
+
+fn function_text(function: FunctionCode) -> &'static str {
+    match function {
+        FunctionCode::Distance => "21",
+        FunctionCode::Instantaneous => "50",
+        FunctionCode::TimeOvercurrent => "51",
+        FunctionCode::DirectionalInstantaneous => "67 (instantaneous)",
+        FunctionCode::DirectionalTimeOvercurrent => "67 (time)",
+        FunctionCode::VoltageRestrained => "51V-R",
+        FunctionCode::VoltageControlled => "51V-C",
+        FunctionCode::TripUnitLongTime => "L",
+        FunctionCode::TripUnitShortTime => "S",
+        FunctionCode::TripUnitInstantaneous => "I",
+    }
+}
+
+fn input(id: &str, label: &str, source: (&str, &str), installed: &str, programmed: &str) -> InputUse {
+    InputUse {
+        input_id: s(id),
+        input_label: s(label),
+        sources: vec![node_ref(source.0, source.1)],
+        installed_ratio: s(installed),
+        programmed_ratio: s(programmed),
+        mismatch: false,
+        reference: false,
+    }
+}
+
+/// The first current input an element names: its reference input.
+fn reference_input(use_of: InputUse) -> InputUse {
+    InputUse {
         reference: true,
-        governs: true,
-    };
-    let diagnostic = Diagnostic {
-        severity: Severity::Warning,
-        code: DiagnosticCode::CtRatioMismatch,
-        message: s("Input IW2 is programmed 5000:1 and CT1 is installed 20000:5."),
-        at: Some(at_node("r1", "component.inputs[1].config.ctPrimaryA")),
-        related: vec![at_node("ct1", "component.primaryA")],
-    };
-    let missing = MissingInput {
-        at: at_node("uat", "component.maxMva"),
-        kind: MissingKind::Value,
-        port: None,
-        expects: s("MVA, maximum nameplate rating"),
-        node_name: s("UAT1"),
-        description: s("Enter the maximum nameplate rating of UAT1."),
-        needed_by: vec![s("13a")],
-        required: true,
-    };
-    let step = CalcStep {
-        symbol: s("V_gen"),
-        description: s("Generator bus voltage"),
-        formula: s("V_pu x V_nom x N"),
-        substitution: s("0.99961 x 345 kV x (22 / 346.5)"),
-        result: s("21.896 kV"),
-        value: Some(21.896),
-        angle_deg: None,
-        unit: Some(Unit::Kv),
-        reference: s("Table 1, Option 1b; Eq. (13)"),
-    };
-    let load = LoadPoint {
-        p_mw: q(700.0, Unit::Mw, "700.00 MW"),
-        q_mvar: q(1151.3, Unit::Mvar, "1151.33 Mvar"),
-        s_mva: q(1347.4, Unit::Mva, "1347.43 MVA"),
-        angle_deg: q(58.7, Unit::Degree, "58.70 deg"),
-    };
-    let restraint = RestraintOutcome {
-        deciding: RestraintEvaluation::AtFullVoltage,
-        full_restraint_kv: Some(q(23.0, Unit::Kv, "23.000 kV")),
-        restraint_voltage_pu: Some(q(0.952, Unit::PerUnit, "0.95200 pu")),
-        restraint_multiplier: Some(q(0.952, Unit::Dimensionless, "0.9520")),
-        effective_pickup: Some(q(42840.0, Unit::APrimary, "42840 A")),
-        pass_at_full_voltage: Some(true),
-        pass_at_calculated_voltage: Some(true),
-        margin_at_full_voltage: Some(q(10.1, Unit::Percent, "+10.1 %")),
-        margin_at_calculated_voltage: Some(q(4.9, Unit::Percent, "+4.9 %")),
-    };
-    let option = OptionResult {
-        option: s("1b"),
-        precision_rank: 2,
-        availability: Availability::Available,
-        availability_reason: String::new(),
-        missing: vec![missing.clone()],
-        elected: false,
-        governing: true,
-        rows: crate::catalog::options()
+        ..use_of
+    }
+}
+
+fn no_derivation() -> Derivation {
+    Derivation {
+        current_inputs: Vec::new(),
+        voltage_input: None,
+        cut_device_ids: Vec::new(),
+        split: None,
+        behind_node_ids: Vec::new(),
+        grid_node_ids: Vec::new(),
+        relay_location_node_ids: Vec::new(),
+        location_class: None,
+        generation_type: None,
+        zone_unit_ids: Vec::new(),
+        application_rule: None,
+        simulation_location: None,
+        nominal_kv: None,
+        nominal_source: None,
+        path_to_grid: Vec::new(),
+        transformers: Vec::new(),
+        description: String::new(),
+    }
+}
+
+fn impedance(pair: &str, base: f64, r: f64, x: f64, source: ImpedanceSource) -> ImpedanceUsed {
+    ImpedanceUsed {
+        pair: s(pair),
+        base_mva: mva(base),
+        r_pu: pu(r),
+        x_pu: pu(x),
+        x_over_r: (r > 0.0).then(|| number(x / r)),
+        source,
+        lookup_mva: None,
+        out_of_range: false,
+        text: format!("{r:.5} + j{x:.5} pu on {base:.2} MVA"),
+    }
+}
+
+fn transformer(
+    node: (&str, &str),
+    role: TransformerRole,
+    ports: (&str, &str),
+    voltages: (f64, f64),
+    tap_basis: &str,
+    impedance: ImpedanceUsed,
+) -> TransformerOnPath {
+    TransformerOnPath {
+        id: s(node.0),
+        name: s(node.1),
+        role: Some(role),
+        relay_side_port: s(ports.0),
+        grid_side_port: s(ports.1),
+        relay_side_kv: Some(kv(voltages.0)),
+        grid_side_kv: Some(kv(voltages.1)),
+        ratio: Some(number(voltages.0 / voltages.1)),
+        tap_basis: s(tap_basis),
+        in_ratio_chain: true,
+        impedance: Some(impedance),
+    }
+}
+
+fn sync_unit(node: (&str, &str), nameplate: f64, pf: f64, rated_kv: f64, reported: f64, elected: Option<f64>) -> SyncUnitSummary {
+    SyncUnitSummary {
+        node_id: s(node.0),
+        name: s(node.1),
+        nameplate_mva: Some(mva(nameplate)),
+        rated_pf: Some(number(pf)),
+        rated_kv: Some(kv(rated_kv)),
+        reported_mw: Some(mw(reported)),
+        elected_mw: elected.map(mw),
+        mw_basis: Some(mw(elected.unwrap_or(reported))),
+        nameplate_mw: Some(mw(nameplate * pf)),
+        capability_reference: s("MOD-025 test report 2024"),
+        capability_date: s("2024-08-14"),
+        has_simulation: false,
+    }
+}
+
+fn async_unit(node: (&str, &str), unit: f64, count: u32, pf: f64, rated_kv: f64) -> AsyncUnitSummary {
+    AsyncUnitSummary {
+        node_id: s(node.0),
+        name: s(node.1),
+        unit_mva: Some(mva(unit)),
+        unit_count: Some(count),
+        rated_pf: Some(number(pf)),
+        rated_kv: Some(kv(rated_kv)),
+        nameplate_mva: Some(mva(unit * f64::from(count))),
+        reported_mva: None,
+        mva_basis: Some(mva(unit * f64::from(count))),
+        capability_reference: s("Interconnection agreement, exhibit B"),
+        capability_date: s("2023-03-01"),
+        has_capability_curve: false,
+    }
+}
+
+fn generation(generation_type: GenerationType, synchronous: Vec<SyncUnitSummary>, asynchronous: Vec<AsyncUnitSummary>) -> GenerationBehind {
+    let sum = |values: Vec<f64>| (!values.is_empty()).then(|| values.iter().sum::<f64>());
+    let sync_mw = sum(synchronous.iter().filter_map(|u| u.mw_basis.as_ref().map(|q| q.value)).collect());
+    let sync_nameplate_mw = sum(synchronous.iter().filter_map(|u| u.nameplate_mw.as_ref().map(|q| q.value)).collect());
+    let async_mva = sum(asynchronous.iter().filter_map(|u| u.mva_basis.as_ref().map(|q| q.value)).collect());
+    GenerationBehind {
+        generation_type,
+        synchronous,
+        asynchronous,
+        reactive_devices: Vec::new(),
+        reactive_devices_included: false,
+        sync_mw: sync_mw.map(mw),
+        sync_nameplate_mw: sync_nameplate_mw.map(mw),
+        async_mva: async_mva.map(mva),
+        reactive_device_mvar: None,
+    }
+}
+
+/// The statcom C1 behind the element, as part of the criterion.
+fn with_c1(mut behind: GenerationBehind) -> GenerationBehind {
+    behind.reactive_devices = vec![ReactiveSummary {
+        node_id: s("c1"),
+        name: s("C1"),
+        kind: ReactiveKind::Statcom,
+        rated_mvar: Some(mvar(12.0)),
+    }];
+    behind.reactive_devices_included = true;
+    behind.reactive_device_mvar = Some(mvar(12.0));
+    behind
+}
+
+/// A relay or a trip unit of the sample, with what all its elements share.
+struct Place {
+    id: &'static str,
+    name: &'static str,
+    kind: DeviceKind,
+    derivation: Derivation,
+    application: Option<Application>,
+    generation: Option<GenerationBehind>,
+}
+
+impl Place {
+    fn element(
+        &self,
+        id: &str,
+        label: &str,
+        function: FunctionCode,
+        direction: Direction,
+        status: Status,
+        status_code: StatusCode,
+    ) -> ElementResult {
+        ElementResult {
+            device_id: s(self.id),
+            device_name: s(self.name),
+            device_kind: self.kind,
+            element_id: s(id),
+            element_label: s(label),
+            enabled: true,
+            function,
+            function_text: s(function_text(function)),
+            direction,
+            setting_group: s("1"),
+            status,
+            status_code,
+            status_reason: crate::catalog::status_codes()
+                .into_iter()
+                .find(|info| info.code == status_code)
+                .map(|info| info.when)
+                .unwrap_or_default(),
+            extends_table1: false,
+            not_supported: Vec::new(),
+            override_result: None,
+            derivation: Some(self.derivation.clone()),
+            application: self.application,
+            generation: self.generation.clone(),
+            uats: Vec::new(),
+            configurations: Vec::new(),
+            inputs: Vec::new(),
+            settings: Vec::new(),
+            options: Vec::new(),
+            governing_option: None,
+            governing_basis: None,
+            options_met: Vec::new(),
+            elected_option: None,
+            exclusion: None,
+            basis: Vec::new(),
+            missing: Vec::new(),
+            rx_plot: None,
+            tcc_plot: None,
+            diagnostics: Vec::new(),
+        }
+    }
+}
+
+/// The Table 1 rows of an option; two for a hybrid pair such as `14a+17`.
+fn rows(option: &str) -> Vec<Table1Row> {
+    let catalogue = crate::catalog::options();
+    option
+        .split('+')
+        .filter_map(|id| catalogue.iter().find(|info| info.id == id))
+        .map(|info| Table1Row {
+            option: info.id.clone(),
+            application_text: info.application_text.clone(),
+            relay_type_text: info.relay_type_text.clone(),
+            bus_voltage_text: info.bus_voltage_text.clone(),
+            setting_criteria_text: info.setting_criteria_text.clone(),
+        })
+        .collect()
+}
+
+/// An option of the cell that is not calculated.
+fn option(id: &str, availability: Availability, reason: &str) -> OptionResult {
+    let first = id.split('+').next().unwrap_or(id);
+    OptionResult {
+        option: s(id),
+        rows: rows(id),
+        precision_rank: crate::catalog::options()
             .into_iter()
-            .filter(|o| o.id == "1b")
-            .map(|o| Table1Row {
-                option: o.id,
-                application_text: o.application_text,
-                relay_type_text: o.relay_type_text,
-                bus_voltage_text: o.bus_voltage_text,
-                setting_criteria_text: o.setting_criteria_text,
-            })
-            .collect(),
-        all_units_only: false,
+            .find(|info| info.id == first)
+            .map(|info| info.precision_rank)
+            .unwrap_or_default(),
+        availability,
+        availability_reason: s(reason),
+        missing: Vec::new(),
+        elected: false,
+        governing: false,
+        entered_criterion: false,
+        configurations: Vec::new(),
+        governing_configuration_id: None,
+        voltage: None,
+        load: None,
+        steps: Vec::new(),
+        limit: None,
+        compared_setting: None,
+        pass: None,
+        margin_percent: None,
+        restraint: None,
+        characteristic: None,
+        basis: Vec::new(),
+        notes: Vec::new(),
+    }
+}
+
+/// A voltage basis with its kind, its value and its text and nothing else.
+fn voltage(kind: VoltageKind, value: Option<f64>, text: &str) -> VoltageBasis {
+    VoltageBasis {
+        kind,
+        voltage_kv: value.map(kv),
+        per_unit: None,
+        nominal_kv: None,
+        nominal_source: None,
+        nominal_source_node: None,
+        ratio_product: None,
+        ratio_transformer_ids: Vec::new(),
+        method: None,
+        iterations: None,
+        simulation_reference: String::new(),
+        text: s(text),
+    }
+}
+
+/// The voltage of an "a" option: a per-unit value of a nominal voltage,
+/// referred through the ratio chain where there is one.
+fn nominal_voltage(
+    kind: VoltageKind,
+    per_unit: f64,
+    nominal: f64,
+    source: (NominalSource, (&str, &str)),
+    chain: Option<(f64, &str)>,
+) -> VoltageBasis {
+    let ratio = chain.map_or(1.0, |(ratio, _)| ratio);
+    let nominal_text = kv(nominal).text;
+    let text = match chain {
+        Some((ratio, _)) => format!("{per_unit:.2} pu x {nominal_text} x {ratio:.4}"),
+        None => format!("{per_unit:.2} pu x {nominal_text}"),
+    };
+    VoltageBasis {
+        per_unit: Some(pu(per_unit)),
+        nominal_kv: Some(kv(nominal)),
+        nominal_source: Some(source.0),
+        nominal_source_node: Some(node_ref(source.1 .0, source.1 .1)),
+        ratio_product: chain.map(|(ratio, _)| number(ratio)),
+        ratio_transformer_ids: chain.map(|(_, transformer)| ids(&[transformer])).unwrap_or_default(),
+        ..voltage(kind, Some(per_unit * nominal * ratio), &text)
+    }
+}
+
+fn limit(kind: LimitKind, primary: Option<Quantity>, secondary: Option<Quantity>, statement: &str) -> Limit {
+    Limit {
+        kind,
+        in_setting_unit: secondary
+            .as_ref()
+            .or(primary.as_ref())
+            .map(|quantity| quantity.text.clone())
+            .unwrap_or_default(),
+        primary,
+        secondary,
+        load_angle_deg: None,
+        max_reach_at_mta: None,
+        statement: s(statement),
+    }
+}
+
+/// The limit of a current option: the pickup must be above it.
+fn min_pickup(primary: f64, ratio: f64) -> Limit {
+    limit(
+        LimitKind::MinPickup,
+        Some(amps(primary)),
+        Some(a_sec(primary / ratio)),
+        &format!("The pickup must be above {}.", amps(primary).text),
+    )
+}
+
+/// The limit of an impedance option: the reach at the load angle must be
+/// below it.
+fn max_impedance(primary: f64, secondary_per_primary: f64, criterion: &LoadPoint, mta: f64) -> Limit {
+    let secondary = primary * secondary_per_primary;
+    let at_mta = secondary / (mta - criterion.angle_deg.value).to_radians().cos();
+    Limit {
+        load_angle_deg: Some(criterion.angle_deg.clone()),
+        max_reach_at_mta: Some(ohm_sec(at_mta)),
+        ..limit(
+            LimitKind::MaxImpedance,
+            Some(ohm_pri(primary)),
+            Some(ohm_sec(secondary)),
+            &format!(
+                "The reach at the load angle of {} must be below {}.",
+                criterion.angle_deg.text,
+                ohm_sec(secondary).text
+            ),
+        )
+    }
+}
+
+/// An option calculated in the configuration `all`: the voltage, the
+/// criterion, the step that forms the limit, the limit and the margin.
+fn calculated(
+    id: &str,
+    behind: &[&str],
+    voltage: VoltageBasis,
+    criterion: Option<LoadPoint>,
+    limit: Limit,
+    setting: &str,
+    margin_percent: f64,
+) -> OptionResult {
+    let pass = margin_percent > 0.0;
+    let shown = limit.primary.clone().or_else(|| limit.secondary.clone());
+    let first = id.split('+').next().unwrap_or(id);
+    let (symbol, formula) = match limit.kind {
+        LimitKind::MaxImpedance => ("Z_lim", "V^2 / S_c"),
+        LimitKind::MinPickup => ("I_lim", "S_c / (sqrt(3) x V)"),
+        LimitKind::MaxVoltage => ("V_lim", "0.75 x V"),
+        LimitKind::CharacteristicClearance => ("clearance", "(I_relay - I_capability) / I_capability"),
+    };
+    let mut basis = Vec::new();
+    if !["3", "5b", "6", "13a", "13b"].contains(&first) {
+        basis.push(s("assumption:limit-from-criterion-and-voltage"));
+    }
+    basis.push(s("assumption:strict-comparison"));
+    let reference = match id.split_once('+') {
+        Some((synchronous, asynchronous)) => format!("Table 1, Options {synchronous} and {asynchronous}"),
+        None => format!("Table 1, Option {id}"),
+    };
+    OptionResult {
         configurations: vec![ConfigurationOutcome {
-            configuration_id: s("g1only"),
-            configuration_name: s("G1 alone"),
-            in_service_behind: vec![s("g1")],
-            in_service_through_transformer: vec![s("g1")],
-            transformer_flows: vec![TransformerFlow {
-                transformer: node_ref("gsu", "T1"),
-                share: q(1.0, Unit::Dimensionless, "1.0000"),
-                mw: q(710.0, Unit::Mw, "710.00 MW"),
-                mvar: q(1151.3, Unit::Mvar, "1151.33 Mvar"),
-            }],
-            load: Some(load.clone()),
-            voltage_kv: Some(q(21.896, Unit::Kv, "21.896 kV")),
-            voltage_pu: Some(q(0.99961, Unit::PerUnit, "0.99961 pu")),
-            limit: Some(q(0.3094, Unit::OhmPrimary, "0.3094 ohm pri")),
-            pass: Some(true),
-            margin_percent: Some(q(10.8, Unit::Percent, "+10.8 %")),
-            restraint: Some(restraint.clone()),
+            configuration_id: s("all"),
+            configuration_name: s("All units"),
+            in_service_behind: ids(behind),
+            in_service_through_transformer: Vec::new(),
+            transformer_flows: Vec::new(),
+            load: criterion.clone(),
+            voltage_kv: voltage.voltage_kv.clone(),
+            voltage_pu: voltage.per_unit.clone(),
+            limit: shown.clone(),
+            pass: Some(pass),
+            margin_percent: Some(margin(margin_percent)),
+            restraint: None,
             governing: true,
             calculated: true,
             note: String::new(),
         }],
-        governing_configuration_id: Some(s("g1only")),
-        voltage: Some(VoltageBasis {
-            kind: VoltageKind::CalculatedTwoWinding,
-            voltage_kv: Some(q(21.896, Unit::Kv, "21.896 kV")),
-            per_unit: Some(q(0.99961, Unit::PerUnit, "0.99961 pu")),
-            nominal_kv: Some(q(345.0, Unit::Kv, "345.000 kV")),
-            nominal_source: Some(NominalSource::Bus),
-            nominal_source_node: Some(node_ref("hvbus", "345 kV")),
-            ratio_product: Some(q(22.0 / 346.5, Unit::Dimensionless, "0.0635")),
-            ratio_transformer_ids: vec![s("gsu")],
-            method: Some(VoltageMethod::ExactClosedForm),
-            iterations: Some(0),
-            parallel_group: Some(ParallelGroupUse {
-                transformers: vec![node_ref("gsu", "T1"), node_ref("gsu2", "T2")],
-                base_mva: q(903.0, Unit::Mva, "903.00 MVA"),
-                r_pu: q(0.00115, Unit::PerUnit, "0.00115 pu"),
-                x_pu: q(0.0607, Unit::PerUnit, "0.06070 pu"),
-                ratio_transformer: node_ref("gsu", "T1"),
-            }),
-            simulation_reference: String::new(),
-            text: s("0.99961 pu x 345 kV x 22/346.5"),
-        }),
-        load: Some(load),
-        steps: vec![step.clone()],
-        limit: Some(Limit {
-            kind: LimitKind::MaxImpedance,
-            primary: Some(q(0.3094, Unit::OhmPrimary, "0.3094 ohm pri")),
-            secondary: Some(q(7.735, Unit::OhmSecondary, "7.735 ohm sec")),
-            in_setting_unit: s("7.735 ohm sec"),
-            load_angle_deg: Some(q(58.7, Unit::Degree, "58.70 deg")),
-            max_reach_at_mta: Some(q(8.633, Unit::OhmSecondary, "8.633 ohm sec")),
-            statement: s("The reach must be less than 8.633 ohm sec at 85.00 deg."),
-        }),
-        compared_setting: Some(s("reach")),
-        pass: Some(true),
-        margin_percent: Some(q(10.8, Unit::Percent, "+10.8 %")),
-        restraint: Some(restraint),
-        characteristic: Some(CharacteristicOutcome {
-            operating_intervals: vec![ReachInterval {
-                from: q(0.0, Unit::OhmSecondary, "0.000 ohm sec"),
-                to: q(6.9, Unit::OhmSecondary, "6.900 ohm sec"),
-            }],
-            reach_at_load_angle: Some(q(6.9, Unit::OhmSecondary, "6.900 ohm sec")),
-            orientation: Some(CharacteristicOrientation::AsEntered),
-            clearance_percent: Some(q(1.6, Unit::Percent, "+1.6 %")),
-            limiting_time_s: Some(q(10.0, Unit::Second, "10.0 s")),
-            limiting_current: Some(q(2646.0, Unit::APrimary, "2646.0 A")),
-            capability_arithmetic: Some(q(2646.0, Unit::APrimary, "2646.0 A")),
-            capability_vector: Some(q(2610.0, Unit::APrimary, "2610.0 A")),
-            text: s("Operates on the load-angle ray from 0 to 6.900 ohm sec."),
-        }),
-        assumptions: vec![s("b-voltage-example-per-unit")],
-        notes: vec![s("The exact solution is used.")],
-    };
-    let element = ElementResult {
-        device_id: s("r1"),
-        device_name: s("87T"),
-        device_kind: DeviceKind::Relay,
-        element_id: s("e21"),
-        element_label: s("21P1"),
-        enabled: true,
-        function: FunctionCode::Distance,
-        function_text: s("21"),
-        direction: Direction::TowardTransmission,
-        trips_generator: true,
-        setting_group: s("1"),
-        status: Status::NotSupported,
-        status_code: StatusCode::NotSupported,
-        status_reason: s("The arrangement is outside the scope of the tool: a reason is not lifted."),
-        derivation: Some(Derivation {
-            current_inputs: vec![input_use.clone()],
-            voltage_input: Some(InputUse {
-                input_id: s("v"),
-                input_label: s("VY"),
-                sources: vec![node_ref("vt1", "VT1")],
-                installed_ratio: s("24000:120 open delta"),
-                programmed_ratio: s("200"),
-                mismatch: false,
-                installed_unverified: false,
-                effective_ratio: None,
-                reference: false,
-                governs: false,
-            }),
-            cut_device_ids: vec![s("ct1"), s("ctn")],
-            split: Some(SplitOutcome::Split),
-            behind_node_ids: vec![s("j1"), s("g1"), s("uat"), s("aux")],
-            grid_node_ids: vec![s("grid")],
-            relay_location_node_ids: vec![s("ct1"), s("gsu")],
-            location_class: Some(LocationClass::GeneratorSide),
-            generation_type: Some(GenerationType::Synchronous),
-            walks: vec![
-                WalkEnd {
-                    direction: WalkDirection::GridWard,
-                    start_node_ids: vec![s("ct1"), s("gsu")],
-                    end: WalkEndKind::TransformerTerminal,
-                    ended_at: Some(node_ref("gsu", "T1")),
-                    port: Some(s("lv")),
-                    end_node_ids: vec![s("ct1"), s("gsu")],
-                    passed: Vec::new(),
-                },
-                WalkEnd {
-                    direction: WalkDirection::UnitWard,
-                    start_node_ids: vec![s("ct1"), s("j1")],
-                    end: WalkEndKind::Tap,
-                    ended_at: None,
-                    port: None,
-                    end_node_ids: vec![s("j1"), s("g1"), s("uat")],
-                    passed: vec![node_ref("cb1", "52G")],
-                },
-            ],
-            on_gsu: Some(true),
-            at_unit: Some(false),
-            application_candidates: vec![Application::GsuSync],
-            simulation_location: Some(SimulationLocation::GeneratorBus),
-            applied_on_element: Some(node_ref("gsu", "T1")),
-            nominal_kv: Some(q(22.0, Unit::Kv, "22.000 kV")),
-            nominal_source: Some(node_ref("j1", "")),
-            path_to_grid: vec![node_ref("gsu", "T1"), node_ref("line", "L1"), node_ref("hvbus", "345 kV"), node_ref("grid", "GRID")],
-            transformers: vec![TransformerOnPath {
-                id: s("gsu"),
-                name: s("T1"),
-                role: Some(TransformerRole::Gsu),
-                relay_side_port: s("lv"),
-                grid_side_port: s("hv"),
-                relay_side_kv: Some(q(22.0, Unit::Kv, "22.000 kV")),
-                grid_side_kv: Some(q(346.5, Unit::Kv, "346.500 kV")),
-                ratio: Some(q(22.0 / 346.5, Unit::Dimensionless, "0.0635")),
-                tap_basis: s("DETC on hv, in-service 346.5 kV"),
-                in_ratio_chain: true,
-                impedance: Some(ImpedanceUsed {
-                    pair: s("hv-lv"),
-                    base_mva: q(903.0, Unit::Mva, "903.00 MVA"),
-                    r_pu: q(0.0023, Unit::PerUnit, "0.00230 pu"),
-                    x_pu: q(0.1214, Unit::PerUnit, "0.12140 pu"),
-                    x_over_r: Some(q(52.0, Unit::Dimensionless, "52.0000")),
-                    source: ImpedanceSource::TypicalXOverR,
-                    lookup_mva: Some(q(903.0, Unit::Mva, "903.00 MVA")),
-                    out_of_range: true,
-                    text: s("0.0023 + j0.1214 pu on 903 MVA"),
-                }),
-            }],
-            description: s("Removing CT1 and CTN separates G1 from the grid."),
-        }),
-        application: Some(Application::SyncGenerator),
-        application_source: ApplicationSource::UserOverride,
-        application_basis: s("On the series path of the GSU low-voltage terminals; set to generating unit by the user."),
-        uats: vec![UatUse {
-            transformer: node_ref("uat", "UAT1"),
-            role: Some(TransformerRole::Uat),
-            max_mva: Some(q(60.0, Unit::Mva, "60.00 MVA")),
-            rated_current: Some(q(1574.6, Unit::APrimary, "1574.6 A")),
-            associated_units: vec![node_ref("g1", "G1")],
-            associated_mw: Some(q(700.0, Unit::Mw, "700.0 MW")),
-            measured_current: Some(q(1100.0, Unit::APrimary, "1100.0 A")),
-            measurement_mw: Some(q(702.0, Unit::Mw, "702.0 MW")),
-            measurement: MeasurementUse::Usable,
-        }],
-        generation: Some(GenerationBehind {
-            generation_type: GenerationType::Hybrid,
-            synchronous: vec![SyncUnitSummary {
-                node_id: s("g1"),
-                name: s("G1"),
-                nameplate_mva: Some(q(903.0, Unit::Mva, "903.00 MVA")),
-                rated_pf: Some(q(0.85, Unit::Dimensionless, "0.8500")),
-                rated_kv: Some(q(22.0, Unit::Kv, "22.000 kV")),
-                reported_mw: Some(q(700.0, Unit::Mw, "700.00 MW")),
-                elected_mw: Some(q(710.0, Unit::Mw, "710.00 MW")),
-                mw_basis: Some(q(710.0, Unit::Mw, "710.00 MW")),
-                nameplate_mw: Some(q(767.55, Unit::Mw, "767.55 MW")),
-                capability_reference: s("MOD-025 test report 2024"),
-                capability_date: s("2024-08-14"),
-                has_simulation: true,
-            }],
-            asynchronous: vec![AsyncUnitSummary {
-                node_id: s("pv1"),
-                name: s("PV1"),
-                unit_mva: Some(q(2.5, Unit::Mva, "2.50 MVA")),
-                unit_count: Some(20),
-                rated_pf: Some(q(0.95, Unit::Dimensionless, "0.9500")),
-                rated_kv: Some(q(0.6, Unit::Kv, "0.600 kV")),
-                nameplate_mva: Some(q(50.0, Unit::Mva, "50.00 MVA")),
-                reported_mva: Some(q(52.0, Unit::Mva, "52.00 MVA")),
-                mva_basis: Some(q(52.0, Unit::Mva, "52.00 MVA")),
-                capability_reference: s("Interconnection agreement, exhibit B"),
-                capability_date: s("2023-03-01"),
-                has_capability_curve: true,
-            }],
-            reactive_devices: vec![ReactiveSummary {
-                node_id: s("cap"),
-                name: s("C1"),
-                kind: ReactiveKind::Statcom,
-                rated_mvar: Some(q(12.0, Unit::Mvar, "12.00 Mvar")),
-            }],
-            reactive_devices_included: true,
-            sync_mw: Some(q(710.0, Unit::Mw, "710.00 MW")),
-            sync_nameplate_mw: Some(q(767.55, Unit::Mw, "767.55 MW")),
-            async_mva: Some(q(52.0, Unit::Mva, "52.00 MVA")),
-            reactive_device_mvar: Some(q(12.0, Unit::Mvar, "12.00 Mvar")),
-        }),
-        configurations: vec![configuration.clone()],
-        inputs: vec![InputValue {
-            name: s("GSU nameplate impedance"),
-            symbol: s("Z_T"),
-            value: q(12.14, Unit::Percent, "12.14 %"),
-            at: Some(at_node("gsu", "component.impedance.entry.zPercent")),
-            source_name: s("T1"),
-            reference: s("Typical X/R, cooling class OFAF"),
-        }],
-        settings: vec![SettingInterpretation {
-            id: s("reach"),
-            at: at_element("r1", "e21", "function.reach"),
-            role: SettingRole::Tested,
-            quantity: s("Forward reach"),
-            entered: s("diameter 8.5 ohm sec, offset -1.0 ohm sec"),
-            relay_secondary: Some(q(7.5, Unit::OhmSecondary, "7.500 ohm sec")),
-            angle_deg: Some(q(85.0, Unit::Degree, "85.00 deg")),
-            actual_primary: Some(q(0.375, Unit::OhmPrimary, "0.3750 ohm pri")),
-            programmed_primary: Some(q(0.3, Unit::OhmPrimary, "0.3000 ohm pri")),
-            ct_mismatch: true,
-            vt_mismatch: false,
-            mismatch_unverified: false,
-            steps: vec![step],
-        }],
-        options: vec![option],
-        governing_option: Some(s("1b")),
-        governing_basis: Some(GoverningBasis::LargestMargin),
-        options_met: vec![s("1a"), s("1b")],
-        elected_option: None,
-        ratio_alternatives: vec![
-            RatioAlternative {
-                programmed_taken_for: Vec::new(),
-                status: Status::Compliant,
-                governing_option: Some(s("1b")),
-                margin_percent: Some(q(4.9, Unit::Percent, "+4.9 %")),
+        governing_configuration_id: Some(s("all")),
+        steps: vec![CalcStep {
+            symbol: s(symbol),
+            description: limit.statement.clone(),
+            formula: s(formula),
+            substitution: match (&criterion, &voltage.voltage_kv) {
+                (Some(criterion), Some(volts)) => format!("{} and {}", criterion.s_mva.text, volts.text),
+                (None, Some(volts)) => volts.text.clone(),
+                _ => s("values of the equipment behind the element"),
             },
-            RatioAlternative {
-                programmed_taken_for: vec![s("w2")],
-                status: Status::NonCompliant,
-                governing_option: Some(s("1b")),
-                margin_percent: Some(q(-18.9, Unit::Percent, "-18.9 %")),
+            result: shown.as_ref().map(|quantity| quantity.text.clone()).unwrap_or_default(),
+            value: shown.as_ref().map(|quantity| quantity.value),
+            angle_deg: None,
+            unit: shown.as_ref().map(|quantity| quantity.unit),
+            reference,
+            basis,
+        }],
+        voltage: Some(voltage),
+        load: criterion,
+        limit: Some(limit),
+        compared_setting: Some(s(setting)),
+        pass: Some(pass),
+        margin_percent: Some(margin(margin_percent)),
+        ..option(id, Availability::Available, "")
+    }
+}
+
+/// The same option in the configuration `sync`. Without other numbers the
+/// units in service behind the element are the same and so is the outcome.
+fn in_sync(mut option: OptionResult, behind: &[&str], other: Option<(Quantity, f64)>) -> OptionResult {
+    let mut outcome = option.configurations[0].clone();
+    outcome.configuration_id = s("sync");
+    outcome.configuration_name = s("Synchronous units only");
+    outcome.in_service_behind = ids(behind);
+    outcome.governing = false;
+    match other {
+        Some((limit, margin_percent)) => {
+            outcome.limit = Some(limit);
+            outcome.pass = Some(margin_percent > 0.0);
+            outcome.margin_percent = Some(margin(margin_percent));
+            outcome.note = s("Reactive device C1 is left out: only synchronous units are in service behind the element.");
+        }
+        None => outcome.note = s("The units in service behind the element are those of configuration All units."),
+    }
+    option.configurations.push(outcome);
+    option
+}
+
+/// A setting of an element with its conversion.
+fn setting(
+    place: &Place,
+    element: &str,
+    id: &str,
+    quantity: &str,
+    entered: &str,
+    secondary: Quantity,
+    primary: Quantity,
+) -> SettingInterpretation {
+    SettingInterpretation {
+        id: s(id),
+        at: at_element(place.id, element, &format!("function.{id}")),
+        role: SettingRole::Tested,
+        quantity: s(quantity),
+        entered: s(entered),
+        relay_secondary: Some(secondary),
+        angle_deg: None,
+        actual_primary: Some(primary.clone()),
+        programmed_primary: Some(primary),
+        ct_mismatch: false,
+        vt_mismatch: false,
+        steps: Vec::new(),
+    }
+}
+
+/// The pickup of an overcurrent element, entered in secondary amperes.
+fn pickup(place: &Place, element: &str, primary: f64, ratio: f64) -> SettingInterpretation {
+    let secondary = a_sec(primary / ratio);
+    setting(place, element, "pickup", "Pickup", &secondary.text.clone(), secondary, amps(primary))
+}
+
+fn note(severity: Severity, code: DiagnosticCode, message: &str, at: InputRef) -> Diagnostic {
+    Diagnostic {
+        severity,
+        code,
+        message: s(message),
+        at: Some(at),
+        related: Vec::new(),
+    }
+}
+
+fn missing(at: InputRef, kind: MissingKind, expects: &str, node_name: &str, description: &str, needed_by: &[&str], required: bool) -> MissingInput {
+    MissingInput {
+        at,
+        kind,
+        port: None,
+        expects: s(expects),
+        node_name: s(node_name),
+        description: s(description),
+        needed_by: ids(needed_by),
+        required,
+    }
+}
+
+/// A "not supported" reason with the texts of the catalogue.
+fn unsupported(code: NotSupportedCode, related: &[&str], lifted: bool) -> NotSupportedReason {
+    let info = crate::catalog::not_supported()
+        .into_iter()
+        .find(|info| info.code == code)
+        .expect("a reason of the catalogue");
+    NotSupportedReason {
+        code,
+        text: info.text,
+        way_forward: info.way_forward,
+        related: ids(related),
+        lifted,
+    }
+}
+
+/// An exclusion claim with the text of the catalogue.
+fn claim(number: u8, justification: &str, evidence: &str, check: ExclusionCheck, detail: &str, effective: bool) -> ExclusionResult {
+    let info = crate::catalog::exclusions()
+        .into_iter()
+        .find(|info| info.number == number)
+        .expect("an exclusion of the catalogue");
+    ExclusionResult {
+        exclusion: info.id,
+        number,
+        text: info.text,
+        justification: s(justification),
+        evidence_reference: s(evidence),
+        check,
+        check_detail: s(detail),
+        supervised_element: None,
+        supervised_by_override: false,
+        effective,
+    }
+}
+
+/// A claim of Exclusion 1, 2, 4 or 5: the tool cannot check it.
+fn claimed(mut element: ElementResult, number: u8, justification: &str, evidence: &str) -> ElementResult {
+    element.exclusion = Some(claim(
+        number,
+        justification,
+        evidence,
+        ExclusionCheck::NotCheckable,
+        "Claimed by the entity, not verified by the tool.",
+        true,
+    ));
+    element.diagnostics.push(note(
+        Severity::Info,
+        DiagnosticCode::ExclusionNotVerified,
+        &format!("Exclusion {number} is claimed for {}; the tool cannot check it.", element.element_label),
+        at_element(&element.device_id, &element.element_id, "exclusion"),
+    ));
+    element
+}
+
+fn field(field: OverrideField, entered: &str, determined: Option<&str>, ratio: Option<f64>) -> OverriddenField {
+    OverriddenField {
+        field,
+        entered: s(entered),
+        determined: determined.map(s),
+        ratio: ratio.map(number),
+    }
+}
+
+fn without(
+    status: Status,
+    status_code: StatusCode,
+    application: Option<Application>,
+    verdict: Option<(&str, f64)>,
+    reasons: &[NotSupportedCode],
+    errors: &[DiagnosticCode],
+) -> WithoutOverride {
+    WithoutOverride {
+        status,
+        status_code,
+        application,
+        governing_option: verdict.map(|(option, _)| s(option)),
+        margin_percent: verdict.map(|(_, percent)| margin(percent)),
+        not_supported: reasons.to_vec(),
+        errors: errors.to_vec(),
+    }
+}
+
+/// An override that needs a reason, as entered, beside the run without it.
+fn determination_result(
+    kind: OverrideKind,
+    statement_type: Option<StatementType>,
+    fields: Vec<OverriddenField>,
+    without_override: WithoutOverride,
+    reason: &str,
+    reference: &str,
+) -> OverrideResult {
+    OverrideResult {
+        kind,
+        statement_type,
+        self_contained: false,
+        fields,
+        without_override,
+        reason: s(reason),
+        reference: s(reference),
+        by: s("A. Engineer"),
+        date: s("2026-02-03"),
+    }
+}
+
+fn series(id: &str, label: &str, role: TccRole, element: Option<&str>, option: Option<&str>, points: &[(f64, f64)]) -> TccSeries {
+    TccSeries {
+        id: s(id),
+        label: s(label),
+        role,
+        element_id: element.map(s),
+        option: option.map(s),
+        points: points
+            .iter()
+            .map(|&(current_a, time_s)| TccPoint { current_a, time_s })
+            .collect(),
+    }
+}
+
+fn marker(label: &str, role: TccMarkerRole, option: Option<&str>, current_a: f64, time_s: Option<f64>) -> TccMarker {
+    TccMarker {
+        label: s(label),
+        role,
+        option: option.map(s),
+        current_a,
+        time_s,
+    }
+}
+
+fn shape(id: &str, role: RxRole, option: Option<&str>, closed: bool, points: &[(f64, f64)]) -> RxShape {
+    RxShape {
+        id: s(id),
+        role,
+        option: option.map(s),
+        closed,
+        open_ended: false,
+        points: points.iter().map(|&(r, x)| RxPoint { r, x }).collect(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The evaluation sample: the station
+// ---------------------------------------------------------------------------
+
+/// The study-level data of the station of [`full_evaluation`]: its
+/// identification, its compliance choices, its operating configurations and
+/// the assumptions and notes of the engineer. A project file without its
+/// diagram: the station is described in words at [`full_evaluation`].
+pub fn sample_study() -> Project {
+    let by_reviewer = |entry: &str, text: &str, written_for: &str| BasisNote {
+        entry: s(entry),
+        text: s(text),
+        written_for: s(written_for),
+        by: s("B. Reviewer"),
+        date: s("2026-02-05"),
+    };
+    Project {
+        info: ProjectInfo {
+            facility_name: s("Sample Station"),
+            entity_name: s("Sample Generation LLC"),
+            functions: vec![FunctionalEntity::GeneratorOwner],
+            capability_reference: s("Capability report CR-7"),
+            document_number: s("PRC025-SS-001"),
+            revision: s("B"),
+            study_date: s("2026-02-10"),
+            prepared_by: Signatory {
+                name: s("A. Engineer"),
+                title: s("Protection engineer"),
+                date: s("2026-02-10"),
+            },
+            ..ProjectInfo::default()
+        },
+        study: StudySettings {
+            // Entered, the stricter reading.
+            restraint_evaluation: Some(RestraintEvaluation::AtCalculatedVoltage),
+            // Entered and equal to the default of the software.
+            capability_sum: Some(CapabilitySum::VectorAtRatedPowerFactor),
+            // The other two choices are not entered.
+            ..StudySettings::default()
+        },
+        operating_configurations: vec![
+            OperatingConfiguration {
+                id: s("all"),
+                name: s("All units"),
+                in_service: ids(&["g1", "g2", "g3", "pv1", "bess1"]),
+                basis: s("Normal operation"),
+            },
+            OperatingConfiguration {
+                id: s("sync"),
+                name: s("Synchronous units only"),
+                in_service: ids(&["g1", "g2", "g3"]),
+                basis: s("Night, storage idle"),
             },
         ],
-        not_supported: vec![NotSupportedReason {
-            code: NotSupportedCode::ParallelGsu,
-            text: s("The GSU transformers that serve the generator bus of this element have different ratios in service. The tool refers a voltage through one ratio."),
-            way_forward: s("Draw them as one equivalent transformer and record this as an assumption, or set an override with the option and the voltage at the relay location."),
-            related: vec![s("gsu"), s("gsu2")],
-            lifted: false,
-        }],
-        exclusion: Some(ExclusionResult {
-            exclusion: ExclusionId::E6,
-            number: 6,
-            text: s("Protection systems that detect generator overloads ..."),
-            justification: s("Stator overload element."),
-            evidence_reference: s("SS-87T rev 4, sheet 12"),
-            check: ExclusionCheck::Failed,
-            check_detail: s("Operates in 6.83 s at 218 % of rated armature current; at least 7 s is required."),
-            supervised_element: Some(SupervisedElement {
-                element_id: s("e21"),
-                at: Some(InputRef {
-                    target: RefTarget::Element,
-                    node_id: Some(s("r1")),
-                    element_id: Some(s("e21")),
-                    edge_id: None,
-                    path: String::new(),
-                }),
-                element_label: s("21P1"),
-                device_id: s("r1"),
-                device_name: s("87T"),
-                valid: true,
-                status: Some(Status::NotSupported),
-                status_code: Some(StatusCode::NotSupported),
-            }),
-            effective: false,
-        }),
-        assumptions: vec![s("b-voltage-example-per-unit")],
-        missing: vec![missing],
-        rx_plot: Some(RxPlot {
-            secondary_per_primary: Some(20.0),
-            shapes: vec![RxShape {
-                id: s("characteristic"),
-                role: RxRole::Characteristic,
-                option: None,
-                closed: true,
-                open_ended: false,
-                points: vec![RxPoint { r: 0.0, x: 0.0 }, RxPoint { r: 0.03, x: 0.37 }],
-            }],
-            load_points: vec![RxLoadPoint {
-                option: s("1b"),
-                configuration_id: s("g1only"),
-                r: 0.16,
-                x: 0.26,
-                operates: false,
-                governing: true,
-            }],
-        }),
-        tcc_plot: Some(TccPlot {
-            series: vec![TccSeries {
-                id: s("e51:nominal"),
-                label: s("51P1"),
-                role: TccRole::Nominal,
-                element_id: Some(s("e51")),
-                option: None,
-                points: vec![TccPoint { current_a: 30000.0, time_s: 100.0 }, TccPoint { current_a: 60000.0, time_s: 5.0 }],
-            }],
-            markers: vec![TccMarker {
-                label: s("2a limit"),
-                role: TccMarkerRole::Limit,
-                option: Some(s("2a")),
-                current_a: 42991.0,
-                time_s: None,
-            }],
-        }),
-        diagnostics: vec![diagnostic.clone()],
+        assumptions: vec![
+            UserAssumption {
+                id: s("ua-1"),
+                title: s("Criterion of the UAT feeder of block 2"),
+                statement: s("The feeder of 51U2 supplies UAT2A, UAT2B, UAT2C and load LD2. The criterion entered for it is 150 % of the three nameplate ratings plus the rating of LD2."),
+                applies_to: ids(&["u2-51"]),
+                reference: s("Calc sheet CS-U2 rev 1"),
+                by: s("A. Engineer"),
+                date: s("2026-02-03"),
+            },
+            UserAssumption {
+                id: s("ua-2"),
+                title: s("Capability data"),
+                statement: s("The capabilities are those reported to the Transmission Planner for 2026."),
+                applies_to: Vec::new(),
+                reference: s("Capability report CR-7"),
+                by: s("A. Engineer"),
+                date: s("2026-02-03"),
+            },
+        ],
+        basis_notes: vec![
+            by_reviewer(
+                "choice:capability-sum",
+                "Agreed with the Transmission Planner.",
+                "vectorAtRatedPowerFactor",
+            ),
+            // Written before the choice was changed: no longer current.
+            by_reviewer(
+                "choice:restrained-overcurrent-voltage",
+                "The pickup setting is compared, as in the example of the standard.",
+                "atFullVoltage",
+            ),
+            by_reviewer(
+                "assumption:typical-x-over-r-curve",
+                "No test report of T1 gives the resistance.",
+                "",
+            ),
+            // No reported capability is entered any more: the entry is gone.
+            by_reviewer(
+                "input:reported-mva",
+                "Reported capability of PV1 taken from the 2024 agreement.",
+                "pv1=52.00",
+            ),
+        ],
+        ..crate::new_project()
+    }
+}
+
+const REASON_T1_21: &str = "Criterion and voltage from the field-forcing study of G1.";
+const REASON_T2A: &str = "T2A and T2B share the output of G2; each relay is evaluated for the whole unit.";
+
+fn above(setting: f64, limit: f64) -> f64 {
+    (setting - limit) / limit * 100.0
+}
+
+fn configurations(which: &[&str]) -> Vec<ConfigurationSummary> {
+    let unit = |id: &String| node_ref(id, &id.to_uppercase());
+    sample_study()
+        .operating_configurations
+        .iter()
+        .filter(|configuration| which.contains(&configuration.id.as_str()))
+        .map(|configuration| ConfigurationSummary {
+            id: configuration.id.clone(),
+            name: configuration.name.clone(),
+            basis: configuration.basis.clone(),
+            in_service: configuration.in_service.iter().map(unit).collect(),
+        })
+        .collect()
+}
+
+/// The element results of the sample, in file order, without their basis.
+fn sample_elements() -> Vec<ElementResult> {
+    use Direction::{NonDirectional, TowardGeneration, TowardTransmission};
+    use FunctionCode as F;
+    let both = configurations(&["all", "sync"]);
+    let all_only = configurations(&["all"]);
+
+    // ---- Equipment --------------------------------------------------------
+    let g1 = || sync_unit(("g1", "G1"), 903.0, 0.85, 22.0, 700.0, Some(710.0));
+    let g2 = || sync_unit(("g2", "G2"), 250.0, 0.9, 18.0, 225.0, None);
+    let g3 = || sync_unit(("g3", "G3"), 40.0, 0.8, 13.8, 32.0, None);
+    let pv1 = || AsyncUnitSummary {
+        has_capability_curve: true,
+        ..async_unit(("pv1", "PV1"), 2.5, 20, 0.95, 0.6)
+    };
+    let bess1 = || async_unit(("bess1", "BESS1"), 2.0, 10, 0.95, 0.6);
+    let t1 = transformer(
+        ("t1", "T1"),
+        TransformerRole::Gsu,
+        ("lv", "hv"),
+        (22.0, 346.5),
+        "DETC on hv, in service 346.5 kV",
+        ImpedanceUsed {
+            lookup_mva: Some(mva(903.0)),
+            ..impedance("hv-lv", 903.0, 0.00233, 0.12138, ImpedanceSource::TypicalXOverR)
+        },
+    );
+    let t3 = |pair: &str, low_kv: f64, source: ImpedanceSource| {
+        let resistance = if source == ImpedanceSource::PureReactance { 0.0 } else { 0.004 };
+        transformer(("t3", "T3"), TransformerRole::Gsu, (pair.split('-').nth(1).unwrap_or("lv"), "hv"), (low_kv, 345.0), "No tap changer entered", impedance(pair, 120.0, resistance, 0.1, source))
+    };
+    let vt_g1 = input("vy", "VY", ("vt-g1", "VT-G1"), "24000:120 wye", "200");
+    let vt_hv = input("vy", "VY", ("vt-hv", "VT-HV"), "345000:115 wye", "3000");
+    let to_grid = |first: &[(&str, &str)]| {
+        let mut path = refs(first);
+        path.extend(refs(&[("hv", "345 kV"), ("l1", "L1"), ("grid", "GRID")]));
+        path
+    };
+    let plant = || {
+        with_c1(generation(
+            GenerationType::Hybrid,
+            vec![g1(), g2(), g3()],
+            vec![pv1(), bess1()],
+        ))
     };
 
+    // ---- Voltages and criteria that several elements share ----------------
+    let hv_bus = (NominalSource::Bus, ("hv", "345 kV"));
+    let sc_g1 = load(816.5, 1324.0);
+    let v_g1_a = nominal_voltage(VoltageKind::TurnsRatio, 0.95, 345.0, hv_bus, Some((22.0 / 346.5, "t1")));
+    let v_g1_b = VoltageBasis {
+        per_unit: Some(pu(0.99961)),
+        nominal_kv: Some(kv(345.0)),
+        nominal_source: Some(NominalSource::Bus),
+        nominal_source_node: Some(node_ref("hv", "345 kV")),
+        ratio_product: Some(number(22.0 / 346.5)),
+        ratio_transformer_ids: ids(&["t1"]),
+        method: Some(VoltageMethod::ExactClosedForm),
+        iterations: Some(0),
+        ..voltage(VoltageKind::CalculatedTwoWinding, Some(21.896), "Calculated at the generator bus for 0.85 pu at the high-voltage terminals of T1")
+    };
+    let voltage_step = |method: &str, keys: &[&str], result: f64| CalcStep {
+        symbol: s("V_gen"),
+        description: s("Generator bus voltage for 0.85 pu at the high-voltage terminals of the GSU transformer"),
+        formula: s(method),
+        substitution: s("0.85 pu x 345.000 kV, flow of the zone through the transformer impedance"),
+        result: kv(result).text,
+        value: Some(result),
+        angle_deg: Some(4.21),
+        unit: Some(Unit::Kv),
+        reference: s("Table 1, Options 1b, 2b, 7b, 8b and 9b; design rules, section 8.5"),
+        basis: keys.iter().map(|key| format!("assumption:{key}")).collect(),
+    };
+    let two_winding_keys = [
+        "nominal-voltage-is-system-nominal",
+        "calculated-voltage-per-unit-convention",
+        "calculated-voltage-flow-of-the-zone",
+        "closed-form-calculated-voltage",
+        "typical-x-over-r-curve",
+    ];
+    // An option of G1 with the calculated voltage: the voltage step first.
+    let with_voltage_step = |mut option: OptionResult| {
+        option.steps.insert(0, voltage_step("closed form of the design rules, section 8.5", &two_winding_keys, 21.896));
+        option.configurations[0].in_service_through_transformer = ids(&["g1"]);
+        option.configurations[0].transformer_flows = vec![TransformerFlow {
+            transformer: node_ref("t1", "T1"),
+            mw: mw(710.0),
+            mvar: mvar(1151.3),
+        }];
+        option
+    };
+    let not_simulated = |id: &str, place: &Place, element: &str| OptionResult {
+        missing: vec![missing(
+            at_element(place.id, element, "simulations"),
+            MissingKind::Value,
+            "simulation result: Reactive Power and coincident voltage",
+            place.name,
+            "Enter a simulation result of field forcing to evaluate the option.",
+            &[id],
+            false,
+        )],
+        ..option(id, Availability::MissingInputs, "No simulation result is entered for the element.")
+    };
+    // The current options of a cell of G1: "a" and "b" calculated, "c" not.
+    let g1_current = |family: &str, place: &Place, element: &str, setting: f64, ratio: f64| {
+        let (a, b, c) = (format!("{family}a"), format!("{family}b"), format!("{family}c"));
+        vec![
+            in_sync(calculated(&a, &["g1"], v_g1_a.clone(), Some(sc_g1.clone()), min_pickup(43156.0, ratio), "pickup", above(setting, 43156.0)), &["g1"], None),
+            in_sync(with_voltage_step(calculated(&b, &["g1"], v_g1_b.clone(), Some(sc_g1.clone()), min_pickup(41015.0, ratio), "pickup", above(setting, 41015.0))), &["g1"], None),
+            not_simulated(&c, place, element),
+        ]
+    };
+
+    let mut elements = Vec::new();
+
+    // ---- 11G1: neutral side of G1 -----------------------------------------
+    let rg1 = Place {
+        id: "rg1",
+        name: "11G1",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("in", "IN", ("ct-g1n", "CT-G1N"), "25000:5 wye", "25000:5"))],
+            voltage_input: Some(vt_g1.clone()),
+            cut_device_ids: ids(&["ct-g1n"]),
+            split: Some(SplitOutcome::Split),
+            behind_node_ids: ids(&["g1"]),
+            grid_node_ids: ids(&["grid"]),
+            relay_location_node_ids: ids(&["t1", "g1", "uat1"]),
+            location_class: Some(LocationClass::GeneratorSide),
+            generation_type: Some(GenerationType::Synchronous),
+            zone_unit_ids: ids(&["g1"]),
+            application_rule: Some(8),
+            simulation_location: Some(SimulationLocation::GeneratorBus),
+            nominal_kv: Some(kv(22.0)),
+            nominal_source: Some(node_ref("g1", "G1")),
+            path_to_grid: to_grid(&[("t1", "T1")]),
+            transformers: vec![t1.clone()],
+            description: s("The neutral-side current transformer CT-G1N measures unit G1 alone. G1 reaches the grid through GSU transformer T1: generator side, synchronous, row 8 of the application table."),
+            ..no_derivation()
+        },
+        application: Some(Application::SyncGenerator),
+        generation: Some(generation(GenerationType::Synchronous, vec![g1()], Vec::new())),
+    };
+
+    // 21P: written out in full.
+    let mut e = rg1.element("g1-21", "21P", F::Distance, TowardTransmission, Status::Compliant, StatusCode::MeetsOption);
+    let reach_at_load = 6.256;
+    let characteristic = |orientation: CharacteristicOrientation, reach: f64| CharacteristicOutcome {
+        operating_intervals: vec![ReachInterval {
+            from: ohm_sec(0.0),
+            to: ohm_sec(reach),
+        }],
+        reach_at_load_angle: Some(ohm_sec(reach)),
+        orientation: Some(orientation),
+        clearance_percent: None,
+        limiting_time_s: None,
+        limiting_current: None,
+        capability_arithmetic: None,
+        capability_vector: None,
+        text: format!("Operates on the load-angle ray from 0.000 ohm sec to {}.", ohm_sec(reach).text),
+    };
+    let mut o1a = in_sync(calculated("1a", &["g1"], v_g1_a.clone(), Some(sc_g1.clone()), max_impedance(0.2784, 25.0, &sc_g1, 85.0), "reach", 10.1), &["g1"], None);
+    o1a.characteristic = Some(characteristic(CharacteristicOrientation::AsEntered, reach_at_load));
+    let mut o1b = in_sync(with_voltage_step(calculated("1b", &["g1"], v_g1_b.clone(), Some(sc_g1.clone()), max_impedance(0.3082, 25.0, &sc_g1, 85.0), "reach", 18.8)), &["g1"], None);
+    o1b.characteristic = Some(characteristic(CharacteristicOrientation::AsEntered, reach_at_load));
+    o1b.governing = true;
+    o1b.notes = vec![s("The exact solution of the voltage equations is used; no iteration is needed.")];
+    e.options = vec![o1a, o1b, not_simulated("1c", &rg1, "g1-21")];
+    e.governing_option = Some(s("1b"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["1a", "1b"]);
+    e.configurations = both.clone();
+    e.missing = e.options[2].missing.clone();
+    e.inputs = vec![
+        InputValue {
+            name: s("GSU nameplate impedance"),
+            symbol: s("Z_T"),
+            value: percent(12.14),
+            at: Some(at_node("t1", "component.impedance.entry.zPercent")),
+            source_name: s("T1"),
+            reference: s("Nameplate; resistance from the typical X/R of cooling class OFAF"),
+        },
+        InputValue {
+            name: s("Real Power basis"),
+            symbol: s("P"),
+            value: mw(710.0),
+            at: Some(at_node("g1", "component.electedMw")),
+            source_name: s("G1"),
+            reference: s("MOD-025 test report 2024, 2024-08-14"),
+        },
+        InputValue {
+            name: s("Maximum torque angle"),
+            symbol: s("MTA"),
+            value: deg(85.0),
+            at: Some(at_element("rg1", "g1-21", "function.mtaDeg")),
+            source_name: s("21P"),
+            reference: s("SS-11G1 rev 2"),
+        },
+    ];
+    let mut reach = setting(&rg1, "g1-21", "reach", "Forward reach", "7.000 ohm sec at 85.00 deg", ohm_sec(7.0), ohm_pri(0.28));
+    reach.angle_deg = Some(deg(85.0));
+    reach.steps = vec![CalcStep {
+        symbol: s("Z_pri"),
+        description: s("Reach in primary ohms"),
+        formula: s("Z_sec x VTR / CTR"),
+        substitution: s("7.000 ohm sec x 200 / 5000"),
+        result: ohm_pri(0.28).text,
+        value: Some(0.28),
+        angle_deg: Some(85.0),
+        unit: Some(Unit::OhmPrimary),
+        reference: s("Design rules, section 11.2"),
+        basis: Vec::new(),
+    }];
+    let mut offset = setting(&rg1, "g1-21", "offset", "Offset", "0.000 ohm sec", ohm_sec(0.0), ohm_pri(0.0));
+    offset.role = SettingRole::Supporting;
+    let mut delay = setting(&rg1, "g1-21", "timeDelayS", "Time delay", "0.500 s", seconds(0.5), seconds(0.5));
+    delay.role = SettingRole::Informational;
+    e.settings = vec![reach, offset, delay];
+    e.rx_plot = Some(RxPlot {
+        secondary_per_primary: Some(25.0),
+        shapes: vec![
+            shape("characteristic", RxRole::Characteristic, None, true, &[(0.0, 0.0), (0.139, 0.128), (0.024, 0.279), (-0.115, 0.151)]),
+            shape("operating-region", RxRole::OperatingRegion, None, true, &[(0.0, 0.0), (0.1, 0.12), (0.024, 0.279), (-0.06, 0.15)]),
+            shape("blinder-right", RxRole::Blinder, None, false, &[(0.12, -0.1), (0.15, 0.3)]),
+            shape("load-encroachment", RxRole::LoadEncroachment, None, false, &[(0.3, 0.17), (0.0, 0.0), (0.3, -0.17)]),
+            shape("limit:1b", RxRole::Limit, Some("1b"), false, &[(0.1618, 0.2623)]),
+            shape("mta", RxRole::MtaLine, None, false, &[(0.0, 0.0), (0.0244, 0.2789)]),
+            RxShape {
+                open_ended: true,
+                ..shape("load-ray", RxRole::LoadRay, None, false, &[(0.0, 0.0), (0.21, 0.3405)])
+            },
+        ],
+        load_points: vec![
+            RxLoadPoint {
+                option: s("1a"),
+                configuration_id: s("all"),
+                r: 0.1461,
+                x: 0.2370,
+                operates: false,
+                governing: false,
+            },
+            RxLoadPoint {
+                option: s("1b"),
+                configuration_id: s("all"),
+                r: 0.1618,
+                x: 0.2623,
+                operates: false,
+                governing: true,
+            },
+        ],
+    });
+    elements.push(e);
+
+    // 21B: not enabled, listed only.
+    let mut e = rg1.element("g1-21b", "21B", F::Distance, TowardTransmission, Status::NotApplicable, StatusCode::ElementDisabled);
+    e.enabled = false;
+    e.derivation = None;
+    e.application = None;
+    e.generation = None;
+    elements.push(e);
+
+    // 51V: voltage-restrained, passes on the pickup and fails at the voltage
+    // of the option, which the choice of the study compares.
+    let mut e = rg1.element("g1-51v", "51V", F::VoltageRestrained, NonDirectional, Status::NonCompliant, StatusCode::MeetsNoOption);
+    let restraint = |limit: f64, volts_pu: f64, multiplier: f64| RestraintOutcome {
+        deciding: RestraintEvaluation::AtCalculatedVoltage,
+        full_restraint_kv: Some(kv(22.0)),
+        restraint_voltage_pu: Some(pu(volts_pu)),
+        restraint_multiplier: Some(number(multiplier)),
+        effective_pickup: Some(amps(43500.0 * multiplier)),
+        pass_at_full_voltage: Some(43500.0 > limit),
+        pass_at_calculated_voltage: Some(43500.0 * multiplier > limit),
+        margin_at_full_voltage: Some(margin(above(43500.0, limit))),
+        margin_at_calculated_voltage: Some(margin(above(43500.0 * multiplier, limit))),
+    };
+    let restrained = |mut option: OptionResult, outcome: RestraintOutcome| {
+        for configuration in &mut option.configurations {
+            configuration.restraint = Some(outcome.clone());
+        }
+        for step in &mut option.steps {
+            step.basis.push(s("choice:restrained-overcurrent-voltage"));
+            step.basis.push(s("assumption:restraint-multiplier-from-points"));
+        }
+        option.restraint = Some(outcome);
+        option
+    };
+    let mut options = g1_current("2", &rg1, "g1-51v", 43500.0 * 0.9, 5000.0);
+    let second = options.remove(1);
+    let first = options.remove(0);
+    let first = restrained(first, restraint(43156.0, 0.9459, 0.9));
+    let mut second = restrained(second, restraint(41015.0, 0.99527, 0.94));
+    // The margin that decides is that of the effective pickup.
+    second.margin_percent = Some(margin(above(43500.0 * 0.94, 41015.0)));
+    for configuration in &mut second.configurations {
+        configuration.margin_percent = second.margin_percent.clone();
+    }
+    second.governing = true;
+    e.options = vec![first, second, options.remove(0)];
+    e.governing_option = Some(s("2b"));
+    e.governing_basis = Some(GoverningBasis::SmallestShortfall);
+    e.configurations = both.clone();
+    e.missing = e.options[2].missing.clone();
+    let mut full_restraint = setting(&rg1, "g1-51v", "fullRestraintVoltage", "Voltage of full restraint", "63.51 V sec L-N", q(63.51, Unit::VSecondaryLineToNeutral, "63.51 V sec L-N"), kv(22.0));
+    full_restraint.role = SettingRole::Supporting;
+    e.settings = vec![pickup(&rg1, "g1-51v", 43500.0, 5000.0), full_restraint];
+    e.diagnostics = vec![note(
+        Severity::Warning,
+        DiagnosticCode::ChoiceChangesOutcome,
+        "Options 2a and 2b of 51V are met by the pickup setting and not by the effective pickup at the voltage of the option.",
+        at_project_field("study.restraintEvaluation"),
+    )];
+    e.tcc_plot = Some(TccPlot {
+        series: vec![
+            series("g1-51v:nominal", "51V", TccRole::Nominal, Some("g1-51v"), None, &[(43500.0, 100.0), (87000.0, 4.2)]),
+            series("g1-51v:2b", "51V at the voltage of Option 2b", TccRole::AtOptionVoltage, Some("g1-51v"), Some("2b"), &[(40890.0, 100.0), (81780.0, 4.2)]),
+        ],
+        markers: vec![
+            marker("Pickup", TccMarkerRole::Pickup, None, 43500.0, None),
+            marker("2b limit", TccMarkerRole::Limit, Some("2b"), 41015.0, None),
+        ],
+    });
+    elements.push(e);
+
+    // 51C: voltage-controlled, Option 3.
+    let mut e = rg1.element("g1-51c", "51C", F::VoltageControlled, NonDirectional, Status::Compliant, StatusCode::MeetsOption);
+    let v_g1_full = nominal_voltage(VoltageKind::TurnsRatio, 1.0, 345.0, hv_bus, Some((22.0 / 346.5, "t1")));
+    let control_limit = limit(
+        LimitKind::MaxVoltage,
+        Some(kv(16.429)),
+        Some(q(82.14, Unit::VSecondaryLineToLine, "82.14 V sec L-L")),
+        "The voltage control setting must be below 75 % of the generator bus voltage, 16.429 kV.",
+    );
+    let mut o3 = in_sync(calculated("3", &["g1"], v_g1_full, None, control_limit, "controlVoltage", 2.6), &["g1"], None);
+    o3.governing = true;
+    e.options = vec![o3];
+    e.governing_option = Some(s("3"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["3"]);
+    e.configurations = both.clone();
+    e.settings = vec![setting(&rg1, "g1-51c", "controlVoltage", "Control voltage", "80.00 V sec L-L", q(80.0, Unit::VSecondaryLineToLine, "80.00 V sec L-L"), kv(16.0))];
+    elements.push(e);
+
+    // 51OL: Exclusion 6, checked and found to hold.
+    let mut e = rg1.element("g1-51ol", "51OL", F::TimeOvercurrent, NonDirectional, Status::Excluded, StatusCode::Exclusion6);
+    e.exclusion = Some(claim(
+        6,
+        "Stator overload protection coordinated with the short-time capability of G1.",
+        "SS-11G1 rev 2, sheet 8",
+        ExclusionCheck::Verified,
+        "Operates from 28130 A, at least 115 % of the rated armature current (27253 A), and in 7.420 s at 218 % (51662 A), at least 7 s.",
+        true,
+    ));
+    e.options = g1_current("2", &rg1, "g1-51ol", 29000.0, 5000.0);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rg1, "g1-51ol", 29000.0, 5000.0)];
+    elements.push(e);
+
+    // 50IE and 50SU: Exclusions 2 and 1, claimed and not checkable.
+    let mut e = rg1.element("g1-50ie", "50IE", F::Instantaneous, NonDirectional, Status::Excluded, StatusCode::Exclusion2);
+    e.options = g1_current("2", &rg1, "g1-50ie", 12000.0, 5000.0);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rg1, "g1-50ie", 12000.0, 5000.0)];
+    elements.push(claimed(e, 2, "Armed only while the generator breaker is open (inadvertent energization).", "Logic diagram LD-11G1 rev 1, sheet 3"));
+
+    // 67G: directional toward the generating unit.
+    elements.push(rg1.element("g1-67", "67G", F::DirectionalTimeOvercurrent, TowardGeneration, Status::NotApplicable, StatusCode::DirectionalTowardGeneration));
+
+    // 46Q: stated not load-responsive; the tool shows what it would be.
+    let mut e = rg1.element("g1-46", "46Q", F::TimeOvercurrent, NonDirectional, Status::NotApplicable, StatusCode::NotSubjectByStatement);
+    e.options = g1_current("2", &rg1, "g1-46", 48500.0, 5000.0);
+    e.configurations = both.clone();
+    e.options_met = ids(&["2a", "2b"]);
+    e.settings = vec![pickup(&rg1, "g1-46", 48500.0, 5000.0)];
+    e.override_result = Some(determination_result(
+        OverrideKind::NotSubject,
+        Some(StatementType::NotLoadResponsive),
+        Vec::new(),
+        without(Status::Compliant, StatusCode::MeetsOption, Some(Application::SyncGenerator), Some(("2b", above(48500.0, 41015.0))), &[], &[]),
+        "The element operates on negative-sequence current only.",
+        "SS-11G1 rev 2, sheet 9",
+    ));
+    elements.push(e);
+
+    let mut e = rg1.element("g1-50su", "50SU", F::Instantaneous, NonDirectional, Status::Excluded, StatusCode::Exclusion1);
+    e.options = g1_current("2", &rg1, "g1-50su", 10000.0, 5000.0);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rg1, "g1-50su", 10000.0, 5000.0)];
+    elements.push(claimed(e, 1, "In service only during start-up, below 5 % of rated speed.", "Logic diagram LD-11G1 rev 1, sheet 4"));
+
+    // ---- 11T1: low-voltage terminals of GSU transformer T1 ----------------
+    let rt1 = Place {
+        id: "rt1",
+        name: "11T1",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![InputUse {
+                mismatch: true,
+                ..reference_input(input("iw1", "IW1", ("ct-t1", "CT-T1"), "30000:5 wye", "25000:5"))
+            }],
+            cut_device_ids: ids(&["ct-t1"]),
+            behind_node_ids: ids(&["g1", "uat1"]),
+            relay_location_node_ids: ids(&["t1"]),
+            application_rule: Some(9),
+            description: s("CT-T1 carries everything that enters GSU transformer T1: unit G1 with UAT1 tapped between them. Generator side, synchronous, row 9 of the application table."),
+            ..rg1.derivation.clone()
+        },
+        application: Some(Application::GsuSync),
+        generation: rg1.generation.clone(),
+    };
+    let first_of_rt1 = elements.len();
+
+    // 21T: a self-contained override; the tool alone finds it non-compliant.
+    let mut e = rt1.element("t1-21", "21T", F::Distance, TowardTransmission, Status::Compliant, StatusCode::MeetsOption);
+    let entered = load(816.5, 1180.0);
+    let mut o7a = calculated("7a", &["g1"], voltage(VoltageKind::EnteredByEngineer, Some(21.3), "V as entered by the engineer"), Some(entered.clone()), max_impedance(0.3162, 30.0, &entered, 85.0), "reach", 3.8);
+    o7a.entered_criterion = true;
+    o7a.elected = true;
+    o7a.governing = true;
+    o7a.steps[0].description = s("S_c as entered by the engineer, margin of Table 1 included; V as entered by the engineer.");
+    o7a.characteristic = Some(characteristic(CharacteristicOrientation::AsEntered, 9.122));
+    let named = "The override names Option 7a: this option alone decides.";
+    e.options = vec![in_sync(o7a, &["g1"], None), option("7b", Availability::NotAvailable, named), option("7c", Availability::NotAvailable, named)];
+    e.governing_option = Some(s("7a"));
+    e.governing_basis = Some(GoverningBasis::Elected);
+    e.options_met = ids(&["7a"]);
+    e.elected_option = Some(s("7a"));
+    e.configurations = both.clone();
+    let mut reach = setting(&rt1, "t1-21", "reach", "Forward reach", "10.500 ohm sec at 85.00 deg", ohm_sec(10.5), ohm_pri(0.35));
+    reach.angle_deg = Some(deg(85.0));
+    e.settings = vec![reach];
+    e.override_result = Some(OverrideResult {
+        self_contained: true,
+        ..determination_result(
+            OverrideKind::Calculation,
+            None,
+            vec![
+                field(OverrideField::Application, "gsuSync", Some("gsuSync"), None),
+                field(OverrideField::Option, "7a", Some("7b"), None),
+                field(OverrideField::Load, "816.50 MW + j1180.00 Mvar (1434.90 MVA)", Some("816.50 MW + j1324.00 Mvar (1555.50 MVA)"), Some(1434.9 / 1555.5)),
+                field(OverrideField::VoltageKv, "21.300 kV", Some("20.810 kV"), Some(21.3 / 20.81)),
+            ],
+            without(Status::NonCompliant, StatusCode::MeetsNoOption, Some(Application::GsuSync), Some(("7b", -1.5)), &[], &[]),
+            REASON_T1_21,
+            "Dynamic study DS-12, section 4",
+        )
+    });
+    e.diagnostics = vec![
+        note(Severity::Warning, DiagnosticCode::OverrideLessRestrictive, "The criterion entered for 21T, 1434.90 MVA, is smaller than the criterion the tool derives, 1555.50 MVA.", at_element("rt1", "t1-21", "elementOverride.load")),
+        note(Severity::Warning, DiagnosticCode::OverrideLessRestrictive, "The voltage entered for 21T, 21.300 kV, is higher than the voltage the tool derives, 20.810 kV.", at_element("rt1", "t1-21", "elementOverride.voltageKv")),
+    ];
+    elements.push(e);
+
+    // 50FD: Exclusion 3; the supervised 21T is compliant by its override.
+    let mut e = rt1.element("t1-50fd", "50FD", F::Instantaneous, NonDirectional, Status::Excluded, StatusCode::Exclusion3);
+    e.options = g1_current("8", &rt1, "t1-50fd", 50000.0, 6000.0);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rt1, "t1-50fd", 50000.0, 6000.0)];
+    e.exclusion = Some(ExclusionResult {
+        supervised_element: Some(SupervisedElement {
+            element_id: s("t1-21"),
+            at: Some(at_element("rt1", "t1-21", "")),
+            element_label: s("21T"),
+            device_id: s("rt1"),
+            device_name: s("11T1"),
+            valid: true,
+            status: Some(Status::Compliant),
+            status_code: Some(StatusCode::MeetsOption),
+        }),
+        supervised_by_override: true,
+        ..claim(
+            3,
+            "Fault detector that supervises 21T against a loss of potential.",
+            "SS-11T1 rev 3, sheet 5",
+            ExclusionCheck::Verified,
+            &format!("The supervised element 21T is fed from the same current transformers and is compliant by the engineer's override: \"{REASON_T1_21}\""),
+            true,
+        )
+    });
+    e.diagnostics = vec![note(
+        Severity::Info,
+        DiagnosticCode::Exclusion3SupervisionNotVerified,
+        "Exclusion 3 holds for 50FD. That it is employed only to supervise 21T rests on the justification.",
+        at_element("rt1", "t1-50fd", "exclusion"),
+    )];
+    elements.push(e);
+
+    // 51T: Option 8a elected and not met, although Option 8b is met.
+    let mut e = rt1.element("t1-51", "51T", F::TimeOvercurrent, NonDirectional, Status::NonCompliant, StatusCode::DoesNotMeetElectedOption);
+    e.options = g1_current("8", &rt1, "t1-51", 42000.0, 6000.0);
+    e.options[0].elected = true;
+    e.options[0].governing = true;
+    e.options[2] = option("8c", Availability::InvalidInputs, "The simulation result of the element cannot be used: its initial Real Power, 650.00 MW, is below the Real Power basis, 710.00 MW.");
+    e.governing_option = Some(s("8a"));
+    e.governing_basis = Some(GoverningBasis::Elected);
+    e.options_met = ids(&["8b"]);
+    e.elected_option = Some(s("8a"));
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rt1, "t1-51", 42000.0, 6000.0)];
+    e.diagnostics = vec![
+        note(Severity::Warning, DiagnosticCode::ElectedOptionNotMetOtherOptionMet, "51T does not meet the elected Option 8a and meets Option 8b.", at_element("rt1", "t1-51", "elementOverride.option")),
+        note(Severity::Warning, DiagnosticCode::SimulationNotUsable, "The simulation result of 51T starts at 650.00 MW, below the Real Power basis of 710.00 MW.", at_element("rt1", "t1-51", "simulations[0].initialMw")),
+    ];
+    elements.push(e);
+
+    // 67T: all three options calculated, the third from a simulation.
+    let mut e = rt1.element("t1-67", "67T", F::DirectionalInstantaneous, TowardTransmission, Status::Compliant, StatusCode::MeetsOption);
+    e.options = g1_current("9", &rt1, "t1-67", 48000.0, 6000.0);
+    e.options[1].governing = true;
+    let simulated = load(816.5, 1437.5);
+    let mut o9c = calculated(
+        "9c",
+        &["g1"],
+        VoltageBasis {
+            nominal_source: Some(NominalSource::Simulation),
+            simulation_reference: s("Dynamic study DS-12, 2025-11-03, case Summer peak"),
+            ..voltage(VoltageKind::Simulated, Some(21.3), "Simulated at the generator bus during field forcing")
+        },
+        Some(simulated),
+        min_pickup(44812.0, 6000.0),
+        "pickup",
+        above(48000.0, 44812.0),
+    );
+    o9c.steps[0].basis.push(s("assumption:simulation-at-real-power-basis"));
+    e.options[2] = in_sync(o9c, &["g1"], None);
+    e.governing_option = Some(s("9b"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["9a", "9b", "9c"]);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rt1, "t1-67", 48000.0, 6000.0)];
+    elements.push(e);
+
+    let mut e = rt1.element("t1-51lop", "51LOP", F::TimeOvercurrent, NonDirectional, Status::Excluded, StatusCode::Exclusion4);
+    e.options = g1_current("8", &rt1, "t1-51lop", 30000.0, 6000.0);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rt1, "t1-51lop", 30000.0, 6000.0)];
+    elements.push(claimed(e, 4, "Enabled only while the loss-of-potential logic blocks 21T.", "Logic diagram LD-11T1 rev 2, sheet 2"));
+
+    // Every element of 11T1 converts its settings through the mismatched
+    // ratio of CT-T1, whose installed ratio nobody verified.
+    for element in &mut elements[first_of_rt1..] {
+        let id = element.element_id.clone();
+        for converted in &mut element.settings {
+            converted.ct_mismatch = true;
+            // Programmed 25000:5, installed 30000:5.
+            converted.programmed_primary = match &converted.actual_primary {
+                Some(actual) if actual.unit == Unit::APrimary => Some(amps(actual.value * 5000.0 / 6000.0)),
+                Some(actual) if actual.unit == Unit::OhmPrimary => Some(ohm_pri(actual.value * 6000.0 / 5000.0)),
+                other => other.clone(),
+            };
+        }
+        element.diagnostics.push(note(Severity::Warning, DiagnosticCode::CtRatioMismatch, "Input IW1 of 11T1 is programmed 25000:5 and CT-T1 is installed 30000:5. The installed ratio is used.", at_node("rt1", "component.inputs[0].config.ctPrimaryA")));
+        element.diagnostics.last_mut().expect("just pushed").related = vec![at_node("ct-t1", "component.primaryA")];
+        element.diagnostics.push(note(Severity::Warning, DiagnosticCode::RatioMismatchUnverified, "The installed ratio of CT-T1, 30000:5, differs from the programmed ratio 25000:5 and its source is stated as not verified (component.basis.source).", at_node("ct-t1", "component.basis.source")));
+        element.diagnostics.last_mut().expect("just pushed").related = vec![at_element("rt1", &id, "currentInputs")];
+    }
+
+    // ---- 21L1 and 21L2: the two export lines ------------------------------
+    let line_place = |id: &'static str, name: &'static str, ct: (&str, &str), line: (&str, &str), source: (&str, &str)| Place {
+        id,
+        name,
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("i", "I", ct, "2000:5 wye", "2000:5"))],
+            voltage_input: Some(vt_hv.clone()),
+            cut_device_ids: ids(&[ct.0]),
+            split: Some(SplitOutcome::BothSidesReachGrid),
+            behind_node_ids: ids(&["hv", "t1", "g1", "uat1", "t2a", "t2b", "g2", "uat2a", "uat2b", "uat2c", "ld2", "sst", "t3", "g3", "pv1", "bess1", "c1"]),
+            grid_node_ids: ids(&["grid"]),
+            relay_location_node_ids: ids(&[line.0, "hv"]),
+            location_class: Some(LocationClass::Interconnection),
+            generation_type: Some(GenerationType::Hybrid),
+            zone_unit_ids: ids(&["g1", "g2", "g3", "pv1", "bess1"]),
+            application_rule: Some(6),
+            simulation_location: Some(SimulationLocation::RemoteEndOfLine),
+            nominal_kv: Some(kv(345.0)),
+            nominal_source: Some(node_ref(source.0, source.1)),
+            path_to_grid: refs(&[line, ("grid", "GRID")]),
+            description: format!("{} is one of two export lines: with the cut in place both sides still reach the grid without passing a GSU transformer. Under the choice of the study the element is evaluated for all generation connected to it: interconnection, synchronous and asynchronous, row 6 of the application table.", line.1),
+            ..no_derivation()
+        },
+        application: Some(Application::InterconnectionHybrid),
+        generation: Some(plant()),
+    };
+    let rl1 = line_place("rl1", "21L1", ("ct-l1", "CT-L1"), ("l1", "L1"), ("l1", "L1"));
+    let rl2 = line_place("rl2", "21L2", ("ct-l2", "CT-L2"), ("l2", "L2"), ("grid", "GRID"));
+    let plant_units = ["g1", "g2", "g3", "pv1", "bess1"];
+    let sync_units = ["g1", "g2", "g3"];
+    let sc_plant = load(1198.5, 1457.9);
+    let v_line = |source: (NominalSource, (&str, &str))| nominal_voltage(VoltageKind::LineNominal, 0.85, 345.0, source, None);
+    let line_current = |family: &str, place: &Place, element: &str, setting: f64| {
+        let (a, b) = (format!("{family}a+{}", if family == "15" { "18" } else { "19" }), format!("{family}b+{}", if family == "15" { "18" } else { "19" }));
+        vec![
+            in_sync(
+                calculated(&a, &plant_units, v_line((NominalSource::Line, ("l1", "L1"))), Some(sc_plant.clone()), min_pickup(3715.7, 400.0), "pickup", above(setting, 3715.7)),
+                &sync_units,
+                Some((amps(3541.7), above(setting, 3541.7))),
+            ),
+            not_simulated(&b, place, element),
+        ]
+    };
+    let line_distance = |place: &Place, element: &str, source: (NominalSource, (&str, &str)), percent_all: f64, percent_sync: f64| {
+        vec![
+            in_sync(
+                calculated("14a+17", &plant_units, v_line(source), Some(sc_plant.clone()), max_impedance(45.57, 400.0 / 3000.0, &sc_plant, 80.0), "reach", percent_all),
+                &sync_units,
+                Some((ohm_pri(47.8), percent_sync)),
+            ),
+            not_simulated("14b+17", place, element),
+        ]
+    };
+    let c1_left_out = |place: &Place, element: &str| {
+        note(
+            Severity::Info,
+            DiagnosticCode::ReactiveDeviceNotInSynchronousCriterion,
+            "In configuration Synchronous units only reactive device C1 is not part of the criterion.",
+            at_element(place.id, element, ""),
+        )
+    };
+
+    let mut e = rl1.element("l1-21", "21L", F::Distance, TowardTransmission, Status::Compliant, StatusCode::MeetsOption);
+    e.options = line_distance(&rl1, "l1-21", (NominalSource::Line, ("l1", "L1")), 28.3, 30.9);
+    e.options[0].governing = true;
+    e.governing_option = Some(s("14a+17"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["14a+17"]);
+    e.configurations = both.clone();
+    let mut reach = setting(&rl1, "l1-21", "reach", "Forward reach", "5.000 ohm sec at 80.00 deg", ohm_sec(5.0), ohm_pri(37.5));
+    reach.angle_deg = Some(deg(80.0));
+    e.settings = vec![reach];
+    e.diagnostics = vec![c1_left_out(&rl1, "l1-21")];
+    elements.push(e);
+
+    let mut e = rl1.element("l1-50s", "50S", F::Instantaneous, NonDirectional, Status::NotApplicable, StatusCode::NotSubjectByStatement);
+    e.options = line_current("15", &rl1, "l1-50s", 4500.0);
+    e.options_met = ids(&["15a+18"]);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rl1, "l1-50s", 4500.0, 400.0)];
+    e.diagnostics = vec![c1_left_out(&rl1, "l1-50s")];
+    e.override_result = Some(determination_result(
+        OverrideKind::NotSubject,
+        Some(StatementType::SchemeCannotTripOnLossOfComms),
+        Vec::new(),
+        without(Status::Compliant, StatusCode::MeetsOption, Some(Application::InterconnectionHybrid), Some(("15a+18", above(4500.0, 3715.7))), &[], &[]),
+        "Supervisory element of the POTT scheme of L1, which blocks on a loss of the channel.",
+        "Scheme description SD-L1 rev 1",
+    ));
+    elements.push(e);
+
+    let mut e = rl1.element("l1-51ras", "51RAS", F::TimeOvercurrent, NonDirectional, Status::Excluded, StatusCode::Exclusion5);
+    e.options = line_current("15", &rl1, "l1-51ras", 2400.0);
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&rl1, "l1-51ras", 2400.0, 400.0)];
+    e.diagnostics = vec![c1_left_out(&rl1, "l1-51ras")];
+    elements.push(claimed(e, 5, "Arms the generation runback of the Remedial Action Scheme only.", "RAS description RAS-12 rev 4"));
+
+    // 21L of L2: stated to be on a Transmission line; non-directional, so
+    // the characteristic is tested reversed as well.
+    let mut e = rl2.element("l2-21", "21L", F::Distance, NonDirectional, Status::NotApplicable, StatusCode::NotSubjectByStatement);
+    e.options = line_distance(&rl2, "l2-21", (NominalSource::Grid, ("grid", "GRID")), 9.1, 13.4);
+    e.options[0].characteristic = Some(characteristic(CharacteristicOrientation::Reversed, 5.523));
+    e.options_met = ids(&["14a+17"]);
+    e.configurations = both.clone();
+    let mut reach = setting(&rl2, "l2-21", "reach", "Reach", "6.340 ohm sec at 80.00 deg", ohm_sec(6.34), ohm_pri(47.55));
+    reach.angle_deg = Some(deg(80.0));
+    e.settings = vec![reach];
+    e.diagnostics = vec![c1_left_out(&rl2, "l2-21")];
+    e.override_result = Some(determination_result(
+        OverrideKind::NotSubject,
+        Some(StatementType::TransmissionLine),
+        Vec::new(),
+        without(Status::Compliant, StatusCode::MeetsOption, Some(Application::InterconnectionHybrid), Some(("14a+17", 9.1)), &[], &[]),
+        "L2 also carries the load of the neighbouring substation and is subject to PRC-023.",
+        "Transmission Planner letter TP-2025-17",
+    ));
+    elements.push(e);
+
+    // 50L of L2: an Error on its own record.
+    let mut e = rl2.element("l2-50", "50L", F::Instantaneous, NonDirectional, Status::Incomplete, StatusCode::ModelError);
+    let out_of_range = "The pickup of the element is outside its range.";
+    e.options = vec![option("15a+18", Availability::InvalidInputs, out_of_range), option("15b+18", Availability::InvalidInputs, out_of_range)];
+    e.diagnostics = vec![note(Severity::Error, DiagnosticCode::ValueOutOfRange, "The pickup of 50L is 0.000 A sec; it must be above 0.", at_element("rl2", "l2-50", "function.pickup.value"))];
+    elements.push(e);
+
+    // ---- 11T2A: on one of two GSU transformers in parallel ----------------
+    let rt2a = Place {
+        id: "rt2a",
+        name: "11T2A",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("i", "I", ("ct-t2a", "CT-T2A"), "1000:5 wye", "1000:5"))],
+            cut_device_ids: ids(&["ct-t2a"]),
+            split: Some(SplitOutcome::BothSidesReachGrid),
+            grid_node_ids: ids(&["grid"]),
+            application_rule: Some(3),
+            description: s("CT-T2A is at the high-voltage terminals of T2A, which is in parallel with T2B: with the cut in place both sides still reach the grid, one of them only through a GSU transformer. The tool does not decide which generation the element carries."),
+            ..no_derivation()
+        },
+        application: None,
+        generation: None,
+    };
+    let paths = |lifted: bool| unsupported(NotSupportedCode::ParallelPaths, &["ct-t2a"], lifted);
+    let mut e = rt2a.element("t2a-51", "51T", F::TimeOvercurrent, NonDirectional, Status::NotSupported, StatusCode::NotSupported);
+    e.not_supported = vec![paths(false)];
+    elements.push(e);
+
+    // With the application and the unit named by the engineer the tool has
+    // a class and a criterion.
+    let sc_g2 = load(258.75, 310.5);
+    let with_units = |mut element: ElementResult, family: &str| {
+        let id = element.element_id.clone();
+        let derivation = element.derivation.as_mut().expect("an enabled element");
+        derivation.relay_location_node_ids = ids(&["t2a", "hv"]);
+        derivation.location_class = Some(LocationClass::Interconnection);
+        derivation.generation_type = Some(GenerationType::Synchronous);
+        derivation.nominal_kv = Some(kv(345.0));
+        derivation.nominal_source = Some(node_ref("hv", "345 kV"));
+        element.application = Some(Application::InterconnectionSync);
+        element.generation = Some(generation(GenerationType::Synchronous, vec![g2()], Vec::new()));
+        element.not_supported = vec![paths(true)];
+        element.configurations = configurations(&["all", "sync"]);
+        let simulated_option = format!("{family}b");
+        let override_field = |name: &str, expects: &str| {
+            missing(at_element("rt2a", &id, &format!("elementOverride.{name}")), MissingKind::Value, expects, "11T2A", "No simulation result is used without a split: enter the criterion and the voltage in the override to evaluate the option.", &[simulated_option.as_str()], false)
+        };
+        element.options.push(OptionResult {
+            missing: vec![override_field("load", "MW and Mvar, margin of Table 1 included"), override_field("voltageKv", "kV line-to-line")],
+            ..option(&simulated_option, Availability::MissingInputs, "The criterion and the voltage are not entered in the override.")
+        });
+        element.missing = element.options.last().expect("just pushed").missing.clone();
+        element.override_result = Some(determination_result(
+            OverrideKind::Calculation,
+            None,
+            vec![field(OverrideField::Application, "interconnectionSync", None, None), field(OverrideField::UnitsBehind, "G2", None, None)],
+            without(Status::NotSupported, StatusCode::NotSupported, None, None, &[NotSupportedCode::ParallelPaths], &[]),
+            REASON_T2A,
+            "",
+        ));
+        element
+    };
+    let mut e = rt2a.element("t2a-67", "67T", F::DirectionalTimeOvercurrent, TowardTransmission, Status::Compliant, StatusCode::MeetsOption);
+    let mut o16a = in_sync(calculated("16a", &["g2"], v_line(hv_bus), Some(sc_g2.clone()), min_pickup(795.8, 200.0), "pickup", above(1000.0, 795.8)), &["g2"], None);
+    o16a.governing = true;
+    e.options = vec![o16a];
+    e.governing_option = Some(s("16a"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["16a"]);
+    e.settings = vec![pickup(&rt2a, "t2a-67", 1000.0, 200.0)];
+    elements.push(with_units(e, "16"));
+
+    // The same override, and Exclusion 7 checked with it: excluded only
+    // with the override.
+    let mut e = rt2a.element("t2a-51t", "51TOL", F::TimeOvercurrent, NonDirectional, Status::Excluded, StatusCode::Exclusion7);
+    e.options = vec![in_sync(calculated("15a", &["g2"], v_line(hv_bus), Some(sc_g2), min_pickup(795.8, 200.0), "pickup", above(600.0, 795.8)), &["g2"], None)];
+    e.settings = vec![pickup(&rt2a, "t2a-51t", 600.0, 200.0)];
+    e.exclusion = Some(claim(
+        7,
+        "Thermal overload element of T2A; the operator has more than 15 minutes to respond.",
+        "SS-11T2A rev 1, sheet 4",
+        ExclusionCheck::Verified,
+        &format!("Checked with the engineer's override in effect (\"{REASON_T2A}\"): operates in 1320.0 s at 795.8 A, the largest limit of the available options; at least 900 s."),
+        true,
+    ));
+    elements.push(with_units(e, "15"));
+
+    // ---- 11G2: terminals of G2, whose two GSU transformers differ ---------
+    let rg2 = Place {
+        id: "rg2",
+        name: "11G2",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("i1", "I1", ("ct-g2", "CT-G2"), "12000:5 wye", "12000:5"))],
+            cut_device_ids: ids(&["ct-g2"]),
+            split: Some(SplitOutcome::Split),
+            behind_node_ids: ids(&["g2"]),
+            grid_node_ids: ids(&["grid"]),
+            relay_location_node_ids: ids(&["t2a", "t2b", "uat2a", "uat2b", "uat2c", "ld2"]),
+            location_class: Some(LocationClass::GeneratorSide),
+            generation_type: Some(GenerationType::Synchronous),
+            zone_unit_ids: ids(&["g2"]),
+            application_rule: Some(8),
+            simulation_location: Some(SimulationLocation::GeneratorBus),
+            nominal_kv: Some(kv(18.0)),
+            nominal_source: Some(node_ref("g2", "G2")),
+            path_to_grid: to_grid(&[("t2a", "T2A")]),
+            transformers: vec![transformer(("t2a", "T2A"), TransformerRole::Gsu, ("lv", "hv"), (18.0, 345.0), "DETC on hv, in service 345.0 kV", impedance("hv-lv", 140.0, 0.003, 0.11, ImpedanceSource::EnteredRAndX))],
+            description: s("CT-G2 is at the terminals of unit G2 and has the unit alone behind it: generator side, synchronous, row 8 of the application table. The generator bus is served by T2A and T2B, whose ratios in service differ."),
+            ..no_derivation()
+        },
+        application: Some(Application::SyncGenerator),
+        generation: Some(generation(GenerationType::Synchronous, vec![g2()], Vec::new())),
+    };
+    let parallel_gsu = || unsupported(NotSupportedCode::ParallelGsu, &["t2a", "t2b"], false);
+    let not_calculated = |codes: &str| {
+        let reason = format!("The arrangement is not supported ({codes}): nothing is calculated.");
+        ["2a", "2b", "2c"].map(|id| option(id, Availability::NotAvailable, &reason)).to_vec()
+    };
+    let mut e = rg2.element("g2-51", "51G", F::TimeOvercurrent, NonDirectional, Status::NotSupported, StatusCode::NotSupported);
+    e.not_supported = vec![parallel_gsu()];
+    e.options = not_calculated("parallel-gsu");
+    elements.push(e);
+
+    // 51S sums two inputs with different ratios; the engineer records an
+    // evaluation of his own.
+    let mut e = rg2.element("g2-51s", "51S", F::TimeOvercurrent, NonDirectional, Status::EntityEvaluated, StatusCode::OwnEvaluation);
+    let derivation = e.derivation.as_mut().expect("an enabled element");
+    derivation.current_inputs.push(input("i2", "I2", ("ct-g2b", "CT-G2B"), "8000:5 wye", "8000:5"));
+    derivation.cut_device_ids = ids(&["ct-g2", "ct-g2b"]);
+    e.not_supported = vec![parallel_gsu(), unsupported(NotSupportedCode::SummedInputsDifferentRatio, &["ct-g2", "ct-g2b"], false)];
+    e.options = not_calculated("parallel-gsu, summed-inputs-different-ratio");
+    e.override_result = Some(determination_result(
+        OverrideKind::OwnEvaluation,
+        None,
+        Vec::new(),
+        without(Status::NotSupported, StatusCode::NotSupported, Some(Application::SyncGenerator), None, &[NotSupportedCode::ParallelGsu, NotSupportedCode::SummedInputsDifferentRatio], &[]),
+        "Evaluated by hand on the summed current, scaled to the ratio of input I1; Option 2a is met with a margin of 6 %.",
+        "Calc sheet CS-G2-51S rev 0",
+    ));
+    elements.push(e);
+
+    // ---- 51U1: high-voltage side of UAT1 ----------------------------------
+    let ru1 = Place {
+        id: "ru1",
+        name: "51U1",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("i", "I", ("ct-u1", "CT-U1"), "2000:5 wye", "2000:5"))],
+            voltage_input: None,
+            cut_device_ids: ids(&["ct-u1"]),
+            behind_node_ids: ids(&["uat1"]),
+            relay_location_node_ids: ids(&["t1", "g1"]),
+            location_class: Some(LocationClass::Uat),
+            generation_type: None,
+            application_rule: Some(4),
+            simulation_location: None,
+            description: s("Behind CT-U1 is the high-voltage terminal of UAT1 and no generating unit: unit auxiliary transformer, row 4 of the application table."),
+            ..rg1.derivation.clone()
+        },
+        application: Some(Application::Uat),
+        generation: None,
+    };
+    let uat1 = || UatUse {
+        transformer: node_ref("uat1", "UAT1"),
+        max_mva: Some(mva(60.0)),
+        rated_current: Some(amps(1574.6)),
+        associated_units: refs(&[("g1", "G1")]),
+        associated_mw: Some(mw(710.0)),
+        measured_current: Some(amps(1100.0)),
+        measurement_mw: Some(mw(712.0)),
+        measurement: MeasurementUse::Usable,
+    };
+    let not_used = || voltage(VoltageKind::NotUsed, None, "The option compares currents; no voltage of Table 1 is used.");
+    let uat_winding = |per_kv: f64, node: (&str, &str)| nominal_voltage(VoltageKind::UatWindingNominal, 1.0, per_kv, (NominalSource::UatWinding, node), None);
+
+    let mut e = ru1.element("u1-51", "51U", F::TimeOvercurrent, NonDirectional, Status::Compliant, StatusCode::MeetsOption);
+    let mut o13b = in_sync(calculated("13b", &["g1"], not_used(), None, min_pickup(1650.0, 400.0), "pickup", above(2800.0, 1650.0)), &["g1"], None);
+    o13b.governing = true;
+    o13b.steps[0].basis.push(s("assumption:uat-measurement-at-real-power-basis"));
+    e.options = vec![in_sync(calculated("13a", &["g1"], uat_winding(22.0, ("uat1", "UAT1")), Some(load(81.0, 39.23)), min_pickup(2361.9, 400.0), "pickup", above(2800.0, 2361.9)), &["g1"], None), o13b];
+    e.governing_option = Some(s("13b"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["13a", "13b"]);
+    e.configurations = both.clone();
+    e.uats = vec![uat1()];
+    e.settings = vec![pickup(&ru1, "u1-51", 2800.0, 400.0)];
+    e.exclusion = Some(claim(
+        7,
+        "Overload element of UAT1.",
+        "",
+        ExclusionCheck::Failed,
+        "Operates in 412.0 s at 2361.9 A, the largest limit of the available options; at least 900 s is required.",
+        false,
+    ));
+    e.diagnostics = vec![note(Severity::Warning, DiagnosticCode::ExclusionCheckFailed, "Exclusion 7 does not hold for 51U: it operates in 412.0 s at 2361.9 A. The element is evaluated.", at_element("ru1", "u1-51", "exclusion"))];
+    elements.push(e);
+
+    let mut e = ru1.element("u1-67", "67U", F::DirectionalTimeOvercurrent, TowardTransmission, Status::NotApplicable, StatusCode::DirectionalAwayFromUat);
+    e.uats = vec![uat1()];
+    elements.push(e);
+
+    // 51UA: stated not to trip the generator; without the statement an
+    // Error on its own record leaves it incomplete.
+    let mut e = ru1.element("u1-51a", "51UA", F::TimeOvercurrent, NonDirectional, Status::NotApplicable, StatusCode::NotSubjectByStatement);
+    let contradiction = "The kind of the element contradicts its curve.";
+    e.options = vec![option("13a", Availability::InvalidInputs, contradiction), option("13b", Availability::InvalidInputs, contradiction)];
+    e.uats = vec![uat1()];
+    e.diagnostics = vec![note(Severity::Error, DiagnosticCode::OvercurrentKindContradictsCurve, "51UA is entered as an inverse-time element with a definite-time curve.", at_element("ru1", "u1-51a", "function.curve.family"))];
+    e.override_result = Some(determination_result(
+        OverrideKind::NotSubject,
+        Some(StatementType::DoesNotTripGenerator),
+        Vec::new(),
+        without(Status::Incomplete, StatusCode::ModelError, Some(Application::Uat), None, &[], &[DiagnosticCode::OvercurrentKindContradictsCurve]),
+        "51UA trips the auxiliary bus tie only; the generator stays in service on UAT1.",
+        "Trip matrix TM-U1 rev 2",
+    ));
+    elements.push(e);
+
+    let mut e = ru1.element("u1-21", "21U", F::Distance, TowardTransmission, Status::NotSupported, StatusCode::NotSupported);
+    e.not_supported = vec![unsupported(NotSupportedCode::NoTable1Criterion, &["uat1"], false)];
+    e.uats = vec![uat1()];
+    elements.push(e);
+
+    // ---- 51U1L: low-voltage side of UAT1 ----------------------------------
+    let ru1l = Place {
+        id: "ru1l",
+        name: "51U1L",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("iw1", "IW1", ("ct-u1l", "CT-U1L"), "6000:5 wye", "6000:5"))],
+            cut_device_ids: ids(&["ct-u1l"]),
+            split: Some(SplitOutcome::NeitherSideReachesGrid),
+            relay_location_node_ids: ids(&["uat1", "aux1"]),
+            location_class: Some(LocationClass::UatLowSide),
+            application_rule: Some(1),
+            nominal_kv: Some(kv(6.9)),
+            nominal_source: Some(node_ref("aux1", "AUX-1")),
+            description: s("With the unit auxiliary transformers opened neither side of CT-U1L reaches the grid; with them joined one does: low-voltage side of a unit auxiliary transformer, row 1 of the application table."),
+            ..no_derivation()
+        },
+        application: None,
+        generation: None,
+    };
+    elements.push(ru1l.element("u1l-51", "51UL", F::TimeOvercurrent, NonDirectional, Status::NotApplicable, StatusCode::LowSideUat));
+
+    // 51DG, on the feeder of diesel unit DG1 of the auxiliary bus: the one
+    // liberty of the sample (see `full_evaluation`).
+    let mut e = ru1l.element("u1l-51g", "51DG", F::TimeOvercurrent, NonDirectional, Status::NotSupported, StatusCode::NotSupported);
+    let derivation = e.derivation.as_mut().expect("an enabled element");
+    derivation.current_inputs = vec![reference_input(input("iw2", "IW2", ("ct-dg", "CT-DG"), "600:5 wye", "600:5"))];
+    derivation.cut_device_ids = ids(&["ct-dg"]);
+    derivation.description = s("Unit DG1 is connected to the auxiliary bus of UAT1 and reaches the grid only through that unit auxiliary transformer. The tool does not place the unit.");
+    let mut behind_uat = unsupported(NotSupportedCode::GenerationBehindUat, &["dg1", "uat1"], false);
+    behind_uat.text = behind_uat.text.replacen("{name}", "DG1", 1).replacen("{name}", "UAT1", 1);
+    e.not_supported = vec![behind_uat];
+    elements.push(e);
+
+    // ---- 51U2: the UAT feeder of block 2, which also supplies a load ------
+    let ru2 = Place {
+        id: "ru2",
+        name: "51U2",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("i", "I", ("ct-u2", "CT-U2"), "1500:5 wye", "1500:5"))],
+            cut_device_ids: ids(&["ct-u2"]),
+            behind_node_ids: ids(&["uat2a", "uat2b", "uat2c", "ld2"]),
+            relay_location_node_ids: ids(&["t2a", "t2b", "g2"]),
+            location_class: Some(LocationClass::Uat),
+            generation_type: None,
+            application_rule: Some(4),
+            simulation_location: None,
+            description: s("Behind CT-U2 are the high-voltage terminals of UAT2A, UAT2B and UAT2C, load LD2 and no generating unit: unit auxiliary transformer, row 4 of the application table."),
+            ..rg2.derivation.clone()
+        },
+        application: Some(Application::Uat),
+        generation: None,
+    };
+    let mut e = ru2.element("u2-51", "51U2F", F::TimeOvercurrent, NonDirectional, Status::NonCompliant, StatusCode::DoesNotMeetElectedOption);
+    let entered = load(52.0, 25.18);
+    let mut o13a = in_sync(calculated("13a", &["g2"], uat_winding(18.0, ("uat2a", "UAT2A")), Some(entered), min_pickup(1853.3, 300.0), "pickup", above(1700.0, 1853.3)), &["g2"], None);
+    o13a.entered_criterion = true;
+    o13a.elected = true;
+    o13a.governing = true;
+    o13a.steps[0].description = s("S_c as entered by the engineer, margin of Table 1 included.");
+    o13a.steps[0].basis.push(s("assumption:uat-limits-summed"));
+    e.options = vec![o13a, option("13b", Availability::NotAvailable, "The override names Option 13a: this option alone decides.")];
+    e.governing_option = Some(s("13a"));
+    e.governing_basis = Some(GoverningBasis::Elected);
+    e.elected_option = Some(s("13a"));
+    e.configurations = both.clone();
+    e.settings = vec![pickup(&ru2, "u2-51", 1700.0, 300.0)];
+    e.not_supported = vec![unsupported(NotSupportedCode::SharedUatFeeder, &["uat2a", "uat2b", "uat2c", "ld2"], true)];
+    let uat2 = |node: (&str, &str), measured: Option<f64>, measurement_mw: Option<f64>, measurement: MeasurementUse| UatUse {
+        transformer: node_ref(node.0, node.1),
+        max_mva: Some(mva(10.0)),
+        rated_current: Some(amps(320.8)),
+        associated_units: refs(&[("g2", "G2")]),
+        associated_mw: Some(mw(225.0)),
+        measured_current: measured.map(amps),
+        measurement_mw: measurement_mw.map(mw),
+        measurement,
+    };
+    e.uats = vec![
+        uat2(("uat2a", "UAT2A"), None, None, MeasurementUse::NotEntered),
+        uat2(("uat2b", "UAT2B"), Some(210.0), None, MeasurementUse::Incomplete),
+        uat2(("uat2c", "UAT2C"), Some(205.0), Some(180.0), MeasurementUse::NotUsable),
+    ];
+    e.diagnostics = vec![note(Severity::Warning, DiagnosticCode::MeasurementNotUsable, "The current of UAT2C was measured at 180.00 MW, below the Real Power basis of G2, 225.00 MW.", at_node("uat2c", "component.measurement.generatorMw"))];
+    e.override_result = Some(determination_result(
+        OverrideKind::Calculation,
+        None,
+        vec![field(OverrideField::Option, "13a", None, None), field(OverrideField::Load, "52.00 MW + j25.18 Mvar (57.78 MVA)", None, None)],
+        without(Status::NotSupported, StatusCode::NotSupported, Some(Application::Uat), None, &[NotSupportedCode::SharedUatFeeder], &[]),
+        "The feeder also supplies LD2; the criterion is entered for the three transformers and the load.",
+        "Calc sheet CS-U2 rev 1",
+    ));
+    elements.push(e);
+
+    // ---- 51ST: the station service transformer, a load ---------------------
+    let rst = Place {
+        id: "rst",
+        name: "51ST",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("i", "I", ("ct-st", "CT-ST"), "200:5 wye", "200:5"))],
+            cut_device_ids: ids(&["ct-st"]),
+            split: Some(SplitOutcome::Split),
+            behind_node_ids: ids(&["sst"]),
+            grid_node_ids: ids(&["grid"]),
+            relay_location_node_ids: ids(&["hv"]),
+            location_class: Some(LocationClass::NoGeneration),
+            application_rule: Some(5),
+            nominal_kv: Some(kv(345.0)),
+            nominal_source: Some(node_ref("hv", "345 kV")),
+            path_to_grid: refs(&[("hv", "345 kV"), ("l1", "L1"), ("grid", "GRID")]),
+            description: s("Behind CT-ST is station service transformer SST, which supplies load only: no generating unit, row 5 of the application table."),
+            ..no_derivation()
+        },
+        application: None,
+        generation: None,
+    };
+    elements.push(rst.element("st-51", "51ST", F::TimeOvercurrent, NonDirectional, Status::NotApplicable, StatusCode::NoGeneratingUnitBehind));
+
+    // ---- 11G3: feeder of G3 on three-winding transformer T3 ---------------
+    let block3 = |ct: (&str, &str), ratio: &str, behind: &[&str], bus: (&str, &str), bus_kv: f64, on_path: TransformerOnPath| Derivation {
+        current_inputs: vec![reference_input(input("i", "I", ct, &format!("{ratio} wye"), ratio))],
+        cut_device_ids: ids(&[ct.0]),
+        split: Some(SplitOutcome::Split),
+        behind_node_ids: ids(behind),
+        grid_node_ids: ids(&["grid"]),
+        relay_location_node_ids: ids(&[bus.0, "t3"]),
+        location_class: Some(LocationClass::GeneratorSide),
+        zone_unit_ids: ids(&["g3", "pv1", "bess1"]),
+        simulation_location: Some(SimulationLocation::GeneratorBus),
+        nominal_kv: Some(kv(bus_kv)),
+        nominal_source: Some(node_ref(bus.0, bus.1)),
+        path_to_grid: to_grid(&[("t3", "T3")]),
+        transformers: vec![on_path],
+        ..no_derivation()
+    };
+    let rg3 = Place {
+        id: "rg3",
+        name: "11G3",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            generation_type: Some(GenerationType::Synchronous),
+            application_rule: Some(8),
+            description: s("Behind CT-G3 is unit G3, fewer units than the generator zone of three-winding transformer T3 holds: generator side, synchronous, row 8 of the application table."),
+            ..block3(("ct-g3", "CT-G3"), "3000:5", &["g3"], ("bus13", "13.8 kV"), 13.8, t3("hv-lv", 13.8, ImpedanceSource::EnteredZAndXOverR))
+        },
+        application: Some(Application::SyncGenerator),
+        generation: Some(generation(GenerationType::Synchronous, vec![g3()], Vec::new())),
+    };
+    let mut e = rg3.element("g3-51", "51G", F::TimeOvercurrent, NonDirectional, Status::Compliant, StatusCode::MeetsOption);
+    let sc_g3 = load(36.8, 55.2);
+    let v_g3_b = VoltageBasis {
+        per_unit: Some(pu(0.97246)),
+        nominal_kv: Some(kv(345.0)),
+        nominal_source: Some(NominalSource::Bus),
+        nominal_source_node: Some(node_ref("hv", "345 kV")),
+        ratio_product: Some(number(13.8 / 345.0)),
+        ratio_transformer_ids: ids(&["t3"]),
+        method: Some(VoltageMethod::ThreeWindingStar),
+        iterations: Some(4),
+        ..voltage(VoltageKind::CalculatedThreeWinding, Some(13.42), "Calculated at the 13.8 kV bus through the star equivalent of T3")
+    };
+    let mut o2b = calculated("2b", &["g3"], v_g3_b, Some(sc_g3.clone()), min_pickup(2854.1, 600.0), "pickup", above(3200.0, 2854.1));
+    o2b.steps.insert(0, voltage_step("star equivalent of the design rules, section 8.6", &["nominal-voltage-is-system-nominal", "calculated-voltage-per-unit-convention", "calculated-voltage-flow-of-the-zone", "three-winding-star-equivalent"], 13.42));
+    o2b.governing = true;
+    e.options = vec![
+        in_sync(calculated("2a", &["g3"], nominal_voltage(VoltageKind::TurnsRatio, 0.95, 345.0, hv_bus, Some((13.8 / 345.0, "t3"))), Some(sc_g3), min_pickup(2921.6, 600.0), "pickup", above(3200.0, 2921.6)), &["g3"], None),
+        in_sync(o2b, &["g3"], None),
+        not_simulated("2c", &rg3, "g3-51"),
+    ];
+    e.governing_option = Some(s("2b"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["2a", "2b"]);
+    e.configurations = both.clone();
+    e.missing = e.options[2].missing.clone();
+    e.settings = vec![pickup(&rg3, "g3-51", 3200.0, 600.0)];
+    elements.push(e);
+
+    // ---- 51PV: feeder of PV1 and C1 on the 34.5 kV winding of T3 ----------
+    let rpv = Place {
+        id: "rpv",
+        name: "51PV",
+        kind: DeviceKind::Relay,
+        derivation: Derivation {
+            generation_type: Some(GenerationType::Asynchronous),
+            application_rule: Some(10),
+            description: s("Behind CT-PV are resource PV1 and reactive device C1, fewer units than the generator zone of three-winding transformer T3 holds: generator side, asynchronous, row 10 of the application table."),
+            ..block3(("ct-pv", "CT-PV"), "1200:5", &["pv1", "c1"], ("bus34", "34.5 kV"), 34.5, t3("hv-tv", 34.5, ImpedanceSource::PureReactance))
+        },
+        application: Some(Application::AsyncGenerator),
+        generation: Some(with_c1(generation(GenerationType::Asynchronous, Vec::new(), vec![pv1()]))),
+    };
+
+    // 51F: written out in full; meets Option 5b and not Option 5a.
+    let mut e = rpv.element("pv-51", "51F", F::TimeOvercurrent, NonDirectional, Status::Compliant, StatusCode::MeetsOption);
+    let v_pv = nominal_voltage(VoltageKind::TurnsRatio, 1.0, 345.0, hv_bus, Some((34.5 / 345.0, "t3")));
+    let mut o5a = calculated("5a", &["pv1"], v_pv, Some(load(61.75, 35.9)), min_pickup(1195.4, 240.0), "pickup", above(1150.0, 1195.4));
+    o5a.steps[0].basis.push(s("assumption:asynchronous-criterion-at-rated-power-factor"));
+    let mut o5b = calculated(
+        "5b",
+        &["pv1"],
+        not_used(),
+        None,
+        Limit {
+            in_setting_unit: amps(1042.6).text,
+            ..limit(LimitKind::CharacteristicClearance, Some(amps(1042.6)), None, "The characteristic at its lower tolerance limits must stay above the capability of the resources at every time.")
+        },
+        "curve",
+        1.6,
+    );
+    o5b.governing = true;
+    o5b.steps[0] = CalcStep {
+        symbol: s("I_cap"),
+        description: s("Capability of PV1 and C1 at 10.0 s, vector sum at rated power factor"),
+        formula: s("|S_PV1 + jQ_C1| / (sqrt(3) x V)"),
+        substitution: s("62.30 MVA and 34.500 kV"),
+        result: amps(1042.6).text,
+        value: Some(1042.6),
+        angle_deg: None,
+        unit: Some(Unit::APrimary),
+        reference: s("Table 1, Option 5b; design rules, section 14.3"),
+        basis: ids(&["choice:capability-sum", "assumption:option-5b-test-at-tolerance-limits", "assumption:capability-in-multiples-of-basis-current"]),
+    };
+    o5b.characteristic = Some(CharacteristicOutcome {
+        operating_intervals: Vec::new(),
+        reach_at_load_angle: None,
+        orientation: None,
+        clearance_percent: Some(margin(1.6)),
+        limiting_time_s: Some(seconds(10.0)),
+        limiting_current: Some(amps(1042.6)),
+        capability_arithmetic: Some(amps(1163.1)),
+        capability_vector: Some(amps(1042.6)),
+        text: s("At 10.0 s the element operates from 1059.3 A and the resources supply 1042.6 A by the vector sum."),
+    });
+    e.options = vec![o5a, o5b];
+    e.governing_option = Some(s("5b"));
+    e.governing_basis = Some(GoverningBasis::LargestMargin);
+    e.options_met = ids(&["5b"]);
+    e.configurations = all_only.clone();
+    e.settings = vec![pickup(&rpv, "pv-51", 1150.0, 240.0)];
+    e.inputs = vec![InputValue {
+        name: s("Aggregate nameplate of PV1"),
+        symbol: s("S_PV1"),
+        value: mva(50.0),
+        at: Some(at_node("pv1", "component.unitMva")),
+        source_name: s("PV1"),
+        reference: s("Interconnection agreement, exhibit B"),
+    }];
+    e.diagnostics = vec![note(Severity::Warning, DiagnosticCode::ChoiceChangesOutcome, "Option 5b of 51F is met with the vector sum of the capabilities, 1042.6 A, and not with the arithmetic sum, 1163.1 A.", at_project_field("study.capabilitySum"))];
+    e.tcc_plot = Some(TccPlot {
+        series: vec![
+            series("pv-51:nominal", "51F", TccRole::Nominal, Some("pv-51"), None, &[(1150.0, 300.0), (1725.0, 12.0), (3450.0, 2.1)]),
+            series("pv-51:lower", "51F, lower tolerance limits", TccRole::LowerTolerance, Some("pv-51"), None, &[(1115.5, 285.0), (1673.3, 11.4), (3346.5, 2.0)]),
+            series("pv-51:upper", "51F, upper tolerance limits", TccRole::UpperTolerance, Some("pv-51"), None, &[(1184.5, 315.0), (1776.8, 12.6), (3553.5, 2.2)]),
+            series("capability", "Capability of PV1 and C1", TccRole::Capability, None, Some("5b"), &[(1251.1, 1.0), (1042.6, 10.0), (906.6, 1000.0)]),
+        ],
+        markers: vec![
+            marker("Pickup", TccMarkerRole::Pickup, None, 1150.0, None),
+            marker("5a limit", TccMarkerRole::Limit, Some("5a"), 1195.4, None),
+            marker("Rated current of PV1", TccMarkerRole::RatedCurrent, None, 836.7, None),
+            marker("Smallest clearance", TccMarkerRole::CheckPoint, Some("5b"), 1042.6, Some(10.0)),
+        ],
+    });
+    elements.push(e);
+
+    // 50F: nothing can be said yet; one missing input of every kind.
+    let mut e = rpv.element("pv-50", "50F", F::Instantaneous, NonDirectional, Status::Incomplete, StatusCode::InputsMissing);
+    let required = vec![
+        missing(at_element("rpv", "pv-50", "function.pickup.value"), MissingKind::Value, "A sec", "51PV", "Enter the pickup of 50F.", &["5a", "5b"], true),
+        missing(at_node("ct-pv", "component.connection"), MissingKind::Choice, "wye or delta", "CT-PV", "Select the connection of CT-PV.", &["5a", "5b"], true),
+    ];
+    let optional = vec![
+        MissingInput {
+            port: Some(s("vy")),
+            ..missing(
+                InputRef {
+                    target: RefTarget::Edge,
+                    edge_id: Some(s("w-pv-vy")),
+                    ..InputRef::default()
+                },
+                MissingKind::Connection,
+                "a voltage transformer",
+                "51PV",
+                "Connect wire w-pv-vy to a voltage transformer.",
+                &["5b"],
+                false,
+            )
+        },
+        missing(at_node("bess1", "component.capabilityCurve"), MissingKind::Component, "capability curve", "BESS1", "Add the capability curve of BESS1 to test Option 5b on other feeders of the bus.", &["5b"], false),
+    ];
+    let incomplete = "Inputs of the element are missing.";
+    e.options = vec![
+        OptionResult {
+            missing: required.clone(),
+            ..option("5a", Availability::MissingInputs, incomplete)
+        },
+        OptionResult {
+            missing: required.iter().chain(&optional).cloned().collect(),
+            ..option("5b", Availability::MissingInputs, incomplete)
+        },
+    ];
+    e.missing = required.into_iter().chain(optional).collect();
+    elements.push(e);
+
+    // ---- 52-INV: a low-voltage breaker with a non-adjustable trip unit ----
+    let brk = Place {
+        id: "brk-inv",
+        name: "52-INV",
+        kind: DeviceKind::TripUnit,
+        derivation: Derivation {
+            current_inputs: vec![reference_input(input("", "Trip unit sensor", ("brk-inv", "52-INV"), "", ""))],
+            cut_device_ids: ids(&["brk-inv"]),
+            behind_node_ids: ids(&["bess1"]),
+            description: s("Behind breaker 52-INV is resource BESS1, fewer units than the generator zone of three-winding transformer T3 holds: generator side, asynchronous, row 10 of the application table."),
+            ..rpv.derivation.clone()
+        },
+        application: Some(Application::AsyncGenerator),
+        generation: Some(generation(GenerationType::Asynchronous, Vec::new(), vec![bess1()])),
+    };
+    for (id, label, function) in [("tu-l", "L", F::TripUnitLongTime), ("tu-s", "S", F::TripUnitShortTime), ("tu-i", "I", F::TripUnitInstantaneous)] {
+        let mut e = brk.element(id, label, function, NonDirectional, Status::Excluded, StatusCode::Exclusion8);
+        let no_settings = "A trip unit stated non-adjustable has no settings entered.";
+        e.options = vec![option("5a", Availability::MissingInputs, no_settings), option("5b", Availability::MissingInputs, no_settings)];
+        e.exclusion = Some(claim(8, "The trip unit of 52-INV has no adjustable settings.", "Breaker data sheet DS-52-INV", ExclusionCheck::NotCheckable, "Stated on the trip unit; not verified by the tool.", true));
+        e.diagnostics = vec![note(Severity::Info, DiagnosticCode::ExclusionNotVerified, &format!("Element {label} of 52-INV is excluded by the statement that the trip unit is non-adjustable; the tool cannot check it."), at_node("brk-inv", "component.tripUnit.nonAdjustable"))];
+        elements.push(e);
+    }
+
+    elements
+}
+
+// ---------------------------------------------------------------------------
+// The evaluation sample: basis record, roll-ups and the whole
+// ---------------------------------------------------------------------------
+
+fn at_project_field(path: &str) -> InputRef {
+    InputRef {
+        target: RefTarget::Project,
+        path: s(path),
+        ..InputRef::default()
+    }
+}
+
+/// The JSON name of a value of a closed set.
+fn json_name<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|value| value.as_str().map(s))
+        .unwrap_or_default()
+}
+
+/// Whether the cell of the element is a row written for another relay type
+/// (architecture 9.2).
+fn row_of_another_relay_type(element: &ElementResult) -> bool {
+    use Application as A;
+    use FunctionCode as F;
+    let Some(application) = element.application else {
+        return false;
+    };
+    if element.options.is_empty() {
+        return false;
+    }
+    let interconnection = matches!(application, A::InterconnectionSync | A::InterconnectionAsync | A::InterconnectionHybrid);
+    match element.function {
+        F::DirectionalInstantaneous | F::DirectionalTimeOvercurrent if matches!(application, A::SyncGenerator | A::AsyncGenerator | A::Uat) => true,
+        F::VoltageRestrained => !matches!(application, A::SyncGenerator | A::AsyncGenerator),
+        F::VoltageControlled => matches!(application, A::GsuSync | A::GsuAsync | A::GsuHybrid),
+        F::TripUnitLongTime | F::TripUnitShortTime | F::TripUnitInstantaneous => interconnection,
+        F::Instantaneous | F::DirectionalInstantaneous => interconnection,
+        _ => false,
+    }
+}
+
+/// The keys of the entries that apply to an element by name: the choices
+/// and the register entries by the tables of architecture 22.1 and 22.2,
+/// read on what the sample states about the element; the selections made
+/// through inputs by the table of 22.3; its own determinations; the
+/// assumptions of the engineer that name it; and whatever its calculation
+/// steps name. In no particular order.
+fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
+    use StatusCode as C;
+    use VoltageKind as V;
+    if !element.enabled {
+        return Vec::new();
+    }
+    let id = &element.element_id;
+    let derivation = element.derivation.as_ref();
+    let rule = derivation.and_then(|d| d.application_rule);
+    let class = derivation.and_then(|d| d.location_class);
+    let list = |ids_of: Option<&Vec<String>>| -> Vec<String> { ids_of.cloned().unwrap_or_default() };
+    let behind = list(derivation.map(|d| &d.behind_node_ids));
+    let cut = list(derivation.map(|d| &d.cut_device_ids));
+    let on_t3 = derivation.is_some_and(|d| d.transformers.iter().any(|t| t.id == "t3"));
+    let typical_x_over_r = derivation.is_some_and(|d| {
+        d.transformers
+            .iter()
+            .any(|t| t.impedance.as_ref().is_some_and(|z| z.source == ImpedanceSource::TypicalXOverR))
+    });
+    let mismatch = derivation.is_some_and(|d| d.current_inputs.iter().any(|i| i.mismatch)) && !element.settings.is_empty();
+    let application_selected = element.override_result.as_ref().is_some_and(|o| {
+        o.kind == OverrideKind::Calculation && o.fields.iter().any(|f| f.field == OverrideField::Application)
+    });
+    let calculated: Vec<&OptionResult> = element
+        .options
+        .iter()
+        .filter(|option| option.availability == Availability::Available)
+        .collect();
+    let named = |option: &OptionResult| option.option.split('+').next().unwrap_or_default().to_string();
+    let other_than = |excluded: &[&str]| calculated.iter().any(|option| !excluded.contains(&named(option).as_str()));
+    let any_calculated = !calculated.is_empty();
+    let from_units = calculated
+        .iter()
+        .any(|option| !option.entered_criterion && !["3", "6", "13a", "13b"].contains(&named(option).as_str()));
+    let kinds: Vec<VoltageKind> = calculated
+        .iter()
+        .filter_map(|option| option.voltage.as_ref().map(|v| v.kind))
+        .collect();
+    let voltage_is = |test: &dyn Fn(&VoltageBasis) -> bool| calculated.iter().any(|option| option.voltage.as_ref().is_some_and(test));
+    let two_winding = kinds.contains(&V::CalculatedTwoWinding);
+    let option_5b = calculated.iter().any(|option| option.option == "5b");
+    let restrained = element.function == FunctionCode::VoltageRestrained && calculated.iter().any(|option| option.restraint.is_some());
+    let generation = element.generation.as_ref();
+    let asynchronous = generation.is_some_and(|g| !g.asynchronous.is_empty());
+    let synchronous = generation.is_some_and(|g| !g.synchronous.is_empty());
+    let reactive = generation.is_some_and(|g| !g.reactive_devices.is_empty());
+    let verdict = matches!(element.status, Status::Compliant | Status::NonCompliant);
+
+    let mut register: Vec<&str> = Vec::new();
+    let mut add = |applies: bool, entries: &[&'static str]| {
+        if applies {
+            register.extend_from_slice(entries);
+        }
+    };
+    add(!cut.is_empty(), &["switching-state-as-drawn", "uat-is-a-load"]);
+    add(matches!(rule, Some(8..=11)) && !application_selected, &["application-by-ct-position"]);
+    add(cut.iter().any(|ct| ct == "ct-g1n"), &["neutral-side-ct-measures-its-unit"]);
+    add(matches!(element.status_code, C::LowSideUat | C::NoGeneratingUnitBehind), &["outside-table-1-by-location"]);
+    add(
+        (element.status_code == C::DirectionalTowardGeneration && element.function != FunctionCode::Distance) || element.status_code == C::DirectionalAwayFromUat,
+        &["outside-table-1-by-direction"],
+    );
+    add(asynchronous, &["larger-of-nameplate-and-reported-mva"]);
+    add(asynchronous && from_units, &["asynchronous-criterion-at-rated-power-factor"]);
+    add(reactive && from_units, &["reactive-devices-in-every-configuration"]);
+    add(any_calculated && behind.iter().any(|node| node.starts_with("uat") || node.starts_with("ld")), &["loads-not-subtracted"]);
+    add(from_units, &["in-service-units-at-full-criterion"]);
+    add(!element.configurations.is_empty(), &["most-restrictive-configuration-governs"]);
+    add(voltage_is(&|v| v.nominal_kv.is_some() && v.kind != V::UatWindingNominal), &["nominal-voltage-is-system-nominal"]);
+    add(voltage_is(&|v| !v.ratio_transformer_ids.is_empty()), &["no-ltc-unless-entered"]);
+    add(two_winding || kinds.contains(&V::CalculatedThreeWinding), &["calculated-voltage-per-unit-convention", "calculated-voltage-flow-of-the-zone"]);
+    add(voltage_is(&|v| v.method == Some(VoltageMethod::ExactClosedForm)), &["closed-form-calculated-voltage"]);
+    add(on_t3, &["three-winding-star-equivalent"]);
+    add(two_winding && typical_x_over_r, &["typical-x-over-r-curve"]);
+    add(kinds.contains(&V::Simulated), &["simulation-at-real-power-basis"]);
+    add(other_than(&["3", "5b", "6", "13a", "13b"]), &["limit-from-criterion-and-voltage"]);
+    add(row_of_another_relay_type(element), &["row-of-nearest-relay-type"]);
+    add(element.device_kind == DeviceKind::TripUnit && !element.options.is_empty(), &["trip-units-in-overcurrent-column"]);
+    add(element.application == Some(Application::Uat) && element.uats.len() >= 2 && any_calculated, &["uat-limits-summed"]);
+    add(
+        any_calculated && element.uats.iter().any(|uat| matches!(uat.measurement, MeasurementUse::Usable | MeasurementUse::NotUsable)),
+        &["uat-measurement-at-real-power-basis"],
+    );
+    add(any_calculated, &["strict-comparison", "time-delay-not-credited"]);
+    add(verdict, &["verdict-by-any-met-option"]);
+    add(other_than(&["5b"]), &["setting-compared-as-set"]);
+    add(mismatch, &["installed-ratios-used"]);
+    add(element.function == FunctionCode::Distance && any_calculated, &["distance-tested-along-load-ray"]);
+    add(
+        element.function == FunctionCode::Distance
+            && matches!(class, Some(LocationClass::GeneratorSide | LocationClass::Interconnection))
+            && element.direction != Direction::TowardTransmission,
+        &["distance-orientation-tested"],
+    );
+    add(restrained, &["restraint-multiplier-from-points"]);
+    add(option_5b, &["option-5b-test-at-tolerance-limits", "capability-in-multiples-of-basis-current"]);
+    if let Some(exclusion) = &element.exclusion {
+        add(matches!(exclusion.number, 1 | 2 | 4 | 5 | 8) && exclusion.effective, &["exclusions-claimed-not-verified"]);
+        add(exclusion.number == 3, &["exclusion-3-check"]);
+        add(exclusion.number == 6, &["exclusion-6-check"]);
+        add(exclusion.number == 7, &["exclusion-7-check"]);
+    }
+
+    let mut keys: Vec<String> = register.iter().map(|entry| format!("assumption:{entry}")).collect();
+    let mut name = |applies: bool, key: &str| {
+        if applies {
+            keys.push(s(key));
+        }
+    };
+    name(restrained, "choice:restrained-overcurrent-voltage");
+    name(option_5b, "choice:capability-sum");
+    name(
+        reactive && synchronous && element.configurations.iter().any(|configuration| configuration.id == "sync"),
+        "choice:reactive-devices-with-synchronous",
+    );
+    name(
+        rule == Some(6) && derivation.is_some_and(|d| d.split == Some(SplitOutcome::BothSidesReachGrid)),
+        "choice:parallel-export-paths",
+    );
+    name(behind.iter().any(|node| node == "sst"), "input:transformer-role-other");
+    name(two_winding && typical_x_over_r, "input:impedance-resistance");
+    name(
+        generation.is_some_and(|g| g.synchronous.iter().any(|unit| unit.elected_mw.is_some()))
+            || element.uats.iter().any(|uat| uat.associated_units.iter().any(|unit| unit.id == "g1")),
+        "input:elected-mw",
+    );
+    name(kinds.contains(&V::Simulated), "input:simulation-bounds-every-configuration");
+    name(option_5b, "input:capability-curve-interpolation");
+    name(mismatch, "input:installed-ratio-source");
+    name(element.override_result.is_none() && element.elected_option.is_some(), &format!("elected:{id}"));
+    name(element.override_result.is_some(), &format!("override:{id}"));
+    name(element.exclusion.is_some(), &format!("exclusion:{id}"));
+    for assumption in &study.assumptions {
+        name(assumption.applies_to.contains(id), &format!("user:{}", assumption.id));
+    }
+    for step in element.options.iter().flat_map(|option| &option.steps) {
+        for key in &step.basis {
+            name(true, key);
+        }
+    }
+    keys
+}
+
+fn engineer_entry(key: String, kind: BasisKind, title: &str, statement: &str, state: String, reference: &str, field: &str) -> BasisEntry {
+    BasisEntry {
+        key,
+        kind,
+        source: BasisSource::UserSelected,
+        origin: crate::catalog::BasisOrigin::UserChoice,
+        extends_table1: false,
+        title: s(title),
+        statement: s(statement),
+        state,
+        reference: s(reference),
+        effect: None,
+        how_to_change: s(field),
+        by: String::new(),
+        date: String::new(),
+        applies_to: Vec::new(),
+        note: None,
+    }
+}
+
+/// A selection made through an input, with the texts of the catalogue.
+fn input_entry(id: &str, state: &str, reference: &str) -> BasisEntry {
+    let info = crate::catalog::basis_inputs()
+        .into_iter()
+        .find(|info| info.id == id)
+        .expect("an input of the closed list");
+    engineer_entry(format!("input:{id}"), BasisKind::InputSelection, &info.title, &info.statement, s(state), reference, &info.fields.join("; "))
+}
+
+/// The determinations of the engineer for one element: its elected option
+/// or its override, then its exclusion claim.
+fn determination_entries(element: &ElementResult) -> Vec<BasisEntry> {
+    let id = &element.element_id;
+    let mut entries = Vec::new();
+    if let Some(determined) = &element.override_result {
+        let state = match determined.kind {
+            OverrideKind::NotSubject => match &determined.statement_type {
+                Some(statement) => format!("notSubject: {}", json_name(statement)),
+                None => s("notSubject"),
+            },
+            OverrideKind::OwnEvaluation => s("ownEvaluation"),
+            OverrideKind::Calculation => format!(
+                "calculation: {}",
+                determined
+                    .fields
+                    .iter()
+                    .map(|entered| format!("{}={}", json_name(&entered.field), entered.entered))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        };
+        entries.push(BasisEntry {
+            by: determined.by.clone(),
+            date: determined.date.clone(),
+            ..engineer_entry(format!("override:{id}"), BasisKind::ElementOverride, "Engineer's determination", &determined.reason, state, &determined.reference, "elementOverride")
+        });
+    } else if let Some(elected) = &element.elected_option {
+        // The election of 51T carries no reason; its author and date are
+        // those of the record.
+        entries.push(BasisEntry {
+            by: s("A. Engineer"),
+            date: s("2026-02-03"),
+            ..engineer_entry(format!("elected:{id}"), BasisKind::ElectedOption, "Elected option", "", elected.clone(), "", "elementOverride")
+        });
+    }
+    if let Some(exclusion) = &element.exclusion {
+        let title = if exclusion.number == 8 {
+            "Trip unit stated non-adjustable (Exclusion 8)"
+        } else {
+            "Exclusion claimed"
+        };
+        entries.push(engineer_entry(format!("exclusion:{id}"), BasisKind::Exclusion, title, &exclusion.justification, json_name(&exclusion.exclusion), &exclusion.evidence_reference, "exclusion"));
+    }
+    entries
+}
+
+/// The roll-up of each relay and trip unit. Status and `by_override` are
+/// written out; the test of the sample counts them again from the elements.
+fn sample_devices(elements: &[ElementResult]) -> Vec<DeviceResult> {
+    let device = |id: &str, manufacturer: &str, model: &str, status: Status, by_override: u32| {
+        let own: Vec<&ElementResult> = elements.iter().filter(|element| element.device_id == id).collect();
+        let mut inputs: Vec<InputUse> = Vec::new();
+        for derivation in own.iter().filter_map(|element| element.derivation.as_ref()) {
+            for used in derivation.current_inputs.iter().chain(&derivation.voltage_input) {
+                if !inputs.iter().any(|known| known.input_id == used.input_id) {
+                    inputs.push(InputUse {
+                        reference: false,
+                        ..used.clone()
+                    });
+                }
+            }
+        }
+        let name = own[0].device_name.clone();
+        DeviceResult {
+            device_id: s(id),
+            device_name: name.clone(),
+            kind: own[0].device_kind,
+            manufacturer: s(manufacturer),
+            model: s(model),
+            responsible_entity: s("Sample Generation LLC"),
+            settings_reference: format!("SS-{name} rev 2"),
+            settings_file: format!("{name}_2025-05-01.rdb"),
+            settings_revision: s("2"),
+            settings_date: s("2025-05-01"),
+            status: Some(status),
+            by_override,
+            element_ids: own.iter().map(|element| element.element_id.clone()).collect(),
+            inputs,
+            tcc_plot: None,
+        }
+    };
+    let mut devices = vec![
+        device("rg1", "SEL", "SEL-700G", Status::NonCompliant, 1),
+        device("rt1", "SEL", "SEL-787", Status::NonCompliant, 1),
+        device("rl1", "SEL", "SEL-411L", Status::Compliant, 1),
+        device("rl2", "SEL", "SEL-411L", Status::Incomplete, 1),
+        device("rt2a", "GE", "T60", Status::NotSupported, 2),
+        device("rg2", "GE", "G60", Status::NotSupported, 1),
+        device("ru1", "SEL", "SEL-751", Status::NotSupported, 1),
+        device("ru1l", "SEL", "SEL-751", Status::NotSupported, 0),
+        device("ru2", "SEL", "SEL-751", Status::NonCompliant, 1),
+        device("rst", "SEL", "SEL-751", Status::NotApplicable, 0),
+        device("rg3", "SEL", "SEL-700G", Status::Compliant, 0),
+        device("rpv", "SEL", "SEL-751", Status::Incomplete, 0),
+        device("brk-inv", "ABB", "Tmax T5 TMA", Status::Excluded, 0),
+    ];
+    // All time-current characteristics of 11G1 on one plot.
+    devices[0].tcc_plot = Some(TccPlot {
+        series: vec![
+            series("g1-51v:nominal", "51V", TccRole::Nominal, Some("g1-51v"), None, &[(43500.0, 100.0), (87000.0, 4.2)]),
+            series("g1-51ol:nominal", "51OL", TccRole::Nominal, Some("g1-51ol"), None, &[(29000.0, 1000.0), (51662.0, 7.65)]),
+        ],
+        markers: vec![marker("Rated armature current of G1", TccMarkerRole::RatedCurrent, None, 23698.0, None)],
+    });
+    devices
+}
+
+/// The diagram nodes of the station that have something to show, in file
+/// order: the counts are taken from the diagnostics and the missing inputs
+/// located on each node.
+fn sample_nodes(devices: &[DeviceResult], elements: &[ElementResult], study_level: &[Diagnostic]) -> Vec<NodeResult> {
+    const FILE_ORDER: &[&str] = &[
+        "grid", "l1", "l2", "hv", "t1", "g1", "uat1", "aux1", "dg1", "t2a", "t2b", "g2", "uat2a", "uat2b", "uat2c", "ld2", "sst", "t3", "g3", "pv1", "bess1", "c1",
+        "ct-g1n", "ct-t1", "ct-l1", "ct-l2", "ct-t2a", "ct-g2", "ct-g2b", "ct-u1", "ct-u1l", "ct-dg", "ct-u2", "ct-st", "ct-g3", "ct-pv", "vt-g1", "vt-hv",
+        "rg1", "rt1", "rl1", "rl2", "rt2a", "rg2", "ru1", "ru1l", "ru2", "rst", "rg3", "rpv", "brk-inv",
+    ];
+    FILE_ORDER
+        .iter()
+        .filter_map(|id| {
+            let on_node = |at: &Option<InputRef>| at.as_ref().is_some_and(|at| at.node_id.as_deref() == Some(*id));
+            let located: Vec<&Diagnostic> = study_level
+                .iter()
+                .chain(elements.iter().flat_map(|element| &element.diagnostics))
+                .filter(|diagnostic| on_node(&diagnostic.at))
+                .collect();
+            let count = |severity: Severity| located.iter().filter(|diagnostic| diagnostic.severity == severity).count() as u32;
+            let missing: Vec<&MissingInput> = elements
+                .iter()
+                .flat_map(|element| &element.missing)
+                .filter(|missing| missing.at.node_id.as_deref() == Some(*id))
+                .collect();
+            let status = devices.iter().find(|device| device.device_id == *id).and_then(|device| device.status);
+            if located.is_empty() && missing.is_empty() && status.is_none() {
+                return None;
+            }
+            let (errors, warnings, infos) = (count(Severity::Error), count(Severity::Warning), count(Severity::Info));
+            Some(NodeResult {
+                node_id: s(id),
+                worst_severity: if errors > 0 {
+                    Some(Severity::Error)
+                } else if warnings > 0 {
+                    Some(Severity::Warning)
+                } else if infos > 0 {
+                    Some(Severity::Info)
+                } else {
+                    None
+                },
+                errors,
+                warnings,
+                infos,
+                missing_required: missing.iter().filter(|missing| missing.required).count() as u32,
+                missing_optional: missing.iter().filter(|missing| !missing.required).count() as u32,
+                status,
+            })
+        })
+        .collect()
+}
+
+/// An evaluation that holds every type and every variant of the result
+/// contract at least once. It is written by hand, as the engine is to return
+/// it once it calculates; `evaluate` returns no element result in this
+/// build. It is not the evaluation of [`full_project`]: one relay cannot
+/// show every status, so the sample has a station of its own, which exists
+/// in these words only.
+///
+/// The station. Three blocks on a 345 kV bus with two export lines, L1 and
+/// L2, to one grid.
+/// - Block 1: synchronous unit G1 (903 MVA, 22 kV) on two-winding GSU
+///   transformer T1, with unit auxiliary transformer UAT1 tapped at its
+///   terminals. Relays 11G1 (neutral side of G1), 11T1 (low-voltage
+///   terminals of T1; its CT is installed with another ratio than
+///   programmed), 51U1 (high side of UAT1) and 51U1L (low side of UAT1).
+/// - Block 2: synchronous unit G2 on GSU transformers T2A and T2B in
+///   parallel, whose ratios in service differ. Relays 11G2 (terminals of
+///   G2), 11T2A (on T2A alone) and 51U2 (a feeder that supplies three unit
+///   auxiliary transformers and a load).
+/// - Block 3: synchronous unit G3, resources PV1 and BESS1 and statcom C1 on
+///   three-winding transformer T3. Relays 11G3 and 51PV and a low-voltage
+///   breaker, 52-INV, with a non-adjustable trip unit.
+/// - Relays 21L1 and 21L2 on the export lines and 51ST on the station
+///   service transformer.
+///
+/// What is coherent. Every element result agrees in itself and with the
+/// counts, the roll-ups and the basis record: the status with its code, the
+/// override with the run without it, the keys of `basis` with the entries
+/// and their `applies_to`. The study-level entries of the record (choices,
+/// configurations, register texts, assumptions and notes of the engineer)
+/// are those `evaluate` forms for [`sample_study`], and the fingerprint is
+/// that of this value. Elements `g1-21` and `pv-51` are written out in
+/// full; the others carry their options with one step each and one
+/// representative setting. The numbers are plausible and consistent with
+/// each other; they are not calculated by an engine and are no worked
+/// example.
+///
+/// One liberty. The reason `generation-behind-uat` is raised by the rules
+/// on every enabled element of a study (architecture 16.3) and would leave
+/// no other status to show. The sample shows it on element `u1l-51g` alone.
+pub fn full_evaluation() -> Evaluation {
+    use crate::catalog::DiagnosticCode as D;
+    let sheet = sample_study();
+    let study = crate::evaluate(&sheet);
+    let mut elements = sample_elements();
+
+    // The missing inputs of an element are those of its options as well.
+    for element in &mut elements {
+        for option in &element.options {
+            for needed in &option.missing {
+                if !element.missing.contains(needed) {
+                    element.missing.push(needed.clone());
+                }
+            }
+        }
+    }
+
+    // The record, in its order: choices, configurations and register as the
+    // engine forms them; the selections made through inputs; the
+    // determinations per element; the assumptions of the engineer.
+    let by_engineer = |entry: &&BasisEntry| entry.kind == BasisKind::UserAssumption;
+    let mut record: Vec<BasisEntry> = study.basis.iter().filter(|entry| !by_engineer(entry)).cloned().collect();
+    record.extend([
+        input_entry("transformer-role-other", "sst=other", ""),
+        input_entry("impedance-resistance", "t1=typicalXOverR/ofaf", ""),
+        input_entry("elected-mw", "g1=710.00", "g1: MOD-025 test report 2024, 2024-08-14"),
+        input_entry("simulation-bounds-every-configuration", "t1-67.simulations[0]=all configurations", "t1-67.simulations[0]: Dynamic study DS-12, 2025-11-03, case Summer peak"),
+        input_entry("capability-curve-interpolation", "pv1=logLog", "pv1: Inverter data sheet DS-PV-3"),
+        input_entry("installed-ratio-source", "ct-t1=unverified", "ct-t1: Drawing E-204 rev C"),
+    ]);
+    record.extend(elements.iter().filter(|element| element.enabled).flat_map(determination_entries));
+    record.extend(study.basis.iter().filter(by_engineer).cloned());
+
+    // Which elements each entry applies to, and which entries each element
+    // names (architecture 22, rules 7 and 8).
+    let wanted: Vec<Vec<String>> = elements.iter().map(|element| applied_keys(element, &sheet)).collect();
+    for entry in &mut record {
+        entry.applies_to = elements
+            .iter()
+            .zip(&wanted)
+            .filter(|(_, keys)| keys.contains(&entry.key))
+            .map(|(element, _)| element.element_id.clone())
+            .collect();
+        if entry.key == "user:ua-1" {
+            // The names of what it applies to, as the engine writes them
+            // from the diagram.
+            entry.state = s("51U2F");
+        }
+    }
+    record.retain(|entry| !matches!(entry.kind, BasisKind::SoftwareAssumption | BasisKind::InputSelection) || !entry.applies_to.is_empty());
+    for element in elements.iter_mut().filter(|element| element.enabled) {
+        element.basis = record
+            .iter()
+            .filter(|entry| {
+                entry.applies_to.contains(&element.element_id)
+                    || (entry.key == "configurations" && !element.configurations.is_empty())
+                    || (entry.kind == BasisKind::UserAssumption && entry.applies_to.is_empty())
+            })
+            .map(|entry| entry.key.clone())
+            .collect();
+        element.extends_table1 = matches!(element.status, Status::Compliant | Status::NonCompliant)
+            && record.iter().any(|entry| entry.extends_table1 && element.basis.contains(&entry.key));
+        for option in &mut element.options {
+            option.basis = record
+                .iter()
+                .map(|entry| &entry.key)
+                .filter(|key| option.steps.iter().any(|step| step.basis.contains(*key)))
+                .cloned()
+                .collect();
+        }
+    }
+
+    let devices = sample_devices(&elements);
+    let diagnostics: Vec<Diagnostic> = study
+        .diagnostics
+        .into_iter()
+        .filter(|diagnostic| diagnostic.code != D::EngineNotImplemented)
+        .collect();
+    let nodes = sample_nodes(&devices, &elements, &diagnostics);
+
     Evaluation {
-        engine_version: s("0.1.0"),
-        standard: s("PRC-025-2"),
-        schema_version: SCHEMA_VERSION,
-        input_fingerprint: crate::study_fingerprint(&project),
-        project_info: project.info.clone(),
-        study: project.study.clone(),
+        engine_version: s(crate::version()),
+        standard: s(crate::STANDARD),
+        schema_version: sheet.schema_version,
+        input_fingerprint: crate::study_fingerprint(&sheet),
+        project_info: sheet.info.clone(),
+        study: sheet.study.clone(),
         configurations: ConfigurationBasis {
             enumerated: false,
             max_enumerated_units: MAX_ENUMERATED_UNITS as u32,
-            entered: vec![configuration],
+            entered: configurations(&["all", "sync"]),
         },
         summary: Summary {
-            total: 1,
-            not_supported: 1,
+            total: 37,
+            compliant: 7,
+            compliant_by_override: 2,
+            non_compliant: 2,
+            non_compliant_by_override: 1,
+            incomplete: 2,
+            not_supported: 4,
+            entity_evaluated: 1,
+            excluded: 10,
+            not_applicable: 8,
+            not_applicable_by_statement: 4,
+            extended_beyond_table1: 3,
             disabled: 1,
-            ..Summary::default()
         },
-        devices: vec![DeviceResult {
-            device_id: s("r1"),
-            device_name: s("87T"),
-            kind: DeviceKind::Relay,
-            manufacturer: s("SEL"),
-            model: s("SEL-787"),
-            responsible_entity: s("Generator Owner"),
-            settings_reference: s("SS-87T rev 4"),
-            settings_file: s("87T_2025-05-01.rdb"),
-            settings_revision: s("4"),
-            settings_date: s("2025-05-01"),
-            status: Some(Status::NotSupported),
-            element_ids: vec![s("e21"), s("e21l")],
-            inputs: vec![input_use],
-            tcc_plot: None,
-        }],
-        elements: vec![element],
-        nodes: vec![NodeResult {
-            node_id: s("uat"),
-            worst_severity: Some(Severity::Warning),
-            errors: 0,
-            warnings: 1,
-            infos: 2,
-            missing_required: 1,
-            missing_optional: 0,
-            status: None,
-        }],
-        assumptions: vec![Assumption {
-            id: s("b-voltage-example-per-unit"),
-            topic: AssumptionTopic::Voltage,
-            title: s("Per-unit convention of the calculated voltage"),
-            statement: s("Sample entry for the round-trip test."),
-            origin: AssumptionOrigin::StandardWorkedExample,
-            reference: s("PRC-025-2, Example Calculations, Option 1b"),
-            effect: AssumptionEffect::Conservative,
-            extends_table1: false,
-            how_to_change: s("Cannot be changed."),
-        }],
-        diagnostics: vec![Diagnostic {
-            severity: Severity::Info,
-            code: DiagnosticCode::UnitNeverInService,
-            message: s("PV1 is in service in no operating configuration."),
-            at: Some(InputRef {
-                target: RefTarget::Project,
-                path: s("operatingConfigurations"),
-                ..InputRef::default()
-            }),
-            related: Vec::new(),
-        }],
+        devices,
+        elements,
+        nodes,
+        basis: record,
+        orphan_notes: study.orphan_notes,
+        diagnostics,
     }
 }
