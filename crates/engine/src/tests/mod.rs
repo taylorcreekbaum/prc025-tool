@@ -3070,6 +3070,9 @@ const V1_CASES: &[(&str, &str)] = fixtures!("v1":
     "n-keys-of-version-2",
 );
 
+/// The keys of a case fixture.
+const CASE_KEYS: [&str; 6] = ["id", "title", "source", "notes", "project", "expected"];
+
 fn parse<T: serde::de::DeserializeOwned>(value: &Value, what: &str) -> T {
     serde_json::from_value(value.clone())
         .unwrap_or_else(|e| panic!("{what}: {value} is not a value of the contract ({e})"))
@@ -3082,6 +3085,43 @@ fn strings(value: &Value) -> Vec<String> {
         .iter()
         .map(|v| v.as_str().expect("a string").to_string())
         .collect()
+}
+
+/// The decimals with which a value of a unit is printed (architecture
+/// 17.4, table of the units). A margin or a clearance, a percentage printed
+/// with its sign, has one decimal and is not read from this function.
+fn decimals_of(unit: crate::result::Unit, value: f64) -> usize {
+    use crate::result::Unit as U;
+    match unit {
+        U::Kv | U::ASecondary | U::OhmSecondary => 3,
+        U::VSecondaryLineToLine | U::VSecondaryLineToNeutral => 2,
+        U::APrimary if value.abs() < 10_000.0 => 1,
+        U::APrimary => 0,
+        U::OhmPrimary | U::Dimensionless => 4,
+        U::Mva | U::Mw | U::Mvar | U::Percent | U::Degree => 2,
+        U::PerUnit => 5,
+        U::Second if value.abs() < 10.0 => 3,
+        U::Second => 1,
+    }
+}
+
+/// The decimals of a margin or a clearance (architecture 17.4).
+const MARGIN_DECIMALS: usize = 1;
+
+/// A number that a fixture states for a `Quantity` of the result. It is
+/// written as the engine prints that quantity: rounded half away from zero
+/// to `decimals` decimals (architecture 17.4), so that it can be compared
+/// with the number in `Quantity.text` digit for digit. A number with more
+/// decimals fails here.
+fn stated_number(at: &str, what: &str, value: &Value, decimals: usize) -> f64 {
+    let number = value
+        .as_f64()
+        .unwrap_or_else(|| panic!("{at}: {what} is not a number"));
+    assert!(
+        format!("{number:.decimals$}").parse::<f64>() == Ok(number),
+        "{at}: {what} {number} is not rounded to the {decimals} decimals of its unit (architecture 17.4)"
+    );
+    number
 }
 
 /// Whether `path` (architecture 19.1) names a key that `target` writes:
@@ -3493,11 +3533,28 @@ fn check_override_result(
 fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     use crate::result::{
         Availability, BasisSource, CharacteristicOrientation, ExclusionCheck, InputUse,
-        LocationClass, MeasurementUse, SplitOutcome, Status,
+        LocationClass, MeasurementUse, SplitOutcome, Status, Unit,
     };
     let catalog = catalog();
     let diagnostic = |code: &str| catalog.diagnostics.iter().any(|d| d.code.as_str() == code);
 
+    // A case holds these six keys and no other: a key beside them (a
+    // second `expected` under another name, a block left over from an
+    // earlier form) would be read by nothing.
+    let stated: BTreeSet<&str> = (case.as_object())
+        .unwrap_or_else(|| panic!("{name}: the case is not an object"))
+        .keys()
+        .map(String::as_str)
+        .collect();
+    for key in &stated {
+        assert!(
+            CASE_KEYS.contains(key),
+            "{name}: unknown key \"{key}\" of the case"
+        );
+    }
+    for key in CASE_KEYS {
+        assert!(stated.contains(key), "{name}: the case has no {key}");
+    }
     assert_eq!(case["id"], json!(name));
     for key in ["title", "source", "notes"] {
         assert!(
@@ -3565,6 +3622,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     }
     // Diagnostics expected somewhere in the evaluation, on an element
     // or in `Evaluation.diagnostics`, and diagnostics expected nowhere.
+    let mut nowhere = Vec::new();
     if let Some(anywhere) = case["expected"].get("anywhere") {
         for (key, codes) in anywhere.as_object().unwrap() {
             assert!(
@@ -3574,6 +3632,14 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             for code in strings(codes) {
                 assert!(diagnostic(&code), "{name}: diagnostic {code}");
             }
+        }
+        // A code is not expected somewhere and nowhere at once.
+        nowhere = anywhere.get("diagnosticsAbsent").map_or(Vec::new(), strings);
+        for code in anywhere.get("diagnostics").map_or(Vec::new(), strings) {
+            assert!(
+                !nowhere.contains(&code),
+                "{name}: diagnostic {code} is expected and expected absent"
+            );
         }
     }
     // Entries of `Evaluation.basis` (architecture 22, table of the kinds).
@@ -3663,7 +3729,13 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 "orientation" => {
                     let _: CharacteristicOrientation = parse(value, &at);
                 }
-                "reachAtLoadAngle" => assert!(value.is_number(), "{at}"),
+                // `CharacteristicOutcome.reachAtLoadAngle`, relay ohms.
+                "reachAtLoadAngle" => {
+                    let decimals = decimals_of(Unit::OhmSecondary, 0.0);
+                    stated_number(&at, key, value, decimals);
+                }
+                // Of the test of Option 5b: `capabilityArithmetic` and
+                // `capabilityVector`, primary amperes, and `limitingTimeS`.
                 "capabilityCurrent" => {
                     for stated in value.as_object().unwrap().keys() {
                         assert!(
@@ -3672,9 +3744,14 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         );
                     }
                     let number = |key: &str| {
-                        value[key]
-                            .as_f64()
-                            .unwrap_or_else(|| panic!("{at}: capabilityCurrent.{key}"))
+                        let what = format!("capabilityCurrent.{key}");
+                        let stated = &value[key];
+                        let number = stated.as_f64().unwrap_or_default();
+                        let unit = match key {
+                            "limitingTimeS" => Unit::Second,
+                            _ => Unit::APrimary,
+                        };
+                        stated_number(&at, &what, stated, decimals_of(unit, number))
                     };
                     // The arithmetic sum is never below the vector sum.
                     assert!(number("arithmetic") >= number("vector"), "{at}");
@@ -3732,10 +3809,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                             catalog.options.iter().any(|o| o.id == *option),
                             "{at}: option {option}"
                         );
-                        {
-                            let _: Availability = parse(&outcome["availability"], &at);
-                        };
+                        let availability: Availability = parse(&outcome["availability"], &at);
                         for (key, expected) in outcome.as_object().unwrap() {
+                            let what = format!("option {option}: {key}");
                             assert!(
                                 [
                                     "availability",
@@ -3765,17 +3841,63 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                                         );
                                     }
                                 }
+                                // Only a calculated option has an outcome
+                                // (architecture 10.1).
+                                "met" => {
+                                    assert!(expected.is_boolean(), "{at}: {what}");
+                                    assert_eq!(
+                                        availability,
+                                        Availability::Available,
+                                        "{at}: {what} of an option that is not available"
+                                    );
+                                }
+                                // The limit with its unit, a `Unit` of
+                                // the contract (architecture 17.4).
+                                "unit" => {
+                                    let _: Unit = parse(expected, &at);
+                                    assert!(
+                                        outcome.get("limit").is_some(),
+                                        "{at}: {what} without the limit"
+                                    );
+                                }
+                                "limit" => {
+                                    let unit = outcome.get("unit").unwrap_or_else(|| {
+                                        panic!("{at}: {what} without its unit")
+                                    });
+                                    let unit: Unit = parse(unit, &at);
+                                    let limit = expected.as_f64().unwrap_or_default();
+                                    stated_number(&at, &what, expected, decimals_of(unit, limit));
+                                }
+                                // The margin has the sign of the outcome
+                                // (architecture 10.2). The clearance is
+                                // the margin of Option 5b and of no other.
+                                "marginPercent" | "clearancePercent" => {
+                                    let margin =
+                                        stated_number(&at, &what, expected, MARGIN_DECIMALS);
+                                    assert_eq!(
+                                        outcome["met"],
+                                        json!(margin > 0.0),
+                                        "{at}: {what} {margin} does not have the sign of the outcome"
+                                    );
+                                    assert!(
+                                        key == "marginPercent" || option == "5b",
+                                        "{at}: {what}: the clearance is that of Option 5b"
+                                    );
+                                }
+                                "effectivePickup" => {
+                                    let pickup = expected.as_f64().unwrap_or_default();
+                                    let decimals = decimals_of(Unit::APrimary, pickup);
+                                    stated_number(&at, &what, expected, decimals);
+                                }
+                                "restraintVoltagePu" => {
+                                    let decimals = decimals_of(Unit::PerUnit, 0.0);
+                                    stated_number(&at, &what, expected, decimals);
+                                }
+                                "restraintMultiplier" => {
+                                    let decimals = decimals_of(Unit::Dimensionless, 0.0);
+                                    stated_number(&at, &what, expected, decimals);
+                                }
                                 _ => {}
-                            }
-                            // The margin has the sign of the outcome
-                            // (architecture 10.2).
-                            if key == "marginPercent" {
-                                let margin = expected.as_f64().unwrap();
-                                assert_eq!(
-                                    outcome["met"],
-                                    json!(margin > 0.0),
-                                    "{at}: margin {margin} of option {option}"
-                                );
                             }
                         }
                     }

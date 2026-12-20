@@ -2,7 +2,7 @@
  "id": "v20-tolerance-not-entered",
  "title": "A tolerance entered without its low-side value is a missing input of Option 5b and of the exclusion checks, never zero",
  "source": "Finding V-20; architecture 14.2, 14.4 and 15",
- "notes": "Feeder relay of three 40 MVA resources at 0.85 pf; a second feeder on the collector bus (RES-2, 10 MVA) is not behind it, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. Option 5a: 1.30 x 120 MVA at 21.905 kV gives I_lim = 4111.7 A; the pickup of 5000 A meets it, so each element is Compliant by Option 5a (D1). Option 5b reads the lowest pickup and the fastest time. Entered without minusPercent, without noTripMultiple, or with one of the two terms of the time tolerance, Option 5b is missingInputs with the path of the value that is not entered; read as zero, the absent value would raise the lowest pickup or the fastest time and favour the test. An entered zero is a value: rf-51-zero has Option 5b available. A claim of Exclusion 7 whose check lacks the low-side tolerance leaves the element Incomplete.",
+ "notes": "Feeder relay of three 40 MVA resources at 0.85 pf; a second feeder on the collector bus (RES-2, 10 MVA) is not behind it, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. Option 5a: 1.30 x 120 MVA at 21.905 kV gives I_lim = 4111.7 A; the pickup of 5000 A meets it, so each element is Compliant by Option 5a (D1). Option 5b reads the lowest pickup and the fastest time. Entered without minusPercent, without noTripMultiple, or with one of the two terms of the time tolerance, Option 5b is missingInputs with the path of the value that is not entered; read as zero, the absent value would raise the lowest pickup or the fastest time and favour the test. An entered zero is a value: rf-51-zero has Option 5b available. A claim of Exclusion 7 whose check lacks the low-side tolerance leaves the element Incomplete: rf-51-e7, a definite-time element with a delay of 1200 s, entered as kind instantaneous50 with its delay (architecture 9.1).",
  "project": {
   "schemaVersion": 2,
   "info": {
@@ -236,7 +236,7 @@
        "label": "rf-51-e7",
        "function": {
         "type": "overcurrent",
-        "kind": "time51",
+        "kind": "instantaneous50",
         "pickup": 5000.0,
         "unit": "primaryAmps",
         "curve": {
