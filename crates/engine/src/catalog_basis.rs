@@ -4,7 +4,7 @@
 //! The user interface and the report read all of it through
 //! [`catalog`](crate::catalog::catalog).
 //!
-//! Every text below is read by the engineer and by the auditor. It is the
+//! Every text below is read by the user and by the auditor. It is the
 //! text of the table of the architecture, word for word, and the tests
 //! compare the two. A text names an input by its label, names the passage of
 //! the standard before the section of the design rules, and holds no name of
@@ -37,7 +37,7 @@ pub enum AssumptionOrigin {
 
 /// Origin of an entry of the basis record (architecture 22, field `origin`
 /// of `BasisEntry`): the three origins of what the software states, and the
-/// choice of the engineer for what the engineer selected or entered. No
+/// choice of the user for what the user selected or entered. No
 /// entry of the catalogue has the fourth value, which is why the catalogue
 /// types use [`AssumptionOrigin`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -51,7 +51,7 @@ pub enum BasisOrigin {
     /// Engineering judgement where the requirement, Attachment 1 and Table 1
     /// are silent or do not decide the point.
     EngineeringJudgement,
-    /// A selection or an entry of the engineer in the project.
+    /// A selection or an entry of the user in the project.
     UserChoice,
 }
 
@@ -310,7 +310,7 @@ const REGISTER: &[RegisterRow] = &[
         title: "Reactive devices in every configuration",
         statement: "A reactive device has no in-service state. Where reactive devices are part of the criterion, every device behind the element enters at its rated Reactive Power in every operating configuration, whichever units are in service.",
         origin: O::EngineeringJudgement,
-        reference: "Table 1, Options 4 and 5a (including the Mvar output of any static or dynamic reactive power devices); design rules, section 5.6, and section 7, item 8",
+        reference: "Table 1, Options 4 and 5a (including the Mvar output of any static or dynamic reactive power devices); design rules, section 5.6, and section 7, item 11",
         effect: E::Conservative,
         extends_table1: false,
         how_to_change: "The rated Reactive Power of the reactive device, or the drawing.",
@@ -330,20 +330,20 @@ const REGISTER: &[RegisterRow] = &[
         id: "in-service-units-at-full-criterion",
         topic: T::GenerationAndConfigurations,
         title: "Units in service at their full criterion",
-        statement: "In every operating configuration each unit in service is taken at its full Real Power basis and at its full Reactive Power criterion, all at the same time.",
+        statement: "In every operating configuration each unit in service is taken at its full Reactive Power criterion and, unless the user entered another Real Power for it in that configuration, at its full Real Power basis, all at the same time. A Real Power that the user entered for a synchronous unit in one configuration is used in that configuration alone and is listed with its reference.",
         origin: O::EngineeringJudgement,
-        reference: "Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, item 2 (design decision D2)",
+        reference: "Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, item 6 (design decision D2)",
         effect: E::Conservative,
         extends_table1: false,
-        how_to_change: "Fixed. Which units are in service together is changed by the operating configurations.",
+        how_to_change: "The Real Power entered for a unit in an operating configuration. Which units are in service together is changed by the operating configurations.",
     },
     RegisterRow {
         id: "most-restrictive-configuration-governs",
         topic: T::GenerationAndConfigurations,
         title: "The most restrictive configuration governs",
-        statement: "Every option is calculated for every operating configuration that is evaluated for the element. The result of the option is that of the configuration with the smallest margin. It is not always the configuration with the most units in service. An option is met only when it is met in every one of these configurations. An option that cannot be calculated in one of them is not available. Where configurations are entered, only these are evaluated: the tool adds none. A warning says when none of them has all units behind the element in service, the generation that Table 1 names.",
+        statement: "Every option is calculated for every operating configuration that is evaluated for the element. The result of the option is that of the configuration with the smallest margin. It is not always the configuration with the most units in service. An option is met only when it is met in every one of these configurations. An option that cannot be calculated in one of them is not available. A configuration that the user de-selected is not evaluated, and the tool adds none in its place. A warning says when none of the configurations evaluated has all units behind the element in service, the generation that Table 1 names.",
         origin: O::EngineeringJudgement,
-        reference: "Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, items 7 and 11, and sections 10.1 and 10.2 (design decision D2)",
+        reference: "Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, items 10 and 14, and sections 10.1 and 10.2 (design decision D2)",
         effect: E::Conservative,
         extends_table1: false,
         how_to_change: "The operating configurations of the study.",
@@ -352,12 +352,12 @@ const REGISTER: &[RegisterRow] = &[
         id: "asynchronous-resources-in-service-together",
         topic: T::GenerationAndConfigurations,
         title: "Asynchronous resources as one group",
-        statement: "Where no operating configuration is entered, the asynchronous resource symbols relevant to an element are taken in service or out of service together, as one group. Every combination of the synchronous units is evaluated with the group in service and out of service.",
+        statement: "The asynchronous resource symbols of a plant are taken in service or out of service together, as one group. Every operating configuration of the synchronous units is evaluated with the group in service and with the group out of service, unless the user de-selects one of the two.",
         origin: O::EngineeringJudgement,
-        reference: "Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 5",
+        reference: "Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 3",
         effect: E::Neutral,
         extends_table1: false,
-        how_to_change: "The operating configurations of the study.",
+        how_to_change: "Fixed. The group as a whole is kept in service, or taken out of service, by the operating configurations.",
     },
     RegisterRow {
         id: "nominal-voltage-is-system-nominal",
@@ -420,7 +420,7 @@ const REGISTER: &[RegisterRow] = &[
         title: "Flow for the calculated voltage",
         statement: "The flow through the GSU for a calculated voltage is that of every unit in service whose output leaves the plant through that transformer, whether the unit is behind the element or not. Synchronous units enter at their Real Power basis, with 150 % of their nameplate MW as Reactive Power. Asynchronous resources enter at their MVA basis and rated power factor. The 115 % or 130 % margin is not applied. Reactive devices and loads are not credited.",
         origin: O::EngineeringJudgement,
-        reference: "Table 1, Options 1b, 2b, 7b, 8b and 9b (the calculated generator bus voltage; the method of the standard is written for one unit behind one transformer); design rules, section 8.5 (flow; transformers and units of the calculation), and section 7, item 3 (design decision D2)",
+        reference: "Table 1, Options 1b, 2b, 7b, 8b and 9b (the calculated generator bus voltage; the method of the standard is written for one unit behind one transformer); design rules, section 8.5 (flow; transformers and units of the calculation), and section 7, item 7 (design decision D2)",
         effect: E::Neutral,
         extends_table1: false,
         how_to_change: "The operating configurations of the study. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).",
@@ -451,7 +451,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "typical-x-over-r-curve",
         topic: T::Voltage,
         title: "Typical X/R of a transformer",
-        statement: "Where the engineer selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. It is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. Outside 2.5 to 500 MVA the end value is held. The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R, and is still to be checked against that figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.",
+        statement: "Where the user selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. It is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. Outside 2.5 to 500 MVA the end value is held. The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R, and is still to be checked against that figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.",
         origin: O::EngineeringJudgement,
         reference: "Attachment 1, Transformers (the nameplate impedance); Application Guidelines, example calculations for Options 1b and 7b, page 62 (Eq. 13, the impedance used as a reactance); design rules, section 8.4 (design decision D3)",
         effect: E::LessConservative,
@@ -462,7 +462,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "simulation-at-real-power-basis",
         topic: T::Voltage,
         title: "Simulation result and the Real Power basis",
-        statement: "A simulation result is used only when the Real Power before field forcing entered with it is at or above the Real Power basis of the synchronous units in service behind the element. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability. The Application Guidelines name the capability reported to the Transmission Planner as the initial condition. A result taken at a lower Real Power is not used, and the option is not calculated.",
+        statement: "A simulation result is used only when the Real Power before field forcing entered with it is at or above the Real Power basis of the synchronous units in service behind the element. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability; where the user entered a Real Power for the unit in an operating configuration, it is that value in that configuration. The Application Guidelines name the capability reported to the Transmission Planner as the initial condition. A result taken at a lower Real Power is not used, and the option is not calculated.",
         origin: O::EngineeringJudgement,
         reference: "Application Guidelines, Synchronous Generator Simulation Criteria, page 32; design rules, section 8.7",
         effect: E::Conservative,
@@ -610,7 +610,7 @@ const REGISTER: &[RegisterRow] = &[
         reference: "Table 1, column Setting Criteria; Application Guidelines, example calculations for Options 1a and 2a, pages 59, 60, 67 and 68; design rules, sections 10.2, 11.2 and 14.2",
         effect: E::Neutral,
         extends_table1: false,
-        how_to_change: "Fixed. The engineer allows for tolerance in the setting itself.",
+        how_to_change: "Fixed. The user allows for tolerance in the setting itself.",
     },
     RegisterRow {
         id: "ct-rating-multiple-of-programmed-secondary",
@@ -726,7 +726,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "exclusions-claimed-not-verified",
         topic: T::Exclusions,
         title: "Exclusions that the tool cannot check",
-        statement: "Exclusions 1, 2, 4 and 5 cannot be checked from the drawing and the settings. The tool accepts such a claim when the engineer has entered a justification and an evidence reference. It reports the claim as \"claimed, not verified by the tool\". The element is then excluded and receives no verdict. Exclusion 8 rests on the statement of the engineer that the trip unit is non-adjustable.",
+        statement: "Exclusions 1, 2, 4 and 5 cannot be checked from the drawing and the settings. The tool accepts such a claim when the user has entered a justification and an evidence reference. It reports the claim as \"claimed, not verified by the tool\". The element is then excluded and receives no verdict. Exclusion 8 rests on the statement of the user that the trip unit is non-adjustable.",
         origin: O::EngineeringJudgement,
         reference: "Attachment 1, Exclusions 1, 2, 4, 5 and 8; design rules, section 15",
         effect: E::Neutral,
@@ -737,7 +737,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "exclusion-3-check",
         topic: T::Exclusions,
         title: "What is checked for Exclusion 3",
-        statement: "Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the engineer. That the fault detector is employed to supervise that element rests on the justification of the engineer.",
+        statement: "Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the user. That the fault detector is employed to supervise that element rests on the justification of the user.",
         origin: O::EngineeringJudgement,
         reference: "Attachment 1, Exclusion 3; design rules, section 15, rules 8 and 9",
         effect: E::Neutral,
@@ -791,7 +791,7 @@ pub fn assumptions_register() -> Vec<Assumption> {
 // Compliance choices (architecture 22.2)
 // ---------------------------------------------------------------------------
 
-/// One compliance choice: a point the standard leaves open and the engineer
+/// One compliance choice: a point the standard leaves open and the user
 /// decides for the whole study.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -799,7 +799,7 @@ pub fn assumptions_register() -> Vec<Assumption> {
 pub struct ChoiceInfo {
     /// The key of its entry of the basis record is `choice:<id>`.
     pub id: ChoiceId,
-    /// The question as the engineer reads it.
+    /// The question as the user reads it.
     pub question: String,
     /// The field path of the stored selection, for example
     /// `study.capabilitySum` (architecture 19.2). Data for the interface,
@@ -962,7 +962,7 @@ code_table! {
             OptionRow {
                 id: "notEvaluated",
                 label: "Not evaluated",
-                statement: "The element is flagged \"not supported\". The engineer names the generation or the criterion by an override.",
+                statement: "The element is flagged \"not supported\". The user names the generation or the criterion by an override.",
                 origin: O::StandardText,
                 effect: E::Neutral,
                 extends_table1: false,
@@ -1012,7 +1012,7 @@ pub fn choices() -> Vec<ChoiceInfo> {
 // ---------------------------------------------------------------------------
 
 /// One input of the closed list of the inputs that are selections of the
-/// engineer on which a result rests.
+/// user on which a result rests.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -1021,7 +1021,7 @@ pub struct BasisInputInfo {
     pub id: String,
     /// Short title for lists.
     pub title: String,
-    /// What the engineer selected by the input, in full sentences.
+    /// What the user selected by the input, in full sentences.
     pub statement: String,
     /// The field paths that hold the selection, in the grammar of
     /// architecture 19.1, relative to the node or to the element. Data for
@@ -1045,56 +1045,56 @@ const BASIS_INPUTS: &[BasisInputRow] = &[
     BasisInputRow {
         id: "transformer-role-other",
         title: "Transformer that supplies load only",
-        statement: "The engineer gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.",
+        statement: "The user gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.",
         fields: &["component.role"],
         reference: "Design rules, section 4.2",
     },
     BasisInputRow {
         id: "impedance-resistance",
         title: "Resistance of an impedance entered as Z only",
-        statement: "For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.",
+        statement: "For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.",
         fields: &["component.impedance.entry.resistance", "component.z12.entry.resistance", "component.z13.entry.resistance", "component.z23.entry.resistance"],
         reference: "Design rules, section 8.4 (design decision D3)",
     },
     BasisInputRow {
         id: "elected-mw",
         title: "Real Power elected for a synchronous unit",
-        statement: "The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error.",
+        statement: "The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error.",
         fields: &["component.electedMw"],
         reference: "Attachment 1, Generators; design rules, section 4.1, item 2",
     },
     BasisInputRow {
         id: "reported-mva",
         title: "Reported capability of an asynchronous resource",
-        statement: "The engineer entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate.",
+        statement: "The user entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate.",
         fields: &["component.reportedMva"],
         reference: "Attachment 1, Generators; design rules, section 4.1, item 3",
     },
     BasisInputRow {
         id: "simulation-bounds-every-configuration",
         title: "Simulation result without a configuration",
-        statement: "The engineer entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own.",
+        statement: "The user entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own.",
         fields: &["simulations[].configurationId"],
         reference: "Design rules, section 8.7, rule 2 (design decision D7)",
     },
     BasisInputRow {
         id: "capability-curve-interpolation",
         title: "Interpolation of a capability curve",
-        statement: "Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times.",
+        statement: "Between the entered points the capability of the resource is read as the user selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times.",
         fields: &["component.capabilityCurve.interpolation"],
         reference: "Design rules, section 14.3, item 2",
     },
     BasisInputRow {
         id: "delta-ct-conversion",
         title: "Conversion on delta-connected CTs",
-        statement: "For a distance or voltage-dependent element on delta-connected current transformers the engineer entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them.",
+        statement: "For a distance or voltage-dependent element on delta-connected current transformers the user entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them.",
         fields: &["deltaCtConversion.factor", "deltaCtConversion.angleDeg"],
         reference: "Design rules, section 11.2",
     },
     BasisInputRow {
         id: "installed-ratio-source",
         title: "Source of an installed ratio that differs from the programmed ratio",
-        statement: "The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the engineer stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on.",
+        statement: "The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the user stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on.",
         fields: &["component.basis.source"],
         reference: "Design rules, section 11.3, and section 16.1, note 11",
     },

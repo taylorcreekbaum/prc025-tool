@@ -469,7 +469,7 @@
       "ru-21-accepted": {
         "status": "entityEvaluated",
         "statusCode": "own-evaluation",
-        "statusText": "Evaluated by the engineer",
+        "statusText": "Evaluated by the user",
         "byOverride": true,
         "locationClass": "uat",
         "applicationRule": 4,

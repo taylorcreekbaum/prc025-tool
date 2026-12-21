@@ -15,7 +15,8 @@ use super::basis::{
 use super::{code_names, flat, rules_between, ARCHITECTURE};
 use crate::basis_doc::{
     application_label, effect_label, engineering_basis_markdown, origin_label, paragraphs, render,
-    sentences, ARRANGEMENTS, GENERATED, KINDS_OF_BASIS, PARTS, REPORT_GROUPS, STATEMENTS, TITLE,
+    sentences, ARRANGEMENTS, CONFIRMED, GENERATED, KINDS_OF_BASIS, PARTS, REPORT_GROUPS,
+    STATEMENTS, TITLE,
 };
 use crate::catalog::{
     AssumptionEffect, AssumptionOrigin, BasisOrigin, OptionFamily, FEATURE_REQUEST_CONTACT,
@@ -166,7 +167,7 @@ fn engineering_basis_file_is_the_rendering_of_the_catalogue() {
 }
 
 /// The document starts with its title and with the line that says that it is
-/// generated and where the design rules say how. It has the seven parts in
+/// generated and where the design rules say how. It has the eight parts in
 /// their order, and the first citation of the design rules says where they
 /// are.
 #[test]
@@ -342,11 +343,18 @@ fn engineering_basis_holds_the_texts_of_the_catalogue() {
     );
 
     // The record entry of the operating configurations, at the head of its
-    // topic: the bound of the combinations and the warning on an entered
-    // list are those of the catalogue.
+    // topic: the two bounds and the warning on a de-selection are those of
+    // the catalogue.
+    holds(
+        "the bound of a group",
+        &format!("A group holds at most {} units", catalog.max_group_units),
+    );
     holds(
         "the bound of the combinations",
-        &format!("for up to {} members", catalog.max_enumerated_units),
+        &format!(
+            "for at most {} combinations. Above {} combinations",
+            catalog.max_combinations, catalog.max_combinations
+        ),
     );
     let warning = (catalog.diagnostics.iter())
         .find(|diagnostic| {
@@ -591,31 +599,31 @@ fn engineering_basis_quotes_the_architecture() {
         "text of the standard",
         "worked example",
         "engineering judgement",
-        "choice of the engineer",
+        "choice of the user",
         "default of the software",
-        "selected by the engineer",
+        "selected by the user",
         "extends Table 1",
         "more conservative",
         "Compliance choices",
-        "Engineer's determination",
+        "User's determination",
         "Elected option",
         "Compliant (override)",
         "Non-compliant (override)",
-        "Not applicable (engineer's statement)",
-        "Evaluated by the engineer",
+        "Not applicable (user's statement)",
+        "Evaluated by the user",
         "Excluded (override)",
         "Not applicable (override)",
         "determined by the tool",
-        "set by the engineer",
-        "compliant by the engineer's override",
-        "non-compliant by the engineer's override",
-        "evaluated by the engineer",
-        "by the engineer's statement",
+        "set by the user",
+        "compliant by the user's override",
+        "non-compliant by the user's override",
+        "evaluated by the user",
+        "by the user's statement",
         "Compliant, 2 by override",
         "Add assumption",
         "Edit wording",
-        "Engineer's wording",
-        "Engineer's wording, written for:",
+        "User's wording",
+        "User's wording, written for:",
         "Basis of the study",
         "\"None.\"",
         "MW and Mvar including the 115 %, 130 % or 150 % of the row",
@@ -627,7 +635,10 @@ fn engineering_basis_quotes_the_architecture() {
         "gives the more restrictive setting limit, or it withholds a pass",
         "gives the less restrictive setting limit",
         "neither a text nor a worked example to compare with",
-        "Only the entered configurations were evaluated.",
+        "Only the operating configurations left selected by the user were evaluated.",
+        "not evaluated",
+        "nothing is confirmed by it and nothing is blocked",
+        "allows the most",
         "needs no reason",
         "is not counted as an override",
         "test its control voltage",
@@ -645,6 +656,42 @@ fn engineering_basis_quotes_the_architecture() {
             rules.contains(text),
             "the architecture does not hold: {text}"
         );
+    }
+    // The two notices are those of the catalogue, which the rules give word
+    // for word (sections 16.4 and 21.4), and the standing warning of an
+    // unconfirmed study is the text of its diagnostic.
+    let held = catalog();
+    let unconfirmed = (held.diagnostics.iter())
+        .find(|diagnostic| {
+            diagnostic.code == crate::catalog::DiagnosticCode::PlantInformationNotConfirmed
+        })
+        .unwrap();
+    for text in [
+        &held.override_notice,
+        &held.recommendations_notice,
+        &unconfirmed.when,
+    ] {
+        assert!(
+            document.contains(text.as_str()),
+            "the document does not hold: {text}"
+        );
+        assert!(
+            rules.contains(text.as_str()),
+            "the architecture does not hold: {text}"
+        );
+    }
+    // What the user confirms: the rows of the table of section 21.3, all of
+    // them and in their order.
+    let laid_out: Vec<&str> = (super::rules_between("### 21.3 ", "### 21.4 ").lines())
+        .map(str::trim_start)
+        .skip_while(|line| !line.starts_with("| Laid out | Read from |"))
+        .skip(2)
+        .take_while(|line| line.starts_with('|'))
+        .map(|line| super::cells(line)[0])
+        .collect();
+    assert_eq!(laid_out, CONFIRMED);
+    for item in CONFIRMED {
+        assert!(document.contains(&flat(item)), "the document does not hold: {item}");
     }
     // An own evaluation is never shown as compliant (section 16.4).
     assert!(document.contains("never \"Compliant\"") && rules.contains("never `Compliant`"));

@@ -3,7 +3,7 @@
 //! section 23, the compliance choices (22.2), the inputs that the record
 //! lists (22.3), the families and the derived cells (9.2), the
 //! feature-request sentence (16.3), and the wording of every text of the
-//! catalogue that the engineer reads.
+//! catalogue that the user reads.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,7 +13,8 @@ use ts_rs::TS;
 use super::{cells, code_names, flat, is_kebab, rules_between, ARCHITECTURE};
 use crate::catalog::{
     feature_request_sentence, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic,
-    BasisOrigin, Catalog, ChoiceId, OptionFamily, FEATURE_REQUEST_CONTACT,
+    BasisOrigin, Catalog, ChoiceId, DiagnosticCode, OptionFamily, FEATURE_REQUEST_CONTACT,
+    MAX_COMBINATIONS, MAX_GROUP_UNITS, OVERRIDE_NOTICE, RECOMMENDATIONS_NOTICE,
 };
 use crate::model::{Application, StudySettings};
 use crate::result::FunctionCode;
@@ -207,10 +208,10 @@ fn register_table_matches_the_architecture() {
 }
 
 /// An entry of the catalogue has one of three origins. The fourth value, the
-/// choice of the engineer, is an origin of an entry of the basis record only
+/// choice of the user, is an origin of an entry of the basis record only
 /// (`BasisOrigin`, architecture 22).
 #[test]
-fn catalogue_origins_are_three_and_the_record_adds_the_choice_of_the_engineer() {
+fn catalogue_origins_are_three_and_the_record_adds_the_choice_of_the_user() {
     for name in [
         "standardText",
         "standardWorkedExample",
@@ -517,7 +518,7 @@ fn choices_match_the_architecture() {
     );
 
     // The stored selection: exactly one typed field of the study settings
-    // for each choice. It is not entered (`null`) until the engineer
+    // for each choice. It is not entered (`null`) until the user
     // selects an option, it accepts the ids of the options and nothing
     // else, and an entered option is kept as entered, the default included.
     let study = serde_json::to_value(StudySettings::default()).unwrap();
@@ -985,6 +986,58 @@ fn feature_request_sentence_is_built_from_the_contact() {
     assert!(!rest.to_string().contains("open an issue"));
 }
 
+/// The notice on an override, the notice of the document "Recommendations"
+/// and the two bounds of the operating configurations are held once, in the
+/// catalogue, with the words and the values of the rules (architecture 16.4,
+/// 21.4 and 7, items 2 and 9).
+///
+/// Fails when a notice of the catalogue differs from the rules by a word,
+/// when a bound differs from the rules or from the text of the diagnostic
+/// that names it, and when an overridden result of the sample carries
+/// another notice or none.
+#[test]
+fn notices_and_bounds_are_those_of_the_rules() {
+    let catalog = catalog();
+    let determination = flat(rules_between("### 16.4 ", "## 17. "));
+    assert!(
+        determination.contains(&format!("\"{}\"", catalog.override_notice)),
+        "section 16.4 does not give the notice on an override"
+    );
+    assert!(determination.contains("`catalog().overrideNotice`"));
+    let recommendations = flat(rules_between("### 21.4 ", "## 22. "));
+    assert!(
+        recommendations.contains(&format!("\"{}\"", catalog.recommendations_notice)),
+        "section 21.4 does not give the notice of the recommendations"
+    );
+    assert!(recommendations.contains("`catalog().recommendationsNotice`"));
+    assert_eq!(catalog.override_notice, OVERRIDE_NOTICE);
+    assert_eq!(catalog.recommendations_notice, RECOMMENDATIONS_NOTICE);
+    let shown = serde_json::to_value(&catalog).unwrap();
+    assert_eq!(shown["overrideNotice"], json!(OVERRIDE_NOTICE));
+    assert_eq!(shown["recommendationsNotice"], json!(RECOMMENDATIONS_NOTICE));
+
+    let configurations = flat(rules_between("## 7. ", "## 8. "));
+    assert!(configurations.contains(&format!("`MAX_GROUP_UNITS = {MAX_GROUP_UNITS}`")));
+    assert!(configurations.contains(&format!("`MAX_COMBINATIONS = {MAX_COMBINATIONS}`")));
+    assert_eq!(catalog.max_group_units as usize, MAX_GROUP_UNITS);
+    assert_eq!(catalog.max_combinations as usize, MAX_COMBINATIONS);
+    assert_eq!(shown["maxGroupUnits"], json!(MAX_GROUP_UNITS));
+    assert_eq!(shown["maxCombinations"], json!(MAX_COMBINATIONS));
+    let dependence = (catalog.diagnostics.iter())
+        .find(|diagnostic| diagnostic.code == DiagnosticCode::UnitDependenceInvalid)
+        .unwrap();
+    assert!(dependence
+        .when
+        .contains(&format!("more than {MAX_GROUP_UNITS} units into one group")));
+
+    let overridden: Vec<String> = (super::samples::full_evaluation().elements.into_iter())
+        .filter_map(|element| element.override_result)
+        .map(|result| result.notice)
+        .collect();
+    assert!(!overridden.is_empty());
+    assert!(overridden.iter().all(|notice| notice == OVERRIDE_NOTICE));
+}
+
 /// Release check (architecture 16.3): the feature-request contact is set, so
 /// that the sentence is shown below a "not supported" reason. Run when a
 /// release is tagged, with `cargo test -- --ignored`; it is no part of the
@@ -1016,7 +1069,7 @@ pub(super) fn address_domain(text: &str) -> Option<String> {
     })
 }
 
-/// What a text for the engineer must not hold (architecture 22.1,
+/// What a text for the user must not hold (architecture 22.1,
 /// "Wording"): code font, a field path, a name of the code, an e-mail
 /// address, the tool speaking as "we", or a section of the design rules or
 /// a decision of the owner cited in another form than "design rules, section
@@ -1158,7 +1211,7 @@ pub(super) fn sections_of_the_rules() -> BTreeSet<&'static str> {
         .collect()
 }
 
-/// The texts of the catalogue that the engineer and the auditor read, each
+/// The texts of the catalogue that the user and the auditor read, each
 /// with the place it is from.
 pub(super) fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
     let mut texts: Vec<(String, String)> = Vec::new();
@@ -1229,6 +1282,11 @@ pub(super) fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
         let sentence = (catalog.feature_request_sentence).replace(contact, "the Issues page");
         add("feature-request sentence".to_string(), &sentence);
     }
+    add("notice on an override".to_string(), &catalog.override_notice);
+    add(
+        "notice of the recommendations".to_string(),
+        &catalog.recommendations_notice,
+    );
     for diagnostic in &catalog.diagnostics {
         add(format!("diagnostic {}", diagnostic.code), &diagnostic.when);
     }
@@ -1251,7 +1309,7 @@ pub(super) fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
     texts
 }
 
-/// Every text of the catalogue that the engineer reads is free of code font,
+/// Every text of the catalogue that the user reads is free of code font,
 /// field paths, names of the code and e-mail addresses (architecture 22.1,
 /// "Wording"). The texts of the standard that the catalogue quotes word for
 /// word, the rows of Table 1 and the exclusions, are not written by the tool
@@ -1342,7 +1400,7 @@ fn reader_texts_hold_no_code_names_paths_or_addresses() {
         cited_sections("design rules, sections 14.2 and 15, rules 8 and 9 (section 88.5)"),
         ["14.2", "15", "88.5"]
     );
-    assert!(cited_sections("The section \"Engineer's determination\" of the dialog.").is_empty());
+    assert!(cited_sections("The section \"User's determination\" of the dialog.").is_empty());
     let sections = sections_of_the_rules();
     assert!(sections.contains("22") && sections.contains("22.6") && !sections.contains("88.5"));
     for (place, text) in &texts {
@@ -1445,6 +1503,10 @@ fn basis_catalogue_types_export_to_typescript() {
         "AssumptionTopicInfo",
         "NotSupportedInfo",
         "featureRequestSentence",
+        "overrideNotice",
+        "recommendationsNotice",
+        "maxGroupUnits",
+        "maxCombinations",
         "derivedCells",
         "basisInputs",
         "assumptionTopics",

@@ -159,7 +159,7 @@ pub struct StatusCodeInfo {
 
 /// One "not supported" reason code (architecture 16.3): an arrangement
 /// outside the scope of the tool, for which nothing is calculated until an
-/// override of the engineer supplies what the reason leaves open.
+/// override of the user supplies what the reason leaves open.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -171,7 +171,7 @@ pub struct NotSupportedInfo {
     /// architecture 1.3. A name in braces stands for the equipment the
     /// engine names in the message of a result.
     pub text: String,
-    /// The second message, shown with the first: what the engineer can do.
+    /// The second message, shown with the first: what the user can do.
     /// Word for word as in the table of architecture 1.3.
     pub way_forward: String,
     /// What an override of kind `calculation` must supply to lift the
@@ -280,6 +280,14 @@ pub struct Catalog {
     /// `featureRequest` is true, built from [`FEATURE_REQUEST_CONTACT`].
     /// Empty when no contact is set: nothing is shown then.
     pub feature_request_sentence: String,
+    /// The notice on an override (architecture 16.4): shown in the dialog
+    /// as soon as an override is selected, carried by every overridden
+    /// result and printed in the report beside each override that needs a
+    /// reason. An election carries none.
+    pub override_notice: String,
+    /// The notice of the document "Recommendations" (architecture 21.4):
+    /// at the top of the document and beside the limits on the screen.
+    pub recommendations_notice: String,
     pub fields: Vec<FieldSpec>,
     pub presets: Vec<RelayPreset>,
     pub element_templates: Vec<ElementTemplate>,
@@ -293,6 +301,12 @@ pub struct Catalog {
     pub basis_inputs: Vec<BasisInputInfo>,
     /// `MAX_ENUMERATED_UNITS`.
     pub max_enumerated_units: u32,
+    /// [`MAX_GROUP_UNITS`]: the largest number of units that dependences
+    /// join into one group (architecture 7, item 2).
+    pub max_group_units: u32,
+    /// [`MAX_COMBINATIONS`]: the largest number of combinations of operating
+    /// configurations evaluated for one element (architecture 7, item 9).
+    pub max_combinations: u32,
 }
 
 /// The catalogue.
@@ -306,6 +320,8 @@ pub fn catalog() -> Catalog {
         status_codes: status_codes(),
         not_supported: not_supported(),
         feature_request_sentence: feature_request_sentence(FEATURE_REQUEST_CONTACT),
+        override_notice: OVERRIDE_NOTICE.to_string(),
+        recommendations_notice: RECOMMENDATIONS_NOTICE.to_string(),
         fields: field_specs(),
         presets: relay_presets(),
         element_templates: default_elements(),
@@ -314,6 +330,8 @@ pub fn catalog() -> Catalog {
         assumptions: assumptions_register(),
         basis_inputs: basis_inputs(),
         max_enumerated_units: MAX_ENUMERATED_UNITS as u32,
+        max_group_units: MAX_GROUP_UNITS as u32,
+        max_combinations: MAX_COMBINATIONS as u32,
     }
 }
 
@@ -626,8 +644,9 @@ code_table! {
     DiagnosticCode, Severity, DIAGNOSTIC_ROWS;
     // Evaluation as a whole
     EngineNotImplemented = "engine-not-implemented", Severity::Info, "The calculation engine is not implemented in this build; no element is evaluated.";
+    PlantInformationNotConfirmed = "plant-information-not-confirmed", Severity::Warning, "The user has not confirmed the plant information for the inputs of this evaluation, or the inputs were changed after the confirmation; the results are shown, and no report and no recommendations are issued until the user confirms.";
     // Identity and values
-    DuplicateId = "duplicate-id", Severity::Error, "Two nodes, two edges, two operating configurations, two inputs of one relay, two protective elements or two assumptions of the engineer of the project have the same id, or two notes of the engineer are written for the same entry of the basis record.";
+    DuplicateId = "duplicate-id", Severity::Error, "Two nodes, two edges, two inputs of one relay, two protective elements or two assumptions of the user of the project have the same id, or two notes of the user are written for the same entry of the basis record.";
     DuplicateName = "duplicate-name", Severity::Warning, "Two nodes have the same non-empty name.";
     ValueOutOfRange = "value-out-of-range", Severity::Error, "A value is outside the hard range of its field; it is treated as not usable.";
     ValueUnusual = "value-unusual", Severity::Warning, "A value is outside the usual range of its field; it is used as entered.";
@@ -661,18 +680,18 @@ code_table! {
     AggregateExceedsDeviceRating = "aggregate-exceeds-device-rating", Severity::Warning, "The current of the generation behind a trip unit, without margin, exceeds its sensor rating.";
     ReactiveDeviceNotInSynchronousCriterion = "reactive-device-not-in-synchronous-criterion", Severity::Info, "Reactive devices are behind an element with synchronous generation only and are left out of the criterion, under the option exclude of the compliance choice for reactive devices with synchronous generation; the devices are named.";
     // Operating configurations
-    ConfigurationUnknownUnit = "configuration-unknown-unit", Severity::Error, "An operating configuration names a node that is not a generating unit.";
-    ConfigurationEmpty = "configuration-empty", Severity::Warning, "An operating configuration has no unit in service; it is ignored.";
-    NoConfigurationWithUnitBehind = "no-configuration-with-unit-behind", Severity::Error, "No entered operating configuration has a generating unit behind the element in service.";
-    UnitNeverInService = "unit-never-in-service", Severity::Warning, "A generating unit is in service in none of the entered operating configurations; raised on every element that has the unit behind it.";
-    AggregateConfigurationNotEvaluated = "aggregate-configuration-not-evaluated", Severity::Warning, "Operating configurations are entered and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.";
+    UnitDependenceInvalid = "unit-dependence-invalid", Severity::Error, "An entry \"runs only when at least one of these units is in service\" names a node that is not a synchronous generating unit, names its own unit, is the second entry for one unit, or joins more than 8 units into one group; no operating configuration is generated.";
+    ConfigurationEntryNotApplied = "configuration-entry-not-applied", Severity::Warning, "A stored change of an operating configuration fits no generated configuration, is the second for one configuration, or holds a Real Power for a unit that is not a synchronous unit in service in it; the entry is kept in the file and is not applied.";
+    NoConfigurationWithUnitBehind = "no-configuration-with-unit-behind", Severity::Error, "No operating configuration that is evaluated has a generating unit behind the element in service.";
+    UnitNeverInService = "unit-never-in-service", Severity::Warning, "A generating unit is in service in none of the operating configurations that are evaluated; raised on every element that has the unit behind it.";
+    AggregateConfigurationNotEvaluated = "aggregate-configuration-not-evaluated", Severity::Warning, "Operating configurations are de-selected and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.";
     // Element set-up
     DirectionInvalidForLocation = "direction-invalid-for-location", Severity::Error, "An element directed toward the auxiliary load is not at a unit auxiliary transformer.";
     OvercurrentKindContradictsCurve = "overcurrent-kind-contradicts-curve", Severity::Error, "An overcurrent element of kind 50 (instantaneous or definite-time) has an inverse-time curve, or one of kind 51 (inverse-time) has a definite-time curve; kind and curve state the same fact and must agree.";
     DistanceOrientationNotStated = "distance-orientation-not-stated", Severity::Info, "A distance element has no stated direction; its characteristic is tested as entered and turned by 180 degrees, and the larger reach along the load ray decides.";
     OverrideInvalid = "override-invalid", Severity::Error, "The override of the element cannot be applied: a field is entered that does not belong to its kind, no field of a calculation is entered, the option is not an option of the family of the element and of the application in effect, entered fields exclude each other or lack the option or the application they need, a named unit is not a generating unit or does not fit the application, or an own evaluation is recorded where the status the tool determines is neither incomplete nor not supported.";
     OverrideLessRestrictive = "override-less-restrictive", Severity::Warning, "A value entered in an override gives a less restrictive limit than the value the tool determines for the same option: a smaller criterion, for a distance element a criterion at a smaller angle, a higher voltage, or generating units that are only a part of those behind the element.";
-    StatementOnOnlyPath = "statement-on-only-path", Severity::Warning, "The engineer states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named.";
+    StatementOnOnlyPath = "statement-on-only-path", Severity::Warning, "The user states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named.";
     SupervisedElementInvalid = "supervised-element-invalid", Severity::Error, "An Exclusion 3 claim names a supervised element that does not exist, is the claiming element itself, is not a distance element or is not fed from the same current transformers as the claiming element.";
     Exclusion8NotClaimable = "exclusion-8-not-claimable", Severity::Error, "Exclusion 8 is claimed on an element; it is stated on the trip unit as non-adjustable.";
     ExclusionNotApplicableToElement = "exclusion-not-applicable-to-element", Severity::Error, "The claimed exclusion cannot apply to this type of element or location.";
@@ -700,15 +719,15 @@ code_table! {
     ElectedOptionNotMetOtherOptionMet = "elected-option-not-met-other-option-met", Severity::Warning, "The elected option is not met while another available option is met.";
     ChoiceChangesOutcome = "choice-changes-outcome", Severity::Warning, "The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each.";
     RestraintDataNotEntered = "restraint-data-not-entered", Severity::Info, "A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked.";
-    SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power basis, or it names a configuration that is unknown or that is not evaluated for the element under its own id.";
+    SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element under its own id.";
     MeasurementNotUsable = "measurement-not-usable", Severity::Warning, "A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units.";
     TypicalXrOutOfRange = "typical-xr-out-of-range", Severity::Warning, "The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held.";
     VoltageSolutionInfeasible = "voltage-solution-infeasible", Severity::Warning, "The calculated-voltage equations have no solution for the load of the option; the option is not available.";
     ParallelFlowNotDetermined = "parallel-flow-not-determined", Severity::Warning, "Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are.";
     VoltageSolutionNotConverged = "voltage-solution-not-converged", Severity::Error, "The three-winding voltage iteration did not converge within 200 iterations.";
     // Basis record
-    BasisNoteStale = "basis-note-stale", Severity::Warning, "A note of the engineer on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current.";
-    UserAssumptionIncomplete = "user-assumption-incomplete", Severity::Warning, "An assumption of the engineer has no statement, no author or no date; it is printed as incomplete.";
+    BasisNoteStale = "basis-note-stale", Severity::Warning, "A note of the user on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current.";
+    UserAssumptionIncomplete = "user-assumption-incomplete", Severity::Warning, "An assumption of the user has no statement, no author or no date; it is printed as incomplete.";
 }
 
 /// The Errors of the derivation (architecture 18, scope rule 1b), in the
@@ -724,7 +743,7 @@ pub const DERIVATION_ERRORS: [DiagnosticCode; 9] = [
     DiagnosticCode::TwoGsuInSeries,
     DiagnosticCode::TransformerRoleMissing,
     DiagnosticCode::TransformerWindingOrder,
-    DiagnosticCode::ConfigurationUnknownUnit,
+    DiagnosticCode::UnitDependenceInvalid,
     DiagnosticCode::NoConfigurationWithUnitBehind,
 ];
 
@@ -760,13 +779,13 @@ code_table! {
     Exclusion7 = "exclusion-7", Status::Excluded, "Exclusion 7: the check holds.";
     Exclusion8 = "exclusion-8", Status::Excluded, "The trip unit is marked non-adjustable.";
     ElementDisabled = "element-disabled", Status::NotApplicable, "The element is not enabled.";
-    NotSubjectByStatement = "not-subject-by-statement", Status::NotApplicable, "The engineer states, with a reason, that the element is not subject to PRC-025; the tool does not verify the statement.";
+    NotSubjectByStatement = "not-subject-by-statement", Status::NotApplicable, "The user states, with a reason, that the element is not subject to PRC-025; the tool does not verify the statement.";
     NoGeneratingUnitBehind = "no-generating-unit-behind", Status::NotApplicable, "No generating unit is behind the element.";
     LowSideUat = "low-side-uat", Status::NotApplicable, "The element is on the low-voltage side of a unit auxiliary transformer.";
     DirectionalTowardGeneration = "directional-toward-generation", Status::NotApplicable, "The element is directional toward the generating units; a distance element only when its characteristic cannot operate on the load ray.";
     DirectionalAwayFromUat = "directional-away-from-uat", Status::NotApplicable, "The element is at a unit auxiliary transformer and is directional away from it.";
     NotSupported = "not-supported", Status::NotSupported, "The arrangement is outside the scope of the tool: at least one reason of the closed set of not supported reasons is not lifted; nothing is calculated.";
-    OwnEvaluation = "own-evaluation", Status::EntityEvaluated, "The tool gives no verdict of its own and the engineer records an evaluation made outside the tool.";
+    OwnEvaluation = "own-evaluation", Status::EntityEvaluated, "The tool gives no verdict of its own and the user records an evaluation made outside the tool.";
 }
 
 /// Every status code with the status it belongs to (architecture 16.2).
@@ -879,6 +898,24 @@ pub(crate) fn feature_request_sentence(contact: &str) -> String {
         "To ask for this arrangement to be supported, open an issue at {contact}. Issues are public: leave out plant names and plant data."
     )
 }
+
+/// The notice on an override (architecture 16.4), word for word as the
+/// owner accepted it. Held once: the dialog, the result
+/// (`OverrideResult.notice`) and the report show these words.
+pub const OVERRIDE_NOTICE: &str = "This result rests on a determination made by the user, not by the tool. The tool does not judge the reason given. An override is made at the user's own compliance risk.";
+
+/// The notice of the document "Recommendations" (architecture 21.4), word
+/// for word as the owner accepted it.
+pub const RECOMMENDATIONS_NOTICE: &str = "These values are limits for relay loadability under PRC-025-2 only. They do not consider coordination with other protection, protection of the equipment, fault detection or any other standard. Check a setting against those before applying it.";
+
+/// The largest number of units that dependences join into one group
+/// (architecture 7, item 2): a group has at most 255 states with a unit in
+/// service.
+pub const MAX_GROUP_UNITS: usize = 8;
+
+/// The largest number of combinations of operating configurations that is
+/// evaluated for one element (architecture 7, item 9).
+pub const MAX_COMBINATIONS: usize = 256;
 
 // ---------------------------------------------------------------------------
 // Field rules
@@ -1072,9 +1109,9 @@ pub fn field_specs() -> Vec<FieldSpec> {
         // item 6). The Reactive Power of the criterion may have either sign
         // and has no hard range; that the two components are not both 0 is
         // a rule between fields.
-        e("", "elementOverride.load.criterionMw", "Criterion entered by the engineer, Real Power", "MW").non_negative(),
-        e("", "elementOverride.load.criterionMvar", "Criterion entered by the engineer, Reactive Power", "Mvar"),
-        e("", "elementOverride.voltageKv", "Voltage entered by the engineer", "kV").positive(),
+        e("", "elementOverride.load.criterionMw", "Criterion entered by the user, Real Power", "MW").non_negative(),
+        e("", "elementOverride.load.criterionMvar", "Criterion entered by the user, Reactive Power", "Mvar"),
+        e("", "elementOverride.voltageKv", "Voltage entered by the user", "kV").positive(),
     ];
     // Impedance entry of two-winding transformers and of each winding pair.
     for (kind, prefix) in [

@@ -8,12 +8,12 @@
 //! the derived cells and the conditions of the diagnostics that are quoted.
 //! This module holds the framing only: the introduction, the leads of the
 //! parts and the labels. A framing sentence says in plain words what the
-//! architecture says (sections 1.1 to 1.3, 9.2, 16.3, 16.4, 17.2, 21.1 and
+//! architecture says (sections 1.1 to 1.3, 7, 9.2, 16.3, 16.4, 17.2, 21 and
 //! 22); the texts of the interface and of the report that it quotes are held
 //! against the architecture by a test.
 //!
-//! The document is written for a protection engineer who has not seen the
-//! source: no code font, no field path, no name of the code.
+//! The document is written for a reader who has not seen the source: no
+//! code font, no field path, no name of the code.
 //!
 //! A test compares the file with the rendering. To write the file anew:
 //! `PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis`.
@@ -35,15 +35,15 @@ pub(crate) const TITLE: &str =
 /// document holds none.
 pub(crate) const GENERATED: &str = "This file is generated from the catalogue of the engine. Do not edit it by hand. The design rules, section 22.6, say how it is written anew. They are the file docs/architecture.md in the repository of the tool.";
 
-/// The seven parts: the title of each and what the introduction says of it.
-pub(crate) const PARTS: [(&str, &str); 7] = [
+/// The eight parts: the title of each and what the introduction says of it.
+pub(crate) const PARTS: [(&str, &str); 8] = [
     (
         "What this document is and how to read it",
         "the words, the kinds of basis and the marks that the other parts use",
     ),
     (
         "Compliance choices",
-        "the points that the standard leaves open and that the engineer decides for the whole study",
+        "the points that the standard leaves open and that the user decides for the whole study",
     ),
     (
         "Assumptions of the software",
@@ -51,19 +51,23 @@ pub(crate) const PARTS: [(&str, &str); 7] = [
     ),
     (
         "What is recorded from the inputs",
-        "the inputs that the report lists as selections of the engineer",
+        "the inputs that the report lists as selections of the user",
     ),
     (
         "What the tool does not evaluate",
-        "the arrangements outside the scope of the tool, and what the engineer can do then",
+        "the arrangements outside the scope of the tool, and what the user can do then",
     ),
     (
-        "The override of the engineer",
-        "how the engineer replaces what the tool determines for an element",
+        "The override of the user",
+        "how the user replaces what the tool determines for an element",
     ),
     (
-        "Assumptions and notes of the engineer",
-        "what the engineer adds in their own words, and where it is printed",
+        "Assumptions and notes of the user",
+        "what the user adds in their own words, and where it is printed",
+    ),
+    (
+        "Confirmation and recommendations",
+        "what the user confirms before a report is issued, and the separate document with the limits for settings that are not compliant",
     ),
 ];
 
@@ -96,7 +100,7 @@ pub(crate) const REPORT_GROUPS: [&str; 8] = [
     "Operating configurations",
     "Assumptions of the software that were applied",
     "Selections made through inputs",
-    "Assumptions of the engineer",
+    "Assumptions of the user",
     "Determinations per element",
     "Elements not supported",
     "Stale and orphan notes",
@@ -121,7 +125,8 @@ pub(crate) fn render(catalog: &Catalog) -> String {
     inputs_part(&mut doc, catalog);
     not_evaluated_part(&mut doc, catalog);
     override_part(&mut doc, catalog);
-    engineer_part(&mut doc, catalog);
+    user_part(&mut doc, catalog);
+    confirmation_part(&mut doc, catalog);
     doc.finish()
 }
 
@@ -131,13 +136,13 @@ pub(crate) fn render(catalog: &Catalog) -> String {
 
 /// The origin as the interface and the report show it (architecture 22):
 /// the three origins of what the software states, and the choice of the
-/// engineer.
+/// user.
 pub(crate) fn origin_label(origin: BasisOrigin) -> &'static str {
     match origin {
         BasisOrigin::StandardText => "text of the standard",
         BasisOrigin::StandardWorkedExample => "worked example",
         BasisOrigin::EngineeringJudgement => "engineering judgement",
-        BasisOrigin::UserChoice => "choice of the engineer",
+        BasisOrigin::UserChoice => "choice of the user",
     }
 }
 
@@ -157,7 +162,7 @@ pub(crate) const KINDS_OF_BASIS: [(BasisOrigin, &str); 4] = [
     ),
     (
         BasisOrigin::UserChoice,
-        "marks what the engineer selected or entered in the study.",
+        "marks what the user selected or entered in the study.",
     ),
 ];
 
@@ -432,8 +437,8 @@ fn more_conservative(choice: &ChoiceInfo) -> Option<&ChoiceOption> {
 
 fn introduction(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("1. {}", PARTS[0].0));
-    doc.para("The tool evaluates the settings of load-responsive protective elements against PRC-025-2, Attachment 1, Table 1. The engineer chooses the compliance approach. The tool calculates it and documents it.");
-    doc.para("This document is the register of what the tool assumes and of what it leaves to the engineer to choose. It is written for the protection engineer who prepares a study and for the auditor who reads it.");
+    doc.para("The tool evaluates the settings of load-responsive protective elements against PRC-025-2, Attachment 1, Table 1. The user chooses the compliance approach. The tool calculates it and documents it.");
+    doc.para("This document is the register of what the tool assumes and of what it leaves to the user to choose. It is written for the user who prepares a study and for the auditor who reads it.");
 
     // The state of the build, while the calculation is not implemented: the
     // evaluation of an empty project then carries one diagnostic that says
@@ -462,7 +467,7 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
     let mut words = vec![
         "The tool is the calculation engine with its interface. The software means the same."
             .to_string(),
-        "The engineer is the user of the tool.".to_string(),
+        "The user is the person who works with the tool. The tool does not assume that the user is an engineer.".to_string(),
     ];
     if let (Some(first), Some(last)) = (catalog.options.first(), catalog.options.last()) {
         words.push(format!(
@@ -473,14 +478,14 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
     words.extend([
         "An element is one protective element of a relay or of a trip unit.".to_string(),
         "A generating unit is a synchronous unit or an asynchronous resource of the diagram. One asynchronous resource symbol may stand for many identical units: one symbol for a feeder, or one for the whole plant.".to_string(),
-        "The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the higher Real Power that the engineer elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.".to_string(),
+        "The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the higher Real Power that the user elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.".to_string(),
         format!(
             "An application is the group of rows of Table 1 that is used for an element. Part 6 lists the {} applications.",
             in_words(applications.len())
         ),
         "The criterion is the Real Power and the Reactive Power of a row of Table 1, with the 115 %, 130 % or 150 % of the row included. The limit is the setting limit that follows from the criterion and the voltage: an impedance for a distance element, a current for an overcurrent element, and a voltage for the voltage control setting of a 51V-C under Options 3 and 6.".to_string(),
         "The relay location is the place of the current transformers of the element. Behind the element is the part of the plant that these current transformers separate from the Transmission system.".to_string(),
-        "An operating configuration is a named set of generating units that are in service together.".to_string(),
+        "An operating configuration is a set of generating units that are in service together. The tool forms the operating configurations, and the user de-selects those that do not occur.".to_string(),
         "GSU is the generator step-up transformer, and UAT is the unit auxiliary transformer. CT is a current transformer, and VT is a voltage transformer.".to_string(),
         "Relay types are named by their device numbers: 21 phase distance, 50 and 51 phase overcurrent, 67 directional phase overcurrent, 51V-R voltage-restrained overcurrent and 51V-C voltage-controlled overcurrent. L, S and I are the long-time, short-time and instantaneous elements of a low-voltage trip unit.".to_string(),
     ]);
@@ -499,7 +504,7 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
             .count()
     };
     doc.para(&format!(
-        "The first three are the basis of what the software states. The fourth is the basis of what the engineer selected or entered, and it appears in the report of a study. Count over the {} assumptions of part 3: {} {}, {} {}, {} {}.",
+        "The first three are the basis of what the software states. The fourth is the basis of what the user selected or entered, and it appears in the report of a study. Count over the {} assumptions of part 3: {} {}, {} {}, {} {}.",
         catalog.assumptions.len(),
         with_origin(AssumptionOrigin::StandardText),
         origin_label(AssumptionOrigin::StandardText.into()),
@@ -556,8 +561,8 @@ fn introduction(doc: &mut Doc, catalog: &Catalog) {
     doc.para("A reference names the passage of the standard first, where there is one. It then names the section of the design rules of the tool, in the form \"design rules, section 8.5\". The design rules are the file docs/architecture.md in the repository of the tool. A decision of the owner of the tool is cited in the form \"design decision D2\".");
 
     doc.heading(3, "Nothing changes silently");
-    doc.para("Every choice, selection made through an input, override, exclusion and assumption in effect is part of every result and of the report. Each is marked as a default of the software or as selected by the engineer, with its basis. A value that is not entered is a missing input: no input has a silent default.");
-    doc.para("An assumption of the software is changed where its line \"How to change\" points: by an input, a compliance choice, an operating configuration or an override. Its text is not edited. The engineer adds wording to it by a note, and the statement of the software is always printed with the note (part 7).");
+    doc.para("Every choice, selection made through an input, override, exclusion and assumption in effect is part of every result and of the report. Each is marked as a default of the software or as selected by the user, with its basis. A value that is not entered is a missing input: no input has a silent default.");
+    doc.para("An assumption of the software is changed where its line \"How to change\" points: by an input, a compliance choice, an operating configuration or an override. Its text is not edited. The user adds wording to it by a note, and the statement of the software is always printed with the note (part 7).");
     doc.para("The count of compliant elements holds only the verdicts that the tool determined itself. A result that rests on an override, a statement or an own evaluation is counted apart (part 6).");
     doc.para("This document lists every assumption of the software. The report of a study prints those that were applied to at least one element, with those elements.");
 }
@@ -580,7 +585,7 @@ fn applications(catalog: &Catalog) -> Vec<Application> {
 fn choices_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("2. {}", PARTS[1].0));
     doc.para(&format!(
-        "Where the standard leaves a point open and engineers decide it differently, the engineer chooses. There are {} compliance choices. Each holds for the whole study. None is selected for one element: the instrument for one element is the override (part 6).",
+        "Where the standard leaves a point open and practice differs, the user chooses. There are {} compliance choices. Each holds for the whole study. None is selected for one element: the instrument for one element is the override (part 6).",
         in_words(catalog.choices.len())
     ));
     // The choices whose default is itself the more conservative option.
@@ -608,7 +613,7 @@ fn choices_part(doc: &mut Doc, catalog: &Catalog) {
             index + 1
         ));
     }
-    doc.para("A choice that the engineer has not entered takes its default, and the report marks it \"default of the software\". An entered choice, also one equal to the default, is marked \"selected by the engineer\". The dialog \"Compliance choices\" marks the option with the effect conservative as \"more conservative\".");
+    doc.para("A choice that the user has not entered takes its default, and the report marks it \"default of the software\". An entered choice, also one equal to the default, is marked \"selected by the user\". The dialog \"Compliance choices\" marks the option with the effect conservative as \"more conservative\".");
     if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::ChoiceChangesOutcome) {
         doc.para("For two of the choices the tool calculates both readings, whichever is in effect. It raises a warning on the element in this case:");
         doc.quote(warning);
@@ -737,24 +742,28 @@ fn register_part(doc: &mut Doc, catalog: &Catalog) {
 }
 
 /// The entry "Operating configurations" of the basis record (architecture
-/// 7, items 5, 6, 11 and 12, and the table of the kinds of section 22). It
-/// is no entry of the register: it holds what was in effect in a study.
+/// 7 and the table of the kinds of section 22). It is no entry of the
+/// register: it holds what was in effect in a study.
 fn configurations_entry(doc: &mut Doc, catalog: &Catalog) {
     let group = REPORT_GROUPS[1];
     doc.lead(&format!("The record entry \"{group}\""));
     doc.para(&format!(
         "The basis of every study holds one entry \"{group}\". It is no entry of this register, because it holds what was in effect in the study. The report prints it in a group of its own (part 7.3)."
     ));
-    doc.para("Where the engineer has entered operating configurations, the entry lists them, each with the basis that the engineer stated for it. It says \"Only the entered configurations were evaluated.\" and is marked \"selected by the engineer\". Its basis is the choice of the engineer.");
-    doc.para("Where none is entered, the tool forms the configurations itself, and the entry gives the rule. Every combination of the synchronous units relevant to the element is evaluated. The asynchronous resources relevant to it are in service or out of service together, as one group. The entry is then marked \"default of the software\", and its basis is engineering judgement (design decision D2).");
-    let bound = catalog.max_enumerated_units;
+    doc.para("The tool forms the operating configurations itself, and every one of them is evaluated unless the user de-selects it. The user says which unit runs only when at least one of certain other units is in service: the steam turbine of a combined cycle names its combustion turbines. The tool infers no such dependence from the kind of a unit, so a steam unit that runs on its own names nothing. A unit that depends on others is never taken in service without one of them.");
+    doc.para("Units that are tied by such entries form a group, and the tool lists every state of the group: for a 2x1 combined cycle the three simple-cycle states, the two 1x1 states and 2x1. A unit that is tied to no other is a group of its own. The asynchronous resources of the plant are one group, in service or out of service together. Where the plant has several groups, each of them has one more state, out of service.");
+    doc.para("For each element the tool combines the states of the groups that are relevant to it. The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. States that are the same for those units are evaluated once.");
+    let (units, bound) = (catalog.max_group_units, catalog.max_combinations);
     doc.para(&format!(
-        "The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. The combinations are formed for up to {bound} members: each synchronous unit is one member, and the group of the asynchronous resources is one member. Above {bound} members the operating configurations are a required entry. Until they are entered the element is incomplete, and the tool selects no reduced set of its own."
+        "A group holds at most {units} units, and an element is evaluated for at most {bound} combinations. Above {bound} combinations the element is incomplete until the user de-selects states, and the tool selects no reduced set of its own."
     ));
+    doc.para("A state that the user de-selects is not evaluated. It stays in the study and is printed in the report as \"not evaluated\", with the reason that the user gave. The entry then says \"Only the operating configurations left selected by the user were evaluated.\"");
+    doc.para("With a dependence, a de-selection or a Real Power entered, the entry is marked \"selected by the user\", and its basis is the choice of the user. With nothing entered it is marked \"default of the software\", and its basis is engineering judgement (design decision D2).");
+    doc.para("Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in one configuration, with a reference, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.");
     if let Some(warning) =
         diagnostic_text(catalog, DiagnosticCode::AggregateConfigurationNotEvaluated)
     {
-        doc.para("The tool adds no configuration to an entered list. It raises a warning on the element in this case:");
+        doc.para("The tool adds no configuration in place of one that is de-selected. It raises a warning on the element in this case:");
         doc.quote(warning);
     }
     if let Some(number) = entry_number(catalog, "most-restrictive-configuration-governs") {
@@ -771,11 +780,11 @@ fn configurations_entry(doc: &mut Doc, catalog: &Catalog) {
 fn inputs_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("4. {}", PARTS[3].0));
     doc.para(&format!(
-        "Some inputs are selections of the engineer on which a result rests. The tool records them from a closed list of {} inputs. Their basis is the choice of the engineer.",
+        "Some inputs are selections of the user on which a result rests. The tool records them from a closed list of {} inputs. Their basis is the choice of the user.",
         in_words(catalog.basis_inputs.len())
     ));
     doc.para(&format!(
-        "The report prints each of them that an element of the study uses, in the group \"{}\". It prints the equipment or the element, the entered value and the reference that the engineer entered.",
+        "The report prints each of them that an element of the study uses, in the group \"{}\". It prints the equipment or the element, the entered value and the reference that the user entered.",
         REPORT_GROUPS[3]
     ));
     doc.para("An input that is not on the list is an input like any other. The report gives it with its provenance on the page of every element that uses it.");
@@ -792,8 +801,8 @@ fn inputs_part(doc: &mut Doc, catalog: &Catalog) {
 
 fn not_evaluated_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("5. {}", PARTS[4].0));
-    doc.para("The tool is a calculation engine for the plant arrangements listed below. It does not try to cover every arrangement. An arrangement outside its scope is flagged \"not supported\", with what the engineer can do next. The tool does not guess.");
-    doc.para("The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the engineer draws the facilities that are. The tool does decide, from the drawing, which elements are outside Table 1, and says why (part 3).");
+    doc.para("The tool is a calculation engine for the plant arrangements listed below. It does not try to cover every arrangement. An arrangement outside its scope is flagged \"not supported\", with what the user can do next. The tool does not guess.");
+    doc.para("The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the user draws the facilities that are. The tool does decide, from the drawing, which elements are outside Table 1, and says why (part 3).");
 
     doc.heading(3, "5.1 Arrangements that the tool evaluates");
     doc.para("The tool evaluates these arrangements without an override:");
@@ -815,7 +824,7 @@ fn not_evaluated_part(doc: &mut Doc, catalog: &Catalog) {
 
     doc.heading(3, "5.2 Reasons for \"not supported\"");
     doc.para(&format!(
-        "The tool knows {} reasons for \"not supported\". For an element with such a reason nothing is calculated, and the tool shows no number. The status stays \"Not supported\" until an override of the engineer supplies what the reason leaves open, or until the engineer records an own evaluation (part 6).",
+        "The tool knows {} reasons for \"not supported\". For an element with such a reason nothing is calculated, and the tool shows no number. The status stays \"Not supported\" until an override of the user supplies what the reason leaves open, or until the user records an own evaluation (part 6).",
         in_words(catalog.not_supported.len())
     ));
     // Without a contact no request for support is shown (architecture 16.3):
@@ -884,7 +893,7 @@ fn not_evaluated_part(doc: &mut Doc, catalog: &Catalog) {
             format!(", except below {}", join_and(&never_shown))
         };
         doc.para(&format!(
-            "The interface shows this sentence below a reason{exception}. The report prints each reason and how the engineer resolved it, without the sentence."
+            "The interface shows this sentence below a reason{exception}. The report prints each reason and how the user resolved it, without the sentence."
         ));
     }
 }
@@ -917,16 +926,16 @@ fn cells_without_criterion(catalog: &Catalog) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Part 6: the override of the engineer
+// Part 6: the override of the user
 // ---------------------------------------------------------------------------
 
 fn override_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("6. {}", PARTS[5].0));
-    doc.para("Whatever the tool determines for an element, the engineer can replace, with a reason. The override is kept for each element. The element dialog holds it in the section \"Engineer's determination\". It has three kinds:");
+    doc.para("Whatever the tool determines for an element, the user can replace, with a reason. The override is kept for each element. The element dialog holds it in the section \"User's determination\". It has three kinds:");
     doc.list([
-        "Another calculation. The engineer determines the application, the option that decides, the generating units of the criterion or the criterion itself, and the voltage.",
-        "Not subject to the standard. The engineer states that the element is not subject to PRC-025.",
-        "Own evaluation. The engineer records an evaluation made outside the tool, where the tool gives no verdict.",
+        "Another calculation. The user determines the application, the option that decides, the generating units of the criterion or the criterion itself, and the voltage.",
+        "Not subject to the standard. The user states that the element is not subject to PRC-025.",
+        "Own evaluation. The user records an evaluation made outside the tool, where the tool gives no verdict.",
     ]);
 
     let applications = applications(catalog);
@@ -1018,7 +1027,7 @@ fn override_part(doc: &mut Doc, catalog: &Catalog) {
 
     doc.heading(3, "6.4 Not subject to the standard: the statements");
     doc.para(&format!(
-        "The engineer picks one of the {} statements that the standard knows, or enters another reason:",
+        "The user picks one of the {} statements that the standard knows, or enters another reason:",
         in_words(STATEMENTS.len())
     ));
     doc.list(STATEMENTS);
@@ -1029,36 +1038,41 @@ fn override_part(doc: &mut Doc, catalog: &Catalog) {
     }
 
     doc.heading(3, "6.5 Own evaluation");
-    doc.para("An own evaluation is admissible only where the tool gives no verdict of its own: without the override the status is \"Not supported\" or \"Incomplete\". The override calculates nothing. The status is \"Evaluated by the engineer\" and never \"Compliant\", and nowhere does the tool state that the setting meets a criterion.");
+    doc.para("An own evaluation is admissible only where the tool gives no verdict of its own: without the override the status is \"Not supported\" or \"Incomplete\". The override calculates nothing. The status is \"Evaluated by the user\" and never \"Compliant\", and nowhere does the tool state that the setting meets a criterion.");
 
     doc.heading(3, "6.6 The reason");
     doc.para("An override needs a reason, an author and a date. A reference is also required for a statement, for an own evaluation, and whenever a criterion or a voltage is entered. The tool requires the reason and does not judge it. A required field that is empty makes the element incomplete.");
     doc.para("The exception is the election of part 6.3, which needs no reason.");
 
     doc.heading(3, "6.7 How an overridden result is shown and counted");
-    doc.para("The status of the element says that it rests on the engineer: \"Compliant (override)\", \"Non-compliant (override)\", \"Not applicable (engineer's statement)\" or \"Evaluated by the engineer\". \"Excluded (override)\" and \"Not applicable (override)\" are shown where the element has that status only with its override.");
-    doc.para("The result without the override is kept beside it. The detail of the element shows two columns, \"determined by the tool\" and \"set by the engineer\", and the reason. Beside a statement and an own evaluation the status that the tool determines without the override is shown.");
+    doc.para("The status of the element says that it rests on the user: \"Compliant (override)\", \"Non-compliant (override)\", \"Not applicable (user's statement)\" or \"Evaluated by the user\". \"Excluded (override)\" and \"Not applicable (override)\" are shown where the element has that status only with its override.");
+    doc.para("The result without the override is kept beside it. The detail of the element shows two columns, \"determined by the tool\" and \"set by the user\", and the reason. Beside a statement and an own evaluation the status that the tool determines without the override is shown.");
     if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::OverrideLessRestrictive) {
         doc.para("Where the tool has its own value for an entered quantity, it shows both. It raises a warning in this case:");
         doc.quote(warning);
     }
-    doc.para("The count of compliant elements holds only the verdicts that the tool determined itself. The report counts apart: compliant by the engineer's override, non-compliant by the engineer's override, evaluated by the engineer, and not applicable by the engineer's statement. The roll-up of a relay reads, for example, \"Compliant, 2 by override\".");
+    doc.para("The count of compliant elements holds only the verdicts that the tool determined itself. The report counts apart: compliant by the user's override, non-compliant by the user's override, evaluated by the user, and not applicable by the user's statement. The roll-up of a relay reads, for example, \"Compliant, 2 by override\".");
     doc.para(&format!(
         "Every override that needs a reason is printed in the basis of the study, in the group \"{}\". It is printed with its kind, reason, reference, author and date, and with what the tool determined without it.",
         REPORT_GROUPS[5]
     ));
+
+    doc.heading(3, "6.8 The notice on an override");
+    doc.para("Every result that rests on an override carries one fixed notice. The element dialog shows it as soon as an override is selected, and the report prints it beside each override that needs a reason. It is a notice and no step of the work: nothing is confirmed by it and nothing is blocked.");
+    doc.quote(&catalog.override_notice);
+    doc.para("The election of part 6.3 carries no notice.");
 }
 
 // ---------------------------------------------------------------------------
-// Part 7: assumptions and notes of the engineer
+// Part 7: assumptions and notes of the user
 // ---------------------------------------------------------------------------
 
-fn engineer_part(doc: &mut Doc, catalog: &Catalog) {
+fn user_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(2, &format!("7. {}", PARTS[6].0));
-    doc.para("The engineer can add assumptions of their own and add wording to an entry that the software made. Neither changes a number: a number is changed by an input, a compliance choice or an override.");
+    doc.para("The user can add assumptions of their own and add wording to an entry that the software made. Neither changes a number: a number is changed by an input, a compliance choice or an override.");
 
-    doc.heading(3, "7.1 Assumptions of the engineer");
-    doc.para("The engineer adds an assumption in the panel \"Basis\" with \"Add assumption\". It has a title, a statement in the engineer's words, what it applies to, a reference, an author and a date. It applies to the elements, relays or breakers with a trip unit that it names. In every other case it holds for the whole study.");
+    doc.heading(3, "7.1 Assumptions of the user");
+    doc.para("The user adds an assumption in the panel \"Basis\" with \"Add assumption\". It has a title, a statement in the user's words, what it applies to, a reference, an author and a date. It applies to the elements, relays or breakers with a trip unit that it names. In every other case it holds for the whole study.");
     if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::UserAssumptionIncomplete) {
         doc.para("The statement, the author and the date are required. The tool raises a warning in this case:");
         doc.quote(warning);
@@ -1066,9 +1080,9 @@ fn engineer_part(doc: &mut Doc, catalog: &Catalog) {
     doc.para("Where the way forward of a \"not supported\" reason changes how the plant is drawn, the interface offers the same dialog, filled in with the equipment concerned.");
 
     doc.heading(3, "7.2 Notes on what the software states");
-    doc.para("A note is the wording of the engineer on an entry that the software made: a justification, a plant-specific basis or a disagreement. It is written with \"Edit wording\". A note can be written for a compliance choice, an assumption of the software, a selection made through an input and the operating configurations.");
-    doc.para("A note never replaces the statement of the software. The statement is always printed, and the note is printed with it under \"Engineer's wording\". The report therefore cannot state something that the calculation did not do.");
-    doc.para("A note belongs to the state of its entry at the time it was written: the option of a choice, the entered values, the breakers drawn open. When that state changes, the note is kept and is printed under \"Engineer's wording, written for:\" with what it was written for. No note is dropped silently.");
+    doc.para("A note is the wording of the user on an entry that the software made: a justification, a plant-specific basis or a disagreement. It is written with \"Edit wording\". A note can be written for a compliance choice, an assumption of the software, a selection made through an input and the operating configurations.");
+    doc.para("A note never replaces the statement of the software. The statement is always printed, and the note is printed with it under \"User's wording\". The report therefore cannot state something that the calculation did not do.");
+    doc.para("A note belongs to the state of its entry at the time it was written: the option of a choice, the entered values, the breakers drawn open. When that state changes, the note is kept and is printed under \"User's wording, written for:\" with what it was written for. No note is dropped silently.");
     if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::BasisNoteStale) {
         doc.para("The tool raises a warning in this case:");
         doc.quote(warning);
@@ -1081,4 +1095,49 @@ fn engineer_part(doc: &mut Doc, catalog: &Catalog) {
     ));
     doc.numbered(REPORT_GROUPS);
     doc.para("A group without an entry is printed with the sentence \"None.\" and is never left out. Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. The panel \"Basis\" of the interface shows the same groups.");
+}
+
+// ---------------------------------------------------------------------------
+// Part 8: the confirmation and the recommendations
+// ---------------------------------------------------------------------------
+
+/// What the tool lays out before the user confirms the plant information,
+/// by the rows of the table of architecture 21.3, item 6.
+pub(crate) const CONFIRMED: [&str; 6] = [
+    "The unit dependences and the generated operating configurations, with every de-selection and every entered Real Power",
+    "For each enabled element, the generating units the tool found behind it and the units of its generator zone",
+    "For each enabled element, the application and the rows of Table 1 the tool placed it under",
+    "Every assumption of the software that was applied, with the elements it was applied to. A value the tool supplied is among them, such as the X/R read from the typical curve for a transformer whose resistance was not entered",
+    "The compliance choices left at the default of the software, labelled \"default of the software\"",
+    "The notes of the conversion of an older project file",
+];
+
+fn confirmation_part(doc: &mut Doc, catalog: &Catalog) {
+    doc.heading(2, &format!("8. {}", PARTS[7].0));
+    doc.para("The tool builds parts of the plant information itself, by inference or by default, so that the user does not have to enter them. A report is issued only when the user has confirmed the plant information, these parts included. The results on the screen are never held back.");
+
+    doc.heading(3, "8.1 What the user confirms");
+    doc.para("Before a report is issued the tool lays out what it built:");
+    doc.list(CONFIRMED.iter().map(|item| format!("{item}.")));
+    doc.para("The user confirms with name and date. The confirmation is stored with the project and printed on the report. There is one confirmation for the whole list, and the operating configurations have no review of their own.");
+
+    doc.heading(3, "8.2 When a confirmation lapses");
+    doc.para("The confirmation is tied to the exact inputs. Any later change that can alter a result lapses it, and no report is issued until the user confirms again. Moving a symbol on the diagram does not lapse it.");
+    if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::PlantInformationNotConfirmed) {
+        doc.para("While the plant information is not confirmed, the tool shows a standing warning:");
+        doc.quote(warning);
+    }
+
+    doc.heading(3, "8.3 The document \"Recommendations\"");
+    doc.para("The compliance report is evidence of the settings as found and proposes nothing. A separate document, \"Recommendations\", tells the user what the setting of every non-compliant element would have to be. For such an element it holds:");
+    doc.list([
+        "The present setting, as entered.",
+        "The limit under every option that the entered data support, in the unit of the entered setting. The option that allows the most is marked \"allows the most\".",
+        "Every option that further data would open, with the inputs that are missing.",
+    ]);
+    doc.para("The limit is rounded to the safe side: a setting equal to the printed value meets the option. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay. An element that the tool did not evaluate has no entry.");
+    doc.para("Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic other than a mho.");
+    doc.para("This notice stands at the top of the document and beside the limits on the screen:");
+    doc.quote(&catalog.recommendations_notice);
+    doc.para("Like the report, the document is issued only after the plant information is confirmed. The limits are shown on the screen at any time.");
 }

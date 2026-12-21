@@ -481,7 +481,7 @@
       "r2-51": {
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
-        "statusText": "Not applicable (engineer's statement)",
+        "statusText": "Not applicable (user's statement)",
         "byOverride": true,
         "split": "bothSidesReachGrid",
         "locationClass": "interconnection",
@@ -539,7 +539,7 @@
       "r3-51": {
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
-        "statusText": "Not applicable (engineer's statement)",
+        "statusText": "Not applicable (user's statement)",
         "byOverride": true,
         "split": "bothSidesReachGrid",
         "locationClass": "interconnection",

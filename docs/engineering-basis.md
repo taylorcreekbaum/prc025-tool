@@ -4,34 +4,35 @@ This file is generated from the catalogue of the engine. Do not edit it by hand.
 
 ## 1. What this document is and how to read it
 
-The tool evaluates the settings of load-responsive protective elements against PRC-025-2, Attachment 1, Table 1. The engineer chooses the compliance approach. The tool calculates it and documents it.
+The tool evaluates the settings of load-responsive protective elements against PRC-025-2, Attachment 1, Table 1. The user chooses the compliance approach. The tool calculates it and documents it.
 
-This document is the register of what the tool assumes and of what it leaves to the engineer to choose. It is written for the protection engineer who prepares a study and for the auditor who reads it.
+This document is the register of what the tool assumes and of what it leaves to the user to choose. It is written for the user who prepares a study and for the auditor who reads it.
 
 State of this build: The calculation engine is not implemented in this build; no element is evaluated. This document states the rules that the calculation follows.
 
-The document has seven parts:
+The document has eight parts:
 
 - Part 1, What this document is and how to read it: the words, the kinds of basis and the marks that the other parts use.
-- Part 2, Compliance choices: the points that the standard leaves open and that the engineer decides for the whole study.
+- Part 2, Compliance choices: the points that the standard leaves open and that the user decides for the whole study.
 - Part 3, Assumptions of the software: every assumption and method of the tool, by topic.
-- Part 4, What is recorded from the inputs: the inputs that the report lists as selections of the engineer.
-- Part 5, What the tool does not evaluate: the arrangements outside the scope of the tool, and what the engineer can do then.
-- Part 6, The override of the engineer: how the engineer replaces what the tool determines for an element.
-- Part 7, Assumptions and notes of the engineer: what the engineer adds in their own words, and where it is printed.
+- Part 4, What is recorded from the inputs: the inputs that the report lists as selections of the user.
+- Part 5, What the tool does not evaluate: the arrangements outside the scope of the tool, and what the user can do then.
+- Part 6, The override of the user: how the user replaces what the tool determines for an element.
+- Part 7, Assumptions and notes of the user: what the user adds in their own words, and where it is printed.
+- Part 8, Confirmation and recommendations: what the user confirms before a report is issued, and the separate document with the limits for settings that are not compliant.
 
 ### Words used
 
 - The tool is the calculation engine with its interface. The software means the same.
-- The engineer is the user of the tool.
+- The user is the person who works with the tool. The tool does not assume that the user is an engineer.
 - Table 1 is Table 1 of PRC-025-2, Attachment 1. An option is a row of Table 1, from Option 1a to Option 19.
 - An element is one protective element of a relay or of a trip unit.
 - A generating unit is a synchronous unit or an asynchronous resource of the diagram. One asynchronous resource symbol may stand for many identical units: one symbol for a feeder, or one for the whole plant.
-- The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the higher Real Power that the engineer elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.
+- The Real Power basis of a synchronous unit is the gross MW capability reported to the Transmission Planner, or the higher Real Power that the user elected in its place. The MVA basis of an asynchronous resource is the larger of its aggregate nameplate and the capability reported to the Transmission Planner.
 - An application is the group of rows of Table 1 that is used for an element. Part 6 lists the nine applications.
 - The criterion is the Real Power and the Reactive Power of a row of Table 1, with the 115 %, 130 % or 150 % of the row included. The limit is the setting limit that follows from the criterion and the voltage: an impedance for a distance element, a current for an overcurrent element, and a voltage for the voltage control setting of a 51V-C under Options 3 and 6.
 - The relay location is the place of the current transformers of the element. Behind the element is the part of the plant that these current transformers separate from the Transmission system.
-- An operating configuration is a named set of generating units that are in service together.
+- An operating configuration is a set of generating units that are in service together. The tool forms the operating configurations, and the user de-selects those that do not occur.
 - GSU is the generator step-up transformer, and UAT is the unit auxiliary transformer. CT is a current transformer, and VT is a voltage transformer.
 - Relay types are named by their device numbers: 21 phase distance, 50 and 51 phase overcurrent, 67 directional phase overcurrent, 51V-R voltage-restrained overcurrent and 51V-C voltage-controlled overcurrent. L, S and I are the long-time, short-time and instantaneous elements of a low-voltage trip unit.
 
@@ -42,9 +43,9 @@ Every assumption and every option of a compliance choice names its basis. There 
 - "Text of the standard" marks a rule that the requirement, Attachment 1 or Table 1 of PRC-025-2 states.
 - "Worked example" marks a convention taken from the worked examples of the standard, the example calculations of its Application Guidelines.
 - "Engineering judgement" marks a rule chosen for the tool where the requirement, Attachment 1 and Table 1 are silent or do not decide the point. A passage of the Application Guidelines that is no example calculation does not change this kind: the reference cites it.
-- "Choice of the engineer" marks what the engineer selected or entered in the study.
+- "Choice of the user" marks what the user selected or entered in the study.
 
-The first three are the basis of what the software states. The fourth is the basis of what the engineer selected or entered, and it appears in the report of a study. Count over the 51 assumptions of part 3: 4 text of the standard, 5 worked example, 42 engineering judgement.
+The first three are the basis of what the software states. The fourth is the basis of what the user selected or entered, and it appears in the report of a study. Count over the 51 assumptions of part 3: 4 text of the standard, 5 worked example, 42 engineering judgement.
 
 ### The effect on the result
 
@@ -77,9 +78,9 @@ A reference names the passage of the standard first, where there is one. It then
 
 ### Nothing changes silently
 
-Every choice, selection made through an input, override, exclusion and assumption in effect is part of every result and of the report. Each is marked as a default of the software or as selected by the engineer, with its basis. A value that is not entered is a missing input: no input has a silent default.
+Every choice, selection made through an input, override, exclusion and assumption in effect is part of every result and of the report. Each is marked as a default of the software or as selected by the user, with its basis. A value that is not entered is a missing input: no input has a silent default.
 
-An assumption of the software is changed where its line "How to change" points: by an input, a compliance choice, an operating configuration or an override. Its text is not edited. The engineer adds wording to it by a note, and the statement of the software is always printed with the note (part 7).
+An assumption of the software is changed where its line "How to change" points: by an input, a compliance choice, an operating configuration or an override. Its text is not edited. The user adds wording to it by a note, and the statement of the software is always printed with the note (part 7).
 
 The count of compliant elements holds only the verdicts that the tool determined itself. A result that rests on an override, a statement or an own evaluation is counted apart (part 6).
 
@@ -87,13 +88,13 @@ This document lists every assumption of the software. The report of a study prin
 
 ## 2. Compliance choices
 
-Where the standard leaves a point open and engineers decide it differently, the engineer chooses. There are four compliance choices. Each holds for the whole study. None is selected for one element: the instrument for one element is the override (part 6).
+Where the standard leaves a point open and practice differs, the user chooses. There are four compliance choices. Each holds for the whole study. None is selected for one element: the instrument for one element is the override (part 6).
 
 The default is the reading of the text of the standard or of its worked example. The stricter reading is the other option. The exception is choice 2.4: there the diagram allows one calculation only, and the other option is the flag "not supported".
 
 For choice 2.2 both readings come from the Application Guidelines of the standard. The default is the method of their example calculation. The stricter option is the literal reading of their text for Option 5b. The passage of the choice cites both.
 
-A choice that the engineer has not entered takes its default, and the report marks it "default of the software". An entered choice, also one equal to the default, is marked "selected by the engineer". The dialog "Compliance choices" marks the option with the effect conservative as "more conservative".
+A choice that the user has not entered takes its default, and the report marks it "default of the software". An entered choice, also one equal to the default, is marked "selected by the user". The dialog "Compliance choices" marks the option with the effect conservative as "more conservative".
 
 For two of the choices the tool calculates both readings, whichever is in effect. It raises a warning on the element in this case:
 
@@ -197,7 +198,7 @@ The element is evaluated for all generation connected to it without passing thro
 
 **Second option: Not evaluated**
 
-The element is flagged "not supported". The engineer names the generation or the criterion by an override.
+The element is flagged "not supported". The user names the generation or the criterion by an override.
 
 - Basis: text of the standard
 - Effect: neutral
@@ -299,15 +300,23 @@ An element other than a distance element that is directional toward the generati
 
 The basis of every study holds one entry "Operating configurations". It is no entry of this register, because it holds what was in effect in the study. The report prints it in a group of its own (part 7.3).
 
-Where the engineer has entered operating configurations, the entry lists them, each with the basis that the engineer stated for it. It says "Only the entered configurations were evaluated." and is marked "selected by the engineer". Its basis is the choice of the engineer.
+The tool forms the operating configurations itself, and every one of them is evaluated unless the user de-selects it. The user says which unit runs only when at least one of certain other units is in service: the steam turbine of a combined cycle names its combustion turbines. The tool infers no such dependence from the kind of a unit, so a steam unit that runs on its own names nothing. A unit that depends on others is never taken in service without one of them.
 
-Where none is entered, the tool forms the configurations itself, and the entry gives the rule. Every combination of the synchronous units relevant to the element is evaluated. The asynchronous resources relevant to it are in service or out of service together, as one group. The entry is then marked "default of the software", and its basis is engineering judgement (design decision D2).
+Units that are tied by such entries form a group, and the tool lists every state of the group: for a 2x1 combined cycle the three simple-cycle states, the two 1x1 states and 2x1. A unit that is tied to no other is a group of its own. The asynchronous resources of the plant are one group, in service or out of service together. Where the plant has several groups, each of them has one more state, out of service.
 
-The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. The combinations are formed for up to 8 members: each synchronous unit is one member, and the group of the asynchronous resources is one member. Above 8 members the operating configurations are a required entry. Until they are entered the element is incomplete, and the tool selects no reduced set of its own.
+For each element the tool combines the states of the groups that are relevant to it. The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. States that are the same for those units are evaluated once.
 
-The tool adds no configuration to an entered list. It raises a warning on the element in this case:
+A group holds at most 8 units, and an element is evaluated for at most 256 combinations. Above 256 combinations the element is incomplete until the user de-selects states, and the tool selects no reduced set of its own.
 
-> Operating configurations are entered and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.
+A state that the user de-selects is not evaluated. It stays in the study and is printed in the report as "not evaluated", with the reason that the user gave. The entry then says "Only the operating configurations left selected by the user were evaluated."
+
+With a dependence, a de-selection or a Real Power entered, the entry is marked "selected by the user", and its basis is the choice of the user. With nothing entered it is marked "default of the software", and its basis is engineering judgement (design decision D2).
+
+Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in one configuration, with a reference, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.
+
+The tool adds no configuration in place of one that is de-selected. It raises a warning on the element in this case:
+
+> Operating configurations are de-selected and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.
 
 Entry 13 below says which configuration decides an option.
 
@@ -345,7 +354,7 @@ Table 1 includes any static or dynamic reactive power devices in the rows for as
 A reactive device has no in-service state. Where reactive devices are part of the criterion, every device behind the element enters at its rated Reactive Power in every operating configuration, whichever units are in service.
 
 - Basis: engineering judgement
-- Reference: Table 1, Options 4 and 5a (including the Mvar output of any static or dynamic reactive power devices); design rules, section 5.6, and section 7, item 8
+- Reference: Table 1, Options 4 and 5a (including the Mvar output of any static or dynamic reactive power devices); design rules, section 5.6, and section 7, item 11
 - Effect: conservative
 - How to change: The rated Reactive Power of the reactive device, or the drawing.
 
@@ -360,32 +369,32 @@ Loads are never subtracted from the generation behind an element. The auxiliary 
 
 #### 12. Units in service at their full criterion
 
-In every operating configuration each unit in service is taken at its full Real Power basis and at its full Reactive Power criterion, all at the same time.
+In every operating configuration each unit in service is taken at its full Reactive Power criterion and, unless the user entered another Real Power for it in that configuration, at its full Real Power basis, all at the same time. A Real Power that the user entered for a synchronous unit in one configuration is used in that configuration alone and is listed with its reference.
 
 - Basis: engineering judgement
-- Reference: Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, item 2 (design decision D2)
+- Reference: Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, item 6 (design decision D2)
 - Effect: conservative
-- How to change: Fixed. Which units are in service together is changed by the operating configurations.
+- How to change: The Real Power entered for a unit in an operating configuration. Which units are in service together is changed by the operating configurations.
 
 #### 13. The most restrictive configuration governs
 
 Every option is calculated for every operating configuration that is evaluated for the element. The result of the option is that of the configuration with the smallest margin. It is not always the configuration with the most units in service. An option is met only when it is met in every one of these configurations.
 
-An option that cannot be calculated in one of them is not available. Where configurations are entered, only these are evaluated: the tool adds none. A warning says when none of them has all units behind the element in service, the generation that Table 1 names.
+An option that cannot be calculated in one of them is not available. A configuration that the user de-selected is not evaluated, and the tool adds none in its place. A warning says when none of the configurations evaluated has all units behind the element in service, the generation that Table 1 names.
 
 - Basis: engineering judgement
-- Reference: Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, items 7 and 11, and sections 10.1 and 10.2 (design decision D2)
+- Reference: Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, items 10 and 14, and sections 10.1 and 10.2 (design decision D2)
 - Effect: conservative
 - How to change: The operating configurations of the study.
 
 #### 14. Asynchronous resources as one group
 
-Where no operating configuration is entered, the asynchronous resource symbols relevant to an element are taken in service or out of service together, as one group. Every combination of the synchronous units is evaluated with the group in service and out of service.
+The asynchronous resource symbols of a plant are taken in service or out of service together, as one group. Every operating configuration of the synchronous units is evaluated with the group in service and with the group out of service, unless the user de-selects one of the two.
 
 - Basis: engineering judgement
-- Reference: Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 5
+- Reference: Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 3
 - Effect: neutral
-- How to change: The operating configurations of the study.
+- How to change: Fixed. The group as a whole is kept in service, or taken out of service, by the operating configurations.
 
 ### 3.3 Voltage
 
@@ -445,7 +454,7 @@ The flow through the GSU for a calculated voltage is that of every unit in servi
 The 115 % or 130 % margin is not applied. Reactive devices and loads are not credited.
 
 - Basis: engineering judgement
-- Reference: Table 1, Options 1b, 2b, 7b, 8b and 9b (the calculated generator bus voltage; the method of the standard is written for one unit behind one transformer); design rules, section 8.5 (flow; transformers and units of the calculation), and section 7, item 3 (design decision D2)
+- Reference: Table 1, Options 1b, 2b, 7b, 8b and 9b (the calculated generator bus voltage; the method of the standard is written for one unit behind one transformer); design rules, section 8.5 (flow; transformers and units of the calculation), and section 7, item 7 (design decision D2)
 - Effect: neutral
 - How to change: The operating configurations of the study. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).
 
@@ -471,7 +480,7 @@ A three-winding GSU or collector transformer between the relay and the Transmiss
 
 #### 23. Typical X/R of a transformer
 
-Where the engineer selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. It is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. Outside 2.5 to 500 MVA the end value is held.
+Where the user selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. It is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. Outside 2.5 to 500 MVA the end value is held.
 
 The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R, and is still to be checked against that figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
 
@@ -482,7 +491,7 @@ The curve is for 60 Hz. It is a digitisation of the published figure, read with 
 
 #### 24. Simulation result and the Real Power basis
 
-A simulation result is used only when the Real Power before field forcing entered with it is at or above the Real Power basis of the synchronous units in service behind the element. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability. The Application Guidelines name the capability reported to the Transmission Planner as the initial condition. A result taken at a lower Real Power is not used, and the option is not calculated.
+A simulation result is used only when the Real Power before field forcing entered with it is at or above the Real Power basis of the synchronous units in service behind the element. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability; where the user entered a Real Power for the unit in an operating configuration, it is that value in that configuration. The Application Guidelines name the capability reported to the Transmission Planner as the initial condition. A result taken at a lower Real Power is not used, and the option is not calculated.
 
 - Basis: engineering judgement
 - Reference: Application Guidelines, Synchronous Generator Simulation Criteria, page 32; design rules, section 8.7
@@ -614,7 +623,7 @@ Under every option except Option 5b the setting is compared with the limit as it
 - Basis: worked example
 - Reference: Table 1, column Setting Criteria; Application Guidelines, example calculations for Options 1a and 2a, pages 59, 60, 67 and 68; design rules, sections 10.2, 11.2 and 14.2
 - Effect: neutral
-- How to change: Fixed. The engineer allows for tolerance in the setting itself.
+- How to change: Fixed. The user allows for tolerance in the setting itself.
 
 #### 38. Multiples of the CT rating
 
@@ -722,9 +731,9 @@ A preset fills in the setting units, the form of the offset and the restraint ch
 
 #### 48. Exclusions that the tool cannot check
 
-Exclusions 1, 2, 4 and 5 cannot be checked from the drawing and the settings. The tool accepts such a claim when the engineer has entered a justification and an evidence reference. It reports the claim as "claimed, not verified by the tool".
+Exclusions 1, 2, 4 and 5 cannot be checked from the drawing and the settings. The tool accepts such a claim when the user has entered a justification and an evidence reference. It reports the claim as "claimed, not verified by the tool".
 
-The element is then excluded and receives no verdict. Exclusion 8 rests on the statement of the engineer that the trip unit is non-adjustable.
+The element is then excluded and receives no verdict. Exclusion 8 rests on the statement of the user that the trip unit is non-adjustable.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Exclusions 1, 2, 4, 5 and 8; design rules, section 15
@@ -733,7 +742,7 @@ The element is then excluded and receives no verdict. Exclusion 8 rests on the s
 
 #### 49. What is checked for Exclusion 3
 
-Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the engineer. That the fault detector is employed to supervise that element rests on the justification of the engineer.
+Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the user. That the fault detector is employed to supervise that element rests on the justification of the user.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Exclusion 3; design rules, section 15, rules 8 and 9
@@ -760,65 +769,65 @@ Exclusion 7 is open to a time-delayed overcurrent element at any location, becau
 
 ## 4. What is recorded from the inputs
 
-Some inputs are selections of the engineer on which a result rests. The tool records them from a closed list of eight inputs. Their basis is the choice of the engineer.
+Some inputs are selections of the user on which a result rests. The tool records them from a closed list of eight inputs. Their basis is the choice of the user.
 
-The report prints each of them that an element of the study uses, in the group "Selections made through inputs". It prints the equipment or the element, the entered value and the reference that the engineer entered.
+The report prints each of them that an element of the study uses, in the group "Selections made through inputs". It prints the equipment or the element, the entered value and the reference that the user entered.
 
 An input that is not on the list is an input like any other. The report gives it with its provenance on the page of every element that uses it.
 
 **Transformer that supplies load only**
 
-The engineer gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.
+The user gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.
 
 - Reference: Design rules, section 4.2
 
 **Resistance of an impedance entered as Z only**
 
-For a transformer impedance entered as Z only the engineer selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.
+For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.
 
 - Reference: Design rules, section 8.4 (design decision D3)
 
 **Real Power elected for a synchronous unit**
 
-The engineer entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error.
+The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error.
 
 - Reference: Attachment 1, Generators; design rules, section 4.1, item 2
 
 **Reported capability of an asynchronous resource**
 
-The engineer entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate.
+The user entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate.
 
 - Reference: Attachment 1, Generators; design rules, section 4.1, item 3
 
 **Simulation result without a configuration**
 
-The engineer entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own.
+The user entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own.
 
 - Reference: Design rules, section 8.7, rule 2 (design decision D7)
 
 **Interpolation of a capability curve**
 
-Between the entered points the capability of the resource is read as the engineer selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times.
+Between the entered points the capability of the resource is read as the user selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times.
 
 - Reference: Design rules, section 14.3, item 2
 
 **Conversion on delta-connected CTs**
 
-For a distance or voltage-dependent element on delta-connected current transformers the engineer entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them.
+For a distance or voltage-dependent element on delta-connected current transformers the user entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them.
 
 - Reference: Design rules, section 11.2
 
 **Source of an installed ratio that differs from the programmed ratio**
 
-The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the engineer stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on.
+The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the user stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on.
 
 - Reference: Design rules, section 11.3, and section 16.1, note 11
 
 ## 5. What the tool does not evaluate
 
-The tool is a calculation engine for the plant arrangements listed below. It does not try to cover every arrangement. An arrangement outside its scope is flagged "not supported", with what the engineer can do next. The tool does not guess.
+The tool is a calculation engine for the plant arrangements listed below. It does not try to cover every arrangement. An arrangement outside its scope is flagged "not supported", with what the user can do next. The tool does not guess.
 
-The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the engineer draws the facilities that are. The tool does decide, from the drawing, which elements are outside Table 1, and says why (part 3).
+The tool performs no dynamic simulation, no short-circuit calculation and no coordination study. Simulated quantities are inputs. The tool does not decide whether a facility is subject to the standard: the user draws the facilities that are. The tool does decide, from the drawing, which elements are outside Table 1, and says why (part 3).
 
 ### 5.1 Arrangements that the tool evaluates
 
@@ -839,7 +848,7 @@ A three-winding GSU with a unit on each low-voltage winding is within every arra
 
 ### 5.2 Reasons for "not supported"
 
-The tool knows six reasons for "not supported". For an element with such a reason nothing is calculated, and the tool shows no number. The status stays "Not supported" until an override of the engineer supplies what the reason leaves open, or until the engineer records an own evaluation (part 6).
+The tool knows six reasons for "not supported". For an element with such a reason nothing is calculated, and the tool shows no number. The status stays "Not supported" until an override of the user supplies what the reason leaves open, or until the user records an own evaluation (part 6).
 
 Each reason below gives the message, the way forward that is shown with it, what an override must supply, and whether the request for support of part 5.4 is shown. The reason "No criterion in Table 1" also names the relay types concerned. A name in braces stands for the equipment that the message names.
 
@@ -896,15 +905,15 @@ One neighbouring arrangement is not flagged. The tool evaluates it in part and r
 
 To ask for this arrangement to be supported, open an issue at https://github.com/taylorcreekbaum/prc025-tool/issues. Issues are public: leave out plant names and plant data.
 
-The interface shows this sentence below a reason, except below "No criterion in Table 1". The report prints each reason and how the engineer resolved it, without the sentence.
+The interface shows this sentence below a reason, except below "No criterion in Table 1". The report prints each reason and how the user resolved it, without the sentence.
 
-## 6. The override of the engineer
+## 6. The override of the user
 
-Whatever the tool determines for an element, the engineer can replace, with a reason. The override is kept for each element. The element dialog holds it in the section "Engineer's determination". It has three kinds:
+Whatever the tool determines for an element, the user can replace, with a reason. The override is kept for each element. The element dialog holds it in the section "User's determination". It has three kinds:
 
-- Another calculation. The engineer determines the application, the option that decides, the generating units of the criterion or the criterion itself, and the voltage.
-- Not subject to the standard. The engineer states that the element is not subject to PRC-025.
-- Own evaluation. The engineer records an evaluation made outside the tool, where the tool gives no verdict.
+- Another calculation. The user determines the application, the option that decides, the generating units of the criterion or the criterion itself, and the voltage.
+- Not subject to the standard. The user states that the element is not subject to PRC-025.
+- Own evaluation. The user records an evaluation made outside the tool, where the tool gives no verdict.
 
 ### 6.1 Another calculation: what can be entered
 
@@ -981,7 +990,7 @@ Naming one of the options of the element's own line, and nothing else, is an ele
 
 ### 6.4 Not subject to the standard: the statements
 
-The engineer picks one of the four statements that the standard knows, or enters another reason:
+The user picks one of the four statements that the standard knows, or enters another reason:
 
 - The element is not load-responsive.
 - The relay is on a Transmission line that is not used exclusively to export energy from the plant.
@@ -992,11 +1001,11 @@ The tool accepts the statement on any element and never verifies it. It still ev
 
 The tool keeps one check. It raises a warning in this case:
 
-> The engineer states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named.
+> The user states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named.
 
 ### 6.5 Own evaluation
 
-An own evaluation is admissible only where the tool gives no verdict of its own: without the override the status is "Not supported" or "Incomplete". The override calculates nothing. The status is "Evaluated by the engineer" and never "Compliant", and nowhere does the tool state that the setting meets a criterion.
+An own evaluation is admissible only where the tool gives no verdict of its own: without the override the status is "Not supported" or "Incomplete". The override calculates nothing. The status is "Evaluated by the user" and never "Compliant", and nowhere does the tool state that the setting meets a criterion.
 
 ### 6.6 The reason
 
@@ -1006,43 +1015,51 @@ The exception is the election of part 6.3, which needs no reason.
 
 ### 6.7 How an overridden result is shown and counted
 
-The status of the element says that it rests on the engineer: "Compliant (override)", "Non-compliant (override)", "Not applicable (engineer's statement)" or "Evaluated by the engineer". "Excluded (override)" and "Not applicable (override)" are shown where the element has that status only with its override.
+The status of the element says that it rests on the user: "Compliant (override)", "Non-compliant (override)", "Not applicable (user's statement)" or "Evaluated by the user". "Excluded (override)" and "Not applicable (override)" are shown where the element has that status only with its override.
 
-The result without the override is kept beside it. The detail of the element shows two columns, "determined by the tool" and "set by the engineer", and the reason. Beside a statement and an own evaluation the status that the tool determines without the override is shown.
+The result without the override is kept beside it. The detail of the element shows two columns, "determined by the tool" and "set by the user", and the reason. Beside a statement and an own evaluation the status that the tool determines without the override is shown.
 
 Where the tool has its own value for an entered quantity, it shows both. It raises a warning in this case:
 
 > A value entered in an override gives a less restrictive limit than the value the tool determines for the same option: a smaller criterion, for a distance element a criterion at a smaller angle, a higher voltage, or generating units that are only a part of those behind the element.
 
-The count of compliant elements holds only the verdicts that the tool determined itself. The report counts apart: compliant by the engineer's override, non-compliant by the engineer's override, evaluated by the engineer, and not applicable by the engineer's statement. The roll-up of a relay reads, for example, "Compliant, 2 by override".
+The count of compliant elements holds only the verdicts that the tool determined itself. The report counts apart: compliant by the user's override, non-compliant by the user's override, evaluated by the user, and not applicable by the user's statement. The roll-up of a relay reads, for example, "Compliant, 2 by override".
 
 Every override that needs a reason is printed in the basis of the study, in the group "Determinations per element". It is printed with its kind, reason, reference, author and date, and with what the tool determined without it.
 
-## 7. Assumptions and notes of the engineer
+### 6.8 The notice on an override
 
-The engineer can add assumptions of their own and add wording to an entry that the software made. Neither changes a number: a number is changed by an input, a compliance choice or an override.
+Every result that rests on an override carries one fixed notice. The element dialog shows it as soon as an override is selected, and the report prints it beside each override that needs a reason. It is a notice and no step of the work: nothing is confirmed by it and nothing is blocked.
 
-### 7.1 Assumptions of the engineer
+> This result rests on a determination made by the user, not by the tool. The tool does not judge the reason given. An override is made at the user's own compliance risk.
 
-The engineer adds an assumption in the panel "Basis" with "Add assumption". It has a title, a statement in the engineer's words, what it applies to, a reference, an author and a date. It applies to the elements, relays or breakers with a trip unit that it names. In every other case it holds for the whole study.
+The election of part 6.3 carries no notice.
+
+## 7. Assumptions and notes of the user
+
+The user can add assumptions of their own and add wording to an entry that the software made. Neither changes a number: a number is changed by an input, a compliance choice or an override.
+
+### 7.1 Assumptions of the user
+
+The user adds an assumption in the panel "Basis" with "Add assumption". It has a title, a statement in the user's words, what it applies to, a reference, an author and a date. It applies to the elements, relays or breakers with a trip unit that it names. In every other case it holds for the whole study.
 
 The statement, the author and the date are required. The tool raises a warning in this case:
 
-> An assumption of the engineer has no statement, no author or no date; it is printed as incomplete.
+> An assumption of the user has no statement, no author or no date; it is printed as incomplete.
 
 Where the way forward of a "not supported" reason changes how the plant is drawn, the interface offers the same dialog, filled in with the equipment concerned.
 
 ### 7.2 Notes on what the software states
 
-A note is the wording of the engineer on an entry that the software made: a justification, a plant-specific basis or a disagreement. It is written with "Edit wording". A note can be written for a compliance choice, an assumption of the software, a selection made through an input and the operating configurations.
+A note is the wording of the user on an entry that the software made: a justification, a plant-specific basis or a disagreement. It is written with "Edit wording". A note can be written for a compliance choice, an assumption of the software, a selection made through an input and the operating configurations.
 
-A note never replaces the statement of the software. The statement is always printed, and the note is printed with it under "Engineer's wording". The report therefore cannot state something that the calculation did not do.
+A note never replaces the statement of the software. The statement is always printed, and the note is printed with it under "User's wording". The report therefore cannot state something that the calculation did not do.
 
-A note belongs to the state of its entry at the time it was written: the option of a choice, the entered values, the breakers drawn open. When that state changes, the note is kept and is printed under "Engineer's wording, written for:" with what it was written for. No note is dropped silently.
+A note belongs to the state of its entry at the time it was written: the option of a choice, the entered values, the breakers drawn open. When that state changes, the note is kept and is printed under "User's wording, written for:" with what it was written for. No note is dropped silently.
 
 The tool raises a warning in this case:
 
-> A note of the engineer on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current.
+> A note of the user on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current.
 
 ### 7.3 Where it is printed
 
@@ -1052,9 +1069,52 @@ The report has a part "Basis of the study" with eight groups, each a section of 
 2. Operating configurations
 3. Assumptions of the software that were applied
 4. Selections made through inputs
-5. Assumptions of the engineer
+5. Assumptions of the user
 6. Determinations per element
 7. Elements not supported
 8. Stale and orphan notes
 
 A group without an entry is printed with the sentence "None." and is never left out. Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. The panel "Basis" of the interface shows the same groups.
+
+## 8. Confirmation and recommendations
+
+The tool builds parts of the plant information itself, by inference or by default, so that the user does not have to enter them. A report is issued only when the user has confirmed the plant information, these parts included. The results on the screen are never held back.
+
+### 8.1 What the user confirms
+
+Before a report is issued the tool lays out what it built:
+
+- The unit dependences and the generated operating configurations, with every de-selection and every entered Real Power.
+- For each enabled element, the generating units the tool found behind it and the units of its generator zone.
+- For each enabled element, the application and the rows of Table 1 the tool placed it under.
+- Every assumption of the software that was applied, with the elements it was applied to. A value the tool supplied is among them, such as the X/R read from the typical curve for a transformer whose resistance was not entered.
+- The compliance choices left at the default of the software, labelled "default of the software".
+- The notes of the conversion of an older project file.
+
+The user confirms with name and date. The confirmation is stored with the project and printed on the report. There is one confirmation for the whole list, and the operating configurations have no review of their own.
+
+### 8.2 When a confirmation lapses
+
+The confirmation is tied to the exact inputs. Any later change that can alter a result lapses it, and no report is issued until the user confirms again. Moving a symbol on the diagram does not lapse it.
+
+While the plant information is not confirmed, the tool shows a standing warning:
+
+> The user has not confirmed the plant information for the inputs of this evaluation, or the inputs were changed after the confirmation; the results are shown, and no report and no recommendations are issued until the user confirms.
+
+### 8.3 The document "Recommendations"
+
+The compliance report is evidence of the settings as found and proposes nothing. A separate document, "Recommendations", tells the user what the setting of every non-compliant element would have to be. For such an element it holds:
+
+- The present setting, as entered.
+- The limit under every option that the entered data support, in the unit of the entered setting. The option that allows the most is marked "allows the most".
+- Every option that further data would open, with the inputs that are missing.
+
+The limit is rounded to the safe side: a setting equal to the printed value meets the option. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay. An element that the tool did not evaluate has no entry.
+
+Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic other than a mho.
+
+This notice stands at the top of the document and beside the limits on the screen:
+
+> These values are limits for relay loadability under PRC-025-2 only. They do not consider coordination with other protection, protection of the equipment, fault detection or any other standard. Check a setting against those before applying it.
+
+Like the report, the document is issued only after the plant information is confirmed. The limits are shown on the screen at any time.

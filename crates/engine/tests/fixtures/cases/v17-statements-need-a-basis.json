@@ -499,7 +499,7 @@
       "r0-claimed": {
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
-        "statusText": "Not applicable (engineer's statement)",
+        "statusText": "Not applicable (user's statement)",
         "byOverride": true,
         "applicationRule": 6,
         "overrideResult": {
@@ -575,7 +575,7 @@
       "r1-51": {
         "status": "notApplicable",
         "statusCode": "not-subject-by-statement",
-        "statusText": "Not applicable (engineer's statement)",
+        "statusText": "Not applicable (user's statement)",
         "byOverride": true,
         "applicationRule": 6,
         "overrideResult": {

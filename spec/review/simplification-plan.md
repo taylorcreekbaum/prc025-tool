@@ -63,6 +63,56 @@ The owner answered the five questions of section 8 and supplied the contact.
   marked `#[ignore = "release check"]`, run only when a release is tagged)
   passes when the constant is not empty.
 
+### Owner's additions of 2026-12-20
+
+They override the text below, and the answers above, where they differ. The
+rules hold each of them in the sections named.
+
+- **Three points confirmed, no change.** The vector sum stays the default
+  of the choice on the capability of several asynchronous resources (rules
+  22.2, choice `capability-sum`, and 23, point 34). The warning on operating
+  configurations that never have all units behind an element in service
+  stays, per element (rules 7, item 14, and 23, point 52). The mark
+  "extends Table 1" stays narrow: only where no row of Table 1 covers the
+  situation (rules 22.1, and 23, introduction).
+- **Option 5b by override.** An override of kind `calculation` with
+  `application = asyncGenerator` and its reason opens Option 5b, also on the
+  relay that carries the whole plant (rules 6, rule 1; 9.2, note 7; 14.4).
+- **"The user", not "the engineer".** Every text a user can read says "the
+  user", and the tool does not assume that the user is an engineer (rules
+  1.1, and the wording throughout; the names `enteredByUser` and `UserNote`
+  in rules 8.8 and 22.4).
+- **A notice on every override.** One fixed text, held once in the
+  catalogue, is shown in the dialog as soon as an override is selected,
+  carried by every overridden result and printed beside each override in
+  the report; it blocks nothing, and an election carries none (rules 16.4,
+  "The notice on an override").
+- **Operating configurations are generated.** The user enters which unit
+  runs only when at least one of certain other units is in service; the
+  tool never infers this and no unit is designated as a combustion or a
+  steam turbine. From the units and these dependences the tool forms every
+  state by group, all evaluated by default, and combines the groups for
+  each element; a de-selected state stays in the file, the result and the
+  report as "not evaluated" with its reason (rules 7, which replaces the
+  entered list of section 2.4 of this plan; 4.1, item 8; 18; 19.2; 20.3).
+- **Real Power per unit per configuration.** An optional Real Power of a
+  synchronous unit in one configuration, by default the Real Power basis of
+  the unit; only the Real Power changes, and the entry is an input of the
+  result and printed as the user's with its reference (rules 7, item 6;
+  8.5; 8.7; 9.4; 23, point 83).
+- **No report until the plant information is confirmed.** The user confirms
+  with name and date what the tool built by inference or by default; the
+  record is tied to the fingerprint of the inputs, lapses with any change
+  that can alter a result, and without it neither the report nor the
+  recommendations are issued, while the results on the screen stay live
+  under a standing warning (rules 21.3; 17.1; 18; 20.3; 23, point 84).
+- **A separate document "Recommendations".** For every non-compliant
+  element it gives the present setting and the limit under every option the
+  entered data support, rounded to the safe side, with the option that
+  allows the most marked and the options that further data would open; it
+  picks no setting and carries a fixed notice (rules 21.4; 10.2; 10.3; 23,
+  point 85).
+
 ---
 
 ## 1. Design principles

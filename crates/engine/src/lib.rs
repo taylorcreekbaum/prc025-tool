@@ -185,6 +185,12 @@ pub fn evaluate(project: &Project) -> Evaluation {
         standard: STANDARD.to_string(),
         schema_version: project.schema_version,
         input_fingerprint: study_fingerprint(project),
+        // The project holds no confirmation record yet (architecture 21.3).
+        confirmation: result::ConfirmationResult {
+            state: result::ConfirmationState::NotConfirmed,
+            by: String::new(),
+            date: String::new(),
+        },
         project_info: project.info.clone(),
         study: project.study.clone(),
         configurations: ConfigurationBasis {

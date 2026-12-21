@@ -1,7 +1,7 @@
 //! The part of the basis record that needs no calculation (architecture
 //! 22): the compliance choices with the option in effect, the entry of the
 //! operating configurations, the register of the software's assumptions,
-//! the assumptions of the engineer, and the notes of the engineer held
+//! the assumptions of the user, and the notes of the user held
 //! against the state of their entries.
 //!
 //! Every function here is total: a project that loads gives a record, and
@@ -31,7 +31,7 @@ const SWITCHING_STATE: &str = "switching-state-as-drawn";
 /// What the record holds before any element is evaluated.
 pub(crate) struct StudyRecord {
     /// The entries, in the order of the record. Every `applies_to` is empty
-    /// except that of an assumption of the engineer that names elements.
+    /// except that of an assumption of the user that names elements.
     pub basis: Vec<BasisEntry>,
     /// Notes whose entry is not in the record, and the further notes of an
     /// entry that has more than one, as stored and in file order.
@@ -47,7 +47,7 @@ pub(crate) struct StudyRecord {
 /// applied is found by the calculation. Without it the record lists every
 /// choice with the option in effect and the whole register, each with an
 /// empty `applies_to`, so that nothing the software assumes is left out and
-/// a note of the engineer is held against the state of its entry.
+/// a note of the user is held against the state of its entry.
 pub(crate) fn study_record(project: &Project) -> StudyRecord {
     let mut diagnostics = Vec::new();
     let mut basis: Vec<BasisEntry> = choices()
@@ -62,7 +62,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
             .map(|assumption| register_entry(assumption, &open)),
     );
 
-    // Assumptions of the engineer, the first of each id (architecture 22.4,
+    // Assumptions of the user, the first of each id (architecture 22.4,
     // rule 5).
     let mut seen = BTreeSet::new();
     let mut reported = BTreeSet::new();
@@ -73,7 +73,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
                     Severity::Error,
                     DiagnosticCode::DuplicateId,
                     format!(
-                        "Two assumptions of the engineer have the id \"{}\". The basis record holds the first of them.",
+                        "Two assumptions of the user have the id \"{}\". The basis record holds the first of them.",
                         assumption.id
                     ),
                     format!("assumptions[{}]", assumption.id),
@@ -87,7 +87,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
         basis.push(user_entry(assumption, project));
     }
 
-    // Notes of the engineer (architecture 22.4, rules 6 to 12).
+    // Notes of the user (architecture 22.4, rules 6 to 12).
     let mut orphan_notes = Vec::new();
     let mut reported = BTreeSet::new();
     for note in &project.basis_notes {
@@ -103,7 +103,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
                         Severity::Warning,
                         DiagnosticCode::BasisNoteStale,
                         format!(
-                            "The note of the engineer on \"{}\" was written for \"{}\". The entry now reads \"{}\". The note is kept and is not printed as current.",
+                            "The note of the user on \"{}\" was written for \"{}\". The entry now reads \"{}\". The note is kept and is not printed as current.",
                             entry.title, note.written_for, entry.state
                         ),
                         path,
@@ -123,7 +123,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
                         Severity::Error,
                         DiagnosticCode::DuplicateId,
                         format!(
-                            "Two notes of the engineer are written for \"{}\". The first is the note of the entry; the others are kept and listed apart.",
+                            "Two notes of the user are written for \"{}\". The first is the note of the entry; the others are kept and listed apart.",
                             entry.title
                         ),
                         path,
@@ -136,7 +136,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
                     Severity::Warning,
                     DiagnosticCode::BasisNoteStale,
                     format!(
-                        "A note of the engineer is written for \"{}\", which is no entry of the basis record of this evaluation that takes a note. The note is kept and listed apart.",
+                        "A note of the user is written for \"{}\", which is no entry of the basis record of this evaluation that takes a note. The note is kept and listed apart.",
                         note.entry
                     ),
                     path,
@@ -201,7 +201,7 @@ fn json_name<T: Serialize>(value: &T) -> Option<String> {
     }
 }
 
-/// The option the engineer entered for a choice, `None` while the field is
+/// The option the user entered for a choice, `None` while the field is
 /// not entered.
 fn entered_option(study: &StudySettings, choice: ChoiceId) -> Option<String> {
     match choice {
@@ -217,7 +217,7 @@ fn entered_option(study: &StudySettings, choice: ChoiceId) -> Option<String> {
 }
 
 /// The entry of a compliance choice (architecture 22.2): the option the
-/// engineer entered, marked as selected also where it equals the default,
+/// user entered, marked as selected also where it equals the default,
 /// or the default of the catalogue, marked as the default of the software.
 /// No other value gains a default. `None` only where the catalogue holds no
 /// option of that id, which its tests exclude.
@@ -314,7 +314,7 @@ fn breakers_drawn_open(project: &Project) -> Vec<&str> {
 }
 
 /// The entry of a register entry (architecture 22.1), with the texts of the
-/// register. The state as drawn is the selection of the engineer when at
+/// register. The state as drawn is the selection of the user when at
 /// least one breaker is drawn open (rule 4).
 fn register_entry(assumption: &Assumption, open: &[&str]) -> BasisEntry {
     let drawn_open = assumption.id == SWITCHING_STATE && !open.is_empty();
@@ -367,8 +367,8 @@ fn name_or_id<'a>(name: &'a str, id: &'a str) -> &'a str {
     }
 }
 
-/// The entry of an assumption of the engineer (architecture 22.4, rules 2
-/// and 3), with the engineer's own texts.
+/// The entry of an assumption of the user (architecture 22.4, rules 2
+/// and 3), with the user's own texts.
 fn user_entry(assumption: &UserAssumption, project: &Project) -> BasisEntry {
     let all_elements = || {
         project
@@ -454,7 +454,7 @@ fn incomplete_assumption(assumption: &UserAssumption) -> Option<Diagnostic> {
         Severity::Warning,
         DiagnosticCode::UserAssumptionIncomplete,
         format!(
-            "The assumption of the engineer \"{}\" has {}. It is printed as incomplete.",
+            "The assumption of the user \"{}\" has {}. It is printed as incomplete.",
             name_or_id(&assumption.title, &assumption.id),
             lacks.join(", ")
         ),

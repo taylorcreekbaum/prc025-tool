@@ -792,7 +792,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
             ..element("e21l", "21P2", ElementFunction::Distance(lens))
         },
         ProtectionElement {
-            // A criterion and a voltage entered by the engineer.
+            // A criterion and a voltage entered by the user.
             element_override: Some(ElementOverride {
                 application: Some(Application::GsuSync),
                 option: Some(s("7a")),
@@ -1905,6 +1905,7 @@ fn determination_result(
         reference: s(reference),
         by: s("A. Engineer"),
         date: s("2026-02-03"),
+        notice: s(crate::catalog::OVERRIDE_NOTICE),
     }
 }
 
@@ -1968,7 +1969,7 @@ fn shape(
 
 /// The study-level data of the station of [`full_evaluation`]: its
 /// identification, its compliance choices, its operating configurations and
-/// the assumptions and notes of the engineer. A project file without its
+/// the assumptions and notes of the user. A project file without its
 /// diagram: the station is described in words at [`full_evaluation`].
 pub fn sample_study() -> Project {
     let by_reviewer = |entry: &str, text: &str, written_for: &str| BasisNote {
@@ -2827,9 +2828,9 @@ fn sample_elements() -> Vec<ElementResult> {
         "7a",
         &["g1"],
         voltage(
-            VoltageKind::EnteredByEngineer,
+            VoltageKind::EnteredByUser,
             Some(21.3),
-            "V as entered by the engineer",
+            "V as entered by the user",
         ),
         Some(entered.clone()),
         max_impedance(0.3162, 30.0, &entered, 85.0),
@@ -2840,7 +2841,7 @@ fn sample_elements() -> Vec<ElementResult> {
     o7a.elected = true;
     o7a.governing = true;
     o7a.steps[0].description = s(
-        "S_c as entered by the engineer, margin of Table 1 included; V as entered by the engineer.",
+        "S_c as entered by the user, margin of Table 1 included; V as entered by the user.",
     );
     o7a.characteristic = Some(characteristic(CharacteristicOrientation::AsEntered, 9.122));
     let named = "The override names Option 7a: this option alone decides.";
@@ -2936,7 +2937,7 @@ fn sample_elements() -> Vec<ElementResult> {
             "Fault detector that supervises 21T against a loss of potential.",
             "SS-11T1 rev 3, sheet 5",
             ExclusionCheck::Verified,
-            &format!("The supervised element 21T is fed from the same current transformers and is compliant by the engineer's override: \"{REASON_T1_21}\""),
+            &format!("The supervised element 21T is fed from the same current transformers and is compliant by the user's override: \"{REASON_T1_21}\""),
             true,
         )
     });
@@ -3345,7 +3346,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.not_supported = vec![paths(false)];
     elements.push(e);
 
-    // With the application and the unit named by the engineer the tool has
+    // With the application and the unit named by the user the tool has
     // a class and a criterion.
     let sc_g2 = load(258.75, 310.5);
     let with_units = |mut element: ElementResult, family: &str| {
@@ -3463,7 +3464,7 @@ fn sample_elements() -> Vec<ElementResult> {
         "Thermal overload element of T2A; the operator has more than 15 minutes to respond.",
         "SS-11T2A rev 1, sheet 4",
         ExclusionCheck::Verified,
-        &format!("Checked with the engineer's override in effect (\"{REASON_T2A}\"): operates in 1320.0 s at 795.8 A, the largest limit of the available options; at least 900 s."),
+        &format!("Checked with the user's override in effect (\"{REASON_T2A}\"): operates in 1320.0 s at 795.8 A, the largest limit of the available options; at least 900 s."),
         true,
     ));
     elements.push(with_units(e, "15"));
@@ -3514,7 +3515,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.options = not_calculated("parallel-gsu");
     elements.push(e);
 
-    // 51S sums two inputs with different ratios; the engineer records an
+    // 51S sums two inputs with different ratios; the user records an
     // evaluation of his own.
     let mut e = rg2.element(
         "g2-51s",
@@ -3831,7 +3832,7 @@ fn sample_elements() -> Vec<ElementResult> {
     o13a.entered_criterion = true;
     o13a.elected = true;
     o13a.governing = true;
-    o13a.steps[0].description = s("S_c as entered by the engineer, margin of Table 1 included.");
+    o13a.steps[0].description = s("S_c as entered by the user, margin of Table 1 included.");
     o13a.steps[0].basis.push(s("assumption:uat-limits-summed"));
     e.options = vec![
         o13a,
@@ -4526,7 +4527,7 @@ fn holds_run_without_override(element: &ElementResult) -> bool {
 /// and the register entries by the tables of architecture 22.1 and 22.2,
 /// read on what the sample states about the element; the selections made
 /// through inputs by the table of 22.3; its own determinations; the
-/// assumptions of the engineer that name it; and whatever its calculation
+/// assumptions of the user that name it; and whatever its calculation
 /// steps name. In no particular order.
 ///
 /// With an override that needs a reason the entries are those of the result
@@ -4834,7 +4835,7 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
     keys
 }
 
-fn engineer_entry(
+fn user_entry(
     key: String,
     kind: BasisKind,
     title: &str,
@@ -4868,7 +4869,7 @@ fn input_entry(id: &str, state: &str, reference: &str) -> BasisEntry {
         .into_iter()
         .find(|info| info.id == id)
         .expect("an input of the closed list");
-    engineer_entry(
+    user_entry(
         format!("input:{id}"),
         BasisKind::InputSelection,
         &info.title,
@@ -4879,7 +4880,7 @@ fn input_entry(id: &str, state: &str, reference: &str) -> BasisEntry {
     )
 }
 
-/// The determinations of the engineer for one element: its elected option
+/// The determinations of the user for one element: its elected option
 /// or its override, then its exclusion claim.
 fn determination_entries(element: &ElementResult) -> Vec<BasisEntry> {
     let id = &element.element_id;
@@ -4904,10 +4905,10 @@ fn determination_entries(element: &ElementResult) -> Vec<BasisEntry> {
         entries.push(BasisEntry {
             by: determined.by.clone(),
             date: determined.date.clone(),
-            ..engineer_entry(
+            ..user_entry(
                 format!("override:{id}"),
                 BasisKind::ElementOverride,
-                "Engineer's determination",
+                "User's determination",
                 &determined.reason,
                 state,
                 &determined.reference,
@@ -4920,7 +4921,7 @@ fn determination_entries(element: &ElementResult) -> Vec<BasisEntry> {
         entries.push(BasisEntry {
             by: s("A. Engineer"),
             date: s("2026-02-03"),
-            ..engineer_entry(
+            ..user_entry(
                 format!("elected:{id}"),
                 BasisKind::ElectedOption,
                 "Elected option",
@@ -4937,7 +4938,7 @@ fn determination_entries(element: &ElementResult) -> Vec<BasisEntry> {
         } else {
             "Exclusion claimed"
         };
-        entries.push(engineer_entry(
+        entries.push(user_entry(
             format!("exclusion:{id}"),
             BasisKind::Exclusion,
             title,
@@ -5146,7 +5147,7 @@ fn sample_nodes(
 /// counts, the roll-ups and the basis record: the status with its code, the
 /// override with the run without it, the keys of `basis` with the entries
 /// and their `applies_to`. The study-level entries of the record (choices,
-/// configurations, register texts, assumptions and notes of the engineer)
+/// configurations, register texts, assumptions and notes of the user)
 /// are those `evaluate` forms for [`sample_study`], and the fingerprint is
 /// that of this value. That study holds no diagram, so two states that the
 /// engine reads from one are written here: the name in `user:ua-1` and the
@@ -5236,12 +5237,12 @@ pub fn full_evaluation() -> Evaluation {
 
     // The record, in its order: choices, configurations and register as the
     // engine forms them; the selections made through inputs; the
-    // determinations per element; the assumptions of the engineer.
-    let by_engineer = |entry: &&BasisEntry| entry.kind == BasisKind::UserAssumption;
+    // determinations per element; the assumptions of the user.
+    let by_user = |entry: &&BasisEntry| entry.kind == BasisKind::UserAssumption;
     let mut record: Vec<BasisEntry> = study
         .basis
         .iter()
-        .filter(|entry| !by_engineer(entry))
+        .filter(|entry| !by_user(entry))
         .cloned()
         .collect();
     record.extend([
@@ -5279,7 +5280,7 @@ pub fn full_evaluation() -> Evaluation {
             .filter(|element| element.enabled)
             .flat_map(determination_entries),
     );
-    record.extend(study.basis.iter().filter(by_engineer).cloned());
+    record.extend(study.basis.iter().filter(by_user).cloned());
 
     // Which elements each entry applies to, and which entries each element
     // names (architecture 22, rules 7 and 8).
@@ -5301,13 +5302,13 @@ pub fn full_evaluation() -> Evaluation {
         }
         if entry.key == "assumption:switching-state-as-drawn" {
             // The tie breaker of the auxiliary buses is drawn open: the
-            // state as drawn is then a selection of the engineer.
+            // state as drawn is then a selection of the user.
             entry.state = s("brk-tie");
             entry.source = BasisSource::UserSelected;
         }
     }
     // What was applied to no element is no part of the record, except a
-    // choice that the engineer selected (architecture 22, items 1, 3 and 4).
+    // choice that the user selected (architecture 22, items 1, 3 and 4).
     record.retain(|entry| match entry.kind {
         BasisKind::SoftwareAssumption | BasisKind::InputSelection => !entry.applies_to.is_empty(),
         BasisKind::Choice => {
@@ -5367,6 +5368,11 @@ pub fn full_evaluation() -> Evaluation {
         standard: s(crate::STANDARD),
         schema_version: sheet.schema_version,
         input_fingerprint: crate::study_fingerprint(&sheet),
+        confirmation: ConfirmationResult {
+            state: ConfirmationState::Confirmed,
+            by: s("A. Engineer"),
+            date: s("2026-02-04"),
+        },
         project_info: sheet.info.clone(),
         study: sheet.study.clone(),
         configurations: ConfigurationBasis {

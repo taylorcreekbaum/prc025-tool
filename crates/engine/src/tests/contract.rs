@@ -227,6 +227,15 @@ const NOT_SHOWN: &[(&str, &str)] = &[
     ("RxLoadPoint", "operates"),
 ];
 
+/// Names of a closed set that no value of the sample can hold, each with
+/// its reason.
+const NAMES_NOT_SHOWN: &[(&str, &str)] = &[
+    // One state for an evaluation (architecture 21.3, item 3), and the
+    // sample is confirmed.
+    ("ConfirmationState", "notConfirmed"),
+    ("ConfirmationState", "lapsed"),
+];
+
 /// The sample holds every type of the result contract, every field of each
 /// filled at least once, and every name of every closed set of a result.
 /// The types of the model that a result echoes (`ProjectInfo`,
@@ -283,7 +292,13 @@ fn sample_holds_every_type_and_every_variant() {
                     || (module.starts_with("catalog") && name != "DiagnosticCode") =>
             {
                 for value in names {
-                    if !shown.names.contains(&(name.clone(), value.clone())) {
+                    let holds = shown.names.contains(&(name.clone(), value.clone()));
+                    let excepted = NAMES_NOT_SHOWN.contains(&(name.as_str(), value.as_str()));
+                    assert!(
+                        !(holds && excepted),
+                        "{name} {value} is shown: take it off the list of exceptions"
+                    );
+                    if !holds && !excepted {
                         lacking.push(format!("{name} {value}"));
                     }
                 }
@@ -1174,7 +1189,7 @@ fn part_of_record(kind: BasisKind) -> u8 {
 /// the software is shown as a selection, when a register entry or an input
 /// that applies to no element is listed, when `extendsTable1` is set
 /// otherwise than by the entries of the element, when a determination of
-/// the engineer is missing from the record or listed without one, and when
+/// the user is missing from the record or listed without one, and when
 /// the register entry `verdict-by-any-met-option` is listed without a
 /// verdict or left out where one was formed: by the element, or, where the
 /// result holds the parts of the run without the override (rule 9), by that
@@ -1216,11 +1231,11 @@ fn sample_basis_record_follows_the_rules() {
             })
             .collect();
         assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{key}");
-        let by_engineer = !matches!(
+        let by_user = !matches!(
             entry.kind,
             BasisKind::Choice | BasisKind::SoftwareAssumption
         ) && key != "configurations";
-        if by_engineer {
+        if by_user {
             assert_eq!(entry.source, BasisSource::UserSelected, "{key}");
             assert_eq!(entry.origin, BasisOrigin::UserChoice, "{key}");
             assert!(!entry.extends_table1, "{key}");
@@ -1245,7 +1260,7 @@ fn sample_basis_record_follows_the_rules() {
         if entry.note.is_some() {
             assert!(
                 part_of_record(entry.kind) <= 4,
-                "{key}: a note on an entry of the engineer"
+                "{key}: a note on an entry of the user"
             );
         }
         match entry.kind {
@@ -1335,7 +1350,7 @@ fn sample_basis_record_follows_the_rules() {
                     }
                     BasisKind::ElementOverride => {
                         assert_eq!(form, "override");
-                        assert_eq!(entry.title, "Engineer's determination");
+                        assert_eq!(entry.title, "User's determination");
                         let determined = element
                             .override_result
                             .as_ref()
@@ -1417,7 +1432,7 @@ fn sample_basis_record_follows_the_rules() {
         let id = &element.element_id;
         // Rule 8: the entries that hold the element, the entry of the
         // configurations when one was evaluated for it, and the
-        // assumptions of the engineer for the whole study.
+        // assumptions of the user for the whole study.
         let applying: Vec<&String> = record
             .iter()
             .filter(|entry| {
@@ -1617,7 +1632,7 @@ fn paths_of(evaluation: &Evaluation, code: DiagnosticCode) -> Vec<String> {
 fn note_for(entry: &str, written_for: &str) -> BasisNote {
     BasisNote {
         entry: entry.to_string(),
-        text: format!("Wording of the engineer for {entry}."),
+        text: format!("Wording of the user for {entry}."),
         written_for: written_for.to_string(),
         by: "B. Reviewer".to_string(),
         date: "2026-02-05".to_string(),
@@ -1692,7 +1707,7 @@ fn check_study_level(project: &Project, evaluation: &Evaluation) {
     }
 
     // The record: every choice, the configurations, the whole register,
-    // then the assumptions of the engineer.
+    // then the assumptions of the user.
     let mut keys: Vec<String> = catalog::choices()
         .iter()
         .map(|choice| format!("choice:{}", choice.id))
@@ -1823,7 +1838,7 @@ fn new_project_gives_the_record_of_the_defaults() {
 }
 
 /// Ruling R3 and architecture 22.2: an entered choice is recorded as
-/// selected by the engineer with the option entered, also when that option
+/// selected by the user with the option entered, also when that option
 /// is the default; a choice that is not entered takes the default of the
 /// catalogue as the default of the software; entering one choice changes no
 /// other.
@@ -1898,7 +1913,7 @@ fn an_entered_choice_is_a_selection_also_when_it_is_the_default() {
 /// configurations were entered, with one item for each in its state and its
 /// name and basis text in the reference; the register entry of the
 /// switching state names the breakers drawn open and is then a selection of
-/// the engineer (architecture 22.1, rule 4).
+/// the user (architecture 22.1, rule 4).
 ///
 /// Fails when the state of the entry is written in another form than
 /// `<id>=<units joined by +>` joined by `; `, when entered configurations
@@ -1984,17 +1999,17 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
         .all(|unit| unit.name.is_empty()));
 }
 
-/// Architecture 22.4, rules 6 to 12: a note of the engineer is returned
+/// Architecture 22.4, rules 6 to 12: a note of the user is returned
 /// with its entry and is current exactly while `writtenFor` equals the
 /// state of the entry; a note written for another state is kept, marked and
 /// reported; a note whose entry is not in the record, or that names an
-/// entry of the engineer, is returned apart as stored; of two notes for one
+/// entry of the user, is returned apart as stored; of two notes for one
 /// entry the first is the note of the entry. No note is lost.
 ///
 /// Fails when a note is compared with anything but the state of its entry,
 /// when a stale note is returned as current or without `basis-note-stale`
 /// at `basisNotes[<entry>]`, when an orphan note is dropped, re-ordered or
-/// attached to an entry of the engineer, and when a second note replaces
+/// attached to an entry of the user, and when a second note replaces
 /// the first or is reported more than once.
 #[test]
 fn notes_are_held_against_the_state_of_their_entry() {
@@ -2077,7 +2092,7 @@ fn notes_are_held_against_the_state_of_their_entry() {
     }
 
     // Notes without an entry that takes a note: a key that is no entry, an
-    // entry of the engineer, and kinds that this build does not form.
+    // entry of the user, and kinds that this build does not form.
     let mut project = new_project();
     project.assumptions = vec![assumed("ua-1", &[])];
     project.basis_notes = vec![
@@ -2159,15 +2174,15 @@ fn notes_are_held_against_the_state_of_their_entry() {
     );
 }
 
-/// Architecture 22.4, rules 2 to 5: every assumption of the engineer is an
-/// entry `user:<id>` with the engineer's own texts; it applies to the
+/// Architecture 22.4, rules 2 to 5: every assumption of the user is an
+/// entry `user:<id>` with the user's own texts; it applies to the
 /// enabled elements it names, a relay standing for its elements, and to the
 /// whole study as soon as one id names other equipment or nothing; an
 /// assumption that names only disabled elements applies to no element and
 /// is not turned into one for the whole study; an empty required field and
 /// a repeated id are reported and the entry stays.
 ///
-/// Fails when the texts of the engineer are changed, when a disabled
+/// Fails when the texts of the user are changed, when a disabled
 /// element is listed in `appliesTo`, when an assumption that names other
 /// equipment is tied to elements, when `state` does not print what was
 /// entered, when an assumption written for a disabled element is printed
@@ -2175,7 +2190,7 @@ fn notes_are_held_against_the_state_of_their_entry() {
 /// replaces the first, and when `user-assumption-incomplete` is raised at
 /// another field than the first empty one or is missing.
 #[test]
-fn assumptions_of_the_engineer_are_entries_of_the_record() {
+fn assumptions_of_the_user_are_entries_of_the_record() {
     let mut project = samples::full_project();
     let other = project
         .nodes
@@ -2547,6 +2562,7 @@ const RECORDS: &[(&str, &str)] = &[
         "configurationId configurationName inServiceBehind inServiceThroughTransformer transformerFlows load voltageKv voltagePu limit pass marginPercent restraint governing calculated note",
     ),
     ("ConfigurationSummary", "id name basis inService"),
+    ("ConfirmationResult", "state by date"),
     (
         "Derivation",
         "currentInputs voltageInput cutDeviceIds split behindNodeIds gridNodeIds relayLocationNodeIds locationClass generationType zoneUnitIds applicationRule simulationLocation nominalKv nominalSource pathToGrid transformers description",
@@ -2626,6 +2642,7 @@ const RECORDS: &[(&str, &str)] = &[
 const SETS: &[(&str, &str)] = &[
     ("Availability", "available missingInputs invalidInputs notAvailable"),
     ("CharacteristicOrientation", "asEntered reversed"),
+    ("ConfirmationState", "notConfirmed confirmed lapsed"),
     ("DeviceKind", "relay tripUnit"),
     ("ExclusionCheck", "verified notCheckable failed"),
     (
@@ -2750,7 +2767,7 @@ fn result_types_carry_the_names_of_the_rules() {
             "uatWindingNominal",
             "lineNominal",
             "notUsed",
-            "enteredByEngineer"
+            "enteredByUser"
         ]
     );
     assert_eq!(
@@ -2766,7 +2783,7 @@ fn result_types_carry_the_names_of_the_rules() {
 
     // The override result (architecture 16.4).
     let rules = rules_between(
-        "### 16.4 The engineer's determination",
+        "### 16.4 The user's determination",
         "## 17. Result contract",
     );
     let rows = rows_under(rules, "| Part of `OverrideResult` | Content |");

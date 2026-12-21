@@ -184,7 +184,7 @@ fn defaults_cannot_produce_a_pass() {
         serde_json::from_value(json!({ "reach": 8.3, "offset": 0.0 })).unwrap();
     assert_eq!(through_origin.offset, Some(0.0));
 
-    // What the engineer determines has no default, and a conversion the
+    // What the user determines has no default, and a conversion the
     // tool cannot derive has no default value. An element as stored holds
     // no override; an override has no kind until it is given one; an
     // override with its kind alone enters nothing; a criterion entered
@@ -274,7 +274,7 @@ fn defaults_cannot_produce_a_pass() {
 
 /// Architecture 22.2, 19.3 (item 7) and 20.1: each of the four compliance
 /// choices is one typed field of the study settings that is `null` until
-/// the engineer enters it. The model holds no default of its own: the
+/// the user enters it. The model holds no default of its own: the
 /// default is that of the catalogue, and "not entered" stays distinct from
 /// the same option entered.
 #[test]
@@ -413,7 +413,7 @@ fn element_templates_are_unset_and_distinct() {
 }
 
 // ---------------------------------------------------------------------------
-// The engineer's determination, assumptions and notes
+// The user's determination, assumptions and notes
 // ---------------------------------------------------------------------------
 
 /// The values of a TypeScript union of string literals, in the order
@@ -471,12 +471,12 @@ fn keys_in_order<T: serde::Serialize>(value: &T) -> Vec<String> {
 #[test]
 fn override_model_matches_the_architecture() {
     let section = rules_between(
-        "### 16.4 The engineer's determination",
+        "### 16.4 The user's determination",
         "## 17. Result contract",
     );
     let cfg = ts_rs::Config::default();
 
-    let kinds = first_names(&rows_under(section, "| `kind` | The engineer determines |"));
+    let kinds = first_names(&rows_under(section, "| `kind` | The user determines |"));
     assert_eq!(kinds, ["calculation", "notSubject", "ownEvaluation"]);
     assert_eq!(
         union_values(&OverrideKind::export_to_string(&cfg).unwrap()),
@@ -580,7 +580,7 @@ fn element_override_is_stored_as_entered() {
         relay.elements[0].element_override.clone()
     };
 
-    // Nothing determined by the engineer.
+    // Nothing determined by the user.
     assert_eq!(read(Value::Null), None);
 
     // The kind alone: nothing else is entered, and every key is written.
@@ -677,7 +677,7 @@ fn element_override_is_stored_as_entered() {
 }
 
 /// Architecture 22.4 and 20.1: the assumptions and the notes of the
-/// engineer are two lists of the project, empty until an entry is made,
+/// user are two lists of the project, empty until an entry is made,
 /// with the fields of the rules under their names.
 #[test]
 fn assumptions_and_notes_are_lists_of_the_project() {
@@ -686,7 +686,7 @@ fn assumptions_and_notes_are_lists_of_the_project() {
     assert_eq!(empty["basisNotes"], json!([]));
 
     let section = rules_between(
-        "### 22.4 Assumptions and notes of the engineer",
+        "### 22.4 Assumptions and notes of the user",
         "### 22.5 What the report prints",
     );
     let assumption = UserAssumption {
@@ -964,7 +964,7 @@ fn full_project_exercises_every_variant() {
         "\"capabilitySum\":\"vectorAtRatedPowerFactor\"",
         "\"reactiveWithSynchronous\":\"addAt130Percent\"",
         "\"parallelExportPaths\":null",
-        // the engineer's determination: none, the three kinds, every field
+        // the user's determination: none, the three kinds, every field
         // of a calculation, an election, the statements
         "\"elementOverride\":null",
         "\"kind\":\"calculation\"",
@@ -981,7 +981,7 @@ fn full_project_exercises_every_variant() {
         "\"statementType\":\"doesNotTripGenerator\"",
         "\"statementType\":\"schemeCannotTripOnLossOfComms\"",
         "\"statementType\":null",
-        // assumptions and notes of the engineer
+        // assumptions and notes of the user
         "\"assumptions\":[{",
         "\"appliesTo\":[\"sst\",\"e51u\"]",
         "\"appliesTo\":[]",
@@ -2042,7 +2042,7 @@ fn fingerprint_ignores_layout_and_follows_study_data() {
     assert_eq!(study_fingerprint_json(&json).unwrap(), base);
 }
 
-/// Architecture 21.2: everything the engineer chose or determined is part
+/// Architecture 21.2: everything the user chose or determined is part
 /// of the fingerprint, so that a report is tied to the basis it prints.
 ///
 /// The test walks the written sample and makes every change it can, one at
@@ -2053,7 +2053,7 @@ fn fingerprint_ignores_layout_and_follows_study_data() {
 /// 3.1), where it stays. A field that drops out of the fingerprint fails
 /// here, whichever it is.
 #[test]
-fn fingerprint_follows_what_the_engineer_chose_or_determined() {
+fn fingerprint_follows_what_the_user_chose_or_determined() {
     use serde::Deserialize;
 
     let project = samples::full_project();
@@ -2775,7 +2775,7 @@ fn every_numeric_input_has_a_field_spec() {
         }
     }
     // An override that is not entered cannot be opened by the exploration,
-    // because it has no kind until the engineer gives it one: every
+    // because it has no kind until the user gives it one: every
     // template is explored once more with an override.
     let with_override: Vec<Value> = catalog
         .element_templates
@@ -3305,12 +3305,12 @@ fn status_text(
         (S::Compliant, Some(K::Calculation)) => ("Compliant (override)", true),
         (S::NonCompliant, None) => ("Non-compliant", false),
         (S::NonCompliant, Some(K::Calculation)) => ("Non-compliant (override)", true),
-        (S::NotApplicable, Some(K::NotSubject)) => ("Not applicable (engineer's statement)", true),
+        (S::NotApplicable, Some(K::NotSubject)) => ("Not applicable (user's statement)", true),
         (S::NotApplicable, Some(K::Calculation)) if !same_without => {
             ("Not applicable (override)", true)
         }
         (S::NotApplicable, None | Some(K::Calculation)) => ("Not applicable", false),
-        (S::EntityEvaluated, Some(K::OwnEvaluation)) => ("Evaluated by the engineer", true),
+        (S::EntityEvaluated, Some(K::OwnEvaluation)) => ("Evaluated by the user", true),
         (S::Incomplete, _) => ("Incomplete", false),
         (S::NotSupported, _) => ("Not supported", false),
         (S::Excluded, Some(K::Calculation)) if !same_without => ("Excluded (override)", true),
@@ -3325,7 +3325,7 @@ fn status_text(
 /// the order of their list, then the elected option or the override of the
 /// element and its exclusion claim. `None` for a key the record cannot hold
 /// for the element: an id that the catalogue does not have, the entry of
-/// another element, an assumption of the engineer (`user:<id>`, part 6,
+/// another element, an assumption of the user (`user:<id>`, part 6,
 /// which a fixture does not state).
 fn basis_rank(catalog: &Catalog, key: &str, element_id: &str) -> Option<(u8, usize)> {
     if key == "configurations" {
@@ -3979,7 +3979,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     }
                 }
                 // Formed by the calculation. All are selections of the
-                // engineer; the state of two of them is in the project.
+                // user; the state of two of them is in the project.
                 "input" => {
                     assert!(
                         catalog.basis_inputs.iter().any(|input| input.id == id),
@@ -4542,7 +4542,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
 
         // An Error on the element's own record (architecture 16.1, rule 5)
         // gives `Incomplete`, `model-error`, unless rule 2 decided before
-        // it. With a statement or an own evaluation of the engineer (rules
+        // it. With a statement or an own evaluation of the user (rules
         // 3 and 4) the run without the override shows it.
         let own_error_decides = |code: &str| match kind {
             Some(OverrideKind::NotSubject | OverrideKind::OwnEvaluation) => {
@@ -5479,7 +5479,7 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
                 let element = element(case, "r2-51");
                 element["status"] = json!("notApplicable");
                 element["statusCode"] = json!("not-subject-by-statement");
-                element["statusText"] = json!("Not applicable (engineer's statement)");
+                element["statusText"] = json!("Not applicable (user's statement)");
                 element["byOverride"] = json!(true);
             },
             "the override lacks [\"reason\"]",
@@ -7075,7 +7075,7 @@ fn codes_are_closed_sets() {
     let listed: Vec<NotSupportedCode> = catalog.not_supported.iter().map(|n| n.code).collect();
     assert_eq!(listed, NotSupportedCode::ALL);
     // The sizes of the three sets (architecture 18, 16.2 and 16.3).
-    assert_eq!(DiagnosticCode::ALL.len(), 77);
+    assert_eq!(DiagnosticCode::ALL.len(), 78);
     assert_eq!(StatusCode::ALL.len(), 21);
     assert_eq!(NotSupportedCode::ALL.len(), 6);
     // The JSON form is the kebab-case code, and nothing else is accepted.
