@@ -15,9 +15,9 @@ use serde::Serialize;
 use crate::catalog::{
     assumptions_register, choices, Assumption, BasisOrigin, ChoiceId, ChoiceInfo, DiagnosticCode,
 };
+use crate::configurations::{mw_quantity, Generated};
 use crate::model::{
-    BasisNote, Component, ConfigurationChange, Project, ProtectionElement, StudySettings,
-    UserAssumption,
+    BasisNote, Component, Project, ProtectionElement, StudySettings, UserAssumption,
 };
 use crate::result::{
     BasisEntry, BasisKind, BasisSource, Diagnostic, InputRef, RefTarget, Severity, UserNote,
@@ -40,20 +40,21 @@ pub(crate) struct StudyRecord {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// The record of a project before any element is evaluated.
+/// The record of a project before any element is evaluated, with the
+/// operating configurations the engine generated for it.
 ///
 /// Which elements a choice affects and which entries of the register are
 /// applied is found by the calculation. Without it the record lists every
 /// choice with the option in effect and the whole register, each with an
 /// empty `applies_to`, so that nothing the software assumes is left out and
 /// a note of the user is held against the state of its entry.
-pub(crate) fn study_record(project: &Project) -> StudyRecord {
+pub(crate) fn study_record(project: &Project, generated: &Generated) -> StudyRecord {
     let mut diagnostics = Vec::new();
     let mut basis: Vec<BasisEntry> = choices()
         .iter()
         .filter_map(|choice| choice_entry(choice, &project.study))
         .collect();
-    basis.push(configurations_entry(project));
+    basis.push(configurations_entry(generated));
     let open = breakers_drawn_open(project);
     basis.extend(
         assumptions_register()
@@ -223,103 +224,93 @@ fn choice_entry(choice: &ChoiceInfo, study: &StudySettings) -> Option<BasisEntry
     })
 }
 
-/// The one entry `configurations` (architecture 7, item 15, and the table
-/// of the kinds of architecture 22).
+/// The one entry `configurations` (architecture 7, item 15, and the row of
+/// the table of the kinds of architecture 22), from the list the engine
+/// generated.
 ///
-/// With nothing stored that can be in effect (no dependence that names a
-/// unit, no change that de-selects a state and no entered Real Power) the
-/// entry is that of the rules: the default of the software.
-///
-/// Otherwise this is a stand-in until the states are generated
-/// (architecture 7, items 3 to 5). It reads the stored entries as they
-/// stand and checks none of them against a generated state: every
-/// dependence that names a unit is taken as in effect and every change as
-/// applied to the state with exactly its units in service. The entry is
-/// then marked as selected by the user, so that what is stored never reads
-/// as the default of the software. It does not form the state `invalid`,
-/// it does not leave out an entry that is not applied, it lists the changes
-/// in the order of the file and not in the order of the states, and its
-/// reference names a state by its id and not by its name.
-fn configurations_entry(project: &Project) -> BasisEntry {
-    let stored = &project.operating_configurations;
-    let position = |id: &str| project.nodes.iter().position(|node| node.id == id);
-    let name = |id: &str| -> String {
-        (project.nodes.iter())
-            .find(|node| node.id == id)
-            .map(|node| name_or_id(&node.name, id))
-            .unwrap_or(id)
-            .to_string()
-    };
-    // Each id once, in file order; an id that names no node after these,
-    // in the order entered.
-    let in_file_order = |ids: &[String]| -> Vec<String> {
-        let mut once: Vec<&String> = Vec::new();
-        for id in ids {
-            if !once.contains(&id) {
-                once.push(id);
-            }
-        }
-        once.sort_by_key(|id| position(id).unwrap_or(usize::MAX));
-        once.into_iter().cloned().collect()
-    };
-    // The id of the state an entry names (architecture 7, item 4).
-    let state_id = |change: &ConfigurationChange| -> String {
-        if change.in_service.is_empty() {
-            format!("out:{}", in_file_order(&change.out_of_service).join("+"))
-        } else {
-            in_file_order(&change.in_service).join("+")
-        }
-    };
-
+/// Nothing in effect (no dependence in effect, no state de-selected and no
+/// entered Real Power applied): the default of the software. A stored entry
+/// that is not applied, and an applied entry that changes nothing, leave it
+/// so. Otherwise, and while `unit-dependence-invalid` stands, it is a
+/// selection of the user. While that Error stands no sentence says that
+/// configurations were evaluated.
+fn configurations_entry(generated: &Generated) -> BasisEntry {
+    let states = || generated.groups.iter().flat_map(|group| &group.states);
+    // The items of the state, with what the reference gives for each.
     let mut items = Vec::new();
     let mut references = Vec::new();
-    for dependence in &stored.dependences {
-        if dependence.runs_only_with.is_empty() {
-            continue;
-        }
-        let mut named: Vec<&str> = Vec::new();
-        for id in &dependence.runs_only_with {
-            if !named.contains(&id.as_str()) {
-                named.push(id);
-            }
-        }
-        items.push(format!("dep:{}={}", dependence.unit, named.join("+")));
+    for dependence in &generated.dependences {
+        let named: Vec<&str> = (dependence.runs_only_with.iter())
+            .map(|unit| unit.id.as_str())
+            .collect();
+        items.push(format!("dep:{}={}", dependence.unit.id, named.join("+")));
     }
-    let deselected = stored.changes.iter().any(|change| !change.evaluated);
-    for change in stored.changes.iter().filter(|change| !change.evaluated) {
-        let id = state_id(change);
-        references.push(format!("{id}: {}", change.reason));
-        items.push(format!("off:{id}"));
+    // A text that is entered after ": ", or nothing where it is empty.
+    let with = |head: String, entered: &str| {
+        if entered.trim().is_empty() {
+            head
+        } else {
+            format!("{head}: {entered}")
+        }
+    };
+    let mut deselected = false;
+    for state in states().map(|state| &state.summary) {
+        if !state.evaluated {
+            deselected = true;
+            items.push(format!("off:{}", state.id));
+            references.push(with(state.name.clone(), &state.reason));
+        }
     }
+    // An applied Real Power, also on a de-selected state; it was used where
+    // the state is evaluated.
     let mut used = false;
-    for change in &stored.changes {
-        let id = state_id(change);
-        for item in &change.real_power {
-            used |= change.evaluated;
-            references.push(format!("{id}, {}: {}", name(&item.unit), item.reference));
-            items.push(format!("mw:{id}:{}={:.2} MW", item.unit, item.mw));
+    for state in states() {
+        for power in &state.real_power {
+            let Some(entered) = &power.entered else {
+                continue;
+            };
+            used |= state.summary.evaluated;
+            items.push(format!(
+                "mw:{}:{}={}",
+                state.summary.id,
+                power.unit.id,
+                mw_quantity(entered.mw).text
+            ));
+            references.push(with(
+                format!("{}, {}", state.summary.name, power.unit.name),
+                &entered.reference,
+            ));
         }
     }
 
-    let in_effect = !items.is_empty();
-    let mut statement = if deselected {
-        "Only the operating configurations left selected by the user were evaluated."
-    } else {
-        "Every operating configuration that the units and their dependences allow was evaluated."
-    }
-    .to_string();
-    if used {
-        statement.push_str(
-            " A Real Power entered by the user was used in place of the Real Power basis of a unit.",
-        );
-    }
-    let (state, reference) = if !in_effect {
+    let in_effect = generated.invalid || !items.is_empty();
+    let (statement, state, reference) = if generated.invalid {
         (
-            "generated".to_string(),
-            "Design rules, section 7, items 3, 4 and 8 (design decision D2)".to_string(),
+            "No operating configuration was formed: a unit dependence is invalid.".to_string(),
+            "invalid".to_string(),
+            String::new(),
         )
     } else {
-        (items.join("; "), references.join("; "))
+        let mut statement = if deselected {
+            "Only the operating configurations left selected by the user were evaluated."
+        } else {
+            "Every operating configuration that the units and their dependences allow was evaluated."
+        }
+        .to_string();
+        if used {
+            statement.push_str(
+                " A Real Power entered by the user was used in place of the Real Power basis of a unit.",
+            );
+        }
+        if in_effect {
+            (statement, items.join("; "), references.join("; "))
+        } else {
+            (
+                statement,
+                "generated".to_string(),
+                "Design rules, section 7, items 3, 4 and 8 (design decision D2)".to_string(),
+            )
+        }
     };
     BasisEntry {
         key: "configurations".to_string(),
@@ -404,7 +395,7 @@ fn elements_of(component: &Component) -> &[ProtectionElement] {
 }
 
 /// A name for the reader, or the id where no name is entered.
-fn name_or_id<'a>(name: &'a str, id: &'a str) -> &'a str {
+pub(crate) fn name_or_id<'a>(name: &'a str, id: &'a str) -> &'a str {
     if name.trim().is_empty() {
         id
     } else {
