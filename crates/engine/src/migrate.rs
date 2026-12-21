@@ -1885,13 +1885,21 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
             // written out.
             if !function.contains_key("voltageUnit") {
                 function.insert("voltageUnit".to_string(), json!(V1_VOLTAGE_UNIT));
-                default_written(notes, format!("{path}.function.voltageUnit"), V1_VOLTAGE_UNIT);
+                default_written(
+                    notes,
+                    format!("{path}.function.voltageUnit"),
+                    V1_VOLTAGE_UNIT,
+                );
             }
         }
         "voltageRestrained" => {
             if !function.contains_key("voltageUnit") {
                 function.insert("voltageUnit".to_string(), json!(V1_VOLTAGE_UNIT));
-                default_written(notes, format!("{path}.function.voltageUnit"), V1_VOLTAGE_UNIT);
+                default_written(
+                    notes,
+                    format!("{path}.function.voltageUnit"),
+                    V1_VOLTAGE_UNIT,
+                );
             }
             // An absent key is the version 1 default of 0.25; a key that is
             // present and empty stays "not entered".

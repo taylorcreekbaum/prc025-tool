@@ -1016,9 +1016,7 @@ fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
                 // A CT or VT that is not wired: at the relay, at the input.
                 // A power connection that is not drawn is no missing
                 // input, and a missing input names no port (17.3, item 1).
-                MissingKind::Connection => {
-                    at.target == RefTarget::Node && relay_input(&at.path)
-                }
+                MissingKind::Connection => at.target == RefTarget::Node && relay_input(&at.path),
                 MissingKind::Component => {
                     (at.target == RefTarget::Node && at.path.is_empty())
                         || (at.target == RefTarget::Project && at.path == "nodes")
@@ -2000,7 +1998,10 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
     }
     assert_eq!(entry.state, items.join("; "));
     let deselected = states().any(|state| !state.evaluated);
-    assert!(deselected && used, "the sample shows a de-selection and an entered Real Power");
+    assert!(
+        deselected && used,
+        "the sample shows a de-selection and an entered Real Power"
+    );
     assert_eq!(
         entry.statement,
         "Only the operating configurations left selected by the user were evaluated. A Real Power entered by the user was used in place of the Real Power basis of a unit."
@@ -2116,11 +2117,19 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
         assert_eq!(marked.len(), usize::from(!available.is_empty()), "{id}");
         for option in &marked {
             let margin = |option: &OptionResult| option.margin_percent.as_ref().map(|m| m.value);
-            assert!(available.iter().all(|other| margin(other) <= margin(option)), "{id}");
+            assert!(
+                available
+                    .iter()
+                    .all(|other| margin(other) <= margin(option)),
+                "{id}"
+            );
             assert_eq!(option.availability, Availability::Available, "{id}");
         }
     }
-    assert!(merged > 0, "the sample shows no configuration that stands for another");
+    assert!(
+        merged > 0,
+        "the sample shows no configuration that stands for another"
+    );
 }
 
 /// Architecture 7, item 15, and 22: the entry `configurations` is the
@@ -2152,14 +2161,13 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
     let entry = entry_of(&evaluation, "configurations");
     assert_eq!(entry.source, BasisSource::UserSelected);
     assert_eq!(entry.origin, BasisOrigin::UserChoice);
-    assert_eq!(
-        entry.state,
-        "dep:g2=g1; off:out:g1+g2; mw:g1:g1=650.00 MW"
-    );
+    assert_eq!(entry.state, "dep:g2=g1; off:out:g1+g2; mw:g1:g1=650.00 MW");
     assert_eq!(entry.statement, format!("{SELECTED} {REAL_POWER}"));
     let stored = &project.operating_configurations;
     assert!(entry.reference.contains(&stored.changes[1].reason));
-    assert!(entry.reference.contains(&stored.changes[0].real_power[0].reference));
+    assert!(entry
+        .reference
+        .contains(&stored.changes[0].real_power[0].reference));
     assert!(!entry.extends_table1 && entry.effect.is_none());
 
     // Each of the three alone, and what changes nothing.
@@ -2173,7 +2181,9 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
     };
     let selected = BasisSource::UserSelected;
     assert_eq!(
-        recorded(&|stored| stored.dependences = project.operating_configurations.dependences.clone()),
+        recorded(
+            &|stored| stored.dependences = project.operating_configurations.dependences.clone()
+        ),
         (selected, "dep:g2=g1".to_string(), ALL.to_string())
     );
     let off = stored.changes[1].clone();
@@ -2184,7 +2194,11 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
     let entered = stored.changes[0].clone();
     assert_eq!(
         recorded(&|stored| stored.changes = vec![entered.clone()]),
-        (selected, "mw:g1:g1=650.00 MW".to_string(), format!("{ALL} {REAL_POWER}"))
+        (
+            selected,
+            "mw:g1:g1=650.00 MW".to_string(),
+            format!("{ALL} {REAL_POWER}")
+        )
     );
     // A Real Power on a state that is not evaluated is listed and was used
     // by no option.
@@ -2195,7 +2209,11 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
                 ..entered.clone()
             }]
         }),
-        (selected, "off:g1; mw:g1:g1=650.00 MW".to_string(), SELECTED.to_string())
+        (
+            selected,
+            "off:g1; mw:g1:g1=650.00 MW".to_string(),
+            SELECTED.to_string()
+        )
     );
     // A dependence that names no unit and a change that neither de-selects
     // its state nor holds a Real Power leave the entry as it is.
@@ -2211,7 +2229,11 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
                 ..ConfigurationChange::default()
             }];
         }),
-        (BasisSource::SoftwareDefault, "generated".to_string(), ALL.to_string())
+        (
+            BasisSource::SoftwareDefault,
+            "generated".to_string(),
+            ALL.to_string()
+        )
     );
 
     let open: Vec<&str> = project

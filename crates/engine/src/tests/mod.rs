@@ -1704,7 +1704,11 @@ fn a_list_is_not_read_as_an_object() {
         // without an entry, as the list it was before the states were
         // generated, or as a list of its two lists; an entry of each of
         // its lists; the record of the confirmation; a migration note.
-        ("operatingConfigurations", json!([]), "operatingConfigurations"),
+        (
+            "operatingConfigurations",
+            json!([]),
+            "operatingConfigurations",
+        ),
         (
             "operatingConfigurations",
             json!([[], []]),
@@ -2409,7 +2413,10 @@ fn fingerprint_follows_what_the_user_chose_or_determined() {
     // The record of the sample holds the fingerprint of the inputs it was
     // written for.
     assert_eq!(
-        project.confirmation.as_ref().map(|c| c.fingerprint.as_str()),
+        project
+            .confirmation
+            .as_ref()
+            .map(|c| c.fingerprint.as_str()),
         Some(base.as_str())
     );
 
@@ -6489,9 +6496,17 @@ fn v1_defaults_written_by_the_step_are_noted() {
                 study(),
                 voltage_input(0, 1),
                 at(0, "elements[0].function.curve.family", "ieeeVeryInverse"),
-                at(0, "elements[2].function.voltageUnit", "secondaryVoltsLineToLine"),
+                at(
+                    0,
+                    "elements[2].function.voltageUnit",
+                    "secondaryVoltsLineToLine",
+                ),
                 at(0, "elements[2].function.restraint", "0.25"),
-                at(0, "elements[3].function.voltageUnit", "secondaryVoltsLineToLine"),
+                at(
+                    0,
+                    "elements[3].function.voltageUnit",
+                    "secondaryVoltsLineToLine",
+                ),
             ],
         ),
         // Every transformer holds its role.
@@ -6506,7 +6521,11 @@ fn v1_defaults_written_by_the_step_are_noted() {
             vec![
                 study(),
                 voltage_input(0, 1),
-                at(0, "elements[2].function.voltageUnit", "secondaryVoltsLineToLine"),
+                at(
+                    0,
+                    "elements[2].function.voltageUnit",
+                    "secondaryVoltsLineToLine",
+                ),
                 at(1, "secondaryA", "5 A"),
                 at(1, "connection", "wye"),
                 at(2, "secondaryA", "5 A"),
@@ -6649,9 +6668,21 @@ fn v1_defaults_written_by_the_step_are_noted() {
             "atCalculatedVoltage",
             json!("atCalculatedVoltage"),
         ),
-        ("nodes[0].component.secondaryA".to_string(), "5 A", json!(5.0)),
-        ("nodes[0].component.connection".to_string(), "wye", json!("wye")),
-        ("nodes[1].component.ratioSecondary".to_string(), "1", json!(1.0)),
+        (
+            "nodes[0].component.secondaryA".to_string(),
+            "5 A",
+            json!(5.0),
+        ),
+        (
+            "nodes[0].component.connection".to_string(),
+            "wye",
+            json!("wye"),
+        ),
+        (
+            "nodes[1].component.ratioSecondary".to_string(),
+            "1",
+            json!(1.0),
+        ),
         ("nodes[2].component.role".to_string(), "gsu", json!("gsu")),
         ("nodes[3].component.role".to_string(), "gsu", json!("gsu")),
         ("nodes[4].component.unitCount".to_string(), "1", json!(1)),
@@ -7199,7 +7230,11 @@ fn v1_dropped_keys_never_go_without_a_word() {
         ),
     ] {
         let loaded = load_project(&file(study.clone(), element, line)).unwrap();
-        assert_eq!(beside_defaults(&loaded), Vec::<&LoadWarning>::new(), "{study}");
+        assert_eq!(
+            beside_defaults(&loaded),
+            Vec::<&LoadWarning>::new(),
+            "{study}"
+        );
         // The two defaults that the step wrote into this file are another
         // matter (item 1): the comparison of the restraint and the voltage
         // basis of the voltage input of the relay.
@@ -8056,4 +8091,272 @@ fn rules_name_no_removed_code() {
             "docs/architecture.md still names {name}"
         );
     }
+}
+
+/// Architecture 7, items 1, 2, 5 and 6, and 20.2, step 4: a file of
+/// format 2 states its dependences, its changes, the record of the
+/// confirmation and the notes of a migration with the keys of the rules.
+/// A change that holds nothing but its units is evaluated and has no
+/// reason and no Real Power; the Real Power of an item is a required
+/// number.
+///
+/// Fails when a key of the rules is not read or is read under another
+/// name, when a change without `evaluated` is read as de-selected (a
+/// state would leave the evaluation by a key the file does not hold),
+/// and when an item of `realPower` without `mw`, or with an empty one,
+/// loads: the Real Power basis of a unit would be replaced by a number
+/// that the file does not state.
+#[test]
+fn configuration_entries_are_read_as_the_file_states_them() {
+    let file = |configurations: Value| {
+        json!({
+            "schemaVersion": 2,
+            "operatingConfigurations": configurations,
+            "confirmation": {
+                "by": "A. Engineer",
+                "date": "2026-02-01",
+                "fingerprint": "0f",
+                "engineVersion": "0.1.0",
+                "states": ["g1", "out:g1"]
+            },
+            "migrationNotes": [{ "path": "study", "message": "A note" }]
+        })
+        .to_string()
+    };
+    let loaded = load_project(&file(json!({
+        "dependences": [{ "unit": "g3", "runsOnlyWith": ["g1", "g2"] }],
+        "changes": [
+            { "inService": ["g1"], "outOfService": ["g2", "g3"] },
+            {
+                "inService": ["g1", "g3"],
+                "outOfService": ["g2"],
+                "evaluated": false,
+                "reason": "A reason",
+                "realPower": [{ "unit": "g3", "mw": 20.0, "reference": "A reference" }]
+            }
+        ]
+    })))
+    .unwrap();
+    assert_eq!(loaded.warnings, []);
+    let text = |texts: &[&str]| -> Vec<String> { texts.iter().map(|t| t.to_string()).collect() };
+    assert_eq!(
+        loaded.project.operating_configurations,
+        OperatingConfigurations {
+            dependences: vec![UnitDependence {
+                unit: "g3".to_string(),
+                runs_only_with: text(&["g1", "g2"]),
+            }],
+            changes: vec![
+                ConfigurationChange {
+                    in_service: text(&["g1"]),
+                    out_of_service: text(&["g2", "g3"]),
+                    evaluated: true,
+                    reason: String::new(),
+                    real_power: Vec::new(),
+                },
+                ConfigurationChange {
+                    in_service: text(&["g1", "g3"]),
+                    out_of_service: text(&["g2"]),
+                    evaluated: false,
+                    reason: "A reason".to_string(),
+                    real_power: vec![UnitRealPower {
+                        unit: "g3".to_string(),
+                        mw: 20.0,
+                        reference: "A reference".to_string(),
+                    }],
+                },
+            ],
+        }
+    );
+    assert_eq!(
+        loaded.project.confirmation,
+        Some(Confirmation {
+            by: "A. Engineer".to_string(),
+            date: "2026-02-01".to_string(),
+            fingerprint: "0f".to_string(),
+            engine_version: "0.1.0".to_string(),
+            states: text(&["g1", "out:g1"]),
+        })
+    );
+    assert_eq!(
+        loaded.project.migration_notes,
+        [MigrationNote {
+            path: "study".to_string(),
+            message: "A note".to_string(),
+        }]
+    );
+    // A project without the keys has no entry, no record and no note; the
+    // change that `Default` gives is evaluated, like one read from a file.
+    let empty = load_project(r#"{"schemaVersion":2}"#).unwrap().project;
+    assert_eq!(
+        empty.operating_configurations,
+        OperatingConfigurations::default()
+    );
+    assert!(empty.operating_configurations.dependences.is_empty());
+    assert!(empty.operating_configurations.changes.is_empty());
+    assert_eq!(empty.confirmation, None);
+    assert!(empty.migration_notes.is_empty());
+    assert!(ConfigurationChange::default().evaluated);
+
+    // The Real Power of an item is required.
+    let item = "operatingConfigurations.changes[0].realPower[0]";
+    for (real_power, message) in [
+        (
+            json!({ "unit": "g3", "reference": "A reference" }),
+            format!("{item}: missing field `mw`"),
+        ),
+        (
+            json!({ "unit": "g3", "mw": null, "reference": "A reference" }),
+            format!("{item}.mw: invalid type: null, expected f64"),
+        ),
+        (
+            json!({ "unit": "g3", "mw": "20", "reference": "A reference" }),
+            format!("{item}.mw: invalid type: string \"20\", expected f64"),
+        ),
+    ] {
+        let refused = invalid_project(&file(json!({
+            "changes": [{ "inService": ["g1", "g3"], "realPower": [real_power] }]
+        })));
+        assert_eq!(refused, message);
+    }
+}
+
+/// Words used (architecture, before statement 1; owner's addition of
+/// 2026-12-20): the tool does not assume that the user is an engineer, and
+/// every text it shows says "the user". The word stands only in
+/// "engineering" and in the one sentence of the generated document that
+/// says so.
+///
+/// Fails when a text of the catalogue, a message of the migration, a
+/// declaration or a comment of a generated TypeScript binding (a type
+/// name, a field name, a doc comment), or the generated document calls
+/// the person at the tool an engineer; and when a type that is exported
+/// to TypeScript is not reached from the roots this test reads.
+#[test]
+fn the_tool_says_the_user_and_not_the_engineer() {
+    // Every place where the word stands outside "engineering", with its
+    // line. `EngineError`, the error type of the engine, holds the letters
+    // without the word.
+    fn found(text: &str) -> Vec<String> {
+        let lower = text.to_ascii_lowercase();
+        (lower.match_indices("engineer"))
+            .filter(|(at, word)| {
+                !lower[at + word.len()..].starts_with("ing")
+                    && !text[*at..].starts_with("EngineError")
+            })
+            .map(|(at, _)| {
+                let from = text[..at].rfind('\n').map_or(0, |start| start + 1);
+                let to = text[at..].find('\n').map_or(text.len(), |end| at + end);
+                text[from..to].trim().to_string()
+            })
+            .collect()
+    }
+    let none = Vec::<String>::new();
+    // The check finds the word where it stands, also with a capital, and
+    // passes the three forms that are not the word.
+    assert_eq!(
+        found("selected by the engineer;\nthe Engineer's own").len(),
+        2
+    );
+    assert_eq!(
+        found("engineeringJudgement, Engineering basis, EngineError"),
+        none
+    );
+
+    // The catalogue, as the interface receives it.
+    assert_eq!(found(&serde_json::to_string(&catalog()).unwrap()), none);
+
+    // The migration: every message that a stored version 1 file gives,
+    // and the source of the step with the messages no stored file gives.
+    for (name, file) in V1_CASES.iter().chain([("project-v1", V1_FIXTURE)].iter()) {
+        let loaded = load_project(file).unwrap();
+        for warning in &loaded.warnings {
+            assert_eq!(found(&warning.message), none, "{name}: {}", warning.path);
+        }
+        for note in &loaded.project.migration_notes {
+            assert_eq!(found(&note.message), none, "{name}: {}", note.path);
+        }
+    }
+    assert_eq!(found(include_str!("../migrate.rs")), none);
+
+    // The TypeScript bindings: every declaration that is reached from the
+    // roots of the contract, with its comments.
+    struct Declarations {
+        cfg: ts_rs::Config,
+        seen: BTreeSet<std::any::TypeId>,
+        texts: Vec<(String, String)>,
+    }
+    impl ts_rs::TypeVisitor for Declarations {
+        fn visit<T: TS + 'static + ?Sized>(&mut self) {
+            if T::output_path().is_none() || !self.seen.insert(std::any::TypeId::of::<T>()) {
+                return;
+            }
+            let declaration = T::export_to_string(&self.cfg).unwrap();
+            self.texts.push((T::name(&self.cfg), declaration));
+            T::visit_dependencies(self);
+        }
+    }
+    let mut declarations = Declarations {
+        cfg: ts_rs::Config::default(),
+        seen: BTreeSet::new(),
+        texts: Vec::new(),
+    };
+    {
+        use ts_rs::TypeVisitor;
+        declarations.visit::<Project>();
+        declarations.visit::<Evaluation>();
+        declarations.visit::<Catalog>();
+        declarations.visit::<LoadedProject>();
+        declarations.visit::<ExampleProject>();
+    }
+    for (name, declaration) in &declarations.texts {
+        assert_eq!(found(name), none);
+        assert_eq!(found(declaration), none, "the binding of {name}");
+    }
+    // No exported type is left out: every type that the sources of the
+    // engine mark for export is among those the roots reach.
+    let reached: BTreeSet<&str> = (declarations.texts.iter())
+        .map(|(name, _)| name.as_str())
+        .collect();
+    let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut marked = 0;
+    for directory in [sources.clone(), sources.join("model")] {
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for (at, _) in source.match_indices("#[ts(export") {
+                let name = (source[at..].lines())
+                    .find_map(|line| {
+                        let line = line.trim_start();
+                        (line.strip_prefix("pub struct "))
+                            .or_else(|| line.strip_prefix("pub enum "))
+                    })
+                    .and_then(|rest| rest.split([' ', '{', '(', '<', ';']).next())
+                    .unwrap_or_else(|| panic!("{}: a mark without a type", path.display()));
+                // The mark inside the macro of the code tables stands for
+                // the enumerations of the codes, which the catalogue names.
+                if name.starts_with('$') {
+                    continue;
+                }
+                assert!(
+                    reached.contains(name),
+                    "{name} is exported and not read here"
+                );
+                marked += 1;
+            }
+        }
+    }
+    assert!(marked > 200, "{marked} types are marked for export");
+
+    // The generated document holds the word once: in the sentence that
+    // says what the tool does not assume.
+    let document = found(&engineering_basis_markdown());
+    assert_eq!(document.len(), 1, "{document:?}");
+    assert!(
+        document[0].ends_with("The tool does not assume that the user is an engineer."),
+        "{document:?}"
+    );
 }
