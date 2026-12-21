@@ -740,7 +740,7 @@ pub fn full_project() -> Project {
         confirmation: None,
         // As a project converted from a version 1 file keeps them.
         migration_notes: vec![MigrationNote {
-            path: s("nodes[VT_INDEX].component.ratioSecondary"),
+            path: s("nodes[20].component.ratioSecondary"),
             message: s("Not entered in the version 1 file; the version 1 default 1 was written."),
         }],
     };

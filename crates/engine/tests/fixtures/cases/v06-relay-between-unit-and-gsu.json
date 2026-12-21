@@ -314,7 +314,7 @@
     "basis": {
       "configurations": {
         "source": "softwareDefault",
-        "state": "enumerated"
+        "state": "generated"
       }
     },
     "elements": {

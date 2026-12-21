@@ -2,7 +2,7 @@
   "id": "vb12-51vr-at-calculated-voltage",
   "title": "51V-R with the comparison at the option's voltage deciding: the margin is that of the effective pickup",
   "source": "Verification finding VB-12",
-  "notes": "Pickup 45,000 A; full restraint voltage 115 V x 200 = 23.0 kV; restraint characteristic linear from (0.25, 0.25) to (1, 1). Option 2a: V = 20.810 kV, v = m = 0.9048, effective pickup 40,714.3 A, limit 42,991.2 A. Option 2b: V = 21.896 kV, v = m = 0.9520, effective pickup 42,840.6 A, limit 40,857.3 A. The comparison at the option's voltage decides (option atCalculatedVoltage of the choice restrained-overcurrent-voltage, selected by the engineer): 2a is not met and its margin is 100 x (40,714.3 - 42,991.2) / 42,991.2 = -5.3 %, not the +4.7 % of the pickup setting; 2b is met with +4.9 %. The margin always has the sign of the outcome. Every configuration of every option reports v, m and the effective pickup.",
+  "notes": "Pickup 45,000 A; full restraint voltage 115 V x 200 = 23.0 kV; restraint characteristic linear from (0.25, 0.25) to (1, 1). Option 2a: V = 20.810 kV, v = m = 0.9048, effective pickup 40,714.3 A, limit 42,991.2 A. Option 2b: V = 21.896 kV, v = m = 0.9520, effective pickup 42,840.6 A, limit 40,857.3 A. The comparison at the option's voltage decides (option atCalculatedVoltage of the choice restrained-overcurrent-voltage, selected by the user): 2a is not met and its margin is 100 x (40,714.3 - 42,991.2) / 42,991.2 = -5.3 %, not the +4.7 % of the pickup setting; 2b is met with +4.9 %. The margin always has the sign of the outcome. Every configuration of every option reports v, m and the effective pickup.",
   "project": {
     "schemaVersion": 2,
     "info": {

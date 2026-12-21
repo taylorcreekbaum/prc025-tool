@@ -1700,14 +1700,11 @@ fn a_list_is_not_read_as_an_object() {
             json!([["choice:capability-sum", "A note"]]),
             "basisNotes[0]",
         ),
-        // The object of the operating configurations written as the list
-        // that it was, or as a list of its two lists; an entry of each of
+        // The object of the operating configurations written as a list
+        // without an entry, as the list it was before the states were
+        // generated, or as a list of its two lists; an entry of each of
         // its lists; the record of the confirmation; a migration note.
-        (
-            "operatingConfigurations",
-            json!([{ "id": "all", "name": "All units", "inService": ["g1"], "basis": "" }]),
-            "operatingConfigurations",
-        ),
+        ("operatingConfigurations", json!([]), "operatingConfigurations"),
         (
             "operatingConfigurations",
             json!([[], []]),
@@ -1750,6 +1747,18 @@ fn a_list_is_not_read_as_an_object() {
             json!({ "capabilitySum": { "arithmetic": null } })
         )),
         "study.capabilitySum: invalid type: map, expected a string"
+    );
+    // The list of entered configurations that file format 2 held before
+    // the states were generated (architecture 20.1, item 3: the format is
+    // changed in place until its first release). Its first entry is not a
+    // list of dependences, and the file is refused at that entry: none of
+    // the old configurations is read as a dependence or a change.
+    assert_eq!(
+        invalid_project(&file(
+            "operatingConfigurations",
+            json!([{ "id": "all", "name": "All units", "inService": ["g1"], "basis": "" }])
+        )),
+        "operatingConfigurations[0]: invalid type: map, expected a sequence"
     );
 }
 
@@ -6107,6 +6116,44 @@ fn notes_at<'a>(loaded: &'a LoadedProject, path: &str) -> Vec<&'a str> {
         .collect()
 }
 
+/// The note of architecture 20.3, item 1, word for word: the step wrote
+/// the version 1 default `value` for a key that the file did not hold.
+fn default_note(value: &str) -> String {
+    format!("Not entered in the version 1 file; the version 1 default {value} was written.")
+}
+
+/// Whether a warning is a note of architecture 20.3, item 1.
+fn is_default_note(warning: &LoadWarning) -> bool {
+    warning.code == "migration-note"
+        && (warning.message)
+            .starts_with("Not entered in the version 1 file; the version 1 default ")
+}
+
+/// Path and message of the notes of architecture 20.3, item 1, sorted.
+fn defaults_written(loaded: &LoadedProject) -> Vec<(&str, &str)> {
+    let mut notes: Vec<(&str, &str)> = (loaded.warnings.iter())
+        .filter(|warning| is_default_note(warning))
+        .map(|warning| (warning.path.as_str(), warning.message.as_str()))
+        .collect();
+    notes.sort_unstable();
+    notes
+}
+
+/// What the load said beside the notes of architecture 20.3, item 1.
+fn beside_defaults(loaded: &LoadedProject) -> Vec<&LoadWarning> {
+    (loaded.warnings.iter())
+        .filter(|warning| !is_default_note(warning))
+        .collect()
+}
+
+/// The note that the step leaves where it enters the comparison of the
+/// restraint that version 1 made (architecture 20.3, row of
+/// `study.restraintEvaluation`).
+fn restraint_default_note() -> String {
+    default_note("atCalculatedVoltage")
+        + " The conversion entered this compliance choice; no user selected it."
+}
+
 /// The override that an option elected in version 1 becomes (architecture
 /// 20.3): kind `calculation`, the option, nothing else, the four texts
 /// empty.
@@ -6187,8 +6234,8 @@ fn every_v1_case_is_tested() {
         // Every key of version 1 is carried over, converted or dropped by
         // the step: nothing but a note is left. Reported as unknown are
         // only the keys that version 1 did not know: two that version 2
-        // does not know either, and the keys of version 2 that the last
-        // case holds.
+        // does not know either, and the ten keys of version 2 that the
+        // last case holds.
         let unknown = loaded
             .warnings
             .iter()
@@ -6196,7 +6243,7 @@ fn every_v1_case_is_tested() {
             .count();
         let expected = match name {
             "g-unknown-keys" => 2,
-            "n-keys-of-version-2" => 8,
+            "n-keys-of-version-2" => 10,
             _ => 0,
         };
         assert_eq!(unknown, expected, "{name}: {:?}", loaded.warnings);
@@ -6374,6 +6421,312 @@ fn v1_defaults_are_written_or_left_open_with_a_note() {
     ));
 }
 
+/// Architecture 20.3, items 1 and 7: every value that the step writes for
+/// a key the version 1 file did not hold is reported with the note of item
+/// 1, word for word, at the path of the key in the migrated file, and
+/// every note of the step is in `migrationNotes` of the migrated project.
+/// The expected notes of the stored version 1 files were worked out by
+/// reading each file against the ten rows of the table, not taken from the
+/// output of the step.
+///
+/// Fails when the step writes one of the ten defaults without the note or
+/// with another text or path, when it leaves the note for a key that the
+/// file holds, when the path of a note names no value of the migrated
+/// project or another value than the note says, when the note of the
+/// comparison of the restraint lacks the sentence that no user selected
+/// it, and when a note that was reported is not in `migrationNotes`.
+#[test]
+fn v1_defaults_written_by_the_step_are_noted() {
+    let voltage_input = |node: usize, input: usize| {
+        (
+            format!("nodes[{node}].component.inputs[{input}].config.nominalVoltageBasis"),
+            "lineToLine",
+        )
+    };
+    let at = |node: usize, key: &str, value: &'static str| {
+        (format!("nodes[{node}].component.{key}"), value)
+    };
+    let study = || {
+        (
+            "study.restraintEvaluation".to_string(),
+            "atCalculatedVoltage",
+        )
+    };
+    // For each file: the keys of the ten rows that it does not hold. A
+    // relay has one current input for each of its CTs and at least one,
+    // then one voltage input for each of its VTs and at least one.
+    let expected: Vec<(&str, Vec<(String, &str)>)> = vec![
+        ("a-lens-angle", vec![study(), voltage_input(0, 1)]),
+        ("b-blinder", vec![study(), voltage_input(0, 1)]),
+        (
+            // Two CTs without a connection; the relay has both.
+            "c-unnamed-ct",
+            vec![
+                study(),
+                at(0, "connection", "wye"),
+                at(1, "connection", "wye"),
+                voltage_input(2, 2),
+            ],
+        ),
+        (
+            // The relay has `ct1` by its wire and `ct9` by the name an
+            // element gives; the VT is named as a CT and is not one of it.
+            "d-unwired-reference",
+            vec![
+                study(),
+                at(0, "connection", "wye"),
+                at(1, "connection", "wye"),
+                at(2, "ratioSecondary", "1"),
+                voltage_input(3, 2),
+            ],
+        ),
+        (
+            // A curve without a family; two 51V-R without a voltage unit,
+            // the first also without `minimumMultiplier` (the second holds
+            // the key, empty: not entered, with another note).
+            "e-defaults",
+            vec![
+                study(),
+                voltage_input(0, 1),
+                at(0, "elements[0].function.curve.family", "ieeeVeryInverse"),
+                at(0, "elements[2].function.voltageUnit", "secondaryVoltsLineToLine"),
+                at(0, "elements[2].function.restraint", "0.25"),
+                at(0, "elements[3].function.voltageUnit", "secondaryVoltsLineToLine"),
+            ],
+        ),
+        // Every transformer holds its role.
+        ("f-tap-changers", vec![study()]),
+        ("g-unknown-keys", vec![study(), voltage_input(1, 1)]),
+        ("h-supervisor", vec![study(), voltage_input(0, 1)]),
+        (
+            // A 51V-C without a voltage unit; a CT without secondary
+            // current and connection, one without secondary current; a
+            // resource without its number of units.
+            "i-no-silent-defaults",
+            vec![
+                study(),
+                voltage_input(0, 1),
+                at(0, "elements[2].function.voltageUnit", "secondaryVoltsLineToLine"),
+                at(1, "secondaryA", "5 A"),
+                at(1, "connection", "wye"),
+                at(2, "secondaryA", "5 A"),
+                at(3, "unitCount", "1"),
+            ],
+        ),
+        (
+            "j-kind-and-curve",
+            vec![
+                study(),
+                voltage_input(0, 1),
+                at(0, "elements[1].function.curve.family", "ieeeVeryInverse"),
+            ],
+        ),
+        (
+            "k-statements-not-carried-over",
+            vec![study(), voltage_input(0, 1)],
+        ),
+        (
+            // Two CTs without a connection; `r1` has both, `r2` one.
+            "l-line-not-export-only",
+            vec![
+                study(),
+                at(3, "connection", "wye"),
+                at(5, "connection", "wye"),
+                voltage_input(7, 2),
+                voltage_input(8, 1),
+            ],
+        ),
+        // The comparison is entered and the file has no node.
+        ("m-study-choices", vec![]),
+        (
+            "n-keys-of-version-2",
+            vec![study(), at(1, "connection", "wye"), voltage_input(2, 1)],
+        ),
+    ];
+    let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
+    let listed: Vec<&str> = expected.iter().map(|(name, _)| *name).collect();
+    assert_eq!(listed, files);
+    // The value at the path of a note in the project as it is written.
+    let written_at = |loaded: &LoadedProject, path: &str| -> Value {
+        let pointer: String = path
+            .split(['.', '[', ']'])
+            .filter(|part| !part.is_empty())
+            .map(|part| format!("/{part}"))
+            .collect();
+        (serde_json::to_value(&loaded.project).unwrap())
+            .pointer(&pointer)
+            .unwrap_or_else(|| panic!("{path} names no value of the migrated project"))
+            .clone()
+    };
+    let check = |name: &str, loaded: &LoadedProject, expected: &[(String, &str)]| {
+        let mut expected: Vec<(String, String)> = expected
+            .iter()
+            .map(|(path, value)| {
+                let message = match path.as_str() {
+                    "study.restraintEvaluation" => restraint_default_note(),
+                    _ => default_note(value),
+                };
+                (path.clone(), message)
+            })
+            .collect();
+        expected.sort();
+        let noted: Vec<(String, String)> = defaults_written(loaded)
+            .into_iter()
+            .map(|(path, message)| (path.to_string(), message.to_string()))
+            .collect();
+        assert_eq!(noted, expected, "{name}");
+        // Item 7: the notes of the step are in the project, in the order
+        // reported, and nothing else is.
+        assert_eq!(
+            loaded.project.migration_notes,
+            migration_notes_of(loaded),
+            "{name}"
+        );
+    };
+    for (name, notes) in &expected {
+        let loaded = v1_case(name);
+        check(name, &loaded, notes);
+        // Each note stands at a value that the migrated project holds.
+        for (path, _) in notes {
+            assert_ne!(written_at(&loaded, path), Value::Null, "{name}: {path}");
+        }
+    }
+
+    // The ten rows, each in a file that holds none of the keys, and in a
+    // file that holds every one of them with another value.
+    let file = |study: Value, keys: [Value; 10]| {
+        let [ct, vt, two, three, resource, programmed, curve, controlled, restrained, minimum] =
+            keys;
+        let with = |mut object: Value, keys: &[&Value]| {
+            for entered in keys {
+                for (key, value) in entered.as_object().unwrap() {
+                    object[key.as_str()] = value.clone();
+                }
+            }
+            object
+        };
+        json!({ "schemaVersion": 1, "study": study, "nodes": [
+            { "id": "ct", "component": with(json!({ "type": "ct", "primaryA": 1200.0 }), &[&ct]) },
+            { "id": "vt", "component": with(json!({ "type": "vt", "ratioPrimary": 100.0 }), &[&vt]) },
+            { "id": "t2", "component": with(json!({ "type": "transformer2W" }), &[&two]) },
+            { "id": "t3", "component": with(json!({ "type": "transformer3W" }), &[&three]) },
+            { "id": "res", "component": with(json!({ "type": "asyncResource" }), &[&resource]) },
+            { "id": "r", "component": {
+                "type": "relay",
+                "programmed": programmed,
+                "elements": [
+                    { "id": "e51", "function": {
+                        "type": "overcurrent",
+                        "curve": with(json!({ "timeDial": 1.0 }), &[&curve])
+                    } },
+                    { "id": "e51c", "function": with(json!({ "type": "voltageControlled" }), &[&controlled]) },
+                    { "id": "e51r", "function": with(json!({ "type": "voltageRestrained" }), &[&restrained, &minimum]) },
+                ]
+            } },
+        ] })
+        .to_string()
+    };
+    let nothing = || json!({});
+    let absent = load_project(&file(
+        nothing(),
+        [
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+            nothing(),
+        ],
+    ))
+    .unwrap();
+    let rows: Vec<(String, &str, Value)> = vec![
+        (
+            "study.restraintEvaluation".to_string(),
+            "atCalculatedVoltage",
+            json!("atCalculatedVoltage"),
+        ),
+        ("nodes[0].component.secondaryA".to_string(), "5 A", json!(5.0)),
+        ("nodes[0].component.connection".to_string(), "wye", json!("wye")),
+        ("nodes[1].component.ratioSecondary".to_string(), "1", json!(1.0)),
+        ("nodes[2].component.role".to_string(), "gsu", json!("gsu")),
+        ("nodes[3].component.role".to_string(), "gsu", json!("gsu")),
+        ("nodes[4].component.unitCount".to_string(), "1", json!(1)),
+        (
+            "nodes[5].component.inputs[1].config.nominalVoltageBasis".to_string(),
+            "lineToLine",
+            json!("lineToLine"),
+        ),
+        (
+            "nodes[5].component.elements[0].function.curve.family".to_string(),
+            "ieeeVeryInverse",
+            json!("ieeeVeryInverse"),
+        ),
+        (
+            "nodes[5].component.elements[1].function.voltageUnit".to_string(),
+            "secondaryVoltsLineToLine",
+            json!("secondaryVoltsLineToLine"),
+        ),
+        (
+            "nodes[5].component.elements[2].function.voltageUnit".to_string(),
+            "secondaryVoltsLineToLine",
+            json!("secondaryVoltsLineToLine"),
+        ),
+        (
+            "nodes[5].component.elements[2].function.restraint.points[0].multiple".to_string(),
+            "0.25",
+            json!(0.25),
+        ),
+    ];
+    let notes: Vec<(String, &str)> = rows
+        .iter()
+        .map(|(path, value, _)| {
+            let path = path.trim_end_matches(".points[0].multiple");
+            (path.to_string(), *value)
+        })
+        .collect();
+    check("no key of the ten rows", &absent, &notes);
+    for (path, _, written) in &rows {
+        assert_eq!(written_at(&absent, path), *written, "{path}");
+    }
+    let entered = load_project(&file(
+        json!({ "restraintEvaluation": "atFullVoltage" }),
+        [
+            json!({ "secondaryA": 1.0, "connection": "delta" }),
+            json!({ "ratioSecondary": 2.0 }),
+            json!({ "role": "uat" }),
+            json!({ "role": "collector" }),
+            json!({ "unitCount": 4 }),
+            json!({ "nominalVoltageBasis": "lineToNeutral" }),
+            json!({ "family": "ieeeExtremelyInverse" }),
+            json!({ "voltageUnit": "secondaryVoltsLineToNeutral" }),
+            json!({ "voltageUnit": "secondaryVoltsLineToNeutral" }),
+            json!({ "minimumMultiplier": 0.3 }),
+        ],
+    ))
+    .unwrap();
+    check("every key of the ten rows", &entered, &[]);
+    for ((path, _, _), kept) in rows.iter().zip([
+        json!("atFullVoltage"),
+        json!(1.0),
+        json!("delta"),
+        json!(2.0),
+        json!("uat"),
+        json!("collector"),
+        json!(4),
+        json!("lineToNeutral"),
+        json!("ieeeExtremelyInverse"),
+        json!("secondaryVoltsLineToNeutral"),
+        json!("secondaryVoltsLineToNeutral"),
+        json!(0.3),
+    ]) {
+        assert_eq!(written_at(&entered, path), kept, "{path}");
+    }
+}
+
 /// Finding V-08: where version 2 dropped a default, the migration writes
 /// the version 1 default out (a file-format default the version 1 study
 /// was calculated with) or leaves the value open with a note (a value
@@ -6517,8 +6870,24 @@ fn v1_statements_are_not_carried_over() {
     let trip_unit = notes_at(&loaded, "nodes[1].component.tripUnit.elements[0]");
     assert_eq!(trip_unit.len(), 1);
     assert!(trip_unit[0].contains("does not trip the generator"));
-    // Nothing else is said about this file.
-    assert_eq!(loaded.warnings.len(), 6, "{:?}", loaded.warnings);
+    // Nothing else is said about this file but the two defaults that the
+    // step wrote (architecture 20.3, item 1): the comparison of the
+    // restraint, and the voltage basis of the one voltage input of the
+    // relay, which follows its one current input.
+    assert_eq!(beside_defaults(&loaded).len(), 6, "{:?}", loaded.warnings);
+    assert_eq!(
+        defaults_written(&loaded),
+        [
+            (
+                "nodes[0].component.inputs[1].config.nominalVoltageBasis",
+                default_note("lineToLine").as_str()
+            ),
+            (
+                "study.restraintEvaluation",
+                restraint_default_note().as_str()
+            ),
+        ]
+    );
 }
 
 /// Architecture 20.3, row of the line that is not export-only: the
@@ -6605,9 +6974,14 @@ fn v1_study_choices_are_entered_or_left_open() {
     assert_eq!(notes[0].0, "study");
     assert!(notes[0].1.contains("closed-form solution"));
     assert!(notes[0].1.contains("0.999615 against 0.999610 per unit"));
+    // The comparison is entered in the file: the step wrote nothing in its
+    // place and leaves no note of a default.
     assert_eq!(loaded.warnings.len(), 1);
     // A restraint comparison that is absent or empty is the one version 1
-    // made: the default of version 2 could pass an element version 1 failed.
+    // made: the default of version 2 could pass an element version 1
+    // failed. The step enters it and says that it did, so that the choice
+    // does not stand in the file like one a user made (architecture 20.3,
+    // item 1 and the row of the key).
     for study in ["{}", r#"{"restraintEvaluation":null}"#] {
         let loaded = load_project(&format!(r#"{{"schemaVersion":1,"study":{study}}}"#)).unwrap();
         assert_eq!(
@@ -6615,7 +6989,20 @@ fn v1_study_choices_are_entered_or_left_open() {
             Some(RestraintEvaluation::AtCalculatedVoltage),
             "{study}"
         );
-        assert_eq!(loaded.warnings, [], "{study}");
+        assert_eq!(
+            loaded.warnings,
+            [LoadWarning {
+                code: "migration-note".to_string(),
+                path: "study.restraintEvaluation".to_string(),
+                message: restraint_default_note(),
+            }],
+            "{study}"
+        );
+        assert_eq!(
+            loaded.project.migration_notes,
+            migration_notes_of(&loaded),
+            "{study}"
+        );
     }
 }
 
@@ -6812,7 +7199,24 @@ fn v1_dropped_keys_never_go_without_a_word() {
         ),
     ] {
         let loaded = load_project(&file(study.clone(), element, line)).unwrap();
-        assert_eq!(loaded.warnings, [], "{study}");
+        assert_eq!(beside_defaults(&loaded), Vec::<&LoadWarning>::new(), "{study}");
+        // The two defaults that the step wrote into this file are another
+        // matter (item 1): the comparison of the restraint and the voltage
+        // basis of the voltage input of the relay.
+        assert_eq!(
+            defaults_written(&loaded),
+            [
+                (
+                    "nodes[0].component.inputs[1].config.nominalVoltageBasis",
+                    default_note("lineToLine").as_str()
+                ),
+                (
+                    "study.restraintEvaluation",
+                    restraint_default_note().as_str()
+                ),
+            ],
+            "{study}"
+        );
     }
     // A value that version 1 did not know, one key at a time: one note,
     // at the place of the row, with the value.
@@ -6862,17 +7266,16 @@ fn v1_dropped_keys_never_go_without_a_word() {
         ),
     ] {
         let loaded = load_project(&file(study, element, line)).unwrap();
-        let notes = migration_notes(&loaded);
-        assert_eq!(
-            loaded.warnings.len(),
-            1,
-            "{path} {value}: {:?}",
-            loaded.warnings
+        let said = beside_defaults(&loaded);
+        assert_eq!(said.len(), 1, "{path} {value}: {:?}", loaded.warnings);
+        assert_eq!(said[0].code, "migration-note", "{path} {value}");
+        assert_eq!(said[0].path, path);
+        assert!(said[0].message.contains(value), "{}", said[0].message);
+        assert!(
+            said[0].message.contains("not carried over"),
+            "{}",
+            said[0].message
         );
-        assert_eq!(notes.len(), 1, "{path} {value}");
-        assert_eq!(notes[0].0, path);
-        assert!(notes[0].1.contains(value), "{}", notes[0].1);
-        assert!(notes[0].1.contains("not carried over"), "{}", notes[0].1);
         // The element is evaluated: nothing takes it out of the study.
         let element = &relay_of(&loaded, "r").elements[0];
         assert!(element.enabled && element.element_override.is_none());
@@ -6890,7 +7293,7 @@ fn v1_dropped_keys_never_go_without_a_word() {
         assert_eq!(told.len(), 1, "{path}: {:?}", loaded.warnings);
         assert!(told[0].contains("is not an object"), "{told:?}");
     }
-    assert_eq!(loaded.warnings.len(), 2, "{:?}", loaded.warnings);
+    assert_eq!(beside_defaults(&loaded).len(), 2, "{:?}", loaded.warnings);
     // A value that a row converts and that is not of the kind version 1
     // had: the name of a CT or VT that is no text, an elected power that is
     // no number. Each is quoted in a note and nothing is made of it.

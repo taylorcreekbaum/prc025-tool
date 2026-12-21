@@ -2,7 +2,7 @@
   "id": "vb07-two-units-on-one-node",
   "title": "Two generators on one node with one CT toward the GSU",
   "source": "Verification finding VB-07 (a)",
-  "notes": "The node on the unit side of CT-T holds port t of G1 and of G2. The part behind holds two units: it is not one unit alone, and the relay carries everything that enters the GSU: gsuSync, Options 7 to 9, whatever the relay type (architecture 6, row 9). Both units are behind it: S = 2 x (700 + j1151.3) MVA, 7a = 0.1397 ohm primary, 8a = 9a = 85,982.3 A, all met. The 51V-R is evaluated under Option 8a, whose row does not name it: Compliant with the mark 'extends Table 1'. Where the two generators are one machine set, the engineer selects the generating-unit rows by an override of kind calculation with application = syncGenerator, its reason, author and date (rt-51vr-unit: application syncGenerator, Option 2a, the same limit, Compliant, no 'not supported' reason).",
+  "notes": "The node on the unit side of CT-T holds port t of G1 and of G2. The part behind holds two units: it is not one unit alone, and the relay carries everything that enters the GSU: gsuSync, Options 7 to 9, whatever the relay type (architecture 6, row 9). Both units are behind it: S = 2 x (700 + j1151.3) MVA, 7a = 0.1397 ohm primary, 8a = 9a = 85,982.3 A, all met. The 51V-R is evaluated under Option 8a, whose row does not name it: Compliant with the mark 'extends Table 1'. Where the two generators are one machine set, the user selects the generating-unit rows by an override of kind calculation with application = syncGenerator, its reason, author and date (rt-51vr-unit: application syncGenerator, Option 2a, the same limit, Compliant, no 'not supported' reason).",
   "project": {
     "schemaVersion": 2,
     "info": {

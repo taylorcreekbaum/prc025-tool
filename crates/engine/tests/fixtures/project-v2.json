@@ -49,25 +49,45 @@
     "reactiveWithSynchronous": "addAt130Percent",
     "parallelExportPaths": null
   },
-  "operatingConfigurations": [
-    {
-      "id": "all",
-      "name": "All units",
-      "inService": [
-        "g1",
-        "pv1"
-      ],
-      "basis": "Normal operation"
-    },
-    {
-      "id": "g1only",
-      "name": "G1 alone",
-      "inService": [
-        "g1"
-      ],
-      "basis": "Night"
-    }
-  ],
+  "operatingConfigurations": {
+    "dependences": [
+      {
+        "unit": "g2",
+        "runsOnlyWith": [
+          "g1"
+        ]
+      }
+    ],
+    "changes": [
+      {
+        "inService": [
+          "g1"
+        ],
+        "outOfService": [
+          "g2"
+        ],
+        "evaluated": true,
+        "reason": "",
+        "realPower": [
+          {
+            "unit": "g1",
+            "mw": 650.0,
+            "reference": "Capability report CR-7, table 4: G1 in simple cycle"
+          }
+        ]
+      },
+      {
+        "inService": [],
+        "outOfService": [
+          "g1",
+          "g2"
+        ],
+        "evaluated": false,
+        "reason": "PV1 does not export while the combined cycle is out of service.",
+        "realPower": []
+      }
+    ]
+  },
   "assumptions": [
     {
       "id": "ua-1",
@@ -98,6 +118,25 @@
       "writtenFor": "vectorAtRatedPowerFactor",
       "by": "B. Reviewer",
       "date": "2026-01-20"
+    }
+  ],
+  "confirmation": {
+    "by": "A. Engineer",
+    "date": "2025-06-02",
+    "fingerprint": "542de87e0d7917a790290e86608796ea35710e12734e772410d4238ffc664e1f",
+    "engineVersion": "0.1.0",
+    "states": [
+      "g1",
+      "g1+g2",
+      "out:g1+g2",
+      "pv1",
+      "out:pv1"
+    ]
+  },
+  "migrationNotes": [
+    {
+      "path": "nodes[20].component.ratioSecondary",
+      "message": "Not entered in the version 1 file; the version 1 default 1 was written."
     }
   ],
   "nodes": [
@@ -254,6 +293,26 @@
           "case": "Summer peak, both units",
           "configurationId": null
         }
+      }
+    },
+    {
+      "id": "g2",
+      "name": "G2",
+      "x": 40.0,
+      "y": 280.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "syncGenerator",
+        "nameplateMva": 250.0,
+        "ratedPf": 0.9,
+        "ratedKv": 22.0,
+        "grossMwReported": 225.0,
+        "electedMw": null,
+        "capabilityReference": "MOD-025 test report 2024",
+        "capabilityDate": "2024-08-14",
+        "fieldForcing": null
       }
     },
     {
@@ -820,7 +879,7 @@
                 "reference": "Dynamic study DS-12",
                 "date": "2025-11-03",
                 "case": "Summer peak, both units",
-                "configurationId": "all"
+                "configurationId": "g1+g2"
               },
               {
                 "maxMvar": 1250.0,
@@ -1642,6 +1701,19 @@
       "to": {
         "node": "sst",
         "port": "hv"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p20",
+      "kind": "power",
+      "from": {
+        "node": "j1",
+        "port": "p5"
+      },
+      "to": {
+        "node": "g2",
+        "port": "t"
       },
       "waypoints": []
     },
