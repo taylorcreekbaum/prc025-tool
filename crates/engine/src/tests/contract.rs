@@ -227,15 +227,6 @@ const NOT_SHOWN: &[(&str, &str)] = &[
     ("RxLoadPoint", "operates"),
 ];
 
-/// Names of a closed set that no value of the sample can hold, each with
-/// its reason.
-const NAMES_NOT_SHOWN: &[(&str, &str)] = &[
-    // One state for an evaluation (architecture 21.3, item 3), and the
-    // sample is confirmed.
-    ("ConfirmationState", "notConfirmed"),
-    ("ConfirmationState", "lapsed"),
-];
-
 /// The sample holds every type of the result contract, every field of each
 /// filled at least once, and every name of every closed set of a result.
 /// The types of the model that a result echoes (`ProjectInfo`,
@@ -292,13 +283,7 @@ fn sample_holds_every_type_and_every_variant() {
                     || (module.starts_with("catalog") && name != "DiagnosticCode") =>
             {
                 for value in names {
-                    let holds = shown.names.contains(&(name.clone(), value.clone()));
-                    let excepted = NAMES_NOT_SHOWN.contains(&(name.as_str(), value.as_str()));
-                    assert!(
-                        !(holds && excepted),
-                        "{name} {value} is shown: take it off the list of exceptions"
-                    );
-                    if !holds && !excepted {
+                    if !shown.names.contains(&(name.clone(), value.clone())) {
                         lacking.push(format!("{name} {value}"));
                     }
                 }
@@ -2562,7 +2547,6 @@ const RECORDS: &[(&str, &str)] = &[
         "configurationId configurationName inServiceBehind inServiceThroughTransformer transformerFlows load voltageKv voltagePu limit pass marginPercent restraint governing calculated note",
     ),
     ("ConfigurationSummary", "id name basis inService"),
-    ("ConfirmationResult", "state by date"),
     (
         "Derivation",
         "currentInputs voltageInput cutDeviceIds split behindNodeIds gridNodeIds relayLocationNodeIds locationClass generationType zoneUnitIds applicationRule simulationLocation nominalKv nominalSource pathToGrid transformers description",
@@ -2642,7 +2626,6 @@ const RECORDS: &[(&str, &str)] = &[
 const SETS: &[(&str, &str)] = &[
     ("Availability", "available missingInputs invalidInputs notAvailable"),
     ("CharacteristicOrientation", "asEntered reversed"),
-    ("ConfirmationState", "notConfirmed confirmed lapsed"),
     ("DeviceKind", "relay tripUnit"),
     ("ExclusionCheck", "verified notCheckable failed"),
     (

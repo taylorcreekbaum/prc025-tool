@@ -1905,7 +1905,6 @@ fn determination_result(
         reference: s(reference),
         by: s("A. Engineer"),
         date: s("2026-02-03"),
-        notice: s(crate::catalog::OVERRIDE_NOTICE),
     }
 }
 
@@ -5368,11 +5367,6 @@ pub fn full_evaluation() -> Evaluation {
         standard: s(crate::STANDARD),
         schema_version: sheet.schema_version,
         input_fingerprint: crate::study_fingerprint(&sheet),
-        confirmation: ConfirmationResult {
-            state: ConfirmationState::Confirmed,
-            by: s("A. Engineer"),
-            date: s("2026-02-04"),
-        },
         project_info: sheet.info.clone(),
         study: sheet.study.clone(),
         configurations: ConfigurationBasis {

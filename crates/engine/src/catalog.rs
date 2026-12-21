@@ -281,13 +281,20 @@ pub struct Catalog {
     /// Empty when no contact is set: nothing is shown then.
     pub feature_request_sentence: String,
     /// The notice on an override (architecture 16.4): shown in the dialog
-    /// as soon as an override is selected, carried by every overridden
-    /// result and printed in the report beside each override that needs a
-    /// reason. An election carries none.
+    /// as soon as an override is selected, beside every overridden result
+    /// and in the report beside each override that needs a reason. It is
+    /// held here alone and is not repeated in a result. An election
+    /// carries none.
     pub override_notice: String,
     /// The notice of the document "Recommendations" (architecture 21.4):
     /// at the top of the document and beside the limits on the screen.
     pub recommendations_notice: String,
+    /// The standing notice while the plant information is not confirmed
+    /// (architecture 21.3, item 4).
+    pub not_confirmed_notice: String,
+    /// The standing notice while a confirmation has lapsed: the inputs
+    /// were changed, or the tool was updated (architecture 21.3, item 4).
+    pub confirmation_lapsed_notice: String,
     pub fields: Vec<FieldSpec>,
     pub presets: Vec<RelayPreset>,
     pub element_templates: Vec<ElementTemplate>,
@@ -322,6 +329,8 @@ pub fn catalog() -> Catalog {
         feature_request_sentence: feature_request_sentence(FEATURE_REQUEST_CONTACT),
         override_notice: OVERRIDE_NOTICE.to_string(),
         recommendations_notice: RECOMMENDATIONS_NOTICE.to_string(),
+        not_confirmed_notice: NOT_CONFIRMED_NOTICE.to_string(),
+        confirmation_lapsed_notice: CONFIRMATION_LAPSED_NOTICE.to_string(),
         fields: field_specs(),
         presets: relay_presets(),
         element_templates: default_elements(),
@@ -644,7 +653,6 @@ code_table! {
     DiagnosticCode, Severity, DIAGNOSTIC_ROWS;
     // Evaluation as a whole
     EngineNotImplemented = "engine-not-implemented", Severity::Info, "The calculation engine is not implemented in this build; no element is evaluated.";
-    PlantInformationNotConfirmed = "plant-information-not-confirmed", Severity::Warning, "The user has not confirmed the plant information for the inputs of this evaluation, or the inputs were changed after the confirmation; the results are shown, and no report and no recommendations are issued until the user confirms.";
     // Identity and values
     DuplicateId = "duplicate-id", Severity::Error, "Two nodes, two edges, two inputs of one relay, two protective elements or two assumptions of the user of the project have the same id, or two notes of the user are written for the same entry of the basis record.";
     DuplicateName = "duplicate-name", Severity::Warning, "Two nodes have the same non-empty name.";
@@ -681,10 +689,10 @@ code_table! {
     ReactiveDeviceNotInSynchronousCriterion = "reactive-device-not-in-synchronous-criterion", Severity::Info, "Reactive devices are behind an element with synchronous generation only and are left out of the criterion, under the option exclude of the compliance choice for reactive devices with synchronous generation; the devices are named.";
     // Operating configurations
     UnitDependenceInvalid = "unit-dependence-invalid", Severity::Error, "An entry \"runs only when at least one of these units is in service\" names a node that is not a synchronous generating unit, names its own unit, is the second entry for one unit, or joins more than 8 units into one group; no operating configuration is generated.";
-    ConfigurationEntryNotApplied = "configuration-entry-not-applied", Severity::Warning, "A stored change of an operating configuration fits no generated configuration, is the second for one configuration, or holds a Real Power for a unit that is not a synchronous unit in service in it; the entry is kept in the file and is not applied.";
+    ConfigurationEntryNotApplied = "configuration-entry-not-applied", Severity::Warning, "A stored change of an operating configuration names no generated configuration or is the second for one configuration, and is not applied; or one of its Real Power entries names a unit that is not a synchronous unit in service in that configuration, or names a unit twice, and that entry of a Real Power is not applied. What is not applied is kept in the file.";
     NoConfigurationWithUnitBehind = "no-configuration-with-unit-behind", Severity::Error, "No operating configuration that is evaluated has a generating unit behind the element in service.";
     UnitNeverInService = "unit-never-in-service", Severity::Warning, "A generating unit is in service in none of the operating configurations that are evaluated; raised on every element that has the unit behind it.";
-    AggregateConfigurationNotEvaluated = "aggregate-configuration-not-evaluated", Severity::Warning, "Operating configurations are de-selected and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.";
+    AggregateConfigurationNotEvaluated = "aggregate-configuration-not-evaluated", Severity::Warning, "None of the operating configurations evaluated for the element has every generating unit behind it in service at its full Real Power basis, because configurations are de-selected or a Real Power was entered by the user; the message says which.";
     // Element set-up
     DirectionInvalidForLocation = "direction-invalid-for-location", Severity::Error, "An element directed toward the auxiliary load is not at a unit auxiliary transformer.";
     OvercurrentKindContradictsCurve = "overcurrent-kind-contradicts-curve", Severity::Error, "An overcurrent element of kind 50 (instantaneous or definite-time) has an inverse-time curve, or one of kind 51 (inverse-time) has a definite-time curve; kind and curve state the same fact and must agree.";
@@ -719,7 +727,7 @@ code_table! {
     ElectedOptionNotMetOtherOptionMet = "elected-option-not-met-other-option-met", Severity::Warning, "The elected option is not met while another available option is met.";
     ChoiceChangesOutcome = "choice-changes-outcome", Severity::Warning, "The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each.";
     RestraintDataNotEntered = "restraint-data-not-entered", Severity::Info, "A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked.";
-    SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element under its own id.";
+    SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element.";
     MeasurementNotUsable = "measurement-not-usable", Severity::Warning, "A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units.";
     TypicalXrOutOfRange = "typical-xr-out-of-range", Severity::Warning, "The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held.";
     VoltageSolutionInfeasible = "voltage-solution-infeasible", Severity::Warning, "The calculated-voltage equations have no solution for the load of the option; the option is not available.";
@@ -900,13 +908,22 @@ pub(crate) fn feature_request_sentence(contact: &str) -> String {
 }
 
 /// The notice on an override (architecture 16.4), word for word as the
-/// owner accepted it. Held once: the dialog, the result
-/// (`OverrideResult.notice`) and the report show these words.
+/// owner accepted it. Held once: the dialog, the results on the screen and
+/// the report show these words, read from the catalogue.
 pub const OVERRIDE_NOTICE: &str = "This result rests on a determination made by the user, not by the tool. The tool does not judge the reason given. An override is made at the user's own compliance risk.";
 
 /// The notice of the document "Recommendations" (architecture 21.4), word
 /// for word as the owner accepted it.
 pub const RECOMMENDATIONS_NOTICE: &str = "These values are limits for relay loadability under PRC-025-2 only. They do not consider coordination with other protection, protection of the equipment, fault detection or any other standard. Check a setting against those before applying it.";
+
+/// The standing notice of the interface while the plant information is not
+/// confirmed (architecture 21.3, item 4). The state is read from the
+/// project; it is no diagnostic and no part of an evaluation.
+pub const NOT_CONFIRMED_NOTICE: &str = "The plant information is not confirmed. The results are shown. No report and no recommendations are issued until the user confirms it.";
+
+/// The standing notice of the interface while a confirmation has lapsed
+/// (architecture 21.3, item 4).
+pub const CONFIRMATION_LAPSED_NOTICE: &str = "The plant information was confirmed for other inputs or with another version of the tool. The results are shown. No report and no recommendations are issued until the user confirms it again.";
 
 /// The largest number of units that dependences join into one group
 /// (architecture 7, item 2): a group has at most 255 states with a unit in

@@ -59,9 +59,6 @@ pub struct Evaluation {
     /// excluded; equal to `study_fingerprint(project)`. The report refuses a
     /// project whose fingerprint differs.
     pub input_fingerprint: String,
-    /// Whether the user has confirmed the plant information for these
-    /// inputs (architecture 21.3).
-    pub confirmation: ConfirmationResult,
     /// Identification and sign-off data as evaluated.
     pub project_info: ProjectInfo,
     /// Study settings as entered. A compliance choice that is not entered
@@ -91,33 +88,6 @@ pub struct Evaluation {
     /// [`ElementResult::diagnostics`]; no diagnostic is listed in both
     /// places.
     pub diagnostics: Vec<Diagnostic>,
-}
-
-/// The confirmation of the plant information as it stands for the inputs of
-/// an evaluation (architecture 21.3, item 4).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ConfirmationResult {
-    pub state: ConfirmationState,
-    /// Name and date of the stored record, as entered; empty without a
-    /// record.
-    pub by: String,
-    pub date: String,
-}
-
-/// State of the confirmation of the plant information (architecture 21.3,
-/// item 3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum ConfirmationState {
-    /// No record, or a record without name or date.
-    NotConfirmed,
-    /// The record was written for these inputs.
-    Confirmed,
-    /// The inputs were changed after the record was written.
-    Lapsed,
 }
 
 /// How operating configurations were obtained (owner decision D2).
@@ -1375,9 +1345,6 @@ pub struct OverrideResult {
     pub reference: String,
     pub by: String,
     pub date: String,
-    /// The notice on an override, word for word as the catalogue holds it
-    /// (`catalog().overrideNotice`, architecture 16.4).
-    pub notice: String,
 }
 
 /// One calculation field of an override: what the engineer entered and

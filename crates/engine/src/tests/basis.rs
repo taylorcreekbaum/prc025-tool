@@ -14,7 +14,8 @@ use super::{cells, code_names, flat, is_kebab, rules_between, ARCHITECTURE};
 use crate::catalog::{
     feature_request_sentence, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic,
     BasisOrigin, Catalog, ChoiceId, DiagnosticCode, OptionFamily, FEATURE_REQUEST_CONTACT,
-    MAX_COMBINATIONS, MAX_GROUP_UNITS, OVERRIDE_NOTICE, RECOMMENDATIONS_NOTICE,
+    CONFIRMATION_LAPSED_NOTICE, MAX_COMBINATIONS, MAX_GROUP_UNITS, NOT_CONFIRMED_NOTICE,
+    OVERRIDE_NOTICE, RECOMMENDATIONS_NOTICE,
 };
 use crate::model::{Application, StudySettings};
 use crate::result::FunctionCode;
@@ -986,15 +987,15 @@ fn feature_request_sentence_is_built_from_the_contact() {
     assert!(!rest.to_string().contains("open an issue"));
 }
 
-/// The notice on an override, the notice of the document "Recommendations"
-/// and the two bounds of the operating configurations are held once, in the
-/// catalogue, with the words and the values of the rules (architecture 16.4,
-/// 21.4 and 7, items 2 and 9).
+/// The notice on an override, the notice of the document "Recommendations",
+/// the two standing notices of the confirmation and the two bounds of the
+/// operating configurations are held once, in the catalogue, with the words
+/// and the values of the rules (architecture 16.4, 21.3, 21.4 and 7, items
+/// 2 and 9).
 ///
 /// Fails when a notice of the catalogue differs from the rules by a word,
 /// when a bound differs from the rules or from the text of the diagnostic
-/// that names it, and when an overridden result of the sample carries
-/// another notice or none.
+/// that names it, and when a result repeats the notice on an override.
 #[test]
 fn notices_and_bounds_are_those_of_the_rules() {
     let catalog = catalog();
@@ -1015,6 +1016,35 @@ fn notices_and_bounds_are_those_of_the_rules() {
     let shown = serde_json::to_value(&catalog).unwrap();
     assert_eq!(shown["overrideNotice"], json!(OVERRIDE_NOTICE));
     assert_eq!(shown["recommendationsNotice"], json!(RECOMMENDATIONS_NOTICE));
+    // The standing notices of the confirmation (section 21.3, item 4): the
+    // state is read from the project, and the texts are these.
+    let confirmation = flat(rules_between("### 21.3 ", "### 21.4 "));
+    for (name, constant, held) in [
+        (
+            "notConfirmedNotice",
+            NOT_CONFIRMED_NOTICE,
+            &catalog.not_confirmed_notice,
+        ),
+        (
+            "confirmationLapsedNotice",
+            CONFIRMATION_LAPSED_NOTICE,
+            &catalog.confirmation_lapsed_notice,
+        ),
+    ] {
+        assert_eq!(held, constant);
+        assert_eq!(shown[name], json!(constant));
+        assert!(
+            confirmation.contains(&format!("`catalog().{name}`: \"{constant}\"")),
+            "section 21.3 does not give the notice {name}"
+        );
+    }
+    // No diagnostic states the confirmation, and no result holds it.
+    assert!(catalog
+        .diagnostics
+        .iter()
+        .all(|diagnostic| !diagnostic.when.contains("confirm")));
+    let evaluation = serde_json::to_value(super::samples::full_evaluation()).unwrap();
+    assert!(evaluation.get("confirmation").is_none());
 
     let configurations = flat(rules_between("## 7. ", "## 8. "));
     assert!(configurations.contains(&format!("`MAX_GROUP_UNITS = {MAX_GROUP_UNITS}`")));
@@ -1030,12 +1060,16 @@ fn notices_and_bounds_are_those_of_the_rules() {
         .when
         .contains(&format!("more than {MAX_GROUP_UNITS} units into one group")));
 
-    let overridden: Vec<String> = (super::samples::full_evaluation().elements.into_iter())
-        .filter_map(|element| element.override_result)
-        .map(|result| result.notice)
+    // The notice on an override is read from the catalogue and is not
+    // repeated in a result (section 16.4).
+    let overridden: Vec<Value> = (evaluation["elements"].as_array().unwrap().iter())
+        .filter(|element| !element["overrideResult"].is_null())
+        .map(|element| element["overrideResult"].clone())
         .collect();
     assert!(!overridden.is_empty());
-    assert!(overridden.iter().all(|notice| notice == OVERRIDE_NOTICE));
+    assert!(overridden
+        .iter()
+        .all(|result| !result.to_string().contains(OVERRIDE_NOTICE)));
 }
 
 /// Release check (architecture 16.3): the feature-request contact is set, so
@@ -1287,6 +1321,14 @@ pub(super) fn reader_texts(catalog: &Catalog) -> Vec<(String, String)> {
         "notice of the recommendations".to_string(),
         &catalog.recommendations_notice,
     );
+    add(
+        "notice of a study that is not confirmed".to_string(),
+        &catalog.not_confirmed_notice,
+    );
+    add(
+        "notice of a lapsed confirmation".to_string(),
+        &catalog.confirmation_lapsed_notice,
+    );
     for diagnostic in &catalog.diagnostics {
         add(format!("diagnostic {}", diagnostic.code), &diagnostic.when);
     }
@@ -1505,6 +1547,8 @@ fn basis_catalogue_types_export_to_typescript() {
         "featureRequestSentence",
         "overrideNotice",
         "recommendationsNotice",
+        "notConfirmedNotice",
+        "confirmationLapsedNotice",
         "maxGroupUnits",
         "maxCombinations",
         "derivedCells",
