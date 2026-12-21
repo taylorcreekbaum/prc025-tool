@@ -857,8 +857,23 @@ fn independent_units_and_the_bound() {
 
     // De-selecting the state out of service of four units instead leaves
     // 256 combinations.
-    let generated = generate(&with_changes(twelve, always(&hydro[..4])));
+    let generated = generate(&with_changes(twelve.clone(), always(&hydro[..4])));
     assert_eq!(formed(&generated, &hydro, &hydro).0.len(), 256);
+
+    // A relevant group without an evaluated state leaves no combination,
+    // however many the other groups have: the product is 0, which is not
+    // above the bound, and the element has its own Error (item 8).
+    let generated = generate(&with_changes(
+        twelve,
+        vec![
+            off(&["h12"], &[], "Retired."),
+            off(&[], &["h12"], "Retired."),
+        ],
+    ));
+    assert_eq!(
+        element_configurations(&generated, &hydro, &hydro),
+        ElementConfigurations::NoneLeft
+    );
 }
 
 /// Row "Two synchronous units and three asynchronous resource symbols" of
@@ -1628,6 +1643,8 @@ fn real_power_of_a_unit_in_a_state() {
             ),
             // The state out of service has no unit in service.
             at_mw(&[], &["pv1"], vec![item("pv1", 1.0, "r")]),
+            // A resource in service in its state is no synchronous unit.
+            at_mw(&["pv1"], &[], vec![item("pv1", 1.0, "r")]),
         ],
     ));
     assert_eq!(
@@ -1638,10 +1655,12 @@ fn real_power_of_a_unit_in_a_state() {
             item_at(0, 2),
             item_at(1, 0),
             item_at(1, 2),
-            item_at(2, 0)
+            item_at(2, 0),
+            item_at(3, 0)
         ]
     );
-    assert_eq!(generated.diagnostics.len(), 6);
+    assert_eq!(generated.diagnostics.len(), 7);
+    assert!(state(&generated, "pv1").summary.real_power.is_empty());
     let first = state(&generated, "ctg1+stg");
     assert!(!first.summary.evaluated, "the rest of the entry is applied");
     assert_eq!(
