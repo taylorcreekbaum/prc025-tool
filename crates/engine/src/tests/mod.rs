@@ -4,6 +4,7 @@
 mod basis;
 mod basis_doc;
 mod configurations;
+mod confirmation;
 mod contract;
 mod samples;
 

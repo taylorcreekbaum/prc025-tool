@@ -2336,8 +2336,11 @@ fn configurations(of: Relevant) -> Vec<ConfigurationSummary> {
 /// the sample, each pair with the configurations the sample shows for it.
 /// The sample was worked out by hand; the test of the generating code holds
 /// the two against each other.
-pub fn sample_configurations() -> Vec<(Vec<&'static str>, Vec<&'static str>, Vec<ConfigurationSummary>)>
-{
+pub fn sample_configurations() -> Vec<(
+    Vec<&'static str>,
+    Vec<&'static str>,
+    Vec<ConfigurationSummary>,
+)> {
     let plant = vec!["g1", "g2", "g3", "pv1", "bess1"];
     vec![
         (vec!["g1"], vec!["g1"], configurations(Relevant::G1)),

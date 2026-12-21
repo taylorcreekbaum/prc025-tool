@@ -193,9 +193,10 @@ impl Generated {
     pub(crate) fn never_in_service(&self) -> Vec<&NodeRef> {
         let in_service = |unit: &NodeRef| {
             self.groups.iter().any(|group| {
-                group.states.iter().any(|state| {
-                    state.summary.evaluated && state.summary.in_service.contains(unit)
-                })
+                group
+                    .states
+                    .iter()
+                    .any(|state| state.summary.evaluated && state.summary.in_service.contains(unit))
             })
         };
         (self.units.iter())
@@ -230,7 +231,11 @@ pub(crate) fn mw_quantity(value: f64) -> Quantity {
     let scaled = (value * 100.0).round() / 100.0;
     // Adding zero gives a rounded zero no sign; a value too large to scale
     // is printed as it is.
-    let rounded = if scaled.is_finite() { scaled + 0.0 } else { value };
+    let rounded = if scaled.is_finite() {
+        scaled + 0.0
+    } else {
+        value
+    };
     Quantity {
         value,
         unit: Unit::Mw,
@@ -294,10 +299,7 @@ fn at_project(path: String) -> Option<InputRef> {
 fn join(count: usize, pairs: impl Iterator<Item = (usize, usize)>) -> Vec<usize> {
     let mut group: Vec<usize> = (0..count).collect();
     for (one, other) in pairs {
-        let (from, to) = (
-            group[one].max(group[other]),
-            group[one].min(group[other]),
-        );
+        let (from, to) = (group[one].max(group[other]), group[one].min(group[other]));
         for label in group.iter_mut().filter(|label| **label == from) {
             *label = to;
         }
@@ -313,9 +315,7 @@ fn read_dependences(
     stored: &[UnitDependence],
     units: &[GeneratingUnit],
 ) -> Result<Vec<(usize, Vec<usize>)>, Vec<Diagnostic>> {
-    let synchronous = |id: &str| {
-        (units.iter()).position(|unit| unit.synchronous && unit.id == id)
-    };
+    let synchronous = |id: &str| (units.iter()).position(|unit| unit.synchronous && unit.id == id);
     let invalid = |message: String, path: String, related: Vec<InputRef>| Diagnostic {
         severity: Severity::Error,
         code: DiagnosticCode::UnitDependenceInvalid,
@@ -385,7 +385,10 @@ fn read_dependences(
     }
     // More than the bound of units in one group, at the first entry of the
     // group in file order.
-    let groups = join(units.len(), joined.iter().map(|(_, unit, other)| (*unit, *other)));
+    let groups = join(
+        units.len(),
+        joined.iter().map(|(_, unit, other)| (*unit, *other)),
+    );
     for first in 0..units.len() {
         let members: Vec<&GeneratingUnit> = (units.iter().zip(&groups))
             .filter(|(_, group)| **group == first)
@@ -534,9 +537,8 @@ fn named_state(
 ) -> Result<(usize, usize), String> {
     // Both lists are read as sets.
     let in_service: BTreeSet<&str> = change.in_service.iter().map(String::as_str).collect();
-    let out_of_service: BTreeSet<&str> = (change.out_of_service.iter())
-        .map(String::as_str)
-        .collect();
+    let out_of_service: BTreeSet<&str> =
+        (change.out_of_service.iter()).map(String::as_str).collect();
     if in_service.is_empty() && out_of_service.is_empty() {
         return Err("it names no unit".to_string());
     }
@@ -561,15 +563,16 @@ fn named_state(
         return match states[group].iter().position(|state| state.is_empty()) {
             Some(state) => Ok((group, state)),
             None => Err(
-                "the project has one group of units, which has no state out of service"
-                    .to_string(),
+                "the project has one group of units, which has no state out of service".to_string(),
             ),
         };
     }
     for (group, states) in states.iter().enumerate() {
         let exactly = |state: &Vec<usize>| {
             state.len() == in_service.len()
-                && state.iter().all(|unit| in_service.contains(units[*unit].id))
+                && state
+                    .iter()
+                    .all(|unit| in_service.contains(units[*unit].id))
         };
         if let Some(state) = states.iter().position(exactly) {
             return match still.iter().find(|unit| group_of[**unit] != group) {
@@ -789,7 +792,9 @@ pub(crate) fn generate(project: &Project) -> Generated {
                             name: names[group][state].clone(),
                             in_service: node_refs(in_service),
                             evaluated: change.is_none_or(|change| change.evaluated),
-                            reason: change.map(|change| change.reason.clone()).unwrap_or_default(),
+                            reason: change
+                                .map(|change| change.reason.clone())
+                                .unwrap_or_default(),
                             real_power: real_power.iter().map(UnitPower::summary).collect(),
                         },
                         real_power,
@@ -975,12 +980,15 @@ pub(crate) fn element_configurations(
     let mut merged_by: Vec<Option<Vec<Option<f64>>>> = Vec::new();
     for combination in &combinations {
         // Without a unit behind the element in service: not evaluated.
-        if !combination.in_service.iter().any(|(_, unit)| is_behind(unit)) {
+        if !combination
+            .in_service
+            .iter()
+            .any(|(_, unit)| is_behind(unit))
+        {
             continue;
         }
-        let in_service_states = || {
-            (combination.states.iter()).filter(|state| !state.summary.in_service.is_empty())
-        };
+        let in_service_states =
+            || (combination.states.iter()).filter(|state| !state.summary.in_service.is_empty());
         let ids: Vec<&str> = in_service_states()
             .map(|state| state.summary.id.as_str())
             .collect();
@@ -1006,8 +1014,9 @@ pub(crate) fn element_configurations(
                 && configurations[*index].summary.in_service == in_service
         });
         match same {
-            Some(index) => (configurations[index].summary.also_stands_for)
-                .push(ConfigurationRef { id, name }),
+            Some(index) => {
+                (configurations[index].summary.also_stands_for).push(ConfigurationRef { id, name })
+            }
             None => {
                 configurations.push(ElementConfiguration {
                     summary: ConfigurationSummary {
@@ -1052,11 +1061,17 @@ pub(crate) fn element_configurations(
                 .max()
                 .unwrap_or_default(),
         }
-    } else if with_all.iter().any(|configuration| not_at_basis(configuration).is_empty()) {
+    } else if with_all
+        .iter()
+        .any(|configuration| not_at_basis(configuration).is_empty())
+    {
         Aggregate::Evaluated
     } else {
         let mut units: Vec<NodeRef> = Vec::new();
-        for unit in with_all.iter().flat_map(|configuration| not_at_basis(configuration)) {
+        for unit in with_all
+            .iter()
+            .flat_map(|configuration| not_at_basis(configuration))
+        {
             if !units.contains(&unit) {
                 units.push(unit);
             }

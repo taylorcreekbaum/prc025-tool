@@ -384,10 +384,7 @@ mod contract_tests {
     }
 
     /// Both documents, as (report, recommendations).
-    fn both(
-        project: &Project,
-        evaluation: &Evaluation,
-    ) -> [Result<ReportModel, ReportError>; 2] {
+    fn both(project: &Project, evaluation: &Evaluation) -> [Result<ReportModel, ReportError>; 2] {
         [
             build_report(project, evaluation, &ReportAssets::default()),
             build_recommendations(project, evaluation),
