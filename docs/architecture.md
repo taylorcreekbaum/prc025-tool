@@ -2367,6 +2367,18 @@ included: the requirement is then no single number, and
 `Limit.statement` and the plot give it. [Tool] The tool does not know
 the setting steps of a relay. The value is a bound, not a setting.
 
+`Limit.primary` and `Limit.secondary` are no such bound, and no consumer
+shows them as one. They are the limit of Table 1 that the comparison is
+made with, in primary quantities and at the relay terminals, rounded like
+every `Quantity` (section 17.4) and not to the safe side: a limit of
+5.3744 A at the relay is printed "5.374 A sec", and a pickup of 5.374 A
+does not meet the option. For a 51V-R decided at the option's voltage
+they are the limit on the effective pickup, not on the pickup setting:
+42 991 A in the example, where the bound on the pickup is 47 768 A. The
+report prints them beside the calculation steps (section 21.1). The
+labels "at least" and "at most" stand on `Limit.inSettingUnit` alone
+(section 21.4).
+
 ### 10.3 Verdict
 
 Owner decision D1. `A` is the set of `available` options of the element.
@@ -4938,14 +4950,15 @@ build_recommendations(project: &Project, evaluation: &Evaluation) -> Result<Repo
      the compared setting), with its value at the relay and in primary
      quantities;
    - for every option that is `available`: the option with its row of
-     Table 1 (`OptionResult.rows`); its limit in primary quantities
-     (`Limit.primary`), at the relay terminals (`Limit.secondary`) and
-     as the bound in the unit of the entered setting
-     (`Limit.inSettingUnit`, section 10.2), under the label "at least"
-     for a pickup and "at most" for a reach or a control voltage
-     (`Limit.kind`); and the name of the configuration that governs the
-     option (`ConfigurationOutcome.configurationName` of the outcome
-     marked `governing`);
+     Table 1 (`OptionResult.rows`); its limit as one value, the bound in
+     the unit of the entered setting (`Limit.inSettingUnit`, section
+     10.2), under the label "at least" for a pickup and "at most" for a
+     reach or a control voltage (`Limit.kind`); and the name of the
+     configuration that governs the option
+     (`ConfigurationOutcome.configurationName` of the outcome marked
+     `governing`). The entry gives the limit in no other form:
+     `Limit.primary` and `Limit.secondary` are no bound on a setting
+     (section 10.2) and stay in the report;
    - the mark "allows the most" on the option with
      `OptionResult.leastRestrictive` (section 10.3);
    - for every option in the state `missingInputs`: the option and the
@@ -4984,7 +4997,8 @@ build_recommendations(project: &Project, evaluation: &Evaluation) -> Result<Repo
    and both versions are printed on every page, as in the report.
 7. *On the screen.* The interface shows the same limits at any time,
    whether the plant information is confirmed or not, from the same
-   fields and with the notice of item 2 beside them.
+   fields, under the same labels and with the notice of item 2 beside
+   them.
 
 ## 22. The basis record
 
@@ -5726,7 +5740,7 @@ the result contract*
 | --- | --- | --- |
 | 83 | A synchronous unit can be given a lower Real Power in one operating configuration, with its reference, which is required. The entered value takes the place of the Real Power basis in the criterion, in the flow for a calculated voltage and in the check of a simulation result, for that configuration alone. It is above 0 and not above the Real Power basis of the unit. The Reactive Power criterion keeps the nameplate basis, and an asynchronous resource has no such entry. Attachment 1 derives the criterion from the maximum gross Real Power capability reported to the Transmission Planner and, where seasonal capabilities differ, from the maximum; it has no text for a capability by configuration. The entry is therefore for a configuration in which the unit cannot reach its reported capability, such as the steam turbine of a 2x1 plant that runs as a 1x1. The tool cannot check that: it records the entry as the user's and warns where an element is never evaluated with every unit behind it at its full basis (7, items 6 and 14). | `in-service-units-at-full-criterion`, `simulation-at-real-power-basis`; entry `configurations` |
 | 84 | No report and no recommendations are issued until the user has confirmed the plant information, the parts included that the tool built by inference or by default. The record holds the name, the date, the fingerprint of the inputs, the version of the engine and the ids of the generated states. It lapses with every change inside the fingerprint, the identification, the names and the notes included, and with every other version of the engine, because another version can build another list from the same inputs. The state is read from the project and is no part of an evaluation, and the evaluation is never held back. A state that was not in the list at the last confirmation is marked as new (21.3; 7). | none: contract |
-| 85 | The document "Recommendations" gives, for an element that is non-compliant, the limit of every available option as a bound in the unit of the setting: the first value at the printed decimals for which the option is met in every configuration evaluated, for a 51V-R decided at the option's voltage by its effective pickup. It gives no setting: the tool does not know the setting steps of a relay. Each limit names the configuration that governs it, and an entry says where its limits rest on a de-selection, on a Real Power entered by the user or on an override. An element that the tool did not evaluate has no entry, and the head of the document counts those elements (10.2; 21.4). | none: contract |
+| 85 | The document "Recommendations" gives, for an element that is non-compliant, the limit of every available option as a bound in the unit of the setting: the first value at the printed decimals for which the option is met in every configuration evaluated, for a 51V-R decided at the option's voltage by its effective pickup. It gives the limit in that form alone: the limit of Table 1 in primary quantities and at the relay terminals is rounded like every number and is, for such a 51V-R, the limit on the effective pickup, so it is no bound on a setting and stays in the report. It gives no setting: the tool does not know the setting steps of a relay. Each limit names the configuration that governs it, and an entry says where its limits rest on a de-selection, on a Real Power entered by the user or on an override. An element that the tool did not evaluate has no entry, and the head of the document counts those elements (10.2; 21.4). | none: contract |
 
 *The points that left.* These 21 points are no longer rules of their own:
 7 are removed, 9 are merged into another rule and 5 name an arrangement

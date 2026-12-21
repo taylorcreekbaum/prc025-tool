@@ -1140,11 +1140,12 @@ fn confirmation_part(doc: &mut Doc, catalog: &Catalog) {
     doc.para("The compliance report is evidence of the settings as found and proposes nothing. A separate document, \"Recommendations\", tells the user what the setting of every non-compliant element would have to be. For such an element it holds:");
     doc.list([
         "The present setting, as entered.",
-        "The limit under every option that the entered data support, in the unit of the entered setting, with the operating configuration that governs it. The option that allows the most is marked \"allows the most\".",
+        "The limit under every option that the entered data support, as one value in the unit of the entered setting, with the operating configuration that governs it. The option that allows the most is marked \"allows the most\".",
         "Every option that further data would open, with the inputs that are missing.",
         "What the limits rest on: the statement of the operating configurations where the user de-selected a state or entered a Real Power, every entry that extends Table 1, and the notice on an override.",
     ]);
     doc.para("The limit is rounded to the safe side. It is the first value, at the decimals printed for the unit of the setting, for which the option is met in every operating configuration that was evaluated. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay.");
+    doc.para("The document gives the limit in this form alone. The limit that the report prints, in primary quantities and at the relay terminals, is the limit of Table 1 itself, rounded like every other number. For a voltage-restrained overcurrent element (51V-R) that is decided by its effective pickup, it is the limit on the effective pickup and not on the pickup setting. The limit of the report is therefore no bound on a setting.");
     doc.para("An element that the tool did not evaluate has no entry. The head of the document prints the counts of the summary of the report, so the reader sees how many elements are incomplete, not supported or evaluated by the user.");
     doc.para("Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic for which the tool reports no largest reach.");
     doc.para("This notice stands at the top of the document and beside the limits on the screen:");
