@@ -7075,7 +7075,7 @@ fn codes_are_closed_sets() {
     let listed: Vec<NotSupportedCode> = catalog.not_supported.iter().map(|n| n.code).collect();
     assert_eq!(listed, NotSupportedCode::ALL);
     // The sizes of the three sets (architecture 18, 16.2 and 16.3).
-    assert_eq!(DiagnosticCode::ALL.len(), 78);
+    assert_eq!(DiagnosticCode::ALL.len(), 77);
     assert_eq!(StatusCode::ALL.len(), 21);
     assert_eq!(NotSupportedCode::ALL.len(), 6);
     // The JSON form is the kebab-case code, and nothing else is accepted.

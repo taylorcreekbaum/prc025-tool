@@ -83,35 +83,43 @@ rules hold each of them in the sections named.
   1.1, and the wording throughout; the names `enteredByUser` and `UserNote`
   in rules 8.8 and 22.4).
 - **A notice on every override.** One fixed text, held once in the
-  catalogue, is shown in the dialog as soon as an override is selected,
-  carried by every overridden result and printed beside each override in
-  the report; it blocks nothing, and an election carries none (rules 16.4,
-  "The notice on an override").
+  catalogue and repeated in no result, is shown in the dialog as soon as an
+  override is selected and printed beside each override in the report and
+  in the recommendations; it blocks nothing, and an election carries none
+  (rules 16.4, "The notice on an override"; 21.1; 21.4).
 - **Operating configurations are generated.** The user enters which unit
   runs only when at least one of certain other units is in service; the
   tool never infers this and no unit is designated as a combustion or a
   steam turbine. From the units and these dependences the tool forms every
   state by group, all evaluated by default, and combines the groups for
   each element; a de-selected state stays in the file, the result and the
-  report as "not evaluated" with its reason (rules 7, which replaces the
-  entered list of section 2.4 of this plan; 4.1, item 8; 18; 19.2; 20.3).
+  report as "not evaluated" with its reason. A stored change names its
+  state by the units in service and the other units of its group, so that
+  it is kept while the configuration still exists and is not carried over
+  to a state with another meaning (rules 7, which replaces the entered list
+  of section 2.4 of this plan; 4.1, item 8; 18; 19.2; 20.3).
 - **Real Power per unit per configuration.** An optional Real Power of a
   synchronous unit in one configuration, by default the Real Power basis of
   the unit; only the Real Power changes, and the entry is an input of the
-  result and printed as the user's with its reference (rules 7, item 6;
-  8.5; 8.7; 9.4; 23, point 83).
+  result and printed as the user's with its reference, which is required.
+  An element that is never evaluated with every unit behind it at its full
+  Real Power basis carries the warning of the configurations (rules 7,
+  items 6 and 14; 8.5; 8.7; 9.4; 23, points 52 and 83).
 - **No report until the plant information is confirmed.** The user confirms
   with name and date what the tool built by inference or by default; the
-  record is tied to the fingerprint of the inputs, lapses with any change
-  that can alter a result, and without it neither the report nor the
-  recommendations are issued, while the results on the screen stay live
-  under a standing warning (rules 21.3; 17.1; 18; 20.3; 23, point 84).
+  record is tied to the fingerprint of the inputs and to the version of the
+  engine, lapses with any change of either, and without it neither the
+  report nor the recommendations are issued. The record is no part of an
+  evaluation and no diagnostic: its state is read from the project, and the
+  results on the screen stay live under a standing notice (rules 21.3; 2;
+  20.1; 23, point 84).
 - **A separate document "Recommendations".** For every non-compliant
   element it gives the present setting and the limit under every option the
-  entered data support, rounded to the safe side, with the option that
-  allows the most marked and the options that further data would open; it
-  picks no setting and carries a fixed notice (rules 21.4; 10.2; 10.3; 23,
-  point 85).
+  entered data support, rounded to the safe side, with the configuration
+  that governs it, the option that allows the most marked and the options
+  that further data would open. It says what the limits rest on, picks no
+  setting and carries a fixed notice (rules 21.4; 10.2; 10.3; 23, point
+  85).
 
 ---
 

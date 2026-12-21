@@ -657,19 +657,16 @@ fn engineering_basis_quotes_the_architecture() {
             "the architecture does not hold: {text}"
         );
     }
-    // The two notices are those of the catalogue, which the rules give word
-    // for word (sections 16.4 and 21.4), and the standing warning of an
-    // unconfirmed study is the text of its diagnostic.
+    // The four notices are those of the catalogue, which the rules give
+    // word for word (sections 16.4, 21.3 and 21.4): the notice on an
+    // override, the notice of the recommendations and the two standing
+    // notices of the confirmation.
     let held = catalog();
-    let unconfirmed = (held.diagnostics.iter())
-        .find(|diagnostic| {
-            diagnostic.code == crate::catalog::DiagnosticCode::PlantInformationNotConfirmed
-        })
-        .unwrap();
     for text in [
         &held.override_notice,
         &held.recommendations_notice,
-        &unconfirmed.when,
+        &held.not_confirmed_notice,
+        &held.confirmation_lapsed_notice,
     ] {
         assert!(
             document.contains(text.as_str()),

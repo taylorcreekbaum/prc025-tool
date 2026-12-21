@@ -752,18 +752,23 @@ fn configurations_entry(doc: &mut Doc, catalog: &Catalog) {
     ));
     doc.para("The tool forms the operating configurations itself, and every one of them is evaluated unless the user de-selects it. The user says which unit runs only when at least one of certain other units is in service: the steam turbine of a combined cycle names its combustion turbines. The tool infers no such dependence from the kind of a unit, so a steam unit that runs on its own names nothing. A unit that depends on others is never taken in service without one of them.");
     doc.para("Units that are tied by such entries form a group, and the tool lists every state of the group: for a 2x1 combined cycle the three simple-cycle states, the two 1x1 states and 2x1. A unit that is tied to no other is a group of its own. The asynchronous resources of the plant are one group, in service or out of service together. Where the plant has several groups, each of them has one more state, out of service.");
-    doc.para("For each element the tool combines the states of the groups that are relevant to it. The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. States that are the same for those units are evaluated once.");
+    doc.para("For each element the tool combines the states of the groups that are relevant to it. The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. States that are the same for those units are evaluated once, and the result names the states that such a configuration also stands for.");
     let (units, bound) = (catalog.max_group_units, catalog.max_combinations);
     doc.para(&format!(
-        "A group holds at most {units} units, and an element is evaluated for at most {bound} combinations. Above {bound} combinations the element is incomplete until the user de-selects states, and the tool selects no reduced set of its own."
+        "A group holds at most {units} units, and an element is evaluated for at most {bound} combinations. Above {bound} combinations the element is incomplete until the user de-selects states, and the tool selects no reduced set of its own. The page of the operating configurations then offers one action: it de-selects the state out of service of every group that is relevant to the element. The action is the user's de-selection and is recorded as one."
+    ));
+    doc.para(&format!(
+        "A dependence that names what is no synchronous generating unit, or that ties more than {units} units into one group, is an error. While it stands no operating configuration is formed and the elements with generation behind them are incomplete. The entry then says \"No operating configuration was formed: a unit dependence is invalid.\""
     ));
     doc.para("A state that the user de-selects is not evaluated. It stays in the study and is printed in the report as \"not evaluated\", with the reason that the user gave. The entry then says \"Only the operating configurations left selected by the user were evaluated.\"");
-    doc.para("With a dependence, a de-selection or a Real Power entered, the entry is marked \"selected by the user\", and its basis is the choice of the user. With nothing entered it is marked \"default of the software\", and its basis is engineering judgement (design decision D2).");
-    doc.para("Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in one configuration, with a reference, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.");
+    doc.para("Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in a configuration in which the unit cannot reach its reported capability, such as the steam turbine of a 2x1 plant that runs as a 1x1. The entry needs a reference that says where the value is reported or documented, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.");
+    doc.para("Attachment 1 forms the criterion from the maximum gross Real Power capability that is reported to the Transmission Planner. The tool cannot check whether a unit can reach that capability in a configuration: it records the entered value as the user's statement. The entry of the record then also says \"A Real Power entered by the user was used in place of the Real Power basis of a unit.\"");
+    doc.para("The entry is marked \"selected by the user\", and its basis is the choice of the user, while a dependence is in effect, a state is de-selected or an entered Real Power is used. With none of these it is marked \"default of the software\", and its basis is engineering judgement (design decision D2).");
+    doc.para("A de-selection, its reason and an entered Real Power are kept when the plant changes, wherever the configuration still exists. An entry whose configuration no longer exists is not applied and is kept in the file: the tool raises a warning and removes nothing by itself. The states are then evaluated, at the full Real Power basis.");
     if let Some(warning) =
         diagnostic_text(catalog, DiagnosticCode::AggregateConfigurationNotEvaluated)
     {
-        doc.para("The tool adds no configuration in place of one that is de-selected. It raises a warning on the element in this case:");
+        doc.para("The tool adds no configuration in place of one that is de-selected, and it uses an entered Real Power as entered. It raises a warning on the element in this case:");
         doc.quote(warning);
     }
     if let Some(number) = entry_number(catalog, "most-restrictive-configuration-governs") {
@@ -1058,7 +1063,7 @@ fn override_part(doc: &mut Doc, catalog: &Catalog) {
     ));
 
     doc.heading(3, "6.8 The notice on an override");
-    doc.para("Every result that rests on an override carries one fixed notice. The element dialog shows it as soon as an override is selected, and the report prints it beside each override that needs a reason. It is a notice and no step of the work: nothing is confirmed by it and nothing is blocked.");
+    doc.para("One fixed notice stands beside every result that rests on an override. The element dialog shows it as soon as an override is selected, and the report and the document \"Recommendations\" print it beside each override that needs a reason. It is a notice and no step of the work: nothing is confirmed by it and nothing is blocked.");
     doc.quote(&catalog.override_notice);
     doc.para("The election of part 6.3 carries no notice.");
 }
@@ -1094,7 +1099,8 @@ fn user_part(doc: &mut Doc, catalog: &Catalog) {
         in_words(REPORT_GROUPS.len())
     ));
     doc.numbered(REPORT_GROUPS);
-    doc.para("A group without an entry is printed with the sentence \"None.\" and is never left out. Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. The panel \"Basis\" of the interface shows the same groups.");
+    doc.para("A group without an entry is printed with the sentence \"None.\" and is never left out. The panel \"Basis\" of the interface shows the same groups.");
+    doc.para("Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. Where the entry of the operating configurations is marked \"selected by the user\", the page prints its statement too. A verdict that was formed without a de-selected state, or with a Real Power entered by the user, therefore says so on its own page.");
 }
 
 // ---------------------------------------------------------------------------
@@ -1103,11 +1109,12 @@ fn user_part(doc: &mut Doc, catalog: &Catalog) {
 
 /// What the tool lays out before the user confirms the plant information,
 /// by the rows of the table of architecture 21.3, item 6.
-pub(crate) const CONFIRMED: [&str; 6] = [
-    "The unit dependences and the generated operating configurations, with every de-selection and every entered Real Power",
+pub(crate) const CONFIRMED: [&str; 7] = [
+    "The unit dependences and the generated operating configurations, with every de-selection and every entered Real Power. A state that was not in the list when the plant information was last confirmed is marked \"new\"",
     "For each enabled element, the generating units the tool found behind it and the units of its generator zone",
     "For each enabled element, the application and the rows of Table 1 the tool placed it under",
-    "Every assumption of the software that was applied, with the elements it was applied to. A value the tool supplied is among them, such as the X/R read from the typical curve for a transformer whose resistance was not entered",
+    "Every value the tool supplied in place of an entry: for each transformer whose resistance was not entered, the X/R read from the typical curve and the MVA it was read at",
+    "Every assumption of the software that was applied, with the elements it was applied to",
     "The compliance choices left at the default of the software, labelled \"default of the software\"",
     "The notes of the conversion of an older project file",
 ];
@@ -1119,24 +1126,27 @@ fn confirmation_part(doc: &mut Doc, catalog: &Catalog) {
     doc.heading(3, "8.1 What the user confirms");
     doc.para("Before a report is issued the tool lays out what it built:");
     doc.list(CONFIRMED.iter().map(|item| format!("{item}.")));
-    doc.para("The user confirms with name and date. The confirmation is stored with the project and printed on the report. There is one confirmation for the whole list, and the operating configurations have no review of their own.");
+    doc.para("The list is a view of the results on the screen, and nothing in it is formed for the confirmation alone. The user confirms with name and date. The confirmation is stored with the project and printed on the report. There is one confirmation for the whole list, and the operating configurations have no review of their own.");
 
     doc.heading(3, "8.2 When a confirmation lapses");
-    doc.para("The confirmation is tied to the exact inputs. Any later change that can alter a result lapses it, and no report is issued until the user confirms again. Moving a symbol on the diagram does not lapse it.");
-    if let Some(warning) = diagnostic_text(catalog, DiagnosticCode::PlantInformationNotConfirmed) {
-        doc.para("While the plant information is not confirmed, the tool shows a standing warning:");
-        doc.quote(warning);
-    }
+    doc.para("The confirmation is tied to the exact inputs. Any later change that can alter a result or a line of the report lapses it, and no report is issued until the user confirms again. The identification of the project, the signatories and the revision history are among these inputs, so the confirmation is the last step before a report. Moving a symbol on the diagram does not lapse it.");
+    doc.para("The confirmation is also tied to the version of the tool, because another version can build another list from the same inputs. A project that was confirmed with another version is confirmed again.");
+    doc.para("The confirmation is no part of a result, and no verdict depends on it. While the plant information is not confirmed, the tool shows a standing notice:");
+    doc.quote(&catalog.not_confirmed_notice);
+    doc.para("After a confirmation has lapsed, the notice is this one, with the name and the date of the last confirmation beside it:");
+    doc.quote(&catalog.confirmation_lapsed_notice);
 
     doc.heading(3, "8.3 The document \"Recommendations\"");
     doc.para("The compliance report is evidence of the settings as found and proposes nothing. A separate document, \"Recommendations\", tells the user what the setting of every non-compliant element would have to be. For such an element it holds:");
     doc.list([
         "The present setting, as entered.",
-        "The limit under every option that the entered data support, in the unit of the entered setting. The option that allows the most is marked \"allows the most\".",
+        "The limit under every option that the entered data support, in the unit of the entered setting, with the operating configuration that governs it. The option that allows the most is marked \"allows the most\".",
         "Every option that further data would open, with the inputs that are missing.",
+        "What the limits rest on: the statement of the operating configurations where the user de-selected a state or entered a Real Power, every entry that extends Table 1, and the notice on an override.",
     ]);
-    doc.para("The limit is rounded to the safe side: a setting equal to the printed value meets the option. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay. An element that the tool did not evaluate has no entry.");
-    doc.para("Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic other than a mho.");
+    doc.para("The limit is rounded to the safe side. It is the first value, at the decimals printed for the unit of the setting, for which the option is met in every operating configuration that was evaluated. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay.");
+    doc.para("An element that the tool did not evaluate has no entry. The head of the document prints the counts of the summary of the report, so the reader sees how many elements are incomplete, not supported or evaluated by the user.");
+    doc.para("Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic for which the tool reports no largest reach.");
     doc.para("This notice stands at the top of the document and beside the limits on the screen:");
     doc.quote(&catalog.recommendations_notice);
     doc.para("Like the report, the document is issued only after the plant information is confirmed. The limits are shown on the screen at any time.");

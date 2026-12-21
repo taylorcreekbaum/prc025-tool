@@ -304,19 +304,25 @@ The tool forms the operating configurations itself, and every one of them is eva
 
 Units that are tied by such entries form a group, and the tool lists every state of the group: for a 2x1 combined cycle the three simple-cycle states, the two 1x1 states and 2x1. A unit that is tied to no other is a group of its own. The asynchronous resources of the plant are one group, in service or out of service together. Where the plant has several groups, each of them has one more state, out of service.
 
-For each element the tool combines the states of the groups that are relevant to it. The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. States that are the same for those units are evaluated once.
+For each element the tool combines the states of the groups that are relevant to it. The units relevant to an element are the units behind it and, for a calculated voltage, the units of that calculation. States that are the same for those units are evaluated once, and the result names the states that such a configuration also stands for.
 
-A group holds at most 8 units, and an element is evaluated for at most 256 combinations. Above 256 combinations the element is incomplete until the user de-selects states, and the tool selects no reduced set of its own.
+A group holds at most 8 units, and an element is evaluated for at most 256 combinations. Above 256 combinations the element is incomplete until the user de-selects states, and the tool selects no reduced set of its own. The page of the operating configurations then offers one action: it de-selects the state out of service of every group that is relevant to the element. The action is the user's de-selection and is recorded as one.
+
+A dependence that names what is no synchronous generating unit, or that ties more than 8 units into one group, is an error. While it stands no operating configuration is formed and the elements with generation behind them are incomplete. The entry then says "No operating configuration was formed: a unit dependence is invalid."
 
 A state that the user de-selects is not evaluated. It stays in the study and is printed in the report as "not evaluated", with the reason that the user gave. The entry then says "Only the operating configurations left selected by the user were evaluated."
 
-With a dependence, a de-selection or a Real Power entered, the entry is marked "selected by the user", and its basis is the choice of the user. With nothing entered it is marked "default of the software", and its basis is engineering judgement (design decision D2).
+Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in a configuration in which the unit cannot reach its reported capability, such as the steam turbine of a 2x1 plant that runs as a 1x1. The entry needs a reference that says where the value is reported or documented, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.
 
-Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in one configuration, with a reference, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.
+Attachment 1 forms the criterion from the maximum gross Real Power capability that is reported to the Transmission Planner. The tool cannot check whether a unit can reach that capability in a configuration: it records the entered value as the user's statement. The entry of the record then also says "A Real Power entered by the user was used in place of the Real Power basis of a unit."
 
-The tool adds no configuration in place of one that is de-selected. It raises a warning on the element in this case:
+The entry is marked "selected by the user", and its basis is the choice of the user, while a dependence is in effect, a state is de-selected or an entered Real Power is used. With none of these it is marked "default of the software", and its basis is engineering judgement (design decision D2).
 
-> Operating configurations are de-selected and none of those evaluated for the element has every generating unit behind it in service; the units left out are named.
+A de-selection, its reason and an entered Real Power are kept when the plant changes, wherever the configuration still exists. An entry whose configuration no longer exists is not applied and is kept in the file: the tool raises a warning and removes nothing by itself. The states are then evaluated, at the full Real Power basis.
+
+The tool adds no configuration in place of one that is de-selected, and it uses an entered Real Power as entered. It raises a warning on the element in this case:
+
+> None of the operating configurations evaluated for the element has every generating unit behind it in service at its full Real Power basis, because configurations are de-selected or a Real Power was entered by the user; the message says which.
 
 Entry 13 below says which configuration decides an option.
 
@@ -369,10 +375,10 @@ Loads are never subtracted from the generation behind an element. The auxiliary 
 
 #### 12. Units in service at their full criterion
 
-In every operating configuration each unit in service is taken at its full Reactive Power criterion and, unless the user entered another Real Power for it in that configuration, at its full Real Power basis, all at the same time. A Real Power that the user entered for a synchronous unit in one configuration is used in that configuration alone and is listed with its reference.
+In every operating configuration each unit in service is taken at its full Reactive Power criterion and, unless the user entered another Real Power for it in that configuration, at its full Real Power basis, all at the same time. A Real Power that the user entered for a synchronous unit in one configuration is used in that configuration alone and is listed with its reference. It is the user's statement that the unit cannot reach its reported capability in that configuration, and the criterion is then lower than at the reported capability.
 
 - Basis: engineering judgement
-- Reference: Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, item 6 (design decision D2)
+- Reference: Attachment 1, Generators (the maximum gross Real Power capability reported to the Transmission Planner); Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, item 6 (design decision D2)
 - Effect: conservative
 - How to change: The Real Power entered for a unit in an operating configuration. Which units are in service together is changed by the operating configurations.
 
@@ -380,7 +386,7 @@ In every operating configuration each unit in service is taken at its full React
 
 Every option is calculated for every operating configuration that is evaluated for the element. The result of the option is that of the configuration with the smallest margin. It is not always the configuration with the most units in service. An option is met only when it is met in every one of these configurations.
 
-An option that cannot be calculated in one of them is not available. A configuration that the user de-selected is not evaluated, and the tool adds none in its place. A warning says when none of the configurations evaluated has all units behind the element in service, the generation that Table 1 names.
+An option that cannot be calculated in one of them is not available. A configuration that the user de-selected is not evaluated, and the tool adds none in its place. A warning says when none of the configurations evaluated has all units behind the element in service at their full Real Power basis, the generation that Table 1 names.
 
 - Basis: engineering judgement
 - Reference: Table 1, Options 7a to 9c and 14a to 16b (the aggregate generation); design rules, section 7, items 10 and 14, and sections 10.1 and 10.2 (design decision D2)
@@ -389,12 +395,12 @@ An option that cannot be calculated in one of them is not available. A configura
 
 #### 14. Asynchronous resources as one group
 
-The asynchronous resource symbols of a plant are taken in service or out of service together, as one group. Every operating configuration of the synchronous units is evaluated with the group in service and with the group out of service, unless the user de-selects one of the two.
+The asynchronous resource symbols of a plant are taken in service or out of service together, as one group. Every operating configuration of the synchronous units is evaluated with the group in service and with the group out of service, unless the user de-selects one of the two. A configuration with only a part of the resources in service is not evaluated.
 
 - Basis: engineering judgement
 - Reference: Table 1, Options 4, 5a, 10 to 12 and 17 to 19, which state the asynchronous criteria for the maximum aggregate nameplate MVA; design rules, section 7, item 3
 - Effect: neutral
-- How to change: Fixed. The group as a whole is kept in service, or taken out of service, by the operating configurations.
+- How to change: Fixed. The group as a whole is kept in service, or taken out of service, by the operating configurations. Where a part of the resources runs alone, the voltage of that case is entered in an override of the element (design rules, section 16.4).
 
 ### 3.3 Voltage
 
@@ -1029,7 +1035,7 @@ Every override that needs a reason is printed in the basis of the study, in the 
 
 ### 6.8 The notice on an override
 
-Every result that rests on an override carries one fixed notice. The element dialog shows it as soon as an override is selected, and the report prints it beside each override that needs a reason. It is a notice and no step of the work: nothing is confirmed by it and nothing is blocked.
+One fixed notice stands beside every result that rests on an override. The element dialog shows it as soon as an override is selected, and the report and the document "Recommendations" print it beside each override that needs a reason. It is a notice and no step of the work: nothing is confirmed by it and nothing is blocked.
 
 > This result rests on a determination made by the user, not by the tool. The tool does not judge the reason given. An override is made at the user's own compliance risk.
 
@@ -1074,7 +1080,9 @@ The report has a part "Basis of the study" with eight groups, each a section of 
 7. Elements not supported
 8. Stale and orphan notes
 
-A group without an entry is printed with the sentence "None." and is never left out. Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. The panel "Basis" of the interface shows the same groups.
+A group without an entry is printed with the sentence "None." and is never left out. The panel "Basis" of the interface shows the same groups.
+
+Each element page prints the titles of the basis entries that apply to the element, and the statement in full of every entry that extends Table 1. Where the entry of the operating configurations is marked "selected by the user", the page prints its statement too. A verdict that was formed without a de-selected state, or with a Real Power entered by the user, therefore says so on its own page.
 
 ## 8. Confirmation and recommendations
 
@@ -1084,34 +1092,44 @@ The tool builds parts of the plant information itself, by inference or by defaul
 
 Before a report is issued the tool lays out what it built:
 
-- The unit dependences and the generated operating configurations, with every de-selection and every entered Real Power.
+- The unit dependences and the generated operating configurations, with every de-selection and every entered Real Power. A state that was not in the list when the plant information was last confirmed is marked "new".
 - For each enabled element, the generating units the tool found behind it and the units of its generator zone.
 - For each enabled element, the application and the rows of Table 1 the tool placed it under.
-- Every assumption of the software that was applied, with the elements it was applied to. A value the tool supplied is among them, such as the X/R read from the typical curve for a transformer whose resistance was not entered.
+- Every value the tool supplied in place of an entry: for each transformer whose resistance was not entered, the X/R read from the typical curve and the MVA it was read at.
+- Every assumption of the software that was applied, with the elements it was applied to.
 - The compliance choices left at the default of the software, labelled "default of the software".
 - The notes of the conversion of an older project file.
 
-The user confirms with name and date. The confirmation is stored with the project and printed on the report. There is one confirmation for the whole list, and the operating configurations have no review of their own.
+The list is a view of the results on the screen, and nothing in it is formed for the confirmation alone. The user confirms with name and date. The confirmation is stored with the project and printed on the report. There is one confirmation for the whole list, and the operating configurations have no review of their own.
 
 ### 8.2 When a confirmation lapses
 
-The confirmation is tied to the exact inputs. Any later change that can alter a result lapses it, and no report is issued until the user confirms again. Moving a symbol on the diagram does not lapse it.
+The confirmation is tied to the exact inputs. Any later change that can alter a result or a line of the report lapses it, and no report is issued until the user confirms again. The identification of the project, the signatories and the revision history are among these inputs, so the confirmation is the last step before a report. Moving a symbol on the diagram does not lapse it.
 
-While the plant information is not confirmed, the tool shows a standing warning:
+The confirmation is also tied to the version of the tool, because another version can build another list from the same inputs. A project that was confirmed with another version is confirmed again.
 
-> The user has not confirmed the plant information for the inputs of this evaluation, or the inputs were changed after the confirmation; the results are shown, and no report and no recommendations are issued until the user confirms.
+The confirmation is no part of a result, and no verdict depends on it. While the plant information is not confirmed, the tool shows a standing notice:
+
+> The plant information is not confirmed. The results are shown. No report and no recommendations are issued until the user confirms it.
+
+After a confirmation has lapsed, the notice is this one, with the name and the date of the last confirmation beside it:
+
+> The plant information was confirmed for other inputs or with another version of the tool. The results are shown. No report and no recommendations are issued until the user confirms it again.
 
 ### 8.3 The document "Recommendations"
 
 The compliance report is evidence of the settings as found and proposes nothing. A separate document, "Recommendations", tells the user what the setting of every non-compliant element would have to be. For such an element it holds:
 
 - The present setting, as entered.
-- The limit under every option that the entered data support, in the unit of the entered setting. The option that allows the most is marked "allows the most".
+- The limit under every option that the entered data support, in the unit of the entered setting, with the operating configuration that governs it. The option that allows the most is marked "allows the most".
 - Every option that further data would open, with the inputs that are missing.
+- What the limits rest on: the statement of the operating configurations where the user de-selected a state or entered a Real Power, every entry that extends Table 1, and the notice on an override.
 
-The limit is rounded to the safe side: a setting equal to the printed value meets the option. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay. An element that the tool did not evaluate has no entry.
+The limit is rounded to the safe side. It is the first value, at the decimals printed for the unit of the setting, for which the option is met in every operating configuration that was evaluated. The document gives limits and picks no setting, because the tool does not know the setting steps of the relay.
 
-Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic other than a mho.
+An element that the tool did not evaluate has no entry. The head of the document prints the counts of the summary of the report, so the reader sees how many elements are incomplete, not supported or evaluated by the user.
+
+Where the requirement is no single number, the document states the requirement and shows the plot. These cases are a time-overcurrent curve against the capability curve under Option 5b, and a distance characteristic for which the tool reports no largest reach.
 
 This notice stands at the top of the document and beside the limits on the screen:
 
