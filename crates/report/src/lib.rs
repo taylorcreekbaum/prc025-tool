@@ -459,6 +459,16 @@ mod contract_tests {
                 }
             }
         }
+        // Stale and of another engine version at once: the fingerprints
+        // are compared first, as the errors are listed (21.1, item 6).
+        let mut stale_and_other = evaluation.clone();
+        stale_and_other.engine_version = "0.0.0-other".to_string();
+        for built in both(&changed, &stale_and_other) {
+            assert!(
+                matches!(built, Err(ReportError::StaleEvaluation { .. })),
+                "{built:?}"
+            );
+        }
 
         // 2. Another engine version is refused before the confirmation is
         // read: without a record, and with a record made for that version,
