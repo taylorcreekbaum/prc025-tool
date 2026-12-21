@@ -406,7 +406,7 @@ pub fn full_project() -> Project {
         DiagramPoint { x: 40.0, y: 20.0 },
     ];
 
-    Project {
+    let mut project = Project {
         schema_version: SCHEMA_VERSION,
         saved_by: Some(SavedBy {
             application: s("PRC-025 Loadability Studio"),
@@ -453,20 +453,36 @@ pub fn full_project() -> Project {
             reactive_with_synchronous: Some(ReactiveWithSynchronous::AddAt130Percent),
             parallel_export_paths: None,
         },
-        operating_configurations: vec![
-            OperatingConfiguration {
-                id: s("all"),
-                name: s("All units"),
-                in_service: vec![s("g1"), s("pv1")],
-                basis: s("Normal operation"),
-            },
-            OperatingConfiguration {
-                id: s("g1only"),
-                name: s("G1 alone"),
-                in_service: vec![s("g1")],
-                basis: s("Night"),
-            },
-        ],
+        // G2 runs only with G1: one group with the states "Simple cycle
+        // G1", "1x1" and "G1 + G2 out of service"; PV1 is the group of the
+        // asynchronous resources ("PV1", "PV1 out of service"). The user
+        // de-selected one state and entered the Real Power of G1 for
+        // another.
+        operating_configurations: OperatingConfigurations {
+            dependences: vec![UnitDependence {
+                unit: s("g2"),
+                runs_only_with: vec![s("g1")],
+            }],
+            changes: vec![
+                ConfigurationChange {
+                    in_service: vec![s("g1")],
+                    out_of_service: vec![s("g2")],
+                    real_power: vec![UnitRealPower {
+                        unit: s("g1"),
+                        mw: 650.0,
+                        reference: s("Capability report CR-7, table 4: G1 in simple cycle"),
+                    }],
+                    ..ConfigurationChange::default()
+                },
+                ConfigurationChange {
+                    in_service: Vec::new(),
+                    out_of_service: vec![s("g1"), s("g2")],
+                    evaluated: false,
+                    reason: s("PV1 does not export while the combined cycle is out of service."),
+                    real_power: Vec::new(),
+                },
+            ],
+        },
         assumptions: vec![
             UserAssumption {
                 id: s("ua-1"),
@@ -532,6 +548,22 @@ pub fn full_project() -> Project {
                     capability_reference: s("MOD-025 test report 2024"),
                     capability_date: s("2024-08-14"),
                     field_forcing: Some(simulation(SimulationLocation::GeneratorBus, None)),
+                }),
+            ),
+            node(
+                "g2",
+                "G2",
+                40.0,
+                280.0,
+                Component::SyncGenerator(SyncGenerator {
+                    nameplate_mva: Some(250.0),
+                    rated_pf: Some(0.9),
+                    rated_kv: Some(22.0),
+                    gross_mw_reported: Some(225.0),
+                    elected_mw: None,
+                    capability_reference: s("MOD-025 test report 2024"),
+                    capability_date: s("2024-08-14"),
+                    field_forcing: None,
                 }),
             ),
             node("uat", "UAT1", 80.0, 240.0, Component::Transformer2W(uat)),
@@ -693,6 +725,7 @@ pub fn full_project() -> Project {
             power("p17", ("pv1", "t"), ("cap", "t")),
             power("p18", ("t3w", "w3"), ("tiebrk", "a")),
             power("p19", ("j1", "p4"), ("sst", "hv")),
+            power("p20", ("j1", "p5"), ("g2", "t")),
             signal("s1", ("ct2", "s"), ("r1", "w1")),
             signal("s2", ("ct1", "s"), ("r1", "w2")),
             signal("s3", ("ctn", "s"), ("r1", "w2")),
@@ -704,7 +737,30 @@ pub fn full_project() -> Project {
             y: 20.0,
             text: s("Sample one-line"),
         }],
-    }
+        confirmation: None,
+        // As a project converted from a version 1 file keeps them.
+        migration_notes: vec![MigrationNote {
+            path: s("nodes[VT_INDEX].component.ratioSecondary"),
+            message: s("Not entered in the version 1 file; the version 1 default 1 was written."),
+        }],
+    };
+    // The record of the confirmation holds the fingerprint of the inputs
+    // that were confirmed; the key itself is outside the fingerprint. The
+    // states are those the rules generate for G1, G2 and PV1.
+    project.confirmation = Some(Confirmation {
+        by: s("A. Engineer"),
+        date: s("2025-06-02"),
+        fingerprint: crate::study_fingerprint(&project),
+        engine_version: s("0.1.0"),
+        states: vec![
+            s("g1"),
+            s("g1+g2"),
+            s("out:g1+g2"),
+            s("pv1"),
+            s("out:pv1"),
+        ],
+    });
+    project
 }
 
 fn relay_elements() -> Vec<ProtectionElement> {
@@ -780,7 +836,7 @@ fn relay_elements() -> Vec<ProtectionElement> {
                 )
             }),
             simulations: vec![
-                simulation(SimulationLocation::GeneratorBus, Some("all")),
+                simulation(SimulationLocation::GeneratorBus, Some("g1+g2")),
                 simulation(SimulationLocation::RemoteEndOfLine, None),
             ],
             notes: s("Backup distance."),
@@ -1602,8 +1658,10 @@ fn max_impedance(
     }
 }
 
-/// An option calculated in the configuration `all`: the voltage, the
-/// criterion, the step that forms the limit, the limit and the margin.
+/// An option calculated in one configuration, which governs: the voltage,
+/// the criterion, the step that forms the limit, the limit and the margin.
+/// The outcome takes the id and the name of the configuration of its
+/// element in [`name_outcomes`].
 fn calculated(
     id: &str,
     behind: &[&str],
@@ -1637,8 +1695,8 @@ fn calculated(
     };
     OptionResult {
         configurations: vec![ConfigurationOutcome {
-            configuration_id: s("all"),
-            configuration_name: s("All units"),
+            configuration_id: String::new(),
+            configuration_name: String::new(),
             in_service_behind: ids(behind),
             in_service_through_transformer: Vec::new(),
             transformer_flows: Vec::new(),
@@ -1653,7 +1711,7 @@ fn calculated(
             calculated: true,
             note: String::new(),
         }],
-        governing_configuration_id: Some(s("all")),
+        governing_configuration_id: None,
         steps: vec![CalcStep {
             symbol: s(symbol),
             description: limit.statement.clone(),
@@ -1685,31 +1743,37 @@ fn calculated(
     }
 }
 
-/// The same option in the configuration `sync`. Without other numbers the
-/// units in service behind the element are the same and so is the outcome.
-fn in_sync(
+/// The same option in every configuration of its element, in their order.
+/// `calculated` wrote the outcome of the governing configuration. Each
+/// entry gives the units behind the element that are in service, the limit
+/// and the margin where they differ from those of the governing
+/// configuration, and a note. The first entry without other numbers
+/// governs: the margin of every other is larger or equal.
+fn in_configurations(
     mut option: OptionResult,
-    behind: &[&str],
-    other: Option<(Quantity, f64)>,
+    list: &[(&[&str], Option<(Quantity, f64)>, &str)],
 ) -> OptionResult {
-    let mut outcome = option.configurations[0].clone();
-    outcome.configuration_id = s("sync");
-    outcome.configuration_name = s("Synchronous units only");
-    outcome.in_service_behind = ids(behind);
-    outcome.governing = false;
-    match other {
-        Some((limit, margin_percent)) => {
-            outcome.limit = Some(limit);
-            outcome.pass = Some(margin_percent > 0.0);
-            outcome.margin_percent = Some(margin(margin_percent));
-            outcome.note = s("Reactive device C1 is left out: only synchronous units are in service behind the element.");
-        }
-        None => {
-            outcome.note =
-                s("The units in service behind the element are those of configuration All units.")
-        }
-    }
-    option.configurations.push(outcome);
+    let governing = option.configurations[0].clone();
+    let smallest = governing.margin_percent.as_ref().map(|margin| margin.value);
+    let mut marked = false;
+    option.configurations = list
+        .iter()
+        .map(|(behind, other, text)| {
+            let mut outcome = governing.clone();
+            outcome.in_service_behind = ids(behind);
+            outcome.note = s(text);
+            outcome.governing = other.is_none() && !marked;
+            marked |= outcome.governing;
+            if let Some((limit, margin_percent)) = other {
+                assert!(Some(*margin_percent) >= smallest, "{}", option.option);
+                outcome.limit = Some(limit.clone());
+                outcome.pass = Some(*margin_percent > 0.0);
+                outcome.margin_percent = Some(margin(*margin_percent));
+            }
+            outcome
+        })
+        .collect();
+    assert!(marked, "{}: no configuration governs", option.option);
     option
 }
 
@@ -2002,20 +2066,31 @@ pub fn sample_study() -> Project {
             // The other two choices are not entered.
             ..StudySettings::default()
         },
-        operating_configurations: vec![
-            OperatingConfiguration {
-                id: s("all"),
-                name: s("All units"),
-                in_service: ids(&["g1", "g2", "g3", "pv1", "bess1"]),
-                basis: s("Normal operation"),
-            },
-            OperatingConfiguration {
-                id: s("sync"),
-                name: s("Synchronous units only"),
-                in_service: ids(&["g1", "g2", "g3"]),
-                basis: s("Night, storage idle"),
-            },
-        ],
+        // G3 runs only with G1 or G2. The changes stand in the order of the
+        // states they name (architecture 7, item 4).
+        operating_configurations: OperatingConfigurations {
+            dependences: vec![UnitDependence {
+                unit: s("g3"),
+                runs_only_with: ids(&["g1", "g2"]),
+            }],
+            changes: vec![
+                deselected(&["g1"], &["g2", "g3"], REASON_SIMPLE_CYCLE),
+                deselected(&["g2"], &["g1", "g3"], REASON_SIMPLE_CYCLE),
+                deselected(&["g1", "g2"], &["g3"], REASON_SIMPLE_CYCLE),
+                ConfigurationChange {
+                    in_service: ids(&["g1", "g3"]),
+                    out_of_service: ids(&["g2"]),
+                    real_power: vec![UnitRealPower {
+                        unit: s("g3"),
+                        mw: G3_MW_WITH_G1,
+                        reference: s(REFERENCE_G3_MW),
+                    }],
+                    ..ConfigurationChange::default()
+                },
+                deselected(&["g2", "g3"], &["g1"], REASON_WITHOUT_G1),
+                deselected(&[], &["g1", "g2", "g3"], REASON_ALL_OUT),
+            ],
+        },
         assumptions: vec![
             UserAssumption {
                 id: s("ua-1"),
@@ -2072,27 +2147,291 @@ fn above(setting: f64, limit: f64) -> f64 {
     (setting - limit) / limit * 100.0
 }
 
-fn configurations(which: &[&str]) -> Vec<ConfigurationSummary> {
-    let unit = |id: &String| node_ref(id, &id.to_uppercase());
-    sample_study()
-        .operating_configurations
-        .iter()
-        .filter(|configuration| which.contains(&configuration.id.as_str()))
-        .map(|configuration| ConfigurationSummary {
-            id: configuration.id.clone(),
-            name: configuration.name.clone(),
-            basis: configuration.basis.clone(),
-            in_service: configuration.in_service.iter().map(unit).collect(),
-        })
-        .collect()
+// The operating configurations of the station (architecture 7), worked out
+// by hand from the units G1, G2, G3, PV1 and BESS1 in this file order and
+// the one dependence "G3 runs only with G1 or G2".
+//
+// Groups (item 3): {G1, G2, G3}, joined by the dependence, and the
+// asynchronous resources {PV1, BESS1}.
+//
+// States of the first group (item 4), the sets in which G3 has G1 or G2 in
+// service, those without G3 first, fewer units first, then by file
+// position, out of service last:
+//   g1            "Simple cycle G1"              de-selected
+//   g2            "Simple cycle G2"              de-selected
+//   g1+g2         "Simple cycle G1 + G2"         de-selected
+//   g1+g3         "1x1 with G1"                  evaluated, G3 at 20 MW entered
+//   g2+g3         "1x1 with G2"                  de-selected
+//   g1+g2+g3      "2x1"                          evaluated
+//   out:g1+g2+g3  "G1 + G2 + G3 out of service"  de-selected
+// "1x1" names two states and therefore carries the unit without a
+// dependence; "2x1" names one. States of the resources:
+//   pv1+bess1      "Asynchronous resources"                 evaluated
+//   out:pv1+bess1  "Asynchronous resources out of service"  evaluated
+//
+// Configurations of an element (item 8): one evaluated state of every
+// group that has a unit among its relevant units R, read for R alone, the
+// combinations without a unit behind the element left out, equal
+// combinations merged, more units of R in service first.
+const REASON_SIMPLE_CYCLE: &str =
+    "The plant does not run in simple cycle: G3 is in service whenever G1 or G2 is.";
+const REASON_WITHOUT_G1: &str = "G2 is not operated while G1 is out of service.";
+const REASON_ALL_OUT: &str =
+    "The resources of block 3 do not export while G1, G2 and G3 are out of service.";
+/// The Real Power the user entered for G3 in the state "1x1 with G1".
+const G3_MW_WITH_G1: f64 = 20.0;
+const REFERENCE_G3_MW: &str = "Capability report CR-7, table 4: G3 with the heat of G1 alone";
+/// Index of that change in `operatingConfigurations.changes`.
+const G3_MW_CHANGE: usize = 3;
+
+/// A change that de-selects the state with these units in service.
+fn deselected(in_service: &[&str], out_of_service: &[&str], reason: &str) -> ConfigurationChange {
+    ConfigurationChange {
+        in_service: ids(in_service),
+        out_of_service: ids(out_of_service),
+        evaluated: false,
+        reason: s(reason),
+        real_power: Vec::new(),
+    }
+}
+
+fn unit_ref(id: &str) -> NodeRef {
+    node_ref(id, &id.to_uppercase())
+}
+
+/// The relevant units `R` of the elements of the sample.
+#[derive(Clone, Copy)]
+enum Relevant {
+    /// `R` = {G1}: the elements of 11G1 and 11T1.
+    G1,
+    /// `R` = {G2}: the elements of 11T2A, by the units of their override.
+    G2,
+    /// `R` = {G3, PV1, BESS1}, with G3 behind: the elements of 11G3, whose
+    /// cell has an option with a calculated voltage (the zone of T3).
+    G3Zone,
+    /// `R` = all five units: the relays of the export lines.
+    Plant,
+    /// `R` = {PV1}: the elements of 51PV.
+    Pv1,
+}
+
+/// The configurations of an element with these relevant units, in the
+/// order of architecture 7, item 8.
+fn configurations(of: Relevant) -> Vec<ConfigurationSummary> {
+    let summary = |id: &str, name: &str, in_service: &[&str], also: &[(&str, &str)]| {
+        ConfigurationSummary {
+            id: s(id),
+            name: s(name),
+            in_service: in_service.iter().map(|id| unit_ref(id)).collect(),
+            also_stands_for: also
+                .iter()
+                .map(|(id, name)| ConfigurationRef {
+                    id: s(id),
+                    name: s(name),
+                })
+                .collect(),
+        }
+    };
+    const WITH_G1: (&str, &str) = ("g1+g3", "1x1 with G1");
+    const ALL_THREE: (&str, &str) = ("g1+g2+g3", "2x1");
+    const WITH_G1_AND_RESOURCES: (&str, &str) =
+        ("g1+g3+pv1+bess1", "1x1 with G1; Asynchronous resources");
+    const ALL: (&str, &str) = ("g1+g2+g3+pv1+bess1", "2x1; Asynchronous resources");
+    match of {
+        // G1 is in service in both evaluated states at its Real Power
+        // basis: one configuration, under the first state.
+        Relevant::G1 => vec![summary(WITH_G1.0, WITH_G1.1, &["g1"], &[ALL_THREE])],
+        // G2 is in service in "2x1" alone.
+        Relevant::G2 => vec![summary(ALL_THREE.0, ALL_THREE.1, &["g2"], &[])],
+        // G3 at 20 MW and at its Real Power basis are not merged; with
+        // equal units of R the order of the states decides.
+        Relevant::G3Zone => vec![
+            summary(
+                WITH_G1_AND_RESOURCES.0,
+                WITH_G1_AND_RESOURCES.1,
+                &["g3", "pv1", "bess1"],
+                &[],
+            ),
+            summary(ALL.0, ALL.1, &["g3", "pv1", "bess1"], &[]),
+            summary(WITH_G1.0, WITH_G1.1, &["g3"], &[]),
+            summary(ALL_THREE.0, ALL_THREE.1, &["g3"], &[]),
+        ],
+        // Five, four, three and two units in service.
+        Relevant::Plant => vec![
+            summary(ALL.0, ALL.1, &["g1", "g2", "g3", "pv1", "bess1"], &[]),
+            summary(
+                WITH_G1_AND_RESOURCES.0,
+                WITH_G1_AND_RESOURCES.1,
+                &["g1", "g3", "pv1", "bess1"],
+                &[],
+            ),
+            summary(ALL_THREE.0, ALL_THREE.1, &["g1", "g2", "g3"], &[]),
+            summary(WITH_G1.0, WITH_G1.1, &["g1", "g3"], &[]),
+        ],
+        // The group of the resources alone is relevant; its state out of
+        // service has no unit behind the element.
+        Relevant::Pv1 => vec![summary(
+            "pv1+bess1",
+            "Asynchronous resources",
+            &["pv1"],
+            &[],
+        )],
+    }
+}
+
+/// The configurations of an element and, where one of them holds G3 in
+/// the state "1x1 with G1", the Real Power the user entered for it there
+/// as an input of the result (architecture 7, item 6).
+fn configured(element: &mut ElementResult, of: Relevant) {
+    element.configurations = configurations(of);
+    if matches!(of, Relevant::G3Zone | Relevant::Plant) {
+        element.inputs.push(InputValue {
+            name: s("Real Power of G3 in 1x1 with G1"),
+            symbol: s("MW_c"),
+            value: mw(G3_MW_WITH_G1),
+            at: Some(at_project_field(&format!(
+                "operatingConfigurations.changes[{G3_MW_CHANGE}].realPower[0].mw"
+            ))),
+            source_name: s("G3"),
+            reference: s(REFERENCE_G3_MW),
+        });
+    }
+}
+
+/// The whole list of the configurations of the station, as the evaluation
+/// returns it (architecture 7, item 16).
+fn configuration_basis() -> ConfigurationBasis {
+    let full = |unit: &str| StateRealPower {
+        unit: unit_ref(unit),
+        mw: Some(mw(match unit {
+            "g1" => 710.0,
+            "g2" => 225.0,
+            _ => 32.0,
+        })),
+        entered: false,
+        reference: String::new(),
+    };
+    let state = |id: &str, name: &str, in_service: &[&str], reason: Option<&str>| {
+        ConfigurationState {
+            id: s(id),
+            name: s(name),
+            in_service: in_service.iter().map(|id| unit_ref(id)).collect(),
+            evaluated: reason.is_none(),
+            reason: s(reason.unwrap_or_default()),
+            real_power: (in_service.iter())
+                .filter(|unit| unit.starts_with('g'))
+                .map(|unit| full(unit))
+                .collect(),
+        }
+    };
+    let mut with_g1 = state("g1+g3", "1x1 with G1", &["g1", "g3"], None);
+    with_g1.real_power[1] = StateRealPower {
+        unit: unit_ref("g3"),
+        mw: Some(mw(G3_MW_WITH_G1)),
+        entered: true,
+        reference: s(REFERENCE_G3_MW),
+    };
+    ConfigurationBasis {
+        dependences: vec![DependenceSummary {
+            unit: unit_ref("g3"),
+            runs_only_with: vec![unit_ref("g1"), unit_ref("g2")],
+        }],
+        groups: vec![
+            ConfigurationGroup {
+                units: vec![unit_ref("g1"), unit_ref("g2"), unit_ref("g3")],
+                states: vec![
+                    state("g1", "Simple cycle G1", &["g1"], Some(REASON_SIMPLE_CYCLE)),
+                    state("g2", "Simple cycle G2", &["g2"], Some(REASON_SIMPLE_CYCLE)),
+                    state(
+                        "g1+g2",
+                        "Simple cycle G1 + G2",
+                        &["g1", "g2"],
+                        Some(REASON_SIMPLE_CYCLE),
+                    ),
+                    with_g1,
+                    state("g2+g3", "1x1 with G2", &["g2", "g3"], Some(REASON_WITHOUT_G1)),
+                    state("g1+g2+g3", "2x1", &["g1", "g2", "g3"], None),
+                    state(
+                        "out:g1+g2+g3",
+                        "G1 + G2 + G3 out of service",
+                        &[],
+                        Some(REASON_ALL_OUT),
+                    ),
+                ],
+            },
+            ConfigurationGroup {
+                units: vec![unit_ref("pv1"), unit_ref("bess1")],
+                states: vec![
+                    state(
+                        "pv1+bess1",
+                        "Asynchronous resources",
+                        &["pv1", "bess1"],
+                        None,
+                    ),
+                    state(
+                        "out:pv1+bess1",
+                        "Asynchronous resources out of service",
+                        &[],
+                        None,
+                    ),
+                ],
+            },
+        ],
+    }
+}
+
+/// The reference of the entry `configurations` of the record: every
+/// de-selected state with its name and its reason, then the applied Real
+/// Power with the name of the state, the name of the unit and its
+/// reference, in the order of the items of the state of the entry.
+fn configurations_reference() -> String {
+    [
+        format!("Simple cycle G1: {REASON_SIMPLE_CYCLE}"),
+        format!("Simple cycle G2: {REASON_SIMPLE_CYCLE}"),
+        format!("Simple cycle G1 + G2: {REASON_SIMPLE_CYCLE}"),
+        format!("1x1 with G2: {REASON_WITHOUT_G1}"),
+        format!("G1 + G2 + G3 out of service: {REASON_ALL_OUT}"),
+        format!("1x1 with G1, G3: {REFERENCE_G3_MW}"),
+    ]
+    .join("; ")
+}
+
+/// The outcomes of an option get the id and the name of the configurations
+/// of their element, in their order. An option of an element for which no
+/// configuration is evaluated is evaluated once and holds no outcome per
+/// configuration (architecture 7, item 12).
+fn name_outcomes(element: &mut ElementResult) {
+    for option in &mut element.options {
+        if option.configurations.is_empty() {
+            continue;
+        }
+        if element.configurations.is_empty() {
+            option.configurations.clear();
+            option.governing_configuration_id = None;
+            continue;
+        }
+        assert_eq!(
+            option.configurations.len(),
+            element.configurations.len(),
+            "{}, Option {}: one outcome for each configuration",
+            element.element_id,
+            option.option
+        );
+        for (outcome, configuration) in option.configurations.iter_mut().zip(&element.configurations)
+        {
+            outcome.configuration_id = configuration.id.clone();
+            outcome.configuration_name = configuration.name.clone();
+        }
+        option.governing_configuration_id = (option.configurations.iter())
+            .find(|outcome| outcome.governing)
+            .map(|outcome| outcome.configuration_id.clone());
+    }
 }
 
 /// The element results of the sample, in file order, without their basis.
 fn sample_elements() -> Vec<ElementResult> {
     use Direction::{NonDirectional, TowardGeneration, TowardTransmission};
     use FunctionCode as F;
-    let both = configurations(&["all", "sync"]);
-    let all_only = configurations(&["all"]);
 
     // ---- Equipment --------------------------------------------------------
     let g1 = || sync_unit(("g1", "G1"), 903.0, 0.85, 22.0, 700.0, Some(710.0));
@@ -2255,8 +2594,7 @@ fn sample_elements() -> Vec<ElementResult> {
             format!("{family}c"),
         );
         vec![
-            in_sync(
-                calculated(
+            calculated(
                     &a,
                     &["g1"],
                     v_g1_a.clone(),
@@ -2265,11 +2603,7 @@ fn sample_elements() -> Vec<ElementResult> {
                     "pickup",
                     above(setting, 43156.0),
                 ),
-                &["g1"],
-                None,
-            ),
-            in_sync(
-                with_voltage_step(calculated(
+            with_voltage_step(calculated(
                     &b,
                     &["g1"],
                     v_g1_b.clone(),
@@ -2278,9 +2612,6 @@ fn sample_elements() -> Vec<ElementResult> {
                     "pickup",
                     above(setting, 41015.0),
                 )),
-                &["g1"],
-                None,
-            ),
             not_simulated(&c, place, element),
         ]
     };
@@ -2343,8 +2674,7 @@ fn sample_elements() -> Vec<ElementResult> {
                 ohm_sec(reach).text
             ),
         };
-    let mut o1a = in_sync(
-        calculated(
+    let mut o1a = calculated(
             "1a",
             &["g1"],
             v_g1_a.clone(),
@@ -2352,16 +2682,12 @@ fn sample_elements() -> Vec<ElementResult> {
             max_impedance(0.2784, 25.0, &sc_g1, 85.0),
             "reach",
             10.1,
-        ),
-        &["g1"],
-        None,
-    );
+        );
     o1a.characteristic = Some(characteristic(
         CharacteristicOrientation::AsEntered,
         reach_at_load,
     ));
-    let mut o1b = in_sync(
-        with_voltage_step(calculated(
+    let mut o1b = with_voltage_step(calculated(
             "1b",
             &["g1"],
             v_g1_b.clone(),
@@ -2369,10 +2695,7 @@ fn sample_elements() -> Vec<ElementResult> {
             max_impedance(0.3082, 25.0, &sc_g1, 85.0),
             "reach",
             18.8,
-        )),
-        &["g1"],
-        None,
-    );
+        ));
     o1b.characteristic = Some(characteristic(
         CharacteristicOrientation::AsEntered,
         reach_at_load,
@@ -2385,7 +2708,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_option = Some(s("1b"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["1a", "1b"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.missing = e.options[2].missing.clone();
     e.inputs = vec![
         InputValue {
@@ -2595,7 +2918,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.options = vec![first, second, options.remove(0)];
     e.governing_option = Some(s("2b"));
     e.governing_basis = Some(GoverningBasis::SmallestShortfall);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.missing = e.options[2].missing.clone();
     let mut full_restraint = setting(
         &rg1,
@@ -2662,8 +2985,7 @@ fn sample_elements() -> Vec<ElementResult> {
         Some(q(82.14, Unit::VSecondaryLineToLine, "82.14 V sec L-L")),
         "The voltage control setting must be below 75 % of the generator bus voltage, 16.429 kV.",
     );
-    let mut o3 = in_sync(
-        calculated(
+    let mut o3 = calculated(
             "3",
             &["g1"],
             v_g1_full,
@@ -2671,16 +2993,13 @@ fn sample_elements() -> Vec<ElementResult> {
             control_limit,
             "controlVoltage",
             2.6,
-        ),
-        &["g1"],
-        None,
-    );
+        );
     o3.governing = true;
     e.options = vec![o3];
     e.governing_option = Some(s("3"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["3"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![setting(
         &rg1,
         "g1-51c",
@@ -2710,7 +3029,7 @@ fn sample_elements() -> Vec<ElementResult> {
         true,
     ));
     e.options = g1_current("2", &rg1, "g1-51ol", 29000.0, 5000.0);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rg1, "g1-51ol", 29000.0, 5000.0)];
     elements.push(e);
 
@@ -2724,7 +3043,7 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::Exclusion2,
     );
     e.options = g1_current("2", &rg1, "g1-50ie", 12000.0, 5000.0);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rg1, "g1-50ie", 12000.0, 5000.0)];
     elements.push(claimed(
         e,
@@ -2753,7 +3072,7 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::NotSubjectByStatement,
     );
     e.options = g1_current("2", &rg1, "g1-46", 48500.0, 5000.0);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.options_met = ids(&["2a", "2b"]);
     e.settings = vec![pickup(&rg1, "g1-46", 48500.0, 5000.0)];
     e.override_result = Some(determination_result(
@@ -2782,7 +3101,7 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::Exclusion1,
     );
     e.options = g1_current("2", &rg1, "g1-50su", 10000.0, 5000.0);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rg1, "g1-50su", 10000.0, 5000.0)];
     elements.push(claimed(
         e,
@@ -2845,7 +3164,7 @@ fn sample_elements() -> Vec<ElementResult> {
     o7a.characteristic = Some(characteristic(CharacteristicOrientation::AsEntered, 9.122));
     let named = "The override names Option 7a: this option alone decides.";
     e.options = vec![
-        in_sync(o7a, &["g1"], None),
+        o7a,
         option("7b", Availability::NotAvailable, named),
         option("7c", Availability::NotAvailable, named),
     ];
@@ -2853,7 +3172,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_basis = Some(GoverningBasis::Elected);
     e.options_met = ids(&["7a"]);
     e.elected_option = Some(s("7a"));
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     let mut reach = setting(
         &rt1,
         "t1-21",
@@ -2917,7 +3236,7 @@ fn sample_elements() -> Vec<ElementResult> {
     // No verdict and no governing option (architecture 15, rule 6); the
     // options are calculated for information and both are met.
     e.options_met = ids(&["8a", "8b"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rt1, "t1-50fd", 50000.0, 6000.0)];
     e.exclusion = Some(ExclusionResult {
         supervised_element: Some(SupervisedElement {
@@ -2965,7 +3284,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_basis = Some(GoverningBasis::Elected);
     e.options_met = ids(&["8b"]);
     e.elected_option = Some(s("8a"));
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rt1, "t1-51", 42000.0, 6000.0)];
     e.diagnostics = vec![
         note(Severity::Warning, DiagnosticCode::ElectedOptionNotMetOtherOptionMet, "51T does not meet the elected Option 8a and meets Option 8b.", at_element("rt1", "t1-51", "elementOverride.option")),
@@ -3005,11 +3324,11 @@ fn sample_elements() -> Vec<ElementResult> {
     o9c.steps[0]
         .basis
         .push(s("assumption:simulation-at-real-power-basis"));
-    e.options[2] = in_sync(o9c, &["g1"], None);
+    e.options[2] = o9c;
     e.governing_option = Some(s("9b"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["9a", "9b", "9c"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rt1, "t1-67", 48000.0, 6000.0)];
     elements.push(e);
 
@@ -3022,7 +3341,7 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::Exclusion4,
     );
     e.options = g1_current("8", &rt1, "t1-51lop", 30000.0, 6000.0);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G1);
     e.settings = vec![pickup(&rt1, "t1-51lop", 30000.0, 6000.0)];
     elements.push(claimed(
         e,
@@ -3115,7 +3434,7 @@ fn sample_elements() -> Vec<ElementResult> {
             format!("{family}b+{}", if family == "15" { "18" } else { "19" }),
         );
         vec![
-            in_sync(
+            IN_SYNC_KEPT(
                 calculated(
                     &a,
                     &plant_units,
@@ -3137,7 +3456,7 @@ fn sample_elements() -> Vec<ElementResult> {
                          percent_all: f64,
                          percent_sync: f64| {
         vec![
-            in_sync(
+            IN_SYNC_KEPT(
                 calculated(
                     "14a+17",
                     &plant_units,
@@ -3181,7 +3500,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_option = Some(s("14a+17"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["14a+17"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::Plant);
     let mut reach = setting(
         &rl1,
         "l1-21",
@@ -3206,7 +3525,7 @@ fn sample_elements() -> Vec<ElementResult> {
     );
     e.options = line_current("15", &rl1, "l1-50s", 4500.0);
     e.options_met = ids(&["15a+18"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::Plant);
     e.settings = vec![pickup(&rl1, "l1-50s", 4500.0, 400.0)];
     e.diagnostics = vec![c1_left_out(&rl1, "l1-50s")];
     e.override_result = Some(determination_result(
@@ -3235,7 +3554,7 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::Exclusion5,
     );
     e.options = line_current("15", &rl1, "l1-51ras", 2400.0);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::Plant);
     e.settings = vec![pickup(&rl1, "l1-51ras", 2400.0, 400.0)];
     e.diagnostics = vec![c1_left_out(&rl1, "l1-51ras")];
     elements.push(claimed(
@@ -3264,7 +3583,7 @@ fn sample_elements() -> Vec<ElementResult> {
     );
     e.options[0].characteristic = Some(characteristic(CharacteristicOrientation::Reversed, 5.523));
     e.options_met = ids(&["14a+17"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::Plant);
     let mut reach = setting(
         &rl2,
         "l2-21",
@@ -3363,7 +3682,7 @@ fn sample_elements() -> Vec<ElementResult> {
             Vec::new(),
         ));
         element.not_supported = vec![paths(true)];
-        element.configurations = configurations(&["all", "sync"]);
+        configured(&mut element, Relevant::G2);
         let simulated_option = format!("{family}b");
         let override_field = |name: &str, expects: &str| {
             missing(at_element("rt2a", &id, &format!("elementOverride.{name}")), MissingKind::Value, expects, "11T2A", "No simulation result is used without a split: enter the criterion and the voltage in the override to evaluate the option.", &[simulated_option.as_str()], false)
@@ -3413,8 +3732,7 @@ fn sample_elements() -> Vec<ElementResult> {
         Status::Compliant,
         StatusCode::MeetsOption,
     );
-    let mut o16a = in_sync(
-        calculated(
+    let mut o16a = calculated(
             "16a",
             &["g2"],
             v_line(hv_bus),
@@ -3422,10 +3740,7 @@ fn sample_elements() -> Vec<ElementResult> {
             min_pickup(795.8, 200.0),
             "pickup",
             above(1000.0, 795.8),
-        ),
-        &["g2"],
-        None,
-    );
+        );
     o16a.governing = true;
     e.options = vec![o16a];
     e.governing_option = Some(s("16a"));
@@ -3444,8 +3759,7 @@ fn sample_elements() -> Vec<ElementResult> {
         Status::Excluded,
         StatusCode::Exclusion7,
     );
-    e.options = vec![in_sync(
-        calculated(
+    e.options = vec![calculated(
             "15a",
             &["g2"],
             v_line(hv_bus),
@@ -3453,10 +3767,7 @@ fn sample_elements() -> Vec<ElementResult> {
             min_pickup(795.8, 200.0),
             "pickup",
             above(600.0, 795.8),
-        ),
-        &["g2"],
-        None,
-    )];
+        )];
     e.settings = vec![pickup(&rt2a, "t2a-51t", 600.0, 200.0)];
     e.exclusion = Some(claim(
         7,
@@ -3608,8 +3919,7 @@ fn sample_elements() -> Vec<ElementResult> {
         Status::Compliant,
         StatusCode::MeetsOption,
     );
-    let mut o13b = in_sync(
-        calculated(
+    let mut o13b = calculated(
             "13b",
             &["g1"],
             not_used(),
@@ -3617,17 +3927,13 @@ fn sample_elements() -> Vec<ElementResult> {
             min_pickup(1650.0, 400.0),
             "pickup",
             above(2800.0, 1650.0),
-        ),
-        &["g1"],
-        None,
-    );
+        );
     o13b.governing = true;
     o13b.steps[0]
         .basis
         .push(s("assumption:uat-measurement-at-real-power-basis"));
     e.options = vec![
-        in_sync(
-            calculated(
+        calculated(
                 "13a",
                 &["g1"],
                 uat_winding(22.0, ("uat1", "UAT1")),
@@ -3636,15 +3942,13 @@ fn sample_elements() -> Vec<ElementResult> {
                 "pickup",
                 above(2800.0, 2361.9),
             ),
-            &["g1"],
-            None,
-        ),
         o13b,
     ];
     e.governing_option = Some(s("13b"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["13a", "13b"]);
-    e.configurations = both.clone();
+    // Options 13a and 13b do not depend on the generation: they are
+    // evaluated once and the element has no configuration.
     e.uats = vec![uat1()];
     e.settings = vec![pickup(&ru1, "u1-51", 2800.0, 400.0)];
     e.exclusion = Some(claim(
@@ -3815,8 +4119,7 @@ fn sample_elements() -> Vec<ElementResult> {
         StatusCode::DoesNotMeetElectedOption,
     );
     let entered = load(52.0, 25.18);
-    let mut o13a = in_sync(
-        calculated(
+    let mut o13a = calculated(
             "13a",
             &["g2"],
             uat_winding(18.0, ("uat2a", "UAT2A")),
@@ -3824,10 +4127,7 @@ fn sample_elements() -> Vec<ElementResult> {
             min_pickup(1853.3, 300.0),
             "pickup",
             above(1700.0, 1853.3),
-        ),
-        &["g2"],
-        None,
-    );
+        );
     o13a.entered_criterion = true;
     o13a.elected = true;
     o13a.governing = true;
@@ -3844,7 +4144,8 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_option = Some(s("13a"));
     e.governing_basis = Some(GoverningBasis::Elected);
     e.elected_option = Some(s("13a"));
-    e.configurations = both.clone();
+    // Options 13a and 13b do not depend on the generation: they are
+    // evaluated once and the element has no configuration.
     e.settings = vec![pickup(&ru2, "u2-51", 1700.0, 300.0)];
     e.not_supported = vec![unsupported(
         NotSupportedCode::SharedUatFeeder,
@@ -4013,7 +4314,7 @@ fn sample_elements() -> Vec<ElementResult> {
             ),
         );
         vec![
-            in_sync(
+            IN_SYNC_KEPT(
                 calculated(
                     "2a",
                     &["g3"],
@@ -4032,7 +4333,7 @@ fn sample_elements() -> Vec<ElementResult> {
                 &["g3"],
                 None,
             ),
-            in_sync(o2b, &["g3"], None),
+            IN_SYNC_KEPT(o2b, &["g3"], None),
             not_simulated("2c", &rg3, element),
         ]
     };
@@ -4041,7 +4342,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_option = Some(s("2b"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["2a", "2b"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G3Zone);
     e.missing = e.options[2].missing.clone();
     e.settings = vec![pickup(&rg3, "g3-51", 3200.0, 600.0)];
     elements.push(e);
@@ -4061,7 +4362,7 @@ fn sample_elements() -> Vec<ElementResult> {
     );
     e.options = g3_current("g3-50", 4000.0);
     e.options_met = ids(&["2a", "2b"]);
-    e.configurations = both.clone();
+    configured(&mut e, Relevant::G3Zone);
     e.settings = vec![pickup(&rg3, "g3-50", 4000.0, 600.0)];
     e.missing = vec![missing(
         at_element("rg3", "g3-50", "elementOverride.reason"),
@@ -4181,7 +4482,7 @@ fn sample_elements() -> Vec<ElementResult> {
     e.governing_option = Some(s("5b"));
     e.governing_basis = Some(GoverningBasis::LargestMargin);
     e.options_met = ids(&["5b"]);
-    e.configurations = all_only.clone();
+    configured(&mut e, Relevant::Pv1);
     e.settings = vec![pickup(&rpv, "pv-51", 1150.0, 240.0)];
     e.inputs = vec![InputValue {
         name: s("Aggregate nameplate of PV1"),
