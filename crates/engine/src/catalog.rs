@@ -14,7 +14,7 @@ use crate::model::{
     Application, CurrentUnit, CurveFamily, Direction, DistanceSettings, ElementFunction,
     ExclusionId, ImpedanceUnit, OffsetForm, OvercurrentKind, OvercurrentSettings,
     ProtectionElement, RestraintCharacteristic, RestraintPoint, VoltageControlledSettings,
-    VoltageRestrainedSettings, VoltageUnit, MAX_ENUMERATED_UNITS,
+    VoltageRestrainedSettings, VoltageUnit,
 };
 use crate::result::{DeviceKind, FunctionCode, Severity, Status, VoltageKind};
 use crate::table1_text::TABLE1_TEXTS;
@@ -306,8 +306,6 @@ pub struct Catalog {
     pub assumptions: Vec<Assumption>,
     /// The inputs that the basis record lists (architecture 22.3).
     pub basis_inputs: Vec<BasisInputInfo>,
-    /// `MAX_ENUMERATED_UNITS`.
-    pub max_enumerated_units: u32,
     /// [`MAX_GROUP_UNITS`]: the largest number of units that dependences
     /// join into one group (architecture 7, item 2).
     pub max_group_units: u32,
@@ -338,7 +336,6 @@ pub fn catalog() -> Catalog {
         assumption_topics: assumption_topics(),
         assumptions: assumptions_register(),
         basis_inputs: basis_inputs(),
-        max_enumerated_units: MAX_ENUMERATED_UNITS as u32,
         max_group_units: MAX_GROUP_UNITS as u32,
         max_combinations: MAX_COMBINATIONS as u32,
     }

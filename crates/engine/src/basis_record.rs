@@ -16,12 +16,11 @@ use crate::catalog::{
     assumptions_register, choices, Assumption, BasisOrigin, ChoiceId, ChoiceInfo, DiagnosticCode,
 };
 use crate::model::{
-    BasisNote, Component, OperatingConfiguration, Project, ProtectionElement, StudySettings,
+    BasisNote, Component, ConfigurationChange, Project, ProtectionElement, StudySettings,
     UserAssumption,
 };
 use crate::result::{
-    BasisEntry, BasisKind, BasisSource, ConfigurationSummary, Diagnostic, EngineerNote, InputRef,
-    NodeRef, RefTarget, Severity,
+    BasisEntry, BasisKind, BasisSource, Diagnostic, InputRef, RefTarget, Severity, UserNote,
 };
 
 /// Id of the register entry whose state and source follow the drawing
@@ -54,7 +53,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
         .iter()
         .filter_map(|choice| choice_entry(choice, &project.study))
         .collect();
-    basis.push(configurations_entry(&project.operating_configurations));
+    basis.push(configurations_entry(project));
     let open = breakers_drawn_open(project);
     basis.extend(
         assumptions_register()
@@ -109,7 +108,7 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
                         path,
                     ));
                 }
-                entry.note = Some(EngineerNote {
+                entry.note = Some(UserNote {
                     text: note.text.clone(),
                     written_for: note.written_for.clone(),
                     current,
@@ -151,34 +150,6 @@ pub(crate) fn study_record(project: &Project) -> StudyRecord {
         orphan_notes,
         diagnostics,
     }
-}
-
-/// The entered configurations with their units resolved to names
-/// (`ConfigurationBasis.entered`). An id that names no node keeps an empty
-/// name.
-pub(crate) fn entered_configurations(project: &Project) -> Vec<ConfigurationSummary> {
-    project
-        .operating_configurations
-        .iter()
-        .map(|configuration| ConfigurationSummary {
-            id: configuration.id.clone(),
-            name: configuration.name.clone(),
-            basis: configuration.basis.clone(),
-            in_service: configuration
-                .in_service
-                .iter()
-                .map(|id| NodeRef {
-                    id: id.clone(),
-                    name: project
-                        .nodes
-                        .iter()
-                        .find(|node| node.id == *id)
-                        .map(|node| node.name.clone())
-                        .unwrap_or_default(),
-                })
-                .collect(),
-        })
-        .collect()
 }
 
 /// The kinds of entry a note can be written for (architecture 22.4, rule 6).
@@ -252,39 +223,113 @@ fn choice_entry(choice: &ChoiceInfo, study: &StudySettings) -> Option<BasisEntry
     })
 }
 
-/// The one entry `configurations` (architecture 7, items 5 and 12, and the
-/// table of the kinds of architecture 22).
-fn configurations_entry(configurations: &[OperatingConfiguration]) -> BasisEntry {
-    let entered = !configurations.is_empty();
-    let join = |item: fn(&OperatingConfiguration) -> String| {
-        configurations
-            .iter()
-            .map(item)
-            .collect::<Vec<_>>()
-            .join("; ")
+/// The one entry `configurations` (architecture 7, item 15, and the table
+/// of the kinds of architecture 22).
+///
+/// With nothing stored that can be in effect (no dependence that names a
+/// unit, no change that de-selects a state and no entered Real Power) the
+/// entry is that of the rules: the default of the software.
+///
+/// Otherwise this is a stand-in until the states are generated
+/// (architecture 7, items 3 to 5). It reads the stored entries as they
+/// stand and checks none of them against a generated state: every
+/// dependence that names a unit is taken as in effect and every change as
+/// applied to the state with exactly its units in service. The entry is
+/// then marked as selected by the user, so that what is stored never reads
+/// as the default of the software. It does not form the state `invalid`,
+/// it does not leave out an entry that is not applied, it lists the changes
+/// in the order of the file and not in the order of the states, and its
+/// reference names a state by its id and not by its name.
+fn configurations_entry(project: &Project) -> BasisEntry {
+    let stored = &project.operating_configurations;
+    let position = |id: &str| project.nodes.iter().position(|node| node.id == id);
+    let name = |id: &str| -> String {
+        (project.nodes.iter())
+            .find(|node| node.id == id)
+            .map(|node| name_or_id(&node.name, id))
+            .unwrap_or(id)
+            .to_string()
     };
-    let (statement, state, reference) = if entered {
+    // Each id once, in file order; an id that names no node after these,
+    // in the order entered.
+    let in_file_order = |ids: &[String]| -> Vec<String> {
+        let mut once: Vec<&String> = Vec::new();
+        for id in ids {
+            if !once.contains(&id) {
+                once.push(id);
+            }
+        }
+        once.sort_by_key(|id| position(id).unwrap_or(usize::MAX));
+        once.into_iter().cloned().collect()
+    };
+    // The id of the state an entry names (architecture 7, item 4).
+    let state_id = |change: &ConfigurationChange| -> String {
+        if change.in_service.is_empty() {
+            format!("out:{}", in_file_order(&change.out_of_service).join("+"))
+        } else {
+            in_file_order(&change.in_service).join("+")
+        }
+    };
+
+    let mut items = Vec::new();
+    let mut references = Vec::new();
+    for dependence in &stored.dependences {
+        if dependence.runs_only_with.is_empty() {
+            continue;
+        }
+        let mut named: Vec<&str> = Vec::new();
+        for id in &dependence.runs_only_with {
+            if !named.contains(&id.as_str()) {
+                named.push(id);
+            }
+        }
+        items.push(format!("dep:{}={}", dependence.unit, named.join("+")));
+    }
+    let deselected = stored.changes.iter().any(|change| !change.evaluated);
+    for change in stored.changes.iter().filter(|change| !change.evaluated) {
+        let id = state_id(change);
+        references.push(format!("{id}: {}", change.reason));
+        items.push(format!("off:{id}"));
+    }
+    let mut used = false;
+    for change in &stored.changes {
+        let id = state_id(change);
+        for item in &change.real_power {
+            used |= change.evaluated;
+            references.push(format!("{id}, {}: {}", name(&item.unit), item.reference));
+            items.push(format!("mw:{id}:{}={:.2} MW", item.unit, item.mw));
+        }
+    }
+
+    let in_effect = !items.is_empty();
+    let mut statement = if deselected {
+        "Only the operating configurations left selected by the user were evaluated."
+    } else {
+        "Every operating configuration that the units and their dependences allow was evaluated."
+    }
+    .to_string();
+    if used {
+        statement.push_str(
+            " A Real Power entered by the user was used in place of the Real Power basis of a unit.",
+        );
+    }
+    let (state, reference) = if !in_effect {
         (
-            "Only the entered configurations were evaluated.".to_string(),
-            join(|c| format!("{}={}", c.id, c.in_service.join("+"))),
-            join(|c| format!("{}: {}", c.name, c.basis)),
+            "generated".to_string(),
+            "Design rules, section 7, items 3, 4 and 8 (design decision D2)".to_string(),
         )
     } else {
-        (
-            "No operating configuration is entered. Every combination of the synchronous units relevant to an element is evaluated, and the asynchronous resources relevant to it are taken in service or out of service together, as one group.".to_string(),
-            "enumerated".to_string(),
-            "Design rules, section 7, items 5 and 6 (design decision D2)".to_string(),
-        )
+        (items.join("; "), references.join("; "))
     };
     BasisEntry {
         key: "configurations".to_string(),
         kind: BasisKind::OperatingConfigurations,
-        source: if entered {
+        source: if in_effect {
             BasisSource::UserSelected
         } else {
             BasisSource::SoftwareDefault
         },
-        origin: if entered {
+        origin: if in_effect {
             BasisOrigin::UserChoice
         } else {
             BasisOrigin::EngineeringJudgement

@@ -625,7 +625,7 @@ pub struct Winding {
 /// (architecture 4.3). It has no impedance: no voltage drop is calculated
 /// along it. It carries no statement about its use, and every relay with
 /// CTs on it is in the study. That a relay on a Transmission line is subject
-/// to PRC-023 and not to PRC-025 is the engineer's statement on the
+/// to PRC-023 and not to PRC-025 is the user's statement on the
 /// element: an [`ElementOverride`](super::ElementOverride) of kind
 /// `notSubject` with the statement type `transmissionLine`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]

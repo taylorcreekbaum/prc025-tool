@@ -708,6 +708,23 @@ fn note(notes: &mut Vec<LoadWarning>, path: String, message: &str) {
     });
 }
 
+/// The voltage unit of a 51V-R and a 51V-C that version 1 read where none
+/// was entered.
+const V1_VOLTAGE_UNIT: &str = "secondaryVoltsLineToLine";
+
+/// The note of architecture 20.3, item 1: the step wrote the version 1
+/// default `value` for a key that the version 1 file did not hold, at
+/// `path`, the path of the key in the migrated file. Without the note the
+/// value would stand in the file like a value the user entered.
+fn default_written(notes: &mut Vec<LoadWarning>, path: String, value: &str) {
+    note(notes, path, &default_written_text(value));
+}
+
+/// The text of the note of architecture 20.3, item 1.
+fn default_written_text(value: &str) -> String {
+    format!("Not entered in the version 1 file; the version 1 default {value} was written.")
+}
+
 /// Remove `key` and return its value when it is present and not null.
 fn take(object: &mut Map<String, Value>, key: &str) -> Option<Value> {
     object.remove(key).filter(|v| !v.is_null())
@@ -1014,10 +1031,14 @@ struct WiringChanges {
 /// where it does not.
 /// - A key that is absent from a version 1 file is given its version 1
 ///   default wherever version 2 has no default or a different one
-///   (transformer role `gsu`, CT secondary 5 A, VT ratio secondary 1,
-///   restraint evaluation at the calculated voltage, curve family IEEE very
-///   inverse, restraint minimum 0.25, blinder reach measured
-///   perpendicularly).
+///   (transformer role `gsu`, CT secondary 5 A and connection wye, VT ratio
+///   secondary 1, restraint evaluation at the calculated voltage, curve
+///   family IEEE very inverse, restraint minimum 0.25, voltage unit of a
+///   51V-R and a 51V-C, basis of the nominal voltage of a relay, unit count
+///   of an asynchronous resource). Every value written in this way is
+///   reported by a note at the path of the key in the migrated file
+///   ([`default_written`]), so that it never stands in the file like a
+///   value the user entered.
 /// - A value whose meaning changed is converted (lens angle).
 /// - Where version 1 assumed a value that was not entered (pure reactance,
 ///   rated tap, rating plug equal to the sensor, flat capability, no
@@ -1029,7 +1050,7 @@ struct WiringChanges {
 ///   not trip the generator", a line that is not export-only) is not carried
 ///   over: the key is dropped and a note says so. No override is written in
 ///   its place, because version 1 held no reason, author or date for it.
-///   The element is then evaluated until the engineer records the statement
+///   The element is then evaluated until the user records the statement
 ///   again: a study can lose a result by migration and never gains a pass.
 /// - A key whose value states nothing in version 2 is dropped without a
 ///   note (`voltageIteration = converged`, `appliedOn = auto`,
@@ -1040,7 +1061,26 @@ struct WiringChanges {
 /// - A key that version 1 did not know is not read, whatever version 2
 ///   would make of it ([`keep_v1_keys`]): it is removed before the rows run
 ///   and reported as `unknown-field`.
+/// - Every `migration-note` the step reports is written into
+///   `migrationNotes` of the migrated project, in the order reported (item
+///   7). A migrated project has no dependence, no change of an operating
+///   configuration and no confirmation (item 8): version 1 did not know
+///   these keys.
 fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
+    let first = notes.len();
+    v1_to_v2_rows(root, notes);
+    let written: Vec<Value> = notes[first..]
+        .iter()
+        .filter(|warning| warning.code == "migration-note")
+        .map(|warning| json!({ "path": warning.path, "message": warning.message }))
+        .collect();
+    if let Some(project) = root.as_object_mut() {
+        project.insert("migrationNotes".to_string(), Value::Array(written));
+    }
+}
+
+/// The rows of the table of architecture 20.3.
+fn v1_to_v2_rows(root: &mut Value, notes: &mut Vec<LoadWarning>) {
     keep_v1_keys(root, &V1_PROJECT, "", notes);
     let Some(project) = root.as_object_mut() else {
         return;
@@ -1079,6 +1119,14 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
             study.insert(
                 "restraintEvaluation".to_string(),
                 json!("atCalculatedVoltage"),
+            );
+            note(
+                notes,
+                "study.restraintEvaluation".to_string(),
+                &format!(
+                    "{} The conversion entered this compliance choice; no user selected it.",
+                    default_written_text("atCalculatedVoltage")
+                ),
             );
         }
     }
@@ -1193,12 +1241,16 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                 "transformer3W" => v2_transformer3w(component, &path, notes),
                 "asyncResource" => v2_async_resource(component, &path, notes),
                 "ct" => {
-                    component.entry("secondaryA").or_insert_with(|| json!(5.0));
+                    if !component.contains_key("secondaryA") {
+                        component.insert("secondaryA".to_string(), json!(5.0));
+                        default_written(notes, format!("{path}.secondaryA"), "5 A");
+                    }
                     // Version 2 has no default connection (architecture
                     // 20.3): the version 1 default is written out.
-                    component
-                        .entry("connection")
-                        .or_insert_with(|| json!("wye"));
+                    if !component.contains_key("connection") {
+                        component.insert("connection".to_string(), json!("wye"));
+                        default_written(notes, format!("{path}.connection"), "wye");
+                    }
                 }
                 "line" => {
                     // `exportOnly = true` states nothing in version 2.
@@ -1208,7 +1260,7 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                             note(
                                 notes,
                                 path,
-                                "File format 1 held the statement that this line is not used exclusively to export energy from the plant, which took the relays on it out of the study. The statement is not carried over: it is now made on each relay, as the engineer's determination \"not subject to PRC-025\" with its reason.",
+                                "File format 1 held the statement that this line is not used exclusively to export energy from the plant, which took the relays on it out of the study. The statement is not carried over: it is now made on each relay, as the user's determination \"not subject to PRC-025\" with its reason.",
                             );
                             not_export_only.push(node_id);
                         }
@@ -1216,15 +1268,16 @@ fn v1_to_v2(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                             notes,
                             path,
                             &format!(
-                                "File format 1 held \"exportOnly\" for this line with a value that is neither true nor false ({other}). It is not carried over: the relays on the line are evaluated. That a line is not used exclusively to export energy from the plant is now stated on each relay, as the engineer's determination \"not subject to PRC-025\" with its reason."
+                                "File format 1 held \"exportOnly\" for this line with a value that is neither true nor false ({other}). It is not carried over: the relays on the line are evaluated. That a line is not used exclusively to export energy from the plant is now stated on each relay, as the user's determination \"not subject to PRC-025\" with its reason."
                             ),
                         ),
                     }
                 }
                 "vt" => {
-                    component
-                        .entry("ratioSecondary")
-                        .or_insert_with(|| json!(1.0));
+                    if !component.contains_key("ratioSecondary") {
+                        component.insert("ratioSecondary".to_string(), json!(1.0));
+                        default_written(notes, format!("{path}.ratioSecondary"), "1");
+                    }
                 }
                 _ => {}
             }
@@ -1435,8 +1488,17 @@ fn v2_relay(
     }
     for index in 0..vts.len().max(1) {
         let id = input_id("v", index);
+        // Version 2 has no default basis: the version 1 default is
+        // written out, with one note for each voltage input.
         let basis = match value("nominalVoltageBasis") {
-            Value::Null => json!("lineToLine"),
+            Value::Null => {
+                default_written(
+                    notes,
+                    format!("{path}.inputs[{}].config.nominalVoltageBasis", inputs.len()),
+                    "lineToLine",
+                );
+                json!("lineToLine")
+            }
             other => other,
         };
         inputs.push(json!({
@@ -1693,10 +1755,17 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
     // definite delay added to an inverse curve; version 2 has no such term.
     let mut curve_family: Option<String> = None;
     if let Some(curve) = function.get_mut("curve").and_then(Value::as_object_mut) {
+        if !curve.contains_key("family") {
+            curve.insert("family".to_string(), json!("ieeeVeryInverse"));
+            default_written(
+                notes,
+                format!("{path}.function.curve.family"),
+                "ieeeVeryInverse",
+            );
+        }
         let family = curve
-            .entry("family")
-            .or_insert_with(|| json!("ieeeVeryInverse"))
-            .as_str()
+            .get("family")
+            .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
         curve_family = Some(family.clone());
@@ -1814,18 +1883,23 @@ fn v2_element(element: &mut Map<String, Value>, path: &str, notes: &mut Vec<Load
         "voltageControlled" => {
             // Version 2 has no default unit: the version 1 default is
             // written out.
-            function
-                .entry("voltageUnit")
-                .or_insert_with(|| json!("secondaryVoltsLineToLine"));
+            if !function.contains_key("voltageUnit") {
+                function.insert("voltageUnit".to_string(), json!(V1_VOLTAGE_UNIT));
+                default_written(notes, format!("{path}.function.voltageUnit"), V1_VOLTAGE_UNIT);
+            }
         }
         "voltageRestrained" => {
-            function
-                .entry("voltageUnit")
-                .or_insert_with(|| json!("secondaryVoltsLineToLine"));
+            if !function.contains_key("voltageUnit") {
+                function.insert("voltageUnit".to_string(), json!(V1_VOLTAGE_UNIT));
+                default_written(notes, format!("{path}.function.voltageUnit"), V1_VOLTAGE_UNIT);
+            }
             // An absent key is the version 1 default of 0.25; a key that is
             // present and empty stays "not entered".
             let minimum = match function.remove("minimumMultiplier") {
-                None => Some(0.25),
+                None => {
+                    default_written(notes, format!("{path}.function.restraint"), "0.25");
+                    Some(0.25)
+                }
                 Some(entered) => entered.as_f64(),
             };
             if minimum.is_none() {
@@ -1859,7 +1933,10 @@ fn v2_transformer2w(
     path: &str,
     notes: &mut Vec<LoadWarning>,
 ) {
-    transformer.entry("role").or_insert_with(|| json!("gsu"));
+    if !transformer.contains_key("role") {
+        transformer.insert("role".to_string(), json!("gsu"));
+        default_written(notes, format!("{path}.role"), "gsu");
+    }
 
     let base_mva = take(transformer, "baseMva").unwrap_or(Value::Null);
     let z_percent = take(transformer, "zPercent");
@@ -1961,7 +2038,10 @@ fn v2_transformer3w(
     path: &str,
     notes: &mut Vec<LoadWarning>,
 ) {
-    transformer.entry("role").or_insert_with(|| json!("gsu"));
+    if !transformer.contains_key("role") {
+        transformer.insert("role".to_string(), json!("gsu"));
+        default_written(notes, format!("{path}.role"), "gsu");
+    }
     if matches!(
         transformer.get("role").and_then(Value::as_str),
         Some("gsu" | "collector" | "interconnection")
@@ -1991,7 +2071,10 @@ fn v2_transformer3w(
 fn v2_async_resource(resource: &mut Map<String, Value>, path: &str, notes: &mut Vec<LoadWarning>) {
     // Version 2 has no default number of units: the version 1 default is
     // written out.
-    resource.entry("unitCount").or_insert_with(|| json!(1));
+    if !resource.contains_key("unitCount") {
+        resource.insert("unitCount".to_string(), json!(1));
+        default_written(notes, format!("{path}.unitCount"), "1");
+    }
     let curve = match take(resource, "capabilityCurve") {
         Some(Value::Array(points)) if !points.is_empty() => {
             note(

@@ -10,6 +10,13 @@
 //! `x`, `y`, `rotation` and `size` of a node; `waypoints` of an edge; `style`
 //! of a bus.
 //!
+//! The key `confirmation` of the project is left out as well and is no
+//! display-only key: the record of the confirmation holds the fingerprint
+//! of the inputs that were confirmed and cannot be part of it (architecture
+//! 20.1, item 7, and 21.3). A change of the record alone therefore changes
+//! no fingerprint, and every other change of a key that is not display-only
+//! does.
+//!
 //! Two facts of an edge that the rules declare to be without meaning
 //! (architecture 3.1) are brought to one form before hashing:
 //! - the port of an edge end on a `bus` is replaced by the fixed name `p`,
@@ -20,13 +27,15 @@
 //! Everything else is part of the fingerprint, including names, references,
 //! notes, the ids of edges and the order of nodes, edges and elements.
 //!
-//! Part of it is therefore everything the engineer chose or determined: the
+//! Part of it is therefore everything the user chose or determined: the
 //! compliance choices in `study` (a choice that is not entered, `null`,
-//! differs from the same option entered), the operating configurations,
-//! `elementOverride` and the exclusion claim of every element, and the
-//! lists `assumptions` and `basisNotes` of the project. After a change of
-//! a choice, an override, an assumption or a note an evaluation is stale
-//! and no report is built from it.
+//! differs from the same option entered), the dependences and the changes
+//! of `operatingConfigurations`, `elementOverride` and the exclusion claim
+//! of every element, and the lists `assumptions` and `basisNotes` of the
+//! project. The notes of a conversion, `migrationNotes`, are part of it
+//! too. After a change of a choice, a dependence, a change of a state, an
+//! override, an assumption or a note an evaluation is stale and no report
+//! is built from it.
 
 use serde_json::Value;
 
@@ -47,6 +56,9 @@ fn strip_layout(project: &mut Value) {
     };
     project.remove("savedBy");
     project.remove("annotations");
+    // Not display-only, and left out all the same: the record holds the
+    // fingerprint (architecture 20.1, item 7).
+    project.remove("confirmation");
     if let Some(nodes) = project.get_mut("nodes").and_then(Value::as_array_mut) {
         for node in nodes.iter_mut().filter_map(Value::as_object_mut) {
             for key in ["x", "y", "rotation", "size"] {

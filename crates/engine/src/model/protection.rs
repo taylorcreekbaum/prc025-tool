@@ -1,5 +1,5 @@
 //! Relays, trip units, their inputs and their protective elements as set,
-//! with what the engineer determines for an element in place of the tool
+//! with what the user determines for an element in place of the tool
 //! ([`ElementOverride`]).
 
 use serde::{Deserialize, Serialize};
@@ -230,7 +230,7 @@ pub struct TripUnit {
 ///
 /// The element carries its settings and what it measures. Where it is
 /// applied, which rows of Table 1 it falls under and which generation it
-/// carries are derived from the diagram. The engineer replaces any of
+/// carries are derived from the diagram. The user replaces any of
 /// these, or takes the element out of the study, with `element_override`
 /// and its reason; no other field of the element states an application, a
 /// scheme or an exemption.
@@ -271,11 +271,11 @@ pub struct ProtectionElement {
     /// Claim of one of the Attachment 1 exclusions. `None`: no claim.
     #[serde(default)]
     pub exclusion: Option<ExclusionClaim>,
-    /// What the engineer determines for this element in place of the tool:
+    /// What the user determines for this element in place of the tool:
     /// another calculation, the statement that the element is not subject
     /// to PRC-025, or an evaluation made outside the tool (architecture
     /// 16.4). `None` (`null` in the file) when nothing is determined by the
-    /// engineer. Field paths name its fields also while it is `None`
+    /// user. Field paths name its fields also while it is `None`
     /// (`elementOverride.unitsBehind`).
     #[serde(default)]
     pub element_override: Option<ElementOverride>,
@@ -415,11 +415,11 @@ pub struct ExclusionClaim {
 }
 
 // ---------------------------------------------------------------------------
-// The engineer's determination
+// The user's determination
 // ---------------------------------------------------------------------------
 
-/// What the engineer determines for one element in place of the tool
-/// (architecture 16.4). Whatever the tool determines, the engineer can
+/// What the user determines for one element in place of the tool
+/// (architecture 16.4). Whatever the tool determines, the user can
 /// replace, with a reason.
 ///
 /// Which fields belong to which kind: `application`, `option`,
@@ -445,7 +445,7 @@ pub struct ExclusionClaim {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ElementOverride {
-    /// What the engineer determines.
+    /// What the user determines.
     pub kind: OverrideKind,
     /// Kind `calculation`: the rows of Table 1 to use. Any of the nine
     /// applications; with it the location no longer decides the status.
@@ -512,7 +512,7 @@ pub enum OverrideKind {
 
 /// Table 1 application of an element (architecture 6): the rows of Table 1
 /// it falls under. Derived from the location of the CTs, or selected by the
-/// engineer in [`ElementOverride::application`].
+/// user in [`ElementOverride::application`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -538,7 +538,7 @@ pub enum Application {
     InterconnectionHybrid,
 }
 
-/// The criterion `S_c` of an option as the engineer enters it
+/// The criterion `S_c` of an option as the user enters it
 /// ([`ElementOverride::load`]): `S_c = criterion_mw + j criterion_mvar`,
 /// with the 115 %, 130 % or 150 % of the Table 1 row included. It is used
 /// in every configuration and no factor of Table 1 is applied to it. A

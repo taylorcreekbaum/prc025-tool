@@ -1,10 +1,11 @@
 //! Input data model (project file schema version 2).
 //!
 //! A [`Project`] is a one-line diagram (nodes joined by power and signal
-//! edges), the operating configurations of the plant, the compliance choices
-//! of the study, the assumptions and notes of the engineer and the study
+//! edges), what the user entered for the operating configurations of the
+//! plant, the compliance choices of the study, the assumptions and notes of
+//! the user, the confirmation of the plant information and the study
 //! metadata needed for an evidence report. What the engine calculates from
-//! is entered on the diagram's components; what the engineer determines in
+//! is entered on the diagram's components; what the user determines in
 //! place of the tool is entered on the protective element
 //! ([`ElementOverride`]). The rules that turn this data into results are in
 //! `docs/architecture.md`; section numbers quoted here refer to it.
@@ -19,7 +20,7 @@
 //!   need it are `missingInputs` and the field is named in the result. A
 //!   compliance choice of [`StudySettings`] that is not entered takes the
 //!   default of the catalogue, and the basis record then reads "default of
-//!   the software" and not "selected by the engineer" (architecture 22.2).
+//!   the software" and not "selected by the user" (architecture 22.2).
 //! - Dates are text in ISO form `YYYY-MM-DD`. The engine never reads a clock.
 //! - Instrument transformer ratios on [`Ct`] / [`Vt`] are the ratios installed
 //!   in the field. Ratios stored on a [`RelayInput`] are what is programmed in
@@ -53,33 +54,14 @@ use ts_rs::TS;
 /// raise comes with one migration step in `crate::migrate`.
 pub const SCHEMA_VERSION: u32 = 2;
 
-/// Largest number of *members* of the relevant units of an element for
-/// which the engine evaluates every combination when
-/// [`Project::operating_configurations`] is empty (2^8 - 1 = 255 sets per
-/// element at most).
-///
-/// The relevant units of an element are the generating units behind it and,
-/// where it has an option with a calculated voltage, the units of that
-/// calculation (architecture 7, item 3). Their members are the synchronous
-/// units, one member each, and the group of all asynchronous resource
-/// symbols, one member: the resources are in service or out of service
-/// together (architecture 7, item 5). The bound is counted for each element,
-/// never over the unit symbols of the project.
-///
-/// Above the bound nothing is enumerated and the engine picks no reduced
-/// set of its own: the operating configurations are then a required entry,
-/// every option of the element is `missingInputs` with a missing input at
-/// `operatingConfigurations`, and the element is `Incomplete`
-/// (architecture 7, item 6).
-pub const MAX_ENUMERATED_UNITS: usize = 8;
-
 // ---------------------------------------------------------------------------
 // Project
 // ---------------------------------------------------------------------------
 
-/// A complete study: metadata, compliance choices, operating
-/// configurations, the assumptions and notes of the engineer and the
-/// one-line diagram.
+/// A complete study: metadata, compliance choices, the dependences and
+/// changes of the operating configurations, the assumptions and notes of
+/// the user, the confirmation of the plant information, the notes of a
+/// conversion and the one-line diagram.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -93,25 +75,40 @@ pub struct Project {
     #[serde(default)]
     pub info: ProjectInfo,
     /// The compliance choices of the study (architecture 22.2), each `null`
-    /// until the engineer enters it.
+    /// until the user enters it.
     #[serde(default)]
     pub study: StudySettings,
-    /// Named sets of generating units that can be in service together
-    /// (owner decision D2, architecture 7). Only the entered configurations
-    /// are evaluated. Empty: every combination of the synchronous units is
-    /// assumed possible, the asynchronous resources in or out of service
-    /// together, up to [`MAX_ENUMERATED_UNITS`] members for an element.
+    /// What the user entered for the operating configurations (owner
+    /// decision D2, architecture 7, item 1): the dependences between
+    /// synchronous units and the changes of generated states. Both lists
+    /// are empty in a new project. Nothing that the tool generates is
+    /// stored: the states and the configurations are formed anew by every
+    /// evaluation.
     #[serde(default)]
-    pub operating_configurations: Vec<OperatingConfiguration>,
-    /// Assumptions the engineer adds to the basis record (architecture
+    pub operating_configurations: OperatingConfigurations,
+    /// Assumptions the user adds to the basis record (architecture
     /// 22.4). Empty until one is entered. They change no number.
     #[serde(default)]
     pub assumptions: Vec<UserAssumption>,
-    /// The engineer's wording for entries the software made in the basis
+    /// The user's wording for entries the software made in the basis
     /// record (architecture 22.4). Empty until one is entered. They change
     /// no number.
     #[serde(default)]
     pub basis_notes: Vec<BasisNote>,
+    /// The confirmation of the plant information (architecture 21.3,
+    /// item 1): `None` (`null` in the file) until the user confirms. The
+    /// key is left out of the fingerprint, because the record holds the
+    /// fingerprint, and it is not display-only. `evaluate` does not read
+    /// it.
+    #[serde(default)]
+    pub confirmation: Option<Confirmation>,
+    /// The notes of the conversion of a version 1 file, in the order in
+    /// which the step reported them (architecture 20.3, item 7). Empty in
+    /// a project that was never converted. Part of the fingerprint. The
+    /// notes are laid before the user at the confirmation and are not
+    /// edited.
+    #[serde(default)]
+    pub migration_notes: Vec<MigrationNote>,
     #[serde(default)]
     pub nodes: Vec<Node>,
     #[serde(default)]
@@ -193,14 +190,14 @@ pub struct RevisionEntry {
 }
 
 /// The four compliance choices of the study (architecture 22.2): points
-/// the standard leaves open and engineers decide differently. All are
+/// the standard leaves open and users decide differently. All are
 /// study-wide; what holds for one element alone is entered as its
 /// [`ElementOverride`].
 ///
-/// Each field is `None` (`null` in the file) until the engineer enters it.
+/// Each field is `None` (`null` in the file) until the user enters it.
 /// The default of the catalogue (`catalog().choices`) is then in effect and
 /// the basis record reads "default of the software". An entered value, also
-/// one equal to the default, reads "selected by the engineer". A value that
+/// one equal to the default, reads "selected by the user". A value that
 /// is not one of the enumeration does not load. The fields are in the order
 /// of the catalogue.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -301,31 +298,145 @@ pub enum ParallelExportPaths {
     /// out of service. Extends Table 1; never less restrictive than a
     /// share. Default of the catalogue.
     AllConnectedGeneration,
-    /// The element is `NotSupported` (`parallel-paths`); the engineer names
+    /// The element is `NotSupported` (`parallel-paths`); the user names
     /// the generation or the criterion by an override.
     NotEvaluated,
 }
 
-/// A set of generating units that can be in service together (D2).
+/// What the user entered for the operating configurations of the plant
+/// (architecture 7, item 1). The tool forms the states of the groups of
+/// units and the configurations of every element from the generating units
+/// and from `dependences`; `changes` holds what the user changed on a
+/// generated state.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
-pub struct OperatingConfiguration {
-    /// Unique among the configurations of the project.
-    pub id: String,
-    /// Name printed in results, e.g. `2x1 combined cycle`.
-    pub name: String,
-    /// Node ids of the `syncGenerator` and `asyncResource` symbols that are
-    /// in service. Every other generating unit is out of service and
-    /// contributes neither MW nor Mvar. An `asyncResource` symbol is in or
-    /// out as a whole, whatever its `unitCount`.
-    pub in_service: Vec<String>,
-    /// Why this configuration exists or bounds the plant's operation, e.g.
-    /// `1x1 CT1+ST during CT2 outage`. Documentation only.
-    pub basis: String,
+pub struct OperatingConfigurations {
+    /// The dependences between synchronous generating units (architecture
+    /// 7, item 2). Empty: every unit is independent. The tool never infers
+    /// one.
+    pub dependences: Vec<UnitDependence>,
+    /// One entry for every generated state the user changed (architecture
+    /// 7, item 5). Empty: every state is evaluated and every unit in
+    /// service is taken at its Real Power basis.
+    pub changes: Vec<ConfigurationChange>,
 }
 
-/// An assumption the engineer adds to the basis record (architecture 22.4,
+/// A synchronous generating unit that runs only when at least one of the
+/// named units is in service (architecture 7, item 2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct UnitDependence {
+    /// Node id of a `syncGenerator`.
+    pub unit: String,
+    /// Node ids of `syncGenerator` symbols: the unit runs only when at
+    /// least one of them is in service. An id listed twice counts once.
+    /// Empty: the unit is independent and the dependence is not in effect.
+    pub runs_only_with: Vec<String>,
+}
+
+/// What the user changed on one generated state of a group of units
+/// (architecture 7, item 5). The entry names the generated state whose
+/// units in service are exactly those of `in_service`, when every unit of
+/// `out_of_service` that is still a generating unit of the project is in
+/// the group of that state. Both lists are read as sets. An entry that
+/// names no state is not applied and is reported by
+/// `configuration-entry-not-applied`; it is never applied to another state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ConfigurationChange {
+    /// Node ids of the units in service of the state. Empty for a state
+    /// out of service.
+    pub in_service: Vec<String>,
+    /// Node ids of the other units of the group of the state, as the group
+    /// stood when the entry was made. For a state out of service these are
+    /// all units of the group.
+    pub out_of_service: Vec<String>,
+    /// `false`: the state is de-selected and is not evaluated. `true`, the
+    /// default: it is evaluated.
+    pub evaluated: bool,
+    /// Why the state is de-selected. It may be empty.
+    pub reason: String,
+    /// The Real Power the user entered for units in service of the state
+    /// (architecture 7, item 6).
+    pub real_power: Vec<UnitRealPower>,
+}
+
+impl Default for ConfigurationChange {
+    /// An entry that changes nothing: the state is evaluated.
+    fn default() -> Self {
+        Self {
+            in_service: Vec::new(),
+            out_of_service: Vec::new(),
+            evaluated: true,
+            reason: String::new(),
+            real_power: Vec::new(),
+        }
+    }
+}
+
+/// The Real Power of a synchronous unit in one state, entered by the user
+/// in place of the Real Power basis of the unit (architecture 7, item 6).
+/// It is for a configuration in which the unit cannot reach its reported
+/// capability. `mw` is required: a file that holds an item without it does
+/// not load (architecture 20.2, step 4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UnitRealPower {
+    /// Node id of a `syncGenerator` in service in the state.
+    #[serde(default)]
+    pub unit: String,
+    /// The Real Power in MW: above 0 and not above the Real Power basis of
+    /// the unit (`value-out-of-range` otherwise; the value is then not
+    /// used and the basis is not put in its place).
+    pub mw: f64,
+    /// Where the value is reported or documented. Required: where it is
+    /// empty, every option that reads the value is `missingInputs`.
+    #[serde(default)]
+    pub reference: String,
+}
+
+/// The record of the confirmation of the plant information (architecture
+/// 21.3, item 1). The interface writes it when the user confirms the list
+/// laid out from an evaluation, and takes `fingerprint`, `engine_version`
+/// and `states` from that evaluation.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Confirmation {
+    /// The name of the user who confirms.
+    pub by: String,
+    /// The date of the confirmation.
+    pub date: String,
+    /// `inputFingerprint` of the evaluation whose list the user confirmed
+    /// (architecture 21.2).
+    pub fingerprint: String,
+    /// `engineVersion` of that evaluation.
+    pub engine_version: String,
+    /// The ids of all states of `Evaluation.configurations` of that
+    /// evaluation, evaluated or not (architecture 7, item 4). A state that
+    /// is not among them is shown as new; the list plays no part in the
+    /// state of the confirmation.
+    pub states: Vec<String>,
+}
+
+/// A note of the conversion of a version 1 file (architecture 20.3, item
+/// 7): where the step wrote a default of version 1, left a value open or
+/// dropped a key.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct MigrationNote {
+    /// Field path in the migrated file (architecture 19.1).
+    pub path: String,
+    /// What the step did, in the words of the load warning.
+    pub message: String,
+}
+
+/// An assumption the user adds to the basis record (architecture 22.4,
 /// entry `user:<id>`). It changes no number.
 ///
 /// `statement`, `by` and `date` are required: an assumption with one of
@@ -341,7 +452,7 @@ pub struct UserAssumption {
     pub id: String,
     /// Short name.
     pub title: String,
-    /// The assumption, in the engineer's words. Required.
+    /// The assumption, in the user's words. Required.
     pub statement: String,
     /// Ids of protective elements or nodes the assumption applies to.
     /// Empty: the whole study.
@@ -354,7 +465,7 @@ pub struct UserAssumption {
     pub date: String,
 }
 
-/// The engineer's wording for an entry the software made in the basis
+/// The user's wording for an entry the software made in the basis
 /// record (architecture 22.4): a justification, a plant-specific basis, a
 /// disagreement. It is printed with the software's statement and never
 /// replaces it; it changes no number.
@@ -366,7 +477,7 @@ pub struct BasisNote {
     /// `choice:capability-sum`. Field paths name the note by it:
     /// `basisNotes[<entry>]`. One note per entry (`duplicate-id`).
     pub entry: String,
-    /// The engineer's wording.
+    /// The user's wording.
     pub text: String,
     /// The `state` of the entry when the note was written. The note is
     /// current while this equals the present state of the entry, character
