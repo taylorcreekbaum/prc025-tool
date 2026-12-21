@@ -13,7 +13,7 @@ use ts_rs::TS;
 
 use crate::catalog::{Catalog, FieldScope};
 use crate::model::*;
-use crate::result::Evaluation;
+use crate::result::{ConfigurationBasis, Evaluation};
 use crate::*;
 
 const V1_FIXTURE: &str = include_str!("../../tests/fixtures/project-v1.json");
@@ -41,11 +41,9 @@ fn empty_project_round_trips_and_evaluates() {
     assert!(eval.elements.is_empty() && eval.devices.is_empty() && eval.nodes.is_empty());
     assert_eq!(eval.input_fingerprint, study_fingerprint(&project));
     assert_eq!(eval.study, project.study);
-    assert!(eval.configurations.enumerated);
-    assert_eq!(
-        eval.configurations.max_enumerated_units as usize,
-        MAX_ENUMERATED_UNITS
-    );
+    // No unit and no dependence: no state is generated (architecture 7,
+    // item 16).
+    assert_eq!(eval.configurations, ConfigurationBasis::default());
     assert_eq!(eval.diagnostics.len(), 1);
     assert_eq!(
         eval.diagnostics[0].code,
@@ -954,7 +952,13 @@ fn full_project_exercises_every_variant() {
         "\"supervisedElement\":\"e21\"",
         "\"remoteEndOfLine\"",
         "\"generatorBus\"",
-        "\"operatingConfigurations\":[{",
+        "\"operatingConfigurations\":{\"dependences\":[{",
+        "\"runsOnlyWith\":[\"g1\"]",
+        "\"changes\":[{",
+        "\"evaluated\":false",
+        "\"realPower\":[{",
+        "\"confirmation\":{",
+        "\"migrationNotes\":[{",
         // capability curve
         "\"capabilityCurve\":{",
         "\"logLog\"",
@@ -1109,7 +1113,6 @@ fn sample_element<'a>(evaluation: &'a Value, id: &str) -> &'a Value {
 fn displayed_numbers_are_quantities() {
     const WHOLE: &[&str] = &[
         "schemaVersion",
-        "maxEnumeratedUnits",
         "total",
         "compliant",
         "compliantByOverride",
@@ -1306,7 +1309,16 @@ fn v1_file_is_migrated() {
         }
     );
     assert_eq!(notes_at(&loaded, "study"), Vec::<&str>::new());
-    assert!(project.operating_configurations.is_empty());
+    // Item 8: no dependence, no change and no confirmation.
+    assert_eq!(
+        project.operating_configurations,
+        OperatingConfigurations::default()
+    );
+    assert_eq!(project.confirmation, None);
+    // Item 7: every note of the step is in the project, in the order
+    // reported.
+    assert_eq!(project.migration_notes, migration_notes_of(&loaded));
+    assert!(!project.migration_notes.is_empty());
     // `exportOnly = true` states nothing in version 2: dropped, no note.
     assert_eq!(notes_at(&loaded, "nodes[2].component"), Vec::<&str>::new());
 
@@ -1688,10 +1700,43 @@ fn a_list_is_not_read_as_an_object() {
             json!([["choice:capability-sum", "A note"]]),
             "basisNotes[0]",
         ),
+        // The object of the operating configurations written as the list
+        // that it was, or as a list of its two lists; an entry of each of
+        // its lists; the record of the confirmation; a migration note.
         (
             "operatingConfigurations",
-            json!([["all", "All units", ["g1"]]]),
-            "operatingConfigurations[0]",
+            json!([{ "id": "all", "name": "All units", "inService": ["g1"], "basis": "" }]),
+            "operatingConfigurations",
+        ),
+        (
+            "operatingConfigurations",
+            json!([[], []]),
+            "operatingConfigurations",
+        ),
+        (
+            "operatingConfigurations",
+            json!({ "dependences": [["g2", ["g1"]]] }),
+            "operatingConfigurations.dependences[0]",
+        ),
+        (
+            "operatingConfigurations",
+            json!({ "changes": [[["g1"], [], false, "A reason", []]] }),
+            "operatingConfigurations.changes[0]",
+        ),
+        (
+            "operatingConfigurations",
+            json!({ "changes": [{ "inService": ["g1"], "realPower": [["g1", 650.0, "A reference"]] }] }),
+            "operatingConfigurations.changes[0].realPower[0]",
+        ),
+        (
+            "confirmation",
+            json!(["A. Engineer", "2026-02-01", "", "", []]),
+            "confirmation",
+        ),
+        (
+            "migrationNotes",
+            json!([["study", "A note"]]),
+            "migrationNotes[0]",
         ),
     ] {
         assert_eq!(
@@ -2121,11 +2166,14 @@ fn fingerprint_follows_what_the_user_chose_or_determined() {
         "secondaryVolts",
     ]
     .map(Value::from);
+    // The keys left out of the fingerprint: the display-only keys and the
+    // record of the confirmation, which is no display-only key and holds
+    // the fingerprint itself (architecture 20.1, items 6 and 7).
     let display_only = |at: &str| -> bool {
         let is_bus = |node: &Value| node["component"]["type"] == "bus";
         let parts: Vec<&str> = at.split('/').skip(1).collect();
         match parts.as_slice() {
-            ["savedBy", ..] | ["annotations", ..] => true,
+            ["savedBy", ..] | ["annotations", ..] | ["confirmation", ..] => true,
             ["nodes", _, "x" | "y" | "rotation" | "size"] => true,
             ["nodes", node, "component", "style"] => {
                 is_bus(&written["nodes"][node.parse::<usize>().unwrap()])
@@ -2271,8 +2319,23 @@ fn fingerprint_follows_what_the_user_chose_or_determined() {
     for field in ["entry", "writtenFor", "text", "by", "date"] {
         fields.push(format!("/basisNotes/*/{field}"));
     }
-    for field in ["id", "name", "basis", "inService/*"] {
-        fields.push(format!("/operatingConfigurations/*/{field}"));
+    // A dependence, a de-selection with its reason, an entered Real Power
+    // with its reference, and a note of a conversion.
+    for field in [
+        "dependences/*/unit",
+        "dependences/*/runsOnlyWith/*",
+        "changes/*/inService/*",
+        "changes/*/outOfService/*",
+        "changes/*/evaluated",
+        "changes/*/reason",
+        "changes/*/realPower/*/unit",
+        "changes/*/realPower/*/mw",
+        "changes/*/realPower/*/reference",
+    ] {
+        fields.push(format!("/operatingConfigurations/{field}"));
+    }
+    for field in ["path", "message"] {
+        fields.push(format!("/migrationNotes/*/{field}"));
     }
     for field in [
         "restraintEvaluation",
@@ -2307,14 +2370,39 @@ fn fingerprint_follows_what_the_user_chose_or_determined() {
     for field in [
         "/assumptions/*",
         "/basisNotes/*",
-        "/operatingConfigurations/*",
-        "/operatingConfigurations/*/inService/*",
+        "/operatingConfigurations/dependences/*",
+        "/operatingConfigurations/dependences/*/runsOnlyWith/*",
+        "/operatingConfigurations/changes/*",
+        "/operatingConfigurations/changes/*/inService/*",
+        "/operatingConfigurations/changes/*/outOfService/*",
+        "/operatingConfigurations/changes/*/realPower/*",
+        "/migrationNotes/*",
         "/nodes/*",
         "/edges/*",
         "/nodes/*/component/elements/*",
     ] {
         assert!(shortened.contains(field), "{field}: no entry removed");
     }
+
+    // The record of the confirmation was walked like every other key, and
+    // no change of it changed the fingerprint (the walk asserts that for
+    // every place under `confirmation`): each of its fields replaced, an
+    // id of its list of states removed, the record taken back.
+    for field in ["by", "date", "fingerprint", "engineVersion", "states/*"] {
+        let field = format!("/confirmation/{field}");
+        assert!(replaced.contains(&field), "{field}: no value was replaced");
+    }
+    assert!(shortened.contains("/confirmation/states/*"));
+    assert!(taken_back.contains("/confirmation"));
+    let mut not_confirmed = project.clone();
+    not_confirmed.confirmation = None;
+    assert_eq!(study_fingerprint(&not_confirmed), base);
+    // The record of the sample holds the fingerprint of the inputs it was
+    // written for.
+    assert_eq!(
+        project.confirmation.as_ref().map(|c| c.fingerprint.as_str()),
+        Some(base.as_str())
+    );
 
     // The one case the walk cannot make, because the sample holds no
     // example of the value: a choice entered with the option that is the
@@ -2387,7 +2475,6 @@ fn catalog_is_complete_and_serialises() {
         .iter()
         .all(|p| !p.verified && p.note.contains("instruction manual")));
     assert_eq!(catalog.element_templates.len(), 8);
-    assert_eq!(catalog.max_enumerated_units as usize, MAX_ENUMERATED_UNITS);
 
     // The tables of architecture 9.2 and the content of the basis record
     // (architecture 22.1 to 22.3; owner decision D8). `tests/basis.rs` holds
@@ -2914,7 +3001,11 @@ fn contract_roots_export_to_typescript() {
     for name in [
         "schemaVersion",
         "operatingConfigurations",
-        "OperatingConfiguration",
+        "OperatingConfigurations",
+        "confirmation",
+        "Confirmation",
+        "migrationNotes",
+        "MigrationNote",
         "StudySettings",
         "Annotation",
         "assumptions",
@@ -5994,6 +6085,19 @@ fn migration_notes(loaded: &LoadedProject) -> Vec<(&str, &str)> {
         .collect()
 }
 
+/// The notes of the step as the migrated project must hold them
+/// (architecture 20.3, item 7): every `migration-note` that was reported,
+/// in the order reported, and nothing else.
+fn migration_notes_of(loaded: &LoadedProject) -> Vec<MigrationNote> {
+    (loaded.warnings.iter())
+        .filter(|warning| warning.code == "migration-note")
+        .map(|warning| MigrationNote {
+            path: warning.path.clone(),
+            message: warning.message.clone(),
+        })
+        .collect()
+}
+
 /// The messages of the migration notes at one path.
 fn notes_at<'a>(loaded: &'a LoadedProject, path: &str) -> Vec<&'a str> {
     migration_notes(loaded)
@@ -6607,6 +6711,8 @@ fn v1_keys_of_version_2_are_not_read() {
         [
             "assumptions",
             "basisNotes",
+            "confirmation",
+            "migrationNotes",
             "nodes[0].component.reportedMva",
             "nodes[2].component.elements[0].elementOverride",
             "nodes[2].component.elements[1].pickupTolerance",
@@ -6616,7 +6722,20 @@ fn v1_keys_of_version_2_are_not_read() {
         ]
     );
     let project = &loaded.project;
-    assert!(project.operating_configurations.is_empty());
+    // The de-selection, the record of the confirmation and the note that
+    // were written by hand into the version 1 file are not read: every
+    // state is evaluated, the plant information is not confirmed, and the
+    // notes are those of the step alone.
+    assert_eq!(
+        project.operating_configurations,
+        OperatingConfigurations::default()
+    );
+    assert_eq!(project.confirmation, None);
+    assert_eq!(project.migration_notes, migration_notes_of(&loaded));
+    assert!(project
+        .migration_notes
+        .iter()
+        .all(|note| !note.message.contains("Written by hand")));
     assert!(project.assumptions.is_empty());
     assert!(project.basis_notes.is_empty());
     // The rows of the step still apply: the comparison version 1 made is

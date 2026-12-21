@@ -1539,6 +1539,7 @@ fn option(id: &str, availability: Availability, reason: &str) -> OptionResult {
         elected: false,
         governing: false,
         entered_criterion: false,
+        least_restrictive: false,
         configurations: Vec::new(),
         governing_configuration_id: None,
         voltage: None,
@@ -1839,7 +1840,6 @@ fn missing(
     MissingInput {
         at,
         kind,
-        port: None,
         expects: s(expects),
         node_name: s(node_name),
         description: s(description),
@@ -2428,6 +2428,31 @@ fn name_outcomes(element: &mut ElementResult) {
     }
 }
 
+/// The mark of the available option that allows the most (architecture
+/// 10.3): the largest margin, among equal margins the higher precision
+/// rank, then the later in the order of the options.
+fn mark_least_restrictive(element: &mut ElementResult) {
+    let mut most: Option<(usize, f64, u8)> = None;
+    for (index, option) in element.options.iter().enumerate() {
+        if option.availability != Availability::Available {
+            continue;
+        }
+        let Some(margin) = option.margin_percent.as_ref().map(|margin| margin.value) else {
+            continue;
+        };
+        let rank = option.precision_rank;
+        let allows_more = most.is_none_or(|(_, largest, ranked)| {
+            margin > largest || (margin == largest && rank >= ranked)
+        });
+        if allows_more {
+            most = Some((index, margin, rank));
+        }
+    }
+    if let Some((index, _, _)) = most {
+        element.options[index].least_restrictive = true;
+    }
+}
+
 /// The element results of the sample, in file order, without their basis.
 fn sample_elements() -> Vec<ElementResult> {
     use Direction::{NonDirectional, TowardGeneration, TowardTransmission};
@@ -2838,7 +2863,7 @@ fn sample_elements() -> Vec<ElementResult> {
         load_points: vec![
             RxLoadPoint {
                 option: s("1a"),
-                configuration_id: s("all"),
+                configuration_id: s("g1+g3"),
                 r: 0.1461,
                 x: 0.2370,
                 operates: false,
@@ -2846,7 +2871,7 @@ fn sample_elements() -> Vec<ElementResult> {
             },
             RxLoadPoint {
                 option: s("1b"),
-                configuration_id: s("all"),
+                configuration_id: s("g1+g3"),
                 r: 0.1618,
                 x: 0.2623,
                 operates: false,
@@ -3422,8 +3447,17 @@ fn sample_elements() -> Vec<ElementResult> {
         ("l2", "L2"),
         ("grid", "GRID"),
     );
+    // The four configurations of a line relay, in their order: the whole
+    // plant; G1 and G3 with the resources; the three synchronous units;
+    // G1 and G3. G3 is taken at the 20 MW entered for it wherever G2 is
+    // out of service.
     let plant_units = ["g1", "g2", "g3", "pv1", "bess1"];
+    let without_g2 = ["g1", "g3", "pv1", "bess1"];
     let sync_units = ["g1", "g2", "g3"];
+    let g1_and_g3 = ["g1", "g3"];
+    const G3_AS_ENTERED: &str = "G3 is taken at the 20.00 MW entered for it in 1x1 with G1.";
+    const C1_LEFT_OUT: &str = "Reactive device C1 is left out: only synchronous units are in service behind the element.";
+    const BOTH_NOTES: &str = "G3 is taken at the 20.00 MW entered for it in 1x1 with G1. Reactive device C1 is left out: only synchronous units are in service behind the element.";
     let sc_plant = load(1198.5, 1457.9);
     let v_line = |source: (NominalSource, (&str, &str))| {
         nominal_voltage(VoltageKind::LineNominal, 0.85, 345.0, source, None)
@@ -3434,7 +3468,7 @@ fn sample_elements() -> Vec<ElementResult> {
             format!("{family}b+{}", if family == "15" { "18" } else { "19" }),
         );
         vec![
-            IN_SYNC_KEPT(
+            in_configurations(
                 calculated(
                     &a,
                     &plant_units,
@@ -3444,8 +3478,24 @@ fn sample_elements() -> Vec<ElementResult> {
                     "pickup",
                     above(setting, 3715.7),
                 ),
-                &sync_units,
-                Some((amps(3541.7), above(setting, 3541.7))),
+                &[
+                    (&plant_units, None, ""),
+                    (
+                        &without_g2,
+                        Some((amps(3008.9), above(setting, 3008.9))),
+                        G3_AS_ENTERED,
+                    ),
+                    (
+                        &sync_units,
+                        Some((amps(3541.7), above(setting, 3541.7))),
+                        C1_LEFT_OUT,
+                    ),
+                    (
+                        &g1_and_g3,
+                        Some((amps(2835.1), above(setting, 2835.1))),
+                        BOTH_NOTES,
+                    ),
+                ],
             ),
             not_simulated(&b, place, element),
         ]
@@ -3455,8 +3505,10 @@ fn sample_elements() -> Vec<ElementResult> {
                          source: (NominalSource, (&str, &str)),
                          percent_all: f64,
                          percent_sync: f64| {
+        // The margin of the same reach against a larger limit.
+        let against = |limit: f64| 100.0 - (100.0 - percent_all) * 45.57 / limit;
         vec![
-            IN_SYNC_KEPT(
+            in_configurations(
                 calculated(
                     "14a+17",
                     &plant_units,
@@ -3466,8 +3518,20 @@ fn sample_elements() -> Vec<ElementResult> {
                     "reach",
                     percent_all,
                 ),
-                &sync_units,
-                Some((ohm_pri(47.8), percent_sync)),
+                &[
+                    (&plant_units, None, ""),
+                    (
+                        &without_g2,
+                        Some((ohm_pri(56.27), against(56.27))),
+                        G3_AS_ENTERED,
+                    ),
+                    (&sync_units, Some((ohm_pri(47.8), percent_sync)), C1_LEFT_OUT),
+                    (
+                        &g1_and_g3,
+                        Some((ohm_pri(59.72), against(59.72))),
+                        BOTH_NOTES,
+                    ),
+                ],
             ),
             not_simulated("14b+17", place, element),
         ]
@@ -3476,7 +3540,7 @@ fn sample_elements() -> Vec<ElementResult> {
         note(
             Severity::Info,
             DiagnosticCode::ReactiveDeviceNotInSynchronousCriterion,
-            "In configuration Synchronous units only reactive device C1 is not part of the criterion.",
+            "In the configurations 2x1 and 1x1 with G1 reactive device C1 is not part of the criterion.",
             at_element(place.id, element, ""),
         )
     };
@@ -4313,29 +4377,51 @@ fn sample_elements() -> Vec<ElementResult> {
                 13.42,
             ),
         );
-        vec![
-            IN_SYNC_KEPT(
-                calculated(
-                    "2a",
-                    &["g3"],
-                    nominal_voltage(
-                        VoltageKind::TurnsRatio,
-                        0.95,
-                        345.0,
-                        hv_bus,
-                        Some((13.8 / 345.0, "t3")),
-                    ),
-                    Some(sc_g3),
-                    min_pickup(2921.6, 600.0),
-                    "pickup",
-                    above(pickup_a, 2921.6),
-                ),
+        // The four configurations of an element of 11G3, in their order:
+        // G3 at the 20 MW entered for "1x1 with G1" and at its Real Power
+        // basis in "2x1", each with the resources in service and without
+        // them. Option 2a does not read the resources: the first
+        // configuration with G3 at its basis governs. The calculated
+        // voltage of Option 2b is lowest without the resources.
+        const G3_AS_ENTERED: &str = "G3 is taken at the 20.00 MW entered for it in 1x1 with G1.";
+        let lower = |limit: f64| Some((amps(limit), above(pickup_a, limit)));
+        let o2a = in_configurations(
+            calculated(
+                "2a",
                 &["g3"],
-                None,
+                nominal_voltage(
+                    VoltageKind::TurnsRatio,
+                    0.95,
+                    345.0,
+                    hv_bus,
+                    Some((13.8 / 345.0, "t3")),
+                ),
+                Some(sc_g3),
+                min_pickup(2921.6, 600.0),
+                "pickup",
+                above(pickup_a, 2921.6),
             ),
-            IN_SYNC_KEPT(o2b, &["g3"], None),
-            not_simulated("2c", &rg3, element),
-        ]
+            &[
+                (&["g3"], lower(2633.4), G3_AS_ENTERED),
+                (&["g3"], None, ""),
+                (&["g3"], lower(2633.4), G3_AS_ENTERED),
+                (&["g3"], None, ""),
+            ],
+        );
+        let mut o2b = in_configurations(
+            o2b,
+            &[
+                (&["g3"], lower(2559.2), G3_AS_ENTERED),
+                (&["g3"], lower(2835.1), ""),
+                (&["g3"], lower(2576.4), G3_AS_ENTERED),
+                (&["g3"], None, ""),
+            ],
+        );
+        for (outcome, volts) in o2b.configurations.iter_mut().zip([13.49, 13.51, 13.40]) {
+            outcome.voltage_kv = Some(kv(volts));
+            outcome.voltage_pu = Some(pu(volts / 13.8));
+        }
+        vec![o2a, o2b, not_simulated("2c", &rg3, element)]
     };
     e.options = g3_current("g3-51", 3200.0);
     e.options[1].governing = true;
@@ -4604,20 +4690,17 @@ fn sample_elements() -> Vec<ElementResult> {
             &["5b"],
             false,
         ),
-        // A power connection that is not drawn: at the node, with an empty
-        // path, and the port that needs it.
-        MissingInput {
-            port: Some(s("t")),
-            ..missing(
-                at_node("c2", ""),
-                MissingKind::Connection,
-                "a connection of port t",
-                "C2",
-                "Connect reactive device C2, or remove it: as drawn it is in no capability of Option 5b.",
-                &["5b"],
-                false,
-            )
-        },
+        // A current transformer that is not wired to a relay input: at the
+        // relay, at the input (architecture 19.2).
+        missing(
+            at_node("rpv", "component.inputs[2]"),
+            MissingKind::Connection,
+            "a CT wired to this input",
+            "51PV",
+            "Wire the current transformer of the second feeder to input I2 of 51PV: Option 5b is tested with the current of both feeders.",
+            &["5b"],
+            false,
+        ),
     ];
     let incomplete = "Inputs of the element are missing.";
     e.options = vec![
@@ -4721,6 +4804,8 @@ fn sample_elements() -> Vec<ElementResult> {
         elements.push(e);
     }
 
+    elements.iter_mut().for_each(name_outcomes);
+    elements.iter_mut().for_each(mark_least_restrictive);
     elements
 }
 
@@ -5077,7 +5162,10 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
             && element
                 .configurations
                 .iter()
-                .any(|configuration| configuration.id == "sync"),
+                .any(|configuration| {
+                    (configuration.in_service.iter())
+                        .all(|unit| unit.id != "pv1" && unit.id != "bess1")
+                }),
         "choice:reactive-devices-with-synchronous",
     );
     name(
@@ -5435,7 +5523,9 @@ fn sample_nodes(
 ///   G2), 11T2A (on T2A alone) and 51U2 (a feeder that supplies three unit
 ///   auxiliary transformers and a load).
 /// - Block 3: synchronous unit G3, resources PV1 and BESS1 and statcom C1 on
-///   three-winding transformer T3. Relays 11G3 and 51PV and a low-voltage
+///   three-winding transformer T3. G3 is driven by the heat of G1 and G2:
+///   it runs only when at least one of them is in service, which is the one
+///   dependence of the study. Relays 11G3 and 51PV and a low-voltage
 ///   breaker, 52-INV, with a non-adjustable trip unit. A second reactive
 ///   device, C2, is drawn without a connection: its one edge names a node
 ///   that is not in the project.
@@ -5446,12 +5536,18 @@ fn sample_nodes(
 /// What is coherent. Every element result agrees in itself and with the
 /// counts, the roll-ups and the basis record: the status with its code, the
 /// override with the run without it, the keys of `basis` with the entries
-/// and their `applies_to`. The study-level entries of the record (choices,
-/// configurations, register texts, assumptions and notes of the user)
-/// are those `evaluate` forms for [`sample_study`], and the fingerprint is
-/// that of this value. That study holds no diagram, so two states that the
-/// engine reads from one are written here: the name in `user:ua-1` and the
-/// breaker drawn open in the entry of the switching state. Elements `g1-21` and `pv-51` are written out in
+/// and their `applies_to`. The operating configurations are those the rules
+/// generate for the five units and the dependence of G3 (architecture 7):
+/// the list of the states, the configurations of every element by its
+/// relevant units and one outcome of every calculated option for each of
+/// them; they are worked out by hand above [`configurations`]. The
+/// study-level entries of the record (choices, configurations, register
+/// texts, assumptions and notes of the user) are those `evaluate` forms
+/// for [`sample_study`], and the fingerprint is that of this value. That
+/// study holds no diagram, so what the engine reads from one is written
+/// here: the name in `user:ua-1`, the names of the states and of the unit
+/// in the reference of the entry `configurations`, and the breaker drawn
+/// open in the entry of the switching state. Elements `g1-21` and `pv-51` are written out in
 /// full; the others carry their options with one step each and one
 /// representative setting. The numbers are plausible and consistent with
 /// each other; they are not calculated by an engine and are no worked
@@ -5463,9 +5559,9 @@ fn sample_nodes(
 /// Element `pv-50` lists one missing input of every kind, each in a form of
 /// architecture 17.3 and 19.2, to show the forms: it reports the connection
 /// of CT-PV and a bus at T3 as missing although element `pv-51`, on the same
-/// current transformer, is evaluated, and it lists the connection of C2,
-/// which no rule of the design names as a missing input of an element (the
-/// rules give the form of a missing power connection and no case of one).
+/// current transformer, is evaluated, and it names an input of 51PV that no
+/// current transformer is wired to. A power connection that is not drawn
+/// is no missing input (architecture 17.3, item 1) and is not among them.
 pub fn full_evaluation() -> Evaluation {
     use crate::catalog::DiagnosticCode as D;
     let sheet = sample_study();
@@ -5600,6 +5696,11 @@ pub fn full_evaluation() -> Evaluation {
             // from the diagram.
             entry.state = s("51U2F");
         }
+        if entry.key == "configurations" {
+            // The names of the states and of the unit, as the engine writes
+            // them from the diagram.
+            entry.reference = configurations_reference();
+        }
         if entry.key == "assumption:switching-state-as-drawn" {
             // The tie breaker of the auxiliary buses is drawn open: the
             // state as drawn is then a selection of the user.
@@ -5670,11 +5771,7 @@ pub fn full_evaluation() -> Evaluation {
         input_fingerprint: crate::study_fingerprint(&sheet),
         project_info: sheet.info.clone(),
         study: sheet.study.clone(),
-        configurations: ConfigurationBasis {
-            enumerated: false,
-            max_enumerated_units: MAX_ENUMERATED_UNITS as u32,
-            entered: configurations(&["all", "sync"]),
-        },
+        configurations: configuration_basis(),
         summary: Summary {
             total: 38,
             compliant: 7,

@@ -219,9 +219,6 @@ fn read(declared: &Declared, type_of: &str, value: &Value, shown: &mut Shown) ->
 
 /// Fields that no value of the sample can hold, each with its reason.
 const NOT_SHOWN: &[(&str, &str)] = &[
-    // One statement for an evaluation, and the sample enters its
-    // configurations. The evaluation of the new project holds `true`.
-    ("ConfigurationBasis", "enumerated"),
     // True where a distance element operates at the load point of an
     // option. No distance element of the sample fails an option.
     ("RxLoadPoint", "operates"),
@@ -1016,19 +1013,18 @@ fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
             let at = &missing.at;
             assert!(ids_of_target(at), "{id}: {at:?}");
             let in_form = match missing.kind {
+                // A CT or VT that is not wired: at the relay, at the input.
+                // A power connection that is not drawn is no missing
+                // input, and a missing input names no port (17.3, item 1).
                 MissingKind::Connection => {
-                    at.target == RefTarget::Node
-                        && match &missing.port {
-                            Some(port) => !port.is_empty() && at.path.is_empty(),
-                            None => relay_input(&at.path),
-                        }
+                    at.target == RefTarget::Node && relay_input(&at.path)
                 }
                 MissingKind::Component => {
                     (at.target == RefTarget::Node && at.path.is_empty())
                         || (at.target == RefTarget::Project && at.path == "nodes")
                 }
                 MissingKind::Value | MissingKind::Choice => {
-                    missing.port.is_none() && at.target != RefTarget::Edge && !at.path.is_empty()
+                    at.target != RefTarget::Edge && !at.path.is_empty()
                 }
             };
             assert!(
@@ -1036,12 +1032,11 @@ fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
                 "{id}: a missing {:?} is not addressed like this: {missing:?}",
                 missing.kind
             );
-            forms.insert(match (missing.kind, missing.port.is_some()) {
-                (MissingKind::Value, _) => "a value",
-                (MissingKind::Choice, _) => "a choice",
-                (MissingKind::Connection, true) => "a power connection",
-                (MissingKind::Connection, false) => "a relay input",
-                (MissingKind::Component, _) => "a component",
+            forms.insert(match missing.kind {
+                MissingKind::Value => "a value",
+                MissingKind::Choice => "a choice",
+                MissingKind::Connection => "a relay input",
+                MissingKind::Component => "a component",
             });
             for needed in &missing.needed_by {
                 let option = element
@@ -1113,7 +1108,7 @@ fn sample_options_missing_inputs_and_diagnostics_follow_the_rules() {
     }
 
     // The sample shows what these rules are about.
-    for form in ["a value", "a choice", "a power connection", "a component"] {
+    for form in ["a value", "a choice", "a relay input", "a component"] {
         assert!(
             forms.contains(form),
             "the sample shows no missing input: {form}"
@@ -1286,7 +1281,7 @@ fn sample_basis_record_follows_the_rules() {
                 assert!(entry.applies_to.is_empty());
                 assert_eq!(entry.source, BasisSource::UserSelected);
                 assert_eq!(entry.origin, BasisOrigin::UserChoice);
-                assert!(!sample.configurations.enumerated);
+                check_sample_configurations(&sample, entry);
             }
             BasisKind::SoftwareAssumption => {
                 let assumption = catalog::assumptions_register()
@@ -1542,7 +1537,7 @@ fn sample_basis_record_follows_the_rules() {
 #[test]
 fn sample_shows_notes_current_stale_and_orphan() {
     let sample = samples::full_evaluation();
-    let noted: Vec<(&BasisEntry, &EngineerNote)> = sample
+    let noted: Vec<(&BasisEntry, &UserNote)> = sample
         .basis
         .iter()
         .filter_map(|entry| entry.note.as_ref().map(|note| (entry, note)))
@@ -1648,14 +1643,9 @@ fn check_study_level(project: &Project, evaluation: &Evaluation) {
     assert_eq!(evaluation.input_fingerprint, study_fingerprint(project));
     assert_eq!(evaluation.project_info, project.info);
     assert_eq!(evaluation.study, project.study);
-    assert_eq!(
-        evaluation.configurations.enumerated,
-        project.operating_configurations.is_empty()
-    );
-    assert_eq!(
-        evaluation.configurations.entered.len(),
-        project.operating_configurations.len()
-    );
+    // No state is generated without the calculation: the list is empty
+    // (the stand-in of `evaluate`), whatever the project stores.
+    assert_eq!(evaluation.configurations, ConfigurationBasis::default());
 
     // Errors, then Warnings, then the one Info.
     let rank = |severity: Severity| match severity {
@@ -1757,11 +1747,6 @@ fn new_project_gives_the_record_of_the_defaults() {
     check_study_level(&project, &evaluation);
     assert_eq!(evaluation.diagnostics.len(), 1);
     assert!(evaluation.orphan_notes.is_empty());
-    assert!(evaluation.configurations.enumerated);
-    assert_eq!(
-        evaluation.configurations.max_enumerated_units as usize,
-        MAX_ENUMERATED_UNITS
-    );
 
     let echo = serde_json::to_value(&evaluation.study).unwrap();
     for choice in catalog::choices() {
@@ -1793,7 +1778,17 @@ fn new_project_gives_the_record_of_the_defaults() {
     assert_eq!(configurations.kind, BasisKind::OperatingConfigurations);
     assert_eq!(configurations.source, BasisSource::SoftwareDefault);
     assert_eq!(configurations.origin, BasisOrigin::EngineeringJudgement);
-    assert_eq!(configurations.state, "enumerated");
+    // Nothing is in effect: the rule of the generation, word for word
+    // (architecture 7, item 15, and the table of the kinds of 22).
+    assert_eq!(configurations.state, "generated");
+    assert_eq!(
+        configurations.statement,
+        "Every operating configuration that the units and their dependences allow was evaluated."
+    );
+    assert_eq!(
+        configurations.reference,
+        "Design rules, section 7, items 3, 4 and 8 (design decision D2)"
+    );
     assert_eq!(configurations.title, "Operating configurations");
     assert_eq!(configurations.how_to_change, "operatingConfigurations");
     assert!(configurations.effect.is_none());
@@ -1894,55 +1889,330 @@ fn an_entered_choice_is_a_selection_also_when_it_is_the_default() {
     assert!(evaluation.study.parallel_export_paths.is_none());
 }
 
-/// Architecture 7 and 22: the entry `configurations` says whether the
-/// configurations were entered, with one item for each in its state and its
-/// name and basis text in the reference; the register entry of the
-/// switching state names the breakers drawn open and is then a selection of
-/// the user (architecture 22.1, rule 4).
+/// Architecture 7, items 4, 8, 10, 15 and 16, on the sample: the list of the
+/// states, the entry `configurations` of the record, the configurations of
+/// every element and the outcomes of its options agree with each other as
+/// the rules form them.
 ///
-/// Fails when the state of the entry is written in another form than
-/// `<id>=<units joined by +>` joined by `; `, when entered configurations
-/// are marked as a default, when the units of `ConfigurationBasis.entered`
-/// are not resolved to their names, and when a breaker drawn open leaves the
-/// switching state a default of the software.
+/// Fails when a state carries another id than its units give, when a group
+/// lacks a state that its dependences allow or holds one they forbid, when
+/// the states are not in the order of item 4, when the entry of the record
+/// does not list exactly the dependences, the de-selected states and the
+/// entered Real Power of the list, in the form and the order of the rules,
+/// or says that everything was evaluated; when a configuration of an
+/// element is not a combination of evaluated states with its id and name
+/// joined as item 8 says, is formed with a de-selected state, or stands
+/// for itself; when an option has another list of outcomes than its
+/// element has configurations; and when the configuration marked as
+/// governing is not the first with the smallest margin.
+fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
+    let list = &sample.configurations;
+    // The resources of the station: one group, in or out of service
+    // together (item 3).
+    let resources = ["pv1", "bess1"];
+    let needs = |unit: &str| -> Option<Vec<&str>> {
+        (list.dependences.iter())
+            .find(|dependence| dependence.unit.id == unit)
+            .map(|dependence| {
+                (dependence.runs_only_with.iter())
+                    .map(|unit| unit.id.as_str())
+                    .collect()
+            })
+    };
+    assert!(list.groups.len() >= 2 && !list.dependences.is_empty());
+    for group in &list.groups {
+        let units: Vec<&str> = group.units.iter().map(|unit| unit.id.as_str()).collect();
+        // The sets the rules allow, each with the key of its place.
+        let mut allowed: Vec<(bool, usize, Vec<usize>)> = Vec::new();
+        for set in 1u32..(1 << units.len()) {
+            let within: Vec<usize> = (0..units.len()).filter(|i| set & (1 << i) != 0).collect();
+            let in_service = |unit: &str| within.iter().any(|i| units[*i] == unit);
+            let ok = if units.iter().all(|unit| resources.contains(unit)) {
+                within.len() == units.len()
+            } else {
+                within.iter().all(|i| {
+                    needs(units[*i]).is_none_or(|named| named.iter().any(|unit| in_service(unit)))
+                })
+            };
+            if ok {
+                let dependent = within.iter().any(|i| needs(units[*i]).is_some());
+                allowed.push((dependent, within.len(), within));
+            }
+        }
+        allowed.sort();
+        let mut ids: Vec<String> = allowed
+            .iter()
+            .map(|(_, _, within)| {
+                let ids: Vec<&str> = within.iter().map(|i| units[*i]).collect();
+                ids.join("+")
+            })
+            .collect();
+        ids.push(format!("out:{}", units.join("+")));
+        let stated: Vec<&str> = group.states.iter().map(|state| state.id.as_str()).collect();
+        assert_eq!(stated, ids, "the states of {units:?}");
+        for state in &group.states {
+            let in_service: Vec<&str> = (state.in_service.iter())
+                .map(|unit| unit.id.as_str())
+                .collect();
+            if state.id.starts_with("out:") {
+                assert!(in_service.is_empty(), "{}", state.id);
+            } else {
+                assert_eq!(in_service.join("+"), state.id);
+            }
+            // The reason is that of a de-selection; a state that is
+            // evaluated has none here.
+            assert!(!state.evaluated || state.reason.is_empty(), "{}", state.id);
+            for power in &state.real_power {
+                assert!(in_service.contains(&power.unit.id.as_str()), "{}", state.id);
+                assert!(!resources.contains(&power.unit.id.as_str()), "{}", state.id);
+                assert!(power.mw.is_some(), "{}", state.id);
+                assert_eq!(power.entered, !power.reference.is_empty(), "{}", state.id);
+            }
+            let synchronous = (in_service.iter())
+                .filter(|unit| !resources.contains(unit))
+                .count();
+            assert_eq!(state.real_power.len(), synchronous, "{}", state.id);
+        }
+    }
+
+    // The entry of the record (item 15 and the table of the kinds of 22).
+    let states = || list.groups.iter().flat_map(|group| &group.states);
+    let mut items = Vec::new();
+    let mut referred = Vec::new();
+    for dependence in &list.dependences {
+        let named: Vec<&str> = (dependence.runs_only_with.iter())
+            .map(|unit| unit.id.as_str())
+            .collect();
+        items.push(format!("dep:{}={}", dependence.unit.id, named.join("+")));
+    }
+    for state in states().filter(|state| !state.evaluated) {
+        items.push(format!("off:{}", state.id));
+        referred.push(vec![state.name.as_str(), state.reason.as_str()]);
+    }
+    let mut used = false;
+    for state in states() {
+        for power in state.real_power.iter().filter(|power| power.entered) {
+            let mw = power.mw.as_ref().expect("an entered value");
+            items.push(format!("mw:{}:{}={}", state.id, power.unit.id, mw.text));
+            referred.push(vec![&state.name, &power.unit.name, &power.reference]);
+            used |= state.evaluated;
+        }
+    }
+    assert_eq!(entry.state, items.join("; "));
+    let deselected = states().any(|state| !state.evaluated);
+    assert!(deselected && used, "the sample shows a de-selection and an entered Real Power");
+    assert_eq!(
+        entry.statement,
+        "Only the operating configurations left selected by the user were evaluated. A Real Power entered by the user was used in place of the Real Power basis of a unit."
+    );
+    // The reference names them in the order of the items of the state.
+    let mut from = 0;
+    for texts in &referred {
+        for text in texts {
+            let at = entry.reference[from..]
+                .find(text)
+                .unwrap_or_else(|| panic!("the reference lacks \"{text}\" after {from}"));
+            from += at + text.len();
+        }
+    }
+
+    // The configurations of the elements (items 8 and 16) and the outcomes
+    // of their options (item 10).
+    let combination = |id: &str, name: &str| -> Vec<&NodeRef> {
+        // One evaluated state with units in service of some of the groups,
+        // in the order of the groups, whose ids and names join to these.
+        let mut found = None;
+        for chosen in 1u32..(1 << list.groups.len()) {
+            let groups: Vec<&crate::result::ConfigurationGroup> = (list.groups.iter().enumerate())
+                .filter(|(index, _)| chosen & (1 << index) != 0)
+                .map(|(_, group)| group)
+                .collect();
+            let mut picks: Vec<Vec<&crate::result::ConfigurationState>> = vec![Vec::new()];
+            for group in groups {
+                let mut next = Vec::new();
+                for pick in &picks {
+                    for state in &group.states {
+                        if state.evaluated && !state.in_service.is_empty() {
+                            let mut longer = pick.clone();
+                            longer.push(state);
+                            next.push(longer);
+                        }
+                    }
+                }
+                picks = next;
+            }
+            for pick in picks {
+                let ids: Vec<&str> = pick.iter().map(|state| state.id.as_str()).collect();
+                let names: Vec<&str> = pick.iter().map(|state| state.name.as_str()).collect();
+                if ids.join("+") == id && names.join("; ") == name {
+                    found = Some(pick.iter().flat_map(|state| &state.in_service).collect());
+                }
+            }
+        }
+        found.unwrap_or_else(|| panic!("\"{name}\" ({id}) is no combination of evaluated states"))
+    };
+    let mut merged = 0;
+    for element in &sample.elements {
+        let id = &element.element_id;
+        let mut seen = BTreeSet::new();
+        let mut units = usize::MAX;
+        for configuration in &element.configurations {
+            let of_states = combination(&configuration.id, &configuration.name);
+            assert!(!configuration.in_service.is_empty(), "{id}");
+            for unit in &configuration.in_service {
+                assert!(of_states.contains(&unit), "{id}: {unit:?}");
+            }
+            // More units of the relevant units in service first.
+            assert!(configuration.in_service.len() <= units, "{id}");
+            units = configuration.in_service.len();
+            assert!(seen.insert(&configuration.id), "{id}: {}", configuration.id);
+            for other in &configuration.also_stands_for {
+                combination(&other.id, &other.name);
+                assert!(seen.insert(&other.id), "{id}: {}", other.id);
+                merged += 1;
+            }
+        }
+        for option in &element.options {
+            let of = format!("{id}, Option {}", option.option);
+            if option.configurations.is_empty() {
+                assert_eq!(option.governing_configuration_id, None, "{of}");
+                continue;
+            }
+            let outcomes: Vec<(&String, &String)> = (option.configurations.iter())
+                .map(|outcome| (&outcome.configuration_id, &outcome.configuration_name))
+                .collect();
+            let configurations: Vec<(&String, &String)> = (element.configurations.iter())
+                .map(|configuration| (&configuration.id, &configuration.name))
+                .collect();
+            assert_eq!(outcomes, configurations, "{of}");
+            let margins: Vec<f64> = (option.configurations.iter())
+                .map(|outcome| outcome.margin_percent.as_ref().expect("a margin").value)
+                .collect();
+            let smallest = margins.iter().copied().fold(f64::INFINITY, f64::min);
+            let first = margins.iter().position(|margin| *margin == smallest);
+            let governing: Vec<usize> = (option.configurations.iter().enumerate())
+                .filter(|(_, outcome)| outcome.governing)
+                .map(|(index, _)| index)
+                .collect();
+            assert_eq!(governing, first.into_iter().collect::<Vec<_>>(), "{of}");
+            assert_eq!(
+                option.governing_configuration_id.as_ref(),
+                Some(&option.configurations[governing[0]].configuration_id),
+                "{of}"
+            );
+            assert_eq!(
+                option.margin_percent.as_ref().map(|margin| margin.value),
+                Some(smallest),
+                "{of}"
+            );
+        }
+        // 10.3: one available option allows the most, and no other.
+        let available: Vec<&OptionResult> = (element.options.iter())
+            .filter(|option| option.availability == Availability::Available)
+            .collect();
+        let marked: Vec<&OptionResult> = (element.options.iter())
+            .filter(|option| option.least_restrictive)
+            .collect();
+        assert_eq!(marked.len(), usize::from(!available.is_empty()), "{id}");
+        for option in &marked {
+            let margin = |option: &OptionResult| option.margin_percent.as_ref().map(|m| m.value);
+            assert!(available.iter().all(|other| margin(other) <= margin(option)), "{id}");
+            assert_eq!(option.availability, Availability::Available, "{id}");
+        }
+    }
+    assert!(merged > 0, "the sample shows no configuration that stands for another");
+}
+
+/// Architecture 7, item 15, and 22: the entry `configurations` is the
+/// default of the software while nothing is in effect and a selection of
+/// the user otherwise, with the statements of the rules word for word and
+/// one item of its state for every dependence in effect, every de-selected
+/// state and every entered Real Power; the register entry of the switching
+/// state names the breakers drawn open and is then a selection of the user
+/// (architecture 22.1, rule 4).
+///
+/// Fails when a dependence, a de-selection or an entered Real Power leaves
+/// the entry a default of the software or out of its state, when the
+/// statement says that every configuration was evaluated although a state
+/// is de-selected, when the sentence on the entered Real Power is missing
+/// for a state that is evaluated or is written for one that is not, when
+/// an entry that changes nothing is recorded as a selection, and when a
+/// breaker drawn open leaves the switching state a default of the
+/// software.
 #[test]
 fn configurations_and_switching_state_are_recorded_as_entered() {
+    const ALL: &str =
+        "Every operating configuration that the units and their dependences allow was evaluated.";
+    const SELECTED: &str =
+        "Only the operating configurations left selected by the user were evaluated.";
+    const REAL_POWER: &str =
+        "A Real Power entered by the user was used in place of the Real Power basis of a unit.";
     let project = samples::full_project();
     let evaluation = evaluate(&project);
     let entry = entry_of(&evaluation, "configurations");
     assert_eq!(entry.source, BasisSource::UserSelected);
     assert_eq!(entry.origin, BasisOrigin::UserChoice);
-    assert_eq!(entry.state, "all=g1+pv1; g1only=g1");
     assert_eq!(
-        entry.statement,
-        "Only the entered configurations were evaluated."
+        entry.state,
+        "dep:g2=g1; off:out:g1+g2; mw:g1:g1=650.00 MW"
     );
-    assert_eq!(
-        entry.reference,
-        "All units: Normal operation; G1 alone: Night"
-    );
+    assert_eq!(entry.statement, format!("{SELECTED} {REAL_POWER}"));
+    let stored = &project.operating_configurations;
+    assert!(entry.reference.contains(&stored.changes[1].reason));
+    assert!(entry.reference.contains(&stored.changes[0].real_power[0].reference));
     assert!(!entry.extends_table1 && entry.effect.is_none());
 
-    assert!(!evaluation.configurations.enumerated);
-    let entered = &evaluation.configurations.entered;
-    assert_eq!(entered.len(), 2);
+    // Each of the three alone, and what changes nothing.
+    let recorded = |edit: &dyn Fn(&mut OperatingConfigurations)| {
+        let mut project = samples::full_project();
+        project.operating_configurations = OperatingConfigurations::default();
+        edit(&mut project.operating_configurations);
+        let evaluation = evaluate(&project);
+        let entry = entry_of(&evaluation, "configurations");
+        (entry.source, entry.state.clone(), entry.statement.clone())
+    };
+    let selected = BasisSource::UserSelected;
     assert_eq!(
-        (entered[0].id.as_str(), entered[0].name.as_str()),
-        ("all", "All units")
+        recorded(&|stored| stored.dependences = project.operating_configurations.dependences.clone()),
+        (selected, "dep:g2=g1".to_string(), ALL.to_string())
     );
-    assert_eq!(entered[0].basis, "Normal operation");
-    for (summary, configuration) in entered.iter().zip(&project.operating_configurations) {
-        let ids: Vec<&String> = summary.in_service.iter().map(|unit| &unit.id).collect();
-        assert_eq!(ids, configuration.in_service.iter().collect::<Vec<_>>());
-        for unit in &summary.in_service {
-            let node = project
-                .nodes
-                .iter()
-                .find(|node| node.id == unit.id)
-                .expect("a unit of the diagram");
-            assert_eq!(unit.name, node.name);
-        }
-    }
+    let off = stored.changes[1].clone();
+    assert_eq!(
+        recorded(&|stored| stored.changes = vec![off.clone()]),
+        (selected, "off:out:g1+g2".to_string(), SELECTED.to_string())
+    );
+    let entered = stored.changes[0].clone();
+    assert_eq!(
+        recorded(&|stored| stored.changes = vec![entered.clone()]),
+        (selected, "mw:g1:g1=650.00 MW".to_string(), format!("{ALL} {REAL_POWER}"))
+    );
+    // A Real Power on a state that is not evaluated is listed and was used
+    // by no option.
+    assert_eq!(
+        recorded(&|stored| {
+            stored.changes = vec![ConfigurationChange {
+                evaluated: false,
+                ..entered.clone()
+            }]
+        }),
+        (selected, "off:g1; mw:g1:g1=650.00 MW".to_string(), SELECTED.to_string())
+    );
+    // A dependence that names no unit and a change that neither de-selects
+    // its state nor holds a Real Power leave the entry as it is.
+    assert_eq!(
+        recorded(&|stored| {
+            stored.dependences = vec![UnitDependence {
+                unit: "g2".to_string(),
+                runs_only_with: Vec::new(),
+            }];
+            stored.changes = vec![ConfigurationChange {
+                in_service: vec!["g1".to_string()],
+                reason: "No longer de-selected".to_string(),
+                ..ConfigurationChange::default()
+            }];
+        }),
+        (BasisSource::SoftwareDefault, "generated".to_string(), ALL.to_string())
+    );
 
     let open: Vec<&str> = project
         .nodes
@@ -1970,18 +2240,15 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
         }
     }
 
-    // A unit that the diagram does not hold keeps its id and has no name.
+    // The study of the evaluation sample: its dependence, its five
+    // de-selected states and its entered Real Power.
     let study = samples::sample_study();
     let evaluation = evaluate(&study);
     check_study_level(&study, &evaluation);
     assert_eq!(
         entry_of(&evaluation, "configurations").state,
-        "all=g1+g2+g3+pv1+bess1; sync=g1+g2+g3"
+        "dep:g3=g1+g2; off:g1; off:g2; off:g1+g2; off:g2+g3; off:out:g1+g2+g3; mw:g1+g3:g3=20.00 MW"
     );
-    assert!(evaluation.configurations.entered[0]
-        .in_service
-        .iter()
-        .all(|unit| unit.name.is_empty()));
 }
 
 /// Architecture 22.4, rules 6 to 12: a note of the user is returned
@@ -2003,7 +2270,7 @@ fn notes_are_held_against_the_state_of_their_entry() {
     project.basis_notes = vec![
         note_for("choice:capability-sum", "vectorAtRatedPowerFactor"),
         note_for("assumption:strict-comparison", ""),
-        note_for("configurations", "enumerated"),
+        note_for("configurations", "generated"),
         note_for("assumption:switching-state-as-drawn", ""),
     ];
     let evaluation = evaluate(&project);
@@ -2039,11 +2306,11 @@ fn notes_are_held_against_the_state_of_their_entry() {
 
     // Another option, an entered configuration: two notes are stale.
     project.study.capability_sum = Some(CapabilitySum::Arithmetic);
-    project.operating_configurations = vec![OperatingConfiguration {
-        id: "one".to_string(),
-        name: "One unit".to_string(),
+    project.operating_configurations.changes = vec![ConfigurationChange {
         in_service: vec!["g1".to_string()],
-        basis: "Outage".to_string(),
+        evaluated: false,
+        reason: "Outage".to_string(),
+        ..ConfigurationChange::default()
     }];
     let evaluation = evaluate(&project);
     check_study_level(&project, &evaluation);
@@ -2116,10 +2383,10 @@ fn notes_are_held_against_the_state_of_their_entry() {
     // returned apart, and the fault is reported once.
     let mut project = new_project();
     project.basis_notes = vec![
-        note_for("configurations", "enumerated"),
+        note_for("configurations", "generated"),
         BasisNote {
             text: "Second wording.".to_string(),
-            ..note_for("configurations", "enumerated")
+            ..note_for("configurations", "generated")
         },
         BasisNote {
             text: "Third wording.".to_string(),
@@ -2397,7 +2664,7 @@ fn diagnostics_of_the_study_are_listed_by_severity_then_as_raised() {
     ];
     project.basis_notes = vec![
         note_for("configurations", "another state"),
-        note_for("configurations", "enumerated"),
+        note_for("configurations", "generated"),
         note_for("choice:no-such-choice", ""),
     ];
     let evaluation = evaluate(&project);
@@ -2485,14 +2752,36 @@ fn evaluate_is_total_and_calculates_nothing() {
         note_for("user:", ""),
         note_for("choice:", ""),
     ]);
-    hostile.operating_configurations.extend([
-        OperatingConfiguration::default(),
-        OperatingConfiguration {
-            id: "all".to_string(),
-            in_service: vec![String::new(), "nothing".to_string()],
-            ..OperatingConfiguration::default()
+    hostile.operating_configurations.dependences.extend([
+        UnitDependence::default(),
+        UnitDependence {
+            unit: "nothing".to_string(),
+            runs_only_with: vec![String::new(), "nothing".to_string(), "nothing".to_string()],
         },
     ]);
+    hostile.operating_configurations.changes.extend([
+        ConfigurationChange::default(),
+        ConfigurationChange {
+            in_service: vec![String::new(), "nothing".to_string()],
+            out_of_service: vec!["nothing".to_string()],
+            evaluated: false,
+            reason: String::new(),
+            real_power: vec![
+                UnitRealPower {
+                    unit: String::new(),
+                    mw: f64::MAX,
+                    reference: String::new(),
+                },
+                UnitRealPower {
+                    unit: "nothing".to_string(),
+                    mw: -1.0,
+                    reference: String::new(),
+                },
+            ],
+        },
+    ]);
+    hostile.confirmation = Some(Confirmation::default());
+    hostile.migration_notes.push(MigrationNote::default());
     let migrated = load_project(V1_FIXTURE)
         .expect("the version 1 fixture loads")
         .project;
@@ -2541,12 +2830,16 @@ const RECORDS: &[(&str, &str)] = &[
         "CharacteristicOutcome",
         "operatingIntervals reachAtLoadAngle orientation clearancePercent limitingTimeS limitingCurrent capabilityArithmetic capabilityVector text",
     ),
-    ("ConfigurationBasis", "enumerated maxEnumeratedUnits entered"),
+    ("ConfigurationBasis", "dependences groups"),
+    ("ConfigurationGroup", "units states"),
     (
         "ConfigurationOutcome",
         "configurationId configurationName inServiceBehind inServiceThroughTransformer transformerFlows load voltageKv voltagePu limit pass marginPercent restraint governing calculated note",
     ),
-    ("ConfigurationSummary", "id name basis inService"),
+    ("ConfigurationRef", "id name"),
+    ("ConfigurationState", "id name inService evaluated reason realPower"),
+    ("ConfigurationSummary", "id name inService alsoStandsFor"),
+    ("DependenceSummary", "unit runsOnlyWith"),
     (
         "Derivation",
         "currentInputs voltageInput cutDeviceIds split behindNodeIds gridNodeIds relayLocationNodeIds locationClass generationType zoneUnitIds applicationRule simulationLocation nominalKv nominalSource pathToGrid transformers description",
@@ -2570,7 +2863,7 @@ const RECORDS: &[(&str, &str)] = &[
     ("InputValue", "name symbol value at sourceName reference"),
     ("Limit", "kind primary secondary inSettingUnit loadAngleDeg maxReachAtMta statement"),
     ("LoadPoint", "pMw qMvar sMva angleDeg"),
-    ("MissingInput", "at kind port expects nodeName description neededBy required"),
+    ("MissingInput", "at kind expects nodeName description neededBy required"),
     ("NodeRef", "id name"),
     (
         "NodeResult",
@@ -2578,7 +2871,7 @@ const RECORDS: &[(&str, &str)] = &[
     ),
     (
         "OptionResult",
-        "option rows precisionRank availability availabilityReason missing elected governing enteredCriterion configurations governingConfigurationId voltage load steps limit comparedSetting pass marginPercent restraint characteristic basis notes",
+        "option rows precisionRank availability availabilityReason missing elected governing enteredCriterion leastRestrictive configurations governingConfigurationId voltage load steps limit comparedSetting pass marginPercent restraint characteristic basis notes",
     ),
     ("Quantity", "value unit text"),
     ("ReachInterval", "from to"),
@@ -2595,6 +2888,7 @@ const RECORDS: &[(&str, &str)] = &[
         "SettingInterpretation",
         "id at role quantity entered relaySecondary angleDeg actualPrimary programmedPrimary ctMismatch vtMismatch steps",
     ),
+    ("StateRealPower", "unit mw entered reference"),
     ("SupervisedElement", "elementId at elementLabel deviceId deviceName valid status statusCode"),
     (
         "SyncUnitSummary",
@@ -2663,7 +2957,7 @@ const SETS: &[(&str, &str)] = &[
 /// and [`SETS`].
 ///
 /// Fails when a field of `Evaluation`, `Summary`, `OverrideResult`,
-/// `OverriddenField`, `WithoutOverride`, `BasisEntry`, `EngineerNote` or
+/// `OverriddenField`, `WithoutOverride`, `BasisEntry`, `UserNote` or
 /// `NotSupportedReason` is added, removed, renamed or moved without the
 /// rules, when a part of an `ElementResult` that the rules name is missing
 /// or one is added that they do not name, and when a value of
@@ -2806,7 +3100,7 @@ fn result_types_carry_the_names_of_the_rules() {
     assert_eq!(content("origin")[..4], names("BasisOrigin")[..]);
     assert_eq!(content("effect")[..3], names("AssumptionEffect")[..]);
     let note = content("note");
-    assert_eq!(fields("EngineerNote"), note[note.len() - 5..]);
+    assert_eq!(fields("UserNote"), note[note.len() - 5..]);
     // One row of the table of the kinds for every kind, with its key.
     let of_kinds = rows_under(rules, "| `kind` | `key` | One entry for |");
     let mut listed = first_names(&of_kinds);
@@ -2843,7 +3137,7 @@ fn result_types_carry_the_names_of_the_rules() {
         "OverriddenField",
         "WithoutOverride",
         "BasisEntry",
-        "EngineerNote",
+        "UserNote",
         "MissingKind",
         "VoltageKind",
         "VoltageMethod",
