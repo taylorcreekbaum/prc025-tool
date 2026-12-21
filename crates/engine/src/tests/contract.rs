@@ -1574,6 +1574,15 @@ fn sample_shows_notes_current_stale_and_orphan() {
     // The study-level part of the sample is what `evaluate` returns for its
     // study, apart from the statement that nothing was calculated.
     let study = evaluate(&samples::sample_study());
+    // The list of the configurations of the sample was worked out by hand
+    // from the rules; the engine generates the same list from the units,
+    // the dependence and the changes of the study, and writes the
+    // reference of the entry with the names of its states and units.
+    assert_eq!(sample.configurations, study.configurations);
+    assert_eq!(
+        entry_of(&sample, "configurations").reference,
+        samples::configurations_reference()
+    );
     assert_eq!(sample.orphan_notes, study.orphan_notes);
     assert_eq!(sample.input_fingerprint, study.input_fingerprint);
     assert_eq!(sample.study, study.study);
@@ -1641,9 +1650,42 @@ fn check_study_level(project: &Project, evaluation: &Evaluation) {
     assert_eq!(evaluation.input_fingerprint, study_fingerprint(project));
     assert_eq!(evaluation.project_info, project.info);
     assert_eq!(evaluation.study, project.study);
-    // No state is generated without the calculation: the list is empty
-    // (the stand-in of `evaluate`), whatever the project stores.
-    assert_eq!(evaluation.configurations, ConfigurationBasis::default());
+    // The operating configurations are formed from the project alone
+    // (architecture 7, items 2, 3 and 16): every generating unit stands in
+    // exactly one group, each group has a state, and the dependences in
+    // effect are those stored that name a unit. While a dependence is
+    // invalid nothing is generated.
+    let list = &evaluation.configurations;
+    let invalid = (evaluation.diagnostics.iter())
+        .any(|diagnostic| diagnostic.code == DiagnosticCode::UnitDependenceInvalid);
+    if invalid {
+        assert_eq!(*list, ConfigurationBasis::default());
+        assert_eq!(entry_of(evaluation, "configurations").state, "invalid");
+    } else {
+        let mut units: Vec<&str> = Vec::new();
+        for node in &project.nodes {
+            let generating = matches!(
+                node.component,
+                Component::SyncGenerator(_) | Component::AsyncResource(_)
+            );
+            if generating && !units.contains(&node.id.as_str()) {
+                units.push(&node.id);
+            }
+        }
+        let mut grouped: Vec<&str> = (list.groups.iter())
+            .flat_map(|group| &group.units)
+            .map(|unit| unit.id.as_str())
+            .collect();
+        grouped.sort_by_key(|id| units.iter().position(|unit| unit == id));
+        assert_eq!(grouped, units, "every generating unit, in one group each");
+        for group in &list.groups {
+            assert!(!group.states.is_empty(), "{:?}", group.units);
+        }
+        let in_effect = (project.operating_configurations.dependences.iter())
+            .filter(|dependence| !dependence.runs_only_with.is_empty())
+            .count();
+        assert_eq!(list.dependences.len(), in_effect);
+    }
 
     // Errors, then Warnings, then the one Info.
     let rank = |severity: Severity| match severity {
@@ -2170,10 +2212,12 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
         .contains(&stored.changes[0].real_power[0].reference));
     assert!(!entry.extends_table1 && entry.effect.is_none());
 
-    // Each of the three alone, and what changes nothing.
+    // The dependence alone, then each of the two changes with it, and what
+    // changes nothing. The changes of the sample name states of the group
+    // of G1 and G2, which the dependence forms.
     let recorded = |edit: &dyn Fn(&mut OperatingConfigurations)| {
         let mut project = samples::full_project();
-        project.operating_configurations = OperatingConfigurations::default();
+        project.operating_configurations.changes = Vec::new();
         edit(&mut project.operating_configurations);
         let evaluation = evaluate(&project);
         let entry = entry_of(&evaluation, "configurations");
@@ -2181,22 +2225,24 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
     };
     let selected = BasisSource::UserSelected;
     assert_eq!(
-        recorded(
-            &|stored| stored.dependences = project.operating_configurations.dependences.clone()
-        ),
+        recorded(&|_| ()),
         (selected, "dep:g2=g1".to_string(), ALL.to_string())
     );
     let off = stored.changes[1].clone();
     assert_eq!(
         recorded(&|stored| stored.changes = vec![off.clone()]),
-        (selected, "off:out:g1+g2".to_string(), SELECTED.to_string())
+        (
+            selected,
+            "dep:g2=g1; off:out:g1+g2".to_string(),
+            SELECTED.to_string()
+        )
     );
     let entered = stored.changes[0].clone();
     assert_eq!(
         recorded(&|stored| stored.changes = vec![entered.clone()]),
         (
             selected,
-            "mw:g1:g1=650.00 MW".to_string(),
+            "dep:g2=g1; mw:g1:g1=650.00 MW".to_string(),
             format!("{ALL} {REAL_POWER}")
         )
     );
@@ -2211,8 +2257,22 @@ fn configurations_and_switching_state_are_recorded_as_entered() {
         }),
         (
             selected,
-            "off:g1; mw:g1:g1=650.00 MW".to_string(),
+            "dep:g2=g1; off:g1; mw:g1:g1=650.00 MW".to_string(),
             SELECTED.to_string()
+        )
+    );
+    // Without the dependence G1 and G2 are groups of their own: the two
+    // changes of the sample name no state, are not applied and leave the
+    // entry the default of the software (item 5).
+    assert_eq!(
+        recorded(&|stored| {
+            stored.dependences = Vec::new();
+            stored.changes = vec![entered.clone(), off.clone()];
+        }),
+        (
+            BasisSource::SoftwareDefault,
+            "generated".to_string(),
+            ALL.to_string()
         )
     );
     // A dependence that names no unit and a change that neither de-selects
@@ -2326,8 +2386,19 @@ fn notes_are_held_against_the_state_of_their_entry() {
         .is_some_and(|note| note.current));
     assert!(paths_of(&evaluation, stale).is_empty());
 
-    // Another option, an entered configuration: two notes are stale.
+    // Another option, a de-selected configuration of a unit of the
+    // project: two notes are stale.
     project.study.capability_sum = Some(CapabilitySum::Arithmetic);
+    project.nodes.push(Node {
+        id: "g1".to_string(),
+        name: "G1".to_string(),
+        x: 0.0,
+        y: 0.0,
+        rotation: 0,
+        size: None,
+        notes: String::new(),
+        component: Component::SyncGenerator(SyncGenerator::default()),
+    });
     project.operating_configurations.changes = vec![ConfigurationChange {
         in_service: vec!["g1".to_string()],
         evaluated: false,

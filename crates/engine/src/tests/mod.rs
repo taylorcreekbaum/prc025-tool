@@ -8308,6 +8308,7 @@ fn the_tool_says_the_user_and_not_the_engineer() {
         declarations.visit::<Catalog>();
         declarations.visit::<LoadedProject>();
         declarations.visit::<ExampleProject>();
+        declarations.visit::<ConfirmationState>();
     }
     for (name, declaration) in &declarations.texts {
         assert_eq!(found(name), none);

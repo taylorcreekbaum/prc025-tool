@@ -2129,8 +2129,68 @@ pub fn sample_study() -> Project {
                 "g1-51v=1.7321",
             ),
         ],
+        // The generating units of the station, in their file order. The
+        // operating configurations are formed from them (architecture 7);
+        // the rest of the diagram is not drawn in this study.
+        nodes: vec![
+            sample_synchronous("g1", 903.0, 0.85, 22.0, 700.0, Some(710.0)),
+            sample_synchronous("g2", 250.0, 0.9, 18.0, 225.0, None),
+            sample_synchronous("g3", 40.0, 0.8, 13.8, 32.0, None),
+            sample_resource("pv1", 2.5, 20, None),
+            sample_resource("bess1", 2.0, 10, Some(20.0)),
+        ],
         ..crate::new_project()
     }
+}
+
+/// A synchronous unit of the sample station, with the data its summary in
+/// the element results shows. Its name is its id in capitals.
+fn sample_synchronous(
+    id: &str,
+    nameplate: f64,
+    pf: f64,
+    rated_kv: f64,
+    reported: f64,
+    elected: Option<f64>,
+) -> Node {
+    let unit = SyncGenerator {
+        nameplate_mva: Some(nameplate),
+        rated_pf: Some(pf),
+        rated_kv: Some(rated_kv),
+        gross_mw_reported: Some(reported),
+        elected_mw: elected,
+        capability_reference: s("MOD-025 test report 2024"),
+        capability_date: s("2024-08-14"),
+        ..SyncGenerator::default()
+    };
+    node(
+        id,
+        &id.to_uppercase(),
+        0.0,
+        0.0,
+        Component::SyncGenerator(unit),
+    )
+}
+
+/// An asynchronous resource symbol of the sample station.
+fn sample_resource(id: &str, unit_mva: f64, count: u32, reported: Option<f64>) -> Node {
+    let resource = AsyncResource {
+        unit_mva: Some(unit_mva),
+        unit_count: Some(count),
+        rated_pf: Some(0.95),
+        rated_kv: Some(0.6),
+        reported_mva: reported,
+        capability_reference: s("Interconnection agreement, exhibit B"),
+        capability_date: s("2023-03-01"),
+        ..AsyncResource::default()
+    };
+    node(
+        id,
+        &id.to_uppercase(),
+        0.0,
+        0.0,
+        Component::AsyncResource(resource),
+    )
 }
 
 const REASON_T1_21: &str = "Criterion and voltage from the field-forcing study of G1.";
@@ -2272,6 +2332,26 @@ fn configurations(of: Relevant) -> Vec<ConfigurationSummary> {
     }
 }
 
+/// The units behind (`B`) and the relevant units (`R`) of the elements of
+/// the sample, each pair with the configurations the sample shows for it.
+/// The sample was worked out by hand; the test of the generating code holds
+/// the two against each other.
+pub fn sample_configurations() -> Vec<(Vec<&'static str>, Vec<&'static str>, Vec<ConfigurationSummary>)>
+{
+    let plant = vec!["g1", "g2", "g3", "pv1", "bess1"];
+    vec![
+        (vec!["g1"], vec!["g1"], configurations(Relevant::G1)),
+        (vec!["g2"], vec!["g2"], configurations(Relevant::G2)),
+        (
+            vec!["g3"],
+            vec!["g3", "pv1", "bess1"],
+            configurations(Relevant::G3Zone),
+        ),
+        (plant.clone(), plant, configurations(Relevant::Plant)),
+        (vec!["pv1"], vec!["pv1"], configurations(Relevant::Pv1)),
+    ]
+}
+
 /// The configurations of an element and, where one of them holds G3 in
 /// the state "1x1 with G1", the Real Power the user entered for it there
 /// as an input of the result (architecture 7, item 6).
@@ -2381,7 +2461,7 @@ fn configuration_basis() -> ConfigurationBasis {
 /// de-selected state with its name and its reason, then the applied Real
 /// Power with the name of the state, the name of the unit and its
 /// reference, in the order of the items of the state of the entry.
-fn configurations_reference() -> String {
+pub fn configurations_reference() -> String {
     [
         format!("Simple cycle G1: {REASON_SIMPLE_CYCLE}"),
         format!("Simple cycle G2: {REASON_SIMPLE_CYCLE}"),
@@ -5695,11 +5775,6 @@ pub fn full_evaluation() -> Evaluation {
             // The names of what it applies to, as the engine writes them
             // from the diagram.
             entry.state = s("51U2F");
-        }
-        if entry.key == "configurations" {
-            // The names of the states and of the unit, as the engine writes
-            // them from the diagram.
-            entry.reference = configurations_reference();
         }
         if entry.key == "assumption:switching-state-as-drawn" {
             // The tie breaker of the auxiliary buses is drawn open: the
