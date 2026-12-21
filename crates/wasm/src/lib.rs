@@ -51,8 +51,8 @@ pub fn load_project_json(project_json: &str) -> Result<String, JsError> {
 /// status and "not supported" codes, the feature-request sentence, the
 /// field rules, the relay presets, the element templates, the compliance
 /// choices, the register of the software's assumptions with its topics,
-/// the inputs the basis record lists, and the bound of the enumeration of
-/// operating configurations.
+/// the inputs the basis record lists, the four fixed notices, and the two
+/// bounds of the operating configurations.
 #[wasm_bindgen]
 pub fn catalog_json() -> String {
     serde_json::to_string(&prc025_engine::catalog()).expect("catalog serialises")
@@ -71,10 +71,18 @@ pub fn study_fingerprint(project_json: &str) -> Result<String, JsError> {
     prc025_engine::study_fingerprint_json(project_json).map_err(|e| JsError::new(&e.to_string()))
 }
 
+/// Whether the plant information of a project (JSON) is confirmed
+/// (architecture 21.3): the `ConfirmationState` as text, `notConfirmed`,
+/// `confirmed` or `lapsed`. The interface shows its standing notice by it.
+#[wasm_bindgen]
+pub fn confirmation_state(project_json: &str) -> Result<String, JsError> {
+    prc025_engine::confirmation_state_json(project_json).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// Build the report model of an evaluation (JSON `ReportModel`). Fails with
 /// the `ReportError` as JSON (architecture 21): a stale evaluation, another
-/// engine version, unusable arguments or, in this revision, not
-/// implemented.
+/// engine version, plant information that is not confirmed, unusable
+/// arguments or, in this revision, not implemented.
 #[wasm_bindgen]
 pub fn build_report_json(
     project_json: &str,
@@ -82,5 +90,17 @@ pub fn build_report_json(
     assets_json: &str,
 ) -> Result<String, JsError> {
     prc025_report::build_report_json(project_json, evaluation_json, assets_json)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// Build the document "Recommendations" of an evaluation (JSON
+/// `ReportModel`, architecture 21.4). Fails with the `ReportError` as JSON,
+/// for the same reasons as `build_report_json`.
+#[wasm_bindgen]
+pub fn build_recommendations_json(
+    project_json: &str,
+    evaluation_json: &str,
+) -> Result<String, JsError> {
+    prc025_report::build_recommendations_json(project_json, evaluation_json)
         .map_err(|e| JsError::new(&e))
 }

@@ -263,9 +263,13 @@ pub fn study_fingerprint_json(project_json: &str) -> Result<String, EngineError>
     Ok(study_fingerprint(&parse_project(project_json)?))
 }
 
-/// JSON in, JSON out form of [`confirmation_state`]: the
-/// [`ConfirmationState`] as JSON, for example `"lapsed"` with its quotes.
+/// JSON in, text out form of [`confirmation_state`]: the name of the state
+/// as the contract writes it, `notConfirmed`, `confirmed` or `lapsed`.
 pub fn confirmation_state_json(project_json: &str) -> Result<String, EngineError> {
-    serde_json::to_string(&confirmation_state(&parse_project(project_json)?))
-        .map_err(|e| EngineError::Serialize(e.to_string()))
+    let state = confirmation_state(&parse_project(project_json)?);
+    match serde_json::to_value(state) {
+        Ok(serde_json::Value::String(name)) => Ok(name),
+        Ok(other) => Err(EngineError::Serialize(other.to_string())),
+        Err(e) => Err(EngineError::Serialize(e.to_string())),
+    }
 }

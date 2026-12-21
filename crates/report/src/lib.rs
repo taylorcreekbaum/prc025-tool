@@ -2,18 +2,22 @@
 //!
 //! [`build_report`] turns a project and its evaluation into a
 //! [`ReportModel`]: a serialisable document of sections and blocks that
-//! holds texts and plot data of the evaluation and nothing else. The preview
-//! in the user interface and the PDF ([`render_pdf`], native builds only)
-//! are two renderings of that model. Neither function reads a clock, a file
-//! or the network.
+//! holds texts and plot data of the evaluation and nothing else.
+//! [`build_recommendations`] does the same for the separate document
+//! "Recommendations" (architecture 21.4). The preview in the user interface
+//! and the PDF ([`render_pdf`], native builds only) are two renderings of
+//! such a model. No function reads a clock, a file or the network.
 //!
 //! State of this revision: the types and the signatures are fixed.
-//! `build_report` makes the consistency checks of architecture 21.2 and then
-//! returns [`ReportError::NotImplemented`]; the content of the report is
+//! `build_report` and `build_recommendations` make the two consistency
+//! checks of architecture 21.2 and the check of the confirmation of
+//! architecture 21.3, in this order, and then return
+//! [`ReportError::NotImplemented`]; the content of the two documents is
 //! built together with the calculation engine.
 
 use prc025_engine::model::Project;
 use prc025_engine::result::{CalcStep, Evaluation, RxPlot, Severity, TccPlot};
+use prc025_engine::ConfirmationState;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -46,6 +50,13 @@ pub enum ReportError {
     /// the one linked into the report crate.
     #[error("the evaluation was calculated by engine version {evaluation}; this report is built with engine version {report}")]
     EngineVersionMismatch { evaluation: String, report: String },
+    /// The plant information of the project is not confirmed, or it was
+    /// confirmed for other inputs or with another version of the engine
+    /// (architecture 21.3, item 5). Holds the state that
+    /// `confirmation_state` gives for the project: `notConfirmed` or
+    /// `lapsed`. No report and no recommendations are issued.
+    #[error("{}", not_issued(*.0))]
+    NotConfirmed(ConfirmationState),
     /// An argument or an asset cannot be used (architecture 21.1).
     #[error("the report cannot be built from these data: {0}")]
     InvalidAssets(String),
@@ -57,6 +68,21 @@ pub enum ReportError {
     Typeset(String),
     #[error("PDF export failed: {0}")]
     Pdf(String),
+}
+
+/// Why no document is issued for a project in this state of its
+/// confirmation, as the message of [`ReportError::NotConfirmed`]. The
+/// interface shows the standing notice of the catalogue for the state
+/// (architecture 21.3, item 4).
+fn not_issued(state: ConfirmationState) -> &'static str {
+    match state {
+        ConfirmationState::Lapsed => {
+            "the plant information was confirmed for other inputs or with another version of the tool; no report and no recommendations are issued until the user confirms it again"
+        }
+        ConfirmationState::NotConfirmed | ConfirmationState::Confirmed => {
+            "the plant information is not confirmed; no report and no recommendations are issued until the user confirms it"
+        }
+    }
 }
 
 /// What the engine does not have and the report needs.
@@ -116,6 +142,10 @@ pub enum ReportSectionKind {
     Assumptions,
     /// Diagnostics and missing inputs.
     Diagnostics,
+    /// One non-compliant element in the document "Recommendations": its
+    /// present setting and the limit of every available option
+    /// (architecture 21.4).
+    Recommendation,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -190,20 +220,13 @@ pub enum ReportBlock {
     },
 }
 
-/// Build the report of an evaluation (architecture 21.1). Pure: the same
-/// arguments give the same model. Performs no arithmetic and formats no
-/// number.
-///
-/// Refuses an evaluation that was not calculated from `project`
-/// ([`ReportError::StaleEvaluation`]) or by another engine version
-/// ([`ReportError::EngineVersionMismatch`]), architecture 21.2. The content
-/// is not built in this revision: after the two checks the result is
-/// [`ReportError::NotImplemented`].
-pub fn build_report(
-    project: &Project,
-    evaluation: &Evaluation,
-    assets: &ReportAssets,
-) -> Result<ReportModel, ReportError> {
+/// The three checks that every document is built behind, in the order of
+/// the rules (architecture 21.2 and 21.3, item 5): the evaluation was
+/// calculated from `project`, by the engine linked into this crate, and
+/// the plant information of `project` is confirmed. Together they leave one
+/// evaluation from which a document is built: the one whose list the user
+/// confirmed.
+fn check_before_building(project: &Project, evaluation: &Evaluation) -> Result<(), ReportError> {
     let project_fingerprint = prc025_engine::study_fingerprint(project);
     if project_fingerprint != evaluation.input_fingerprint {
         return Err(ReportError::StaleEvaluation {
@@ -217,8 +240,68 @@ pub fn build_report(
             report: prc025_engine::version().to_string(),
         });
     }
+    match prc025_engine::confirmation_state(project) {
+        ConfirmationState::Confirmed => Ok(()),
+        state => Err(ReportError::NotConfirmed(state)),
+    }
+}
+
+/// Build the report of an evaluation (architecture 21.1). Pure: the same
+/// arguments give the same model. Performs no arithmetic and formats no
+/// number.
+///
+/// Refuses an evaluation that was not calculated from `project`
+/// ([`ReportError::StaleEvaluation`]) or by another engine version
+/// ([`ReportError::EngineVersionMismatch`]), architecture 21.2, and then a
+/// project whose plant information is not confirmed
+/// ([`ReportError::NotConfirmed`]), architecture 21.3. The content is not
+/// built in this revision: after the three checks the result is
+/// [`ReportError::NotImplemented`].
+pub fn build_report(
+    project: &Project,
+    evaluation: &Evaluation,
+    assets: &ReportAssets,
+) -> Result<ReportModel, ReportError> {
+    check_before_building(project, evaluation)?;
     let _ = assets;
     Err(ReportError::NotImplemented)
+}
+
+/// Build the document "Recommendations" of an evaluation (architecture
+/// 21.4): for every non-compliant element the limit of every available
+/// option. Pure; performs no arithmetic and formats no number.
+///
+/// Makes the three checks of [`build_report`], in the same order. The
+/// content is not built in this revision: after the checks the result is
+/// [`ReportError::NotImplemented`].
+pub fn build_recommendations(
+    project: &Project,
+    evaluation: &Evaluation,
+) -> Result<ReportModel, ReportError> {
+    check_before_building(project, evaluation)?;
+    Err(ReportError::NotImplemented)
+}
+
+/// A `ReportError` as JSON, as the browser build hands it on.
+fn error_json(error: ReportError) -> String {
+    serde_json::to_string(&error).expect("a report error serialises")
+}
+
+/// The project and the evaluation of a JSON form. An argument that is not
+/// one gives [`ReportError::InvalidAssets`] with the reason, as JSON.
+fn parse_arguments(
+    project_json: &str,
+    evaluation_json: &str,
+) -> Result<(Project, Evaluation), String> {
+    let project = prc025_engine::parse_project(project_json)
+        .map_err(|e| invalid_argument("project", e.to_string()))?;
+    let evaluation: Evaluation = serde_json::from_str(evaluation_json)
+        .map_err(|e| invalid_argument("evaluation", e.to_string()))?;
+    Ok((project, evaluation))
+}
+
+fn invalid_argument(what: &str, reason: String) -> String {
+    error_json(ReportError::InvalidAssets(format!("{what}: {reason}")))
 }
 
 /// JSON in, JSON out form of [`build_report`] for the browser build: the
@@ -230,16 +313,23 @@ pub fn build_report_json(
     evaluation_json: &str,
     assets_json: &str,
 ) -> Result<String, String> {
-    let error = |e: ReportError| serde_json::to_string(&e).expect("a report error serialises");
-    let invalid =
-        |what: &str, reason: String| error(ReportError::InvalidAssets(format!("{what}: {reason}")));
-    let project = prc025_engine::parse_project(project_json)
-        .map_err(|e| invalid("project", e.to_string()))?;
-    let evaluation: Evaluation =
-        serde_json::from_str(evaluation_json).map_err(|e| invalid("evaluation", e.to_string()))?;
+    let (project, evaluation) = parse_arguments(project_json, evaluation_json)?;
     let assets: ReportAssets =
-        serde_json::from_str(assets_json).map_err(|e| invalid("assets", e.to_string()))?;
-    let model = build_report(&project, &evaluation, &assets).map_err(error)?;
+        serde_json::from_str(assets_json).map_err(|e| invalid_argument("assets", e.to_string()))?;
+    let model = build_report(&project, &evaluation, &assets).map_err(error_json)?;
+    Ok(serde_json::to_string(&model).expect("a report model serialises"))
+}
+
+/// JSON in, JSON out form of [`build_recommendations`] for the browser
+/// build: the `ReportModel` as JSON, or the `ReportError` as JSON.
+/// Arguments that are not a project and an evaluation give
+/// [`ReportError::InvalidAssets`] with the reason.
+pub fn build_recommendations_json(
+    project_json: &str,
+    evaluation_json: &str,
+) -> Result<String, String> {
+    let (project, evaluation) = parse_arguments(project_json, evaluation_json)?;
+    let model = build_recommendations(&project, &evaluation).map_err(error_json)?;
     Ok(serde_json::to_string(&model).expect("a report model serialises"))
 }
 
@@ -277,58 +367,173 @@ fn join(it: impl Iterator<Item = String>) -> String {
 #[cfg(test)]
 mod contract_tests {
     use super::*;
-    use prc025_engine::{evaluate, new_project, study_fingerprint};
+    use prc025_engine::model::Confirmation;
+    use prc025_engine::{confirmation_state, evaluate, new_project, study_fingerprint};
 
-    /// Architecture 21.2: a report is never built from an evaluation of
-    /// other study data or of another engine version.
-    #[test]
-    fn build_report_checks_the_evaluation_before_anything_else() {
-        let project = new_project();
-        let evaluation = evaluate(&project);
-        let assets = ReportAssets::default();
-        assert_eq!(evaluation.input_fingerprint, study_fingerprint(&project));
-        // Content is not built in this revision.
-        assert_eq!(
-            build_report(&project, &evaluation, &assets),
-            Err(ReportError::NotImplemented)
-        );
-
-        let mut changed = project.clone();
-        changed.info.revision.push('B');
-        match build_report(&changed, &evaluation, &assets) {
-            Err(ReportError::StaleEvaluation {
-                project_fingerprint,
-                evaluation_fingerprint,
-            }) => {
-                assert_eq!(project_fingerprint, study_fingerprint(&changed));
-                assert_eq!(evaluation_fingerprint, evaluation.input_fingerprint);
-            }
-            other => panic!("{other:?}"),
-        }
-
-        let mut other_engine = evaluation.clone();
-        other_engine.engine_version = "0.0.0-other".to_string();
-        assert_eq!(
-            build_report(&project, &other_engine, &assets),
-            Err(ReportError::EngineVersionMismatch {
-                evaluation: "0.0.0-other".to_string(),
-                report: prc025_engine::version().to_string(),
-            })
-        );
+    /// The record the interface writes when the user confirms the plant
+    /// information laid out from `evaluation` (architecture 21.3, item 1).
+    fn confirmed(mut project: Project, evaluation: &Evaluation) -> Project {
+        project.confirmation = Some(Confirmation {
+            by: "A. Engineer".to_string(),
+            date: "2026-12-21".to_string(),
+            fingerprint: evaluation.input_fingerprint.clone(),
+            engine_version: evaluation.engine_version.clone(),
+            states: Vec::new(),
+        });
+        project
     }
 
+    /// Both documents, as (report, recommendations).
+    fn both(
+        project: &Project,
+        evaluation: &Evaluation,
+    ) -> [Result<ReportModel, ReportError>; 2] {
+        [
+            build_report(project, evaluation, &ReportAssets::default()),
+            build_recommendations(project, evaluation),
+        ]
+    }
+
+    /// Architecture 21.2 and 21.3, item 5: neither document is built from
+    /// an evaluation of other study data or of another engine version, nor
+    /// for a project whose plant information is not confirmed; the three
+    /// checks are made in this order, and the content is not built in this
+    /// revision.
+    ///
+    /// Fails when a document is built, or "not implemented" is answered,
+    /// for a stale evaluation, another engine version, a project without a
+    /// record or with a lapsed one; when the confirmation is checked
+    /// before the fingerprint or the version; when the error does not
+    /// carry the state; and when the two functions differ.
     #[test]
-    fn json_form_returns_the_error_as_json() {
-        let project = new_project();
-        let project_json = serde_json::to_string(&project).unwrap();
-        let evaluation_json = serde_json::to_string(&evaluate(&project)).unwrap();
-        let error = build_report_json(&project_json, &evaluation_json, "{}").unwrap_err();
-        assert_eq!(error, "\"notImplemented\"");
-        let back: ReportError = serde_json::from_str(&error).unwrap();
-        assert_eq!(back, ReportError::NotImplemented);
-        let error = build_report_json(&project_json, "{}", "{}").unwrap_err();
+    fn documents_are_refused_in_the_order_of_the_checks() {
+        let fresh = new_project();
+        let evaluation = evaluate(&fresh);
+        assert_eq!(evaluation.input_fingerprint, study_fingerprint(&fresh));
+        let project = confirmed(fresh.clone(), &evaluation);
+        // The record is outside the fingerprint: the evaluation is that of
+        // the confirmed project as well.
+        assert_eq!(study_fingerprint(&project), evaluation.input_fingerprint);
+        assert_eq!(confirmation_state(&project), ConfirmationState::Confirmed);
+        // Confirmed: all three checks pass. Content is not built in this
+        // revision.
+        for built in both(&project, &evaluation) {
+            assert_eq!(built, Err(ReportError::NotImplemented));
+        }
+
+        // 3. Not confirmed: no record, or a record without a name.
+        let not_confirmed = Err(ReportError::NotConfirmed(ConfirmationState::NotConfirmed));
+        for built in both(&fresh, &evaluation) {
+            assert_eq!(built, not_confirmed);
+        }
+        let mut unnamed = project.clone();
+        unnamed.confirmation.as_mut().unwrap().by = " ".to_string();
+        for built in both(&unnamed, &evaluation) {
+            assert_eq!(built, not_confirmed);
+        }
+
+        // 3. Lapsed: an input was changed after the confirmation and the
+        // project was evaluated again. The evaluation is that of the
+        // project; the record is not.
+        let mut changed = project.clone();
+        changed.info.revision.push('B');
+        let again = evaluate(&changed);
+        for built in both(&changed, &again) {
+            assert_eq!(
+                built,
+                Err(ReportError::NotConfirmed(ConfirmationState::Lapsed))
+            );
+        }
+
+        // 1. A stale evaluation is refused first, whatever the record says:
+        // with the changed project and the first evaluation the record has
+        // lapsed as well.
+        for project in [&changed, &confirmed(changed.clone(), &again)] {
+            for built in both(project, &evaluation) {
+                match built {
+                    Err(ReportError::StaleEvaluation {
+                        project_fingerprint,
+                        evaluation_fingerprint,
+                    }) => {
+                        assert_eq!(project_fingerprint, study_fingerprint(&changed));
+                        assert_eq!(evaluation_fingerprint, evaluation.input_fingerprint);
+                    }
+                    other => panic!("{other:?}"),
+                }
+            }
+        }
+
+        // 2. Another engine version is refused before the confirmation is
+        // read: without a record, and with a record made for that version,
+        // which is lapsed for this engine.
+        let mut other_engine = evaluation.clone();
+        other_engine.engine_version = "0.0.0-other".to_string();
+        let for_other = confirmed(fresh.clone(), &other_engine);
+        assert_eq!(confirmation_state(&for_other), ConfirmationState::Lapsed);
+        for project in [&fresh, &for_other, &project] {
+            for built in both(project, &other_engine) {
+                assert_eq!(
+                    built,
+                    Err(ReportError::EngineVersionMismatch {
+                        evaluation: "0.0.0-other".to_string(),
+                        report: prc025_engine::version().to_string(),
+                    })
+                );
+            }
+        }
+        // With the evaluation of this engine that record is what is left.
+        for built in both(&for_other, &evaluation) {
+            assert_eq!(
+                built,
+                Err(ReportError::NotConfirmed(ConfirmationState::Lapsed))
+            );
+        }
+    }
+
+    /// The JSON forms return the error as JSON, with the state of the
+    /// confirmation where that is the reason.
+    ///
+    /// Fails when a JSON form answers otherwise than its function, when
+    /// the state is not carried under `notConfirmed`, and when an argument
+    /// that cannot be read is not reported as such.
+    #[test]
+    fn json_forms_return_the_error_as_json() {
+        let fresh = new_project();
+        let evaluation = evaluate(&fresh);
+        let evaluation_json = serde_json::to_string(&evaluation).unwrap();
+        let forms = |project: &Project| {
+            let project_json = serde_json::to_string(project).unwrap();
+            [
+                build_report_json(&project_json, &evaluation_json, "{}").unwrap_err(),
+                build_recommendations_json(&project_json, &evaluation_json).unwrap_err(),
+            ]
+        };
+        for error in forms(&fresh) {
+            assert_eq!(error, "{\"notConfirmed\":\"notConfirmed\"}");
+            let back: ReportError = serde_json::from_str(&error).unwrap();
+            assert_eq!(
+                back,
+                ReportError::NotConfirmed(ConfirmationState::NotConfirmed)
+            );
+        }
+        for error in forms(&confirmed(fresh.clone(), &evaluation)) {
+            assert_eq!(error, "\"notImplemented\"");
+            let back: ReportError = serde_json::from_str(&error).unwrap();
+            assert_eq!(back, ReportError::NotImplemented);
+        }
+        let project_json = serde_json::to_string(&fresh).unwrap();
+        for error in [
+            build_report_json(&project_json, "{}", "{}").unwrap_err(),
+            build_recommendations_json(&project_json, "{}").unwrap_err(),
+        ] {
+            assert!(
+                error.starts_with("{\"invalidAssets\":\"evaluation: "),
+                "{error}"
+            );
+        }
+        let error = build_recommendations_json("[]", &evaluation_json).unwrap_err();
         assert!(
-            error.starts_with("{\"invalidAssets\":\"evaluation: "),
+            error.starts_with("{\"invalidAssets\":\"project: "),
             "{error}"
         );
     }
@@ -383,6 +588,10 @@ mod contract_tests {
         };
         let json = serde_json::to_value(&model).unwrap();
         assert_eq!(json["sections"][0]["kind"], "element");
+        assert_eq!(
+            serde_json::to_value(ReportSectionKind::Recommendation).unwrap(),
+            "recommendation"
+        );
         assert_eq!(json["sections"][0]["elementId"], "e21");
         assert_eq!(json["sections"][0]["blocks"][2]["type"], "table");
         assert_eq!(json["sections"][0]["blocks"][5]["severity"], "warning");
@@ -404,6 +613,15 @@ mod contract_tests {
         })
         .unwrap();
         assert_eq!(stale["staleEvaluation"]["projectFingerprint"], "a");
+        let lapsed =
+            serde_json::to_value(ReportError::NotConfirmed(ConfirmationState::Lapsed)).unwrap();
+        assert_eq!(lapsed["notConfirmed"], "lapsed");
+        // The message names the reason and uses the words of the rules for
+        // the person at the tool.
+        for state in [ConfirmationState::NotConfirmed, ConfirmationState::Lapsed] {
+            let message = ReportError::NotConfirmed(state).to_string();
+            assert!(message.contains("until the user confirms it"), "{message}");
+        }
 
         let cfg = ts_rs::Config::default();
         let model_ts = ReportModel::export_to_string(&cfg).unwrap();
@@ -417,9 +635,13 @@ mod contract_tests {
         assert!(ReportAssets::export_to_string(&cfg)
             .unwrap()
             .contains("diagramSvg"));
-        assert!(ReportError::export_to_string(&cfg)
+        let error_ts = ReportError::export_to_string(&cfg).unwrap();
+        for name in ["staleEvaluation", "\"notConfirmed\": ConfirmationState"] {
+            assert!(error_ts.contains(name), "ReportError.ts lacks {name}");
+        }
+        assert!(ReportSectionKind::export_to_string(&cfg)
             .unwrap()
-            .contains("staleEvaluation"));
+            .contains("\"recommendation\""));
     }
 
     #[cfg(feature = "pdf")]
