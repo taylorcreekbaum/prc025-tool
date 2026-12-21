@@ -1567,8 +1567,9 @@ fn shown(power: &StateRealPower) -> (Option<&str>, bool, &str) {
 /// is used, is replaced by the basis or goes without `value-out-of-range`
 /// at `mw`, when a value equal to the basis is refused, when the range is
 /// checked or the value is read where the basis of the unit is not
-/// entered, when a value without a reference is used, and when a value on
-/// a de-selected state is dropped from the result.
+/// entered, when a value without a reference is used, when a value on a
+/// de-selected state is dropped from the result, and when a value out of
+/// range on such a state goes without its Error.
 #[test]
 fn real_power_of_a_unit_in_a_state() {
     let project = block_with_open_basis();
@@ -1793,6 +1794,25 @@ fn real_power_of_a_unit_in_a_state() {
     assert_eq!(lines, ["1x1 with CTG2 [also 2x1]"]);
     assert_eq!(stg[0].real_power[0].real_power(), RealPower::Mw(100.0));
     assert_eq!(aggregate, Aggregate::Evaluated);
+    // Its range is checked all the same (the reading taken where the rules
+    // are silent): the Error stands at the value, which would be read as
+    // soon as the state is checked again.
+    let outside = generate(&with_changes(
+        two_on_one(),
+        vec![ConfigurationChange {
+            evaluated: false,
+            ..at_mw(
+                &["ctg1", "stg"],
+                &["ctg2"],
+                vec![item("stg", 120.0, "TP report")],
+            )
+        }],
+    ));
+    assert_eq!(places(&outside.diagnostics, OUT_OF_RANGE), [mw_at(0, 0)]);
+    assert_eq!(
+        shown(&state(&outside, "ctg1+stg").summary.real_power[1]),
+        (None, true, "TP report")
+    );
 }
 
 /// What an entered Real Power does to the configurations of an element
@@ -2614,13 +2634,12 @@ fn generated_plant(numbers: &mut Numbers) -> Model {
 /// class the ids of its combinations.
 fn expected_classes(
     model: &Model,
-    generated: &Generated,
     behind: &[usize],
     relevant: &[usize],
 ) -> Option<Vec<BTreeSet<String>>> {
-    // One evaluated state of every relevant group; `None` stands for the
+    // The evaluated states of every relevant group; `None` stands for the
     // state out of service.
-    let mut combinations: Vec<Vec<Option<Vec<usize>>>> = vec![Vec::new()];
+    let mut groups: Vec<Vec<Option<Vec<usize>>>> = Vec::new();
     for group in &model.groups {
         if !group.iter().any(|unit| relevant.contains(unit)) {
             continue;
@@ -2632,9 +2651,20 @@ fn expected_classes(
         if model.groups.len() >= 2 && !model.deselected.contains(&(group.clone(), false)) {
             states.push(None);
         }
-        if combinations.len() * states.len() > MAX_COMBINATIONS {
-            return None;
-        }
+        groups.push(states);
+    }
+    // The product of their numbers: 0 leaves no combination, and above the
+    // bound none is formed.
+    let product: usize = groups.iter().map(Vec::len).product();
+    if product == 0 {
+        return Some(Vec::new());
+    }
+    if product > MAX_COMBINATIONS {
+        return None;
+    }
+    // One state of every relevant group.
+    let mut combinations: Vec<Vec<Option<Vec<usize>>>> = vec![Vec::new()];
+    for states in &groups {
         combinations = (combinations.iter())
             .flat_map(|chosen| {
                 states.iter().map(move |state| {
@@ -2648,11 +2678,11 @@ fn expected_classes(
     // What a combination is for the element: the relevant units in service
     // and the Real Power of each synchronous one; `None` where a value
     // cannot be used.
-    type Key = (Vec<usize>, Vec<u64>);
+    type Key = (Vec<usize>, Vec<(usize, u64)>);
     let mut classes: Vec<(Option<Key>, BTreeSet<String>)> = Vec::new();
     for combination in &combinations {
         let mut in_service: Vec<usize> = Vec::new();
-        let mut powers: Vec<u64> = Vec::new();
+        let mut powers: Vec<(usize, u64)> = Vec::new();
         let mut usable = true;
         let mut id: Vec<String> = Vec::new();
         for state in combination.iter().flatten() {
@@ -2663,9 +2693,9 @@ fn expected_classes(
                     continue;
                 }
                 match model.entered.get(&(state.clone(), *unit)) {
-                    Some((mw, true)) => powers.push(mw.to_bits()),
+                    Some((mw, true)) => powers.push((*unit, mw.to_bits())),
                     Some((_, false)) => usable = false,
-                    None => powers.push(BASIS_MW.to_bits()),
+                    None => powers.push((*unit, BASIS_MW.to_bits())),
                 }
             }
         }
@@ -2676,6 +2706,7 @@ fn expected_classes(
         // The same id never names two combinations.
         assert!(classes.iter().all(|(_, ids)| !ids.contains(&id)), "{id}");
         in_service.sort();
+        powers.sort();
         let key = usable.then_some((in_service, powers));
         match (classes.iter_mut()).find(|(other, _)| key.is_some() && *other == key) {
             Some((_, ids)) => {
@@ -2684,9 +2715,6 @@ fn expected_classes(
             None => classes.push((key, BTreeSet::from([id]))),
         }
     }
-    // The generated list is not read here; the argument keeps the two
-    // from being confused at the call.
-    let _ = generated;
     Some(classes.into_iter().map(|(_, ids)| ids).collect())
 }
 
@@ -2822,7 +2850,7 @@ fn generated_plants_keep_the_rules() {
             let behind_ids: Vec<&str> = behind_ids.iter().map(String::as_str).collect();
             let relevant_ids: Vec<&str> = relevant_ids.iter().map(String::as_str).collect();
             let found = element_configurations(&generated, &behind_ids, &relevant_ids);
-            let expected = expected_classes(&model, &generated, &behind, &relevant);
+            let expected = expected_classes(&model, &behind, &relevant);
             elements += 1;
             let Some(expected) = expected else {
                 assert_eq!(found, ElementConfigurations::AboveBound, "plant {round}");
