@@ -479,31 +479,44 @@ mod tests {
     }
 
     /// Rules, sections 2 and 9.4: nothing comes from the mathematics
-    /// library of the platform. Every source file of the engine is read,
-    /// its tests included; a call of one of the methods of `f64` that go to
-    /// that library fails the test.
+    /// library of the platform, and `libm` is called through this module
+    /// alone. Every source file of the engine is read, its tests included;
+    /// a call of one of the methods of `f64` that go to the platform
+    /// library fails the test, and so does a call of `libm` from another
+    /// file.
     #[test]
     fn no_function_of_the_platform_library_is_called() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut files = Vec::new();
         sources(&root, &mut files);
         assert!(files.len() > 30, "{} source files", files.len());
+        let this_file = root.join("calc").join("math.rs");
+        assert!(files.contains(&this_file));
         let mut found = Vec::new();
+        let mut around = Vec::new();
         for path in &files {
             let source = std::fs::read_to_string(path).unwrap();
+            let place = |number: usize| {
+                let file = path.strip_prefix(&root).unwrap_or(path).display();
+                format!("{file}:{}", number + 1)
+            };
             for (number, line) in source.lines().enumerate() {
                 for name in platform_calls(line) {
-                    found.push(format!(
-                        "{}:{}: {name}",
-                        path.strip_prefix(&root).unwrap_or(path).display(),
-                        number + 1
-                    ));
+                    found.push(format!("{}: {name}", place(number)));
+                }
+                let code = line.split("//").next().unwrap_or("");
+                if *path != this_file && code.contains("libm::") {
+                    around.push(place(number));
                 }
             }
         }
         assert!(
             found.is_empty(),
             "functions of the platform library, to be replaced by calc::math: {found:#?}"
+        );
+        assert!(
+            around.is_empty(),
+            "libm is called through calc::math alone: {around:#?}"
         );
         // The reading itself finds the forms it is written for. The lines
         // are put together here, so that this file does not hold them.
