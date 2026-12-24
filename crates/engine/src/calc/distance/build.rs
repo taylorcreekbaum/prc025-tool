@@ -4,8 +4,8 @@
 use super::geom::{edges, twice_area, unit, Axis, Disc, Ray, Strip};
 use super::trig::sin_cos_deg;
 use super::{
-    Argument, ArgumentProblem, Characteristic, DistanceError, DistanceField, InvalidReason,
-    InvalidSetting, Point, SettingsProblems,
+    Argument, ArgumentProblem, Characteristic, Coordinate, DistanceError, DistanceField,
+    InvalidReason, InvalidSetting, Point, SettingsProblems,
 };
 use crate::model::{
     BlinderMeasure, DistanceSettings, DistanceShape, ImpedancePoint, LoadEncroachment, OffsetForm,
@@ -248,17 +248,19 @@ impl Problems {
         self.value(value, field, range, false)
     }
 
-    fn into_result(mut self) -> Result<(), DistanceError> {
-        if self.missing.is_empty() && self.invalid.is_empty() {
-            return Ok(());
-        }
+    fn is_empty(&self) -> bool {
+        self.missing.is_empty() && self.invalid.is_empty()
+    }
+
+    /// The error that lists every problem, in the order of the fields.
+    fn into_error(mut self) -> DistanceError {
         self.missing.sort();
         self.missing.dedup();
         self.invalid.sort_by_key(|i| i.field);
-        Err(DistanceError::Settings(SettingsProblems {
+        DistanceError::Settings(SettingsProblems {
             missing: self.missing,
             invalid: self.invalid,
-        }))
+        })
     }
 }
 
@@ -311,23 +313,17 @@ pub fn characteristic(settings: &DistanceSettings) -> Result<Characteristic, Dis
     };
     let blinders = blinders(settings, &mut problems);
     let load = load_region(settings, &mut problems);
-    problems.into_result()?;
     match (shape, blinders, load) {
-        (Some((shape, extent)), Some(blinders), Some(load)) => Ok(Characteristic {
-            shape,
-            blinders,
-            load,
-            extent,
-        }),
-        // Every part is present when no problem was recorded; this arm only
-        // keeps the function total.
-        _ => Err(DistanceError::Settings(SettingsProblems {
-            missing: Vec::new(),
-            invalid: vec![InvalidSetting {
-                field: DistanceField::Reach,
-                reason: InvalidReason::NotRepresentable,
-            }],
-        })),
+        (Some((shape, extent)), Some(blinders), Some(load)) if problems.is_empty() => {
+            Ok(Characteristic {
+                shape,
+                blinders,
+                load,
+                extent,
+            })
+        }
+        // A part is absent exactly when a problem was recorded for it.
+        _ => Err(problems.into_error()),
     }
 }
 
@@ -479,8 +475,9 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
     }
     let mut pts: Vec<Point> = Vec::with_capacity(entered.len());
     for (index, p) in entered.iter().enumerate() {
-        let r = problems.length(Some(p.r), DistanceField::PolygonPointR(index), ANY);
-        let x = problems.length(Some(p.x), DistanceField::PolygonPointX(index), ANY);
+        let field = |coordinate| DistanceField::PolygonPoint { index, coordinate };
+        let r = problems.length(Some(p.r), field(Coordinate::R), ANY);
+        let x = problems.length(Some(p.x), field(Coordinate::X), ANY);
         if let (Some(r), Some(x)) = (r, x) {
             pts.push(Point::new(r, x));
         }
@@ -500,17 +497,13 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
     } else {
         None
     };
-    let extent = pts.iter().map(|p| p.norm()).fold(0.0, f64::max);
-    match reason {
-        None if extent.is_finite() && extent > 0.0 => Some((Shape::Polygon(pts), extent)),
-        other => {
-            problems.invalid(
-                DistanceField::Polygon,
-                other.unwrap_or(InvalidReason::NotRepresentable),
-            );
-            None
-        }
+    if let Some(reason) = reason {
+        problems.invalid(DistanceField::Polygon, reason);
+        return None;
     }
+    // Greater than zero, because the points enclose an area.
+    let extent = pts.iter().map(|p| p.norm()).fold(0.0, f64::max);
+    Some((Shape::Polygon(pts), extent))
 }
 
 /// The first pair of edges that cross, by the index of the point each edge

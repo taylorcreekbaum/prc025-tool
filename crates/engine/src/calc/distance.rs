@@ -115,10 +115,9 @@ pub enum DistanceField {
     ComparatorAngleDeg,
     /// `function.polygon`
     Polygon,
-    /// `function.polygon[i].r`, `i` counted from 0
-    PolygonPointR(usize),
-    /// `function.polygon[i].x`, `i` counted from 0
-    PolygonPointX(usize),
+    /// `function.polygon[index].r` or `function.polygon[index].x`, `index`
+    /// counted from 0
+    PolygonPoint { index: usize, coordinate: Coordinate },
     /// `function.blinders.resistiveReach`
     BlindersResistiveReach,
     /// `function.blinders.angleDeg`
@@ -135,6 +134,15 @@ pub enum DistanceField {
     LoadEncroachmentAngleDeg,
 }
 
+/// A coordinate of a polygon point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Coordinate {
+    /// Resistance, `r`.
+    R,
+    /// Reactance, `x`.
+    X,
+}
+
 impl DistanceField {
     /// Field path of architecture 19.1, relative to the protective element
     /// (target `element`), for `MissingInput.at` and `Diagnostic.at`.
@@ -146,8 +154,14 @@ impl DistanceField {
             Self::MtaDeg => "function.mtaDeg",
             Self::ComparatorAngleDeg => "function.comparatorAngleDeg",
             Self::Polygon => "function.polygon",
-            Self::PolygonPointR(index) => return format!("function.polygon[{index}].r"),
-            Self::PolygonPointX(index) => return format!("function.polygon[{index}].x"),
+            Self::PolygonPoint {
+                index,
+                coordinate: Coordinate::R,
+            } => return format!("function.polygon[{index}].r"),
+            Self::PolygonPoint {
+                index,
+                coordinate: Coordinate::X,
+            } => return format!("function.polygon[{index}].x"),
             Self::BlindersResistiveReach => "function.blinders.resistiveReach",
             Self::BlindersAngleDeg => "function.blinders.angleDeg",
             Self::LoadEncroachmentReach => "function.loadEncroachment.reach",
