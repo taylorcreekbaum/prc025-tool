@@ -4565,6 +4565,20 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 .get("state")
                 .map(|state| state.as_str().expect("a text"));
             let (kind, id) = key.split_once(':').unwrap_or((key.as_str(), ""));
+            // An entry of the register or of an input is in the record when
+            // at least one element lists it, and a choice when it affected
+            // an element or the user selected it (architecture 22.1, rule 2,
+            // 22.2 and 22.3): a default that no element lists is no entry.
+            // The placeholder engine cannot tell and forms every choice.
+            let listed =
+                (case["expected"]["elements"].as_object().unwrap().values()).any(|element| {
+                    (element["basis"].as_array())
+                        .is_some_and(|keys| keys.iter().any(|listed| listed.as_str() == Some(key)))
+                });
+            let selected_choice = kind == "choice" && source == BasisSource::UserSelected;
+            if ["choice", "assumption", "input"].contains(&kind) && !selected_choice {
+                assert!(listed, "{at}: no element lists the entry");
+            }
             match kind {
                 // Formed without a calculation: source and state are those
                 // of the record of this project.
