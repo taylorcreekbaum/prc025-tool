@@ -1352,6 +1352,29 @@ mod tests {
             assert!(rel(z.z_pu().abs(), z_percent / 100.0) < 1e-15);
             assert!(rel(z.x_pu / z.r_pu, x_over_r) < 1e-15);
         }
+        // The same on every platform, bit for bit: (Z %, X/R, bits of R,
+        // bits of X), found outside this code by carrying out the two
+        // formulas in IEEE doubles in the order they are written, X from R.
+        // Formed as (Z/100) (X/R) / sqrt(...), X comes out one place lower
+        // in the second and fifth line and one place higher in the last.
+        let bits: [(f64, f64, u64, u64); 6] = [
+            (12.14, 48.4, 0x3f648b16e5e5dbe5, 0x3fbf125f6eeba964),
+            (10.0, 30.0, 0x3f6b4aa0543a2466, 0x3fb995f64ef68220),
+            (6.5, 12.0, 0x3f761c2ad4dac2fa, 0x3fb095201fa4123c),
+            (8.0, 0.75, 0x3fb0624dd2f1a9fc, 0x3fa89374bc6a7efa),
+            (12.14, 20.0, 0x3f78d4ea465e0e6f, 0x3fbf0a24d7f5920b),
+            (9.0, 17.0, 0x3f75a5b48becb58d, 0x3fb7000fd4ab80e6),
+        ];
+        for (z_percent, x_over_r, r_bits, x_bits) in bits {
+            let z = transformer_impedance(&z_and_ratio(250.0, z_percent, x_over_r)).unwrap();
+            assert_eq!(
+                (z.r_pu.to_bits(), z.x_pu.to_bits()),
+                (r_bits, x_bits),
+                "{z_percent} {x_over_r}: {} {}",
+                z.r_pu,
+                z.x_pu
+            );
+        }
         // docs/calculation-basis.md, effect of the resistance on the
         // standard's example: 12.14 % with X/R = 40 is R = 0.003034 and
         // X = 0.121362 per unit.
