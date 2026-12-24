@@ -3292,11 +3292,13 @@ of them has a valid capability curve; the low side of `pickupTolerance` is
 entered (section 14.2); for a time-delayed element `curve` and both terms
 of `timeTolerance` are entered, also beside `pointsLower`. A missing curve
 never counts as a flat capability, and a tolerance that is not entered
-never counts as zero: the option is then `missingInputs`. [Tool] With no
-asynchronous resource in service behind the element in a configuration
-there is no capability to test against. The option is `missingInputs`
-there as well, and is never met against the reactive devices alone or
-against nothing: that would be a test which almost every setting passes.
+never counts as zero: the option is then `missingInputs`. [Tool] A
+configuration is evaluated only with a unit behind the element in service
+(section 7, item 8). Where none of the units in service is an asynchronous
+resource, as can happen under an override, there is no capability to test
+against. The option is `missingInputs` there as well, and is never met
+against the reactive devices alone or against nothing: that would be a
+test which almost every setting passes.
 A 51V-R is tested with its pickup setting; the choice
 `restrained-overcurrent-voltage` does not act on Option 5b (section 13.1).
 
@@ -4495,7 +4497,7 @@ Scope of every code:
 | `statement-on-only-path` | Warning | The user states that the element is on a Transmission line not used exclusively to export energy, and without that statement the element is the only connection of generating units to the Transmission system; the units are named. |
 | `supervised-element-invalid` | Error | An Exclusion 3 claim names a supervised element that does not exist, is the claiming element itself, is not a distance element or is not fed from the same current transformers as the claiming element. |
 | `exclusion-8-not-claimable` | Error | Exclusion 8 is claimed on an element; it is stated on the trip unit as non-adjustable. |
-| `exclusion-not-applicable-to-element` | Error | The claimed exclusion cannot apply to this type of element or location. |
+| `exclusion-not-applicable-to-element` | Error | The claimed exclusion cannot apply to this type of element, to its time curve or to its location. |
 | `exclusion-check-failed` | Warning | The conditions of the claimed exclusion were checked and do not hold; the element is evaluated. |
 | `exclusion-not-verified` | Info | The claimed exclusion cannot be checked by the tool; it rests on the entity's justification and evidence. |
 | `exclusion-3-supervision-not-verified` | Info | Exclusion 3 holds: the tool checked that the supervised distance element is fed from the same current transformers and is compliant; that the element is employed to supervise it rests on the entity's justification. |
