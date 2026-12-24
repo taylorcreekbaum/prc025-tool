@@ -272,6 +272,85 @@ fn defaults_cannot_produce_a_pass() {
     }
 }
 
+/// The defaults of the four compliance choices are decisions of the owner:
+/// the answers of 2026-12-13 to questions 1 to 4 ("the defaults stand as
+/// written") and of 2026-12-20 ("Vector sum as default"). They are held
+/// here by name against `catalog().choices`, the one place a default is
+/// stored: the model holds none
+/// (`compliance_choices_are_null_until_entered`), and the rules are held
+/// against the catalogue word for word (`choices_match_the_architecture`),
+/// so that without this test a default could be changed in both together
+/// and no test would say whose decision it was.
+///
+/// Fails when a default of the catalogue differs from the owner's
+/// decision, when a choice is added, removed or moved to another field
+/// without a decision recorded here, when a default is no option of its
+/// choice or carries no reason, when the other option is not described
+/// for the reader, or when the record of a new project states another
+/// option for a choice or marks the default as a selection of the user.
+#[test]
+fn study_defaults_follow_the_owner_decisions() {
+    use crate::result::{BasisKind, BasisSource};
+    let decided = [
+        (
+            "restrained-overcurrent-voltage",
+            "study.restraintEvaluation",
+            "atFullVoltage",
+        ),
+        (
+            "capability-sum",
+            "study.capabilitySum",
+            "vectorAtRatedPowerFactor",
+        ),
+        (
+            "reactive-devices-with-synchronous",
+            "study.reactiveWithSynchronous",
+            "exclude",
+        ),
+        (
+            "parallel-export-paths",
+            "study.parallelExportPaths",
+            "allConnectedGeneration",
+        ),
+    ];
+    let catalog = catalog();
+    let defaults: Vec<(String, &str, &str)> = (catalog.choices.iter())
+        .map(|choice| {
+            (
+                choice.id.to_string(),
+                choice.field.as_str(),
+                choice.default_option.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        defaults,
+        decided.map(|(id, field, option)| (id.to_string(), field, option))
+    );
+
+    // Nothing is entered in a new project: the record states each default,
+    // as a default of the software and never as a selection.
+    let project = new_project();
+    let entered = serde_json::to_value(&project.study).unwrap();
+    let record = evaluate(&project).basis;
+    for (choice, (id, field, option)) in catalog.choices.iter().zip(decided) {
+        let stored = field.strip_prefix("study.").unwrap();
+        assert!(entered[stored].is_null(), "{id}: the model holds a default");
+        let defaults = choice.options.iter().filter(|o| o.id == option).count();
+        assert_eq!(defaults, 1, "{id}: {option} is not one option of the choice");
+        assert!(!choice.default_reason.trim().is_empty(), "{id}");
+        // The reader is told what the other option changes.
+        assert_eq!(choice.options.len(), 2, "{id}");
+        assert!(!choice.conservative_note.trim().is_empty(), "{id}");
+        let key = format!("choice:{id}");
+        let stated: Vec<_> = record.iter().filter(|entry| entry.key == key).collect();
+        assert_eq!(stated.len(), 1, "{key}");
+        assert_eq!(stated[0].kind, BasisKind::Choice, "{key}");
+        assert_eq!(stated[0].state, option, "{key}");
+        assert_eq!(stated[0].source, BasisSource::SoftwareDefault, "{key}");
+    }
+}
+
 /// Architecture 22.2, 19.3 (item 7) and 20.1: each of the four compliance
 /// choices is one typed field of the study settings that is `null` until
 /// the user enters it. The model holds no default of its own: the
@@ -6224,6 +6303,59 @@ struct StatedElement<'a> {
 /// - An entry that an applied override replaced is not listed (section 22,
 ///   rule 9): the generation, the voltage and what belongs to them where the
 ///   override enters the criterion and the voltage.
+/// The neutral-side CTs of the project (architecture 5.2, item 2): the CTs
+/// of the neutral chain of a generating unit, where that chain holds
+/// nothing but port `n` of the unit and primary terminals of CTs.
+fn neutral_side_cts(project: &Project) -> BTreeSet<String> {
+    let is_ct = |id: &str| {
+        (project.nodes.iter()).any(|n| n.id == id && matches!(n.component, Component::Ct(_)))
+    };
+    let mut found = BTreeSet::new();
+    for unit in project.nodes.iter().filter(|n| {
+        matches!(
+            n.component,
+            Component::SyncGenerator(_) | Component::AsyncResource(_)
+        )
+    }) {
+        // The terminals of the chain: what the power edges join to port
+        // `n`, and from a primary terminal of a CT its other one.
+        let mut chain = vec![(unit.id.clone(), "n".to_string())];
+        let mut next = 0;
+        while next < chain.len() {
+            let (node, port) = chain[next].clone();
+            next += 1;
+            let mut joined = Vec::new();
+            for edge in (project.edges.iter()).filter(|edge| edge.kind == EdgeKind::Power) {
+                for (here, there) in [(&edge.from, &edge.to), (&edge.to, &edge.from)] {
+                    if here.node == node && here.port == port {
+                        joined.push((there.node.clone(), there.port.clone()));
+                    }
+                }
+            }
+            if is_ct(&node) && (port == "a" || port == "b") {
+                let other = if port == "a" { "b" } else { "a" };
+                joined.push((node.clone(), other.to_string()));
+            }
+            for terminal in joined {
+                if !chain.contains(&terminal) {
+                    chain.push(terminal);
+                }
+            }
+        }
+        let cts_alone = chain.iter().all(|(node, port)| {
+            (*node == unit.id && port == "n") || (is_ct(node) && (port == "a" || port == "b"))
+        });
+        if cts_alone {
+            found.extend(
+                (chain.iter())
+                    .filter(|(node, _)| is_ct(node))
+                    .map(|(node, _)| node.clone()),
+            );
+        }
+    }
+    found
+}
+
 fn check_basis_keys(
     catalog: &Catalog,
     project: &Project,
@@ -6404,6 +6536,82 @@ fn check_basis_keys(
             &format!("it is listed on an element {when}; the expectation states no such option"),
         );
     }
+
+    // The entries and the inputs that rest on a calculated option of one
+    // kind: an asynchronous criterion, a simulation result, the measured
+    // current of a UAT, the capability curves (architecture 22.1 and the
+    // table of the elements that use an input, 22.3).
+    let simulated = |option: &str| {
+        (catalog.options.iter())
+            .any(|info| info.id == option && info.voltage_kind == VoltageKind::Simulated)
+    };
+    let asynchronous = matches!(
+        application,
+        Some(
+            Application::AsyncGenerator
+                | Application::GsuAsync
+                | Application::GsuHybrid
+                | Application::InterconnectionAsync
+                | Application::InterconnectionHybrid
+        )
+    );
+    let of_resources = ["4", "5a", "10", "11", "12", "17", "18", "19"];
+    let unbound = (element.simulations.iter()).filter(|result| result.configuration_id.is_none());
+    let every_result_unbound =
+        !element.simulations.is_empty() && unbound.clone().count() == element.simulations.len();
+    let by_kind: [(String, bool, bool, &str); 5] = [
+        (
+            entry("asynchronous-criterion-at-rated-power-factor"),
+            !load_entered && asynchronous && any(&|option| of_resources.contains(&option)),
+            true,
+            "with an asynchronous resource among the units of the criterion of a calculated option",
+        ),
+        (
+            entry("simulation-at-real-power-basis"),
+            !load_entered && any(&simulated),
+            true,
+            "with an option calculated from a simulation result, which is compared with the Real Power basis",
+        ),
+        (
+            entry("uat-measurement-at-real-power-basis"),
+            any(&|option| option == "13b"),
+            // The measurement is compared also where it is found not
+            // usable and Option 13b is not calculated.
+            false,
+            "with a calculated Option 13b, whose measurement is compared with the Real Power basis",
+        ),
+        (
+            input("capability-curve-interpolation"),
+            any(&|option| option == "5b"),
+            true,
+            "with a calculated Option 5b, whose test reads the capability curves",
+        ),
+        (
+            input("simulation-bounds-every-configuration"),
+            !load_entered && every_result_unbound && any(&simulated),
+            // A result without a configuration beside results that name
+            // one is used where a configuration has no result of its own.
+            unbound.count() == 0 || !any(&simulated),
+            "whose simulation results name no configuration, with an option calculated from them",
+        ),
+    ];
+    for (key, follows, only_there, when) in by_kind {
+        required(&key, follows, when);
+        refused(
+            &key,
+            decided && only_there && !follows,
+            &format!("it is listed on an element {when}; the expectation states no such option"),
+        );
+    }
+    refused(
+        &entry("uat-measurement-at-real-power-basis"),
+        !project.nodes.iter().any(|n| match &n.component {
+            Component::Transformer2W(transformer) => transformer.uat_measurement.is_some(),
+            Component::Transformer3W(transformer) => transformer.uat_measurement.is_some(),
+            _ => false,
+        }),
+        "no transformer of the project holds a measurement",
+    );
 
     // 2. The cut and the configurations.
     let cut = entry("switching-state-as-drawn");
@@ -6589,6 +6797,20 @@ fn check_basis_keys(
                 .collect()
         }
     });
+    // The installed CTs of the element, and whether one of them is a
+    // neutral-side CT of a generating unit (architecture 5.2, item 2).
+    let neutral_side = neutral_side_cts(project);
+    let on_neutral = project.edges.iter().any(|edge| {
+        edge.kind == EdgeKind::Signal
+            && edge.to.node == owner.id
+            && current_inputs.iter().any(|input| input.id == edge.to.port)
+            && neutral_side.contains(&edge.from.node)
+    });
+    exactly(
+        &entry("neutral-side-ct-measures-its-unit"),
+        on_neutral && listed(&cut),
+        "whose cut is made and holds a neutral-side CT",
+    );
     let written = serde_json::to_value(&element.function).unwrap();
     let not_rated = current_inputs.iter().any(|input| {
         matches!(&input.config, InputConfig::Current(config) if config.rated_current_a.is_none())
@@ -8351,6 +8573,33 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             },
             "the reason no-table1-criterion is lifted where the override of the element supplies what the reason left open",
         ),
+        // What lifts a reason is the table of architecture 16.3: the
+        // application alone does not lift `parallel-paths`, a
+        // generator-side application needs the option and the voltage as
+        // well, and `no-table1-criterion` needs the option.
+        (
+            "m02-two-export-lines-override",
+            |case| {
+                entered(case, "r-l2-51")["elementOverride"]["unitsBehind"] = Value::Null;
+                element(case, "r-l2-51")["overrideResult"]["fields"] = json!(["application"]);
+            },
+            "the reason parallel-paths is lifted where the override of the element supplies what the reason left open",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| entered(case, "r-l2-51")["elementOverride"]["application"] = json!("gsuSync"),
+            "the reason parallel-paths is lifted where the override of the element supplies what the reason left open",
+        ),
+        (
+            "m04-override-21-at-uat",
+            |case| {
+                entered(case, "r-uat-21")["elementOverride"]["option"] = Value::Null;
+                let result = &mut element(case, "r-uat-21")["overrideResult"];
+                result["fields"] = json!(["application", "load", "voltageKv"]);
+                result["selfContained"] = json!(false);
+            },
+            "the reason no-table1-criterion is lifted where the override of the element supplies what the reason left open",
+        ),
         (
             "m02-two-export-lines-override",
             |case| element(case, "r-l2-51")["notSupportedLifted"] = json!(["parallel-gsu"]),
@@ -8581,6 +8830,58 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             "m08-unit-behind-open-breaker",
             |case| unlist(case, "r-gsu-h-51", "assumption:switching-state-as-drawn"),
             "assumption:switching-state-as-drawn is not listed",
+        ),
+        // The entries and inputs that rest on a calculated option of one
+        // kind, and the neutral-side CT.
+        (
+            "v09-option-5b-vector-sum",
+            |case| unlist(case, "rf-50", "input:capability-curve-interpolation"),
+            "input:capability-curve-interpolation is not listed, and it is listed on an element with a calculated Option 5b",
+        ),
+        (
+            "v09-option-5b-vector-sum",
+            |case| list(case, "rt-51", "input:capability-curve-interpolation"),
+            "input:capability-curve-interpolation is listed, and it is listed on an element with a calculated Option 5b",
+        ),
+        (
+            "v09-option-5b-vector-sum",
+            |case| unlist(case, "rt-51", "assumption:asynchronous-criterion-at-rated-power-factor"),
+            "assumption:asynchronous-criterion-at-rated-power-factor is not listed",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:asynchronous-criterion-at-rated-power-factor"),
+            "assumption:asynchronous-criterion-at-rated-power-factor is listed, and",
+        ),
+        (
+            "v03-remote-end-relay",
+            |case| unlist(case, "rp-21", "input:simulation-bounds-every-configuration"),
+            "input:simulation-bounds-every-configuration is not listed, and it is listed on an element whose simulation results name no configuration",
+        ),
+        (
+            "v03-remote-end-relay",
+            |case| unlist(case, "rp-21", "assumption:simulation-at-real-power-basis"),
+            "assumption:simulation-at-real-power-basis is not listed",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:simulation-at-real-power-basis"),
+            "assumption:simulation-at-real-power-basis is listed, and",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:uat-measurement-at-real-power-basis"),
+            "no transformer of the project holds a measurement",
+        ),
+        (
+            "vb06-neutral-side-cts-in-series",
+            |case| unlist(case, "rb-51", "assumption:neutral-side-ct-measures-its-unit"),
+            "assumption:neutral-side-ct-measures-its-unit is listed on an element whose cut is made and holds a neutral-side CT",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:neutral-side-ct-measures-its-unit"),
+            "assumption:neutral-side-ct-measures-its-unit is listed on an element whose cut is made and holds a neutral-side CT",
         ),
         (
             "m01-two-export-lines-all-generation",
