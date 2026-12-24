@@ -2,7 +2,7 @@
  "id": "m08-unit-behind-open-breaker",
  "title": "A generating unit behind a breaker drawn open: generating-unit-not-connected on every element, in place of a silent reduction of the generation",
  "source": "Simplification plan 6.2, mechanism m08; architecture 4.1 (item 5), 5.4 (items 1 to 3), 7 (item 1) and 18 (scope rule 1b)",
- "notes": "Unit 1 and Unit 2 are drawn on one generator bus behind one GSU, and the breaker 52-G2 between the bus and Unit 2 is drawn open. On the study network a breaker drawn open conducts nothing (architecture 5.4, item 1), so Unit 2 reaches no grid symbol, with or without the UATs joined. The tool does not read this as Unit 2 out of service and does not evaluate the relays for Unit 1 alone: a unit is taken out of service by an operating configuration and by nothing else (architecture 4.1, item 5, and 7, item 1). generating-unit-not-connected, an Error of the derivation, is raised by the connectivity pass (architecture 5.4, item 2) and concerns every enabled element of the project; its related node is 52-G2. Both relays are Incomplete with the code model-error, and no option is calculated for either: the limits for Unit 1 alone would be lower than those for both units, and a pass against them would be a silent reduction of the generation behind the relays. Each relay has 52-G2 on the boundary of what is behind it, one terminal on the generator bus and the other at Unit 2, and carries the Warning open-device-bounds-element as well. What was found before the Error is kept for the reader: Unit 1 behind both relays, row 6 for the relay on the high-voltage side and row 8 for the relay between the GSU and the bus, whose part behind holds Unit 1 alone. Where the result records the drawn state: both elements list switching-state-as-drawn, and the record marks that entry as selected by the user with the state brk-g2, the device drawn open. The list of operating configurations holds Unit 2 in service and out of service like every unit; the way forward is to draw the breaker closed and to de-select the states that do not occur.",
+ "notes": "Unit 1 and Unit 2, two like units, are drawn on one generator bus behind one GSU rated for both, and the breaker 52-G2 between the bus and Unit 2 is drawn open. On the study network a breaker drawn open conducts nothing (architecture 5.4, item 1), so Unit 2 reaches no grid symbol, with or without the UATs joined. The tool does not read this as Unit 2 out of service and does not evaluate the relays for Unit 1 alone: a unit is taken out of service by an operating configuration and by nothing else (architecture 4.1, item 5, and 7, item 1). generating-unit-not-connected, an Error of the derivation, is raised by the connectivity pass (architecture 5.4, item 2) and concerns every enabled element of the project; its related node is 52-G2. Both relays are Incomplete with the code model-error, and no option is calculated for either: the limits for Unit 1 alone would be lower than those for both units, and a pass against them would be a silent reduction of the generation behind the relays. Each relay has 52-G2 on the boundary of what is behind it, one terminal on the generator bus and the other at Unit 2, and carries the Warning open-device-bounds-element as well. What was found before the Error is kept for the reader: Unit 1 behind both relays, row 6 for the relay on the high-voltage side and row 8 for the relay between the GSU and the bus, whose part behind holds Unit 1 alone. Where the result records the drawn state: both elements list switching-state-as-drawn, and the record marks that entry as selected by the user with the state brk-g2, the device drawn open. The list of operating configurations holds Unit 2 in service and out of service like every unit; the way forward is to draw the breaker closed and to de-select the states that do not occur.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -62,12 +62,12 @@
     "notes": "",
     "component": {
      "type": "grid",
-     "nominalKv": 345.0
+     "nominalKv": 138.0
     }
    },
    {
     "id": "bus-hv",
-    "name": "345 kV bus",
+    "name": "138 kV bus",
     "x": 0.0,
     "y": 60.0,
     "rotation": 0,
@@ -75,7 +75,7 @@
     "notes": "",
     "component": {
      "type": "bus",
-     "nominalKv": 345.0,
+     "nominalKv": 138.0,
      "style": "bar"
     }
    },
@@ -89,7 +89,7 @@
     "notes": "",
     "component": {
      "type": "ct",
-     "primaryA": 2000.0,
+     "primaryA": 1200.0,
      "secondaryA": 5.0,
      "fullRatioPrimaryA": null,
      "connection": "wye",
@@ -110,23 +110,18 @@
     "component": {
      "type": "transformer2W",
      "role": "gsu",
-     "maxMva": 903.0,
-     "hvKv": 345.0,
-     "lvKv": 22.0,
+     "maxMva": 180.0,
+     "hvKv": 138.0,
+     "lvKv": 13.8,
      "detc": {
-      "type": "fitted",
-      "winding": "hv",
-      "inServiceKv": 346.5,
-      "positionLabel": "3",
-      "evidenceReference": "Tap position record",
-      "evidenceDate": "2025-04-02"
+      "type": "notFitted"
      },
      "ltc": null,
      "impedance": {
-      "baseMva": 903.0,
+      "baseMva": 108.0,
       "entry": {
        "type": "zOnly",
-       "zPercent": 12.14,
+       "zPercent": 9.0,
        "resistance": {
         "type": "pureReactance"
        }
@@ -147,7 +142,7 @@
     "notes": "",
     "component": {
      "type": "ct",
-     "primaryA": 30000.0,
+     "primaryA": 10000.0,
      "secondaryA": 5.0,
      "fullRatioPrimaryA": null,
      "connection": "wye",
@@ -159,7 +154,7 @@
    },
    {
     "id": "bus-gen",
-    "name": "22 kV generator bus",
+    "name": "13.8 kV generator bus",
     "x": 0.0,
     "y": 300.0,
     "rotation": 0,
@@ -167,7 +162,7 @@
     "notes": "",
     "component": {
      "type": "bus",
-     "nominalKv": 22.0,
+     "nominalKv": 13.8,
      "style": "bar"
     }
    },
@@ -181,10 +176,10 @@
     "notes": "",
     "component": {
      "type": "syncGenerator",
-     "nameplateMva": 903.0,
+     "nameplateMva": 86.0,
      "ratedPf": 0.85,
-     "ratedKv": 22.0,
-     "grossMwReported": 700.0,
+     "ratedKv": 13.8,
+     "grossMwReported": 70.0,
      "electedMw": null,
      "capabilityReference": "Capability reported to the Transmission Planner",
      "capabilityDate": "2025-06-10",
@@ -215,10 +210,10 @@
     "notes": "",
     "component": {
      "type": "syncGenerator",
-     "nameplateMva": 100.0,
+     "nameplateMva": 86.0,
      "ratedPf": 0.85,
-     "ratedKv": 22.0,
-     "grossMwReported": 80.0,
+     "ratedKv": 13.8,
+     "grossMwReported": 70.0,
      "electedMw": null,
      "capabilityReference": "Capability reported to the Transmission Planner",
      "capabilityDate": "2025-06-10",
@@ -249,7 +244,7 @@
        "label": "I",
        "config": {
         "type": "current",
-        "ctPrimaryA": 2000.0,
+        "ctPrimaryA": 1200.0,
         "ctSecondaryA": 5.0,
         "ctConnection": "wye",
         "ratedCurrentA": 5.0,
@@ -269,7 +264,7 @@
        "function": {
         "type": "overcurrent",
         "kind": "time51",
-        "pickup": 7.5,
+        "pickup": 5.0,
         "unit": "secondaryAmps",
         "curve": {
          "family": "ieeeVeryInverse",
@@ -321,7 +316,7 @@
        "label": "I",
        "config": {
         "type": "current",
-        "ctPrimaryA": 30000.0,
+        "ctPrimaryA": 10000.0,
         "ctSecondaryA": 5.0,
         "ctConnection": "wye",
         "ratedCurrentA": 5.0,
@@ -341,7 +336,7 @@
        "function": {
         "type": "overcurrent",
         "kind": "time51",
-        "pickup": 8.0,
+        "pickup": 5.5,
         "unit": "secondaryAmps",
         "curve": {
          "family": "ieeeVeryInverse",
@@ -539,7 +534,7 @@
        "realPower": [
         {
          "unit": "g1",
-         "mw": 700.0,
+         "mw": 70.0,
          "entered": false,
          "reference": ""
         }
@@ -571,7 +566,7 @@
        "realPower": [
         {
          "unit": "g2",
-         "mw": 80.0,
+         "mw": 70.0,
          "entered": false,
          "reference": ""
         }

@@ -2,7 +2,7 @@
  "id": "scope-a-single-unit",
  "title": "Arrangement (a): one synchronous unit on its own GSU, with relays at every location Table 1 names for it",
  "source": "Architecture 1.3, arrangement (a); the unit, the GSU and the instrument transformers at the generator of the worked examples of PRC-025-2, pages 59 to 109 (spec/examples, S1 to S4)",
- "notes": "The unit of the standard's examples with a unit auxiliary transformer on its generator bus and one line to the grid. The relay at the unit terminals has the unit alone behind it (architecture 6, row 8): syncGenerator, Options 1a to 1c for the 21 and 2a to 2c for the 51V-R. The relay on the low-voltage side of the GSU carries the whole generator zone (row 9): gsuSync, Options 7a to 9c. The relay on the feeder of the UAT has no generating unit behind it (row 4): Options 13a and 13b for the 50 and the 51, and the measurement is usable. The relays on the high-voltage side of the GSU and at both ends of the line reach the grid without passing a GSU (row 6): interconnectionSync, Options 14a to 16b. The field-forcing results are entered, so every option is available; the relay at the remote end of the line needs the simulation at the remote end (architecture 8.7) and has it. Compared with spec/examples: the reach limit of Option 1a along the maximum torque angle, 7.793 ohm secondary, is the value printed on page 60, and the limit of Options 2a, 8a and 9a, 8.598 A secondary, that of pages 68 and 85. Option 1c gives 11.627 ohm, the limit the standard prints with two decimals on page 67. Options 1b, 2b and 2c differ from the printed values in the third or fourth digit: the standard carries rounded intermediate values (pages 61 to 74), the tool does not (architecture 8.4). Option 14a gives the limit of page 100 in primary ohms and another one in relay ohms, because this plant has a voltage transformer of another ratio at the high-voltage bus; Options 15a and 16a differ from page 106 in the third digit for the reason given for 1b. The simulation at the high-voltage side and the unit auxiliary transformer are this plant's own: Options 13a to 13b and 14b to 16b are no example of the standard. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
+ "notes": "The unit of the standard's examples with a unit auxiliary transformer on its generator bus and one line to the grid. The relay at the unit terminals has the unit alone behind it (architecture 6, row 8): syncGenerator, Options 1a to 1c for the 21 and 2a to 2c for the 51V-R. The relay on the low-voltage side of the GSU carries the whole generator zone (row 9): gsuSync, Options 7a to 9c. The relay on the feeder of the UAT has no generating unit behind it (row 4): Options 13a and 13b for the 50 and the 51, and the measurement is usable. The relays on the high-voltage side of the GSU and at both ends of the line reach the grid without passing a GSU (row 6): interconnectionSync, Options 14a to 16b. The field-forcing results are entered, so every option is available; the relay at the remote end of the line needs the simulation at the remote end (architecture 8.7) and has it. The two results on the line are of one case: 438.2 Mvar at 351.2 kV at the high-voltage side of the GSU are 395.0 Mvar at 341.8 kV at the remote end of the 18-mile line, during field-forcing; the 0.85 per unit of Table 1 is the voltage at the remote end before field-forcing. The simulated voltage at the generator bus is entered as 21.758 kV, the 0.989 per unit of page 65 on 22 kV, which the standard prints as 21.76 kV. Compared with spec/examples: the reach limit of Option 1a along the maximum torque angle, 7.793 ohm secondary, is the value printed on page 60, and the limit of Options 2a, 8a and 9a, 8.598 A secondary, that of pages 68 and 85. Option 1c gives 11.625 ohm, the limit the standard prints with two decimals on page 67. Option 1b differs from the printed value in the fourth digit: the standard carries rounded intermediate values (pages 61 to 74), the tool does not (architecture 8.5, architecture 9.4). For the overcurrent options the limit of the tool is below the printed one, because the standard divides by 1.73 where the tool uses the square root of 3 (pages 72, 74 and 104 to 106): 8.171 A against 8.178 A at the relay for Options 2b, 8b and 9b, 6.614 A against 6.622 A for Options 2c, 8c and 9c, 6.548 A against 6.56 A for Options 15a and 16a. A pickup between the two values meets the comparison of the tool and is below the value the example prints. Option 14a gives the limit of page 100 in primary ohms and another one in relay ohms, because this plant has a voltage transformer of another ratio at the high-voltage bus. The simulation at the high-voltage side and the unit auxiliary transformer are this plant's own: Options 13a to 13b and 14b to 16b are no example of the standard. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -292,13 +292,13 @@
      "capabilityDate": "2025-06-10",
      "fieldForcing": {
       "maxMvar": 827.4,
-      "coincidentKv": 21.76,
+      "coincidentKv": 21.758,
       "location": "generatorBus",
       "initialMw": 700.0,
       "depressedVoltageAt": "gsuHighSide",
       "reference": "Field-forcing study",
       "date": "2025-09-18",
-      "case": "Unit 1 at 700 MW, 0.85 per unit held at the GSU high-voltage terminals",
+      "case": "Unit 1 at 700 MW, 0.85 per unit at the GSU high-voltage terminals before field-forcing",
       "configurationId": null
      }
     }
@@ -917,7 +917,7 @@
          "depressedVoltageAt": "remoteEndOfLine",
          "reference": "Field-forcing study",
          "date": "2025-09-18",
-         "case": "Unit 1 at 700 MW, 0.85 per unit held at the remote end of Line 1",
+         "case": "Unit 1 at 700 MW, 0.85 per unit at the remote end of Line 1 before field-forcing; values during field-forcing",
          "configurationId": "g1"
         }
        ],
@@ -962,7 +962,7 @@
          "depressedVoltageAt": "remoteEndOfLine",
          "reference": "Field-forcing study",
          "date": "2025-09-18",
-         "case": "Unit 1 at 700 MW, 0.85 per unit held at the remote end of Line 1",
+         "case": "Unit 1 at 700 MW, 0.85 per unit at the remote end of Line 1 before field-forcing; values during field-forcing",
          "configurationId": "g1"
         }
        ],
@@ -1058,7 +1058,7 @@
          "depressedVoltageAt": "remoteEndOfLine",
          "reference": "Field-forcing study",
          "date": "2025-09-18",
-         "case": "Unit 1 at 700 MW, 0.85 per unit held at the remote end of Line 1",
+         "case": "Unit 1 at 700 MW, 0.85 per unit at the remote end of Line 1 before field-forcing; values during field-forcing",
          "configurationId": "g1"
         }
        ],
@@ -1147,13 +1147,13 @@
        "simulations": [
         {
          "maxMvar": 395.0,
-         "coincidentKv": 293.25,
+         "coincidentKv": 341.8,
          "location": "remoteEndOfLine",
          "initialMw": 700.0,
          "depressedVoltageAt": "remoteEndOfLine",
          "reference": "Field-forcing study",
          "date": "2025-09-18",
-         "case": "Unit 1 at 700 MW, 0.85 per unit held at the remote end of Line 1",
+         "case": "Unit 1 at 700 MW, 0.85 per unit at the remote end of Line 1 before field-forcing; values during field-forcing",
          "configurationId": "g1"
         }
        ],
@@ -1727,24 +1727,24 @@
       "rows": [
        "1c"
       ],
-      "limit": 0.3799,
+      "limit": 0.3798,
       "unit": "ohmPrimary",
-      "limitSecondary": 9.498,
-      "limitInSettingUnit": 11.627,
+      "limitSecondary": 9.496,
+      "limitInSettingUnit": 11.625,
       "met": true,
       "marginPercent": 44.1,
       "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1",
-        "voltageKv": 21.76,
+        "voltageKv": 21.758,
         "load": {
          "pMw": 805.0,
          "qMvar": 951.51,
          "sMva": 1246.35,
          "angleDeg": 49.77
         },
-        "limit": 0.3799,
+        "limit": 0.3798,
         "met": true,
         "marginPercent": 44.1,
         "governing": true
@@ -1899,32 +1899,32 @@
       "rows": [
        "2c"
       ],
-      "limit": 33069.0,
+      "limit": 33072.0,
       "unit": "aPrimary",
       "limitSecondary": 6.614,
-      "limitInSettingUnit": 6.614,
+      "limitInSettingUnit": 6.615,
       "met": true,
       "marginPercent": 51.2,
       "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1",
-        "voltageKv": 21.76,
+        "voltageKv": 21.758,
         "load": {
          "pMw": 805.0,
          "qMvar": 951.51,
          "sMva": 1246.35,
          "angleDeg": 49.77
         },
-        "limit": 33069.0,
+        "limit": 33072.0,
         "met": true,
         "marginPercent": 51.2,
         "governing": true
        }
       ],
-      "restraintVoltagePu": 0.98909,
-      "restraintMultiplier": 0.9891,
-      "effectivePickup": 49455.0,
+      "restraintVoltagePu": 0.989,
+      "restraintMultiplier": 0.989,
+      "effectivePickup": 49450.0,
       "governing": true,
       "leastRestrictive": true
      }
@@ -2069,24 +2069,24 @@
       "rows": [
        "7c"
       ],
-      "limit": 0.3799,
+      "limit": 0.3798,
       "unit": "ohmPrimary",
-      "limitSecondary": 9.498,
-      "limitInSettingUnit": 11.627,
+      "limitSecondary": 9.496,
+      "limitInSettingUnit": 11.625,
       "met": true,
       "marginPercent": 48.4,
       "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1",
-        "voltageKv": 21.76,
+        "voltageKv": 21.758,
         "load": {
          "pMw": 805.0,
          "qMvar": 951.51,
          "sMva": 1246.35,
          "angleDeg": 49.77
         },
-        "limit": 0.3799,
+        "limit": 0.3798,
         "met": true,
         "marginPercent": 48.4,
         "governing": true
@@ -2236,26 +2236,26 @@
       "rows": [
        "8c"
       ],
-      "limit": 33069.0,
+      "limit": 33072.0,
       "unit": "aPrimary",
       "limitSecondary": 6.614,
-      "limitInSettingUnit": 6.614,
+      "limitInSettingUnit": 6.615,
       "met": true,
-      "marginPercent": 45.2,
+      "marginPercent": 45.1,
       "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1",
-        "voltageKv": 21.76,
+        "voltageKv": 21.758,
         "load": {
          "pMw": 805.0,
          "qMvar": 951.51,
          "sMva": 1246.35,
          "angleDeg": 49.77
         },
-        "limit": 33069.0,
+        "limit": 33072.0,
         "met": true,
-        "marginPercent": 45.2,
+        "marginPercent": 45.1,
         "governing": true
        }
       ],
@@ -2402,24 +2402,24 @@
       "rows": [
        "9c"
       ],
-      "limit": 33069.0,
+      "limit": 33072.0,
       "unit": "aPrimary",
       "limitSecondary": 6.614,
-      "limitInSettingUnit": 6.614,
+      "limitInSettingUnit": 6.615,
       "met": true,
       "marginPercent": 51.2,
       "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1",
-        "voltageKv": 21.76,
+        "voltageKv": 21.758,
         "load": {
          "pMw": 805.0,
          "qMvar": 951.51,
          "sMva": 1246.35,
          "angleDeg": 49.77
         },
-        "limit": 33069.0,
+        "limit": 33072.0,
         "met": true,
         "marginPercent": 51.2,
         "governing": true
@@ -3056,26 +3056,26 @@
       "rows": [
        "14b"
       ],
-      "limit": 93.0365,
+      "limit": 126.3926,
       "unit": "ohmPrimary",
-      "limitSecondary": 12.405,
-      "limitInSettingUnit": 21.937,
+      "limitSecondary": 16.852,
+      "limitInSettingUnit": 29.802,
       "met": true,
-      "marginPercent": 68.1,
+      "marginPercent": 76.5,
       "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1",
-        "voltageKv": 293.25,
+        "voltageKv": 341.8,
         "load": {
          "pMw": 805.0,
          "qMvar": 454.25,
          "sMva": 924.32,
          "angleDeg": 29.44
         },
-        "limit": 93.0365,
+        "limit": 126.3926,
         "met": true,
-        "marginPercent": 68.1,
+        "marginPercent": 76.5,
         "governing": true
        }
       ],

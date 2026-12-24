@@ -2629,7 +2629,7 @@
       "limit": 10.35,
       "unit": "kv",
       "limitSecondary": 86.25,
-      "limitInSettingUnit": 86.25,
+      "limitInSettingUnit": 86.24,
       "met": true,
       "marginPercent": 7.2,
       "governingConfigurationId": "ctg+stg",

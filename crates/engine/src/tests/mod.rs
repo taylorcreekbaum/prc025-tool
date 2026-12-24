@@ -3262,6 +3262,9 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "m10-reactive-devices-choice-exclude",
     "m10-reactive-devices-choice-add-at-130-percent",
     "m11-lower-real-power-in-the-1x1-states",
+    "m12-setting-equal-to-its-limit",
+    "m13-override-less-restrictive",
+    "m14-reach-set-in-the-wrong-configuration",
 );
 
 /// The scope fixtures: one plant for each supported arrangement of
@@ -3597,14 +3600,26 @@ fn basis_rank(catalog: &Catalog, key: &str, element_id: &str) -> Option<(u8, usi
 /// is an option of the cell of its application and the relay type of the
 /// element: the run has no election. Returns the kind and the status of
 /// the run without the override.
+///
+/// `compared` is stated where the run without the override has its own
+/// value beside an entered `load` or `voltageKv` (rule 10 of architecture
+/// 16.4, the self-check): by the name of the field the numbers behind
+/// `OverriddenField.entered`, `.determined` and `.ratio`. `entered` is the
+/// magnitude of the entered criterion in MVA, or the entered voltage in
+/// kV; `determined` the value of the tool in the same unit; `ratio`
+/// entered over determined. The Warning `override-less-restrictive` is
+/// held against the ratio, at the field concerned: a smaller criterion or
+/// a higher voltage gives a less restrictive limit. `expectation` is the
+/// expectation of the element, which lists the diagnostics.
 fn check_override_result(
     at: &str,
     catalog: &Catalog,
     result: &Value,
     entered: &ElementOverride,
     relay_type: crate::result::FunctionCode,
+    expectation: &Value,
 ) -> (OverrideKind, crate::result::Status) {
-    use crate::result::{OverrideField, Status};
+    use crate::result::{OverrideField, Status, Unit};
     let keys = |value: &Value, allowed: &[&str], required: &[&str], what: &str| {
         let object = value
             .as_object()
@@ -3629,6 +3644,7 @@ fn check_override_result(
             "statementType",
             "selfContained",
             "fields",
+            "compared",
             "withoutOverride",
         ],
         &["kind", "selfContained", "fields", "withoutOverride"],
@@ -3661,18 +3677,127 @@ fn check_override_result(
         Value::Array(fields.clone()),
         "{at}: overrideResult.fields are not the entered calculation fields"
     );
-    // Self-contained: every quantity of the limit is entered; the voltage
-    // is one of them for every option that can be (architecture 16.4).
+    // Self-contained (architecture 16.4, table of the words used): an
+    // override of kind `calculation` in which every quantity of the limit
+    // of its option is entered. Options 3 and 6 have a limit with the
+    // voltage alone; Options 5b and 13b are never self-contained; every
+    // other option needs the criterion as well.
     let self_contained = result["selfContained"]
         .as_bool()
         .unwrap_or_else(|| panic!("{at}: overrideResult.selfContained"));
-    assert!(
-        !self_contained
-            || ["application", "option", "voltageKv"]
-                .iter()
-                .all(|field| fields.contains(&json!(field))),
-        "{at}: overrideResult.selfContained without the entered quantities"
+    let every_quantity = kind == OverrideKind::Calculation
+        && entered.application.is_some()
+        && entered.voltage_kv.is_some()
+        && match entered.option.as_deref() {
+            None | Some("5b" | "13b") => false,
+            Some("3" | "6") => true,
+            Some(_) => entered.load.is_some(),
+        };
+    assert_eq!(
+        self_contained, every_quantity,
+        "{at}: overrideResult.selfContained: an override is self-contained when every quantity of the limit of its option is entered, and only then (architecture 16.4)"
     );
+
+    // The self-check (architecture 16.4, rule 10).
+    let raised = expectation.get("diagnostics").map_or(Vec::new(), strings);
+    let warned_at = |field: &str| {
+        let path = format!("elementOverride.{field}");
+        raised.iter().any(|code| code == "override-less-restrictive")
+            && (expectation.get("diagnosticsAt"))
+                .and_then(|located| located.get("override-less-restrictive"))
+                .is_some_and(|paths| strings(paths).contains(&path))
+    };
+    let impedance = (catalog.families.iter()).any(|family| {
+        family.id == crate::catalog::OptionFamily::Impedance
+            && family.element_types.contains(&relay_type)
+    });
+    let compared = result.get("compared").map(|compared| {
+        compared
+            .as_object()
+            .filter(|compared| !compared.is_empty())
+            .unwrap_or_else(|| panic!("{at}: overrideResult.compared states no field"))
+    });
+    for (field, values) in compared.into_iter().flatten() {
+        let what = format!("overrideResult.compared.{field}");
+        let all = ["entered", "determined", "ratio"];
+        keys(values, &all, &all, &what);
+        // The entered value, read from the project.
+        let (of_project, unit) = match field.as_str() {
+            "load" => {
+                let load = entered.load.as_ref();
+                let part = |part: Option<f64>| {
+                    part.unwrap_or_else(|| panic!("{at}: {what}: the criterion is not entered"))
+                };
+                let mw = part(load.and_then(|load| load.criterion_mw));
+                let mvar = part(load.and_then(|load| load.criterion_mvar));
+                (mw.hypot(mvar), Unit::Mva)
+            }
+            "voltageKv" => (
+                (entered.voltage_kv)
+                    .unwrap_or_else(|| panic!("{at}: {what}: the voltage is not entered")),
+                Unit::Kv,
+            ),
+            other => panic!("{at}: overrideResult.compared.{other}: a ratio is given for load and voltageKv alone"),
+        };
+        let number = |key: &str, decimals: usize| {
+            stated_number(at, &format!("{what}.{key}"), &values[key], decimals)
+        };
+        let decimals = decimals_of(unit, of_project);
+        let stated = number("entered", decimals);
+        assert!(
+            format!("{of_project:.decimals$}").parse::<f64>() == Ok(stated),
+            "{at}: {what}.entered {stated} is not the value {of_project} that the override enters"
+        );
+        let determined = number("determined", decimals);
+        assert!(determined > 0.0, "{at}: {what}.determined");
+        let ratio = number("ratio", decimals_of(Unit::Dimensionless, 1.0));
+        assert!(
+            (ratio - of_project / determined).abs() < 1e-4,
+            "{at}: {what}.ratio {ratio} is not {of_project} over {determined}"
+        );
+        // A smaller criterion and a higher voltage give a less restrictive
+        // limit. For a distance element a criterion at a smaller angle
+        // does so as well, which the ratio does not show.
+        let less_restrictive = match unit {
+            Unit::Mva => ratio < 1.0,
+            _ => ratio > 1.0,
+        };
+        if less_restrictive {
+            assert!(
+                warned_at(field),
+                "{at}: {what}: the entered value gives a less restrictive limit than that of the tool: override-less-restrictive is raised at elementOverride.{field} (architecture 16.4, rule 10)"
+            );
+        } else if unit == Unit::Kv || !impedance {
+            assert!(
+                !warned_at(field),
+                "{at}: {what}: override-less-restrictive at elementOverride.{field}, and the entered value does not give a less restrictive limit"
+            );
+        }
+    }
+    // The Warning is raised at a field that is entered, and at `load` or
+    // `voltageKv` only beside the value of the tool.
+    for (field, is_entered) in [
+        ("load", entered.load.is_some()),
+        ("voltageKv", entered.voltage_kv.is_some()),
+        ("unitsBehind", entered.units_behind.is_some()),
+    ] {
+        if warned_at(field) {
+            assert!(
+                kind == OverrideKind::Calculation && is_entered,
+                "{at}: override-less-restrictive at elementOverride.{field}, which the override does not enter"
+            );
+            assert!(
+                field == "unitsBehind" || compared.is_some_and(|compared| compared.contains_key(field)),
+                "{at}: override-less-restrictive at elementOverride.{field} without the value of the tool beside the entered one (overrideResult.compared.{field})"
+            );
+        }
+    }
+    if raised.iter().any(|code| code == "override-less-restrictive") {
+        assert!(
+            ["load", "voltageKv", "unitsBehind"].into_iter().any(warned_at),
+            "{at}: override-less-restrictive is raised at the field concerned (diagnosticsAt; architecture 16.4, rule 10)"
+        );
+    }
 
     let without = &result["withoutOverride"];
     keys(
@@ -5397,7 +5522,12 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             (Some(entered), Some(result)) if overridden => {
                 let relay_type = relay_type(element);
                 without = Some(check_override_result(
-                    &at, &catalog, result, entered, relay_type,
+                    &at,
+                    &catalog,
+                    result,
+                    entered,
+                    relay_type,
+                    expectation,
                 ));
             }
             (_, None) if !overridden => {}
@@ -7367,7 +7497,7 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 71);
+    assert_eq!(CASES.len(), 74);
     // The list and the directory are in step: a case file that the list
     // does not name would be read by no test.
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cases");
@@ -7385,11 +7515,15 @@ fn case_fixtures_follow_the_contract() {
     }
 }
 
-/// One element of a scope fixture as architecture 6 and 9 give it: its id,
-/// the application of its relay location, the options of its cell that are
-/// calculated and those that lack an input.
+/// One element of a scope fixture as architecture 5, 6 and 9 give it: its
+/// id, the row of the table of section 6 that decides its place, the
+/// generating units behind its CTs in file order, the application of its
+/// relay location, the options of its cell that are calculated and those
+/// that lack an input.
 type ScopeElement = (
     &'static str,
+    u64,
+    &'static [&'static str],
     &'static str,
     &'static [&'static str],
     &'static [&'static str],
@@ -7397,7 +7531,12 @@ type ScopeElement = (
 
 /// The elements of the scope fixtures, relay by relay. The table is
 /// written from the drawings of the plants and from the rules, not from the
-/// expected blocks: the row of architecture 6 for the place of the CTs, the
+/// expected blocks: the units on the side of the CTs away from the grid and
+/// the row of architecture 6 for the place of the CTs (a relay on the
+/// neutral-side CTs of a unit, or with the unit alone behind it, row 8; a
+/// relay that carries all that enters the GSU, row 9, 11 or, with both
+/// types, 7; a feeder of resources, row 10; the feeder of a UAT, row 4; a
+/// relay that reaches the grid without passing a GSU, row 6), the
 /// cell of architecture 9.2 for the relay type, and an option that lacks an
 /// input where no simulation (architecture 8.7), no measurement of the UAT
 /// (9.5) or no tolerance (14) is entered. The simulations are entered in
@@ -7407,169 +7546,201 @@ type ScopeElement = (
 const SCOPE_ELEMENTS: [(&str, &[ScopeElement]); 11] = [
     ("scope-a-single-unit", &[
         // Unit terminals: the unit alone behind the CTs (row 8).
-        ("r-g1-21", "syncGenerator", &["1a", "1b", "1c"], &[]),
-        ("r-g1-51v", "syncGenerator", &["2a", "2b", "2c"], &[]),
+        ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b", "1c"], &[]),
+        ("r-g1-51v", 8, &["g1"], "syncGenerator", &["2a", "2b", "2c"], &[]),
         // Low-voltage side of the GSU, the UAT tap behind it (row 9).
-        ("r-gsu-l-21", "gsuSync", &["7a", "7b", "7c"], &[]),
-        ("r-gsu-l-51", "gsuSync", &["8a", "8b", "8c"], &[]),
-        ("r-gsu-l-67", "gsuSync", &["9a", "9b", "9c"], &[]),
+        ("r-gsu-l-21", 9, &["g1"], "gsuSync", &["7a", "7b", "7c"], &[]),
+        ("r-gsu-l-51", 9, &["g1"], "gsuSync", &["8a", "8b", "8c"], &[]),
+        ("r-gsu-l-67", 9, &["g1"], "gsuSync", &["9a", "9b", "9c"], &[]),
         // Feeder of the UAT (row 4).
-        ("r-uat-50", "uat", &["13a", "13b"], &[]),
-        ("r-uat-51", "uat", &["13a", "13b"], &[]),
+        ("r-uat-50", 4, &[], "uat", &["13a", "13b"], &[]),
+        ("r-uat-51", 4, &[], "uat", &["13a", "13b"], &[]),
         // High-voltage side of the GSU and both ends of the line (row 6).
-        ("r-gsu-h-21", "interconnectionSync", &["14a", "14b"], &[]),
-        ("r-gsu-h-51", "interconnectionSync", &["15a", "15b"], &[]),
-        ("r-line-67", "interconnectionSync", &["16a", "16b"], &[]),
-        ("r-rem-21", "interconnectionSync", &["14a", "14b"], &[]),
+        ("r-gsu-h-21", 6, &["g1"], "interconnectionSync", &["14a", "14b"], &[]),
+        ("r-gsu-h-51", 6, &["g1"], "interconnectionSync", &["15a", "15b"], &[]),
+        ("r-line-67", 6, &["g1"], "interconnectionSync", &["16a", "16b"], &[]),
+        ("r-rem-21", 6, &["g1"], "interconnectionSync", &["14a", "14b"], &[]),
     ]),
     ("scope-b-1x1-shared-bus", &[
         // One unit of two behind the CTs (row 8); the CTG on neutral CTs.
-        ("r-ctg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-ctg-51v", "syncGenerator", &["3"], &[]),
-        ("r-stg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-stg-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-ctg-21", 8, &["ctg"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg-51v", 8, &["ctg"], "syncGenerator", &["3"], &[]),
+        ("r-stg-21", 8, &["stg"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-stg-51v", 8, &["stg"], "syncGenerator", &["2a", "2b"], &["2c"]),
         // Both units behind the CTs (row 9).
-        ("r-gsu-l-21", "gsuSync", &["7a", "7b"], &["7c"]),
-        ("r-gsu-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-uat-51", "uat", &["13a"], &["13b"]),
-        ("r-gsu-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-gsu-l-21", 9, &["ctg", "stg"], "gsuSync", &["7a", "7b"], &["7c"]),
+        ("r-gsu-l-51", 9, &["ctg", "stg"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-51", 4, &[], "uat", &["13a"], &["13b"]),
+        ("r-gsu-h-51", 6, &["ctg", "stg"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", 6, &["ctg", "stg"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", 6, &["ctg", "stg"], "interconnectionSync", &["16a"], &["16b"]),
     ]),
     ("scope-c-1x1-separate-gsu", &[
-        ("r-ctg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-ctg-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-gsu1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-gsu1-l-67", "gsuSync", &["9a", "9b"], &["9c"]),
-        ("r-uat-51", "uat", &["13a"], &["13b"]),
+        ("r-ctg-21", 8, &["ctg"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg-51v", 8, &["ctg"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsu1-l-51", 9, &["ctg"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-gsu1-l-67", 9, &["ctg"], "gsuSync", &["9a", "9b"], &["9c"]),
+        ("r-uat-51", 4, &[], "uat", &["13a"], &["13b"]),
         // The STG alone on its GSU (row 8): the 67 takes the rows of the
         // GSU (architecture 6, rule 2), the others keep the unit rows.
-        ("r-stg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-stg-51v", "syncGenerator", &["3"], &[]),
-        ("r-stg-67", "gsuSync", &["9a", "9b"], &["9c"]),
-        ("r-gsu1-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-gsu2-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-stg-21", 8, &["stg"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-stg-51v", 8, &["stg"], "syncGenerator", &["3"], &[]),
+        ("r-stg-67", 8, &["stg"], "gsuSync", &["9a", "9b"], &["9c"]),
+        ("r-gsu1-h-51", 6, &["ctg"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-gsu2-h-51", 6, &["stg"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", 6, &["ctg", "stg"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", 6, &["ctg", "stg"], "interconnectionSync", &["16a"], &["16b"]),
     ]),
     ("scope-d-common-hv-bus", &[
-        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-t1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-uat-50", "uat", &["13a", "13b"], &[]),
-        ("r-uat-51", "uat", &["13a", "13b"], &[]),
-        ("r-g2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g2-51v", "syncGenerator", &["3"], &[]),
-        ("r-g3-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g3-51", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-t1-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-t2-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-t3-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", 8, &["g1"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-t1-l-51", 9, &["g1"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-50", 4, &[], "uat", &["13a", "13b"], &[]),
+        ("r-uat-51", 4, &[], "uat", &["13a", "13b"], &[]),
+        ("r-g2-21", 8, &["g2"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g2-51v", 8, &["g2"], "syncGenerator", &["3"], &[]),
+        ("r-g3-21", 8, &["g3"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g3-51", 8, &["g3"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-t1-h-51", 6, &["g1"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-t2-h-51", 6, &["g2"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-t3-h-51", 6, &["g3"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", 6, &["g1", "g2", "g3"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", 6, &["g1", "g2", "g3"], "interconnectionSync", &["16a"], &["16b"]),
     ]),
     ("scope-e-separate-interconnections", &[
-        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-gsu1-l-21", "gsuSync", &["7a", "7b"], &["7c"]),
-        ("r-gsu1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-uat1-51", "uat", &["13a"], &["13b"]),
-        ("r-gsu1-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-l1-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-l1-67", "interconnectionSync", &["16a"], &["16b"]),
-        ("r-g2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g2-51v", "syncGenerator", &["3"], &[]),
-        ("r-gsu2-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-l2-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-l2-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", 8, &["g1"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsu1-l-21", 9, &["g1"], "gsuSync", &["7a", "7b"], &["7c"]),
+        ("r-gsu1-l-51", 9, &["g1"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat1-51", 4, &[], "uat", &["13a"], &["13b"]),
+        ("r-gsu1-h-51", 6, &["g1"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-l1-21", 6, &["g1"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-l1-67", 6, &["g1"], "interconnectionSync", &["16a"], &["16b"]),
+        ("r-g2-21", 8, &["g2"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g2-51v", 8, &["g2"], "syncGenerator", &["3"], &[]),
+        ("r-gsu2-h-51", 6, &["g2"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-l2-21", 6, &["g2"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-l2-67", 6, &["g2"], "interconnectionSync", &["16a"], &["16b"]),
     ]),
     ("scope-f-2x1", &[
-        ("r-ctg1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-ctg1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-ctg2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-ctg2-51v", "syncGenerator", &["3"], &[]),
-        ("r-stg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-stg-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-gsua-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-gsua-l-67", "gsuSync", &["9a", "9b"], &["9c"]),
-        ("r-gsua-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-gsub-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-gsub-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-tie-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-tie-67", "interconnectionSync", &["16a"], &["16b"]),
-        ("r-uat-51", "uat", &["13a", "13b"], &[]),
+        ("r-ctg1-21", 8, &["ctg1"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg1-51v", 8, &["ctg1"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-ctg2-21", 8, &["ctg2"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg2-51v", 8, &["ctg2"], "syncGenerator", &["3"], &[]),
+        ("r-stg-21", 8, &["stg"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-stg-51v", 8, &["stg"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsua-l-51", 9, &["ctg1", "ctg2"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-gsua-l-67", 9, &["ctg1", "ctg2"], "gsuSync", &["9a", "9b"], &["9c"]),
+        ("r-gsua-h-51", 6, &["ctg1", "ctg2"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-gsub-l-51", 9, &["stg"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-gsub-h-51", 6, &["stg"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-tie-21", 6, &["ctg1", "ctg2", "stg"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-tie-67", 6, &["ctg1", "ctg2", "stg"], "interconnectionSync", &["16a"], &["16b"]),
+        ("r-uat-51", 4, &[], "uat", &["13a", "13b"], &[]),
     ]),
     ("scope-g-asynchronous-one-symbol", &[
         // With one symbol every relay on the generator side carries the
         // whole zone (row 11): no Option 5b.
-        ("r-f-51", "gsuAsync", &["11"], &[]),
-        ("r-mt-l-21", "gsuAsync", &["10"], &[]),
-        ("r-mt-l-51", "gsuAsync", &["11"], &[]),
-        ("r-mt-l-67", "gsuAsync", &["12"], &[]),
-        ("r-mt-h-51", "interconnectionAsync", &["18"], &[]),
-        ("r-line-21", "interconnectionAsync", &["17"], &[]),
-        ("r-line-67", "interconnectionAsync", &["19"], &[]),
+        ("r-f-51", 11, &["wtg"], "gsuAsync", &["11"], &[]),
+        ("r-mt-l-21", 11, &["wtg"], "gsuAsync", &["10"], &[]),
+        ("r-mt-l-51", 11, &["wtg"], "gsuAsync", &["11"], &[]),
+        ("r-mt-l-67", 11, &["wtg"], "gsuAsync", &["12"], &[]),
+        ("r-mt-h-51", 6, &["wtg"], "interconnectionAsync", &["18"], &[]),
+        ("r-line-21", 6, &["wtg"], "interconnectionAsync", &["17"], &[]),
+        ("r-line-67", 6, &["wtg"], "interconnectionAsync", &["19"], &[]),
+        // The station service transformer on the collector bus (row 4).
+        ("r-sst-51", 4, &[], "uat", &["13a"], &["13b"]),
     ]),
     ("scope-g-asynchronous-by-feeder", &[
         // A feeder relay carries one symbol of three (row 10). Option 5b
         // needs the tolerances, which the 50 of feeder 3 does not have.
-        ("r-f1-51", "asyncGenerator", &["5a", "5b"], &[]),
-        ("r-f1-51v", "asyncGenerator", &["6"], &[]),
-        ("r-f2-21", "asyncGenerator", &["4"], &[]),
-        ("r-f2-51", "asyncGenerator", &["5a", "5b"], &[]),
-        ("r-f3-50", "asyncGenerator", &["5a"], &["5b"]),
-        ("r-f3-51", "asyncGenerator", &["5a", "5b"], &[]),
-        ("r-mt-l-21", "gsuAsync", &["10"], &[]),
-        ("r-mt-l-51", "gsuAsync", &["11"], &[]),
-        ("r-mt-l-67", "gsuAsync", &["12"], &[]),
-        ("r-mt-h-51", "interconnectionAsync", &["18"], &[]),
-        ("r-line-21", "interconnectionAsync", &["17"], &[]),
-        ("r-line-67", "interconnectionAsync", &["19"], &[]),
+        ("r-f1-51", 10, &["wtg1"], "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-f1-51v", 10, &["wtg1"], "asyncGenerator", &["6"], &[]),
+        ("r-f2-21", 10, &["wtg2"], "asyncGenerator", &["4"], &[]),
+        ("r-f2-51", 10, &["wtg2"], "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-f3-50", 10, &["wtg3"], "asyncGenerator", &["5a"], &["5b"]),
+        ("r-f3-51", 10, &["wtg3"], "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-mt-l-21", 11, &["wtg1", "wtg2", "wtg3"], "gsuAsync", &["10"], &[]),
+        ("r-mt-l-51", 11, &["wtg1", "wtg2", "wtg3"], "gsuAsync", &["11"], &[]),
+        ("r-mt-l-67", 11, &["wtg1", "wtg2", "wtg3"], "gsuAsync", &["12"], &[]),
+        ("r-mt-h-51", 6, &["wtg1", "wtg2", "wtg3"], "interconnectionAsync", &["18"], &[]),
+        ("r-line-21", 6, &["wtg1", "wtg2", "wtg3"], "interconnectionAsync", &["17"], &[]),
+        ("r-line-67", 6, &["wtg1", "wtg2", "wtg3"], "interconnectionAsync", &["19"], &[]),
+        ("r-sst-51", 4, &[], "uat", &["13a"], &["13b"]),
     ]),
     ("scope-h-hybrid-shared-bus", &[
-        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-bess-51", "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", 8, &["g1"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-bess-51", 10, &["bess"], "asyncGenerator", &["5a", "5b"], &[]),
         // Both types behind the CTs (row 7): the pairs.
-        ("r-gsu-l-21", "gsuHybrid", &["7a+10", "7b+10"], &["7c+10"]),
-        ("r-gsu-l-51", "gsuHybrid", &["8a+11", "8b+11"], &["8c+11"]),
-        ("r-gsu-l-67", "gsuHybrid", &["9a+12", "9b+12"], &["9c+12"]),
-        ("r-uat-51", "uat", &["13a"], &["13b"]),
-        ("r-gsu-h-51", "interconnectionHybrid", &["15a+18"], &["15b+18"]),
-        ("r-line-21", "interconnectionHybrid", &["14a+17"], &["14b+17"]),
-        ("r-line-67", "interconnectionHybrid", &["16a+19"], &["16b+19"]),
+        ("r-gsu-l-21", 7, &["g1", "bess"], "gsuHybrid", &["7a+10", "7b+10"], &["7c+10"]),
+        ("r-gsu-l-51", 7, &["g1", "bess"], "gsuHybrid", &["8a+11", "8b+11"], &["8c+11"]),
+        ("r-gsu-l-67", 7, &["g1", "bess"], "gsuHybrid", &["9a+12", "9b+12"], &["9c+12"]),
+        ("r-uat-51", 4, &[], "uat", &["13a"], &["13b"]),
+        ("r-gsu-h-51", 6, &["g1", "bess"], "interconnectionHybrid", &["15a+18"], &["15b+18"]),
+        ("r-line-21", 6, &["g1", "bess"], "interconnectionHybrid", &["14a+17"], &["14b+17"]),
+        ("r-line-67", 6, &["g1", "bess"], "interconnectionHybrid", &["16a+19"], &["16b+19"]),
     ]),
     ("scope-h-hybrid-separate-gsu", &[
-        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-gsu1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
-        ("r-uat-51", "uat", &["13a"], &["13b"]),
-        ("r-gsu2-l-51", "gsuAsync", &["11"], &[]),
-        ("r-gsu2-l-67", "gsuAsync", &["12"], &[]),
+        ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", 8, &["g1"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsu1-l-51", 9, &["g1"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-51", 4, &[], "uat", &["13a"], &["13b"]),
+        ("r-gsu2-l-51", 11, &["pv"], "gsuAsync", &["11"], &[]),
+        ("r-gsu2-l-67", 11, &["pv"], "gsuAsync", &["12"], &[]),
         // One type behind each transformer relay, both behind the line.
-        ("r-gsu1-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-gsu2-h-51", "interconnectionAsync", &["18"], &[]),
-        ("r-line-21", "interconnectionHybrid", &["14a+17"], &["14b+17"]),
-        ("r-line-67", "interconnectionHybrid", &["16a+19"], &["16b+19"]),
+        ("r-gsu1-h-51", 6, &["g1"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-gsu2-h-51", 6, &["pv"], "interconnectionAsync", &["18"], &[]),
+        ("r-line-21", 6, &["g1", "pv"], "interconnectionHybrid", &["14a+17"], &["14b+17"]),
+        ("r-line-67", 6, &["g1", "pv"], "interconnectionHybrid", &["16a+19"], &["16b+19"]),
     ]),
     ("scope-three-winding-gsu-two-units", &[
-        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-g2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
-        ("r-g2-51", "syncGenerator", &["2a", "2b"], &["2c"]),
-        ("r-g2-51v", "syncGenerator", &["3"], &[]),
-        ("r-t-h-51", "interconnectionSync", &["15a"], &["15b"]),
-        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
-        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", 8, &["g1"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-g2-21", 8, &["g2"], "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g2-51", 8, &["g2"], "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-g2-51v", 8, &["g2"], "syncGenerator", &["3"], &[]),
+        // Between the bus of G1, with its UAT tap, and the winding of the
+        // GSU: all that enters the winding (row 9).
+        ("r-t-l1-21", 9, &["g1"], "gsuSync", &["7a", "7b"], &["7c"]),
+        ("r-t-l1-51", 9, &["g1"], "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-51", 4, &[], "uat", &["13a"], &["13b"]),
+        ("r-t-h-51", 6, &["g1", "g2"], "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", 6, &["g1", "g2"], "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", 6, &["g1", "g2"], "interconnectionSync", &["16a"], &["16b"]),
     ]),
+];
+
+/// The rows of the table of architecture 6 that the relay locations of each
+/// scope fixture reach (architecture 1.3: relays at the generating units,
+/// on either side of the GSU, on the high-voltage side of a UAT and on the
+/// Elements that connect the GSU to the Transmission system). With one
+/// symbol for the whole wind plant no relay carries less than the generator
+/// zone, so that drawing has no row 10.
+const SCOPE_ROWS: [(&str, &[u64]); 11] = [
+    ("scope-a-single-unit", &[4, 6, 8, 9]),
+    ("scope-b-1x1-shared-bus", &[4, 6, 8, 9]),
+    ("scope-c-1x1-separate-gsu", &[4, 6, 8, 9]),
+    ("scope-d-common-hv-bus", &[4, 6, 8, 9]),
+    ("scope-e-separate-interconnections", &[4, 6, 8, 9]),
+    ("scope-f-2x1", &[4, 6, 8, 9]),
+    ("scope-g-asynchronous-one-symbol", &[4, 6, 11]),
+    ("scope-g-asynchronous-by-feeder", &[4, 6, 10, 11]),
+    ("scope-h-hybrid-shared-bus", &[4, 6, 7, 8, 10]),
+    ("scope-h-hybrid-separate-gsu", &[4, 6, 8, 9, 11]),
+    ("scope-three-winding-gsu-two-units", &[4, 6, 8, 9]),
 ];
 
 /// Architecture 1.3, check of the scope: every supported arrangement is
 /// evaluated as it is drawn. For every element of every scope fixture: the
 /// project enters no override and no exclusion claim, the expected result
-/// is a verdict with no "not supported" reason and no Error, and the
-/// application and the options are those of `SCOPE_ELEMENTS`, the whole
-/// cell of the application and the relay type.
+/// is a verdict with no "not supported" reason and no Error, and the row of
+/// section 6, the units behind, the application and the options are those
+/// of `SCOPE_ELEMENTS`, the whole cell of the application and the relay
+/// type. Every fixture has relays at every location that section 1.3 names:
+/// the rows of `SCOPE_ROWS`, among them the feeder of a UAT (row 4), an
+/// Element toward the Transmission system (row 6) and a relay that carries
+/// what enters the GSU (row 7, 9 or 11).
 #[test]
 fn scope_arrangements_need_no_flag_and_no_override() {
     let catalog = catalog();
@@ -7610,9 +7781,31 @@ fn scope_arrangements_need_no_flag_and_no_override() {
         );
         assert_eq!(listed.len(), elements.len(), "{name}: an element twice");
 
-        for (id, application, calculated, lacking) in rows {
+        let mut reached = BTreeSet::new();
+        for (id, row, behind, application, calculated, lacking) in rows {
             let at = format!("{name}, element {id}");
             let expectation = &case["expected"]["elements"][*id];
+            // The place of the CTs as the drawing gives it.
+            assert_eq!(
+                expectation["applicationRule"],
+                json!(row),
+                "{at}: the row of section 6"
+            );
+            assert_eq!(
+                expectation["unitsBehind"],
+                json!(behind),
+                "{at}: the units behind the CTs"
+            );
+            assert!(
+                (project.nodes.iter()).filter(|node| behind.contains(&node.id.as_str())).all(|node| {
+                    matches!(
+                        node.component,
+                        Component::SyncGenerator(_) | Component::AsyncResource(_)
+                    )
+                }) && (behind.iter()).all(|unit| project.nodes.iter().any(|node| node.id == *unit)),
+                "{at}: the units behind are generating units of the project"
+            );
+            reached.insert(*row);
             let status = expectation["status"].as_str().unwrap_or_default();
             assert!(
                 ["compliant", "nonCompliant"].contains(&status),
@@ -7668,6 +7861,24 @@ fn scope_arrangements_need_no_flag_and_no_override() {
             assert_eq!(stated, cell, "{at}: the cell of {application:?}, {relay_type:?}");
         }
 
+        // Relays at every location named in architecture 1.3.
+        let (_, locations) = (SCOPE_ROWS.iter())
+            .find(|(fixture, _)| fixture == &name)
+            .unwrap_or_else(|| panic!("{name}: no rows are stated for the fixture"));
+        assert_eq!(
+            reached,
+            locations.iter().copied().collect::<BTreeSet<_>>(),
+            "{name}: the rows of section 6 that the relay locations reach"
+        );
+        assert!(
+            reached.contains(&4) && reached.contains(&6) && [7, 9, 11].iter().any(|row| reached.contains(row)),
+            "{name}: a relay at a UAT, on an Element toward the Transmission system and one that carries what enters the GSU"
+        );
+        assert!(
+            reached.contains(&8) || reached.contains(&10) || name == "scope-g-asynchronous-one-symbol",
+            "{name}: a relay at a generating unit or on a feeder of resources"
+        );
+
         // Nothing rests on the user's determination and nothing is left
         // without a verdict.
         let summary = &case["expected"]["summary"];
@@ -7686,13 +7897,11 @@ fn scope_arrangements_need_no_flag_and_no_override() {
             assert_eq!(summary[count], json!(0), "{name}: {count}");
         }
     }
-    // One element of the set shows a setting that meets no option: the 21
-    // of CTG1 in the 2x1, whose reach suits one configuration and not the
-    // governing one. Every other element is Compliant.
-    assert_eq!(
-        not_compliant,
-        [("scope-f-2x1", "r-ctg1-21", json!("meets-no-option"))]
-    );
+    // The fixtures are the starting templates of `example_projects()`: every
+    // element is Compliant. A setting that meets no option and a programmed
+    // ratio that is not the installed one are subjects of mechanism fixtures
+    // (`m14-reach-set-in-the-wrong-configuration`, `m09-basis-record`).
+    assert_eq!(not_compliant, Vec::<(&str, &str, Value)>::new());
 
     // The wind plant drawn with one symbol and drawn by feeder (architecture
     // 6, checks): the elements at the main transformer and on the line have
@@ -7704,9 +7913,17 @@ fn scope_arrangements_need_no_flag_and_no_override() {
         if id.starts_with("r-f-") {
             continue;
         }
+        assert!(!in_one["options"].as_object().unwrap().is_empty(), "{id}");
         let in_other = &by_feeder["expected"]["elements"][id];
         assert_eq!(in_one["application"], in_other["application"], "{id}");
         for (option, outcome) in in_one["options"].as_object().unwrap() {
+            assert_eq!(
+                outcome["availability"], in_other["options"][option]["availability"],
+                "{id}, option {option}: availability in the two drawings"
+            );
+            if outcome["availability"] != json!("available") {
+                continue;
+            }
             for key in ["limit", "unit", "limitSecondary", "limitInSettingUnit", "met"] {
                 assert!(!outcome[key].is_null(), "{id}, option {option}: {key}");
                 assert_eq!(
@@ -7717,7 +7934,10 @@ fn scope_arrangements_need_no_flag_and_no_override() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 6);
+    // The calculated options of the three elements at the main transformer,
+    // of the element on its high-voltage side, of the two on the line and of
+    // the 51 of the station service transformer.
+    assert_eq!(compared, 7);
 }
 
 /// The configurations in the expected block of every element of

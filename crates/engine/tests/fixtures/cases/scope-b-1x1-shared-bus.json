@@ -1759,7 +1759,7 @@
       "limit": 10.35,
       "unit": "kv",
       "limitSecondary": 86.25,
-      "limitInSettingUnit": 75.0,
+      "limitInSettingUnit": 74.99,
       "met": true,
       "marginPercent": 6.7,
       "governingConfigurationId": "ctg",

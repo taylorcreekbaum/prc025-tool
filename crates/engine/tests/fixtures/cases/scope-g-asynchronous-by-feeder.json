@@ -2,7 +2,7 @@
  "id": "scope-g-asynchronous-by-feeder",
  "title": "Arrangement (g): the same wind plant drawn by collector feeder",
  "source": "Architecture 1.3, arrangement (g); architecture 6, checks; architecture 14 (Option 5b)",
- "notes": "The plant of scope-g-asynchronous-one-symbol drawn with its three collector feeders. A feeder relay has one symbol of three behind it (row 10): asyncGenerator, Option 4 for the 21, Options 5a and 5b for the 50 and the 51, Option 6 for the 51V-C. Option 5b is calculated for the time elements: the capability curve of the turbines, the low side of the pickup tolerance and both terms of the time tolerance are entered; for the instantaneous element no tolerance is entered and Option 5b is missingInputs. The resource symbols are in service together (architecture 7, item 5): every element is evaluated for one configuration. The relays at the main transformer and on the line have the same application and the same limits as in the drawing with one symbol: gsuAsync with Options 10 to 12, interconnectionAsync with Options 17 to 19. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
+ "notes": "The plant of scope-g-asynchronous-one-symbol drawn with its three collector feeders. A feeder relay has one symbol of three behind it (row 10): asyncGenerator, Option 4 for the 21, Options 5a and 5b for the 50 and the 51, Option 6 for the 51V-C. Option 5b is calculated for the time elements: the capability curve of the turbines, the low side of the pickup tolerance and both terms of the time tolerance are entered; for the instantaneous element no tolerance is entered and Option 5b is missingInputs. The resource symbols are in service together (architecture 7, item 5): every element is evaluated for one configuration. The relays at the main transformer and on the line have the same application and the same limits as in the drawing with one symbol: gsuAsync with Options 10 to 12, interconnectionAsync with Options 17 to 19; so has the 51 of the station service transformer, row 4 with Option 13a. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -242,6 +242,88 @@
      "type": "reactiveDevice",
      "kind": "statcom",
      "ratedMvar": 8.0
+    }
+   },
+   {
+    "id": "ct-sst",
+    "name": "CT-SST",
+    "x": 320.0,
+    "y": 500.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 50.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "sst",
+    "name": "Station service transformer",
+    "x": 320.0,
+    "y": 560.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "uat",
+     "maxMva": 1.5,
+     "hvKv": 34.5,
+     "lvKv": 0.48,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 1.5,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 5.75,
+       "xOverR": 6.0
+      }
+     },
+     "vectorGroup": "Dyn1",
+     "uatMeasurement": null,
+     "associatedUnits": [
+      "wtg1",
+      "wtg2",
+      "wtg3"
+     ]
+    }
+   },
+   {
+    "id": "bus-ss",
+    "name": "480 V station service bus",
+    "x": 320.0,
+    "y": 620.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 0.48,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ss",
+    "name": "Station service",
+    "x": 320.0,
+    "y": 680.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "load",
+     "mva": 1.0
     }
    },
    {
@@ -1311,6 +1393,78 @@
       }
      ]
     }
+   },
+   {
+    "id": "r-sst",
+    "name": "R-SST",
+    "x": 620.0,
+    "y": 560.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Overcurrent protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 50.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-sst-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.5,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
    }
   ],
   "edges": [
@@ -1448,17 +1602,69 @@
     "id": "p11",
     "kind": "power",
     "from": {
-     "node": "vt-coll",
-     "port": "p"
-    },
-    "to": {
      "node": "bus-coll",
      "port": "p3"
+    },
+    "to": {
+     "node": "ct-sst",
+     "port": "a"
     },
     "waypoints": []
    },
    {
     "id": "p12",
+    "kind": "power",
+    "from": {
+     "node": "ct-sst",
+     "port": "b"
+    },
+    "to": {
+     "node": "sst",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p13",
+    "kind": "power",
+    "from": {
+     "node": "sst",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-ss",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p14",
+    "kind": "power",
+    "from": {
+     "node": "bus-ss",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ss",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p15",
+    "kind": "power",
+    "from": {
+     "node": "vt-coll",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-coll",
+     "port": "p4"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p16",
     "kind": "power",
     "from": {
      "node": "vt-hv",
@@ -1471,11 +1677,11 @@
     "waypoints": []
    },
    {
-    "id": "p13",
+    "id": "p17",
     "kind": "power",
     "from": {
      "node": "bus-coll",
-     "port": "p4"
+     "port": "p5"
     },
     "to": {
      "node": "ct-f1",
@@ -1484,7 +1690,7 @@
     "waypoints": []
    },
    {
-    "id": "p14",
+    "id": "p18",
     "kind": "power",
     "from": {
      "node": "ct-f1",
@@ -1497,7 +1703,7 @@
     "waypoints": []
    },
    {
-    "id": "p15",
+    "id": "p19",
     "kind": "power",
     "from": {
      "node": "feeder1",
@@ -1510,7 +1716,7 @@
     "waypoints": []
    },
    {
-    "id": "p16",
+    "id": "p20",
     "kind": "power",
     "from": {
      "node": "tc1",
@@ -1523,11 +1729,11 @@
     "waypoints": []
    },
    {
-    "id": "p17",
+    "id": "p21",
     "kind": "power",
     "from": {
      "node": "bus-coll",
-     "port": "p5"
+     "port": "p6"
     },
     "to": {
      "node": "ct-f2",
@@ -1536,7 +1742,7 @@
     "waypoints": []
    },
    {
-    "id": "p18",
+    "id": "p22",
     "kind": "power",
     "from": {
      "node": "ct-f2",
@@ -1549,7 +1755,7 @@
     "waypoints": []
    },
    {
-    "id": "p19",
+    "id": "p23",
     "kind": "power",
     "from": {
      "node": "feeder2",
@@ -1562,7 +1768,7 @@
     "waypoints": []
    },
    {
-    "id": "p20",
+    "id": "p24",
     "kind": "power",
     "from": {
      "node": "tc2",
@@ -1575,11 +1781,11 @@
     "waypoints": []
    },
    {
-    "id": "p21",
+    "id": "p25",
     "kind": "power",
     "from": {
      "node": "bus-coll",
-     "port": "p6"
+     "port": "p7"
     },
     "to": {
      "node": "ct-f3",
@@ -1588,7 +1794,7 @@
     "waypoints": []
    },
    {
-    "id": "p22",
+    "id": "p26",
     "kind": "power",
     "from": {
      "node": "ct-f3",
@@ -1601,7 +1807,7 @@
     "waypoints": []
    },
    {
-    "id": "p23",
+    "id": "p27",
     "kind": "power",
     "from": {
      "node": "feeder3",
@@ -1614,7 +1820,7 @@
     "waypoints": []
    },
    {
-    "id": "p24",
+    "id": "p28",
     "kind": "power",
     "from": {
      "node": "tc3",
@@ -1781,14 +1987,27 @@
      "port": "v"
     },
     "waypoints": []
+   },
+   {
+    "id": "s13",
+    "kind": "signal",
+    "from": {
+     "node": "ct-sst",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-sst",
+     "port": "i"
+    },
+    "waypoints": []
    }
   ],
   "annotations": []
  },
  "expected": {
   "summary": {
-   "total": 12,
-   "compliant": 12,
+   "total": 13,
+   "compliant": 13,
    "compliantByOverride": 0,
    "nonCompliant": 0,
    "nonCompliantByOverride": 0,
@@ -1952,6 +2171,7 @@
      "choice:capability-sum",
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
@@ -2046,6 +2266,7 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:most-restrictive-configuration-governs",
@@ -2140,6 +2361,7 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
@@ -2265,6 +2487,7 @@
      "choice:capability-sum",
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
@@ -2371,6 +2594,7 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
@@ -2495,6 +2719,7 @@
      "choice:capability-sum",
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
@@ -2601,10 +2826,12 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
      "assumption:reactive-devices-in-every-configuration",
+     "assumption:loads-not-subtracted",
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:asynchronous-resources-in-service-together",
@@ -2707,10 +2934,12 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
      "assumption:reactive-devices-in-every-configuration",
+     "assumption:loads-not-subtracted",
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:asynchronous-resources-in-service-together",
@@ -2812,10 +3041,12 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:application-by-ct-position",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
      "assumption:reactive-devices-in-every-configuration",
+     "assumption:loads-not-subtracted",
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:asynchronous-resources-in-service-together",
@@ -2913,9 +3144,11 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
      "assumption:reactive-devices-in-every-configuration",
+     "assumption:loads-not-subtracted",
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:asynchronous-resources-in-service-together",
@@ -3012,9 +3245,11 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
      "assumption:reactive-devices-in-every-configuration",
+     "assumption:loads-not-subtracted",
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:asynchronous-resources-in-service-together",
@@ -3112,14 +3347,79 @@
     "basis": [
      "configurations",
      "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
      "assumption:larger-of-nameplate-and-reported-mva",
      "assumption:asynchronous-criterion-at-rated-power-factor",
      "assumption:reactive-devices-in-every-configuration",
+     "assumption:loads-not-subtracted",
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:asynchronous-resources-in-service-together",
      "assumption:nominal-voltage-is-system-nominal",
      "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-sst-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "uat",
+    "applicationRule": 4,
+    "application": "uat",
+    "cutDeviceIds": [
+     "ct-sst"
+    ],
+    "unitsBehind": [],
+    "uats": [
+     "sst"
+    ],
+    "measurement": "notEntered",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 4.5,
+      "actualPrimary": 45.0,
+      "programmedPrimary": 45.0
+     }
+    },
+    "options": {
+     "13a": {
+      "availability": "available",
+      "rows": [
+       "13a"
+      ],
+      "voltageKv": 34.5,
+      "limit": 37.7,
+      "unit": "aPrimary",
+      "limitSecondary": 3.765,
+      "limitInSettingUnit": 3.766,
+      "met": true,
+      "marginPercent": 19.5,
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "13b": {
+      "availability": "missingInputs",
+      "rows": [
+       "13b"
+      ]
+     }
+    },
+    "governingOption": "13a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "13a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
      "assumption:strict-comparison",
      "assumption:time-delay-not-credited",
      "assumption:verdict-by-any-met-option",

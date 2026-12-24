@@ -2,7 +2,7 @@
  "id": "m06-own-evaluation",
  "title": "An own evaluation of the user: 'Evaluated by the user' where the tool gives no verdict, override-invalid where it gives one",
  "source": "Simplification plan 6.2, mechanism m06; architecture 16.1 (rules 2 and 4) and 16.4 (kind ownEvaluation)",
- "notes": "Two elements of a relay on the high-voltage side of the GSU, each with an override of kind ownEvaluation: an evaluation made outside the tool, with reason, reference, author and date. r-gsu-h-51vc is a voltage-controlled overcurrent element at the interconnection. Table 1 has no criterion for it there (architecture 9.2, note 1) and the tool gives no verdict: without the override it is NotSupported with the reason no-table1-criterion. The own evaluation is admissible (architecture 16.4): the status is EntityEvaluated with the code own-evaluation, shown as 'Evaluated by the user' with the status of the tool beside it. It is never Compliant: the summary counts it in entityEvaluated alone, nothing is calculated by the override, the reason stays listed and is not lifted, and overrideResult.withoutOverride holds what the tool found. r-gsu-h-51 is a time overcurrent element for which the tool has a verdict of its own, Compliant under Option 15a with 14.5 %. An own evaluation cannot take the place of a verdict of the tool: override-invalid is raised and the element is Incomplete with the code model-error (rule 2 of architecture 16.1). The options of the run without the override are listed for information and none governs. Both elements list their override in the basis record.",
+ "notes": "Two elements of a relay on the high-voltage side of the GSU, each with an override of kind ownEvaluation: an evaluation made outside the tool, with reason, reference, author and date. r-gsu-h-51vc is a voltage-controlled overcurrent element at the interconnection. Table 1 has no criterion for it there (architecture 9.2, note 1) and the tool gives no verdict: without the override it is NotSupported with the reason no-table1-criterion. The own evaluation is admissible (architecture 16.4): the status is EntityEvaluated with the code own-evaluation, shown as 'Evaluated by the user' with the status of the tool beside it. It is never Compliant: the summary counts it in entityEvaluated alone, nothing is calculated by the override, the reason stays listed and is not lifted, and overrideResult.withoutOverride holds what the tool found. r-gsu-h-51 is a time overcurrent element for which the tool has a verdict of its own, Compliant under Option 15a with 14.5 %. An own evaluation cannot take the place of a verdict of the tool: override-invalid is raised at elementOverride.kind and the element is Incomplete with the code model-error (rule 2 of architecture 16.1). The options of the run without the override are listed for information and none governs. Both elements list their override in the basis record.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -636,6 +636,11 @@
     "diagnostics": [
      "override-invalid"
     ],
+    "diagnosticsAt": {
+     "override-invalid": [
+      "elementOverride.kind"
+     ]
+    },
     "diagnosticsComplete": true,
     "basis": [
      "configurations",

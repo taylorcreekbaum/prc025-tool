@@ -3017,7 +3017,7 @@
       "limit": 10.35,
       "unit": "kv",
       "limitSecondary": 86.25,
-      "limitInSettingUnit": 0.75,
+      "limitInSettingUnit": 0.74999,
       "met": true,
       "marginPercent": 6.7,
       "governingConfigurationId": "g2",

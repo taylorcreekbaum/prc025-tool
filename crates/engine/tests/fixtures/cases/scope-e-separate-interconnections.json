@@ -1,8 +1,8 @@
 {
  "id": "scope-e-separate-interconnections",
  "title": "Arrangement (e): two units, each with its own GSU and its own line to the grid",
- "source": "Architecture 1.3, arrangement (e); architecture 11 (installed and programmed ratio)",
- "notes": "Two units with nothing in common but the site: each has a GSU, a line and a grid symbol of its own, at two system voltages. Every element has one unit behind it and is evaluated for that unit in service; the nominal voltage of an interconnection element is that of its own high-voltage bus (architecture 8.1). The 51 on the high-voltage side of GSU 2 is programmed with a CT ratio that is not the installed one. The verdict is taken on the installed ratio (architecture 11.2): the pickup stands for 960.0 A primary where the programmed ratio gives 720.0 A, and it meets Option 15a. The element lists the Warning ct-ratio-mismatch, the register entry installed-ratios-used and the input installed-ratio-source; the source of the installed ratio is a verified one, so ratio-mismatch-unverified is not raised. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
+ "source": "Architecture 1.3, arrangement (e); architecture 8.1 (nominal voltage)",
+ "notes": "Two units with nothing in common but the site: each has a GSU, a line and a grid symbol of its own, at two system voltages. Every element has one unit behind it and is evaluated for that unit in service; the nominal voltage of an interconnection element is that of its own high-voltage bus (architecture 8.1). The CT on the high-voltage side of GSU 2 is connected on a tap of its winding; the relay is programmed with the ratio of that tap, so no Warning is raised (a programmed ratio other than the installed one is the subject of m09-basis-record). Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -1251,7 +1251,7 @@
        "label": "I",
        "config": {
         "type": "current",
-        "ctPrimaryA": 600.0,
+        "ctPrimaryA": 800.0,
         "ctSecondaryA": 5.0,
         "ctConnection": "wye",
         "ratedCurrentA": 5.0,
@@ -1306,7 +1306,7 @@
        "pickupTolerance": null,
        "timeTolerance": null,
        "deltaCtConversion": null,
-       "notes": "The relay is programmed with 600/5; the CT is connected on its 800/5 tap."
+       "notes": ""
       }
      ]
     }
@@ -2071,9 +2071,6 @@
    "configurations": {
     "source": "softwareDefault",
     "state": "generated"
-   },
-   "input:installed-ratio-source": {
-    "source": "userSelected"
    }
   },
   "diagnostics": [],
@@ -3172,7 +3169,7 @@
       "limit": 10.35,
       "unit": "kv",
       "limitSecondary": 86.25,
-      "limitInSettingUnit": 86.25,
+      "limitInSettingUnit": 86.24,
       "met": true,
       "marginPercent": 4.9,
       "governingConfigurationId": "g2",
@@ -3244,7 +3241,7 @@
      "pickup": {
       "relaySecondary": 6.0,
       "actualPrimary": 960.0,
-      "programmedPrimary": 720.0
+      "programmedPrimary": 960.0
      }
     },
     "options": {
@@ -3292,9 +3289,7 @@
     "optionsMet": [
      "15a"
     ],
-    "diagnostics": [
-     "ct-ratio-mismatch"
-    ],
+    "diagnostics": [],
     "diagnosticsComplete": true,
     "basis": [
      "configurations",
@@ -3307,9 +3302,7 @@
      "assumption:strict-comparison",
      "assumption:time-delay-not-credited",
      "assumption:verdict-by-any-met-option",
-     "assumption:setting-compared-as-set",
-     "assumption:installed-ratios-used",
-     "input:installed-ratio-source"
+     "assumption:setting-compared-as-set"
     ]
    },
    "r-l2-21": {

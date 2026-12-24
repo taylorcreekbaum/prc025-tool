@@ -1,8 +1,8 @@
 {
  "id": "scope-f-2x1",
- "title": "Arrangement (f): 2x1 combined cycle, the six generated states, and a reach set for the wrong configuration",
- "source": "Architecture 1.3, arrangement (f); architecture 7, worked plants, 2x1; architecture 10.3",
- "notes": "CTG1 and CTG2 on GSU-A, the STG with the UAT on GSU-B. The STG runs only with CTG1 or CTG2: the dependence is entered and no change, so the six states of the block are generated and evaluated (architecture 7): Simple cycle CTG1, Simple cycle CTG2, Simple cycle CTG1 + CTG2, 1x1 with CTG1, 1x1 with CTG2 and 2x1. The configurations of every element are those of the table of the worked plants: an element at CTG1 is evaluated for Simple cycle CTG1 + CTG2 and Simple cycle CTG1, each also standing for the states that differ only in the STG; an element at the STG once; the tie line for all six, and 2x1 governs there. The 21 of CTG1 is NonCompliant, meets-no-option. Its reach was chosen under Option 1b with both combustion turbines in service, where it has a margin of 2.6 %. With CTG1 alone on GSU-A the calculated voltage at the generator bus is lower, the limit is smaller, and the same reach fails Option 1b by 11.1 %: that configuration governs the option (architecture 7, item 13). Option 1a is not met either (-5.3 %) and Option 1c has no simulation. The 21 of CTG2, with a shorter reach, meets Options 1a and 1b in both configurations. Every other element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
+ "title": "Arrangement (f): 2x1 combined cycle and the six generated states",
+ "source": "Architecture 1.3, arrangement (f); architecture 7, worked plants, 2x1",
+ "notes": "CTG1 and CTG2 on GSU-A, the STG with the UAT on GSU-B. The STG runs only with CTG1 or CTG2: the dependence is entered and no change, so the six states of the block are generated and evaluated (architecture 7): Simple cycle CTG1, Simple cycle CTG2, Simple cycle CTG1 + CTG2, 1x1 with CTG1, 1x1 with CTG2 and 2x1. The configurations of every element are those of the table of the worked plants: an element at CTG1 is evaluated for Simple cycle CTG1 + CTG2 and Simple cycle CTG1, each also standing for the states that differ only in the STG; an element at the STG once; the tie line for all six, and 2x1 governs there. The 21 of CTG1 and the 21 of CTG2 have the same reach and meet Options 1a and 1b in both of their configurations; the configuration with one combustion turbine alone on GSU-A governs Option 1b, because the calculated voltage at the generator bus is lower there (architecture 7, item 10). A reach that holds with both turbines in service and fails with one is the subject of m14-reach-set-in-the-wrong-configuration. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -627,7 +627,7 @@
         "type": "distance",
         "shape": "mho",
         "offsetForm": "forwardReachAndReverseOffset",
-        "reach": 12.3,
+        "reach": 10.5,
         "offset": 0.0,
         "resistiveReach": null,
         "unit": "secondaryOhms",
@@ -648,7 +648,7 @@
        "pickupTolerance": null,
        "timeTolerance": null,
        "deltaCtConversion": null,
-       "notes": "Reach selected under Option 1b with both combustion turbines in service."
+       "notes": ""
       },
       {
        "id": "r-ctg1-51v",
@@ -2066,9 +2066,9 @@
  "expected": {
   "summary": {
    "total": 14,
-   "compliant": 13,
+   "compliant": 14,
    "compliantByOverride": 0,
-   "nonCompliant": 1,
+   "nonCompliant": 0,
    "nonCompliantByOverride": 0,
    "incomplete": 0,
    "notSupported": 0,
@@ -2251,8 +2251,8 @@
   "diagnostics": [],
   "elements": {
    "r-ctg1-21": {
-    "status": "nonCompliant",
-    "statusCode": "meets-no-option",
+    "status": "compliant",
+    "statusCode": "meets-option",
     "extendsTable1": false,
     "notSupported": [],
     "locationClass": "generatorSide",
@@ -2303,9 +2303,9 @@
     ],
     "settings": {
      "reach": {
-      "relaySecondary": 12.3,
-      "actualPrimary": 1.845,
-      "programmedPrimary": 1.845
+      "relaySecondary": 10.5,
+      "actualPrimary": 1.575,
+      "programmedPrimary": 1.575
      }
     },
     "options": {
@@ -2318,8 +2318,8 @@
       "unit": "ohmPrimary",
       "limitSecondary": 10.776,
       "limitInSettingUnit": 11.683,
-      "met": false,
-      "marginPercent": -5.3,
+      "met": true,
+      "marginPercent": 10.1,
       "governingConfigurationId": "ctg1+ctg2",
       "outcomes": [
        {
@@ -2333,8 +2333,8 @@
          "angleDeg": 57.26
         },
         "limit": 1.6164,
-        "met": false,
-        "marginPercent": -5.3,
+        "met": true,
+        "marginPercent": 10.1,
         "governing": true
        },
        {
@@ -2348,8 +2348,8 @@
          "angleDeg": 57.26
         },
         "limit": 1.6164,
-        "met": false,
-        "marginPercent": -5.3,
+        "met": true,
+        "marginPercent": 10.1,
         "governing": false
        }
       ],
@@ -2365,8 +2365,8 @@
       "unit": "ohmPrimary",
       "limitSecondary": 10.209,
       "limitInSettingUnit": 11.069,
-      "met": false,
-      "marginPercent": -11.1,
+      "met": true,
+      "marginPercent": 5.1,
       "governingConfigurationId": "ctg1",
       "outcomes": [
        {
@@ -2381,7 +2381,7 @@
         },
         "limit": 1.7475,
         "met": true,
-        "marginPercent": 2.6,
+        "marginPercent": 16.9,
         "governing": false
        },
        {
@@ -2395,8 +2395,8 @@
          "angleDeg": 57.26
         },
         "limit": 1.5314,
-        "met": false,
-        "marginPercent": -11.1,
+        "met": true,
+        "marginPercent": 5.1,
         "governing": true
        }
       ],
@@ -2411,8 +2411,11 @@
      }
     },
     "governingOption": "1a",
-    "governingBasis": "smallestShortfall",
-    "optionsMet": [],
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "1a",
+     "1b"
+    ],
     "diagnostics": [],
     "diagnosticsComplete": true,
     "basis": [
@@ -2878,7 +2881,7 @@
       "limit": 10.35,
       "unit": "kv",
       "limitSecondary": 86.25,
-      "limitInSettingUnit": 86.25,
+      "limitInSettingUnit": 86.24,
       "met": true,
       "marginPercent": 7.2,
       "governingConfigurationId": "ctg2",
