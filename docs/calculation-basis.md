@@ -67,7 +67,7 @@ Companion files:
 10. Evidence
 11. Option selection, the verdict, the choices of the user, the override
 12. Known quirks of the standard's worked examples and text
-13. Open questions for the tool designer
+13. Open points and decided questions
 
 Where to find what the rules added:
 
@@ -254,21 +254,58 @@ Step 1, entered value to relay terminals. Only values programmed in the
 relay are used:
 
 ```
-I_sec = x                    x in secondary A
-I_sec = x / CTR_p            x in primary A
-I_sec = x x I_ct             x in multiples of the CT rating
-Z_sec = x                    x in secondary ohm
-Z_sec = x x CTR_p / PTR_p    x in primary ohm
-V_sec = x                    x in secondary V line-to-line
-V_sec = sqrt(3) x x          x in secondary V line-to-neutral
-V_sec = 1000 x x / PTR_p     x in primary kV line-to-line
+I_sec = x                          x in secondary A
+I_sec = x / CTR_p                  x in primary A
+I_sec = x x I_ct                   x in multiples of the CT rating
+I_sec = x x I_n                    x in multiples of the nominal current
+I_sec = x x I_base / CTR_p         x in per unit of the base current
+I_sec = (x / 100) x I_base / CTR_p
+                                   x in percent of the base current
+V_sec = x                          x in secondary V line-to-line
+V_sec = sqrt(3) x x                x in secondary V line-to-neutral
+V_sec = 1000 x x / PTR_p           x in primary kV line-to-line
+V_sec = x x V_n                    x in per unit of the nominal voltage
+V_sec = (x / 100) x V_n            x in percent of the nominal voltage
+Z_sec = x                          x in secondary ohm
+Z_sec = x x CTR_p / PTR_p          x in primary ohm
+Z_sec = x x Z_base x CTR_p / PTR_p
+                                   x in per unit of the base impedance
+Z_sec = (x / 100) x Z_base x CTR_p / PTR_p
+                                   x in percent of the base impedance
 ```
 
 - `CTR_p`, `PTR_p`: the CT and VT ratio programmed in the relay.
 - `I_ct`: rated current of the relay input, A (1 or 5); if it is not
   entered, the programmed CT secondary current.
-- Settings in per unit or percent of a base use the base programmed in the
-  relay in the same way (Rules 11.2).
+- `I_n`: the nominal current programmed in the relay, secondary A.
+- `I_base`: the base current programmed in the relay, primary A. Where the
+  relay is programmed with a base power and a base voltage instead:
+  `I_base = 1000 x base MVA / (sqrt(3) x base kV)`.
+- `V_n`: the nominal voltage programmed in the relay, as secondary V
+  line-to-line. A nominal voltage programmed in primary kV is first
+  brought to the relay, `1000 x kV / PTR_p`. A nominal voltage that is
+  line-to-neutral is multiplied by sqrt(3). Whether it is line-to-line or
+  line-to-neutral must be stated; there is no default.
+- `Z_base`: the base impedance, primary ohm: `base kV^2 / base MVA`, with
+  the base programmed in the relay.
+- `V_sec` is always line-to-line.
+- A programmed value that a line needs and that is not entered is a
+  missing input (Rules 11.2).
+
+Settings of a low-voltage trip unit go directly to primary amperes. No CT
+ratio enters, and there is no second step:
+
+```
+I_pri = x x I_sensor      x in multiples of the sensor rating
+I_pri = x x I_plug        x in multiples of the rating plug
+I_pri = x x I_lt          x in multiples of the long-time pickup
+```
+
+- `I_sensor`, `I_plug`: the rating of the current sensor and of the rating
+  plug of the trip unit, primary A.
+- `I_lt`: the long-time pickup, primary A: the pickup of the enabled
+  long-time element of the same trip unit; where it has none, the
+  long-time pickup current entered for the trip unit.
 
 Step 2, relay terminals to primary. Only the installed instrument
 transformers are used:
@@ -276,18 +313,30 @@ transformers are used:
 ```
 I_pri = I_sec x CTR_i              wye-connected CTs
 I_pri = I_sec x CTR_i / sqrt(3)    overcurrent pickup, delta CTs
+I_pri = k x I_sec x CTR_i          pickup of a 51V-R or 51V-C, delta CTs
 V_pri = V_sec x PTR_i / 1000       kV line-to-line
 Z_pri = Z_sec x PTR_i / CTR_i      wye-connected CTs
+Z_pri = k x Z_sec x PTR_i / CTR_i  distance element, delta CTs; the
+                                   characteristic is turned by the angle
 ```
 
 - `CTR_i`, `PTR_i`: the installed CT and VT ratio.
 - The second line gives the balanced line current at which the relay
   current equals the pickup [Tool: register entry "Overcurrent pickup on
-  delta-connected CTs"].
-- A distance, 51V-R or 51V-C element on delta-connected CTs needs a factor
-  and, for a distance element, an angle that the user enters with a
-  reference. The tool does not assume them. Until they are entered the
-  element has no result.
+  delta-connected CTs"]. It is for a 50, 51 or 67.
+- `k`: the conversion factor entered for the element, greater than 0.
+  The angle: the entered angle in degrees, counter-clockwise; 0 is a valid
+  entry.
+- A distance, 51V-R or 51V-C element on delta-connected CTs needs the
+  factor and, for a distance element, the angle. The user enters them with
+  a reference: how such a relay forms its measuring loops differs from
+  relay to relay. The tool does not assume them. Until they are entered
+  the element has no result.
+- For orientation only: a distance relay that measures a delta current
+  against a line-to-neutral voltage has `k = sqrt(3)` and an angle of +30
+  or -30 degrees; one that measures it against the matching line-to-line
+  voltage has `k = 1` and the angle 0; a 51V whose pickup is set in
+  amperes of delta current has `k = 1 / sqrt(3)`.
 - Instrument transformers are taken as ideal: no ratio error, phase error
   or saturation [Tool: register entry "Setting compared as set"].
 
@@ -334,7 +383,9 @@ directional toward the generator is not required to meet the criteria
 ### 2.5 Numerical policy and rounding
 
 1. IEEE-754 double precision from the inputs to the limit and the
-   comparison. Nothing is rounded before the comparison.
+   comparison. Nothing is rounded before the comparison. The last binary
+   place never decides an option: section 2.6 says when a setting and its
+   limit are equal.
 2. sqrt(3) and all trigonometric functions are evaluated exactly; 1.73 is
    never used.
 3. Angles are computed with `atan2(Q, P)`.
@@ -369,8 +420,16 @@ distance (21):       met when  rho_max  < abs(Z_lim)
 overcurrent:         met when  I_pickup > I_lim
                      margin = 100 x (I_pickup - I_lim) / I_lim
 
+51V-R, where the comparison at the voltage of the option decides
+(section 4.3):
+                     met when  I_eff    > I_lim
+                     margin = 100 x (I_eff - I_lim) / I_lim
+
 51V-C, Options 3, 6: met when  V_set    < V_lim
                      margin = 100 x (V_lim - V_set) / V_lim
+
+51V-C under a current option that an override names (section 11.5):
+                     as overcurrent, by its pickup
 
 Option 5b:           met when the clearance is above 0; the margin is the
                      clearance (section 4.6)
@@ -382,7 +441,35 @@ Option 5b:           met when the clearance is above 0; the margin is the
 - `abs(Z_lim)`, `I_lim`, `V_lim`: the limits of sections 3.6, 3.7 and 4.4.
 - `I_pickup`, `V_set`: the pickup and the voltage control setting in
   primary A and primary kV line-to-line.
+- `I_eff`: the effective pickup of a 51V-R at the voltage of the option,
+  primary A (section 4.3).
 - Margins are in percent.
+
+[Tool] A setting equal to its limit (Rules 10.2). In double precision a
+setting that equals its limit can come out one binary place above or below
+it, depending on the order of the operations. That difference decides
+nothing. A margin whose magnitude is smaller than 1e-10 %, that is a
+difference of less than one part in 10^12 of the limit, is 0: the setting
+equals its limit and the option is not met. This holds for every
+comparison of the block above, the clearance of Option 5b included, and
+for the search of the bound (section 2.7). No other tolerance is applied,
+and nothing is rounded for it.
+
+Worked number (calculated). A 51V-C on a 13.8 kV generator bus, VT
+14 400/120 V, control voltage set to 86.25 V at the relay, which is 75 %
+of the bus voltage:
+
+```
+V_lim  = 0.75 x 13.8 kV        = 10.35 kV
+V_set  = 86.25 V x 120 / 1000  = 10.35 kV
+margin = 0.0 %: Option 3 is not met
+bound on the setting: at most 86.24 V
+```
+
+In double precision `0.75 x 13.8` is 10.350000000000001, and without the
+rule the setting would pass by the last binary place. The same setting
+entered as 75 % or as 0.75 per unit of a nominal voltage of 115 V has the
+bounds 74.99 % and 0.74999 per unit.
 
 [Tool] The setting is compared as set. Outside Option 5b no tolerance of
 the relay is applied, and no time delay gives relief: a time dial, a
@@ -411,8 +498,12 @@ side. It is defined by what it does:
 
 A setting equal to the bound therefore meets the option. The tool finds the
 bound by making the comparison, with the value converted through the ratios
-like any setting. Nothing is added to the limit, and no setting step of the
-relay is assumed: the value is a bound, not a setting.
+like any setting, and with the rule of section 2.6 for a setting equal to
+its limit. Where the limit itself falls on a value at these decimals, that
+value does not meet the option and the bound is the next value on the safe
+side (86.24 V in the worked number of section 2.6). Nothing is added to the
+limit, and no setting step of the relay is assumed: the value is a bound,
+not a setting.
 
 Decimals of the bound by unit of the setting:
 
@@ -538,7 +629,31 @@ Sources:
   Power. The values taken are the highest Reactive Power during
   field-forcing and the voltage coincident with it.
 
-[Tool] A simulation result is used only when all of this holds (Rules 8.7):
+[Tool] Which result is used for which operating configuration
+(Rules 8.7). The simulation options are calculated for each operating
+configuration of the element (section 6.5). For a configuration the first
+of these is used:
+
+1. a result entered on the element for that configuration;
+2. a result entered on the element without a configuration. By it the
+   user states that the result bounds every configuration of the element,
+   those with fewer units in service included. The statement is listed in
+   the basis of the result as a selection of the user;
+3. for Options 1c, 2c, 7c, 8c and 9c only: the result entered on a
+   synchronous unit. It is used when that unit is the only synchronous
+   unit in service behind the element in the configuration, and no
+   transformer lies between the relay and the unit. A result entered on a
+   unit is never used for Options 14b, 15b and 16b.
+
+Where none of the three is found, the option lacks an input in that
+configuration and has no result.
+
+Results of several units are never added: the sum of separate simulations
+is not a simulation of the plant (register entry "Field-forcing result of
+one unit"). With two or more synchronous units in service behind the
+element the result is entered on the element.
+
+A result is used only when all of this holds:
 
 1. Reactive Power, coincident voltage in kV, place, Real Power before
    field-forcing, report reference, date and case are entered.
@@ -547,16 +662,16 @@ Sources:
    no line lies between the relay and the GSU, otherwise the remote end of
    the line (register entry "Place of a simulation result").
 3. The Real Power before field-forcing is at least the sum of `MW_c` of
-   the synchronous units in service behind the element (register entry
-   "Simulation result and the Real Power basis").
+   the synchronous units in service behind the element in the
+   configuration; for a result entered on a unit, at least `MW_c` of that
+   unit (register entry "Simulation result and the Real Power basis").
+4. A result entered for a configuration names a combination of units that
+   is evaluated for the element. One entered for a combination that is not
+   evaluated for the element is not used: a combination the user has
+   de-selected, or one with no unit behind the element in service.
 
 A result that fails one of these is not used and not converted; the option
 then has no result and says why.
-
-A result entered on one unit is used only where that unit is the only
-synchronous unit in service behind the element. Results of several units
-are never added: the sum of separate simulations is not a simulation of
-the plant (register entry "Field-forcing result of one unit").
 
 Why the place matters, on the Option 14b example (p. 100): 440.7 Mvar and
 351.9 kV at the high side give a limit of 26.04 ohm secondary. At the
@@ -654,7 +769,9 @@ and the GSU is neglected, which gives the lower voltage.
   (T1 pp. 10-15; Eq. (54), (58)).
 - 13a: 1.0 x the rated voltage of the high-voltage winding of the UAT; no
   tap is applied (T1 p. 16; Eq. (141)).
-- 13b: none. The limit is a measured current.
+- 13b: none. The limit is a measured current. Only the comparison of a
+  51V-R at the voltage of the option needs a voltage; it uses that of
+  Option 13a (section 4.14).
 - 14a, 15a, 16a: `V = 0.85 x V_nom` at the relay location
   (T1 pp. 16-18; Eq. (146), (159), (166)).
 - 14b, 15b, 16b: the simulated line voltage at the relay location in kV,
@@ -972,7 +1089,7 @@ criteria, and cautions that a reshaped characteristic may overlap the
 generator capability at other Real Power levels (p. 34) [Guide]. The tool
 tests the load point of the option only, and warns when an element meets
 the option only because of its shape. Other load levels stay with the user
-(section 13.1).
+(section 13.2).
 
 ### 3.7 I-CHAIN: from apparent power to the pickup limit of an overcurrent element
 
@@ -1182,6 +1299,13 @@ t_low(I) = max(0, t(I / I_low) x (1 - e_t / 100) - d_t)
   time for either wording of a manufacturer.
 - `t_low(I)`: the fastest operating time at the current `I`, seconds. It
   is infinite for `I <= I_low`.
+- A curve entered by points can have a second set of points for its lower
+  tolerance limit, the lower curve. For `I > I_low` the fastest operating
+  time is then read from the lower curve at the multiple of the pickup
+  setting, `I / I_pickup`, in place of the second line of the block. The
+  lower curve is read like the curve itself: the time of its first point
+  below that point, 0 s above its last point. `I_low` is still formed with
+  the minus tolerance of the pickup (Rules 14.2).
 
 [Tool] None of the three tolerances has a default. One that is not entered
 is a missing input and is never read as zero, because zero would favour
@@ -1545,9 +1669,12 @@ and programmed VT ratio.
 - The result does not depend on the operating configuration.
 
 Worked number (pp. 74-75): V = 21.904762 kV, `V_lim` = 16.428571 kV.
-Printed: `V_setting < 16.429 kV`. At the relay with the 200/1 VT: 82.14 V
-line-to-line, 47.43 V line-to-neutral. A setting of 80 V line-to-line is
-16.000 kV primary and meets the option with a margin of +2.6 %.
+Printed: `V_setting < 16.429 kV`. At the relay with the 200/1 VT the limit
+is 82.14 V line-to-line and 47.43 V line-to-neutral, both rounded to the
+nearest value. The bounds on the setting are 82.14 V and 47.42 V
+(section 2.7): 47.43 V line-to-neutral is 16.4302 kV primary and does not
+meet the option. A setting of 80 V line-to-line is 16.000 kV primary and
+meets the option with a margin of +2.6 %.
 
 ### 4.5 Option 4: asynchronous generating unit, phase distance (21)
 
@@ -1948,6 +2075,12 @@ unit is behind the CTs and the high-voltage terminal of a UAT is. It does
 not know whether the relay trips the generator. Every such relay is
 evaluated; a relay whose operation does not trip the generator is taken
 out by a statement of the user (section 11.5).
+
+[Tool] A 51V-R at a UAT is evaluated by the same two options (section
+8.4). Its comparison at the voltage of the option (section 4.3) needs a
+voltage, and Option 13b has none of its own: under both options it is the
+voltage of Option 13a, the rated voltage of the high-voltage winding of
+the UAT (Rules 13.1).
 
 #### Option 13a
 
@@ -2478,7 +2611,8 @@ the reactive devices "that contribute to the power flow through the relay"
   "as determined by simulation" (7c, 8c, 9c, 14b, 15b, 16b) [Std]. [Tool]
   With two or more synchronous units in service behind the element the
   value must come from one simulation of those units together, entered on
-  the element. Results of single units are never added (section 3.2).
+  the element. Results of single units are never added. Which result is
+  used for which operating configuration: section 3.2.
 - The "b" voltage with several units on one GSU uses the flow of all units
   through that GSU (section 3.5.2).
 - Which sets of units are in service together: section 6.5.
@@ -2763,11 +2897,15 @@ Ratio and taps (Rules 8.3):
    acts on the relay-side winding, the highest when it acts on the
    grid-side winding [Derived]. The same is done for a transformer between
    the relay and the GSU [Tool: register entry "On-load tap changer"].
-5. A transformer for which no load tap changer is entered has none
+5. A de-energized and a load tap changer on the same winding: the range
+   of the load tap changer is used, by item 4. It is entered with the
+   de-energized tap changer in its position in service, and the tool says
+   that it used the range (Rules 8.3, item 4) [Derived].
+6. A transformer for which no load tap changer is entered has none
    [Tool: register entry "No on-load tap changer unless entered"].
-6. `V_nom` is the system nominal voltage on the high side, not the tap
+7. `V_nom` is the system nominal voltage on the high side, not the tap
    voltage. The per-unit factor (0.95, 0.85, 1.0) multiplies `V_nom`.
-7. A UAT tap changer is not used to reduce the 150 % margin of Options 13a
+8. A UAT tap changer is not used to reduce the 150 % margin of Options 13a
    and 13b (p. 50) [Guide].
 
 Impedance for the calculated voltage (Rules 8.4):
@@ -2796,7 +2934,9 @@ entered as Z only, typical X/R:      X/R from the curve, then as Z and X/R
   times a multiplier for the cooling class (1.67 for self-cooled; 1.33
   below 16 MVA and 1.25 from 16 MVA for forced-air; 1.00 for forced-oil),
   by straight-line interpolation in log10(MVA). Outside 2.5 to 500 MVA the
-  end value is held and the tool says so.
+  end value is held and the tool says so. The cooling class of the MVA
+  base has no default: until it is entered, the calculated voltage is a
+  missing input.
 
 Effect of the resistance, on the standard's example: with X/R = 40
 (R = 0.003034, X = 0.121362 per unit) the calculated voltage is
@@ -2810,7 +2950,7 @@ Which options use what: the turns ratio enters Options 1a, 1b, 2a, 2b, 3,
 Options 1b, 2b, 7b, 8b and 9b. Options 13 to 19 use neither (p. 51). The
 simulation options take voltage and Reactive Power from the simulation;
 the tap modelled there is part of the simulation case the user documents
-(section 13.1).
+(section 13.2).
 
 ## 8. Topologies and relays that Table 1 does not directly cover
 
@@ -3060,23 +3200,36 @@ generating units behind the CTs (section 6.1), the units whose output
 enters the same GSU, and whether a GSU lies between the relay and the
 Transmission system.
 
-On the generator side of the GSU:
+On the generator side of the GSU the units behind the CTs are compared
+with all units whose output enters the same GSU, synchronous and
+asynchronous alike:
 
-- **Synchronous generating unit** (`syncGenerator`; Options 1a-3): the CTs
-  are at one unit, with nothing but that unit behind them, or on its
-  neutral lead; or they carry only a part of the synchronous units that
-  enter the GSU.
+- **Synchronous generating unit** (`syncGenerator`; Options 1a-3): only
+  synchronous units are behind the CTs, and one of these holds: the CTs
+  are on the neutral lead of the unit; nothing but the one unit is behind
+  them; or they carry fewer units than enter the GSU.
 - **Generator side of the GSU, synchronous** (`gsuSync`; Options 7a-9c):
-  every other case. The CTs carry everything that enters the GSU, and
-  that is more than one unit alone: several units, or a unit together
-  with the tap to its UAT.
+  only synchronous units are behind the CTs, in every other case. The CTs
+  carry every unit that enters the GSU, and that is more than one unit
+  alone: several units, or a unit together with the tap to its UAT.
 - **Asynchronous generating unit** (`asyncGenerator`; Options 4-6, with
-  5b): the CTs carry a part of the asynchronous resources that enter the
-  GSU, such as a feeder.
+  5b): only asynchronous resources are behind the CTs, and they are fewer
+  than the units that enter the GSU, such as a feeder.
 - **Generator side of the GSU, asynchronous only** (`gsuAsync`; Options
-  10-12): the CTs carry all of them.
+  10-12): only asynchronous resources are behind the CTs, and they are
+  all the units that enter the GSU.
 - **Generator side of the GSU, both types** (`gsuHybrid`; pairs 7+10,
   8+11, 9+12): both types are behind the CTs.
+
+The units are counted whatever their type. Example: a synchronous unit and
+a battery storage on one generator bus, behind one GSU. The CTs of the
+storage feeder carry every asynchronous resource of the bus, but not
+every unit that enters the GSU. The feeder relay is therefore that of an
+asynchronous generating unit, Options 4 to 6 with 5b, and not Options 10
+to 12, which are written for the relays that carry what enters the GSU.
+In the same way the CTs at the synchronous unit carry every synchronous
+unit of the bus and not the storage: Options 1 to 3. CTs between the bus
+and the GSU carry both types: the pairs.
 
 Elsewhere:
 
@@ -3195,9 +3348,25 @@ and a reference to the evidence, and reports the claim as "claimed, not
 verified by the tool" [Tool: register entry "Exclusions that the tool
 cannot check"; Rules 15].
 
-A claim that passes gives the element the status "Excluded"; it has no
-verdict. A check that fails sets the claim aside: the element is evaluated
-under its options like any other, and the tool says why.
+A claim has one of three outcomes:
+
+- **The claim holds.** The element has the status "Excluded" and no
+  verdict. Its options are still calculated and listed for information
+  where the inputs allow.
+- **A check fails.** The claim is set aside with a warning: the element
+  is evaluated under its options like any other, and the result keeps
+  the claim and the check that failed.
+- **The claim cannot be checked, or is not admissible.** The element is
+  "Incomplete": it is neither excluded nor evaluated in place of the
+  claim until the entry is completed or corrected. This is the outcome of:
+  - an empty justification, which every claim needs, or an empty
+    reference to the evidence for Exclusions 1, 2, 4 and 5;
+  - a missing input of a check: the curve or a tolerance for Exclusions 6
+    and 7, the name of the supervised element for Exclusion 3;
+  - a claim on an element of another relay type or at another location
+    than the exclusion is for (each paragraph below says what it is
+    claimed for);
+  - for Exclusion 3, a named element that is not admissible (below).
 
 **Exclusion 1**: elements "in service only during start up". Not
 checkable: justification and evidence.
@@ -3209,16 +3378,26 @@ checkable: justification and evidence.
 **Exclusion 3**: phase fault detectors that supervise load-responsive
 phase distance elements, provided the distance element is set by the
 criteria of the standard. Claimed for an instantaneous overcurrent element
-(50). The user names the supervised element. The tool checks [register
-entry "What is checked for Exclusion 3"]:
+(50). The user names the supervised element [register entry "What is
+checked for Exclusion 3"].
 
-- the named element is a distance element fed from the same CTs;
-- its status is "Compliant".
+The name must be that of another element, a distance element, fed from the
+same CTs as the fault detector. A name that is no element, the fault
+detector itself, an element that is not a distance element, or one on
+other CTs is an error: the fault detector is "Incomplete", never
+"Excluded", and it is not evaluated as a 50 in place of the claim.
 
-Any other status of the distance element fails the check (non-compliant,
-incomplete, not supported, evaluated by the user, not applicable,
-excluded, disabled), and the fault detector is evaluated as a 50. That the
-fault detector does nothing but supervise rests on the user's
+For an admissible name the tool checks the status of the distance element:
+
+- "Compliant" holds the exclusion, by the tool's own evaluation or with
+  an override of the user ("Compliant (override)", section 11.5). In the
+  second case the result of the fault detector says that the supervised
+  element is compliant by the user's override and quotes the reason.
+- Any other status fails the check (non-compliant, incomplete, not
+  supported, evaluated by the user, not applicable, excluded, disabled),
+  and the fault detector is evaluated as a 50.
+
+That the fault detector does nothing but supervise rests on the user's
 justification.
 
 **Exclusion 4**: elements "only enabled when other protection elements
@@ -3250,7 +3429,8 @@ I_r = sum( 1000 x nameplate MVA / (sqrt(3) x rated kV) )
 - The comparisons are not strict: the text reads "no faster than".
 - The curve, the minus tolerance of the pickup and both minus tolerances
   of the time are required. Zero is a valid entry; a tolerance that is not
-  entered is a missing input.
+  entered is a missing input, and the element is "Incomplete" until it is
+  entered.
 
 Worked number (calculated). The 903 MVA, 22 kV unit of the examples; a 51
 with the IEEE extremely inverse curve, pickup 1.25 x `I_r`, pickup
@@ -3372,7 +3552,7 @@ The phrase "while maintaining reliable fault protection" (R1) is not part of
 the loadability arithmetic. It says that the entity complies with the
 standard while achieving its desired protection goals (p. 23; Rationale for
 R1, p. 114) [Guide]. The tool does not assess fault protection
-(section 13.1).
+(section 13.2).
 
 ## 11. Option selection
 
@@ -3618,6 +3798,11 @@ does the tool state that the setting meets a criterion.
   overridden.
 - The measured quantity. An overcurrent criterion cannot be selected for a
   distance element, nor the reverse. Options 3 and 6 are for a 51V-C only.
+  A 51V-C can be given any option of the overcurrent rows, for example
+  Option 13a at a UAT or Option 15a at the interconnection, where Table 1
+  has no criterion for it. It is then compared by its pickup like a 51,
+  `I_pickup > I_lim`: the pickup is the tested setting, and the control
+  voltage is shown for information (Rules 13.2).
 - The capability of Option 5b and the measured current of Option 13b.
   They are read from the equipment behind the element; an entered
   criterion is not accepted with Options 3, 5b, 6 and 13b, and an entered
@@ -3651,7 +3836,8 @@ CTs.
   limit.
 - GSU transformers with different ratios: the option and the voltage.
 - No criterion in Table 1: the application and the option, both admissible
-  for the element.
+  for the element. For a distance element that is a distance option of
+  the application, for a 51V-C an overcurrent option of it (above).
 - UAT feeder that supplies other equipment: Option 13a with the criterion
   entered; or Option 13b, where every UAT has a usable measurement and the
   user states that the current was measured at the CTs of the element.
@@ -3755,6 +3941,18 @@ printed value does not meet the exact comparison. The case that matters:
 Options 2a and 8a print `> 8.598 A`; the exact limit is 8.598231 A, and a
 pickup of 8.598 A is not above it. The bound on the setting is 8.599 A
 (section 2.7).
+
+Where the printed pickup limit is above the exact one, the reverse holds: a
+pickup between the two meets the comparison of the tool and is below the
+value the example prints. This is so for Options 2b, 8b and 9b (8.171466 A
+against 8.178 A), 2c, 8c and 9c (6.614416 A against 6.622 A), 15a and 16a
+(6.548236 A against 6.56 A), and for the other pickup limits of the list
+with a negative difference (5a, 11, 12, 13a, 18, 19 and the hybrid
+example), by 0.08 to 0.21 %. The causes are the 1.73 that the standard
+writes for sqrt(3) in most of these lines (section 12.3) and rounded
+intermediate values (section 12.4). The exact value is the limit of
+Table 1 for the inputs of the example; the printed one is its rounded
+illustration.
 
 ### 12.3 sqrt(3): "1.73" as written, mixed in the results
 
@@ -3997,45 +4195,56 @@ side and 300/5 on the high side; remote substation bus CT 2000/5; simulated
 values 827.4 Mvar at 0.989 x 22 kV (generator side) and 440.7 Mvar at
 1.02 x 345 kV (high side); MTA 85 deg.
 
-## 13. Open questions for the tool designer
+## 13. Open points and decided questions
 
 When this document was first written this section held 21 questions that
 the standard leaves open. All of them have been decided since, in the
-rules. 13.1 lists what is still open. 13.2 lists the 21 questions with
-the place where each was decided: a register entry (by its title), a
-choice of the user (section 11.4), or a rule.
+rules. 13.1 names the one piece of work that is still open. 13.2 lists
+three limits of what the tool checks, which are decided: each is left
+with the user by design. 13.3 lists the 21 questions with the place where
+each was decided: a register entry (by its title), a choice of the user
+(section 11.4), or a rule.
 
 ### 13.1 Still open
 
-These points are not decided by the tool. Each is left with the user, and
-the report says so.
-
-1. **Reshaped distance characteristics at other load levels** [Open]. The
-   guidance accepts blinders, a lens, an offset or load encroachment as
-   ways to meet the criteria, and cautions that the characteristic must
-   then not overlap the capability of the unit at other Real Power levels
-   (p. 34) [Guide]. The tool tests the load of each Table 1 option only:
-   the ray at the angle of the criterion (section 3.6). It warns when the
-   option is met only because of the reshaping. A test at other loadings
-   needs the capability curve of the unit and is not made.
-2. **The model behind a simulation result** [Open]. The tool checks the
-   Real Power the simulation started from, the place of the result and
-   that it has a reference (section 3.2). It cannot check that the
-   simulation held 0.85 per unit at the right bus, modelled field-forcing,
-   or used the GSU tap that gives the lowest generator bus voltage. These
-   rest on the reference the user enters.
-3. **Fault protection** [Open]. R1 asks for settings by Attachment 1
-   "while maintaining reliable fault protection". The limits of this
-   document are loadability limits only. Coordination, equipment
-   protection and fault detection are not considered (section 10.2).
-4. **Manufacturer curve constants** [Open]. The constants of the
+1. **Manufacturer curve constants** [Open]. The constants of the
    manufacturer curve families and the relay presets are manufacturer
    data. The rules require them to be verified against the instruction
    manuals; until then a time read from such a curve rests on unverified
    constants [register entry "Manufacturer curve constants and relay
    presets"]. This touches Option 5b and Exclusions 6 and 7 only.
 
-### 13.2 Decided since
+### 13.2 Left with the user
+
+The rules fix what the tool does on these three points, and nothing is
+left to decide. What lies beyond is left with the user, and the report
+says so.
+
+1. **Reshaped distance characteristics at other load levels** [Tool:
+   register entry "Test of a distance characteristic"]. The guidance
+   accepts blinders, a lens, an offset or load encroachment as ways to
+   meet the criteria, and cautions that the characteristic must then not
+   overlap the capability of the unit at other Real Power levels (p. 34)
+   [Guide]. The tool tests the load of each Table 1 option only: the ray
+   at the angle of the criterion (section 3.6). It warns when the option
+   is met only because of the reshaping. A test at other loadings needs
+   the capability curve of the unit and is not made.
+2. **The model behind a simulation result** [Tool: register entries
+   "Simulation result and the Real Power basis" and "Place of a
+   simulation result"]. The tool checks the Real Power the simulation
+   started from, the place of the result and that it has a reference
+   (section 3.2). It cannot check that the simulation held 0.85 per unit
+   at the right bus, modelled field-forcing, or used the GSU tap that
+   gives the lowest generator bus voltage. These rest on the reference
+   the user enters.
+3. **Fault protection** [Tool: Rules 21.4]. R1 asks for settings by
+   Attachment 1 "while maintaining reliable fault protection". The limits
+   of this document are loadability limits only. Coordination, equipment
+   protection and fault detection are not considered (section 10.2), and
+   the document "Recommendations" carries a notice that says so
+   (section 2.7).
+
+### 13.3 Decided since
 
 The numbers are those of the original list.
 
@@ -4044,9 +4253,9 @@ The numbers are those of the original list.
    the pickup setting at full restraint voltage; and by the register entry
    "Restraint characteristic of a 51V-R" (section 4.3).
 2. **Low-voltage trip units (L, S, I).** Register entry "Trip unit
-   elements": evaluated under the overcurrent rows; a pickup in multiples
-   is converted to primary A (sections 2.3 and 4.3). A trip unit without
-   adjustable settings: Exclusion 8.
+   elements": evaluated under the overcurrent rows (section 4.3); a pickup
+   in multiples is converted to primary A (section 2.3). A trip unit
+   without adjustable settings: Exclusion 8.
 3. **Relay types with no row at their location.** Register entry "Row
    written for another relay type" (extends Table 1); where no row
    measures the same quantity: "not supported", reason "No criterion in
@@ -4073,18 +4282,18 @@ The numbers are those of the original list.
    entry "Ratio chain" (section 3.4).
 10. **Distance characteristics other than a mho through the origin.**
     Register entries "Test of a distance characteristic" and "Orientation
-    of a distance element" (section 3.6). What remains: 13.1, item 1.
+    of a distance element" (section 3.6). What remains: 13.2, item 1.
 11. **Options 3 and 6 in relay volts.** The unit of the setting states
     line-to-line or line-to-neutral; there is no default (section 4.4).
     Conversion by the installed VT ratio: register entry "Installed ratios
     decide".
 12. **Option 5b.** Register entries "Test of Option 5b" and "Base of a
-    capability curve"; the choice of the user "how are the capabilities
-    added", default the vector sum; tolerances have no default
-    (sections 3.10 and 4.6).
+    capability curve"; the choice of the user on how the capabilities are
+    added (section 11.4, choice 2), default the vector sum; tolerances
+    have no default (sections 3.10 and 4.6).
 13. **Simulation data.** Register entries "Simulation result and the Real
     Power basis" and "Place of a simulation result"; the voltage is
-    entered in kV (section 3.2). What remains: 13.1, item 2.
+    entered in kV (section 3.2). What remains: 13.2, item 2.
 14. **Option 13b measurement.** Register entry "UAT measurement and the
     Real Power basis": accepted only at or above the basis; not scaled
     (section 4.14).
@@ -4124,5 +4333,8 @@ rules:
 - **Limit against setting.** The bound in the unit of the setting, rounded
   to the safe side (section 2.7); register entries "Strict comparison" and
   "Setting compared as set".
+- **A setting equal to its limit.** It does not pass, whatever the last
+  binary place of the arithmetic (section 2.6); register entry "Strict
+  comparison".
 - **What the user may replace.** The override and its limits
   (section 11.5).
