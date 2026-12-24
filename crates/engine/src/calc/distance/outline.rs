@@ -15,9 +15,7 @@
 //! left out: no line of an outline is open.
 
 use super::build::{Front, Round, Shape};
-use super::geom::{
-    edges, intersect, norm_deg, polygon_inside, polygon_inside_on_ray, twice_area, unit, Disc, Ray,
-};
+use super::geom::{edges, norm_deg, polygon_inside, twice_area, unit, Disc, Ray};
 use super::ray::{checked_angle, checked_magnitude};
 use super::{
     Argument, ArgumentProblem, Characteristic, CharacteristicPlot, DistanceError, Point, Polyline,
@@ -871,49 +869,23 @@ impl Characteristic {
     /// element cannot operate for exported power at a lagging power factor
     /// and is `NotApplicable` (`directional-toward-generation`).
     ///
-    /// The region is taken as architecture 12.1 writes it: a
-    /// characteristic that only touches that quarter of the plane with its
-    /// boundary (a quadrilateral without reverse reactive reach, a mho
-    /// through the origin) has no point there.
+    /// The region holds its boundary (architecture 12.1): a characteristic
+    /// that only touches that quarter of the plane, as a quadrilateral
+    /// without reverse reactive reach does along the R axis, has a point
+    /// there and stays in the study. The origin is no such point: a mho
+    /// through the origin has none.
     ///
     /// Method: as entered, the question is for a point with `R < 0` and
-    /// `X <= 0`: a point on the negative R axis, or a point below it. One
-    /// below it exists exactly when a ray from the origin into that
-    /// quarter runs through the region over a length greater than zero.
-    /// Whether a ray does can change only at the directions of the points
-    /// where two boundaries meet, of the tangents from the origin to the
-    /// circles and of the angle limits of the load region (the lower
-    /// limit starts at a meeting point; the upper one is not in this
-    /// quarter). The ray half way between each neighbouring pair of these
-    /// directions is tested. Directions are compared as vectors; no angle
-    /// is computed.
+    /// `X <= 0`, which is a point other than the origin on a ray from the
+    /// origin into that quarter, the negative R axis included and the
+    /// negative X axis not. Whether a ray holds one can change only at the
+    /// directions of the points where two boundaries meet, of the corners
+    /// and of the tangents from the origin to the circles. Each of these
+    /// directions is tested, and the ray half way between each
+    /// neighbouring pair of them, with the test of
+    /// [`Characteristic::ray_test`]. Directions are compared as vectors;
+    /// no angle is computed.
     pub fn operates_for_export_when_reversed(&self) -> bool {
-        self.operates_on_negative_r_axis() || self.operates_below_negative_r_axis()
-    }
-
-    /// Whether a point of the negative R axis lies in the region as
-    /// architecture 12.1 writes it. The load region does not reach that
-    /// axis: its upper angle limit is below 90 degrees.
-    fn operates_on_negative_r_axis(&self) -> bool {
-        let ray = Ray::along(Point::new(-1.0, 0.0));
-        let in_shape = match &self.shape {
-            // The axis is the lower side of a quadrilateral without
-            // reverse reactive reach.
-            Shape::Quadrilateral { offset, .. } if *offset == 0.0 => Vec::new(),
-            Shape::Polygon(pts) => polygon_inside_on_ray(pts, ray.u),
-            Shape::Round { .. } | Shape::Quadrilateral { .. } => self.shape_spans(&ray),
-        };
-        let between_blinders = self
-            .blinders
-            .as_ref()
-            .map_or((0.0, f64::INFINITY), |strip| strip.on_ray(ray.u));
-        intersect(&in_shape, &[between_blinders])
-            .iter()
-            .any(|span| span.0 < span.1)
-    }
-
-    /// Whether a point with `R < 0` and `X < 0` lies in the region.
-    fn operates_below_negative_r_axis(&self) -> bool {
         let mut directions = vec![Point::new(-1.0, 0.0), Point::new(0.0, -1.0)];
         directions.extend(self.all_boundaries().meeting_points());
         if let Shape::Round { discs, .. } = &self.shape {
@@ -935,32 +907,30 @@ impl Characteristic {
             .filter(|(turn, p)| turn.is_finite() && p.is_finite())
             .collect();
         turns.sort_by(|p, q| p.0.total_cmp(&q.0));
-        turns.windows(2).any(|pair| match *pair {
-            [(first, a), (second, b)] if first < second => self
-                .spans(&Ray::along(a.plus(b)))
+        let reaches = |direction: Point| {
+            self.spans(&Ray::along(direction))
                 .iter()
-                .any(|span| span.0 < span.1),
-            _ => false,
-        })
+                .any(|span| span.1 > 0.0)
+        };
+        // The negative X axis is the end of the quarter and not part of it.
+        let on_a_turn = turns.iter().any(|(_, p)| p.r < 0.0 && reaches(*p));
+        on_a_turn
+            || turns.windows(2).any(|pair| match *pair {
+                [(first, a), (second, b)] if first < second => reaches(a.plus(b)),
+                _ => false,
+            })
     }
 
     /// Radius at which the lines without an end are clipped in the R-X
     /// plot (architecture 17.5): three times the largest of the limit
-    /// magnitudes `limits` and the forward reach, all in the ohms of the
+    /// magnitudes `limits` and the largest distance of a point of the
+    /// shape as set from the origin, all in the ohms of the
     /// characteristic.
     ///
-    /// A `polygon` has no forward reach, and a circle that lies behind the
-    /// origin has one that is not greater than zero; architecture 17.5
-    /// does not say what is taken then. The largest distance of a point of
-    /// the shape from the origin is used in its place.
-    ///
     /// Errors: [`Argument::Limit`] when a limit is not finite, not greater
-    /// than zero or outside `1e-150` to `1e150` ohms.
+    /// than zero or outside `1e-100` to `1e100` ohms.
     pub fn plot_clip_radius(&self, limits: &[f64]) -> Result<f64, DistanceError> {
-        let mut largest = match self.shape.forward_reach() {
-            Some(reach) if reach > 0.0 => reach,
-            _ => self.extent,
-        };
+        let mut largest = self.extent;
         for limit in limits {
             largest = largest.max(checked_magnitude(*limit, Argument::Limit)?);
         }
@@ -990,7 +960,7 @@ impl Characteristic {
     /// the outline and has no such limit.
     ///
     /// Errors: [`Argument::ClipRadius`] when `clip_radius` is not finite,
-    /// not greater than zero or outside `1e-150` to `1e150` ohms, or when
+    /// not greater than zero or outside `1e-100` to `1e100` ohms, or when
     /// a coordinate of the drawing is not a finite number.
     pub fn plot(&self, clip_radius: f64) -> Result<CharacteristicPlot, DistanceError> {
         let clip = checked_magnitude(clip_radius, Argument::ClipRadius)?;
@@ -1028,7 +998,7 @@ impl Characteristic {
                     points.extend(arc_by_degrees(
                         reach,
                         load.positive_deg,
-                        load.negative_deg.max(-180.0),
+                        load.negative_deg,
                     ));
                     points.push(lower);
                     load_encroachment.push(open(points));
@@ -1089,25 +1059,21 @@ impl Characteristic {
 impl Polyline {
     /// The line multiplied by `scale` and then turned by the unit vector
     /// `turn`.
-    fn transformed_by(&self, scale: f64, turn: Point) -> Polyline {
+    fn turned_by(&self, turn: Point) -> Polyline {
         Polyline {
             points: self
                 .points
                 .iter()
                 .map(|p| {
                     Point::new(
-                        scale * (p.r * turn.r - p.x * turn.x) + 0.0,
-                        scale * (p.r * turn.x + p.x * turn.r) + 0.0,
+                        p.r * turn.r - p.x * turn.x + 0.0,
+                        p.r * turn.x + p.x * turn.r + 0.0,
                     )
                 })
                 .collect(),
             closed: self.closed,
             open_ended: self.open_ended,
         }
-    }
-
-    fn is_finite(&self) -> bool {
-        self.points.iter().all(|p| p.is_finite())
     }
 }
 
@@ -1184,7 +1150,7 @@ impl CharacteristicPlot {
 /// characteristic.
 ///
 /// Errors: [`Argument::Limit`] when `limit` is not finite, not greater
-/// than zero or outside `1e-150` to `1e150` ohms.
+/// than zero or outside `1e-100` to `1e100` ohms.
 pub fn limit_arc(limit: f64) -> Result<Polyline, DistanceError> {
     let limit = checked_magnitude(limit, Argument::Limit)?;
     let (start, end) = LIMIT_ARC_DEG;
@@ -1213,7 +1179,7 @@ pub fn limit_point(theta_deg: f64, limit: f64) -> Result<Point, DistanceError> {
 ///
 /// Errors: [`Argument::ThetaDeg`] and [`Argument::Limit`] as for
 /// [`limit_point`]; [`Argument::ClipRadius`] when `clip_radius` is not
-/// finite, not greater than zero, outside `1e-150` to `1e150` ohms or not
+/// finite, not greater than zero, outside `1e-100` to `1e100` ohms or not
 /// greater than `limit`.
 pub fn load_ray(theta_deg: f64, limit: f64, clip_radius: f64) -> Result<Polyline, DistanceError> {
     let start = limit_point(theta_deg, limit)?;

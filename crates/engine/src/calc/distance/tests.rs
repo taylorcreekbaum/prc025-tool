@@ -144,7 +144,7 @@ fn with_resistive(mut s: DistanceSettings, reach: f64, angle: f64) -> DistanceSe
 }
 
 fn built(s: &DistanceSettings) -> Characteristic {
-    characteristic(s).expect("the settings of this test are complete and valid")
+    characteristic(s, 1.0).expect("the settings of this test are complete and valid")
 }
 
 fn ray(s: &DistanceSettings, theta: f64) -> RayTest {
@@ -210,31 +210,32 @@ fn line_r(intercept: f64, angle_deg: f64, x: f64) -> f64 {
 fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
     let in_shape = match s.shape {
         DistanceShape::Mho => {
-            // Inside the circle whose diameter runs from Z_R to Z_F.
+            // Inside or on the circle whose diameter runs from Z_R to Z_F.
             let (f, b) = ends(s);
             let (cr, cx) = ((f.0 + b.0) / 2.0, (f.1 + b.1) / 2.0);
             let radius = math::hypot(f.0 - b.0, f.1 - b.1) / 2.0;
-            math::hypot(r - cr, x - cx) < radius
+            math::hypot(r - cr, x - cx) <= radius
         }
         DistanceShape::Lens => {
-            // |arg((Z_F - Z) / (Z - Z_R))| < comparator angle.
+            // |arg((Z_F - Z) / (Z - Z_R))| <= comparator angle, and the two
+            // points Z_F and Z_R themselves.
             let (f, b) = ends(s);
             let (ar, ax) = (f.0 - r, f.1 - x);
             let (br, bx) = (r - b.0, x - b.1);
             let den = br * br + bx * bx;
             if den == 0.0 || (ar == 0.0 && ax == 0.0) {
-                false
+                true
             } else {
                 // (a / b) = a conj(b) / |b|^2
                 let re = (ar * br + ax * bx) / den;
                 let im = (ax * br - ar * bx) / den;
-                atan2_deg(im, re).abs() < s.comparator_angle_deg.unwrap()
+                atan2_deg(im, re).abs() <= s.comparator_angle_deg.unwrap()
             }
         }
         DistanceShape::Quadrilateral => {
             let (reach, offset) = (s.reach.unwrap(), s.offset.unwrap());
             let (rr, mta) = (s.resistive_reach.unwrap(), s.mta_deg.unwrap());
-            -offset < x && x < reach && line_r(-rr, mta, x) < r && r < line_r(rr, mta, x)
+            -offset <= x && x <= reach && line_r(-rr, mta, x) <= r && r <= line_r(rr, mta, x)
         }
         DistanceShape::Polygon => {
             let n = s.polygon.len();
@@ -258,7 +259,7 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
                     b.resistive_reach.unwrap() / math::sin(angle.to_radians())
                 }
             };
-            line_r(-intercept, angle, x) < r && r < line_r(intercept, angle, x)
+            line_r(-intercept, angle, x) <= r && r <= line_r(intercept, angle, x)
         }
     };
     let arg = atan2_deg(x, r);
@@ -270,13 +271,13 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
             negative_angle_deg,
         }) => {
             math::hypot(r, x) > reach.unwrap()
-                && negative_angle_deg.unwrap() <= arg
-                && arg <= positive_angle_deg.unwrap()
+                && negative_angle_deg.unwrap() < arg
+                && arg < positive_angle_deg.unwrap()
         }
         Some(LoadEncroachment::ResistiveReach {
             resistive_reach,
             angle_deg,
-        }) => r > resistive_reach.unwrap() && arg.abs() <= angle_deg.unwrap(),
+        }) => r > resistive_reach.unwrap() && arg.abs() < angle_deg.unwrap(),
     };
     in_shape && between_blinders && !in_load_region
 }
@@ -2368,7 +2369,7 @@ fn random_settings(rng: &mut Lcg) -> DistanceSettings {
 }
 
 /// Settings that are valid more often than `random_settings`: lengths
-/// between 1e-3 and 1e3, angles inside their ranges.
+/// between 1e-3 and 1e3, angles inside their ranges and at their ends.
 fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
     let length = |rng: &mut Lcg| power(10.0_f64, 6.0 * rng.next() - 3.0);
     let mut s = random_settings(rng);
@@ -2377,9 +2378,9 @@ fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
     s.offset_form = OffsetForm::ForwardReachAndReverseOffset;
     s.resistive_reach = Some(length(rng));
     let any_mta = 30.0 + 60.0 * rng.next();
-    s.mta_deg = Some(rng.pick(&[90.0, 85.0, 60.0, 1.0e-3, any_mta]));
+    s.mta_deg = Some(rng.pick(&[90.0, 85.0, 60.0, 1.0, any_mta]));
     let any_comparator = 1.0 + 178.0 * rng.next();
-    s.comparator_angle_deg = Some(rng.pick(&[90.0, 1.0e-6, 179.0, any_comparator]));
+    s.comparator_angle_deg = Some(rng.pick(&[90.0, 1.0, 179.0, any_comparator]));
     let size = length(rng);
     let corners = 3 + (rng.next() * 6.0) as usize;
     // Corners in order of angle about a centre: no edge crosses another.
@@ -2397,7 +2398,7 @@ fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
     if let Some(b) = &mut s.blinders {
         b.resistive_reach = Some(length(rng));
         let any_angle = 5.0 + 85.0 * rng.next();
-        b.angle_deg = Some(rng.pick(&[90.0, 1.0e-3, any_angle]));
+        b.angle_deg = Some(rng.pick(&[90.0, 1.0, any_angle]));
     }
     match &mut s.load_encroachment {
         Some(LoadEncroachment::ImpedanceArc {
@@ -2407,7 +2408,7 @@ fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
         }) => {
             *reach = Some(length(rng));
             *positive_angle_deg = Some(1.0 + 88.0 * rng.next());
-            *negative_angle_deg = Some(-200.0 * rng.next());
+            *negative_angle_deg = Some(-90.0 * rng.next());
         }
         Some(LoadEncroachment::ResistiveReach {
             resistive_reach,
@@ -2530,7 +2531,7 @@ fn no_input_makes_a_function_panic_or_return_a_non_finite_number() {
         } else {
             random_valid_settings(&mut rng)
         };
-        match characteristic(&s) {
+        match characteristic(&s, 1.0) {
             Ok(c) => {
                 built_count += 1;
                 exercise(&c, &mut rng);
@@ -2548,18 +2549,21 @@ fn no_input_makes_a_function_panic_or_return_a_non_finite_number() {
             }
             Err(other) => panic!("unexpected error {other:?}"),
         }
-        if let Ok(scaled) = scaled_settings(&s, rng.awkward()) {
-            // A length that was a finite number is one after scaling.
-            for (before, after) in [
-                (s.reach, scaled.reach),
-                (s.offset, scaled.offset),
-                (s.resistive_reach, scaled.resistive_reach),
-            ] {
-                assert_eq!(
-                    before.is_some_and(f64::is_finite),
-                    after.is_some_and(f64::is_finite)
-                );
+        // The same settings with a factor of any kind: built only with a
+        // factor from 1e-100 to 1e100, and then as large as the factor
+        // makes it.
+        let factor = rng.awkward();
+        match characteristic(&s, factor) {
+            Ok(c) => {
+                assert!((1.0e-100..=1.0e100).contains(&factor), "{factor}");
+                assert!(c.extent.is_finite() && c.extent > 0.0);
+                assert_finite_ray(&c.ray_test(360.0 * rng.next()).unwrap());
             }
+            Err(DistanceError::Argument { argument, .. }) => {
+                assert_eq!(argument, Argument::Factor);
+                assert!(!(1.0e-100..=1.0e100).contains(&factor), "{factor}");
+            }
+            Err(DistanceError::Settings(_)) => {}
         }
         if round % 16 == 1 {
             let limits = [
@@ -2604,15 +2608,15 @@ fn random_valid_characteristics_agree_with_the_rule_as_written() {
         // Comparator angles and inclinations at the edge of their ranges are
         // covered by the closed-form tests; here they would need a wider
         // margin at the ends of the intervals.
-        if s.mta_deg.unwrap() < 1.0
-            || s.comparator_angle_deg.unwrap() < 1.0
+        if s.mta_deg.unwrap() <= 1.0
+            || s.comparator_angle_deg.unwrap() <= 1.0
             || s.blinders
                 .as_ref()
-                .is_some_and(|b| b.angle_deg.unwrap() < 1.0)
+                .is_some_and(|b| b.angle_deg.unwrap() <= 1.0)
         {
             continue;
         }
-        let Ok(c) = characteristic(&s) else { continue };
+        let Ok(c) = characteristic(&s, 1.0) else { continue };
         tested += 1;
         for _ in 0..8 {
             let theta = 360.0 * rng.next() - 180.0;
@@ -3714,7 +3718,7 @@ fn corner_of_load_region_and_blinder_next_to_the_origin() {
 // ---------------------------------------------------------------------------
 
 fn problems(s: &DistanceSettings) -> SettingsProblems {
-    match characteristic(s) {
+    match characteristic(s, 1.0) {
         Err(DistanceError::Settings(p)) => p,
         other => panic!("settings problems expected, got {other:?}"),
     }
@@ -3725,7 +3729,7 @@ const fn point_field(index: usize, coordinate: Coordinate) -> DistanceField {
 }
 
 fn invalid_reason(s: &DistanceSettings, field: DistanceField) -> Option<InvalidReason> {
-    match characteristic(s) {
+    match characteristic(s, 1.0) {
         Err(DistanceError::Settings(p)) => p
             .invalid
             .iter()
@@ -3764,11 +3768,11 @@ fn settings_not_entered_are_missing_inputs() {
         r: f64::NAN,
         x: 0.0,
     }];
-    assert!(characteristic(&s).is_ok());
+    assert!(characteristic(&s, 1.0).is_ok());
     // Polygon: no corners entered. Nothing else is needed.
     let p = problems(&polygon(&[]));
     assert_eq!(p.missing, vec![F::Polygon]);
-    assert!(characteristic(&polygon(&P1)).is_ok());
+    assert!(characteristic(&polygon(&P1), 1.0).is_ok());
     // Blinders and load encroachment that are present must be complete.
     let mut s = mho(10.0, 2.0, 75.0);
     s.blinders = Some(Blinders::default());
@@ -3852,9 +3856,9 @@ fn settings_out_of_range_are_invalid_inputs() {
         &lens(8.0, -0.1, 85.0, 60.0),
         F::Offset
     )));
-    assert!(characteristic(&mho_diameter(8.0, -0.1, 85.0)).is_ok());
-    assert!(characteristic(&mho_diameter(8.0, 0.1, 85.0)).is_ok());
-    assert!(characteristic(&lens_diameter(8.0, -0.1, 85.0, 60.0)).is_ok());
+    assert!(characteristic(&mho_diameter(8.0, -0.1, 85.0), 1.0).is_ok());
+    assert!(characteristic(&mho_diameter(8.0, 0.1, 85.0), 1.0).is_ok());
+    assert!(characteristic(&lens_diameter(8.0, -0.1, 85.0, 60.0), 1.0).is_ok());
     assert_eq!(
         invalid_reason(&mho_diameter(8.0, f64::NAN, 85.0), F::Offset),
         Some(InvalidReason::NotFinite)
@@ -3871,7 +3875,7 @@ fn settings_out_of_range_are_invalid_inputs() {
             })
         );
     }
-    assert!(characteristic(&mho(8.0, 0.0, 90.0)).is_ok());
+    assert!(characteristic(&mho(8.0, 0.0, 90.0), 1.0).is_ok());
     // Comparator angle: greater than 0 and less than 180.
     for angle in [0.0, 180.0, -60.0, 200.0] {
         assert!(out_of_range(invalid_reason(
@@ -3905,7 +3909,7 @@ fn settings_out_of_range_are_invalid_inputs() {
         &b(2.0, 90.5),
         F::BlindersAngleDeg
     )));
-    assert!(characteristic(&b(2.0, 90.0)).is_ok());
+    assert!(characteristic(&b(2.0, 90.0), 1.0).is_ok());
     // Load encroachment. The negative angle has one bound: not above 0.
     let arc = |reach: f64, pos: f64, neg: f64| with_arc(mho(8.0, 0.0, 85.0), reach, pos, neg);
     assert!(out_of_range(invalid_reason(
@@ -3931,7 +3935,7 @@ fn settings_out_of_range_are_invalid_inputs() {
     );
     for negative in [0.0, -90.0, -90.5, -120.0, -180.0, -1.0e6] {
         assert!(
-            characteristic(&arc(4.0, 30.0, negative)).is_ok(),
+            characteristic(&arc(4.0, 30.0, negative), 1.0).is_ok(),
             "negativeAngleDeg {negative}"
         );
     }
@@ -3991,8 +3995,8 @@ fn every_value_the_catalogue_admits_is_evaluated() {
         assert!(cmp.met);
         assert_close(cmp.margin_percent, 13.397_459_621_556_14, 1.0e-12);
     }
-    assert!(characteristic(&mho(8.0, 2.0e9, 85.0)).is_ok());
-    assert!(characteristic(&mho_diameter(8.0, -2.0e9, 85.0)).is_ok());
+    assert!(characteristic(&mho(8.0, 2.0e9, 85.0), 1.0).is_ok());
+    assert!(characteristic(&mho_diameter(8.0, -2.0e9, 85.0), 1.0).is_ok());
     // A limit of any size.
     let c = built(&mho(8.0, 0.0, 85.0));
     assert!(c.compare_with_limit(55.0, 1.0e12).unwrap().met);
@@ -4045,8 +4049,8 @@ fn every_value_the_catalogue_admits_is_evaluated() {
             Some(InvalidReason::NotRepresentable)
         );
     }
-    assert!(characteristic(&mho(1.0e-150, 0.0, 85.0)).is_ok());
-    assert!(characteristic(&mho(1.0e150, 0.0, 85.0)).is_ok());
+    assert!(characteristic(&mho(1.0e-150, 0.0, 85.0), 1.0).is_ok());
+    assert!(characteristic(&mho(1.0e150, 0.0, 85.0), 1.0).is_ok());
     assert_eq!(
         invalid_reason(&mho(8.0, 1.0e-151, 85.0), F::Offset),
         Some(InvalidReason::NotRepresentable)
@@ -4236,7 +4240,7 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
     for off_the_line in [1.0e-13, 1.0e-12, 1.0e-10] {
         let third = (3.4, 3.0 + off_the_line);
         assert!(
-            characteristic(&polygon(&[(1.1, 0.7), (2.3, 1.9), third])).is_ok(),
+            characteristic(&polygon(&[(1.1, 0.7), (2.3, 1.9), third]), 1.0).is_ok(),
             "{off_the_line}"
         );
     }
@@ -4315,7 +4319,7 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
         (2.0, 0.0),
         (2.0, 2.0),
         (0.0, 2.0)
-    ]))
+    ]), 1.0)
     .is_ok());
     let mut repeated = P3.to_vec();
     repeated.insert(3, P3[3]);
@@ -4493,7 +4497,7 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
         c.ray_test(55.0).unwrap()
     );
     // The error has a readable text.
-    let text = characteristic(&DistanceSettings::default())
+    let text = characteristic(&DistanceSettings::default(), 1.0)
         .unwrap_err()
         .to_string();
     assert!(text.contains("3 setting(s) not entered"), "{text}");
@@ -4662,7 +4666,7 @@ fn scaled_settings_refuses_a_length_it_would_lose() {
     for factor in [5.0e-151, 5.0e149] {
         let scaled = scaled_settings(&mho(2.0, 0.0, 85.0), factor).unwrap();
         assert_eq!(scaled.reach, Some(2.0 * factor));
-        assert!(characteristic(&scaled).is_ok(), "factor {factor}");
+        assert!(characteristic(&scaled, 1.0).is_ok(), "factor {factor}");
     }
     assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 4.9e-151), lost);
     assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 5.1e149), lost);
@@ -4808,7 +4812,7 @@ fn hard_ranges_agree_with_the_catalogue() {
                     .is_none_or(|m| value < m || (spec.max_inclusive && value == m));
             // The kernel refuses exactly what the catalogue refuses, and
             // with the bounds of the catalogue.
-            match characteristic(&settings_with(field, value)) {
+            match characteristic(&settings_with(field, value), 1.0) {
                 Ok(_) => assert!(allowed_by_catalogue, "{} = {value} is evaluated", spec.path),
                 Err(DistanceError::Settings(p)) => {
                     assert!(
@@ -4903,15 +4907,15 @@ fn outline_of_random_characteristics_encloses_the_operating_region() {
     let (mut tested, mut points, mut operating) = (0, 0, 0);
     for _ in 0..30000 {
         let s = random_valid_settings(&mut rng);
-        if s.mta_deg.unwrap() < 1.0
+        if s.mta_deg.unwrap() <= 1.0
             || !(20.0..=160.0).contains(&s.comparator_angle_deg.unwrap())
             || s.blinders
                 .as_ref()
-                .is_some_and(|b| b.angle_deg.unwrap() < 1.0)
+                .is_some_and(|b| b.angle_deg.unwrap() <= 1.0)
         {
             continue;
         }
-        let Ok(c) = characteristic(&s) else { continue };
+        let Ok(c) = characteristic(&s, 1.0) else { continue };
         let plot = c.plot(3.0 * c.extent).unwrap();
         let loops = &plot.operating_region;
         for line in loops {
@@ -5207,7 +5211,7 @@ fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
     let (mut yes, mut found_for_yes, mut no) = (0, 0, 0);
     for _ in 0..6000 {
         let s = random_valid_settings(&mut rng);
-        let Ok(c) = characteristic(&s) else { continue };
+        let Ok(c) = characteristic(&s, 1.0) else { continue };
         let answer = c.operates_for_export_when_reversed();
         let mut found = false;
         for i in 0..48 {

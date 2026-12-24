@@ -3,7 +3,7 @@
 //! (architecture 12.2), the bound on the reach setting (architecture 10.2)
 //! and the comparison with the plain circle (architecture 12.3).
 
-use super::build::{characteristic, representable, scaled_settings, Round, Shape};
+use super::build::{characteristic, Round, Shape, REACH_RANGE};
 use super::geom::{intersect, polygon_on_ray, union, Axis, Ray, Span};
 use super::{
     Argument, ArgumentProblem, Characteristic, DistanceError, LimitComparison, LimitOnRay, RayTest,
@@ -11,12 +11,19 @@ use super::{
 use crate::calc::compare::{compare, is_above, is_at_least, is_below, Requirement};
 use crate::model::DistanceSettings;
 
-/// Most decimals of a bound: with more, a power of ten or a count of steps
-/// would no longer be an exact double.
-const MAX_DECIMALS: u32 = 15;
+/// Most decimals of a bound: one step is then the smallest reach of
+/// architecture 19.3 (0.000001), and the largest reach (1 000 000) is
+/// `10^12` steps, so that every count of steps and every power of ten is an
+/// exact double. Architecture 17.4 asks for 5 at most.
+const MAX_DECIMALS: u32 = 6;
 
-/// Largest count of steps the search of [`reach_bound`] goes to.
-const MAX_STEPS: u64 = 1_000_000_000_000_000;
+/// Smallest and largest value of an argument that is a magnitude in ohms
+/// or a factor between two units of ohms: a limit, a clip radius, the
+/// factor of [`characteristic`]. They are no fields and have no range in
+/// the catalogue; a value outside this range is no impedance and no ratio
+/// of any plant and is refused by name. With it and the ranges of
+/// architecture 19.3 no product the kernel forms leaves double precision.
+const MAGNITUDE_RANGE: (f64, f64) = (1.0e-100, 1.0e100);
 
 /// Checks an angle argument.
 pub(super) fn checked_angle(deg: f64, argument: Argument) -> Result<f64, DistanceError> {
@@ -30,13 +37,13 @@ pub(super) fn checked_angle(deg: f64, argument: Argument) -> Result<f64, Distanc
     }
 }
 
-/// Checks an impedance magnitude that must be greater than zero.
+/// Checks a magnitude or a factor that must be greater than zero.
 pub(super) fn checked_magnitude(value: f64, argument: Argument) -> Result<f64, DistanceError> {
     let problem = if !value.is_finite() {
         ArgumentProblem::NotFinite
     } else if value <= 0.0 {
         ArgumentProblem::NotPositive
-    } else if !representable(value) {
+    } else if !(MAGNITUDE_RANGE.0..=MAGNITUDE_RANGE.1).contains(&value) {
         ArgumentProblem::NotRepresentable
     } else {
         return Ok(value);
@@ -127,12 +134,15 @@ impl Characteristic {
     /// straight line, the angle limits and the reach of the load region.
     /// Nothing is sampled and nothing is compared with a tolerance. The ray
     /// is in the plane of the characteristic as entered: for the reversed
-    /// orientation of architecture 12.1 pass `theta_deg - 180`.
+    /// orientation of architecture 12.1 pass `theta_deg - 180`, and for a
+    /// characteristic turned by the angle of delta CTs (architecture 11.2)
+    /// subtract that angle.
     ///
-    /// Boundary points of the shape and of the blinders count (module
-    /// documentation, "Boundaries"). The origin alone is no interval: a
-    /// characteristic that the ray leaves at the origin has `rho_max` = 0
-    /// and no interval.
+    /// The operating region holds its boundary (architecture 12.1): the
+    /// intervals are given with their end points, and a ray that only
+    /// touches the region has an interval of one point. The origin alone
+    /// is no interval: a characteristic that the ray leaves at the origin
+    /// has `rho_max` = 0 and no interval.
     ///
     /// Every distance is a finite number: each shape that
     /// [`characteristic`] accepts is bounded, with corners, centres and
@@ -169,8 +179,7 @@ impl Characteristic {
     ///
     /// Errors: [`Argument::ThetaDeg`] as for [`Characteristic::ray_test`];
     /// [`Argument::Limit`] when the limit is not finite, not greater than
-    /// zero or outside `1e-150` to `1e150` ohms, or the margin is not a
-    /// finite number.
+    /// zero or outside `1e-100` to `1e100` ohms.
     pub fn compare_with_limit(
         &self,
         theta_deg: f64,
@@ -191,8 +200,10 @@ impl Characteristic {
     }
 
     /// The axis and the reverse reach `o` of a `mho` that contains the
-    /// origin (on its circle included), for which architecture 12.2 reports
-    /// `Limit.maxReachAtMta` and architecture 10.2 `Limit.inSettingUnit`.
+    /// origin, for which architecture 12.2 reports `Limit.maxReachAtMta`
+    /// and architecture 10.2 `Limit.inSettingUnit`. A circle through the
+    /// origin contains it, also when its other end lies behind the origin
+    /// (`Z_F` = 0).
     fn mho_around_origin(&self) -> Option<(&Axis, f64)> {
         match &self.shape {
             Shape::Round {
@@ -217,19 +228,21 @@ impl Characteristic {
     /// with `d = MTA - theta` and `o` the reverse reach (0 through the
     /// origin). It is the forward reach at which the circle on the diameter
     /// from `Z_R` (kept as set) to `Z_F` passes through the limit point.
-    /// Blinders and load encroachment are not part of the formula.
+    /// Blinders and load encroachment are not part of the formula. For the
+    /// reversed orientation pass `theta_deg - 180`, as for
+    /// [`Characteristic::ray_test`].
     ///
-    /// `None`: the shape is not `mho`, the circle does not contain the
-    /// origin, or the formula has no value that is finite and greater than
-    /// zero (`z cos d + o <= 0`: no forward reach takes the circle to the
-    /// limit point; `z + o cos d <= 0`: the reverse reach alone reaches
-    /// it). The rule does not say what is reported in the last case; the
-    /// comparison of [`Characteristic::compare_with_limit`] decides the
-    /// option either way.
+    /// `None`, as architecture 12.2 has it: the shape is not `mho`, the
+    /// circle does not contain the origin, or the formula has no value
+    /// greater than zero (`z cos d + o <= 0`: no forward reach takes the
+    /// circle to the limit point; `z + o cos d <= 0`: the reverse reach
+    /// alone reaches it). The comparison of
+    /// [`Characteristic::compare_with_limit`] decides the option either
+    /// way.
     ///
     /// Errors: [`Argument::ThetaDeg`] when the angle is not finite;
     /// [`Argument::Limit`] when the limit is not finite, not greater than
-    /// zero or outside `1e-150` to `1e150` ohms.
+    /// zero or outside `1e-100` to `1e100` ohms.
     pub fn max_reach_at_mta(
         &self,
         theta_deg: f64,
@@ -252,19 +265,13 @@ impl Characteristic {
 
     /// The question of architecture 12.3 for the limit `limit` at the angle
     /// `theta_deg` (degrees): true when the shape is `quadrilateral` or
-    /// `polygon`, or when a mho circle through the origin with the same
-    /// forward reach and angle, without blinders and load encroachment,
-    /// would not meet the limit. Its reach along the ray is
-    /// `forward reach x cos(MTA - theta)`, not below 0, and it is compared
-    /// by the rule of architecture 10.2. `characteristic-reshaped` is
-    /// raised when this is true for the governing option and that option
-    /// is met.
-    ///
-    /// The forward reach is the position of `Z_F`. Where `Z_F` lies behind
-    /// the origin (form `diameterAndOffset` with `offset + reach <= 0`) the
-    /// plain circle does not reach along any ray within 90 degrees of the
-    /// maximum torque angle; the rule does not define "the same forward
-    /// reach" for that case.
+    /// `polygon`, or when the plain circle, the circle whose diameter runs
+    /// from the origin to `Z_F`, would not meet the limit. Its reach along
+    /// the ray is `zf x cos(MTA - theta)` where that is greater than 0 and
+    /// 0 otherwise, `zf` being the signed position of `Z_F` on the line at
+    /// the maximum torque angle; it is compared by the rule of
+    /// architecture 10.2. `characteristic-reshaped` is raised when this is
+    /// true for the governing option and that option is met.
     ///
     /// Errors: as [`Characteristic::max_reach_at_mta`].
     pub fn is_reshaped(&self, theta_deg: f64, limit: f64) -> Result<bool, DistanceError> {
@@ -290,7 +297,7 @@ impl Characteristic {
 ///
 /// - `settings`: the element as entered, in the unit of its settings.
 /// - `factor`: what a length in that unit is multiplied by to give the
-///   ohms of the limits (architecture 11.2; as for [`scaled_settings`]).
+///   ohms of the limits (as for [`characteristic`]).
 /// - `decimals`: the decimals of architecture 17.4 for the unit of the
 ///   setting (3 for `secondaryOhms`, 4 for `primaryOhms`, 5 for `perUnit`,
 ///   2 for `percent`).
@@ -307,14 +314,14 @@ impl Characteristic {
 /// `None`, as architecture 10.2 has it, for every characteristic that is
 /// not a `mho` containing the origin. Also `None` when no single number is
 /// the requirement: `limits` is empty, the smallest step already fails
-/// (the reverse reach alone reaches a limit), or every reach up to
-/// `10^15` steps meets the limits (blinders, load encroachment or the
-/// direction of the ray keep the element from reaching them).
+/// (the reverse reach alone reaches a limit), or every reach up to the
+/// largest one of architecture 19.3 meets the limits (blinders, load
+/// encroachment or the direction of the ray keep the element from reaching
+/// them).
 ///
-/// Errors: those of [`scaled_settings`] and [`characteristic`] for the
-/// element as entered; [`Argument::ThetaDeg`] and [`Argument::Limit`] for
-/// an entry of `limits` that cannot be used; [`Argument::Decimals`] when
-/// `decimals` is above 15.
+/// Errors: those of [`characteristic`] for the element as entered;
+/// [`Argument::ThetaDeg`] and [`Argument::Limit`] for an entry of `limits`
+/// that cannot be used; [`Argument::Decimals`] when `decimals` is above 6.
 pub fn reach_bound(
     settings: &DistanceSettings,
     factor: f64,
@@ -327,7 +334,7 @@ pub fn reach_bound(
             problem: ArgumentProblem::NotRepresentable,
         });
     }
-    let entered = characteristic(&scaled_settings(settings, factor)?)?;
+    let entered = characteristic(settings, factor)?;
     for entry in limits {
         checked_angle(entry.theta_deg, Argument::ThetaDeg)?;
         checked_magnitude(entry.limit, Argument::Limit)?;
@@ -337,12 +344,14 @@ pub fn reach_bound(
     }
     // 10^decimals by multiplication: exact, and the same on every platform.
     let steps_per_unit = (0..decimals).fold(1.0, |power, _| power * 10.0);
+    // The largest reach of architecture 19.3 as a count of steps.
+    let largest = (REACH_RANGE.1 * steps_per_unit) as u64;
     // Whether a reach of `steps` steps meets every limit; `None` when the
     // comparison cannot be made for it.
     let meets = |steps: u64| -> Option<bool> {
         let mut candidate = settings.clone();
         candidate.reach = Some(steps as f64 / steps_per_unit);
-        let built = characteristic(&scaled_settings(&candidate, factor).ok()?).ok()?;
+        let built = characteristic(&candidate, factor).ok()?;
         for entry in limits {
             if !built
                 .compare_with_limit(entry.theta_deg, entry.limit)
@@ -356,7 +365,8 @@ pub fn reach_bound(
     };
     // The circles for a larger reach contain those for a smaller one, so
     // the reaches that meet the limits are those up to one value. Double
-    // the count of steps until one fails, then halve the gap.
+    // the count of steps until one fails, then halve the gap. The doubling
+    // ends at the largest reach of architecture 19.3.
     let mut met = 0;
     let mut failed = 1;
     loop {
@@ -366,11 +376,11 @@ pub fn reach_bound(
         if !ok {
             break;
         }
-        met = failed;
-        if failed > MAX_STEPS / 2 {
+        if failed == largest {
             return Ok(None);
         }
-        failed *= 2;
+        met = failed;
+        failed = (failed * 2).min(largest);
     }
     while failed - met > 1 {
         let middle = met + (failed - met) / 2;

@@ -5,9 +5,9 @@
 //! Everything here is private to the kernel. Angles are in degrees. No
 //! function compares with a tolerance. Two decisions are taken with the
 //! bound on the rounding error of the number they read, to the side of the
-//! larger reach: whether a ray meets a corner of a polygon
-//! ([`CORNER_ROUNDING`]) and whether it touches a circle
-//! ([`TANGENT_ROUNDING`]).
+//! larger reach (architecture 12.2): whether a ray meets a corner of a
+//! polygon ([`CORNER_ROUNDING`]) and whether, and how far out, it meets a
+//! circle it does not start in ([`TANGENT_ROUNDING`]).
 
 use super::trig::sin_cos_deg;
 use super::Point;
@@ -40,7 +40,9 @@ const CORNER_ROUNDING: f64 = 4.0 * f64::EPSILON;
 ///
 /// A ray that passes the circle within the bound cannot be told from a
 /// tangent and touches the circle, for the same reason as a ray aimed at a
-/// corner.
+/// corner. A ray that cuts the circle has its chord taken with the same
+/// bound on the long side, so that the far crossing is never nearer than
+/// the one of exact arithmetic.
 const TANGENT_ROUNDING: f64 = 10.0 * f64::EPSILON;
 
 impl Point {
@@ -262,26 +264,19 @@ pub(super) struct Disc {
 }
 
 impl Disc {
-    /// Builds the disc on the axis with unit vector `e`; `None` when a
-    /// coefficient, the centre or the radius is not finite, or `a` or `g`
-    /// is not greater than zero.
-    pub(super) fn new(a: f64, along: f64, across: f64, c: f64, g: f64, e: Point) -> Option<Self> {
+    /// The disc on the axis with unit vector `e`. `a` and `g` are greater
+    /// than zero and every coefficient is finite: the caller forms them
+    /// from settings inside the ranges of architecture 19.3.
+    pub(super) fn new(a: f64, along: f64, across: f64, c: f64, g: f64, e: Point) -> Self {
         let w = Point::new(e.x, -e.r);
-        let disc = Self {
+        Self {
             a,
             along,
             across,
             c,
             g,
             b: e.scaled(along).plus(w.scaled(across)),
-        };
-        let ok = a > 0.0
-            && g > 0.0
-            && [a, along, across, c, g, disc.radius()]
-                .iter()
-                .all(|v| v.is_finite())
-            && disc.center().is_finite();
-        ok.then_some(disc)
+        }
     }
 
     pub(super) fn center(&self) -> Point {
@@ -316,17 +311,26 @@ impl Disc {
             // the ray), b^2 - 4ac = g^2 - k^2, which is formed without
             // cancellation as (g - k)(g + k).
             let k = (self.along * sin_d - self.across * cos_d).abs();
+            let rounding = TANGENT_ROUNDING * (self.along.abs() + self.across.abs());
             if k > self.g {
                 // The ray passes the circle. When it does so by less than
                 // the rounding of k it touches: at -b / 2a, the foot of the
                 // centre on the line of the ray.
-                let rounding = TANGENT_ROUNDING * (self.along.abs() + self.across.abs());
                 let foot = -0.5 * b / a;
                 return (k - self.g <= rounding)
                     .then(|| forward_part(foot, foot))
                     .flatten();
             }
-            (self.g - k) * (self.g + k)
+            // The ray cuts the circle. `g - k` is known to within the same
+            // rounding, and next to a tangent that is all of it: the chord
+            // is taken at the upper end of what `g - k` can be, so that
+            // the far crossing is never nearer than the exact one. Away
+            // from a tangent this moves the crossing by a few units in the
+            // last place of its distance from the origin; next to a
+            // tangent, where double precision does not hold it better, by
+            // up to `1e-7` of the larger of the radius and the distance of
+            // the centre.
+            (self.g - k + rounding) * (self.g + k)
         };
         // Roots without cancellation: q carries the larger magnitude.
         let q = -0.5 * (b + discriminant.sqrt().copysign(b));
@@ -474,11 +478,4 @@ pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
     spans.extend(cuts.iter().map(|t| (*t, *t)));
     spans.extend(along);
     normalise(spans)
-}
-
-/// The part of the ray along the unit vector `u` inside the polygon as
-/// architecture 12.1 writes it: without the edges.
-pub(super) fn polygon_inside_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
-    let (cuts, along) = polygon_meets(pts, u);
-    polygon_pieces(pts, u, &cuts, &along)
 }

@@ -3,11 +3,12 @@
 //! # What the kernel does
 //!
 //! - [`characteristic`] builds the operating region of a phase distance
-//!   element from [`DistanceSettings`](crate::model::DistanceSettings)
-//!   (architecture 12.1): the shape, then the blinders, then load
-//!   encroachment. A setting that is not entered and a setting that cannot
-//!   be used come back as a [`DistanceError`] that names the field, never
-//!   as a guess.
+//!   element from [`DistanceSettings`](crate::model::DistanceSettings) as
+//!   entered and the factor that converts its lengths to the ohms of the
+//!   test (architecture 12.1 and 12.2): the shape, then the blinders, then
+//!   load encroachment. A setting that is not entered and a setting that
+//!   cannot be used come back as a [`DistanceError`] that names the field,
+//!   never as a guess.
 //! - [`Characteristic::ray_test`] gives the set of distances along a ray
 //!   from the origin at which the element operates, from the crossings of
 //!   the ray with every boundary (architecture 12.2, steps 1 and 2).
@@ -25,56 +26,59 @@
 //!
 //! # Conventions
 //!
-//! - **Units.** The kernel has no unit of its own: every length of one call
-//!   is in the same ohms, and so is every result. The caller converts the
-//!   entered settings first (architecture 11.2); [`scaled_settings`]
-//!   multiplies every length of a `DistanceSettings` by one factor for that
-//!   purpose. The `unit` field of the settings is not read.
+//! - **Units.** The settings are read in the unit in which they are
+//!   entered and every value is held against its hard range as entered
+//!   (architecture 19.3, item 10). [`characteristic`] then multiplies every
+//!   length by the one factor the caller gives: the conversion of
+//!   architecture 11.2 to primary ohms, the plane in which architecture
+//!   12.2 makes the test. From there on every length of the characteristic,
+//!   every limit and every result is in those ohms. The `unit` field of the
+//!   settings is not read.
 //! - **Plane.** `R` is the horizontal axis, `X` the vertical axis, angles
 //!   are in degrees counter-clockwise from the +R axis. The characteristic
 //!   is built in the element's own forward direction, as entered.
 //! - **Orientation.** The kernel does not turn the characteristic. The test
 //!   of the characteristic turned by an angle `a` (180 degrees for the
-//!   *reversed* orientation of architecture 12.1) is the test of the
-//!   characteristic as entered along the ray at `theta - a`. Plot geometry
-//!   is turned with [`CharacteristicPlot::transformed`].
-//! - **Boundaries.** Architecture 12.1 writes the shape and the blinders
-//!   with "inside" and "between" and architecture 12.2 takes "the largest
-//!   value" of the distances on the ray, which the open region does not
-//!   have; the formula `reach x cos(MTA - theta)` of the same section is the
-//!   distance of the boundary. The kernel reads it so: `rho_max` is the
-//!   distance of the farthest boundary point, the intervals are given with
-//!   their end points, and a ray that only touches the shape or the
-//!   blinders (along an edge, through a corner, tangent to a circle) reaches
-//!   the point of contact. Of the readings the rules allow this one gives
-//!   the largest reach, so it cannot make a setting pass. The load region is
-//!   removed as it is written: its angle limits belong to it, its near
-//!   boundary (`|Z| = reach`, `R = resistiveReach`) does not.
+//!   *reversed* orientation of architecture 12.1, the angle of delta CTs of
+//!   architecture 11.2) is the test of the characteristic as entered along
+//!   the ray at `theta - a`. Plot geometry is turned with
+//!   [`CharacteristicPlot::transformed`].
+//! - **Boundaries.** The operating region holds its boundary (architecture
+//!   12.1): the element operates on the outline of its shape and on its
+//!   blinders, and the load region holds none of its own boundary, neither
+//!   its near boundary (`|Z| = reach`, `R = resistiveReach`) nor its angle
+//!   limits. `rho_max` is therefore the distance of the farthest boundary
+//!   point on the ray, the intervals are given with their end points, and a
+//!   ray that only touches the region (along an edge, through a corner,
+//!   tangent to a circle, on an angle limit of the load region) reaches the
+//!   point of contact. Of the two sides of every boundary this is the one
+//!   with the larger reach, so that no boundary can make a setting pass.
 //!   [`Characteristic::operates_for_export_when_reversed`] asks for a point
-//!   of the region as it is written, so that an element whose
-//!   characteristic only touches the tested quarter of the plane is not
-//!   kept in the study by its boundary.
+//!   of the same closed region, so that no boundary takes an element out of
+//!   the study either.
 //! - **No tolerance.** The one rule about nearly equal numbers is that of
 //!   architecture 10.2 (a margin smaller than `1e-10` % is 0 and the option
-//!   is not met); it is applied in one function, which every comparison of
-//!   the kernel calls. Every other decision is taken on the numbers as they
-//!   are computed in double precision, with the three exceptions of the
-//!   next point. The outline of a region that blinders or load encroachment
-//!   cut is put together at a resolution of a billionth of the size of the
-//!   shape ([`Characteristic::plot`]); no test reads an outline.
-//! - **What double precision cannot tell.** Three questions are answered by
-//!   the last binary place of a computed number, and one of the two answers
-//!   lets an element pass: whether the points of a polygon enclose an area,
-//!   whether a ray meets a corner of a polygon, and whether a ray touches a
-//!   circle it does not start in. Each is answered with the bound on the
-//!   rounding error of the number it reads, some `1e-15` of the size of
-//!   that number. Within the bound the answer is the one that cannot make a
-//!   setting pass: the polygon is refused
+//!   is not met); it is applied in one function, `calc::compare`, which
+//!   every comparison of the kernel calls. Every other decision is taken on
+//!   the numbers as they are computed in double precision, with the three
+//!   exceptions of the next point. The outline of a region that blinders or
+//!   load encroachment cut is put together at a resolution of a billionth
+//!   of the size of the shape ([`Characteristic::plot`]); no test reads an
+//!   outline.
+//! - **What double precision cannot tell** (architecture 12.2). Three
+//!   questions are answered by the last binary place of a computed number,
+//!   and one of the two answers lets an element pass: whether the points of
+//!   a polygon enclose an area, whether a ray meets a corner of a polygon,
+//!   and whether a ray meets a circle it does not start in. Each is
+//!   answered with the bound on the rounding error of the number it reads,
+//!   some `1e-15` of the size of that number. Within the bound the answer
+//!   is the one that cannot make a setting pass: the polygon is refused
 //!   ([`InvalidReason::PolygonHasNoArea`]), the ray meets the corner, the
 //!   ray touches the circle. Beyond the bound a ray that passes a corner or
-//!   a circle does not touch it. The two bounds on a ray only add points of
-//!   contact; no distance that is found without them is moved, so the reach
-//!   is never smaller with them than without. They are bounds on the
+//!   a circle does not touch it. A ray that cuts such a circle has its
+//!   chord taken with the same bound on the long side. The bounds on a ray
+//!   only add points of contact or move a crossing outward, so the reach is
+//!   never smaller with them than without. They are bounds on the
 //!   arithmetic of the kernel and not tolerances on a result.
 //! - **Same result on every platform.** Sines and cosines are those of
 //!   `calc::math`, which the whole engine shares, taken at an angle that
@@ -84,16 +88,18 @@
 //!   (architecture 2 and 9.4).
 //! - **Accuracy.** A distance along the ray is right to a few units in the
 //!   last place of double precision (a relative error of some `1e-15`),
-//!   also for a lens or tomato whose comparator angle is next to 0 or 180
-//!   degrees. Two cases are worse by their nature, because the crossing
+//!   also for a lens or tomato whose comparator angle is at an end of its
+//!   range. Two cases are worse by their nature, because the crossing
 //!   depends on the last place of the angle itself. A ray that is nearly
-//!   tangent to a circle it does not start in: with the radius `r` and half
-//!   the distance between the two crossings `h`, their error is at most
-//!   `5e-16 r^2 / h`, and never more than `3e-8 r`. A ray that meets an
+//!   tangent to a circle it does not start in: the far crossing is never
+//!   nearer than the exact one and at most `1e-7` of the larger of the
+//!   radius and the distance of the centre farther. A ray that meets an
 //!   edge of a polygon or a side of a quadrilateral at a small angle `phi`:
 //!   the error of the crossing is some `1e-15 d / sin(phi)`, with `d` the
-//!   distance of the edge from the origin. A ray from inside a circle, as
-//!   for every mho that contains the origin, is in neither case.
+//!   distance of the edge from the origin, which stays below the one part
+//!   in `10^12` of architecture 10.2 while `phi` is above a tenth of a
+//!   degree. A ray from inside a circle, as for every mho that contains the
+//!   origin, is in neither case.
 //! - **Totality.** No function panics. An argument that cannot be used
 //!   gives [`DistanceError::Argument`]; no result holds a NaN or an
 //!   infinity. Nothing is rounded.
@@ -107,7 +113,7 @@ mod trig;
 #[cfg(test)]
 mod tests;
 
-pub use build::{characteristic, scaled_settings};
+pub use build::characteristic;
 pub use outline::{limit_arc, limit_point, load_ray};
 pub use ray::reach_bound;
 
@@ -212,22 +218,16 @@ impl DistanceField {
 pub enum InvalidReason {
     /// The value is NaN or infinite.
     NotFinite,
-    /// The value is outside the hard range of its field or breaks the rule
-    /// between fields on the sign of `offset` (architecture 19.3). Bounds in
-    /// the unit of the field; `None` is no bound on that side.
+    /// The value as entered is outside the hard range of its field or
+    /// breaks the rule between fields on the sign of `offset`
+    /// (architecture 19.3, items 10 and 4). Bounds in the unit of the
+    /// field; `None` is no bound on that side.
     OutOfRange {
         min: Option<f64>,
         min_inclusive: bool,
         max: Option<f64>,
         max_inclusive: bool,
     },
-    /// The rules allow the value, but the characteristic cannot be formed
-    /// with it in double precision: a length other than zero whose
-    /// magnitude is outside `1e-150` to `1e150` ohms (the product of two
-    /// such lengths leaves the range of double precision), or a value
-    /// derived from the field (a centre, a radius, a width, a corner) that
-    /// is not finite or has no size.
-    NotRepresentable,
     /// Polygon: fewer than three points are entered (architecture 19.3).
     PolygonTooFewPoints { entered: usize },
     /// Polygon: the edges that start at the points `first_edge` and
@@ -237,15 +237,15 @@ pub enum InvalidReason {
         first_edge: usize,
         second_edge: usize,
     },
-    /// Polygon: the points enclose no area, so that no point of the plane
-    /// lies inside. An area that double precision cannot tell from zero is
-    /// none: points entered on one line with decimal numbers.
+    /// Polygon: the points enclose no area (architecture 19.3). An area
+    /// that double precision cannot tell from zero is none: points entered
+    /// on one line with decimal numbers.
     PolygonHasNoArea,
     /// Polygon: the edges that start at the points `first_edge` and
     /// `second_edge` touch or lie on each other without crossing (a corner
     /// on another edge, an edge that runs back along the one before it, a
-    /// loop entered twice). Architecture 12.1 does not say what is inside
-    /// such a polygon.
+    /// loop entered twice; architecture 19.3). What is inside such a
+    /// polygon depends on a convention, and none is applied.
     PolygonEdgesTouch {
         first_edge: usize,
         second_edge: usize,
@@ -279,7 +279,7 @@ pub enum Argument {
     Limit,
     /// Radius at which lines without an end are clipped, ohms.
     ClipRadius,
-    /// Factor of a conversion.
+    /// Factor of a conversion between two units of ohms.
     Factor,
     /// Rotation angle, degrees.
     RotationDeg,
@@ -294,9 +294,9 @@ pub enum ArgumentProblem {
     NotFinite,
     /// Must be greater than zero.
     NotPositive,
-    /// The result for this argument is not a finite number in double
-    /// precision, a magnitude is outside `1e-150` to `1e150` ohms, or a
-    /// factor would make a length zero or take it out of that range.
+    /// A magnitude or a factor is outside `1e-100` to `1e100`, a number of
+    /// decimals is above 6, or the result for this argument is not a
+    /// finite number in double precision.
     NotRepresentable,
     /// Clip radius of a load ray: not greater than the limit at which the
     /// ray starts.
