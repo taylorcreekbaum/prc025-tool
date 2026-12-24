@@ -6,33 +6,14 @@
   "study": {
     "capabilitySum": "arithmetic"
   },
-  "operatingConfigurations": {
-    "dependences": [],
-    "changes": [
-      {
-        "inService": [
-          "res"
-        ],
-        "outOfService": [],
-        "evaluated": false,
-        "reason": "Written by hand into a version 1 file",
-        "realPower": []
-      }
-    ]
-  },
-  "confirmation": {
-    "by": "A. Engineer",
-    "date": "2026-02-01",
-    "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
-    "engineVersion": "0.1.0",
-    "states": [
-      "res"
-    ]
-  },
-  "migrationNotes": [
+  "operatingConfigurations": [
     {
-      "path": "study",
-      "message": "Written by hand into a version 1 file"
+      "id": "all",
+      "name": "All resources",
+      "inService": [
+        "res"
+      ],
+      "basis": "Written by hand into a version 1 file"
     }
   ],
   "assumptions": [

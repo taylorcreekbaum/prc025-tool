@@ -1944,7 +1944,11 @@ fn an_entered_choice_is_a_selection_also_when_it_is_the_default() {
 /// joined as item 8 says, is formed with a de-selected state, or stands
 /// for itself; when an option has another list of outcomes than its
 /// element has configurations; and when the configuration marked as
-/// governing is not the first with the smallest margin.
+/// governing is not the first with the smallest margin; and when a Real
+/// Power that the user entered for a unit in a state is not among the
+/// inputs of an element that is evaluated with that unit in that state,
+/// under the name, at the path and with the reference of item 6, or is
+/// among the inputs of an element that does not use it.
 fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
     let list = &sample.configurations;
     // The resources of the station: one group, in or out of service
@@ -2061,7 +2065,7 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
 
     // The configurations of the elements (items 8 and 16) and the outcomes
     // of their options (item 10).
-    let combination = |id: &str, name: &str| -> Vec<&NodeRef> {
+    let combination = |id: &str, name: &str| -> Vec<&ConfigurationState> {
         // One evaluated state with units in service of some of the groups,
         // in the order of the groups, whose ids and names join to these.
         let mut found = None;
@@ -2088,33 +2092,119 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
                 let ids: Vec<&str> = pick.iter().map(|state| state.id.as_str()).collect();
                 let names: Vec<&str> = pick.iter().map(|state| state.name.as_str()).collect();
                 if ids.join("+") == id && names.join("; ") == name {
-                    found = Some(pick.iter().flat_map(|state| &state.in_service).collect());
+                    found = Some(pick);
                 }
             }
         }
         found.unwrap_or_else(|| panic!("\"{name}\" ({id}) is no combination of evaluated states"))
     };
+    // Item 6: the items of `realPower` of the project that are applied, each
+    // with the state it is entered for and what an element that uses it
+    // shows among its inputs: the path of the item, the name, the value as
+    // entered and its reference. Read from the project, not from the sample.
+    let study = samples::sample_study();
+    let mut entered_items: Vec<(&ConfigurationState, &str, [String; 5])> = Vec::new();
+    for (n, change) in study.operating_configurations.changes.iter().enumerate() {
+        let in_service: BTreeSet<&str> = change.in_service.iter().map(String::as_str).collect();
+        let Some(state) = states().find(|state| {
+            !state.in_service.is_empty()
+                && (state.in_service.iter().map(|unit| unit.id.as_str())).collect::<BTreeSet<_>>()
+                    == in_service
+        }) else {
+            continue;
+        };
+        for (m, item) in change.real_power.iter().enumerate() {
+            let Some(power) = (state.real_power.iter())
+                .find(|power| power.entered && power.unit.id == item.unit)
+            else {
+                continue;
+            };
+            assert_eq!(power.mw.as_ref().map(|mw| mw.value), Some(item.mw));
+            assert_eq!(power.reference, item.reference);
+            entered_items.push((
+                state,
+                item.unit.as_str(),
+                [
+                    format!("operatingConfigurations.changes[{n}].realPower[{m}].mw"),
+                    format!("Real Power of {} in {}", power.unit.name, state.name),
+                    format!("{:.2} MW", item.mw),
+                    json!({ "value": item.mw, "unit": "mw" }).to_string(),
+                    item.reference.clone(),
+                ],
+            ));
+        }
+    }
+    assert!(
+        !entered_items.is_empty(),
+        "the study of the sample enters no Real Power that is applied"
+    );
+
     let mut merged = 0;
+    // The elements that show an entered Real Power among their inputs, and
+    // those evaluated in its state without its unit among their relevant
+    // units, which do not.
+    let (mut with_input, mut in_state_without_input) = (0, 0);
     for element in &sample.elements {
         let id = &element.element_id;
         let mut seen = BTreeSet::new();
         let mut units = usize::MAX;
+        let mut uses: BTreeSet<&[String; 5]> = BTreeSet::new();
+        let mut in_state = false;
         for configuration in &element.configurations {
             let of_states = combination(&configuration.id, &configuration.name);
             assert!(!configuration.in_service.is_empty(), "{id}");
             for unit in &configuration.in_service {
-                assert!(of_states.contains(&unit), "{id}: {unit:?}");
+                assert!(
+                    of_states.iter().any(|state| state.in_service.contains(unit)),
+                    "{id}: {unit:?}"
+                );
             }
             // More units of the relevant units in service first.
             assert!(configuration.in_service.len() <= units, "{id}");
             units = configuration.in_service.len();
             assert!(seen.insert(&configuration.id), "{id}: {}", configuration.id);
+            let mut combinations = vec![of_states];
             for other in &configuration.also_stands_for {
-                combination(&other.id, &other.name);
+                combinations.push(combination(&other.id, &other.name));
                 assert!(seen.insert(&other.id), "{id}: {}", other.id);
                 merged += 1;
             }
+            // The element uses an entered Real Power when it is evaluated in
+            // the state of the item with the unit of the item among its
+            // relevant units.
+            for (state, unit, shown) in &entered_items {
+                if !(combinations.iter().flatten()).any(|of| std::ptr::eq(*of, *state)) {
+                    continue;
+                }
+                in_state = true;
+                if configuration.in_service.iter().any(|in_service| in_service.id == *unit) {
+                    uses.insert(shown);
+                }
+            }
         }
+        let shown: Vec<[String; 5]> = (element.inputs.iter())
+            .filter_map(|input| {
+                let at = input.at.as_ref()?;
+                (at.target == RefTarget::Project
+                    && at.path.starts_with("operatingConfigurations"))
+                .then(|| {
+                    [
+                        at.path.clone(),
+                        input.name.clone(),
+                        input.value.text.clone(),
+                        json!({ "value": input.value.value, "unit": input.value.unit }).to_string(),
+                        input.reference.clone(),
+                    ]
+                })
+            })
+            .collect();
+        let expected: Vec<[String; 5]> = uses.into_iter().cloned().collect();
+        assert_eq!(
+            shown, expected,
+            "{id}: the Real Power entered for a unit in a state is an input of every result that uses it, and of no other"
+        );
+        with_input += usize::from(!expected.is_empty());
+        in_state_without_input += usize::from(in_state && expected.is_empty());
         for option in &element.options {
             let of = format!("{id}, Option {}", option.option);
             if option.configurations.is_empty() {
@@ -2171,6 +2261,10 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
     assert!(
         merged > 0,
         "the sample shows no configuration that stands for another"
+    );
+    assert!(
+        with_input > 0 && in_state_without_input > 0,
+        "the sample shows an element that uses the entered Real Power and one that is evaluated in its state without its unit"
     );
 }
 

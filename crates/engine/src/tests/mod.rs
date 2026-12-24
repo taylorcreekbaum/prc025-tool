@@ -3177,6 +3177,7 @@ const V1_CASES: &[(&str, &str)] = fixtures!("v1":
     "l-line-not-export-only",
     "m-study-choices",
     "n-keys-of-version-2",
+    "o-configurations-and-confirmation",
 );
 
 /// The keys of a case fixture.
@@ -6235,6 +6236,7 @@ fn every_v1_case_is_tested() {
         "l-line-not-export-only",
         "m-study-choices",
         "n-keys-of-version-2",
+        "o-configurations-and-confirmation",
     ];
     let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
     assert_eq!(files, tested);
@@ -6243,8 +6245,8 @@ fn every_v1_case_is_tested() {
         // Every key of version 1 is carried over, converted or dropped by
         // the step: nothing but a note is left. Reported as unknown are
         // only the keys that version 1 did not know: two that version 2
-        // does not know either, and the ten keys of version 2 that the
-        // last case holds.
+        // does not know either, and the keys of version 2 that the last
+        // two cases hold, eight and three.
         let unknown = loaded
             .warnings
             .iter()
@@ -6252,7 +6254,8 @@ fn every_v1_case_is_tested() {
             .count();
         let expected = match name {
             "g-unknown-keys" => 2,
-            "n-keys-of-version-2" => 10,
+            "n-keys-of-version-2" => 8,
+            "o-configurations-and-confirmation" => 3,
             _ => 0,
         };
         assert_eq!(unknown, expected, "{name}: {:?}", loaded.warnings);
@@ -6563,6 +6566,8 @@ fn v1_defaults_written_by_the_step_are_noted() {
             "n-keys-of-version-2",
             vec![study(), at(1, "connection", "wye"), voltage_input(2, 1)],
         ),
+        // Two generating units and nothing else.
+        ("o-configurations-and-confirmation", vec![study()]),
     ];
     let files: Vec<&str> = V1_CASES.iter().map(|(name, _)| *name).collect();
     let listed: Vec<&str> = expected.iter().map(|(name, _)| *name).collect();
@@ -7131,8 +7136,6 @@ fn v1_keys_of_version_2_are_not_read() {
         [
             "assumptions",
             "basisNotes",
-            "confirmation",
-            "migrationNotes",
             "nodes[0].component.reportedMva",
             "nodes[2].component.elements[0].elementOverride",
             "nodes[2].component.elements[1].pickupTolerance",
@@ -7142,20 +7145,12 @@ fn v1_keys_of_version_2_are_not_read() {
         ]
     );
     let project = &loaded.project;
-    // The de-selection, the record of the confirmation and the note that
-    // were written by hand into the version 1 file are not read: every
-    // state is evaluated, the plant information is not confirmed, and the
-    // notes are those of the step alone.
+    // The list of entered configurations that the file holds, the form of
+    // the key before the configurations were generated, is not read.
     assert_eq!(
         project.operating_configurations,
         OperatingConfigurations::default()
     );
-    assert_eq!(project.confirmation, None);
-    assert_eq!(project.migration_notes, migration_notes_of(&loaded));
-    assert!(project
-        .migration_notes
-        .iter()
-        .all(|note| !note.message.contains("Written by hand")));
     assert!(project.assumptions.is_empty());
     assert!(project.basis_notes.is_empty());
     // The rows of the step still apply: the comparison version 1 made is
@@ -7195,6 +7190,109 @@ fn v1_keys_of_version_2_are_not_read() {
         "unknown-field",
         "nodes[0].component.elements[0].elementOverride"
     ));
+}
+
+/// Architecture 20.3, items 6 and 8, for the keys of the owner's additions:
+/// a version 1 file that holds dependences and changes of operating
+/// configurations, a confirmation record and migration notes, written into
+/// it by hand in the form of version 2, has none of them read.
+///
+/// Fails when a dependence, a de-selection or a Real Power of such a file
+/// reaches the configurations of the migrated project, when the project is
+/// confirmed by a record the conversion did not write, and when a note
+/// that the step did not report stands among its notes.
+#[test]
+fn v1_configurations_confirmation_and_notes_are_not_read() {
+    let loaded = v1_case("o-configurations-and-confirmation");
+    let mut unknown: Vec<&str> = loaded
+        .warnings
+        .iter()
+        .filter(|w| w.code == "unknown-field")
+        .inspect(|w| assert!(w.message.contains("not a key of file format 1"), "{w:?}"))
+        .map(|w| w.path.as_str())
+        .collect();
+    unknown.sort_unstable();
+    assert_eq!(
+        unknown,
+        ["confirmation", "migrationNotes", "operatingConfigurations"]
+    );
+    let project = &loaded.project;
+    assert_eq!(
+        project.operating_configurations,
+        OperatingConfigurations::default()
+    );
+    // Not confirmed, whatever record the file held.
+    assert_eq!(project.confirmation, None);
+    assert_eq!(confirmation_state(project), ConfirmationState::NotConfirmed);
+    // The notes are those of the step alone: the one of the comparison of
+    // the restraint, which the file does not hold.
+    assert_eq!(project.migration_notes, migration_notes_of(&loaded));
+    assert_eq!(
+        migration_notes(&loaded),
+        [("study.restraintEvaluation", restraint_default_note().as_str())]
+    );
+    // Every unit is independent and every state is evaluated, each unit at
+    // its Real Power basis (item 8): the dependence of the STG, the
+    // de-selection of the CTG alone and the 20 MW of the STG are not read.
+    let evaluation = evaluate(project);
+    let list = &evaluation.configurations;
+    assert!(list.dependences.is_empty());
+    let states: Vec<(&str, bool, Vec<bool>)> = (list.groups.iter())
+        .flat_map(|group| &group.states)
+        .map(|state| {
+            let entered = state.real_power.iter().map(|power| power.entered);
+            (state.name.as_str(), state.evaluated, entered.collect())
+        })
+        .collect();
+    assert_eq!(
+        states,
+        [
+            ("CTG", true, vec![false]),
+            ("CTG out of service", true, vec![]),
+            ("STG", true, vec![false]),
+            ("STG out of service", true, vec![]),
+        ]
+    );
+}
+
+/// Architecture 20.3, last paragraph: a version 1 file stays as it is once
+/// it is there. A new case is a new file; what a file is expected to load
+/// as may change, the file may not.
+///
+/// Fails when a stored version 1 file is edited, and when a file is added
+/// without its digest here.
+#[test]
+fn v1_files_stay_as_they_are() {
+    // SHA-256 of each file as it was stored.
+    let stored = [
+        ("project-v1", "7d92686ab28742a1accbd761641c17edff3be653f85c4c9e559f5231cdce0a98"),
+        ("a-lens-angle", "200813a85e57bb5dd7c698653800601b571ee28a2620457953810674867bb389"),
+        ("b-blinder", "71676a2cf0b9967b066fc53ee0fefe556624be6c6d5c385022ecd7297494dad2"),
+        ("c-unnamed-ct", "1423b2b15eb5a9dc4d4454271e7c46ae652012479064908bee58027c4d45c7bd"),
+        ("d-unwired-reference", "2a63c653d6968d6496188f7f09839ed2c3b7f9511b2b5752da8b375f8a2ad9f5"),
+        ("e-defaults", "d65f4c980000291d832af26eaa74274b3b8c5538a8f10be152ec81dcc08abc47"),
+        ("f-tap-changers", "a87157b18740c6b6999f16242d2577837a8df662c052caaca3f3418284e60d39"),
+        ("g-unknown-keys", "a3b7cafd4db8536e248e854c0f007bcc016c73eb1ab0a4294f366a393b24ec98"),
+        ("h-supervisor", "015ff403c44c3f4f2584763a14c47137fedbf6df65196789779ed1d8e2c3a082"),
+        ("i-no-silent-defaults", "a177f5a6776b5aa4c8bf83ded517f32674ee9238a5cb74116c0d0a75713a2d1c"),
+        ("j-kind-and-curve", "60592f1c196503d25d5f4528212a9f57b14bbbf3fc78ae2401e21c4f35e2be3b"),
+        ("k-statements-not-carried-over", "5a6d2f3622681b543e4203ebee7a9fa2232811aa809adc20c5092c8cdfc5b9a1"),
+        ("l-line-not-export-only", "6c4c20b630eee8e952d9388540a069d793b98c4047dfea23c99712986e7a76e9"),
+        ("m-study-choices", "03224994f39c7c761f6a75ef2930ef0eac47de18754bbf030bd7a98a200d7033"),
+        ("n-keys-of-version-2", "15362f6c990d82e3bb9b766de79cb98917f46efc6afc19d5d28362b55c0f2d97"),
+        ("o-configurations-and-confirmation", "1c0dc04a2e6dcbb29fe32865b78aca200d3810f71f6dc6de2f0ebebef1460e1b"),
+    ];
+    let files: Vec<(&str, String)> = ([("project-v1", V1_FIXTURE)].iter())
+        .chain(V1_CASES)
+        .map(|(name, text)| {
+            let digest = crate::fingerprint::sha256(text.as_bytes());
+            (*name, crate::fingerprint::hex(&digest))
+        })
+        .collect();
+    let stored: Vec<(&str, String)> = (stored.iter())
+        .map(|(name, digest)| (*name, digest.to_string()))
+        .collect();
+    assert_eq!(files, stored);
 }
 
 /// Architecture 20.3, item 5: a dropped key goes without a note only when
