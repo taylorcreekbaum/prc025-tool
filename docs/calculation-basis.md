@@ -1215,7 +1215,7 @@ v_low(P, Q, R_pu, X_pu, base_MVA, V_hs = 0.85):
     A = S * conj(complex(R_pu, X_pu))
     b = 2 * A.real + V_hs^2
     disc = b^2 - 4 * abs(A)^2
-    if disc < 0: option not available
+    if disc <= 1e-12 * b^2: option not available    # section 3.5.5
     return sqrt((b + sqrt(disc)) / 2)
 
 z_lim(S_c, V):                    # primary ohm and load angle

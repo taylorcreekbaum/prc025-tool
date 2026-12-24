@@ -4579,11 +4579,11 @@ of the only allowed values where there is one.
    transformer: the base runs from 1 kVA to 100 000 MVA, where the largest
    generator step-up banks are of the order of 2000 MVA, and the X/R of a
    power transformer stays below 100 (the high curve of the figure of
-   section 8.4 ends below 60). Their purpose is the arithmetic. With them
-   every value that sections 8.4 and 8.6 form from the impedance entries
-   alone is a finite number in double precision: `R` and `X`, the lookup
-   MVA, a pair impedance on the common base (the factor of a change of
-   base is at most `10^8`) and a leg of the star. The engine therefore
+   section 8.4 reads 57 at 400 MVA). Their purpose is the arithmetic.
+   With them every value that sections 8.4 and 8.6 form from the impedance
+   entries alone is a finite number in double precision: `R` and `X`, the
+   lookup MVA, a pair impedance on the common base (the factor of a change
+   of base is at most `10^8`) and a leg of the star. The engine therefore
    holds no path of its own for an impedance value that is entered but
    cannot be represented: a value outside its range is refused at its own
    field by item 1, and nothing else can go wrong there. The test
