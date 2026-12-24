@@ -78,6 +78,7 @@ pub use three_winding::{
 };
 pub use two_winding::{
     low_side_voltage_exact, ExactVoltage, ExactVoltageError, HIGH_SIDE_VOLTAGE_PU,
+    SOLUTION_ABOVE_PART,
 };
 
 use super::complex::Complex;

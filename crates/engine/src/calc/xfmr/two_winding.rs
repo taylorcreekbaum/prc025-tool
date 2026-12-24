@@ -25,6 +25,12 @@ use super::{finite_complex, ArgumentError};
 /// system nominal voltage (PRC-025-2 Table 1), at angle 0.
 pub const HIGH_SIDE_VOLTAGE_PU: f64 = 0.85;
 
+/// Part of `(2 Re A + V_hs^2)^2` that the value under the square root of
+/// section 8.5 must exceed for the voltage equation to have a solution: one
+/// part in `10^12`. At or below it the load is at or beyond the largest
+/// the transformer can carry, and no voltage is given. Dimensionless.
+pub const SOLUTION_ABOVE_PART: f64 = 1.0e-12;
+
 /// Result of the closed form of section 8.5, with its intermediate values
 /// for the derivation (section 17.4). Per unit on the MVA base of the
 /// arguments; the high-side voltage is the angle reference.
@@ -35,7 +41,8 @@ pub struct ExactVoltage {
     /// `2 Re A + V_hs^2`, per unit squared.
     pub sum: f64,
     /// The value under the square root, `(2 Re A + V_hs^2)^2 - 4 |A|^2`,
-    /// per unit to the fourth power; zero or greater.
+    /// per unit to the fourth power; greater than zero, and greater than
+    /// one part in `10^12` of `sum^2` ([`SOLUTION_ABOVE_PART`]).
     pub discriminant: f64,
     /// `|V_ls|^2 = [ (2 Re A + V_hs^2) + sqrt(discriminant) ] / 2`, per unit
     /// squared; greater than zero.
@@ -60,19 +67,23 @@ pub enum ExactVoltageError {
     /// for `f64`.
     #[error(transparent)]
     Argument(#[from] ArgumentError),
-    /// The voltage equation has no solution: the transformer cannot carry
-    /// the load at 0.85 per unit on the high side (section 8.5: diagnostic
-    /// `voltage-solution-infeasible`, the option is `notAvailable`).
+    /// The voltage equation gives no voltage: the load is at or beyond the
+    /// largest the transformer can carry at 0.85 per unit on the high side
+    /// (section 8.5: diagnostic `voltage-solution-infeasible`, the option
+    /// is `notAvailable`).
     #[error(
-        "the voltage equation has no solution: the transformer cannot carry the load at a \
-         high-side voltage of 0.85 per unit (value under the square root: {discriminant})"
+        "the voltage equation gives no voltage: the load is at or beyond the largest the \
+         transformer can carry at a high-side voltage of 0.85 per unit (value under the \
+         square root: {discriminant})"
     )]
     Infeasible {
         /// `A = S x conj(Z)`, per unit.
         a: Complex,
         /// `2 Re A + V_hs^2`, per unit squared.
         sum: f64,
-        /// The value under the square root, `sum^2 - 4 |A|^2`: negative.
+        /// The value under the square root, `sum^2 - 4 |A|^2`: negative,
+        /// zero, or positive and not greater than one part in `10^12` of
+        /// `sum^2` ([`SOLUTION_ABOVE_PART`]).
         discriminant: f64,
     },
 }
@@ -95,18 +106,22 @@ pub enum ExactVoltageError {
 /// ```
 ///
 /// This is the solution of `V_ls = V_hs + Z x conj(S / V_ls)` with the
-/// larger voltage, the high side at angle 0. A zero under the square root is
-/// a solution (the two solutions coincide); a negative value is
-/// [`ExactVoltageError::Infeasible`]. `VoltageBasis.method` is
+/// larger voltage, the high side at angle 0. `VoltageBasis.method` is
 /// `exactClosedForm` and `VoltageBasis.iterations` is 0.
 ///
-/// The sign that decides is that of the value under the square root as
-/// computed in double precision (section 9.4); no tolerance is applied to
-/// it. For a load within about one part in 10^15 of the largest load the
-/// transformer can carry, rounding therefore decides, and it falls on
-/// either side: a load just beyond the limit can be given a voltage (the
-/// one at which the two solutions coincide), and a load just within it can
-/// be reported as having no solution.
+/// The limiting load (section 8.5). The equation has a solution while the
+/// value under the square root is greater than zero. At zero the two
+/// solutions coincide: the load is the largest the transformer can carry,
+/// and beyond it the value is negative. A voltage is given only when the
+/// value under the square root is greater than one part in `10^12` of
+/// `(2 Re A + V_hs^2)^2` ([`SOLUTION_ABOVE_PART`]); a value at or below
+/// that, zero and every negative value included, is
+/// [`ExactVoltageError::Infeasible`]. In double precision (section 9.4)
+/// the computed value differs from its true value by less than two parts
+/// in `10^15` of that square (measured over four million loads at the
+/// limit, against exact fractions), so that rounding never decides: no
+/// load at or beyond the limit is given a voltage, and a load more than
+/// about one part in `10^12` below the limit always is.
 ///
 /// The two differences of the formula are computed in their written-out
 /// form, in which the squares of `Re A` have cancelled:
@@ -121,8 +136,8 @@ pub enum ExactVoltageError {
 /// `V_hs^2`, and a load beyond the limit would be read as a solution.
 ///
 /// Errors: an argument that is not finite; a value of the calculation too
-/// large for `f64` (`A` not finite, or `Im A` above about 1e154 per unit);
-/// no solution.
+/// large for `f64` (`A` not finite, or `A` above about 1e154 per unit); no
+/// solution.
 pub fn low_side_voltage_exact(
     s_pu: Complex,
     z_pu: Complex,
@@ -135,10 +150,13 @@ pub fn low_side_voltage_exact(
     let v_hs_sq = v_hs * v_hs;
     let sum = 2.0 * a.re + v_hs_sq;
     let discriminant = v_hs_sq * v_hs_sq + 4.0 * (a.re * v_hs_sq - a.im * a.im);
-    if !(a.is_finite() && sum.is_finite() && discriminant.is_finite()) {
+    // The least value that counts as a solution: one part in 10^12 of the
+    // first square of the formula.
+    let least = SOLUTION_ABOVE_PART * (sum * sum);
+    if !(a.is_finite() && sum.is_finite() && discriminant.is_finite() && least.is_finite()) {
         return Err(ArgumentError::NotRepresentable.into());
     }
-    if discriminant < 0.0 {
+    if discriminant <= least {
         return Err(ExactVoltageError::Infeasible {
             a,
             sum,
@@ -147,8 +165,9 @@ pub fn low_side_voltage_exact(
     }
 
     // From here every value is finite and |V_ls|^2 is greater than zero: a
-    // value under the root that is not negative needs Re A >= -V_hs^2 / 4,
-    // so `sum` is at least V_hs^2 / 2, and the root is below 1.4e154.
+    // value under the root that is greater than zero needs
+    // Re A > -V_hs^2 / 4, so `sum` is greater than V_hs^2 / 2, and the root
+    // is below 1.4e154.
     let root = discriminant.sqrt();
     let v_ls_sq = (sum + root) / 2.0;
     // Subtracting from zero keeps an imaginary part of zero without a sign:
@@ -808,7 +827,7 @@ mod tests {
                 let v = low_side_voltage_exact(s, z).unwrap_or_else(|e| panic!("{case}: {e:?}"));
                 assert!(residual(v.v_ls_pu, s, z) < 1e-12, "{case}");
                 assert!(
-                    v.discriminant >= 0.0 && v.discriminant < 1e-6,
+                    v.discriminant > 0.0 && v.discriminant < 1e-6,
                     "{case}: {}",
                     v.discriminant
                 );
@@ -847,9 +866,9 @@ mod tests {
 
         // Reactive Power alone toward the system through a pure reactance
         // supports the voltage and has no limit:
-        // V_ls = [V_hs + sqrt(V_hs^2 + 4 Q X)] / 2 at angle 0 for every Q,
-        // to the last digits at every magnitude.
-        for q in [1.0, 1e3, 1e6, 1e12, 1e20, 1e100, 1e300] {
+        // V_ls = [V_hs + sqrt(V_hs^2 + 4 Q X)] / 2 at angle 0, to the last
+        // digits, up to a million million per unit.
+        for q in [1.0, 1e3, 1e6, 1e9, 1e12] {
             let v =
                 low_side_voltage_exact(Complex::new(0.0, q), Complex::new(0.0, 0.1214)).unwrap();
             let expected = (0.85 + (0.7225 + 4.0 * q * 0.1214).sqrt()) / 2.0;
@@ -857,23 +876,46 @@ mod tests {
             assert!((v.v_ls_pu.re / expected - 1.0).abs() < 1e-15, "Q = {q}");
             assert_eq!((v.v_ls_pu.im, v.angle_deg), (0.0, 0.0), "Q = {q}");
         }
+        // The part of one in 10^12 has a price where no plant is: with
+        // A = Q X the value under the root is V_hs^4 + 4 A V_hs^2 against
+        // (2 A + V_hs^2)^2, a part of about V_hs^2 / A, which falls to
+        // 10^-12 at A = 7.2e11, Q = 6e12 per unit. From there on no voltage
+        // is given, although the equation has a solution.
+        for q in [1e13, 1e20, 1e100] {
+            match low_side_voltage_exact(Complex::new(0.0, q), Complex::new(0.0, 0.1214)) {
+                Err(ExactVoltageError::Infeasible {
+                    sum, discriminant, ..
+                }) => {
+                    assert!(discriminant > 0.0, "Q = {q}");
+                    assert!(discriminant <= 1e-12 * sum * sum, "Q = {q}");
+                }
+                other => panic!("Q = {q}: {other:?}"),
+            }
+        }
     }
 
     #[test]
-    fn zero_under_the_square_root_is_a_solution() {
+    fn zero_under_the_square_root_is_no_solution() {
         // Real Power only through a pure reactance: the limit is
         // P X = V_hs^2 / 2, where the angle between the voltages is 45
         // degrees and |V_ls| = V_hs / sqrt(2) = 0.601040764008565 per unit.
         // With X = 1 and P half the square of 0.85 as f64 holds it, the
-        // value under the square root is exactly zero.
+        // value under the square root is exactly zero: the largest load the
+        // transformer can carry, at which no voltage is given (section 8.5).
         let limit = (0.85 * 0.85) / 2.0;
-        let v = low_side_voltage_exact(Complex::new(limit, 0.0), Complex::new(0.0, 1.0)).unwrap();
-        assert_eq!(v.discriminant, 0.0);
-        assert_eq!(v.v_ls_sq, limit);
-        assert_eq!(v.v_ls_pu.re, v.v_ls_pu.im);
-        assert_eq!(v.angle_deg, 45.0);
-        assert!((v.v_ls_abs_pu - 0.601_040_764_008_565_4).abs() < 1e-15);
-        assert!((v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-15);
+        let error =
+            low_side_voltage_exact(Complex::new(limit, 0.0), Complex::new(0.0, 1.0)).unwrap_err();
+        assert_eq!(
+            error,
+            ExactVoltageError::Infeasible {
+                a: Complex::new(0.0, -limit),
+                sum: 0.85 * 0.85,
+                discriminant: 0.0,
+            }
+        );
+        assert!(error
+            .to_string()
+            .starts_with("the voltage equation gives no voltage: the load is at or beyond"));
 
         // The next larger Real Power that f64 can hold: no solution, with
         // the values of the formula.
@@ -892,44 +934,70 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        assert!(error
-            .to_string()
-            .starts_with("the voltage equation has no solution"));
         // Reactive Power drawn from the system through the reactance:
         // V_hs^2 + 4 Q X < 0 has no solution.
         assert!(matches!(
             low_side_voltage_exact(Complex::new(0.0, -2.0), Complex::new(0.0, 0.2)),
             Err(ExactVoltageError::Infeasible { .. })
         ));
+
+        // Below the limit. For this load the value under the root is
+        // V_hs^4 - 4 P^2 against the square V_hs^4: the part
+        // 1 - (P / limit)^2, which is 2 d for P = limit x (1 - d) (own
+        // calculation). It passes one part in 10^12 at d = 5e-13.
+        //
+        // One part in 10^13 below the limit: the part is 2e-13, no voltage.
+        match low_side_voltage_exact(Complex::new(limit * (1.0 - 1e-13), 0.0), Complex::new(0.0, 1.0))
+        {
+            Err(ExactVoltageError::Infeasible {
+                sum, discriminant, ..
+            }) => {
+                assert!(discriminant > 0.0);
+                assert!((discriminant / (sum * sum) / 2e-13 - 1.0).abs() < 1e-2);
+            }
+            other => panic!("{other:?}"),
+        }
+        // One part in 10^12 below the limit: the part is 2e-12, and the
+        // voltage is given. It is the limit voltage within a millionth:
+        // |V_ls|^2 = (V_hs^2 / 2)(1 + sqrt(2e-12)).
+        let v = low_side_voltage_exact(Complex::new(limit * (1.0 - 1e-12), 0.0), Complex::new(0.0, 1.0))
+            .unwrap();
+        assert!((v.discriminant / (v.sum * v.sum) / 2e-12 - 1.0).abs() < 1e-3);
+        assert!((v.v_ls_sq / limit - (1.0 + 2e-12_f64.sqrt())).abs() < 1e-9);
+        assert!((v.v_ls_abs_pu - 0.601_040_764_008_565_4).abs() < 1e-6);
+        assert!(v.angle_deg < 45.0 && v.angle_deg > 44.999_9);
+        // One part in 10^9 below: as before.
+        let s = Complex::new(limit * (1.0 - 1e-9), 0.0);
+        let v = low_side_voltage_exact(s, Complex::new(0.0, 1.0)).unwrap();
+        assert!(residual(v.v_ls_pu, s, Complex::new(0.0, 1.0)) < 1e-15);
     }
 
     #[test]
-    fn at_the_limiting_load_the_value_as_computed_decides() {
-        // Sections 8.5, 9.4 and 10.2 together: the value under the square
-        // root is computed in double precision, a negative value is no
-        // solution, zero is a solution, and no tolerance is applied. Within
-        // about one part in 10^15 of the largest load the transformer can
-        // carry, rounding therefore decides, and it falls on either side.
-        // The exact values named here were found outside this code with
-        // exact fractions, the arguments taken as the f64 numbers they are
-        // and V_hs as 17/20.
+    fn at_the_limiting_load_no_voltage_is_given() {
+        // Sections 8.5 and 9.4 together: the value under the square root
+        // is computed in double precision, and within about one part in
+        // 10^15 of the largest load the transformer can carry its sign is
+        // decided by rounding. A voltage is given only when the value is
+        // greater than one part in 10^12 of (2 Re A + V_hs^2)^2, so that
+        // rounding decides nothing. The exact values named here were found
+        // outside this code with exact fractions, the arguments taken as
+        // the f64 numbers they are and V_hs as 17/20.
         //
-        // A load just beyond the limit that is given a voltage: the exact
-        // value under the root is -4.2e-18, the computed one is 0.
+        // A load just beyond the limit: the exact value under the root is
+        // -4.2e-18, the computed one is 0. Read by its sign alone it would
+        // be given the voltage at which the two solutions coincide.
         let s = Complex::new(0.164_308_444_828_597_44, -0.399_822_118_184_413_4);
         let z = Complex::new(0.0, 0.434_148_068_553_490_25);
-        let v = low_side_voltage_exact(s, z).unwrap();
-        assert_eq!(v.discriminant, 0.0);
-        // The voltage is the one at which the two solutions coincide,
-        // sqrt((2 Re A + V_hs^2) / 2) = 0.4332066477159274 per unit.
-        assert_eq!(v.v_ls_sq, v.sum / 2.0);
-        assert_eq!(v.v_ls_abs_pu.to_bits(), 0x3fdbb9a860166181);
-        assert!((v.v_ls_abs_pu - 0.433_206_647_715_927_4).abs() < 1e-16);
+        match low_side_voltage_exact(s, z) {
+            Err(ExactVoltageError::Infeasible { discriminant, .. }) => {
+                assert_eq!(discriminant, 0.0);
+            }
+            other => panic!("{other:?}"),
+        }
 
-        // A load just within the limit that is reported as having no
-        // solution: the exact value under the root is +5.7e-17, the computed
-        // one is -1.1e-16, one unit in the last place of the terms it is
-        // formed from.
+        // A load just within the limit: the exact value under the root is
+        // +5.7e-17, the computed one is -1.1e-16, one unit in the last place
+        // of the terms it is formed from. No voltage.
         let s = Complex::new(1.456_188_166_456_470_4, -0.152_208_992_270_168_96);
         let z = Complex::new(0.0, 0.223_500_093_581_342_54);
         match low_side_voltage_exact(s, z) {
@@ -938,12 +1006,90 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        // With the next smaller Real Power that f64 can hold there is a
-        // solution, in exact arithmetic too.
-        let s = Complex::new(f64::from_bits(s.re.to_bits() - 1), s.im);
-        let v = low_side_voltage_exact(s, z).unwrap();
-        assert_eq!(v.discriminant, f64::EPSILON / 2.0);
-        assert_eq!(v.v_ls_abs_pu.to_bits(), 0x3fe24e299d9c8a1b);
+        // With the next smaller Real Power that f64 can hold the computed
+        // value is positive, +1.1e-16 (exact: +1.9e-16): 4.4 parts in 10^16
+        // of the square, far within one part in 10^12. No voltage.
+        let next = Complex::new(f64::from_bits(s.re.to_bits() - 1), s.im);
+        match low_side_voltage_exact(next, z) {
+            Err(ExactVoltageError::Infeasible { discriminant, .. }) => {
+                assert_eq!(discriminant, f64::EPSILON / 2.0);
+            }
+            other => panic!("{other:?}"),
+        }
+        // The same load one part in 10^9 smaller has a voltage, and it
+        // satisfies the equation.
+        let lower = s.scale(1.0 - 1e-9);
+        let v = low_side_voltage_exact(lower, z).unwrap();
+        assert!(v.discriminant > 1e-12 * v.sum * v.sum);
+        assert!(residual(v.v_ls_pu, lower, z) < 1e-12);
+    }
+
+    #[test]
+    fn a_voltage_given_is_never_beyond_the_limit() {
+        // Loads scaled to the limit and a few parts in 10^16 to 10^11 to
+        // either side of it, for many directions of S and impedances. The
+        // scale t at which the value under the root is zero is
+        // t = V_hs^2 (Re A + |A|) / (2 (Im A)^2) for A = S x conj(Z) (own
+        // derivation from V_hs^4 + 4 t Re A V_hs^2 - 4 t^2 (Im A)^2 = 0),
+        // formed here in f64 and good to about one part in 10^15.
+        //
+        // No load scaled by 1 + 1e-13 or more is given a voltage, and every
+        // load scaled by 1 - 1e-11 or less is. In between the part of one
+        // in 10^12 decides. (Outside this code the same was checked with
+        // exact fractions over four million loads: no voltage was given
+        // where the exact value under the root is zero or negative.)
+        let directions = [
+            Complex::new(1.0, 0.0),
+            Complex::new(1.0, 0.3),
+            Complex::new(1.0, -0.3),
+            Complex::new(0.2, -1.0),
+            Complex::new(0.0, -1.0),
+            Complex::new(1.0, 1.5),
+            Complex::new(-1.0, 0.2),
+            Complex::new(0.775, 1.275),
+        ];
+        let impedances = [
+            impedance(0.1214, None),
+            impedance(0.1214, Some(48.4)),
+            impedance(0.3, Some(10.0)),
+            impedance(0.05, Some(4.0)),
+            impedance(0.5, Some(3.0)),
+            Complex::new(-0.0003, 0.015),
+        ];
+        let (mut given, mut refused) = (0, 0);
+        for &direction in &directions {
+            for &z in &impedances {
+                let a = direction * z.conj();
+                if a.im == 0.0 {
+                    continue;
+                }
+                let limit = 0.7225 * (a.re + a.abs()) / (2.0 * a.im * a.im);
+                assert!(limit.is_finite() && limit > 0.0, "{direction:?} {z:?}");
+                for step in [0.0, 1e-16, 1e-15, 1e-14, 1e-13, 1e-12, 1e-11] {
+                    for side in [-1.0, 1.0] {
+                        let factor = 1.0 + side * step;
+                        let s = direction.scale(limit * factor);
+                        let case = format!("{direction:?} {z:?} x (1 + {})", side * step);
+                        match low_side_voltage_exact(s, z) {
+                            Ok(v) => {
+                                given += 1;
+                                assert!(factor < 1.0 - 1e-13, "{case}");
+                                assert!(v.discriminant > 1e-12 * v.sum * v.sum, "{case}");
+                                // Near the limit the residual of the
+                                // equation is that of a double root.
+                                assert!(residual(v.v_ls_pu, s, z) < 1e-9, "{case}");
+                            }
+                            Err(ExactVoltageError::Infeasible { .. }) => {
+                                refused += 1;
+                                assert!(factor > 1.0 - 1e-11, "{case}");
+                            }
+                            Err(other) => panic!("{case}: {other:?}"),
+                        }
+                    }
+                }
+            }
+        }
+        assert!(given >= 40 && refused >= 400, "{given} {refused}");
     }
 
     #[test]
@@ -951,8 +1097,8 @@ mod tests {
         // S = -1e16, Z = 1: A = -1e16 and
         // 2 Re A + V_hs^2 = -2e16 (0.7225 is lost in rounding). As the
         // difference of two squares the value under the square root would be
-        // 4e32 - 4e32 = 0, which is a solution by section 8.5; its true
-        // value is V_hs^4 - 4e16 V_hs^2 = -2.89e16.
+        // 4e32 - 4e32 = 0; its true value is
+        // V_hs^4 - 4e16 V_hs^2 = -2.89e16.
         let result = low_side_voltage_exact(Complex::new(-1e16, 0.0), Complex::new(1.0, 0.0));
         match result {
             Err(ExactVoltageError::Infeasible {
@@ -1063,9 +1209,11 @@ mod tests {
             low_side_voltage_exact(Complex::new(1e160, 0.0), Complex::new(0.0, 1.0)),
             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable))
         );
-        // A = 1e160 is in range: V_ls = [0.85 + sqrt(0.7225 + 4e160)] / 2.
-        let v = low_side_voltage_exact(Complex::new(0.0, 1e160), Complex::new(0.0, 1.0)).unwrap();
-        assert!((v.v_ls_abs_pu / 1e80 - 1.0).abs() < 1e-15);
+        // A = 1e160: the square of 2 Re A + V_hs^2.
+        assert_eq!(
+            low_side_voltage_exact(Complex::new(0.0, 1e160), Complex::new(0.0, 1.0)),
+            Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable))
+        );
         // The current is not part of the result, so a current too large
         // for f64 cannot refuse a voltage. S = -j1.7e308,
         // Z = j1e-309: A = -0.17, sum 0.3825, under the root 0.03070625,
@@ -1119,7 +1267,7 @@ mod tests {
                                     assert!(value.is_finite(), "{p} {q} {r} {x}: {v:?}");
                                 }
                                 assert!(v.v_ls_sq > 0.0 && v.v_ls_abs_pu > 0.0);
-                                assert!(v.discriminant >= 0.0 && v.sum > 0.36);
+                                assert!(v.discriminant > 1e-12 * v.sum * v.sum && v.sum > 0.36);
                                 // No zero carries a sign.
                                 for zero in [v.v_ls_pu.im, v.angle_deg] {
                                     assert!(zero != 0.0 || zero.is_sign_positive(), "{v:?}");
@@ -1132,7 +1280,8 @@ mod tests {
                             }) => {
                                 infeasible += 1;
                                 assert!(a.is_finite() && sum.is_finite());
-                                assert!(discriminant.is_finite() && discriminant < 0.0);
+                                assert!(discriminant.is_finite());
+                                assert!(discriminant <= 1e-12 * sum * sum);
                             }
                             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable)) => {
                                 too_large += 1;

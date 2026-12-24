@@ -115,7 +115,7 @@ mod tests {
         // One ratio obtained in two ways: 13.8 kV over 230 kV is
         // 0.060000000000000005 in double precision, the double next to
         // 0.06. The two are equal.
-        let direct = 13.8 / 230.0;
+        let direct: f64 = 13.8 / 230.0;
         assert_eq!(direct.to_bits(), 0.06_f64.to_bits() + 1);
         assert!(ratios_equal(direct, 0.06) && ratios_equal(0.06, direct));
         // 13.8 kV over 138 kV and the decimal 0.1.
