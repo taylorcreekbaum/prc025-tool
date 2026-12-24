@@ -105,7 +105,16 @@ impl LoadRegion {
     /// than the origin, decided by the side of the two limits on which the
     /// point lies.
     pub(super) fn between_limits(&self, p: Point) -> bool {
-        if self.positive_deg - self.negative_deg <= 180.0 {
+        // Not wider than a half plane: `positive - negative <= 180`,
+        // written so that nothing is rounded. With the upper limit between
+        // 0 and 90 degrees the two sides can be close only for a lower
+        // limit from -180 to -90 degrees, and there the sum is exact. The
+        // difference of the two limits is not: it is 180 for regions a
+        // little wider than a half plane too, whose limits would then lie
+        // outside them.
+        if self.positive_deg <= 180.0 + self.negative_deg {
+            // Exactly a half plane wide, the two vectors are opposite to
+            // the last place and both branches give the same half plane.
             self.down.cross(p) >= 0.0 && p.cross(self.up) >= 0.0
         } else {
             // Wider than a half plane: everything but the points strictly

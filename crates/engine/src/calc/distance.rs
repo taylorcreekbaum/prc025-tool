@@ -402,11 +402,13 @@ pub struct Polyline {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CharacteristicPlot {
     /// Outline of the shape as set, before blinders and load encroachment
-    /// (`characteristic`). Closed loops.
+    /// (`characteristic`). One closed loop.
     pub characteristic: Vec<Polyline>,
     /// Outline of the region in which the element operates, with the edges
     /// cut by blinders and load encroachment (`operatingRegion`). Closed
-    /// loops; empty when nothing of the shape remains.
+    /// loops; empty when nothing of the shape remains, or only parts
+    /// narrower than the resolution of the outline
+    /// ([`Characteristic::plot`]).
     pub operating_region: Vec<Polyline>,
     /// The two blinders, clipped (`blinder`). Empty without blinders.
     pub blinders: Vec<Polyline>,

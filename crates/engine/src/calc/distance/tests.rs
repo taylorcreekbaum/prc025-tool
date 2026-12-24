@@ -1455,6 +1455,50 @@ fn point_on_an_angle_limit_is_in_the_load_region() {
             assert!(!region.between_limits(direction(deg)), "{negative}: {deg}");
         }
     }
+
+    // Exactly a half plane wide, the two limits are one line: the two
+    // vectors are opposite to the last place, so that it makes no
+    // difference which of the two ways of asking is taken there.
+    let load = |positive: f64| {
+        built(&with_arc(mho(8.0, 1.0, 85.0), 4.0, positive, -150.0))
+            .load
+            .unwrap()
+    };
+    let half_plane = load(30.0);
+    assert_eq!(half_plane.up.r, -half_plane.down.r);
+    assert_eq!(half_plane.up.x, -half_plane.down.x);
+    // Next to a half plane the difference of the two limits does not tell
+    // which side of it a region is on: with the upper limit a few units in
+    // the last place of 30 degrees away from it, the difference is still
+    // 180. The limits belong to the region on either side.
+    for steps in [1, 2, 3, 4] {
+        // Wider than a half plane: 30 degrees is below the upper limit.
+        let positive = f64::from_bits(30.0_f64.to_bits() + steps);
+        assert!(positive > 30.0 && positive - -150.0 == 180.0);
+        let region = load(positive);
+        assert!(region.between_limits(region.up), "{steps}");
+        assert!(region.between_limits(region.down), "{steps}");
+        for deg in [30.0, 0.0, -90.0, -150.0] {
+            assert!(region.between_limits(direction(deg)), "{steps}: {deg}");
+        }
+        for deg in [31.0, 100.0, 180.0, -151.0] {
+            assert!(!region.between_limits(direction(deg)), "{steps}: {deg}");
+        }
+    }
+    for steps in [2, 3, 4] {
+        // Narrower than a half plane: 30 degrees is above the upper limit.
+        let positive = f64::from_bits(30.0_f64.to_bits() - steps);
+        assert!(positive < 30.0 && positive - -150.0 == 180.0);
+        let region = load(positive);
+        assert!(region.between_limits(region.up), "{steps}");
+        assert!(region.between_limits(region.down), "{steps}");
+        for deg in [0.0, -90.0, -150.0] {
+            assert!(region.between_limits(direction(deg)), "{steps}: {deg}");
+        }
+        for deg in [30.0, 31.0, 100.0, 180.0, -151.0] {
+            assert!(!region.between_limits(direction(deg)), "{steps}: {deg}");
+        }
+    }
 }
 
 #[test]
