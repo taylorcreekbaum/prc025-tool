@@ -62,7 +62,7 @@
 //!   joins corners that lie within a billionth of the size of the shape,
 //!   which changes no result of a test.
 //! - **Same result on every platform.** Sines and cosines are computed
-//!   inside the kernel ([`trig`]) and no function of the platform's
+//!   inside the kernel (module `trig`) and no function of the platform's
 //!   mathematical library is called; additions, multiplications, divisions
 //!   and square roots are the same everywhere.
 //! - **Totality.** No function panics. An argument that cannot be used
@@ -176,10 +176,11 @@ pub enum InvalidReason {
         max_inclusive: bool,
     },
     /// The rules allow the value, but the characteristic cannot be formed
-    /// with it in double precision: the square of a length is not a normal
-    /// number (lengths below about `1.5e-154` or above `1.3e154` ohms), or a
-    /// value derived from the field (a centre, a radius, a width) is not
-    /// finite or has no size.
+    /// with it in double precision: a length other than zero whose
+    /// magnitude is outside `1e-150` to `1e150` ohms (the product of two
+    /// such lengths leaves the range of double precision), or a value
+    /// derived from the field (a centre, a radius, a width, a corner) that
+    /// is not finite or has no size.
     NotRepresentable,
     /// Polygon: fewer than three points are entered (architecture 19.3).
     PolygonTooFewPoints { entered: usize },
@@ -238,8 +239,12 @@ pub enum ArgumentProblem {
     /// Must be greater than zero.
     NotPositive,
     /// The result for this argument is not a finite number in double
-    /// precision, or a length would become zero.
+    /// precision, a length would become zero, or a magnitude is outside
+    /// `1e-150` to `1e150` ohms.
     NotRepresentable,
+    /// Clip radius of a load ray: not greater than the limit at which the
+    /// ray starts.
+    NotBeyondLimit,
 }
 
 /// Error of the distance kernel.

@@ -1,95 +1,201 @@
 //! Building the operating region from the settings (architecture 12.1) and
 //! checking every setting on the way (architecture 10.1, 19.3).
 
-use super::geom::{distance_to_segment, edges, twice_area, unit, Disc, Strip};
+use super::geom::{edges, twice_area, unit, Axis, Disc, Ray, Strip};
+use super::trig::sin_cos_deg;
 use super::{
-    Argument, ArgumentProblem, BlinderGeometry, Characteristic, DistanceError, DistanceField,
-    InvalidReason, InvalidSetting, LensKind, LoadRegionGeometry, Point, SettingsProblems,
-    ShapeGeometry, MAX_OHMS, MIN_COMPARATOR_ANGLE_DEG, MIN_LINE_ANGLE_DEG, MIN_OHMS, REL_TOL,
+    Argument, ArgumentProblem, Characteristic, DistanceError, DistanceField, InvalidReason,
+    InvalidSetting, Point, SettingsProblems,
 };
 use crate::model::{
     BlinderMeasure, DistanceSettings, DistanceShape, ImpedancePoint, LoadEncroachment, OffsetForm,
 };
 
-/// The shape as set, as the primitive regions the tests work on.
+/// The shape as set, as the regions the tests work on.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Shape {
-    /// `mho` (one disc), lens (inside every disc) or tomato (inside any
-    /// disc).
-    Discs { discs: Vec<Disc>, all: bool },
-    /// `quadrilateral`: inside both strips.
-    Strips { reactance: Strip, sides: Strip },
-    /// `polygon`: corners without consecutive repetitions.
+    /// `mho` and `lens`: discs whose circles pass through `Z_R` and `Z_F`.
+    Round {
+        kind: Round,
+        /// One disc for a circle, two for a lens or tomato.
+        discs: Vec<Disc>,
+        /// The line at `MTA`.
+        axis: Axis,
+        /// Signed position of `Z_F` along the axis.
+        zf: f64,
+        /// Signed position of `Z_R` along the axis.
+        zr: f64,
+    },
+    /// `quadrilateral`: `-offset <= X <= reach`, between the two sides.
+    Quadrilateral {
+        reach: f64,
+        offset: f64,
+        sides: Strip,
+        /// Corners counter-clockwise from the lower right one.
+        corners: [Point; 4],
+        /// Horizontal run of the sides per unit of height: `cot(MTA)`.
+        cot: f64,
+    },
+    /// `polygon`: the points as entered.
     Polygon(Vec<Point>),
 }
 
-/// The blinders as a strip, with the values a report prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Round {
+    /// Shape `mho`.
+    Mho,
+    /// Shape `lens` with a comparator angle of at most 90 degrees: inside
+    /// every disc.
+    Lens,
+    /// Shape `lens` with a comparator angle above 90 degrees: inside any
+    /// disc.
+    Tomato,
+}
+
+impl Shape {
+    /// Forward reach as architecture 12.3 and 17.5 use the term: the signed
+    /// position of `Z_F` for `mho` and `lens`, the forward reactive reach of
+    /// a `quadrilateral`. A `polygon` has none.
+    pub(super) fn forward_reach(&self) -> Option<f64> {
+        match self {
+            Shape::Round { zf, .. } => Some(*zf),
+            Shape::Quadrilateral { reach, .. } => Some(*reach),
+            Shape::Polygon(_) => None,
+        }
+    }
+}
+
+/// The near boundary of the load region.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct BlinderPair {
-    pub strip: Strip,
-    pub geometry: BlinderGeometry,
+pub(super) enum Front {
+    /// `impedanceArc`: `|Z| > reach`.
+    Arc(f64),
+    /// `resistiveReach`: `R > resistiveReach`.
+    Line(f64),
 }
 
-/// What a value must satisfy to be used.
+/// The load region of architecture 12.1: beyond the front, between the two
+/// angle limits, the limits included.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct LoadRegion {
+    pub front: Front,
+    /// Upper angle limit, degrees: above 0, below 90.
+    pub positive_deg: f64,
+    /// Lower angle limit, degrees: not above 0.
+    pub negative_deg: f64,
+    /// Unit vector at the upper limit.
+    pub up: Point,
+    /// Unit vector at the lower limit. `arg(Z)` is never below -180
+    /// degrees, so a lower limit beyond that is drawn at -180.
+    pub down: Point,
+}
+
+impl LoadRegion {
+    fn new(front: Front, positive_deg: f64, negative_deg: f64) -> Self {
+        Self {
+            front,
+            positive_deg,
+            negative_deg,
+            up: unit(positive_deg),
+            down: unit(negative_deg.max(-180.0)),
+        }
+    }
+
+    /// `negativeAngleDeg <= arg(Z) <= positiveAngleDeg` for a point other
+    /// than the origin, decided by the side of the two limits on which the
+    /// point lies.
+    pub(super) fn between_limits(&self, p: Point) -> bool {
+        if self.positive_deg - self.negative_deg <= 180.0 {
+            self.down.cross(p) >= 0.0 && p.cross(self.up) >= 0.0
+        } else {
+            // Wider than a half plane: everything but the points strictly
+            // between the upper limit and the lower one, going round
+            // counter-clockwise.
+            !(self.up.cross(p) > 0.0 && p.cross(self.down) > 0.0)
+        }
+    }
+
+    /// Beyond the near boundary.
+    pub(super) fn beyond_front(&self, p: Point) -> bool {
+        match self.front {
+            Front::Arc(reach) => p.dot(p) > reach * reach,
+            Front::Line(resistive_reach) => p.r > resistive_reach,
+        }
+    }
+
+    /// The distance from which the ray lies in the load region, when its
+    /// angle is between the limits. The point at that distance itself is
+    /// not in the load region.
+    pub(super) fn blocks_from(&self, ray: &Ray) -> Option<f64> {
+        let between = match ray.theta {
+            Some(theta) => self.negative_deg <= theta && theta <= self.positive_deg,
+            None => self.between_limits(ray.u),
+        };
+        if !between {
+            return None;
+        }
+        Some(match self.front {
+            Front::Arc(reach) => reach,
+            // R > resistiveReach along the ray: rho cos(theta) >
+            // resistiveReach. cos(theta) > 0 because the limits lie within
+            // 90 degrees of the +R axis.
+            Front::Line(resistive_reach) => resistive_reach / ray.u.r,
+        })
+    }
+}
+
+/// Hard range of a field (architecture 19.3, `catalog().fields`).
 #[derive(Clone, Copy)]
-enum Rule {
-    /// A length greater than zero.
-    PositiveLength,
-    /// A length greater than or equal to zero.
-    NonNegativeLength,
-    /// A length of either sign.
-    SignedLength,
-    /// An angle in degrees between two bounds.
-    Angle {
-        min: f64,
-        min_inclusive: bool,
-        max: f64,
-        max_inclusive: bool,
-    },
+struct Range {
+    min: Option<f64>,
+    min_inclusive: bool,
+    max: Option<f64>,
+    max_inclusive: bool,
 }
 
-/// Hard range of `function.mtaDeg` and `function.blinders.angleDeg`
-/// (architecture 19.3, `catalog().fields`): greater than 0, at most 90.
-const ANGLE_0_TO_90_INCLUSIVE: Rule = Rule::Angle {
-    min: 0.0,
-    min_inclusive: false,
-    max: 90.0,
-    max_inclusive: true,
-};
+impl Range {
+    const fn new(min: Option<f64>, min_inclusive: bool, max: Option<f64>, max_inclusive: bool) -> Self {
+        Self {
+            min,
+            min_inclusive,
+            max,
+            max_inclusive,
+        }
+    }
 
-/// Hard range of the positive angle limits of the load region
-/// (architecture 19.3): greater than 0, less than 90.
-const ANGLE_0_TO_90_EXCLUSIVE: Rule = Rule::Angle {
-    min: 0.0,
-    min_inclusive: false,
-    max: 90.0,
-    max_inclusive: false,
-};
+    fn holds(&self, v: f64) -> bool {
+        self.min.is_none_or(|m| v > m || (self.min_inclusive && v == m))
+            && self.max.is_none_or(|m| v < m || (self.max_inclusive && v == m))
+    }
+}
 
-/// Hard range of `function.comparatorAngleDeg` (architecture 19.3):
-/// greater than 0, less than 180.
-const COMPARATOR_ANGLE: Rule = Rule::Angle {
-    min: 0.0,
-    min_inclusive: false,
-    max: 180.0,
-    max_inclusive: false,
-};
+/// Greater than 0: every reach.
+const ABOVE_ZERO: Range = Range::new(Some(0.0), false, None, false);
+/// Not negative: `offset` where it is a reach behind the origin (rule
+/// between fields, architecture 19.3).
+const NOT_NEGATIVE: Range = Range::new(Some(0.0), true, None, false);
+/// No range: `offset` in the form `diameterAndOffset`, polygon coordinates.
+const ANY: Range = Range::new(None, false, None, false);
+/// `mtaDeg`, `blinders.angleDeg`: greater than 0, at most 90.
+const ANGLE_TO_90: Range = Range::new(Some(0.0), false, Some(90.0), true);
+/// Positive angle limits of the load region: greater than 0, less than 90.
+const ANGLE_BELOW_90: Range = Range::new(Some(0.0), false, Some(90.0), false);
+/// `comparatorAngleDeg`: greater than 0, less than 180.
+const COMPARATOR_ANGLE: Range = Range::new(Some(0.0), false, Some(180.0), false);
+/// `loadEncroachment.negativeAngleDeg`: not above 0.
+const NOT_POSITIVE: Range = Range::new(None, false, Some(0.0), true);
 
-/// Range of `function.loadEncroachment.negativeAngleDeg`.
-///
-/// RULE-GAP (architecture 19.3): the catalogue gives this field an upper
-/// bound of 0 and no lower bound. An angle below -90 degrees would put the
-/// load region behind the X axis, where no load of Table 1 lies and where
-/// the relation `negativeAngleDeg <= arg(Z)` of architecture 12.1 wraps
-/// around at -180 degrees. The kernel accepts -90 to 0 (the setting range
-/// of relays that have this setting) and refuses anything below as not
-/// usable, which can never make a setting pass.
-const NEGATIVE_LOAD_ANGLE: Rule = Rule::Angle {
-    min: -90.0,
-    min_inclusive: true,
-    max: 0.0,
-    max_inclusive: true,
-};
+/// Smallest and largest magnitude of a length other than zero that the
+/// kernel works with, ohms. Inside this range the products of two lengths
+/// and the sums of such products stay normal numbers of double precision;
+/// outside it they overflow or lose digits, and a circle or an area formed
+/// from them would silently be another one.
+pub(super) const LENGTH_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
+
+/// True when a length can be used in the products the kernel forms.
+pub(super) fn representable(length: f64) -> bool {
+    length == 0.0 || (LENGTH_RANGE.0..=LENGTH_RANGE.1).contains(&length.abs())
+}
 
 #[derive(Default)]
 struct Problems {
@@ -104,68 +210,35 @@ impl Problems {
 
     /// The value when it is entered and usable; otherwise the problem is
     /// recorded and `None` returned.
-    fn value(&mut self, value: Option<f64>, field: DistanceField, rule: Rule) -> Option<f64> {
+    fn value(&mut self, value: Option<f64>, field: DistanceField, range: Range, is_length: bool) -> Option<f64> {
         let Some(v) = value else {
             self.missing.push(field);
             return None;
         };
-        if !v.is_finite() {
-            self.invalid(field, InvalidReason::NotFinite);
-            return None;
-        }
-        let reason = match rule {
-            Rule::PositiveLength => {
-                if v <= 0.0 {
-                    Some(InvalidReason::OutOfRange {
-                        min: Some(0.0),
-                        min_inclusive: false,
-                        max: None,
-                        max_inclusive: false,
-                    })
-                } else if !(MIN_OHMS..=MAX_OHMS).contains(&v) {
-                    Some(InvalidReason::OutOfSupportedRange)
-                } else {
-                    None
-                }
+        let reason = if !v.is_finite() {
+            InvalidReason::NotFinite
+        } else if !range.holds(v) {
+            InvalidReason::OutOfRange {
+                min: range.min,
+                min_inclusive: range.min_inclusive,
+                max: range.max,
+                max_inclusive: range.max_inclusive,
             }
-            Rule::NonNegativeLength => {
-                if v < 0.0 {
-                    Some(InvalidReason::OutOfRange {
-                        min: Some(0.0),
-                        min_inclusive: true,
-                        max: None,
-                        max_inclusive: false,
-                    })
-                } else if v > MAX_OHMS {
-                    Some(InvalidReason::OutOfSupportedRange)
-                } else {
-                    None
-                }
-            }
-            Rule::SignedLength => (v.abs() > MAX_OHMS).then_some(InvalidReason::OutOfSupportedRange),
-            Rule::Angle {
-                min,
-                min_inclusive,
-                max,
-                max_inclusive,
-            } => {
-                let above = v > min || (min_inclusive && v == min);
-                let below = v < max || (max_inclusive && v == max);
-                (!(above && below)).then_some(InvalidReason::OutOfRange {
-                    min: Some(min),
-                    min_inclusive,
-                    max: Some(max),
-                    max_inclusive,
-                })
-            }
+        } else if is_length && !representable(v) {
+            InvalidReason::NotRepresentable
+        } else {
+            return Some(v);
         };
-        match reason {
-            Some(reason) => {
-                self.invalid(field, reason);
-                None
-            }
-            None => Some(v),
-        }
+        self.invalid(field, reason);
+        None
+    }
+
+    fn length(&mut self, value: Option<f64>, field: DistanceField, range: Range) -> Option<f64> {
+        self.value(value, field, range, true)
+    }
+
+    fn angle(&mut self, value: Option<f64>, field: DistanceField, range: Range) -> Option<f64> {
+        self.value(value, field, range, false)
     }
 
     fn into_result(mut self) -> Result<(), DistanceError> {
@@ -184,105 +257,95 @@ impl Problems {
 
 /// Builds the operating region of a distance element (architecture 12.1).
 ///
-/// `settings` holds every length already in relay ohms (secondary ohms at
-/// the relay terminals, architecture 11.2 step 1); its `unit` field is not
-/// read. Angles are in degrees from the +R axis. The region is built in the
-/// element's own forward direction; see the module documentation for the
-/// reversed orientation.
+/// `settings` holds every length in the same ohms (the caller converts,
+/// architecture 11.2; [`scaled_settings`]); its `unit` field is not read.
+/// Angles are in degrees from the +R axis. The region is built in the
+/// element's own forward direction.
 ///
-/// What is read, by shape:
+/// What is read, by shape, with the ranges of architecture 19.3:
 ///
 /// | Shape | Required | Range |
 /// | --- | --- | --- |
 /// | `mho` | `reach`, `offset`, `mtaDeg` | `reach > 0`; `offset >= 0` in the form `forwardReachAndReverseOffset`, any sign in the form `diameterAndOffset`; `0 < mtaDeg <= 90` |
 /// | `lens` | the same and `comparatorAngleDeg` | `0 < comparatorAngleDeg < 180` |
 /// | `quadrilateral` | `reach`, `offset`, `resistiveReach`, `mtaDeg` | `reach > 0`, `offset >= 0`, `resistiveReach > 0`, `0 < mtaDeg <= 90` |
-/// | `polygon` | `polygon` | at least three different corners, no edge crossing or touching another, an area greater than zero |
+/// | `polygon` | `polygon` | at least three points, no edge crossing another |
 /// | blinders, when present | `resistiveReach`, `angleDeg` | `resistiveReach > 0`, `0 < angleDeg <= 90` |
-/// | `impedanceArc`, when present | `reach`, `positiveAngleDeg`, `negativeAngleDeg` | `reach > 0`, `0 < positiveAngleDeg < 90`, `-90 <= negativeAngleDeg <= 0` |
+/// | `impedanceArc`, when present | `reach`, `positiveAngleDeg`, `negativeAngleDeg` | `reach > 0`, `0 < positiveAngleDeg < 90`, `negativeAngleDeg <= 0` |
 /// | `resistiveReach`, when present | `resistiveReach`, `angleDeg` | `resistiveReach > 0`, `0 < angleDeg < 90` |
 ///
 /// An `offset` that is not entered is a missing input and is never read as
 /// 0 (architecture 12.1). An empty `polygon` is a missing input. Settings
 /// the shape does not use are not read and not checked.
 ///
-/// Inside these ranges the kernel evaluates (and otherwise refuses with
-/// [`InvalidReason::OutOfSupportedRange`]): lengths greater than zero from
-/// [`MIN_OHMS`] to [`MAX_OHMS`], other lengths and polygon coordinates up
-/// to [`MAX_OHMS`] in magnitude; `comparatorAngleDeg` from
-/// [`MIN_COMPARATOR_ANGLE_DEG`] to 180 degrees less that value; `mtaDeg` of
-/// a quadrilateral and `angleDeg` of blinders from [`MIN_LINE_ANGLE_DEG`].
+/// Readings where the rules are silent:
+///
+/// - Every value in these ranges is evaluated. A value is refused as
+///   [`InvalidReason::NotRepresentable`] only when the characteristic
+///   cannot be formed with it in double precision.
+/// - `arg(Z)` is measured in (-180, 180]. A `negativeAngleDeg` of -180 or
+///   below therefore sets no lower limit.
+/// - Polygon: edges cross when each has its ends strictly on either side
+///   of the other. Edges that only touch or lie on each other do not
+///   cross; such a polygon is evaluated, inside by the even-odd rule. A
+///   polygon whose points enclose no area is refused
+///   ([`InvalidReason::PolygonHasNoArea`]): nothing would lie inside it,
+///   and an element that cannot operate would pass every option.
 ///
 /// Errors: [`DistanceError::Settings`] with every setting that is not
 /// entered and every setting that cannot be used.
 pub fn characteristic(settings: &DistanceSettings) -> Result<Characteristic, DistanceError> {
     let mut problems = Problems::default();
     let shape = match settings.shape {
-        DistanceShape::Mho => circular(settings, false, &mut problems),
-        DistanceShape::Lens => circular(settings, true, &mut problems),
+        DistanceShape::Mho => round(settings, false, &mut problems),
+        DistanceShape::Lens => round(settings, true, &mut problems),
         DistanceShape::Quadrilateral => quadrilateral(settings, &mut problems),
         DistanceShape::Polygon => polygon(&settings.polygon, &mut problems),
     };
     let blinders = blinders(settings, &mut problems);
     let load = load_region(settings, &mut problems);
     problems.into_result()?;
-    // Every part is present when no problem was recorded; the fallback only
-    // keeps the function total.
-    let Some((shape, geometry, extent)) = shape else {
-        return Err(DistanceError::Settings(SettingsProblems {
+    match (shape, blinders, load) {
+        (Some((shape, extent)), Some(blinders), Some(load)) => Ok(Characteristic {
+            shape,
+            blinders,
+            load,
+            extent,
+        }),
+        // Every part is present when no problem was recorded; this arm only
+        // keeps the function total.
+        _ => Err(DistanceError::Settings(SettingsProblems {
             missing: Vec::new(),
             invalid: vec![InvalidSetting {
                 field: DistanceField::Reach,
-                reason: InvalidReason::OutOfSupportedRange,
+                reason: InvalidReason::NotRepresentable,
             }],
-        }));
-    };
-    Ok(Characteristic {
-        shape,
-        blinders: blinders.flatten(),
-        load: load.flatten(),
-        extent,
-        geometry,
-    })
+        })),
+    }
 }
 
-type BuiltShape = (Shape, ShapeGeometry, f64);
+/// A shape with the largest distance of its points from the origin.
+type BuiltShape = (Shape, f64);
 
 /// `mho` and `lens` (architecture 12.1).
-fn circular(settings: &DistanceSettings, lens: bool, problems: &mut Problems) -> Option<BuiltShape> {
-    let reach = problems.value(settings.reach, DistanceField::Reach, Rule::PositiveLength);
-    let offset_rule = match settings.offset_form {
-        OffsetForm::ForwardReachAndReverseOffset => Rule::NonNegativeLength,
-        OffsetForm::DiameterAndOffset => Rule::SignedLength,
+fn round(settings: &DistanceSettings, lens: bool, problems: &mut Problems) -> Option<BuiltShape> {
+    let reach = problems.length(settings.reach, DistanceField::Reach, ABOVE_ZERO);
+    let offset_range = match settings.offset_form {
+        OffsetForm::ForwardReachAndReverseOffset => NOT_NEGATIVE,
+        OffsetForm::DiameterAndOffset => ANY,
     };
-    let offset = problems.value(settings.offset, DistanceField::Offset, offset_rule);
-    let mta = problems.value(
-        settings.mta_deg,
-        DistanceField::MtaDeg,
-        ANGLE_0_TO_90_INCLUSIVE,
-    );
+    let offset = problems.length(settings.offset, DistanceField::Offset, offset_range);
+    let mta = problems.angle(settings.mta_deg, DistanceField::MtaDeg, ANGLE_TO_90);
     let comparator = if lens {
-        let angle = problems.value(
+        problems.angle(
             settings.comparator_angle_deg,
             DistanceField::ComparatorAngleDeg,
             COMPARATOR_ANGLE,
-        );
-        match angle {
-            Some(a)
-                if !(MIN_COMPARATOR_ANGLE_DEG..=180.0 - MIN_COMPARATOR_ANGLE_DEG).contains(&a) =>
-            {
-                problems.invalid(
-                    DistanceField::ComparatorAngleDeg,
-                    InvalidReason::OutOfSupportedRange,
-                );
-                None
-            }
-            other => other,
-        }
+        )
     } else {
         Some(90.0)
     };
-    let (reach, offset, mta_deg, comparator_angle_deg) = (reach?, offset?, mta?, comparator?);
+    let (reach, offset, mta_deg, comparator_deg) = (reach?, offset?, mta?, comparator?);
 
     // Signed positions of Z_R and Z_F along the line at MTA, and the length
     // of the diameter between them. The length is taken from the entered
@@ -292,7 +355,7 @@ fn circular(settings: &DistanceSettings, lens: bool, problems: &mut Problems) ->
         OffsetForm::ForwardReachAndReverseOffset => (-offset, reach, reach + offset),
         OffsetForm::DiameterAndOffset => (offset, offset + reach, reach),
     };
-    let e = unit(mta_deg);
+    let axis = Axis::at(mta_deg);
     let sum = zf + zr;
     // Q(P) = (P - Z_F) . (P - Z_R) = |P|^2 - (zf + zr) (e . P) + zf zr is
     // negative inside the circle on the diameter Z_R Z_F. The product zf zr
@@ -304,111 +367,78 @@ fn circular(settings: &DistanceSettings, lens: bool, problems: &mut Problems) ->
     // |arg| = alpha is the pair of circles
     //   F+-(P) = sin(alpha) Q(P) +- cos(alpha) chord (P . w) = 0,
     // the region is F+ < 0 and F- < 0 below 90 degrees (lens) and
-    // F+ < 0 or F- < 0 above (tomato).
-    let (cos_a, sin_a) = {
-        let c = unit(comparator_angle_deg);
-        (c.r, c.x)
-    };
-    let w = Point::new(e.x, -e.r);
-    let kind = if comparator_angle_deg == 90.0 {
-        LensKind::Circle
-    } else if comparator_angle_deg < 90.0 {
-        LensKind::Lens
+    // F+ < 0 or F- < 0 above (tomato). |b|^2 - 4ac = chord^2 for both
+    // circles at every comparator angle.
+    let (sin_a, cos_a) = sin_cos_deg(comparator_deg);
+    let (along, across, c) = (-sum * sin_a, cos_a * chord, sin_a * zf * zr);
+    // A product that should not be zero and is, or that has lost digits
+    // below the smallest normal number, would silently move the circle.
+    let kept = |product: f64, factors: [f64; 2]| product.is_normal() || factors.contains(&0.0);
+    let formed = kept(along, [sum, sin_a]) && kept(across, [cos_a, chord]) && kept(c, [zf, zr]);
+    let disc = |sign: f64| Disc::new(sin_a, along, sign * across, c, chord, axis.e);
+    let discs: Option<Vec<Disc>> = if !formed {
+        None
+    } else if cos_a == 0.0 {
+        disc(1.0).map(|d| vec![d])
     } else {
-        LensKind::Tomato
+        disc(1.0).zip(disc(-1.0)).map(|(plus, minus)| vec![plus, minus])
     };
-    // |b|^2 - 4ac = chord^2 for both circles at every comparator angle.
-    let disc = |sign: f64| {
-        Disc::new(
-            sin_a,
-            e.scaled(-sum * sin_a).plus(w.scaled(sign * cos_a * chord)),
-            sin_a * zf * zr,
-            chord,
-        )
-    };
-    let discs: Option<Vec<Disc>> = match kind {
-        LensKind::Circle => disc(0.0).map(|d| vec![d]),
-        _ => disc(1.0).zip(disc(-1.0)).map(|(p, m)| vec![p, m]),
-    };
-    let Some(discs) = discs else {
-        problems.invalid(DistanceField::Reach, InvalidReason::OutOfSupportedRange);
-        return None;
+    let kind = if !lens {
+        Round::Mho
+    } else if comparator_deg <= 90.0 {
+        Round::Lens
+    } else {
+        Round::Tomato
     };
     // The circle on the diameter reaches max(|zf|, |zr|) from the origin and
     // contains the lens; the two circles of a tomato reach farther.
-    let extent = match kind {
-        LensKind::Tomato => discs
+    let extent = discs.as_ref().map(|discs| match kind {
+        Round::Tomato => discs
             .iter()
             .map(|d| d.center().norm() + d.radius())
             .fold(0.0, f64::max),
-        _ => zf.abs().max(zr.abs()),
-    };
-    if !(extent.is_finite() && extent > 0.0) {
-        problems.invalid(DistanceField::Reach, InvalidReason::OutOfSupportedRange);
-        return None;
+        Round::Mho | Round::Lens => zf.abs().max(zr.abs()),
+    });
+    match (discs, extent) {
+        (Some(discs), Some(extent)) if extent.is_finite() && extent > 0.0 => Some((
+            Shape::Round {
+                kind,
+                discs,
+                axis,
+                zf,
+                zr,
+            },
+            extent,
+        )),
+        _ => {
+            let field = if lens {
+                DistanceField::ComparatorAngleDeg
+            } else {
+                DistanceField::Reach
+            };
+            problems.invalid(field, InvalidReason::NotRepresentable);
+            None
+        }
     }
-    let geometry = if lens {
-        let first = discs.first().copied()?;
-        let second = discs.get(1).copied().unwrap_or(first);
-        ShapeGeometry::Lens {
-            mta_deg,
-            forward_reach: zf,
-            reverse_reach: -zr,
-            comparator_angle_deg,
-            kind,
-            arc_centers: [first.center(), second.center()],
-            arc_radius: first.radius(),
-        }
-    } else {
-        ShapeGeometry::Mho {
-            mta_deg,
-            forward_reach: zf,
-            reverse_reach: -zr,
-            center: e.scaled(0.5 * sum),
-            radius: 0.5 * chord,
-            contains_origin: zr <= 0.0 && zf >= 0.0,
-        }
-    };
-    Some((
-        Shape::Discs {
-            discs,
-            all: kind != LensKind::Tomato,
-        },
-        geometry,
-        extent,
-    ))
 }
 
 /// `quadrilateral` (architecture 12.1).
 fn quadrilateral(settings: &DistanceSettings, problems: &mut Problems) -> Option<BuiltShape> {
-    let reach = problems.value(settings.reach, DistanceField::Reach, Rule::PositiveLength);
-    let offset = problems.value(
-        settings.offset,
-        DistanceField::Offset,
-        Rule::NonNegativeLength,
-    );
-    let resistive = problems.value(
+    let reach = problems.length(settings.reach, DistanceField::Reach, ABOVE_ZERO);
+    let offset = problems.length(settings.offset, DistanceField::Offset, NOT_NEGATIVE);
+    let resistive = problems.length(
         settings.resistive_reach,
         DistanceField::ResistiveReach,
-        Rule::PositiveLength,
+        ABOVE_ZERO,
     );
-    let mta = problems.value(
-        settings.mta_deg,
-        DistanceField::MtaDeg,
-        ANGLE_0_TO_90_INCLUSIVE,
-    );
+    let mta = problems.angle(settings.mta_deg, DistanceField::MtaDeg, ANGLE_TO_90);
     let (reach, offset, resistive, mta_deg) = (reach?, offset?, resistive?, mta?);
-    if mta_deg < MIN_LINE_ANGLE_DEG {
-        // The sides are too flat to be told from the reactance lines.
-        problems.invalid(DistanceField::MtaDeg, InvalidReason::OutOfSupportedRange);
-        return None;
-    }
-    let e = unit(mta_deg);
-    // A line inclined at MTA through (r, 0) is n . P = r sin(MTA) with
-    // n = (sin(MTA), -cos(MTA)); at height X it lies at R = r + X cot(MTA).
-    let n = Point::new(e.x, -e.r);
-    let half_width = resistive * e.x;
-    let cot = e.r / e.x;
+    // A line inclined at MTA through (r, 0) lies at the distance
+    // r sin(MTA) from the origin; at the height X it is at
+    // R = r + X cot(MTA).
+    let (sin_m, cos_m) = sin_cos_deg(mta_deg);
+    let half_width = resistive * sin_m;
+    let cot = cos_m / sin_m;
     let corners = [
         Point::new(resistive - offset * cot, -offset),
         Point::new(resistive + reach * cot, reach),
@@ -416,122 +446,80 @@ fn quadrilateral(settings: &DistanceSettings, problems: &mut Problems) -> Option
         Point::new(-resistive - offset * cot, -offset),
     ];
     let extent = corners.iter().map(|c| c.norm()).fold(0.0, f64::max);
-    if !(half_width > 0.0 && extent.is_finite() && corners.iter().all(|c| c.is_finite())) {
-        // The sides are too flat to give a width in double precision.
-        problems.invalid(DistanceField::MtaDeg, InvalidReason::OutOfSupportedRange);
+    if !(half_width.is_normal() && extent.is_finite()) {
+        // The sides are too flat to give a width or corners in double
+        // precision.
+        problems.invalid(DistanceField::MtaDeg, InvalidReason::NotRepresentable);
         return None;
     }
     Some((
-        Shape::Strips {
-            reactance: Strip {
-                n: Point::new(0.0, 1.0),
-                lo: -offset,
-                hi: reach,
-            },
-            sides: Strip {
-                n,
-                lo: -half_width,
-                hi: half_width,
-            },
-        },
-        ShapeGeometry::Quadrilateral {
-            mta_deg,
-            reactive_reach: reach,
-            reverse_reactive_reach: offset,
-            resistive_reach: resistive,
+        Shape::Quadrilateral {
+            reach,
+            offset,
+            sides: Strip::inclined(mta_deg, half_width),
             corners,
+            cot,
         },
         extent,
     ))
 }
 
-/// `polygon` (architecture 12.1; rules of architecture 19.3).
+/// `polygon` (architecture 12.1; rule between fields of architecture 19.3).
 fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltShape> {
-    let field = DistanceField::Polygon;
     if entered.is_empty() {
-        problems.missing.push(field);
+        problems.missing.push(DistanceField::Polygon);
         return None;
     }
-    let mut usable = true;
     let mut pts: Vec<Point> = Vec::with_capacity(entered.len());
     for (index, p) in entered.iter().enumerate() {
-        let ok = p.r.is_finite() && p.x.is_finite() && p.r.abs() <= MAX_OHMS && p.x.abs() <= MAX_OHMS;
-        if !ok {
-            problems.invalid(field, InvalidReason::PolygonPointInvalid { index });
-            usable = false;
-            continue;
-        }
-        let point = Point::new(p.r, p.x);
-        // A corner entered twice in a row, or the first corner repeated at
-        // the end to close the polygon, describes the same polygon.
-        if pts.last() != Some(&point) {
-            pts.push(point);
+        let r = problems.length(Some(p.r), DistanceField::PolygonPointR(index), ANY);
+        let x = problems.length(Some(p.x), DistanceField::PolygonPointX(index), ANY);
+        if let (Some(r), Some(x)) = (r, x) {
+            pts.push(Point::new(r, x));
         }
     }
-    if !usable {
+    if pts.len() < entered.len() {
         return None;
     }
-    if pts.len() > 1 && pts.first() == pts.last() {
-        pts.pop();
-    }
-    if pts.len() < 3 {
-        problems.invalid(
-            field,
-            InvalidReason::PolygonTooFewPoints {
-                distinct: pts.len(),
-            },
-        );
-        return None;
-    }
+    let reason = if pts.len() < 3 {
+        Some(InvalidReason::PolygonTooFewPoints { entered: pts.len() })
+    } else if let Some((first_edge, second_edge)) = crossing_edges(&pts) {
+        Some(InvalidReason::PolygonEdgesCross {
+            first_edge,
+            second_edge,
+        })
+    } else if twice_area(&pts) == 0.0 {
+        Some(InvalidReason::PolygonHasNoArea)
+    } else {
+        None
+    };
     let extent = pts.iter().map(|p| p.norm()).fold(0.0, f64::max);
-    if !(extent.is_finite() && extent >= MIN_OHMS) {
-        problems.invalid(field, InvalidReason::OutOfSupportedRange);
-        return None;
+    match reason {
+        None if extent.is_finite() && extent > 0.0 => Some((Shape::Polygon(pts), extent)),
+        other => {
+            problems.invalid(
+                DistanceField::Polygon,
+                other.unwrap_or(InvalidReason::NotRepresentable),
+            );
+            None
+        }
     }
-    let tol = REL_TOL * extent;
-    if let Some((first_edge, second_edge)) = crossing_edges(&pts, tol) {
-        problems.invalid(
-            field,
-            InvalidReason::PolygonEdgesCross {
-                first_edge,
-                second_edge,
-            },
-        );
-        return None;
-    }
-    if twice_area(&pts).abs() <= tol * extent {
-        problems.invalid(field, InvalidReason::PolygonHasNoArea);
-        return None;
-    }
-    Some((
-        Shape::Polygon(pts.clone()),
-        ShapeGeometry::Polygon { corners: pts },
-        extent,
-    ))
 }
 
-/// The first pair of edges that cross, touch or overlap, by the index of
-/// the corner each edge starts at. Edges that follow each other share one
-/// corner by construction; they are refused only when one folds back onto
-/// the other.
-fn crossing_edges(pts: &[Point], tol: f64) -> Option<(usize, usize)> {
-    let n = pts.len();
+/// The first pair of edges that cross, by the index of the point each edge
+/// starts at. Two edges cross when each has its two ends strictly on either
+/// side of the line of the other; edges that share a point or lie on one
+/// line do not.
+fn crossing_edges(pts: &[Point]) -> Option<(usize, usize)> {
     let all: Vec<(Point, Point)> = edges(pts).collect();
+    let apart = |s: f64, t: f64| (s > 0.0 && t < 0.0) || (s < 0.0 && t > 0.0);
     for (i, (a, b)) in all.iter().copied().enumerate() {
         for (j, (c, d)) in all.iter().copied().enumerate().skip(i + 1) {
-            let follows = j == i + 1;
-            let wraps = i == 0 && j + 1 == n;
-            let bad = if follows {
-                // Shared corner b == c: the far end of either edge must not
-                // lie on the other edge.
-                distance_to_segment(d, a, b) <= tol || distance_to_segment(a, c, d) <= tol
-            } else if wraps {
-                // Shared corner d == a.
-                distance_to_segment(c, a, b) <= tol || distance_to_segment(b, c, d) <= tol
-            } else {
-                segments_meet(a, b, c, d, tol)
-            };
-            if bad {
+            let ab = b.minus(a);
+            let cd = d.minus(c);
+            if apart(ab.cross(c.minus(a)), ab.cross(d.minus(a)))
+                && apart(cd.cross(a.minus(c)), cd.cross(b.minus(c)))
+            {
                 return Some((i, j));
             }
         }
@@ -539,86 +527,37 @@ fn crossing_edges(pts: &[Point], tol: f64) -> Option<(usize, usize)> {
     None
 }
 
-/// True when the segments `a`-`b` and `c`-`d` cross or come within `tol` of
-/// each other.
-fn segments_meet(a: Point, b: Point, c: Point, d: Point, tol: f64) -> bool {
-    if distance_to_segment(a, c, d) <= tol
-        || distance_to_segment(b, c, d) <= tol
-        || distance_to_segment(c, a, b) <= tol
-        || distance_to_segment(d, a, b) <= tol
-    {
-        return true;
-    }
-    // No end point lies on the other segment: they meet only by crossing,
-    // each with its end points strictly on either side of the other.
-    let ab = b.minus(a);
-    let cd = d.minus(c);
-    let s1 = ab.cross(c.minus(a));
-    let s2 = ab.cross(d.minus(a));
-    let s3 = cd.cross(a.minus(c));
-    let s4 = cd.cross(b.minus(c));
-    (s1 > 0.0) != (s2 > 0.0) && (s3 > 0.0) != (s4 > 0.0)
-}
-
 /// Blinders (architecture 12.1 step 1). Outer `None`: a problem was
 /// recorded; inner `None`: the element has no blinders.
-fn blinders(settings: &DistanceSettings, problems: &mut Problems) -> Option<Option<BlinderPair>> {
+fn blinders(settings: &DistanceSettings, problems: &mut Problems) -> Option<Option<Strip>> {
     let Some(b) = &settings.blinders else {
         return Some(None);
     };
-    let reach = problems.value(
+    let reach = problems.length(
         b.resistive_reach,
         DistanceField::BlindersResistiveReach,
-        Rule::PositiveLength,
+        ABOVE_ZERO,
     );
-    let angle = problems.value(
-        b.angle_deg,
-        DistanceField::BlindersAngleDeg,
-        ANGLE_0_TO_90_INCLUSIVE,
-    );
+    let angle = problems.angle(b.angle_deg, DistanceField::BlindersAngleDeg, ANGLE_TO_90);
     let (reach, angle_deg) = (reach?, angle?);
-    if angle_deg < MIN_LINE_ANGLE_DEG {
-        problems.invalid(
-            DistanceField::BlindersAngleDeg,
-            InvalidReason::OutOfSupportedRange,
-        );
-        return None;
-    }
-    let e = unit(angle_deg);
-    // r = resistiveReach (rAxisIntercept) or resistiveReach / sin(angle)
-    // (perpendicular); the perpendicular distance is r sin(angle).
-    let (r_axis_intercept, perpendicular_distance) = match b.measure {
-        BlinderMeasure::RAxisIntercept => (reach, reach * e.x),
-        BlinderMeasure::Perpendicular => (reach / e.x, reach),
+    // A line that crosses the R axis at r lies at the distance
+    // r sin(angle) from the origin. With r = resistiveReach / sin(angle)
+    // (perpendicular) that distance is resistiveReach itself.
+    let distance = match b.measure {
+        BlinderMeasure::RAxisIntercept => reach * sin_cos_deg(angle_deg).0,
+        BlinderMeasure::Perpendicular => reach,
     };
-    if !(r_axis_intercept.is_finite() && perpendicular_distance > 0.0) {
-        // The blinders are too flat to cross the R axis in double precision.
-        problems.invalid(
-            DistanceField::BlindersAngleDeg,
-            InvalidReason::OutOfSupportedRange,
-        );
+    if !distance.is_normal() {
+        // The blinders are too flat to stand apart in double precision.
+        problems.invalid(DistanceField::BlindersAngleDeg, InvalidReason::NotRepresentable);
         return None;
     }
-    Some(Some(BlinderPair {
-        strip: Strip {
-            n: Point::new(e.x, -e.r),
-            lo: -perpendicular_distance,
-            hi: perpendicular_distance,
-        },
-        geometry: BlinderGeometry {
-            angle_deg,
-            r_axis_intercept,
-            perpendicular_distance,
-        },
-    }))
+    Some(Some(Strip::inclined(angle_deg, distance)))
 }
 
 /// Load encroachment (architecture 12.1 step 2). Outer `None`: a problem
 /// was recorded; inner `None`: the element has no load encroachment.
-fn load_region(
-    settings: &DistanceSettings,
-    problems: &mut Problems,
-) -> Option<Option<LoadRegionGeometry>> {
+fn load_region(settings: &DistanceSettings, problems: &mut Problems) -> Option<Option<LoadRegion>> {
     match &settings.load_encroachment {
         None => Some(None),
         Some(LoadEncroachment::ImpedanceArc {
@@ -626,45 +565,35 @@ fn load_region(
             positive_angle_deg,
             negative_angle_deg,
         }) => {
-            let reach = problems.value(
-                *reach,
-                DistanceField::LoadEncroachmentReach,
-                Rule::PositiveLength,
-            );
-            let positive = problems.value(
+            let reach = problems.length(*reach, DistanceField::LoadEncroachmentReach, ABOVE_ZERO);
+            let positive = problems.angle(
                 *positive_angle_deg,
                 DistanceField::LoadEncroachmentPositiveAngleDeg,
-                ANGLE_0_TO_90_EXCLUSIVE,
+                ANGLE_BELOW_90,
             );
-            let negative = problems.value(
+            let negative = problems.angle(
                 *negative_angle_deg,
                 DistanceField::LoadEncroachmentNegativeAngleDeg,
-                NEGATIVE_LOAD_ANGLE,
+                NOT_POSITIVE,
             );
-            Some(Some(LoadRegionGeometry::ImpedanceArc {
-                reach: reach?,
-                positive_angle_deg: positive?,
-                negative_angle_deg: negative?,
-            }))
+            Some(Some(LoadRegion::new(Front::Arc(reach?), positive?, negative?)))
         }
         Some(LoadEncroachment::ResistiveReach {
             resistive_reach,
             angle_deg,
         }) => {
-            let reach = problems.value(
+            let reach = problems.length(
                 *resistive_reach,
                 DistanceField::LoadEncroachmentResistiveReach,
-                Rule::PositiveLength,
+                ABOVE_ZERO,
             );
-            let angle = problems.value(
+            let angle = problems.angle(
                 *angle_deg,
                 DistanceField::LoadEncroachmentAngleDeg,
-                ANGLE_0_TO_90_EXCLUSIVE,
+                ANGLE_BELOW_90,
             );
-            Some(Some(LoadRegionGeometry::ResistiveReach {
-                resistive_reach: reach?,
-                angle_deg: angle?,
-            }))
+            let (reach, angle) = (reach?, angle?);
+            Some(Some(LoadRegion::new(Front::Line(reach), angle, -angle)))
         }
     }
 }
@@ -678,45 +607,55 @@ fn load_region(
 /// This is the arithmetic of architecture 11.2 for a distance element once
 /// the caller has determined the factor from the unit of the setting and
 /// the ratios (for example `CTR_p / VTR_p` for `primaryOhms`); the kernel
-/// does not know units.
+/// does not know units. Lengths that are not entered stay not entered, and
+/// a length that is not a finite number stays as it is, for
+/// [`characteristic`] to report at its field.
 ///
 /// Errors: [`DistanceError::Argument`] with [`Argument::Factor`] when
-/// `factor` is not finite or not greater than zero. Lengths that are not
-/// entered stay not entered.
+/// `factor` is not finite or not greater than zero, and with
+/// [`ArgumentProblem::NotRepresentable`] when a length would become
+/// infinite or a length other than zero would become zero: the converted
+/// settings would describe another characteristic.
 pub fn scaled_settings(
     settings: &DistanceSettings,
     factor: f64,
 ) -> Result<DistanceSettings, DistanceError> {
+    let refused = |problem| DistanceError::Argument {
+        argument: Argument::Factor,
+        problem,
+    };
     if !factor.is_finite() {
-        return Err(DistanceError::Argument {
-            argument: Argument::Factor,
-            problem: ArgumentProblem::NotFinite,
-        });
+        return Err(refused(ArgumentProblem::NotFinite));
     }
     if factor <= 0.0 {
-        return Err(DistanceError::Argument {
-            argument: Argument::Factor,
-            problem: ArgumentProblem::NotPositive,
-        });
+        return Err(refused(ArgumentProblem::NotPositive));
     }
-    let scale = |v: Option<f64>| v.map(|v| v * factor);
+    let mut lost = false;
+    let mut scale = |v: f64| {
+        let scaled = v * factor;
+        lost |= v.is_finite() && (!scaled.is_finite() || (scaled == 0.0 && v != 0.0));
+        scaled
+    };
     let mut out = settings.clone();
-    out.reach = scale(settings.reach);
-    out.offset = scale(settings.offset);
-    out.resistive_reach = scale(settings.resistive_reach);
+    out.reach = settings.reach.map(&mut scale);
+    out.offset = settings.offset.map(&mut scale);
+    out.resistive_reach = settings.resistive_reach.map(&mut scale);
     for p in &mut out.polygon {
-        p.r *= factor;
-        p.x *= factor;
+        p.r = scale(p.r);
+        p.x = scale(p.x);
     }
     if let Some(b) = &mut out.blinders {
-        b.resistive_reach = scale(b.resistive_reach);
+        b.resistive_reach = b.resistive_reach.map(&mut scale);
     }
     match &mut out.load_encroachment {
-        Some(LoadEncroachment::ImpedanceArc { reach, .. }) => *reach = scale(*reach),
+        Some(LoadEncroachment::ImpedanceArc { reach, .. }) => *reach = reach.map(&mut scale),
         Some(LoadEncroachment::ResistiveReach {
             resistive_reach, ..
-        }) => *resistive_reach = scale(*resistive_reach),
+        }) => *resistive_reach = resistive_reach.map(&mut scale),
         None => {}
+    }
+    if lost {
+        return Err(refused(ArgumentProblem::NotRepresentable));
     }
     Ok(out)
 }
