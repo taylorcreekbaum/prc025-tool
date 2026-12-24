@@ -196,12 +196,22 @@ const EXAMPLES: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
+/// The sentence that ends the description of every built-in example
+/// (architecture 2). An example is a complete plant, so that it can be
+/// evaluated as it stands: its ratings, settings, simulation results and
+/// measurements, with their references and dates, are invented. The user
+/// who starts from one is told so before any of them can be taken for
+/// evidence of a plant.
+pub const EXAMPLE_VALUES_NOTICE: &str =
+    "Every value, reference and date is an example and is to be replaced by that of the plant.";
+
 /// Built-in example projects: one starting template for each supported
 /// arrangement (architecture 1.3 and 2). The projects are those of the
 /// scope fixtures and are read from the files of those fixtures, so that an
 /// example is a plant the tests hold against the rules. An example carries
 /// no confirmation record: the user who starts from it confirms the plant
-/// information of the plant it becomes.
+/// information of the plant it becomes. Every description ends with
+/// [`EXAMPLE_VALUES_NOTICE`].
 pub fn example_projects() -> Vec<ExampleProject> {
     EXAMPLES
         .iter()
@@ -213,7 +223,7 @@ pub fn example_projects() -> Vec<ExampleProject> {
             ExampleProject {
                 id: (*id).to_string(),
                 title: (*title).to_string(),
-                description: (*description).to_string(),
+                description: format!("{description} {EXAMPLE_VALUES_NOTICE}"),
                 project,
             }
         })

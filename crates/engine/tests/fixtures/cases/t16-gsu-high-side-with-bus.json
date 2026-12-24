@@ -470,6 +470,11 @@
         "diagnostics": [
           "statement-on-only-path"
         ],
+        "diagnosticsAt": {
+          "statement-on-only-path": [
+            "elementOverride.statementType"
+          ]
+        },
         "basis": [
           "configurations",
           "assumption:switching-state-as-drawn",

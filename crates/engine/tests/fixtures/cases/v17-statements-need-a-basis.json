@@ -577,6 +577,7 @@
         "statusCode": "not-subject-by-statement",
         "statusText": "Not applicable (user's statement)",
         "byOverride": true,
+        "split": "bothSidesReachGrid",
         "applicationRule": 6,
         "overrideResult": {
           "kind": "notSubject",
@@ -616,6 +617,7 @@
         "statusCode": "inputs-missing",
         "statusText": "Incomplete",
         "byOverride": false,
+        "split": "bothSidesReachGrid",
         "applicationRule": 6,
         "missing": [
           {

@@ -2167,8 +2167,8 @@ pub fn sample_study() -> Project {
                 0.0,
                 0.0,
                 Component::Relay(Relay {
-                    manufacturer: s("SEL"),
-                    model: s("SEL-751"),
+                    manufacturer: String::new(),
+                    model: s("Feeder protection"),
                     elements: vec![sample_feeder_element()],
                     ..Relay::default()
                 }),
@@ -5605,7 +5605,7 @@ fn sample_devices(elements: &[ElementResult]) -> Vec<DeviceResult> {
         device("ru2", "SEL", "SEL-751", Status::NonCompliant, 1),
         device("rst", "SEL", "SEL-751", Status::NotApplicable, 0),
         device("rg3", "SEL", "SEL-700G", Status::Incomplete, 0),
-        device("rpv", "SEL", "SEL-751", Status::Incomplete, 0),
+        device("rpv", "", "Feeder protection", Status::Incomplete, 0),
         device("brk-inv", "ABB", "Tmax T5 TMA", Status::Excluded, 0),
     ];
     // All time-current characteristics of 11G1 on one plot.

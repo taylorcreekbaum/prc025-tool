@@ -4309,6 +4309,40 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
                 other => panic!("{of}: unknown key \"{other}\" of an outcome"),
             }
         }
+        // The limit is that of the criterion and the voltage stated beside
+        // it (architecture 9.4): `1000 S / (sqrt(3) V)` in primary amperes,
+        // `V^2 / S` in primary ohms, and `0.75 V` for the control voltage
+        // of Options 3 and 6. The three numbers are stated rounded, so the
+        // limit is held within the range that their last decimals leave.
+        let half = |value: &Value, unit: Unit| {
+            let number = value.as_f64().unwrap_or_default();
+            let decimals = i32::try_from(decimals_of(unit, number)).unwrap_or_default();
+            (number, 0.5 * 10f64.powi(-decimals))
+        };
+        if let (Some(unit), Some(limit), Some(voltage)) =
+            (unit, stated.get("limit"), stated.get("voltageKv"))
+        {
+            let (v, dv) = half(voltage, Unit::Kv);
+            let s = (stated.get("load")).map(|load| half(&load["sMva"], Unit::Mva));
+            let range = match (unit, s) {
+                (Unit::APrimary, Some((s, ds))) if option != "5b" => Some((
+                    1000.0 * (s - ds) / (3f64.sqrt() * (v + dv)),
+                    1000.0 * (s + ds) / (3f64.sqrt() * (v - dv)),
+                )),
+                (Unit::OhmPrimary, Some((s, ds))) => {
+                    Some(((v - dv).powi(2) / (s + ds), (v + dv).powi(2) / (s - ds)))
+                }
+                (Unit::Kv, None) => Some((0.75 * (v - dv), 0.75 * (v + dv))),
+                _ => None,
+            };
+            if let Some((low, high)) = range {
+                let (limit, dl) = half(limit, unit);
+                assert!(
+                    limit + dl >= low * (1.0 - 1e-12) && limit - dl <= high * (1.0 + 1e-12),
+                    "{of}: the limit {limit} is not that of the criterion and the voltage stated beside it, which give {low:.6} to {high:.6} (architecture 9.4)"
+                );
+            }
+        }
     }
     let governing: Vec<&Value> = (outcomes.iter())
         .filter(|stated| stated["governing"] == json!(true))
@@ -5721,6 +5755,51 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             );
         }
 
+        let located_at = |code: &str, path: &str| {
+            (expectation.get("diagnosticsAt"))
+                .and_then(|located| located.get(code))
+                .is_some_and(|paths| strings(paths).iter().any(|stated| stated == path))
+        };
+
+        // The self-check of a statement (architecture 16.4, kind
+        // `notSubject`, rule 3): `statement-on-only-path` is raised at
+        // `elementOverride.statementType` when the statement is
+        // `transmissionLine` and, in the run without the override, the cut
+        // of the element splits with units behind it. It uses the split
+        // and `B` and nothing else. The split is stated, or follows from
+        // rows 7 to 11 of section 6, or from row 6 where the element is not
+        // one on several export paths.
+        {
+            let on_line = entered.is_some_and(|entered| {
+                entered.kind == OverrideKind::NotSubject
+                    && entered.statement_type == Some(StatementType::TransmissionLine)
+            });
+            let units_behind =
+                (expectation.get("unitsBehind")).is_some_and(|units| !strings(units).is_empty());
+            let row = expectation.get("applicationRule").and_then(Value::as_u64);
+            let splits = match expectation.get("split") {
+                Some(split) => {
+                    parse::<crate::result::SplitOutcome>(split, &at)
+                        == crate::result::SplitOutcome::Split
+                }
+                None => {
+                    matches!(row, Some(7..=11))
+                        || (row == Some(6) && !listed("choice:parallel-export-paths"))
+                }
+            };
+            let code = "statement-on-only-path";
+            if on_line && units_behind && splits && expectation.get("diagnostics").is_some() {
+                assert!(
+                    raises(code) && located_at(code, "elementOverride.statementType"),
+                    "{at}: {code} is raised at elementOverride.statementType: the element is stated to be on a Transmission line, and its cut splits with generating units behind it (architecture 16.4)"
+                );
+            }
+            assert!(
+                on_line || !raises(code),
+                "{at}: {code} without the statement transmissionLine"
+            );
+        }
+
         // The verdict and the outcomes of the options (architecture 10.3):
         // with the code `meets-no-option` no option is met, and an elected
         // option decides alone.
@@ -5813,6 +5892,65 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 );
             }
         }
+        // The outcome of the run without the override (architecture 16.4,
+        // result, rules 2 and 3). Where the override is not applied to the
+        // calculation (a statement, an own evaluation, or a calculation
+        // that rule 2 of section 16.1 decides), the options of the element
+        // are those of that run. Its verdict then follows from them by
+        // section 10.3: compliant with an option met, and the governing
+        // option and the margin are those of the met option with the
+        // largest margin, or of the smallest shortfall where none is met.
+        // A run that ends in no verdict states neither.
+        if let (Some(result), Some(options), None) = (override_result, options, applied) {
+            let without = &result["withoutOverride"];
+            let available: Vec<(&String, &Value)> = (options.iter())
+                .filter(|(_, outcome)| outcome["availability"] == json!("available"))
+                .collect();
+            let met = |outcome: &Value| outcome["met"] == json!(true);
+            let verdict = match without["status"].as_str() {
+                Some("compliant") => Some(true),
+                Some("nonCompliant") => Some(false),
+                _ => None,
+            };
+            match verdict {
+                Some(compliant) => {
+                    assert!(
+                        !available.is_empty()
+                            && available.iter().any(|(_, outcome)| met(outcome)) == compliant,
+                        "{at}: withoutOverride.status is {} and the options of that run, which the element lists, do not give it (architecture 10.3 and 16.4)",
+                        without["status"]
+                    );
+                    assert_eq!(
+                        without["statusCode"],
+                        json!(if compliant { "meets-option" } else { "meets-no-option" }),
+                        "{at}: withoutOverride.statusCode"
+                    );
+                    let best = (available.iter())
+                        .filter(|(_, outcome)| !compliant || met(outcome))
+                        .filter_map(|(_, outcome)| stated_margin(outcome))
+                        .fold(f64::NEG_INFINITY, f64::max);
+                    assert_eq!(
+                        without.get("marginPercent").and_then(Value::as_f64),
+                        Some(best),
+                        "{at}: withoutOverride.marginPercent is the margin of the option that governs the run without the override"
+                    );
+                    let governing = without["governingOption"].as_str().unwrap_or_default();
+                    assert!(
+                        available.iter().any(|(option, outcome)| {
+                            option.as_str() == governing
+                                && stated_margin(outcome) == Some(best)
+                                && met(outcome) == compliant
+                        }),
+                        "{at}: withoutOverride.governingOption {governing:?} is not the option that governs the run without the override"
+                    );
+                }
+                None => assert!(
+                    without.get("governingOption").is_none()
+                        && without.get("marginPercent").is_none(),
+                    "{at}: withoutOverride states a governing option or a margin, and that run ends in no verdict"
+                ),
+            }
+        }
         // `OptionResult.enteredCriterion` (architecture 9.4, item 2, and
         // 16.4, rule 10): true on the option that an applied override
         // names when it enters `load`, and on no other option. The report
@@ -5887,6 +6025,50 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     behind_uat.len(),
                     "{at}: the reason generation-behind-uat is listed once for each unit that reaches a grid symbol only with the UATs joined ({})",
                     behind_uat.join(", ")
+                );
+            }
+        }
+
+        // The Errors (architecture 16.1, rules 5 and 6, and 16.4, rule 7).
+        // The code `model-error` stands beside at least one Error where
+        // the list holds every diagnostic of the element. An Error that
+        // decided the run without the override stays in the diagnostics of
+        // the element. A verdict beside an Error of the derivation is that
+        // of a self-contained override, which sets those Errors aside, and
+        // of no other element.
+        let is_error = |code: &str| {
+            catalog
+                .diagnostics
+                .iter()
+                .any(|info| info.code.as_str() == code && info.severity == Severity::Error)
+        };
+        let of_derivation = |code: &str| {
+            (catalog.diagnostics.iter()).any(|info| info.code.as_str() == code && info.derivation)
+        };
+        if expectation.get("diagnosticsComplete").is_some()
+            && expectation["statusCode"] == json!("model-error")
+        {
+            assert!(
+                raised.iter().any(|code| is_error(code)),
+                "{at}: the code model-error without an Error among the diagnostics of the element (architecture 16.2)"
+            );
+        }
+        if let Some(result) = override_result.filter(|_| expectation.get("diagnostics").is_some())
+        {
+            for error in strings(&result["withoutOverride"]["errors"]) {
+                assert!(
+                    raises(&error),
+                    "{at}: the Error {error} of the run without the override is not in the diagnostics of the element (architecture 16.4, rule 7: it stays there)"
+                );
+            }
+        }
+        if matches!(status, Some(Status::Compliant | Status::NonCompliant)) {
+            let self_contained =
+                override_result.is_some_and(|result| result["selfContained"] == json!(true));
+            for code in raised.iter().filter(|code| of_derivation(code)) {
+                assert!(
+                    self_contained,
+                    "{at}: a verdict beside the Error {code} of the derivation, which only a self-contained override sets aside (architecture 16.4, rule 7)"
                 );
             }
         }
@@ -6419,6 +6601,62 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 assert!(
                     in_cell,
                     "{at}: option {option} is not in the cell of {application:?} for {relay_type:?}"
+                );
+            }
+        }
+
+        // The boundary of an override (architecture 16.4, rule 1, and 10.3,
+        // rule 1): the option that an override names lies in the family of
+        // the element, Options 3 and 6 for a 51V-C only, and is an option
+        // of the application in effect, under a hybrid application the
+        // synchronous option of a pair. An option that fails one of the
+        // tests is `override-invalid` at `elementOverride.option`: the
+        // override is not applied, the element is `Incomplete` with the
+        // code `model-error`, it does not rest on the override and no
+        // option governs. The application in effect is that of the
+        // override, otherwise the one the tool derives, which the
+        // expectation states.
+        if let Some(named) = entered
+            .filter(|entered| entered.kind == OverrideKind::Calculation)
+            .and_then(|entered| entered.option.as_deref())
+        {
+            let relay_type = relay_type(element);
+            let in_family = catalog.families.iter().any(|family| {
+                family.element_types.contains(&relay_type)
+                    && (family.options.iter().any(|option| option == named)
+                        || family.restricted_options.iter().any(|restricted| {
+                            restricted.option == named
+                                && restricted.element_types.contains(&relay_type)
+                        }))
+            });
+            let in_effect = entered.and_then(|entered| entered.application).or_else(|| {
+                (expectation.get("application"))
+                    .or_else(|| {
+                        override_result
+                            .and_then(|result| result["withoutOverride"].get("application"))
+                    })
+                    .map(|application| parse::<Application>(application, &at))
+            });
+            let of_application = in_effect.is_none_or(|application| {
+                (catalog.derived_cells.iter())
+                    .filter(|cell| cell.application == application)
+                    .flat_map(|cell| cell.options.iter())
+                    .any(|option| option.split('+').next() == Some(named))
+            });
+            if status.is_some() && !(in_family && of_application) {
+                let outside = if in_family {
+                    "is no option of the application in effect"
+                } else {
+                    "lies outside the family of the element"
+                };
+                assert!(
+                    status == Some(Status::Incomplete)
+                        && expectation["statusCode"] == json!("model-error")
+                        && raises("override-invalid")
+                        && located_at("override-invalid", "elementOverride.option")
+                        && expectation.get("byOverride") != Some(&json!(true))
+                        && expectation.get("governingOption").is_none(),
+                    "{at}: the option {named} that the override names {outside}: override-invalid is raised at elementOverride.option, the element is Incomplete with the code model-error, it does not rest on the override and no option governs (architecture 16.4, rule 1)"
                 );
             }
         }
@@ -7555,11 +7793,12 @@ fn check_basis_keys(
     // `reactive-devices-with-synchronous` (architecture 22.2, table of the
     // elements a choice affected): an element with a reactive device in its
     // part behind and an evaluated configuration in which only synchronous
-    // units are in service behind it. The resources of a plant are in
-    // service in every configuration (architecture 7, item 5), so that
-    // configuration exists exactly where every unit behind is synchronous.
-    // The key is held in both directions where the drawing gives the part
-    // behind and no applied override replaces the generation.
+    // units are in service behind it. Where every unit behind is
+    // synchronous, each of its configurations is one; with resources
+    // behind as well it depends on the states that are evaluated, and the
+    // key is then held only by the conditions below. The key is required
+    // and refused where the drawing gives the part behind and no applied
+    // override replaces the generation.
     let devices = "choice:reactive-devices-with-synchronous";
     let synchronous = |id: &String| {
         (project.nodes.iter())
@@ -8270,7 +8509,8 @@ fn example_projects_are_the_scope_fixtures() {
             ConfirmationState::NotConfirmed,
             "{id}"
         );
-        // What the user sees in the list: a name of its own and one line.
+        // What the user sees in the list: a name of its own and one line,
+        // which ends with the sentence that the values are examples.
         assert!(!example.title.trim().is_empty(), "{id}: no name");
         assert!(titles.insert(example.title.as_str()), "{id}: the name is used twice");
         let description = example.description.trim();
@@ -8278,8 +8518,57 @@ fn example_projects_are_the_scope_fixtures() {
             !description.is_empty() && !description.contains('\n'),
             "{id}: the description is one line"
         );
+        let own = description
+            .strip_suffix(crate::EXAMPLE_VALUES_NOTICE)
+            .unwrap_or_else(|| panic!("{id}: the description does not end with the notice on example values"));
+        assert!(!own.trim().is_empty(), "{id}: the description says nothing of the plant");
+
+        // The name stands on the plant it names: the generating units, the
+        // GSU transformers and the grid symbols of the project are those
+        // of the plant that `EXAMPLE_PLANTS` gives for the name.
+        let count = |test: &dyn Fn(&Component) -> bool| {
+            example.project.nodes.iter().filter(|node| test(&node.component)).count()
+        };
+        let drawn = (
+            count(&|c| matches!(c, Component::SyncGenerator(_))),
+            count(&|c| matches!(c, Component::AsyncResource(_))),
+            count(&|c| {
+                matches!(c, Component::Transformer2W(t) if t.role == Some(TransformerRole::Gsu))
+            }),
+            count(&|c| {
+                matches!(c, Component::Transformer3W(t) if t.role == Some(TransformerRole::Gsu))
+            }),
+            count(&|c| matches!(c, Component::Grid(_))),
+        );
+        let (_, plant) = (EXAMPLE_PLANTS.iter())
+            .find(|(name, _)| *name == example.title)
+            .unwrap_or_else(|| panic!("{id}: no plant is stated for the name {:?}", example.title));
+        assert_eq!(
+            drawn, *plant,
+            "{id}: the name {:?} is not that of this plant (synchronous units, resource symbols, two-winding GSUs, three-winding GSUs, grid symbols)",
+            example.title
+        );
     }
+    assert_eq!(titles.len(), EXAMPLE_PLANTS.len());
 }
+
+/// The plant behind each name of the list of examples, written from the
+/// names and from architecture 1.3: the synchronous units, the resource
+/// symbols, the two-winding and the three-winding transformers of role
+/// `gsu`, and the grid symbols. No two plants are alike in all five.
+const EXAMPLE_PLANTS: [(&str, (usize, usize, usize, usize, usize)); 11] = [
+    ("One synchronous unit", (1, 0, 1, 0, 1)),
+    ("1x1 combined cycle on one generator bus", (2, 0, 1, 0, 1)),
+    ("1x1 combined cycle with two GSUs", (2, 0, 2, 0, 1)),
+    ("Several units on one high-voltage bus", (3, 0, 3, 0, 1)),
+    ("Two units with separate lines", (2, 0, 2, 0, 2)),
+    ("2x1 combined cycle", (3, 0, 2, 0, 1)),
+    ("Wind plant, one symbol", (0, 1, 1, 0, 1)),
+    ("Wind plant, by collector feeder", (0, 3, 1, 0, 1)),
+    ("Hybrid plant on one generator bus", (1, 1, 1, 0, 1)),
+    ("Hybrid plant with two GSUs", (1, 1, 2, 0, 1)),
+    ("Two units on a three-winding GSU", (2, 0, 0, 1, 1)),
+];
 
 /// The decimals that the check of the case fixtures asks of a stated
 /// number are those of the table of architecture 17.4, unit by unit.
@@ -9573,6 +9862,195 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             "m01-two-export-lines-all-generation",
             |case| list(case, "r-l2-51", "choice:reactive-devices-with-synchronous"),
             "is listed on an element with a reactive device in its part behind",
+        ),
+        // The trace of the choice on reactive devices cannot leave the
+        // element: the default decides the verdict of the one case and the
+        // other option that of the other (architecture 22.2).
+        (
+            "m10-reactive-devices-choice-exclude",
+            |case| {
+                unlist(case, "r-gsu-l-51", "choice:reactive-devices-with-synchronous");
+                remove(&mut case["expected"]["basis"], "choice:reactive-devices-with-synchronous");
+            },
+            "choice:reactive-devices-with-synchronous is not listed",
+        ),
+        (
+            "m10-reactive-devices-choice-add-at-130-percent",
+            |case| {
+                unlist(case, "r-gsu-l-51", "choice:reactive-devices-with-synchronous");
+                remove(&mut case["expected"]["basis"], "choice:reactive-devices-with-synchronous");
+            },
+            "choice:reactive-devices-with-synchronous is not listed",
+        ),
+        // An override across the families is never a verdict (architecture
+        // 16.4, rule 1): the distance element with an overcurrent option,
+        // stated as if the override had been applied.
+        (
+            "m05-override-across-families",
+            |case| {
+                let stated = element(case, "r-gsu-h-21");
+                stated["status"] = json!("compliant");
+                stated["statusCode"] = json!("meets-option");
+                stated["statusText"] = json!("Compliant (override)");
+                stated["byOverride"] = json!(true);
+                stated["diagnostics"] = json!([]);
+                remove(stated, "diagnosticsAt");
+                stated["options"]["14a"]["governing"] = json!(true);
+                stated["governingOption"] = json!("14a");
+                stated["governingBasis"] = json!("elected");
+                case["expected"]["summary"]["compliantByOverride"] = json!(1);
+                case["expected"]["summary"]["incomplete"] = json!(1);
+            },
+            "the option 15a that the override names lies outside the family of the element",
+        ),
+        (
+            "m05-override-across-families",
+            |case| remove(element(case, "r-gsu-h-51"), "diagnosticsAt"),
+            "override-invalid is raised at elementOverride.option",
+        ),
+        // The self-check of a statement and the outcome without it
+        // (architecture 16.4).
+        (
+            "m07-not-subject-on-only-path",
+            |case| {
+                let stated = element(case, "r-line-51");
+                stated["diagnostics"] = json!([]);
+                remove(stated, "diagnosticsAt");
+            },
+            "statement-on-only-path is raised at elementOverride.statementType",
+        ),
+        (
+            "m07-not-subject-on-only-path",
+            |case| remove(element(case, "r-line-51"), "diagnosticsAt"),
+            "statement-on-only-path is raised at elementOverride.statementType",
+        ),
+        (
+            "m07-not-subject-on-only-path",
+            |case| {
+                let without = &mut element(case, "r-line-51")["overrideResult"]["withoutOverride"];
+                without["status"] = json!("compliant");
+                without["statusCode"] = json!("meets-option");
+                without["marginPercent"] = json!(8.4);
+            },
+            "the options of that run, which the element lists, do not give it",
+        ),
+        (
+            "m07-not-subject-on-only-path",
+            |case| {
+                element(case, "r-line-51")["overrideResult"]["withoutOverride"]["marginPercent"] =
+                    json!(-3.0)
+            },
+            "withoutOverride.marginPercent is the margin of the option that governs",
+        ),
+        // A self-contained override and the Errors it sets aside
+        // (architecture 16.4, rule 7).
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| element(case, "r-g1-21")["overrideResult"]["selfContained"] = json!(false),
+            "overrideResult.selfContained",
+        ),
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| element(case, "r-g1-21")["diagnostics"] = json!([]),
+            "the Error no-gsu-on-path of the run without the override is not in the diagnostics",
+        ),
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| element(case, "r-g1-51")["diagnostics"] = json!([]),
+            "the code model-error without an Error among the diagnostics",
+        ),
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| {
+                let stated = element(case, "r-g1-51");
+                stated["status"] = json!("compliant");
+                stated["statusCode"] = json!("meets-option");
+                case["expected"]["summary"]["compliant"] = json!(1);
+                case["expected"]["summary"]["incomplete"] = json!(0);
+            },
+            "a verdict beside the Error no-gsu-on-path of the derivation",
+        ),
+        // What the project shows and the expectation must state
+        // (architecture 11.3, 5.4 and 5.3).
+        (
+            "m09-basis-record",
+            |case| element(case, "r-l2-51")["diagnostics"] = json!([]),
+            "ct-ratio-mismatch is raised",
+        ),
+        (
+            "m09-basis-record",
+            |case| element(case, "r-l1-21")["diagnostics"] = json!(["ct-ratio-mismatch"]),
+            "ct-ratio-mismatch is stated",
+        ),
+        (
+            "m08-unit-behind-open-breaker",
+            |case| {
+                element(case, "r-gsu-h-51")["diagnostics"] =
+                    json!(["generating-unit-not-connected"])
+            },
+            "open-device-bounds-element is raised: brk-g2 is drawn open",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| remove(element(case, "r-l1-21"), "split"),
+            "the outcome of the cut is not stated",
+        ),
+        // A limit that the criterion and the voltage beside it do not give
+        // (architecture 9.4), restated with its secondary value and margin.
+        (
+            "m10-reactive-devices-choice-exclude",
+            |case| {
+                let option = &mut element(case, "r-gsu-l-51")["options"]["8b"];
+                option["limit"] = json!(40000.0);
+                option["limitSecondary"] = json!(8.0);
+                option["limitInSettingUnit"] = json!(8.001);
+                option["marginPercent"] = json!(2.5);
+                option["outcomes"][0]["limit"] = json!(40000.0);
+                option["outcomes"][0]["marginPercent"] = json!(2.5);
+            },
+            "is not that of the criterion and the voltage stated beside it",
+        ),
+        (
+            "m12-setting-equal-to-its-limit",
+            |case| {
+                element(case, "r-g1a-51v")["options"]["3"]["outcomes"][0]["limit"] = json!(10.36)
+            },
+            "is not that of the criterion and the voltage stated beside it",
+        ),
+        // A setting equal to its limit does not pass (architecture 10.2):
+        // the margin is 0 and the option is not met.
+        (
+            "m12-setting-equal-to-its-limit",
+            |case| {
+                let option = &mut element(case, "r-g1a-51v")["options"]["3"];
+                option["met"] = json!(true);
+                option["outcomes"][0]["met"] = json!(true);
+            },
+            "does not have the sign of the outcome",
+        ),
+        (
+            "m12-setting-equal-to-its-limit",
+            |case| element(case, "r-g1a-51v")["options"]["3"]["limitInSettingUnit"] = json!(86.25),
+            "the entered setting against the bound 86.25 in its unit does not give the outcome stated",
+        ),
+        // The self-check of a calculation override (architecture 16.4, rule
+        // 10): the Warning beside a value that relaxes the limit.
+        (
+            "m13-override-less-restrictive",
+            |case| {
+                let stated = element(case, "r-gsu-h-51");
+                stated["diagnostics"] = json!([]);
+                remove(stated, "diagnosticsAt");
+            },
+            "override-less-restrictive is raised at elementOverride.load",
+        ),
+        (
+            "m13-override-less-restrictive",
+            |case| {
+                element(case, "r-gsu-h-21")["overrideResult"]["compared"]["voltageKv"]["ratio"] =
+                    json!(0.9)
+            },
+            "overrideResult.compared.voltageKv.ratio",
         ),
     ];
     let paths = written_paths();
