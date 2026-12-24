@@ -474,7 +474,7 @@ mod tests {
         // column is atan2 in degrees computed with 70-digit decimals,
         // written to the digits an f64 holds. The platform `atan2`
         // returned ...3dfd for the fourth line on x86-64 Linux.
-        let expected: [(f64, f64, u64, f64); 17] = [
+        let expected: [(f64, f64, u64, f64); 18] = [
             // angle of the Option 1b load, atan(1151.325 / 700)
             (700.0, 1151.325, 0x404d59ad54acb206, 58.700_602_135_013_505),
             (3.0, 4.0, 0x404a90a731a61dc4, 53.130_102_354_155_979),
@@ -509,6 +509,12 @@ mod tests {
             (26.0, 21.0, 0x404376b9bf9a5421, 38.927_543_592_792_3),
             (-5.0, 24.0, 0x4059712ba5573a14, 101.768_288_932_020_64),
             (21.0, -26.0, 0xc04989464065abdf, -51.072_456_407_207_7),
+            // Just below 22.5 degrees, where the series has its largest
+            // argument: the last of its 24 terms decides the last place
+            // (23 terms give ...9358). On the first line of this group the
+            // conversion to degrees shows too: dividing by pi / 180 in
+            // place of multiplying by 180 / pi gives ...9aec.
+            (213.0, 88.0, 0x4036729fa79d9357, 22.447_748_638_125_03),
         ];
         for (re, im, bits, exact) in expected {
             let angle = Complex::new(re, im).arg_deg();

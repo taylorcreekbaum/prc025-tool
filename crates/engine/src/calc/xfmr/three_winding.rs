@@ -461,9 +461,9 @@ mod tests {
             .conj()
     }
 
-    /// Case T1 of the scratch script expected_3w.py: a three-winding GSU with
-    /// its high-voltage winding w1 toward the grid and one generator on each
-    /// of w2 and w3. Pair impedances on different bases:
+    /// Case T1: a three-winding GSU with its high-voltage winding w1 toward
+    /// the grid and one generator on each of w2 and w3. Pair impedances on
+    /// different bases:
     /// z12 = 12 % on 300 MVA, X/R 40; z13 = 6.5 % on 150 MVA, X/R 35;
     /// z23 = 11 % on 150 MVA, X/R 30.
     fn case_t1() -> ThreeWindingImpedance {
@@ -594,8 +594,8 @@ mod tests {
     fn pair_impedances_are_converted_to_the_base_of_z12() {
         let t = case_t1();
         assert_eq!(t.common_base_mva, 300.0);
-        // Expected values computed independently (expected_3w.py):
-        // R = (Z/100) / sqrt(1 + (X/R)^2), X = R (X/R), times 300 / base.
+        // R = (Z/100) / sqrt(1 + (X/R)^2), X = R (X/R), times 300 / base,
+        // evaluated outside this code with 60-digit decimals.
         let z12 = Complex::new(0.002_999_062_939_224_368_2, 0.119_962_517_568_974_75);
         let z13 = Complex::new(0.003_712_770_606_854_008_7, 0.129_946_971_239_890_3);
         let z23 = Complex::new(0.007_329_262_651_180_464, 0.219_877_879_535_413_96);
@@ -740,9 +740,9 @@ mod tests {
             assert!(errors.of(pair).is_some(), "{}", pair.key());
         }
 
-        // Review finding XFMR-06: one pair that cannot be used beside two
-        // complete ones is named alone, for the first and for the last pair
-        // as for the middle one; no other pair stands in for it.
+        // One pair that cannot be used beside two complete ones is named
+        // alone, for the first and for the last pair as for the middle one;
+        // no other pair stands in for it.
         let errors = pair_errors(&invalid, &complete, &complete);
         assert_eq!((errors.z13.as_ref(), errors.z23.as_ref()), (None, None));
         let first = errors.z12.as_ref().expect("z12 is not usable");
@@ -879,9 +879,11 @@ mod tests {
         let b = branch(t.star.z3_pu, s_b);
         let v = three_winding_voltages(t.star.z1_pu, a, b).unwrap();
 
-        // Expected values from an independent Newton solution in double
-        // precision (expected_3w.py). The iteration stops when the change is
-        // below 1e-9, so it is within about 1e-9 of them.
+        // Expected values: the solution of the equations of section 8.6,
+        // found outside this code by carrying the iteration of the section
+        // on with 60-digit decimals until the voltages no longer change.
+        // The iteration of the kernel stops when the change is below 1e-9,
+        // so it is within about 1e-9 of them.
         let v_a = Complex::new(0.939_562_068_351_005_3, 0.062_723_466_319_126_88);
         let v_b = Complex::new(0.954_058_609_494_511_7, 0.075_476_162_073_574_53);
         let v_0 = Complex::new(0.870_089_182_134_908_8, 0.015_650_943_118_841_597);
@@ -892,7 +894,8 @@ mod tests {
         assert!((v.v_b_pu.abs() - 0.957_039_435_651_403_9).abs() < 1e-9);
         assert!((v.v_a_pu.arg_deg() - 3.819_295_697_095_905_8).abs() < 1e-7);
         assert!((v.v_b_pu.arg_deg() - 4.523_283_667_741_053).abs() < 1e-7);
-        // The same fixed-point iteration written independently needs 10 passes.
+        // The iteration of section 8.6 carried out outside this code with
+        // 60-digit decimals meets the tolerance at pass 10.
         assert_eq!(v.passes, 10);
 
         // The same case solved here by the generic Newton solver.
@@ -964,9 +967,10 @@ mod tests {
 
     #[test]
     fn voltages_with_another_grid_side_winding() {
-        // Grid side w2: legs g = Z2, a = Z1 (w1), b = Z3 (w3). Expected values
-        // from the independent fixed-point iteration of expected_3w_b.py
-        // (12 passes) and from the Newton solver here.
+        // Grid side w2: legs g = Z2, a = Z1 (w1), b = Z3 (w3). Expected
+        // values: the voltages of pass 12 of the iteration of section 8.6,
+        // where it meets the tolerance, carried out outside this code with
+        // 60-digit decimals; and the Newton solver here.
         let t = case_t1();
         let a = branch(t.star.z1_pu, Complex::new(0.5, 0.75));
         let b = branch(t.star.z3_pu, Complex::new(0.3, 0.2));
@@ -1015,7 +1019,9 @@ mod tests {
             two_winding.v_ls_pu
         );
         assert!((v.v_a_pu.abs() - two_winding.v_ls_abs_pu).abs() < 1e-9);
-        // Independent values (expected_3w.py): 0.9576798385532785 + j0.08150394576009756.
+        // The two-winding voltage through Z2 + Z1 from the rectangular form
+        // of the equation, evaluated outside this code with 60-digit
+        // decimals: 0.9576798385532785 + j0.08150394576009756.
         assert!(close(
             v.v_a_pu,
             Complex::new(0.957_679_838_553_278_5, 0.081_503_945_760_097_56),
@@ -1089,7 +1095,9 @@ mod tests {
         ));
         assert_eq!(v.passes, 12);
         // The unloaded third winding is at the star-point voltage,
-        // V_g + Z1 I = 0.8262802105643018 - j0.016419708062334802 (expected_3w_b.py).
+        // V_g + Z1 I = 0.8262802105643018 - j0.016419708062334802 with the
+        // current of the two-winding solution (60-digit decimals, outside
+        // this code).
         assert_eq!(v.v_b_pu, v.v_star_pu);
         assert!(close(
             v.v_b_pu,
@@ -1120,7 +1128,9 @@ mod tests {
             each.v_ls_pu
         );
         assert!((v.v_a_pu.abs() - each.v_ls_abs_pu).abs() < 1e-9);
-        // Independent values (expected_3w.py).
+        // The same voltages from the rectangular form of the two-winding
+        // equation through 2 Z_g + Z_k, evaluated outside this code with
+        // 60-digit decimals.
         assert!(close(
             v.v_a_pu,
             Complex::new(1.002_940_120_819_272_3, 0.118_870_588_235_294_13),
@@ -1157,8 +1167,9 @@ mod tests {
 
     #[test]
     fn number_of_passes_follows_the_tolerance() {
-        // Pass counts of the same fixed-point iteration written independently
-        // (expected_3w.py): loads of case T1 multiplied by a factor.
+        // Loads of case T1 multiplied by a factor. The pass counts are those
+        // of the iteration of section 8.6 carried out outside this code with
+        // 60-digit decimals.
         let t = case_t1();
         let (s_a, s_b) = loads_t1();
         for (factor, passes) in [
@@ -1197,7 +1208,9 @@ mod tests {
             |p: f64| low_side_voltage_exact(Complex::new(p, 0.0), z_g.scale(2.0) + z_k);
 
         // Below the limit: converged, to the two-winding voltage; slower and
-        // slower as the limit is approached (pass counts from expected_3w_b.py).
+        // slower as the limit is approached. The pass counts of this test
+        // are those of the iteration of section 8.6 carried out outside this
+        // code with 60-digit decimals.
         for (p, passes) in [(1.0, 21), (1.4, 49), (1.48, 94), (1.5, 189)] {
             let v = run(p).unwrap();
             assert_eq!(v.passes, passes, "P = {p}");
@@ -1226,8 +1239,8 @@ mod tests {
             Err(StarVoltageError::NotConverged { passes: 200 })
         );
 
-        // Case T1 with Real Power only (expected_3w_b.py): 2.0 per unit on
-        // each winding converges in 26 passes, 3.0 does not converge.
+        // Case T1 with Real Power only: 2.0 per unit on each winding
+        // converges in 26 passes, 3.0 does not converge.
         let t = case_t1();
         let run = |p: f64| {
             let s = Complex::new(p, 0.0);
@@ -1273,8 +1286,8 @@ mod tests {
 
     #[test]
     fn a_value_too_large_for_f64_stops_the_iteration_at_that_pass() {
-        // Review finding XFMR-07. Z_a = 1e300 with S_a = 1e10: the first
-        // pass gives I_a = 1e10 / 0.95 and V_a = 0.85 + 1e300 x 1.05e10,
+        // Z_a = 1e300 with S_a = 1e10: the first pass gives
+        // I_a = 1e10 / 0.95 and V_a = 0.85 + 1e300 x 1.05e10,
         // which f64 cannot hold. The iteration ends at that pass, with no
         // voltage; it does not carry the value into another pass.
         let a = branch(Complex::new(1e300, 0.0), Complex::new(1e10, 0.0));

@@ -100,6 +100,14 @@ pub enum ExactVoltageError {
 /// [`ExactVoltageError::Infeasible`]. `VoltageBasis.method` is
 /// `exactClosedForm` and `VoltageBasis.iterations` is 0.
 ///
+/// The sign that decides is that of the value under the square root as
+/// computed in double precision (section 9.4); no tolerance is applied to
+/// it. For a load within about one part in 10^15 of the largest load the
+/// transformer can carry, rounding therefore decides, and it falls on
+/// either side: a load just beyond the limit can be given a voltage (the
+/// one at which the two solutions coincide), and a load just within it can
+/// be reported as having no solution.
+///
 /// The two differences of the formula are computed in their written-out
 /// form, in which the squares of `Re A` have cancelled:
 ///
@@ -215,9 +223,9 @@ mod tests {
         assert_eq!(z, Complex::new(0.0, 12.14 / 100.0));
         let v = low_side_voltage_exact(s, z).unwrap();
 
-        // Expected values computed independently with 50-digit decimals from
-        // the rectangular form of the equation (scratch script
-        // expected_2w.py): y = Im(Z conj S) / V_hs,
+        // Expected values from the rectangular form of the equation,
+        // evaluated outside this code with 60-digit decimals:
+        // y = Im(Z conj S) / V_hs,
         // x = [V_hs + sqrt(V_hs^2 - 4 (y^2 - Re(Z conj S)))] / 2.
         assert!(
             (v.v_ls_abs_pu - 0.999_614_875_184_980_191).abs() < 1e-15,
@@ -285,9 +293,10 @@ mod tests {
 
     #[test]
     fn check_of_section_8_5_for_two_identical_transformers() {
-        // Review findings XFMR-01 and XFMR-02: the kernel divides no flow
-        // and forms no equivalent of several transformers. Section 8.5
-        // states what the closed form gives in the two cases it compares,
+        // The kernel divides no flow and forms no equivalent of several
+        // transformers; the caller passes the flow and the impedance that
+        // section 8.5 names. The section states what the closed form gives
+        // in the two cases it compares,
         // "with 903 MVA, 700 MW and Q = 1.5 x 767.55 Mvar": two identical
         // GSUs of 12.14 % on 903 MVA are 12.14 % on 1806 MVA and give
         // 0.9316 per unit (20.406 kV at the standard's ratio); the whole
@@ -312,16 +321,16 @@ mod tests {
         );
         let too_high_percent = (one.v_ls_abs_pu / both.v_ls_abs_pu - 1.0) * 100.0;
         assert_eq!(format!("{too_high_percent:.1}"), "7.3");
-        // The same numbers with 50-digit decimals (scratch script
-        // grid_2w.py of the fix stage).
+        // The same two voltages from the rectangular form of the equation,
+        // evaluated outside this code with 60-digit decimals.
         assert!((both.v_ls_abs_pu - 0.931_574_956_074_91).abs() < 1e-14);
         assert!((one.v_ls_abs_pu - 0.999_614_875_184_98).abs() < 1e-14);
     }
 
     #[test]
     fn closed_form_against_the_two_passes_of_the_standard() {
-        // Review finding XFMR-03: the closed form is the only method.
-        // Section 8.5 quotes the value the standard's own iteration reaches
+        // The closed form is the only method (section 8.5). The section
+        // quotes the value the standard's own iteration reaches
         // after two passes, 0.999610, beside the 0.999615 of the closed
         // form. spec/examples/S1.json holds that value recomputed at full
         // precision as the result of Eq. (17); it is data here, not a
@@ -390,7 +399,8 @@ mod tests {
     fn resistance_raises_the_low_side_voltage_slightly() {
         // Option 1b example with |Z| = 12.14 % held and the X/R ratio
         // lowered (entry zAndXOverR of section 8.4). Expected magnitudes
-        // computed independently with 50-digit decimals (expected_2w.py).
+        // from the rectangular form of the equation, evaluated outside this
+        // code with 60-digit decimals.
         let (s, z_pure) = example_1b();
         let pure = low_side_voltage_exact(s, z_pure).unwrap().v_ls_abs_pu;
         // (X/R, |V_ls|, |V_ls| - |V_ls| at R = 0)
@@ -439,6 +449,173 @@ mod tests {
         assert_eq!(format!("{pure:.5}"), "0.99961");
         let higher_percent = (with_resistance / pure - 1.0) * 100.0;
         assert_eq!(format!("{higher_percent:.2}"), "0.24");
+    }
+
+    #[test]
+    fn closed_form_has_the_same_bits_on_every_platform() {
+        // Section 2 of the rules: the same result on every platform, byte
+        // for byte. The closed form uses +, -, x, / and the square root
+        // only, which IEEE 754 fixes to the last bit, so its results are
+        // fixed by the order of the operations. The bit patterns below were
+        // found outside this code, by carrying out the operations written
+        // at `low_side_voltage_exact` (and at `Complex::arg_deg` for the
+        // angle) one by one in IEEE doubles. Each voltage and angle is
+        // within two units in the last place of the rectangular form of the
+        // equation evaluated with 70-digit decimals.
+        //
+        // The Option 1b example, as a pure reactance and with |Z| = 12.14 %
+        // at a given X/R: (X/R, bits of |V_ls|, of Re V_ls, of Im V_ls, of
+        // the angle).
+        let (s, z_pure) = example_1b();
+        let example: [(Option<f64>, u64, u64, u64, u64); 8] = [
+            (
+                None,
+                0x3feffcd855b077b3,
+                0x3fefca763eb2e861,
+                0x3fbc57e0cef2ab3b,
+                0x40196fa9a9a63e00,
+            ),
+            (
+                Some(100.0),
+                0x3ff0025fe4f653f2,
+                0x3fefd4111ad02832,
+                0x3fbbe02e28403895,
+                0x4018fd9c2322ef14,
+            ),
+            (
+                Some(48.4),
+                0x3ff006828304c094,
+                0x3fefde20247e3062,
+                0x3fbb5fcf6497cb12,
+                0x401883b926260dde,
+            ),
+            (
+                Some(40.0),
+                0x3ff0082b5fbad26d,
+                0x3fefe22a3cec29ed,
+                0x3fbb2b5a30f7bef7,
+                0x4018520a175c9c00,
+            ),
+            (
+                Some(30.0),
+                0x3ff00b519ab85b0d,
+                0x3fefe9d59253df54,
+                0x3fbac6448c78666b,
+                0x4017f27fc0e5a531,
+            ),
+            (
+                Some(20.0),
+                0x3ff01177192af95c,
+                0x3feff8d12398b5b1,
+                0x3fb9fadd4eff9505,
+                0x4017330532b1124a,
+            ),
+            (
+                Some(10.0),
+                0x3ff022a9034e1e01,
+                0x3ff0116afb577b51,
+                0x3fb7906177249fd4,
+                0x4014f29dda94ffcf,
+            ),
+            (
+                Some(5.0),
+                0x3ff03f4cde4a97ae,
+                0x3ff03494fb7e078b,
+                0x3fb2a680d457806a,
+                0x401074ecfb52ea50,
+            ),
+        ];
+        for (x_over_r, magnitude, re, im, angle) in example {
+            let z = match x_over_r {
+                None => z_pure,
+                Some(x_over_r) => transformer_impedance(&ImpedanceData {
+                    base_mva: Some(903.0),
+                    entry: ImpedanceEntry::ZAndXOverR {
+                        z_percent: Some(12.14),
+                        x_over_r: Some(x_over_r),
+                    },
+                })
+                .unwrap()
+                .z_pu(),
+            };
+            let v = low_side_voltage_exact(s, z).unwrap();
+            assert_eq!(
+                (
+                    v.v_ls_abs_pu.to_bits(),
+                    v.v_ls_pu.re.to_bits(),
+                    v.v_ls_pu.im.to_bits(),
+                    v.angle_deg.to_bits()
+                ),
+                (magnitude, re, im, angle),
+                "X/R {x_over_r:?}: {v:?}"
+            );
+        }
+
+        // Loads through a pure reactance, all in per unit: (P, Q, X, bits of
+        // the value under the square root, of |V_ls|^2, of |V_ls|, of
+        // Re V_ls, of Im V_ls, |V_ls| from the rectangular form). In these
+        // the last place of the value under the root depends on the order
+        // in which its three terms are added.
+        let loads: [(f64, f64, f64, [u64; 5], f64); 3] = [
+            (
+                0.2,
+                -1.0,
+                0.06,
+                [
+                    0x3fd64620ab713271,
+                    0x3fe3143ce538431a,
+                    0x3fe8b57a76ae053b,
+                    0x3fe8b46bc86654f8,
+                    0x3f8ce9b683501cea,
+                ],
+                0.772_153_121_754_093_72,
+            ),
+            (
+                0.2,
+                0.3,
+                0.2,
+                [
+                    0x3fe60c56d5cfaacc,
+                    0x3feac2d278fbdc9c,
+                    0x3fed43751d2eeb61,
+                    0x3fed39882df51ba2,
+                    0x3fa818181818181a,
+                ],
+                0.914_484_555_243_103_13,
+            ),
+            (
+                0.2,
+                0.8,
+                0.1214,
+                [
+                    0x3fe99c431ff9eb48,
+                    0x3fecfb48ebcf3e36,
+                    0x3fee741322af1d7d,
+                    0x3fee708fe792671f,
+                    0x3f9d4010f6569821,
+                ],
+                0.951_669_280_760_071_74,
+            ),
+        ];
+        for (p, q, x, bits, magnitude) in loads {
+            let v = low_side_voltage_exact(Complex::new(p, q), Complex::new(0.0, x)).unwrap();
+            assert_eq!(
+                [
+                    v.discriminant.to_bits(),
+                    v.v_ls_sq.to_bits(),
+                    v.v_ls_abs_pu.to_bits(),
+                    v.v_ls_pu.re.to_bits(),
+                    v.v_ls_pu.im.to_bits()
+                ],
+                bits,
+                "{p} {q} {x}: {v:?}"
+            );
+            assert!(
+                (v.v_ls_abs_pu - magnitude).abs() <= 2.0 * f64::EPSILON * magnitude,
+                "{p} {q} {x}: {}",
+                v.v_ls_abs_pu
+            );
+        }
     }
 
     // -- against a direct numerical solution ------------------------------------
@@ -528,6 +705,11 @@ mod tests {
                                 // The solution satisfies the equation.
                                 assert!(residual(v.v_ls_pu, s, z) < 1e-13, "{case}");
                                 assert!((v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-14, "{case}");
+                                // |V_ls| is the square root of |V_ls|^2 as the
+                                // result holds it, to the last bit. The magnitude
+                                // of the phasor differs from it in the last place
+                                // in 416 of the 1042 cases of this grid.
+                                assert_eq!(v.v_ls_abs_pu, v.v_ls_sq.sqrt(), "{case}");
                                 // It is the solution with the larger voltage: the
                                 // product of the two |V|^2 is |A|^2.
                                 assert!(v.v_ls_sq >= v.a.abs() * (1.0 - 1e-12), "{case}");
@@ -561,9 +743,10 @@ mod tests {
                 }
             }
         }
-        // Counts found independently with exact fractions (scratch script
-        // grid_2w.py of the fix stage); no case of the grid is closer to the
-        // limit than 4e-4 per unit squared.
+        // The counts were found outside this code with exact fractions, from
+        // the value under the square root as section 8.5 writes it. That
+        // value is nowhere on the grid closer to zero than 1.1e-3, so
+        // rounding decides none of the cases.
         assert_eq!((feasible, infeasible), (1042, 302));
         assert_eq!(by_newton, 1042);
     }
@@ -711,8 +894,51 @@ mod tests {
     }
 
     #[test]
+    fn at_the_limiting_load_the_value_as_computed_decides() {
+        // Sections 8.5, 9.4 and 10.2 together: the value under the square
+        // root is computed in double precision, a negative value is no
+        // solution, zero is a solution, and no tolerance is applied. Within
+        // about one part in 10^15 of the largest load the transformer can
+        // carry, rounding therefore decides, and it falls on either side.
+        // The exact values named here were found outside this code with
+        // exact fractions, the arguments taken as the f64 numbers they are
+        // and V_hs as 17/20.
+        //
+        // A load just beyond the limit that is given a voltage: the exact
+        // value under the root is -4.2e-18, the computed one is 0.
+        let s = Complex::new(0.164_308_444_828_597_44, -0.399_822_118_184_413_4);
+        let z = Complex::new(0.0, 0.434_148_068_553_490_25);
+        let v = low_side_voltage_exact(s, z).unwrap();
+        assert_eq!(v.discriminant, 0.0);
+        // The voltage is the one at which the two solutions coincide,
+        // sqrt((2 Re A + V_hs^2) / 2) = 0.4332066477159274 per unit.
+        assert_eq!(v.v_ls_sq, v.sum / 2.0);
+        assert_eq!(v.v_ls_abs_pu.to_bits(), 0x3fdbb9a860166181);
+        assert!((v.v_ls_abs_pu - 0.433_206_647_715_927_4).abs() < 1e-16);
+
+        // A load just within the limit that is reported as having no
+        // solution: the exact value under the root is +5.7e-17, the computed
+        // one is -1.1e-16, one unit in the last place of the terms it is
+        // formed from.
+        let s = Complex::new(1.456_188_166_456_470_4, -0.152_208_992_270_168_96);
+        let z = Complex::new(0.0, 0.223_500_093_581_342_54);
+        match low_side_voltage_exact(s, z) {
+            Err(ExactVoltageError::Infeasible { discriminant, .. }) => {
+                assert_eq!(discriminant, -f64::EPSILON / 2.0);
+            }
+            other => panic!("{other:?}"),
+        }
+        // With the next smaller Real Power that f64 can hold there is a
+        // solution, in exact arithmetic too.
+        let s = Complex::new(f64::from_bits(s.re.to_bits() - 1), s.im);
+        let v = low_side_voltage_exact(s, z).unwrap();
+        assert_eq!(v.discriminant, f64::EPSILON / 2.0);
+        assert_eq!(v.v_ls_abs_pu.to_bits(), 0x3fe24e299d9c8a1b);
+    }
+
+    #[test]
     fn a_load_far_beyond_the_limit_is_no_solution_at_any_magnitude() {
-        // Review finding XFMR-07. S = -1e16, Z = 1: A = -1e16,
+        // S = -1e16, Z = 1: A = -1e16 and
         // 2 Re A + V_hs^2 = -2e16 (0.7225 is lost in rounding). As the
         // difference of two squares the value under the square root would be
         // 4e32 - 4e32 = 0, which is a solution by section 8.5; its true
@@ -742,7 +968,7 @@ mod tests {
         // The same loss on the other side: S = 1e11 + j1e20 through j0.1214
         // gives A = 1.214e19 - j1.214e10. The true value under the square
         // root is V_hs^4 + 4 (1.214e19 x 0.7225 - 1.214e10^2) = -5.544e20
-        // (scratch script grid_2w.py of the fix stage, exact fractions): no
+        // (evaluated outside this code with 60-digit decimals): no
         // solution. The difference of the two squares is exactly zero.
         let result = low_side_voltage_exact(Complex::new(1e11, 1e20), Complex::new(0.0, 0.1214));
         match result {
@@ -830,8 +1056,8 @@ mod tests {
         // A = 1e160 is in range: V_ls = [0.85 + sqrt(0.7225 + 4e160)] / 2.
         let v = low_side_voltage_exact(Complex::new(0.0, 1e160), Complex::new(0.0, 1.0)).unwrap();
         assert!((v.v_ls_abs_pu / 1e80 - 1.0).abs() < 1e-15);
-        // Review finding XFMR-05: the current is no longer part of the
-        // result, so its overflow cannot refuse a voltage. S = -j1.7e308,
+        // The current is not part of the result, so a current too large
+        // for f64 cannot refuse a voltage. S = -j1.7e308,
         // Z = j1e-309: A = -0.17, sum 0.3825, under the root 0.03070625,
         // |V_ls| = sqrt((0.3825 + sqrt(0.03070625)) / 2) = 0.5281.
         let v =

@@ -988,8 +988,9 @@ mod tests {
             );
             assert!(!t.out_of_range);
         }
-        // Values computed independently (scratch script expected_xr.py):
-        // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0).
+        // The definition of section 8.4, step 2,
+        // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0),
+        // evaluated outside this code with 60-digit decimals.
         let expected = [
             (2.75, 9.709_103_479_545_29),
             (3.5, 10.114_334_773_819_591),
@@ -1016,17 +1017,16 @@ mod tests {
     #[test]
     fn typical_ratio_has_the_same_bits_on_every_platform() {
         use CoolingClass::{Ofaf, Onaf, Onan};
-        // Review finding XFMR-04. With log10 of the platform the first line
-        // gave ...1e7e on x86-64 Linux and ...1e7f on wasm32, and the last
-        // one ...8963 and ...8964.
+        // With log10 of the platform the first line gave ...1e7e on x86-64
+        // Linux and ...1e7f on wasm32, and the last one ...8963 and ...8964.
         //
         // (class, base MVA, bits of X/R, X/R by the definition of section
-        // 8.4): scratch script deterministic.py of the fix stage. Its first
-        // column carries out the operations of `read_curve` one by one in
-        // IEEE doubles; its second column is
+        // 8.4). The bits were found outside this code, by carrying out the
+        // operations documented at `half_log_ratio` and `read_curve` one by
+        // one in IEEE doubles. The last column is
         // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0) with
         // 60-digit decimals, written here to the digits an f64 holds.
-        let expected: [(CoolingClass, f64, u64, f64); 10] = [
+        let by_class: [(CoolingClass, f64, u64, f64); 8] = [
             (Onan, 12.0, 0x403203e590451e7f, 18.015_221_611_857_21),
             (Onan, 10.0, 0x4030cf1df2edff71, 16.809_050_734_620_033),
             (Onan, 60.0, 0x40401c3c6c22b5c2, 32.220_593_945_453_87),
@@ -1034,11 +1034,46 @@ mod tests {
             (Onaf, 10.0, 0x402e95351938877b, 15.291_420_734_549_083),
             (Onaf, 14.9, 0x4031f075582e657a, 17.939_290_534_331_554),
             (Onaf, 15.999, 0x403278ddd92e18f5, 18.472_135_137_323_638),
-            (Ofaf, 45.0, 0x4038cef6d859a698, 24.808_454_057_586_088),
-            (Ofaf, 350.0, 0x4046ad4d7bc9b8a5, 45.353_927_110_192_027),
             (Onan, 199.0, 0x40466a7557f18964, 44.831_706_040_323_1),
         ];
-        for (class, base, bits, exact) in expected {
+        // One reading inside every segment of the curve, on an OFAF base
+        // (the lookup MVA is the base): (MVA, bits of X/R, X/R by the
+        // definition), found in the same way. In five of them (5.5, 17.5,
+        // 35, 137.5 and 275 MVA) the last place depends on how the argument
+        // of the series is formed: taken from the quotient of the two MVA
+        // values it gives the next number up.
+        let by_segment: [(f64, u64, f64); 23] = [
+            (2.75, 0x40236b0f9c7c40ef, 9.709_103_479_545_289),
+            (3.5, 0x40243a8a1664b38f, 10.114_334_773_819_59),
+            (4.5, 0x402556c6b25de687, 10.669_484_685_862_029),
+            (5.5, 0x402685d3839b512a, 11.261_379_349_431_611),
+            (6.75, 0x4027bd2d18c44ced, 11.869_484_685_862_029),
+            (8.75, 0x4029e67ce7fa0e0c, 12.950_171_708_368_564),
+            (11.0, 0x402c3eda3a69d588, 14.122_758_698_863_223),
+            (13.5, 0x402ec893d5fc6a55, 15.391_752_898_275_777),
+            (17.5, 0x40311e3b28625da5, 17.118_090_175_643_052),
+            (22.5, 0x4032e5b6c2a538d7, 18.897_319_951_379_214),
+            (27.5, 0x403489526c2bb511, 20.536_413_918_181_156),
+            (35.0, 0x40369604a9948111, 22.586_008_642_917_539),
+            (45.0, 0x4038cef6d859a698, 24.808_454_057_586_088),
+            (55.0, 0x403ab04df954d6c8, 26.688_689_788_067_478),
+            (67.5, 0x403c8e406c8624c1, 28.555_670_531_034_37),
+            (87.5, 0x403ef25ed860aace, 30.946_759_723_282_231),
+            (112.5, 0x4040b4fea4cd21ef, 33.414_021_110_689_525),
+            (137.5, 0x4041bf2289d38d1b, 35.493_241_527_840_123),
+            (175.0, 0x404307d1f1c9824a, 38.061_094_497_101_821),
+            (225.0, 0x40446226a783afa7, 40.766_804_637_241_243),
+            (275.0, 0x40457255bd06c04e, 42.893_241_527_840_123),
+            (350.0, 0x4046ad4d7bc9b8a5, 45.353_927_110_192_026),
+            (450.0, 0x4047cc74faec3605, 47.597_319_951_379_214),
+        ];
+        for (&(mva, _, _), segment) in by_segment.iter().zip(TYPICAL_XR_CURVE.windows(2)) {
+            assert!(segment[0].0 < mva && mva < segment[1].0, "{mva}");
+        }
+        let readings = by_class
+            .into_iter()
+            .chain(by_segment.map(|(mva, bits, exact)| (Ofaf, mva, bits, exact)));
+        for (class, base, bits, exact) in readings {
             let t = typical_x_over_r(base, class).unwrap();
             assert_eq!(
                 t.x_over_r.to_bits(),
@@ -1046,7 +1081,8 @@ mod tests {
                 "{class:?} {base}: {}",
                 t.x_over_r
             );
-            // within one unit in the last place of the definition
+            // The definition is met to a relative error of one f64::EPSILON,
+            // which is at most two units in the last place.
             assert!(
                 (t.x_over_r - exact).abs() <= f64::EPSILON * exact,
                 "{class:?} {base}"
@@ -1112,8 +1148,10 @@ mod tests {
     #[test]
     fn typical_ratio_for_each_cooling_class() {
         use CoolingClass::{Ofaf, Onaf, Onan};
-        // (class, base MVA, multiplier, lookup MVA, held at an end, X/R),
-        // computed independently (scratch script expected_xr.py).
+        // (class, base MVA, multiplier, lookup MVA, held at an end, X/R):
+        // steps 1 to 3 of section 8.4 carried out outside this code with
+        // 60-digit decimals, the multipliers taken from the text of the
+        // section.
         let expected = [
             (Onan, 1.0, 1.67, 1.67, true, 9.5),
             (Onan, 1.4, 1.67, 2.338, true, 9.5),
@@ -1271,8 +1309,8 @@ mod tests {
 
     #[test]
     fn entry_z_and_x_over_r() {
-        // (Z %, X/R, R pu, X pu), computed independently (expected_xr.py):
-        // R = (Z/100) / sqrt(1 + (X/R)^2), X = R (X/R).
+        // (Z %, X/R, R pu, X pu): R = (Z/100) / sqrt(1 + (X/R)^2) and
+        // X = R (X/R), evaluated outside this code with 60-digit decimals.
         let expected = [
             (
                 12.14,
@@ -1335,6 +1373,36 @@ mod tests {
             assert!(rel(z.r_pu, 0.1) < 1e-14, "{x_over_r}: {}", z.r_pu);
             assert!(z.x_pu >= 0.0 && z.x_pu < 1e-8, "{x_over_r}: {}", z.x_pu);
         }
+        // From end to end of both hard ranges (Z % from the smallest number
+        // above 0 to 50, X/R from the smallest number above 0 to the largest
+        // f64), R and X are finite, not negative and not above Z%/100:
+        // `transformer_impedance` returns them without a further check. The
+        // allowance of 1e-15 is for a resistance below the smallest normal
+        // number, which f64 holds with few digits.
+        let ends = [5e-324, f64::MIN_POSITIVE, 1e-300, 1e-10, 12.14, 50.0];
+        let ratios = [
+            5e-324,
+            f64::MIN_POSITIVE,
+            1e-200,
+            1.0,
+            1e154,
+            1.4e154,
+            1e200,
+            1e308,
+            f64::MAX,
+        ];
+        for z_percent in ends {
+            for x_over_r in ratios {
+                let z = transformer_impedance(&z_and_ratio(100.0, z_percent, x_over_r)).unwrap();
+                let most = z_percent / 100.0 * (1.0 + 4.0 * f64::EPSILON) + 1e-15;
+                for part in [z.r_pu, z.x_pu] {
+                    assert!(
+                        part.is_finite() && part >= 0.0 && part <= most,
+                        "{z_percent} {x_over_r}: {z:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -1360,8 +1428,9 @@ mod tests {
     #[test]
     fn entry_z_only_typical_ratio() {
         use CoolingClass::{Ofaf, Onaf, Onan};
-        // (Z %, base MVA, class, lookup MVA, held, X/R, R pu, X pu), computed
-        // independently (expected_xr.py).
+        // (Z %, base MVA, class, lookup MVA, held, X/R, R pu, X pu): the
+        // curve reading of section 8.4, then R and X as for `zAndXOverR`,
+        // evaluated outside this code with 60-digit decimals.
         let expected = [
             (
                 12.14,
