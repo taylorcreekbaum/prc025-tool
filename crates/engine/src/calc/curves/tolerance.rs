@@ -1460,9 +1460,15 @@ mod tests {
                     }
                     FastestBoundary::At { current } => {
                         assert!(current >= lowest);
-                        assert!(fastest_time(&fastest, current * (1.0 + 1e-9)) <= time_s);
+                        // "Greater" is that of architecture 10.2: where
+                        // a curve is nearly flat (SEL U1 close to the
+                        // time it approaches) the time just above the
+                        // bound equals `time_s` by that rule.
+                        let above = fastest_time(&fastest, current * (1.0 + 1e-9));
+                        assert!(!is_above(above, time_s), "{:?}", curve.family);
                         if current > lowest {
-                            assert!(fastest_time(&fastest, current * (1.0 - 1e-9)) > time_s);
+                            let below = fastest_time(&fastest, current * (1.0 - 1e-9));
+                            assert!(is_above(below, time_s), "{:?}", curve.family);
                         }
                     }
                 }

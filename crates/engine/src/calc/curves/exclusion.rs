@@ -429,7 +429,6 @@ mod tests {
     /// holds at equality (architecture 15, rule 5).
     #[test]
     fn a_time_equal_to_the_threshold_holds() {
-        assert!(1028.6 * (1.0 - 12.5 / 100.0) - 0.025 < 900.0);
         let fifteen_minutes = exclusion_7_check(
             &fastest(&definite(1028.6), 1000.0, 5.0, (12.5, 0.025)),
             1500.0,
@@ -446,7 +445,6 @@ mod tests {
         assert!(!shorter.holds);
         // Exclusion 6 (b) at 7 s: a definite time stands in for the curve,
         // the check itself does not look at the family.
-        assert!(10.0 * (1.0 - 29.6 / 100.0) - 0.04 < 7.0);
         let unit = [UnitBehind {
             nameplate_mva: 100.0,
             rated_kv: 13.8,

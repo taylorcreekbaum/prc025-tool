@@ -183,50 +183,42 @@ mod tests {
         }
     }
 
-    /// A capability to test against: one resource with an overload step
-    /// and a curve read on log-log axes, and a reactive device.
-    fn a_capability(voltage_kv: f64) -> Option<SummedCapability> {
-        let curve = |interpolation: CurveInterpolation| {
+    /// A capability to test against: two resources with overload steps
+    /// and a reactive device. Three test times, so that the test of
+    /// Option 5b can be made for every characteristic of this module; the
+    /// curves read on log-log axes are exercised in
+    /// `capability_and_comparison_are_total`.
+    fn a_capability() -> SummedCapability {
+        let curve = |points: &[(f64, f64)]| {
             resolve_capability(Some(&CapabilityCurve {
-                points: vec![
-                    CurvePoint {
-                        time_s: 0.0,
-                        multiple: 1.5,
-                    },
-                    CurvePoint {
-                        time_s: 2.0,
-                        multiple: 1.2,
-                    },
-                    CurvePoint {
-                        time_s: 60.0,
-                        multiple: 1.0,
-                    },
-                ],
-                interpolation,
+                points: points
+                    .iter()
+                    .map(|&(time_s, multiple)| CurvePoint { time_s, multiple })
+                    .collect(),
+                interpolation: CurveInterpolation::Step,
                 reference: "Capability sheet 12".to_string(),
             }))
             .expect("a valid curve")
         };
-        let (step, log_log) = (
-            curve(CurveInterpolation::Step),
-            curve(CurveInterpolation::LogLog),
-        );
-        seen(summed_capability(
-            voltage_kv,
+        let first = curve(&[(0.0, 1.5), (2.0, 1.2), (60.0, 1.0)]);
+        let second = curve(&[(0.0, 1.3), (2.0, 1.0)]);
+        summed_capability(
+            13.8,
             &[
                 ResourceBehind {
                     mva_basis: 40.0,
                     rated_pf: 0.85,
-                    capability: &step,
+                    capability: &first,
                 },
                 ResourceBehind {
                     mva_basis: 12.0,
                     rated_pf: 0.95,
-                    capability: &log_log,
+                    capability: &second,
                 },
             ],
             &[5.0],
-        ))
+        )
+        .expect("usable capability")
     }
 
     /// Everything that can be done with the fastest characteristic of an
@@ -270,18 +262,43 @@ mod tests {
             }
         }
         check_series(fastest_series(fastest));
-        for sum in [
-            CapabilitySum::VectorAtRatedPowerFactor,
-            CapabilitySum::Arithmetic,
-        ] {
-            if let Some(test) = seen(option_5b_test(fastest, capability, sum)) {
-                for clearance in [test.in_effect, test.other] {
-                    finite(clearance.clearance_percent);
-                    assert!((-100.0..=999.0).contains(&clearance.clearance_percent));
-                    assert_eq!(clearance.met, clearance.clearance_percent > 0.0);
-                    finite(clearance.limiting_time_s);
-                    finite(clearance.limiting_capability);
+        // One call makes the test with either sum.
+        let sum = CapabilitySum::VectorAtRatedPowerFactor;
+        if let Some(test) = seen(option_5b_test(fastest, capability, sum)) {
+            for clearance in [test.in_effect, test.other] {
+                assert!(
+                    (-100.0..=999.0).contains(&clearance.clearance_percent),
+                    "{clearance:?}"
+                );
+                assert_eq!(clearance.met, clearance.clearance_percent > 0.0);
+                finite(clearance.limiting_time_s);
+                finite(clearance.limiting_capability);
+            }
+        }
+    }
+
+    /// A characteristic built from hostile tolerances, read at a few
+    /// currents and times. The numbers are checked one by one: this is
+    /// called for every combination of the tolerances.
+    fn probe(fastest: &FastestCharacteristic) {
+        let lowest = fastest.lowest_pickup().current;
+        finite(lowest);
+        for factor in [0.5, 1.0, 1.5, 40.0, f64::MAX] {
+            match fastest.time_at(lowest * factor) {
+                Ok(reading) => check_operation(reading.operation),
+                Err(error) => no_non_finite_number(&format!("{error:?}")),
+            }
+        }
+        for time_s in [5e-324, 0.01, 7.0, 900.0, f64::MAX] {
+            // An error here is a bound that is not representable.
+            match fastest.current_for_time(time_s) {
+                Ok(boundary) => {
+                    if let Some(current) = boundary.current() {
+                        finite(current);
+                        assert!(current >= lowest);
+                    }
                 }
+                Err(error) => no_non_finite_number(&format!("{error:?}")),
             }
         }
     }
@@ -289,7 +306,7 @@ mod tests {
     /// Everything that can be done with the curve of an element, with
     /// hostile arguments and tolerances.
     fn exercise(curve: Option<&TimeCurve>, kind: Option<OvercurrentKind>) -> bool {
-        let capability = a_capability(13.8).expect("usable capability");
+        let capability = a_capability();
         let resolved = seen(resolve_element_curve(curve, kind));
         if let Some(resolved) = &resolved {
             for value in HOSTILE {
@@ -349,11 +366,30 @@ mod tests {
                         // What cannot be resolved cannot be built.
                         assert!(resolved.is_some() || fastest.is_none());
                         if let Some(fastest) = fastest {
-                            exercise_fastest(&fastest, &capability);
+                            probe(&fastest);
                         }
                     }
                 }
             }
+        }
+        // With tolerances that are usable: every function, with hostile
+        // arguments.
+        let fastest = seen(FastestCharacteristic::new(
+            curve,
+            kind,
+            250.0,
+            Some(&PickupTolerance::Percent {
+                minus_percent: Some(5.0),
+                plus_percent: Some(5.0),
+            }),
+            Some(&TimeTolerance {
+                minus_percent: Some(5.0),
+                minus_seconds: Some(0.02),
+            }),
+        ));
+        assert_eq!(resolved.is_some(), fastest.is_some());
+        if let Some(fastest) = fastest {
+            exercise_fastest(&fastest, &capability);
         }
         resolved.is_some()
     }

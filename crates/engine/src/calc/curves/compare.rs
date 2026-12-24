@@ -97,7 +97,9 @@ pub fn margin_percent(value: f64, limit: f64) -> Result<f64, CurveError> {
     if standing(value, limit) == Standing::Equal {
         return Ok(0.0);
     }
-    let margin = 100.0 * (value - limit) / limit;
+    // The quotient first: a value of 0 then gives -100 exactly, where
+    // `100 x limit / limit` can come out a binary place beyond it.
+    let margin = 100.0 * ((value - limit) / limit);
     if margin.is_finite() {
         Ok(margin)
     } else {
@@ -175,7 +177,11 @@ mod tests {
             assert_eq!(error.issues()[0].input, CurveInput::Limit);
         }
         assert!(margin_percent(1e308, 1e-300).is_err());
-        assert_eq!(margin_percent(0.0, 5.0), Ok(-100.0));
+        // A value of 0 is -100 % exactly, whatever the limit.
+        for limit in [5.0, 0.07, 2_788.357_189_761_716_7, 1e-300, 1e300] {
+            assert_eq!(margin_percent(0.0, limit), Ok(-100.0));
+            assert_eq!(margin_percent(1e-300 * limit, limit), Ok(-100.0));
+        }
         assert_eq!(compare_with_limit(-3.0, -3.0), Ok(Standing::Equal));
     }
 }

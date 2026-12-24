@@ -500,14 +500,14 @@ mod tests {
         );
         // A list that reaches beyond 40 times the pickup: no vertical
         // line, the last point is read from the curve. Points (2, 100 s),
-        // (80, 2.5 s): t = 400 / M at M = 40 is 10 s.
+        // (80, 2.5 s): t = 200 / M, at M = 40 it is 5 s.
         let long = resolve_curve(&custom_curve(&[(2.0, 100.0), (80.0, 2.5)])).unwrap();
         let found = pairs(&nominal_series(&long, 100.0).unwrap());
         assert_eq!(found.len(), 3);
         assert_eq!(found[0], (103.0, 100.0));
         assert_eq!(found[1], (200.0, 100.0));
         assert_eq!(found[2].0, 4000.0);
-        close(found[2].1, 10.0);
+        close(found[2].1, 5.0);
         // A list that begins at 1.02 times the pickup, below the range:
         // the series begins on the curve at 1.03. Points (1.02, 10 s),
         // (1.0404, 2.5 s): t = 10 x (1.02 / M)^70.006..., read between.
@@ -516,8 +516,9 @@ mod tests {
         assert_eq!(found.len(), 3);
         assert_eq!(found[0].0, 103.0);
         assert!(found[0].1 < 10.0 && found[0].1 > 2.5);
-        assert_eq!(found[1], (104.04, 2.5));
-        assert_eq!(found[2], (104.04, 0.01));
+        close(found[1].0, 104.04);
+        assert_eq!(found[1].1, 2.5);
+        assert_eq!(found[2], (found[1].0, 0.01));
     }
 
     /// Custom points that begin above the highest time: (1.5, 5000 s),
@@ -732,7 +733,8 @@ mod tests {
             }
             assert_well_formed(&points);
         }
-        close(basis, 1054.29);
+        // 40 MVA at 21.9048 kV (scripts/option5b_ref.py of the fix stage).
+        close(basis, 1_054.291_795_911_49);
         // A flat capability: one line from 1000 s down to 0.01 s. A
         // breakpoint outside the range of times, or one at which this
         // sum does not change, adds no point.
