@@ -727,7 +727,7 @@ code_table! {
     SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element.";
     MeasurementNotUsable = "measurement-not-usable", Severity::Warning, "A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units.";
     TypicalXrOutOfRange = "typical-xr-out-of-range", Severity::Warning, "The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held.";
-    VoltageSolutionInfeasible = "voltage-solution-infeasible", Severity::Warning, "The calculated-voltage equations have no solution for the load of the option; the option is not available.";
+    VoltageSolutionInfeasible = "voltage-solution-infeasible", Severity::Warning, "The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side. The option is not available.";
     ParallelFlowNotDetermined = "parallel-flow-not-determined", Severity::Warning, "Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are.";
     VoltageSolutionNotConverged = "voltage-solution-not-converged", Severity::Error, "The three-winding voltage iteration did not converge within 200 iterations.";
     // Basis record

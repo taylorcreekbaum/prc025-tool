@@ -360,7 +360,15 @@ fn branch_current(s_pu: Complex, v_pu: Complex) -> Option<Complex> {
 /// magnitude of the difference of the two phasors, not the difference of
 /// their magnitudes. No convergence in 200 passes is
 /// [`StarVoltageError::NotConverged`]; so is a pass that cannot be carried
-/// out (a winding voltage of zero, a value too large for `f64`).
+/// out (a winding voltage of zero, a value too large for `f64`): the
+/// iteration ends at that pass, and no voltage is given.
+///
+/// The limiting load (section 8.6, step 4). Beyond the largest load the
+/// transformer can carry the equations have no solution, and the iteration
+/// does not converge. Toward that load it converges more and more slowly,
+/// and next to it 200 passes are not enough: as in section 8.5, no voltage
+/// is given at the limit or beyond it, and none is needed to tell the two
+/// apart.
 ///
 /// With one winding unloaded the result is the two-winding voltage of
 /// [`low_side_voltage_exact`](super::low_side_voltage_exact) through
@@ -1312,6 +1320,19 @@ mod tests {
             run(1.505),
             Err(StarVoltageError::NotConverged { passes: 200 })
         );
+        // Next to the limit, P = V_g^2 / (2 X) = 0.7225 / 0.48, on either
+        // side of it and at it: never a voltage (section 8.6, step 4).
+        let limit = 0.7225 / 0.48;
+        for step in [0.0, 1e-12, 1e-9, 1e-6, 1e-4] {
+            for side in [-1.0, 1.0] {
+                assert_eq!(
+                    run(limit * (1.0 + side * step)),
+                    Err(StarVoltageError::NotConverged { passes: 200 }),
+                    "P = limit x (1 + {})",
+                    side * step
+                );
+            }
+        }
 
         // Case T1 with Real Power only: 2.0 per unit on each winding
         // converges in 26 passes, 3.0 does not converge.

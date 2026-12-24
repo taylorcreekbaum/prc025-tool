@@ -811,13 +811,19 @@ pub struct ImpedanceUsed {
     /// Per unit on `base_mva`.
     pub r_pu: Quantity,
     pub x_pu: Quantity,
-    /// Dimensionless.
+    /// Ratio of reactance to resistance, dimensionless (architecture 8.4):
+    /// the ratio entered (`zAndXOverR`), the ratio read from the typical
+    /// curve (`zOnly` with `typicalXOverR`), or the quotient `X% / R%` of
+    /// the two values entered (`rAndX`). Absent when the resistance is zero
+    /// (`pureReactance`, or `rAndX` with `R% = 0`) and where that quotient
+    /// is not a finite number.
     pub x_over_r: Option<Quantity>,
     pub source: ImpedanceSource,
-    /// MVA used to read the typical X/R curve (base x cooling multiplier).
+    /// MVA used to read the typical X/R curve: base x cooling multiplier,
+    /// as computed (architecture 8.4, steps 1 and 3).
     pub lookup_mva: Option<Quantity>,
-    /// True when `lookup_mva` is outside the 2.5 to 500 MVA range of the
-    /// curve and the end value was held.
+    /// True when `lookup_mva` is less than 2.5 MVA or greater than 500 MVA
+    /// and the end value of the curve was held (`typical-xr-out-of-range`).
     pub out_of_range: bool,
     pub text: String,
 }

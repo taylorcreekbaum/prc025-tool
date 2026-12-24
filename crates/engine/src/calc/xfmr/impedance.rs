@@ -1378,7 +1378,7 @@ mod tests {
         assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (1e-322, 0.5, None));
         // A very small R% whose quotient is finite is reported as it is.
         let z = transformer_impedance(&r_and_x(100.0, 1e-300, 50.0)).unwrap();
-        assert_eq!(z.x_over_r, Some(5e301));
+        assert_eq!(z.x_over_r, Some(50.0 / 1e-300));
     }
 
     #[test]

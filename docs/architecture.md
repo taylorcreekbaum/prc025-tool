@@ -1707,7 +1707,15 @@ winding pair of a three-winding transformer, is complex. With `Z%`, `R%`,
 | `zOnly`, no choice | `missingInputs`, naming `impedance.entry.resistance` |
 
 The resistance selected for an impedance entered as `zOnly` is listed in
-the basis record as a selection made through an input (section 22.3).
+the basis record as a selection made through an input (section 22.3). The
+hard ranges of `baseMva`, `Z%`, `R%`, `X%` and X/R are those of section
+19.3, item 8.
+
+`ImpedanceUsed.xOverR` (section 17) is the ratio entered (`zAndXOverR`),
+the ratio read from the curve (`typicalXOverR`) or, for `rAndX`, the
+quotient `X% / R%` of the two values entered. It is absent for
+`pureReactance`, for `rAndX` with `R% = 0`, and for `rAndX` with an `R%` so
+small that the quotient is not a finite number in double precision.
 
 Typical X/R (IEEE C37.010-2016, Figure 30 medium curve, Table 25; data in
 `spec/typical-xr.json`):
@@ -1717,11 +1725,77 @@ Typical X/R (IEEE C37.010-2016, Figure 30 medium curve, Table 25; data in
    1.25; `ofaf` 1.00. Cooling class not entered: `missingInputs`.
 2. X/R by linear interpolation in `log10(MVA)` between the 24 points of the
    curve.
-3. Below 2.5 MVA or above 500 MVA the end value is held and
-   `typical-xr-out-of-range` is raised.
+3. A lookup MVA less than 2.5 or greater than 500 holds the end value of
+   the curve, and `typical-xr-out-of-range` is raised. The number compared
+   with the two ends is the product of step 1 as computed in double
+   precision (section 9.4); a lookup MVA of exactly 2.5 or 500 is a point
+   of the curve. The X/R is the same on both sides of an end, 9.5 or 48.4,
+   so that only the Warning depends on the last binary place of the
+   product.
 
 The curve is a digitisation of a published figure (reading accuracy about
-0.2 in X/R) for 60 Hz.
+0.2 in X/R) for 60 Hz. The figure was read twice, independently: over the
+24 points the two readings differ by at most 0.12 in X/R, and two points
+follow the second reading (25 MVA 19.8, 100 MVA 32.3). The owner has not
+yet checked the points against the figure (section 23, point 24).
+
+*The medium curve is a choice of the tool* [Tool: register entry
+`typical-x-over-r-curve`]. The figure shows a band between a low and a
+high curve. IEEE C37.010-2016 has the typical X/R determined "within the
+high and low bounds" of the figure (clause 5.3.2, page 88), and its Table
+23 (page 87) gives no typical value for power transformers. The band as
+read from the figure, and the calculated voltage each curve gives on the
+load of the standard's Option 1b example through 12.14 % (section 8.5), in
+percent above the voltage with a pure reactance:
+
+| MVA | Low curve | Medium curve (the tool) | High curve |
+| --- | --- | --- | --- |
+| 5 | 5.3 (+1.52 %) | 11.0 (+0.81 %) | 17.0 (+0.54 %) |
+| 20 | 8.6 (+1.01 %) | 18.0 (+0.51 %) | 25.3 (+0.37 %) |
+| 100 | 20.7 (+0.45 %) | 32.3 (+0.29 %) | 43.9 (+0.22 %) |
+| 400 | 35.3 (+0.27 %) | 46.7 (+0.21 %) | 57.0 (+0.17 %) |
+
+A lower X/R gives a higher calculated voltage, which is the less
+conservative side; a pure reactance gives the lowest. No further curve is
+offered: a user who wants the conservative side selects `pureReactance`,
+and a user who knows the resistance enters it.
+
+*Which cooling class.* The axis of the figure is the forced-oil-and-air
+rating of the transformer ("3-phase, FOA-power transformer MVA", page 89),
+and the multipliers of Table 25 refer another rating to it: that rating is
+1.67 times the self-cooled rating. For a transformer rated 12/16/20 MVA,
+`12 x 1.67`, `16 x 1.25` and `20 x 1.00` all give 20 MVA. The class to
+enter is the one to which `baseMva` belongs, not the cooling that is in
+service:
+
+- `onan`: `baseMva` is the self-cooled rating.
+- `onaf`: `baseMva` is the first forced-cooled rating, 1.25 to 1.33 times
+  the self-cooled rating.
+- `ofaf`: `baseMva` is the forced-oil-and-air rating. [Tool] The same
+  class is entered for the highest rating of a transformer with two
+  forced-cooled stages, whatever its nameplate calls that stage (a second
+  ONAF stage, ODAF), and for the rating of a transformer that has forced
+  cooling only (ODAF, OFWF). Table 25 lists no other class, and these
+  ratings stand where the axis of the figure stands. Entered as `onaf`,
+  the 20 MVA of the example would be read at 25 MVA: X/R 19.8 in place of
+  18.0, a calculated voltage 0.04 % lower.
+- [Tool] The axis also carries the words "standard impedance limits", and
+  the classes of Table 25 are those of oil-immersed transformers. For a
+  dry-type transformer, for a transformer built with a special impedance,
+  and wherever none of the classes fits, the curve is not used: the
+  resistance is entered (`rAndX` or `zAndXOverR`), or `pureReactance` is
+  selected.
+
+No class and no option is added for these cases: the three classes are
+those of Table 25, and the dialog shows this guidance beside the choice.
+
+Two notes on the source. The cross-references printed in clause 5.3.2 do
+not fit the numbering of the edition: the text names Table 23 for the
+multipliers and Figure 32 for the curve, and Table 23 refers power
+transformers to Figure 26. By their content the multipliers are in Table
+25 and the curve is Figure 30. On the MVA axis of the figure the printed
+label 500 stands under the tick mark of 400 MVA; the points follow the
+tick marks.
 
 ### 8.5 Calculated voltage, two-winding GSU ("b" options)
 
@@ -1788,8 +1862,13 @@ between transformers.
    low-voltage terminals. The ratios of all low-voltage terminals of all
    transformers of `G` are compared with the comparison of section 11.3,
    item 1.
-   - All equal. Options 1b, 2b, 7b, 8b and 9b are `notAvailable`. Where
-     the cell of the element (section 9.2) holds one of them,
+   - All equal: the largest and the smallest of the ratios are equal by
+     that comparison. (The comparison of two ratios does not carry over a
+     chain: with three ratios, the first can equal the second and the
+     second the third while the first and the third differ. Comparing the
+     two ends is the same as comparing every pair, and it does not depend
+     on file order.) Options 1b, 2b, 7b, 8b and 9b are `notAvailable`.
+     Where the cell of the element (section 9.2) holds one of them,
      `parallel-flow-not-determined` (Warning) is raised on the element; its
      `related` nodes are the transformers of `G` in file order, and its
      text is given in section 1.3. Every other option of the cell is
@@ -1823,18 +1902,42 @@ limit too large.
 ```
 
 This is the solution of `V_ls = V_hs + Z x conj(S / V_ls)` with the larger
-voltage. A negative value under the square root means the transformer
-cannot carry the load at that voltage: `voltage-solution-infeasible`, the
-option is `notAvailable`. `VoltageBasis.method` is `exactClosedForm` and
+voltage. `VoltageBasis.method` is `exactClosedForm` and
 `VoltageBasis.iterations` is 0.
+
+*The limiting load.* The equation has a solution while the value under the
+square root is greater than zero. At zero the two solutions coincide: the
+load is the largest the transformer can carry at that voltage. Beyond it
+the value is negative and there is no solution. [Tool] A voltage is given
+only when the value under the square root is greater than one part in
+`10^12` of `(2 Re A + V_hs^2)^2`. A value at or below that, zero and every
+negative value included, gives no voltage: `voltage-solution-infeasible`,
+the option is `notAvailable`. The reason lies in the arithmetic (section
+9.4). Next to the limit the sign of the computed value is decided by its
+last binary places, and read by its sign alone a load just beyond the
+limit could be given a voltage, and with it an option. The computed value
+differs from the true one by less than two parts in `10^15` of that
+square. With one part in `10^12` no load at or beyond the limit is given
+a voltage, and rounding decides nothing. What is withheld is the voltage
+of a load next to the limit: within 5 parts in `10^13` of it for Real
+Power through a reactance, within a larger part where most of the load is
+Reactive Power toward the system, which supports the voltage.
+
+The value under the square root is computed as
+`V_hs^4 + 4 (Re A x V_hs^2 - (Im A)^2)`. This is the same value, with the
+squares of `Re A` cancelled; formed as the difference of the two squares
+it loses its sign where `|A|` is far above `V_hs^2`. A value of this
+calculation that is not a finite number in double precision (a load beyond
+about `10^150` per unit) gives no voltage either, with the same diagnostic
+and the same outcome.
 
 On the standard's Option 1b example (903 MVA, 0.85 pf, 700 MW, 12.14 %) the
 closed form gives 0.999615 per unit. The iteration of the standard's own
 example (start at 0.95 per unit, stop below 1 % change) ends after two
 passes at 0.999610; the standard prints 0.9998 because it rounds
-intermediate values. The difference of 5 parts in a million is a numerical
-detail and no compliance decision; the register entry quotes the two
-values. A hand value is entered as `elementOverride.voltageKv` (section
+intermediate values. The difference of 4.4 parts in a million is a
+numerical detail and no compliance decision; the register entry quotes the
+two values. A hand value is entered as `elementOverride.voltageKv` (section
 16.4). The engine never rounds intermediate values.
 
 ```
@@ -1874,7 +1977,14 @@ of section 8.5. Always the method below (`VoltageBasis.method` is
    difference of their magnitudes: a voltage that still turns in angle has
    not converged). `VoltageBasis.iterations` is the number of passes made.
    No convergence in 200 passes: `voltage-solution-not-converged`, the
-   option is `notAvailable`.
+   option is `notAvailable`. A pass that cannot be carried out, because a
+   winding voltage is zero or a value is not a finite number in double
+   precision, ends the iteration at that pass with the same diagnostic and
+   the same outcome. Beyond the largest load the transformer can carry the
+   equations have no solution and the iteration does not converge; toward
+   that load it converges more and more slowly, and next to it 200 passes
+   are not enough. As in section 8.5, no voltage is given at the limiting
+   load or beyond it.
 5. `V_relay = |V_k| x V_nom x N_k x (further ratios)` for the winding `k` on
    the path of the relay, `N_k` = in-service voltage of winding `k` over
    in-service voltage of winding `g`.
@@ -2347,8 +2457,9 @@ number of a project file is read as the double nearest to it (`serde_json`
 with its feature `float_roundtrip`), so that a number the tool has written
 is read back unchanged.
 Double precision leaves an error in the last binary place of a value.
-Section 10.2 says when a setting and its limit are equal, so that this
-error never decides an option.
+Section 10.2 says when a setting and its limit are equal, section 8.5 when
+the voltage equation has no solution, and section 11.3, item 1, when two
+ratios are equal, so that this error never decides an option.
 
 ## 10. Option availability and verdict
 
@@ -2662,7 +2773,11 @@ characteristic: offset, angles, blinders, load encroachment, time dial) or
 1. Two ratios `a` and `b` are *equal* when they differ by no more than one
    part in a million of the larger of them:
    `|a - b| <= 1e-6 x max(a, b)`. Otherwise they *differ*. This is the one
-   comparison of ratios in this document (sections 5.1, 6 and 8.5 use it).
+   comparison of ratios in this document (sections 5.1, 6 and 8.5 use it),
+   and the engine makes it in one place, the module `calc/ratio.rs`.
+   Several ratios are *all equal* when the largest and the smallest of
+   them are equal (section 8.5). A value that is not a finite number
+   greater than 0 is no ratio and is equal to nothing.
    `ctMismatch` is true when `CTR_p` and `CTR_i` differ; likewise
    `vtMismatch`. Each raises `ct-ratio-mismatch` or `vt-ratio-mismatch`
    once per input.
@@ -4278,7 +4393,7 @@ Scope of every code:
 | `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element. |
 | `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
-| `voltage-solution-infeasible` | Warning | The calculated-voltage equations have no solution for the load of the option; the option is not available. |
+| `voltage-solution-infeasible` | Warning | The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side. The option is not available. |
 | `parallel-flow-not-determined` | Warning | Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are. |
 | `voltage-solution-not-converged` | Error | The three-winding voltage iteration did not converge within 200 iterations. |
 | **Basis record** | | |
@@ -4446,6 +4561,34 @@ of the only allowed values where there is one.
    default of the software (section 22.2). This is no silent default of
    item 3: the option in effect and its source are part of every result
    it touches.
+8. The numeric fields of an impedance entry (section 8.4) have these
+   rules, scope `node`: below `component.impedance` of a `transformer2W`,
+   and below `component.z12`, `component.z13` and `component.z23` of a
+   `transformer3W`.
+
+| Path below the entry | Unit | Hard range | Usual range |
+| --- | --- | --- | --- |
+| `baseMva` | MVA | 0.001 to 100000 | none |
+| `entry.zPercent` | % | above 0, at most 50 | 2 to 25 |
+| `entry.xPercent` | % | above 0, at most 50 | 2 to 25 |
+| `entry.rPercent` | % | 0 to 10 | none |
+| `entry.xOverR` | none | above 0, at most 10000 | 3 to 100 |
+
+   [Tool] Every one of these ranges has an upper bound, and the base has a
+   lower one. The bounds of the base and of X/R lie far outside any
+   transformer: the base runs from 1 kVA to 100 000 MVA, where the largest
+   generator step-up banks are of the order of 2000 MVA, and the X/R of a
+   power transformer stays below 100 (the high curve of the figure of
+   section 8.4 ends below 60). Their purpose is the arithmetic. With them
+   every value that sections 8.4 and 8.6 form from the impedance entries
+   alone is a finite number in double precision: `R` and `X`, the lookup
+   MVA, a pair impedance on the common base (the factor of a change of
+   base is at most `10^8`) and a leg of the star. The engine therefore
+   holds no path of its own for an impedance value that is entered but
+   cannot be represented: a value outside its range is refused at its own
+   field by item 1, and nothing else can go wrong there. The test
+   `impedance_field_rules_are_those_of_the_rules` holds this table against
+   the catalogue.
 
 The user interface may use the same table to mark a field while it is
 edited; the engine is the authority.

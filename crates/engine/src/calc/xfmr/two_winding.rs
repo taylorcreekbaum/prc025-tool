@@ -120,8 +120,11 @@ pub enum ExactVoltageError {
 /// the computed value differs from its true value by less than two parts
 /// in `10^15` of that square (measured over four million loads at the
 /// limit, against exact fractions), so that rounding never decides: no
-/// load at or beyond the limit is given a voltage, and a load more than
-/// about one part in `10^12` below the limit always is.
+/// load at or beyond the limit is given a voltage. A voltage is withheld
+/// only from loads next to the limit: within 5 parts in `10^13` of it for
+/// Real Power alone through a reactance, and within a larger part where
+/// most of the load is Reactive Power toward the system, which supports
+/// the voltage.
 ///
 /// The two differences of the formula are computed in their written-out
 /// form, in which the squares of `Re A` have cancelled:
@@ -468,6 +471,55 @@ mod tests {
         assert_eq!(format!("{pure:.5}"), "0.99961");
         let higher_percent = (with_resistance / pure - 1.0) * 100.0;
         assert_eq!(format!("{higher_percent:.2}"), "0.24");
+    }
+
+    #[test]
+    fn band_of_the_typical_ratio_on_the_option_1b_example() {
+        // Section 8.4, table of the band of IEEE C37.010-2016 Figure 30:
+        // the calculated voltage on the load of the Option 1b example
+        // through 12.14 %, for the X/R that the low, the medium and the
+        // high curve give at 5, 20, 100 and 400 MVA, in percent above the
+        // voltage with a pure reactance. The expected values were found
+        // outside this code: the voltage equation solved by Newton's method
+        // on its two real equations with 50-digit decimals (not by the
+        // closed form). (X/R, |V_ls| per unit, percent as section 8.4
+        // prints it.)
+        let (s, z_pure) = example_1b();
+        let pure = low_side_voltage_exact(s, z_pure).unwrap().v_ls_abs_pu;
+        let expected = [
+            (5.3, 1.014_757_193_953, "1.52"),
+            (11.0, 1.007_733_055_365, "0.81"),
+            (17.0, 1.005_038_129_124, "0.54"),
+            (8.6, 1.009_728_613_631, "1.01"),
+            (18.0, 1.004_753_051_814, "0.51"),
+            (25.3, 1.003_326_719_372, "0.37"),
+            (20.7, 1.004_114_012_500, "0.45"),
+            (32.3, 1.002_545_624_071, "0.29"),
+            (43.9, 1.001_787_500_553, "0.22"),
+            (35.3, 1.002_303_081_181, "0.27"),
+            (46.7, 1.001_659_782_743, "0.21"),
+            (57.0, 1.001_296_163_081, "0.17"),
+        ];
+        let voltage = |x_over_r: f64| {
+            low_side_voltage_exact(s, impedance(0.1214, Some(x_over_r)))
+                .unwrap()
+                .v_ls_abs_pu
+        };
+        for (x_over_r, magnitude, percent) in expected {
+            let v = voltage(x_over_r);
+            assert!((v - magnitude).abs() < 1e-12, "X/R {x_over_r}: {v}");
+            assert_eq!(
+                format!("{:.2}", (v / pure - 1.0) * 100.0),
+                percent,
+                "X/R {x_over_r}"
+            );
+        }
+        // One cooling stage too many for a 12/16/20 MVA transformer: the
+        // 20 MVA entered as ONAF is read at 25 MVA, X/R 19.8 in place of
+        // 18.0. The calculated voltage is 0.04 % lower (1.004308664410
+        // against 1.004753051814).
+        let lower = (1.0 - voltage(19.8) / voltage(18.0)) * 100.0;
+        assert_eq!(format!("{lower:.2}"), "0.04");
     }
 
     #[test]
@@ -1026,18 +1078,22 @@ mod tests {
 
     #[test]
     fn a_voltage_given_is_never_beyond_the_limit() {
-        // Loads scaled to the limit and a few parts in 10^16 to 10^11 to
-        // either side of it, for many directions of S and impedances. The
-        // scale t at which the value under the root is zero is
-        // t = V_hs^2 (Re A + |A|) / (2 (Im A)^2) for A = S x conj(Z) (own
-        // derivation from V_hs^4 + 4 t Re A V_hs^2 - 4 t^2 (Im A)^2 = 0),
-        // formed here in f64 and good to about one part in 10^15.
+        // Loads scaled to the limit and from a few parts in 10^16 to a part
+        // in 10^8 to either side of it, for many directions of S and
+        // impedances. With A = S x conj(Z) for the unscaled load, the
+        // value under the root for the load t S is
+        // D(t) = V_hs^4 + 4 t Re A V_hs^2 - 4 t^2 (Im A)^2, which is zero at
+        // t0 = V_hs^2 (Re A + |A|) / (2 (Im A)^2). At t = t0 (1 - d) it is
+        // D = d (V_hs^4 + 4 t0^2 (Im A)^2) to first order, against the
+        // square (2 t0 Re A + V_hs^2)^2 = 4 t0^2 |A|^2 (own derivation).
+        // The part that section 8.5 compares with 10^-12 is therefore
+        // d x (V_hs^4 + 4 t0^2 (Im A)^2) / (4 t0^2 |A|^2).
         //
-        // No load scaled by 1 + 1e-13 or more is given a voltage, and every
-        // load scaled by 1 - 1e-11 or less is. In between the part of one
-        // in 10^12 decides. (Outside this code the same was checked with
-        // exact fractions over four million loads: no voltage was given
-        // where the exact value under the root is zero or negative.)
+        // No load at or beyond the limit is given a voltage, a load whose
+        // part is 2e-12 or more always is, and one whose part is 5e-13 or
+        // less never is. (Outside this code the same was checked with exact
+        // fractions over four million loads: no voltage was given where
+        // the exact value under the root is zero or negative.)
         let directions = [
             Complex::new(1.0, 0.0),
             Complex::new(1.0, 0.3),
@@ -1056,24 +1112,33 @@ mod tests {
             impedance(0.5, Some(3.0)),
             Complex::new(-0.0003, 0.015),
         ];
+        let v_sq = 0.7225;
         let (mut given, mut refused) = (0, 0);
         for &direction in &directions {
             for &z in &impedances {
                 let a = direction * z.conj();
-                if a.im == 0.0 {
-                    continue;
-                }
-                let limit = 0.7225 * (a.re + a.abs()) / (2.0 * a.im * a.im);
+                let limit = if a.im == 0.0 {
+                    // Reactive Power drawn through a pure reactance:
+                    // D(t) = V_hs^4 + 4 t Re A V_hs^2 with Re A < 0.
+                    v_sq / (-4.0 * a.re)
+                } else {
+                    v_sq * (a.re + a.abs()) / (2.0 * a.im * a.im)
+                };
                 assert!(limit.is_finite() && limit > 0.0, "{direction:?} {z:?}");
-                for step in [0.0, 1e-16, 1e-15, 1e-14, 1e-13, 1e-12, 1e-11] {
+                let at_limit = 4.0 * limit * limit * a.im * a.im;
+                let per_step = (v_sq * v_sq + at_limit)
+                    / (4.0 * limit * limit * (a.re * a.re + a.im * a.im));
+                for step in [0.0, 1e-16, 1e-15, 1e-14, 1e-13, 1e-12, 1e-11, 1e-10, 1e-9, 1e-8] {
                     for side in [-1.0, 1.0] {
-                        let factor = 1.0 + side * step;
-                        let s = direction.scale(limit * factor);
-                        let case = format!("{direction:?} {z:?} x (1 + {})", side * step);
+                        // The part of the square expected for this load;
+                        // negative beyond the limit.
+                        let part = -side * step * per_step;
+                        let s = direction.scale(limit * (1.0 + side * step));
+                        let case = format!("{direction:?} {z:?} x (1 + {}): {part}", side * step);
                         match low_side_voltage_exact(s, z) {
                             Ok(v) => {
                                 given += 1;
-                                assert!(factor < 1.0 - 1e-13, "{case}");
+                                assert!(part > 5e-13, "{case}");
                                 assert!(v.discriminant > 1e-12 * v.sum * v.sum, "{case}");
                                 // Near the limit the residual of the
                                 // equation is that of a double root.
@@ -1081,7 +1146,7 @@ mod tests {
                             }
                             Err(ExactVoltageError::Infeasible { .. }) => {
                                 refused += 1;
-                                assert!(factor > 1.0 - 1e-11, "{case}");
+                                assert!(part < 2e-12, "{case}");
                             }
                             Err(other) => panic!("{case}: {other:?}"),
                         }
@@ -1089,7 +1154,7 @@ mod tests {
                 }
             }
         }
-        assert!(given >= 40 && refused >= 400, "{given} {refused}");
+        assert!(given >= 100 && refused >= 500, "{given} {refused}");
     }
 
     #[test]

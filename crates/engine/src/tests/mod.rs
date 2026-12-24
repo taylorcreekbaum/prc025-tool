@@ -2698,6 +2698,92 @@ fn hard_ranges_exclude_values_that_would_pass() {
     }
 }
 
+/// The field rules of an impedance entry are those of the table of
+/// architecture 19.3, item 8, for the entry of a two-winding transformer
+/// and for each winding pair of a three-winding transformer: path, unit,
+/// hard range and usual range. Every hard range has an upper bound, so
+/// that no value formed from an impedance entry leaves double precision
+/// (architecture 8.4 and 8.6).
+#[test]
+fn impedance_field_rules_are_those_of_the_rules() {
+    let fields = catalog().fields;
+    let section = rules_between("### 19.3 Field rules", "## 20. File format and migration");
+    let rows: Vec<Vec<&str>> = section
+        .lines()
+        .filter(|line| line.starts_with("| `baseMva`") || line.starts_with("| `entry."))
+        .map(cells)
+        .collect();
+    assert_eq!(rows.len(), 5);
+    let number = |text: &str| -> f64 {
+        text.parse()
+            .unwrap_or_else(|_| panic!("\"{text}\" is not a number"))
+    };
+    // "A to B": both bounds allowed. "above A, at most B": A not allowed.
+    let hard = |text: &str| -> (f64, bool, f64) {
+        if let Some(rest) = text.strip_prefix("above ") {
+            let (min, max) = rest
+                .split_once(", at most ")
+                .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
+            (number(min), false, number(max))
+        } else {
+            let (min, max) = text
+                .split_once(" to ")
+                .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
+            (number(min), true, number(max))
+        }
+    };
+    let entries = [
+        ("transformer2W", "component.impedance"),
+        ("transformer3W", "component.z12"),
+        ("transformer3W", "component.z13"),
+        ("transformer3W", "component.z23"),
+    ];
+    for (kind, prefix) in entries {
+        // The numeric fields below the entry are those of the table, in
+        // its order.
+        let below = format!("{prefix}.");
+        let of_entry: Vec<&str> = fields
+            .iter()
+            .filter(|f| f.kind == kind && f.path.starts_with(&below))
+            .map(|f| &f.path[below.len()..])
+            .collect();
+        let listed: Vec<&str> = rows.iter().map(|row| code_names(row[0])[0]).collect();
+        assert_eq!(of_entry, listed, "{kind} {prefix}");
+        for row in &rows {
+            let path = format!("{prefix}.{}", code_names(row[0])[0]);
+            let rule = fields
+                .iter()
+                .find(|f| f.kind == kind && f.path == path)
+                .unwrap_or_else(|| panic!("no field rule for {path}"));
+            assert_eq!(rule.scope, FieldScope::Node, "{path}");
+            assert_eq!(rule.unit, if row[1] == "none" { "" } else { row[1] }, "{path}");
+            let (min, min_inclusive, max) = hard(row[2]);
+            assert_eq!(
+                (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive),
+                (Some(min), min_inclusive, Some(max), true),
+                "{path}"
+            );
+            let usual = match row[3] {
+                "none" => (None, None),
+                text => {
+                    let (low, high) = text.split_once(" to ").expect("usual range");
+                    (Some(number(low)), Some(number(high)))
+                }
+            };
+            assert_eq!((rule.usual_min, rule.usual_max), usual, "{path}");
+            assert!(rule.allowed.is_empty(), "{path}");
+        }
+    }
+    // The bounds that keep the arithmetic finite, as the text of item 8
+    // states them: the factor of a change of base is at most 10^8.
+    let base = fields
+        .iter()
+        .find(|f| f.path == "component.z12.baseMva")
+        .expect("field rule");
+    assert_eq!(base.max.unwrap() / base.min.unwrap(), 1e8);
+    assert!(section.contains("at most `10^8`"));
+}
+
 #[test]
 fn field_specs_name_existing_fields() {
     let components: Vec<Value> = default_components()

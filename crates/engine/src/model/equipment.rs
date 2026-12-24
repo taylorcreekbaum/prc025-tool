@@ -456,7 +456,8 @@ pub struct Ltc {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct ImpedanceData {
-    /// MVA base the percentages below are stated on.
+    /// MVA base the percentages below are stated on. Hard range 0.001 to
+    /// 100 000 MVA (architecture 19.3, item 8).
     pub base_mva: Option<f64>,
     pub entry: ImpedanceEntry,
 }
@@ -467,7 +468,8 @@ pub struct ImpedanceData {
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export)]
 pub enum ImpedanceEntry {
-    /// Resistance and reactance.
+    /// Resistance and reactance. Hard ranges (architecture 19.3, item 8):
+    /// `R%` 0 to 10, `X%` above 0 and at most 50.
     #[serde(rename_all = "camelCase")]
     RAndX {
         #[serde(default)]
@@ -476,7 +478,8 @@ pub enum ImpedanceEntry {
         x_percent: Option<f64>,
     },
     /// Impedance magnitude and X/R ratio: `X = Z / sqrt(1 + 1/(X/R)^2)`,
-    /// `R = X / (X/R)`.
+    /// `R = X / (X/R)`. Hard ranges (architecture 19.3, item 8): `Z%` above
+    /// 0 and at most 50, X/R above 0 and at most 10 000.
     #[serde(rename_all = "camelCase")]
     ZAndXOverR {
         #[serde(default)]
@@ -513,7 +516,12 @@ impl Default for ImpedanceEntry {
 pub enum ResistanceAssumption {
     /// Typical X/R for the transformer size: IEEE C37.010-2016 Figure 30,
     /// medium curve, with the Table 25 cooling-class multiplier applied to
-    /// the MVA base (data in `spec/typical-xr.json`, architecture 8.4).
+    /// the MVA base (data in `spec/typical-xr.json`, architecture 8.4). The
+    /// figure gives a band; reading its medium curve is a choice of the
+    /// tool (register entry `typical-x-over-r-curve`). The curve is for
+    /// liquid-immersed power transformers of standard impedance: for a
+    /// dry-type transformer, or one built with a special impedance, the
+    /// resistance is entered or `PureReactance` is selected.
     #[serde(rename_all = "camelCase")]
     TypicalXOverR {
         /// Cooling class to which the entered MVA base belongs. Required.
@@ -521,20 +529,33 @@ pub enum ResistanceAssumption {
         cooling_class: Option<CoolingClass>,
     },
     /// The impedance is taken as a pure reactance (R = 0), as in the
-    /// standard's worked examples.
+    /// standard's worked examples. It gives the lowest calculated voltage
+    /// of the choices.
     PureReactance,
 }
 
-/// Cooling class of the MVA rating used as impedance base.
+/// Cooling class of the MVA rating used as impedance base (architecture
+/// 8.4, step 1). The multiplier refers the base to the forced-oil-and-air
+/// rating of the transformer, which is 1.67 times its self-cooled rating:
+/// for a transformer rated 12/16/20 MVA, `12 x 1.67`, `16 x 1.25` and
+/// `20 x 1.00` all give 20 MVA. The class to choose is the one to which
+/// the MVA base belongs, not the cooling the transformer has in service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum CoolingClass {
-    /// Self-cooled (OA): multiplier 1.67.
+    /// The base is the self-cooled rating (ONAN, formerly OA): multiplier
+    /// 1.67.
     Onan,
-    /// Forced air (FA): multiplier 1.33 below 16 MVA, 1.25 from 16 MVA.
+    /// The base is the first forced-cooled rating (ONAF, formerly FA), 1.25
+    /// to 1.33 times the self-cooled rating: multiplier 1.33 below 16 MVA,
+    /// 1.25 from 16 MVA.
     Onaf,
-    /// Forced oil and air (FOA): multiplier 1.00.
+    /// The base is the forced-oil-and-air rating (OFAF, formerly FOA):
+    /// multiplier 1.00. Also for the highest rating of a transformer with
+    /// two forced-cooled stages, whatever the nameplate calls that stage (a
+    /// second ONAF stage, ODAF), and for the rating of a transformer that
+    /// has forced cooling only (ODAF, OFWF).
     Ofaf,
 }
 
