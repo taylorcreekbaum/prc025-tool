@@ -385,9 +385,12 @@ directional toward the generator is not required to meet the criteria
 1. IEEE-754 double precision from the inputs to the limit and the
    comparison. Nothing is rounded before the comparison. The last binary
    place never decides an option: section 2.6 says when a setting and its
-   limit are equal.
-2. sqrt(3) and all trigonometric functions are evaluated exactly; 1.73 is
-   never used.
+   limit are equal, and section 3.5.5 when the voltage equation has no
+   solution.
+2. sqrt(3) is evaluated at full precision; 1.73 is never used. The
+   trigonometric functions, the logarithm and the exponential are those of
+   one library at a fixed version, so that every platform gives the same
+   result to the last binary place (Rules 9.4).
 3. Angles are computed with `atan2(Q, P)`.
 4. Numbers are rounded for display only, half away from zero:
    - kV: 3 decimals; secondary V: 2
@@ -963,9 +966,28 @@ standard give 0.9996104 at full precision, and the standard prints 0.9998.
 - The closed form of 3.5.4 is the only method [Tool: register entry
   "Closed form of the calculated voltage"]. There is no setting for the
   method and no count of passes.
-- If `disc < 0` the model has no solution for the given flow and
-  impedance. The option is then not available and says so. No value is
-  put in its place.
+- The limiting load. While `disc > 0` the model has a solution. At
+  `disc = 0` the two roots fall together: the flow is the largest the
+  transformer can carry at 0.85 per unit on its high side. For Real Power
+  alone through a reactance that is `P x X = V_hs^2 / 2`, with 45 degrees
+  between the two voltages and `abs(V_ls) = V_hs / sqrt(2)` = 0.60104 per
+  unit. Beyond it `disc < 0` and the model has no solution.
+- The tool gives a voltage only when `disc` is greater than one part in
+  10^12 of `b^2` [Tool: register entry "Closed form of the calculated
+  voltage"; Rules 8.5]. At or below that, zero and every negative value
+  included, the option is not available and says so. No value is put in
+  its place. The reason is the arithmetic: next to the limit the sign of
+  the computed `disc` is decided by its last binary places, and read by
+  its sign alone a flow just beyond the limit could be given a voltage.
+  The computed `disc` differs from its true value by less than two parts
+  in 10^15 of `b^2`, so that with one part in 10^12 no flow at or beyond
+  the limit is given a voltage. What is withheld is the voltage of a flow
+  next to the limit: within 5 parts in 10^13 of it for Real Power through
+  a reactance.
+- `disc` is computed as `V_hs^4 + 4 x (Re(A) x V_hs^2 - Im(A)^2)`, the
+  same value with the squares of `Re(A)` cancelled. Formed as
+  `b^2 - 4 x abs(A)^2` it would lose its sign for a flow far beyond the
+  limit.
 - The voltage at the relay is `V = abs(V_ls) x V_nom x ratio chain`
   (section 3.4).
 - It is calculated for every operating configuration (section 6.5). With
@@ -2940,6 +2962,41 @@ entered as Z only, typical X/R:      X/R from the curve, then as Z and X/R
   end value is held and the tool says so. The cooling class of the MVA
   base has no default: until it is entered, the calculated voltage is a
   missing input.
+- The medium curve is a choice of the tool. The IEEE figure shows a band
+  between a low and a high curve and names no typical value in it (IEEE
+  C37.010-2016, clause 5.3.2 and Table 23, pages 87 and 88). The table
+  below gives the band as read from the figure. A lower X/R gives a higher
+  calculated voltage; pure reactance gives the lowest.
+- Which cooling class to enter. The multiplier refers the MVA base to the
+  forced-oil-and-air rating of the transformer, which is 1.67 times its
+  self-cooled rating: for a transformer rated 12/16/20 MVA, 12 x 1.67,
+  16 x 1.25 and 20 x 1.00 all give 20 MVA. Enter the class to which the
+  MVA base of the impedance belongs: self-cooled (ONAN) for the
+  self-cooled rating; forced-air (ONAF) for the first forced-cooled
+  rating; forced-oil (OFAF) for the highest rating of a transformer with
+  two forced-cooled stages, whatever the nameplate calls that stage, and
+  for a transformer that has forced cooling only (also ODAF and OFWF).
+  The 20 MVA of the example entered as forced-air would be read at 25 MVA:
+  X/R 19.8 in place of 18.0, and a calculated voltage 0.04 % lower.
+- The curve is not meant for a dry-type transformer or for one built with
+  a special impedance (the figure is drawn for "standard impedance
+  limits", page 89). Enter the resistance, as R and X or as Z and X/R, or
+  select pure reactance.
+
+The band of the IEEE figure, and the calculated voltage on the standard's
+example (12.14 %) with each X/R, in percent above the voltage with pure
+reactance:
+
+| MVA | Low curve | Medium curve (the tool) | High curve |
+| --- | --- | --- | --- |
+| 5 | 5.3 (+1.51 %) | 11.0 (+0.81 %) | 17.0 (+0.54 %) |
+| 20 | 8.6 (+1.01 %) | 18.0 (+0.51 %) | 25.3 (+0.37 %) |
+| 100 | 20.7 (+0.45 %) | 32.3 (+0.29 %) | 43.9 (+0.22 %) |
+| 400 | 35.3 (+0.27 %) | 46.7 (+0.20 %) | 57.0 (+0.17 %) |
+
+The tool's table holds 24 points of the medium curve from 2.5 to 500 MVA
+(`spec/typical-xr.json`). They were read from the published figure twice,
+independently; the two readings differ by at most 0.12 in X/R.
 
 Effect of the resistance, on the standard's example: with X/R = 40
 (R = 0.003034, X = 0.121362 per unit) the calculated voltage is
@@ -3022,7 +3079,14 @@ from the star equivalent of the three windings:
   winding `g`.
 - A star impedance with a negative part is used as calculated. It is a
   property of the equivalent, not an error of the data.
-- No convergence within 200 passes: the option has no result.
+- No convergence within 200 passes: the option has no result. A pass
+  that cannot be carried out, because a winding voltage is zero or a value
+  is not a finite number, ends the iteration with the same outcome.
+- Beyond the largest flow the transformer can carry the equations have no
+  solution and the iteration does not converge. Toward that flow it
+  converges more and more slowly, and next to it 200 passes are not
+  enough: as in section 3.5.5, no voltage is given at the limit or beyond
+  it.
 - The calculation is repeated for every operating configuration.
 
 This is the one place where the tool iterates: two flows on two windings

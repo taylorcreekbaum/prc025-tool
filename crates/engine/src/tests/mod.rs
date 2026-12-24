@@ -2756,7 +2756,11 @@ fn impedance_field_rules_are_those_of_the_rules() {
                 .find(|f| f.kind == kind && f.path == path)
                 .unwrap_or_else(|| panic!("no field rule for {path}"));
             assert_eq!(rule.scope, FieldScope::Node, "{path}");
-            assert_eq!(rule.unit, if row[1] == "none" { "" } else { row[1] }, "{path}");
+            assert_eq!(
+                rule.unit,
+                if row[1] == "none" { "" } else { row[1] },
+                "{path}"
+            );
             let (min, min_inclusive, max) = hard(row[2]);
             assert_eq!(
                 (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive),

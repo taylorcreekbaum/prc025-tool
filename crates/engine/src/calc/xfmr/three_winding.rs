@@ -844,7 +844,11 @@ mod tests {
                     // to refuse.
                     assert_eq!(
                         Ok(t.z13.z_common_pu),
-                        change_base(t.z13.entered.z_pu(), t.z13.entered.base_mva, t.common_base_mva)
+                        change_base(
+                            t.z13.entered.z_pu(),
+                            t.z13.entered.base_mva,
+                            t.common_base_mva
+                        )
                     );
                     assert_eq!(
                         Ok(t.star),
@@ -854,7 +858,7 @@ mod tests {
             }
         }
         // 0.5 per unit on 0.001 MVA, seen from 100 000 MVA: 5 x 10^7.
-        assert!(largest >= 5e7 && largest <= 1e8, "{largest}");
+        assert!((5e7..=1e8).contains(&largest), "{largest}");
     }
 
     // -- voltages -----------------------------------------------------------------

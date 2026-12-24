@@ -466,12 +466,12 @@ The 115 % or 130 % margin is not applied. Reactive devices and loads are not cre
 
 #### 21. Closed form of the calculated voltage
 
-The calculated voltage of a two-winding GSU is the exact solution of the voltage equation, in closed form. The iteration of the standard's own example is not used. That iteration starts at 0.95 per unit and stops below 1 % change.
+The calculated voltage of a two-winding GSU is the exact solution of the voltage equation, in closed form. The iteration of the standard's own example is not used. That iteration starts at 0.95 per unit and stops below 1 % change. On the Option 1b example of the standard the closed form gives 0.999615 per unit and that iteration gives 0.999610 per unit.
 
-On the Option 1b example of the standard the closed form gives 0.999615 per unit and that iteration gives 0.999610 per unit. The standard prints 0.9998 per unit there, from rounded intermediate values.
+The standard prints 0.9998 per unit there, from rounded intermediate values. At the largest load the transformer can carry the two solutions of the equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or so close below it that rounding of the computer arithmetic would decide: the value under the square root must be more than one part in a million million of the square it is taken from. The option is then not available.
 
 - Basis: engineering judgement
-- Reference: Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65 (the iteration); design rules, section 8.5 (method; design decision D5)
+- Reference: Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65 (the iteration); design rules, section 8.5 (method and limiting load; design decision D5)
 - Effect: neutral
 - How to change: Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4).
 
@@ -486,14 +486,20 @@ A three-winding GSU or collector transformer between the relay and the Transmiss
 
 #### 23. Typical X/R of a transformer
 
-Where the user selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. It is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. Outside 2.5 to 500 MVA the end value is held.
+Where the user selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. That figure shows a band between a low and a high curve, and the IEEE standard names no typical value within it. Reading the medium curve is a choice of the tool. At 5, 20, 100 and 400 MVA the low curve reads about 5.3, 8.6, 20.7 and 35.3, the medium curve 11.0, 18.0, 32.3 and 46.7, and the high curve about 17.0, 25.3, 43.9 and 57.0.
 
-The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R, and is still to be checked against that figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
+A lower X/R gives a higher calculated voltage. The curve is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. It refers the base to the forced-oil-and-air rating of the transformer, which is 1.67 times its self-cooled rating.
+
+The class to select is the one to which the MVA base belongs. That is ONAN for the self-cooled rating and ONAF for the first forced-cooled rating. It is OFAF for the highest rating of a transformer with two forced-cooled stages, whatever the nameplate calls that stage, and for a transformer that has forced cooling only, such as ODAF or OFWF. The curve is not meant for a dry-type transformer or for one built with a special impedance.
+
+For these the resistance is entered, or pure reactance is selected. Outside 2.5 to 500 MVA the end value is held. The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R.
+
+The figure was read twice, independently, and the two readings agree within 0.12. The owner of the tool has not yet checked the points against the figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
 
 - Basis: engineering judgement
-- Reference: Attachment 1, Transformers (the nameplate impedance); Application Guidelines, example calculations for Options 1b and 7b, page 62 (Eq. 13, the impedance used as a reactance); design rules, section 8.4 (design decision D3)
+- Reference: Attachment 1, Transformers (the nameplate impedance); Application Guidelines, example calculations for Options 1b and 7b, page 62 (Eq. 13, the impedance used as a reactance); IEEE Std C37.010-2016, clause 5.3.2, Table 23 (page 87), Table 25 (page 88) and Figure 30 (page 89); design rules, section 8.4 (design decision D3)
 - Effect: less conservative
-- How to change: The impedance of the transformer: the resistance and the reactance, or the impedance and the X/R ratio, are entered.
+- How to change: The impedance of the transformer: the resistance and the reactance, or the impedance and the X/R ratio, are entered. Pure reactance gives the lowest calculated voltage.
 
 #### 24. Simulation result and the Real Power basis
 

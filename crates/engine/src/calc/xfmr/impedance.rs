@@ -1185,7 +1185,10 @@ mod tests {
         // ONAF base 400 MVA: 400 x 1.25 = 500 exactly, the last point of
         // the curve; the next larger base is above it.
         let t = typical_x_over_r(400.0, CoolingClass::Onaf).unwrap();
-        assert_eq!((t.lookup_mva, t.x_over_r, t.out_of_range), (500.0, 48.4, false));
+        assert_eq!(
+            (t.lookup_mva, t.x_over_r, t.out_of_range),
+            (500.0, 48.4, false)
+        );
         let base = f64::from_bits(400.0_f64.to_bits() + 1);
         let t = typical_x_over_r(base, CoolingClass::Onaf).unwrap();
         assert!(t.lookup_mva > 500.0);
@@ -1327,7 +1330,10 @@ mod tests {
             // The two ends of the range are read.
             for base in [0.001, 100_000.0] {
                 let t = typical_x_over_r(base, class).unwrap();
-                assert!(t.out_of_range && t.lookup_mva.is_finite(), "{class:?} {base}");
+                assert!(
+                    t.out_of_range && t.lookup_mva.is_finite(),
+                    "{class:?} {base}"
+                );
             }
         }
     }
@@ -1743,15 +1749,7 @@ mod tests {
     fn values_that_cannot_be_used_are_named() {
         use ImpedanceField::*;
         // Base: 0.001 to 100 000 MVA, finite.
-        for base in [
-            0.0,
-            -100.0,
-            5e-324,
-            0.000_999_9,
-            100_000.1,
-            1e200,
-            f64::MAX,
-        ] {
+        for base in [0.0, -100.0, 5e-324, 0.000_999_9, 100_000.1, 1e200, f64::MAX] {
             assert_eq!(
                 invalid_of(&z_and_ratio(base, 8.0, 30.0)),
                 [out_of_range(BaseMva, base)]

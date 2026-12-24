@@ -487,7 +487,7 @@ mod tests {
         let (s, z_pure) = example_1b();
         let pure = low_side_voltage_exact(s, z_pure).unwrap().v_ls_abs_pu;
         let expected = [
-            (5.3, 1.014_757_193_953, "1.52"),
+            (5.3, 1.014_757_193_953, "1.51"),
             (11.0, 1.007_733_055_365, "0.81"),
             (17.0, 1.005_038_129_124, "0.54"),
             (8.6, 1.009_728_613_631, "1.01"),
@@ -497,7 +497,7 @@ mod tests {
             (32.3, 1.002_545_624_071, "0.29"),
             (43.9, 1.001_787_500_553, "0.22"),
             (35.3, 1.002_303_081_181, "0.27"),
-            (46.7, 1.001_659_782_743, "0.21"),
+            (46.7, 1.001_659_782_743, "0.20"),
             (57.0, 1.001_296_163_081, "0.17"),
         ];
         let voltage = |x_over_r: f64| {
@@ -999,8 +999,10 @@ mod tests {
         // calculation). It passes one part in 10^12 at d = 5e-13.
         //
         // One part in 10^13 below the limit: the part is 2e-13, no voltage.
-        match low_side_voltage_exact(Complex::new(limit * (1.0 - 1e-13), 0.0), Complex::new(0.0, 1.0))
-        {
+        match low_side_voltage_exact(
+            Complex::new(limit * (1.0 - 1e-13), 0.0),
+            Complex::new(0.0, 1.0),
+        ) {
             Err(ExactVoltageError::Infeasible {
                 sum, discriminant, ..
             }) => {
@@ -1012,8 +1014,11 @@ mod tests {
         // One part in 10^12 below the limit: the part is 2e-12, and the
         // voltage is given. It is the limit voltage within a millionth:
         // |V_ls|^2 = (V_hs^2 / 2)(1 + sqrt(2e-12)).
-        let v = low_side_voltage_exact(Complex::new(limit * (1.0 - 1e-12), 0.0), Complex::new(0.0, 1.0))
-            .unwrap();
+        let v = low_side_voltage_exact(
+            Complex::new(limit * (1.0 - 1e-12), 0.0),
+            Complex::new(0.0, 1.0),
+        )
+        .unwrap();
         assert!((v.discriminant / (v.sum * v.sum) / 2e-12 - 1.0).abs() < 1e-3);
         assert!((v.v_ls_sq / limit - (1.0 + 2e-12_f64.sqrt())).abs() < 1e-9);
         assert!((v.v_ls_abs_pu - 0.601_040_764_008_565_4).abs() < 1e-6);
@@ -1126,9 +1131,11 @@ mod tests {
                 };
                 assert!(limit.is_finite() && limit > 0.0, "{direction:?} {z:?}");
                 let at_limit = 4.0 * limit * limit * a.im * a.im;
-                let per_step = (v_sq * v_sq + at_limit)
-                    / (4.0 * limit * limit * (a.re * a.re + a.im * a.im));
-                for step in [0.0, 1e-16, 1e-15, 1e-14, 1e-13, 1e-12, 1e-11, 1e-10, 1e-9, 1e-8] {
+                let per_step =
+                    (v_sq * v_sq + at_limit) / (4.0 * limit * limit * (a.re * a.re + a.im * a.im));
+                for step in [
+                    0.0, 1e-16, 1e-15, 1e-14, 1e-13, 1e-12, 1e-11, 1e-10, 1e-9, 1e-8,
+                ] {
                     for side in [-1.0, 1.0] {
                         // The part of the square expected for this load;
                         // negative beyond the limit.

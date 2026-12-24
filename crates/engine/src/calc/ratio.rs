@@ -176,7 +176,14 @@ mod tests {
         // 1.0000018 differ. The three are not all equal, in any order.
         let (a, b, c) = (1.0, 1.000_000_9, 1.000_001_8);
         assert!(ratios_equal(a, b) && ratios_equal(b, c) && !ratios_equal(a, c));
-        for list in [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]] {
+        for list in [
+            [a, b, c],
+            [a, c, b],
+            [b, a, c],
+            [b, c, a],
+            [c, a, b],
+            [c, b, a],
+        ] {
             assert!(!ratios_all_equal(&list), "{list:?}");
         }
         assert!(ratios_all_equal(&[a, b]) && ratios_all_equal(&[b, c]));
