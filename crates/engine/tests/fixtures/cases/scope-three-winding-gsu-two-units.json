@@ -190,7 +190,7 @@
       "baseMva": 45.0,
       "entry": {
        "type": "zAndXOverR",
-       "zPercent": 18.0,
+       "zPercent": 16.5,
        "xOverR": 30.0
       }
      },
@@ -1371,22 +1371,22 @@
       "limitInSettingUnit": 11.826,
       "met": true,
       "marginPercent": 15.4,
-      "governingConfigurationId": "g1+g2",
+      "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1+g2",
-        "voltageKv": 13.442,
-        "voltagePu": 0.97405,
+        "voltageKv": 13.564,
+        "voltagePu": 0.98292,
         "load": {
          "pMw": 43.7,
          "qMvar": 69.86,
          "sMva": 82.4,
          "angleDeg": 57.97
         },
-        "limit": 2.1927,
+        "limit": 2.2328,
         "met": true,
-        "marginPercent": 15.4,
-        "governing": true
+        "marginPercent": 17.0,
+        "governing": false
        },
        {
         "configurationId": "g1",
@@ -1401,7 +1401,7 @@
         "limit": 2.1927,
         "met": true,
         "marginPercent": 15.4,
-        "governing": false
+        "governing": true
        }
       ],
       "governing": true,
@@ -1550,22 +1550,22 @@
       "limitInSettingUnit": 5.899,
       "met": true,
       "marginPercent": 18.7,
-      "governingConfigurationId": "g1+g2",
+      "governingConfigurationId": "g1",
       "outcomes": [
        {
         "configurationId": "g1+g2",
-        "voltageKv": 13.442,
-        "voltagePu": 0.97405,
+        "voltageKv": 13.564,
+        "voltagePu": 0.98292,
         "load": {
          "pMw": 43.7,
          "qMvar": 69.86,
          "sMva": 82.4,
          "angleDeg": 57.97
         },
-        "limit": 3539.4,
+        "limit": 3507.4,
         "met": true,
-        "marginPercent": 18.7,
-        "governing": true
+        "marginPercent": 19.7,
+        "governing": false
        },
        {
         "configurationId": "g1",
@@ -1580,7 +1580,7 @@
         "limit": 3539.4,
         "met": true,
         "marginPercent": 18.7,
-        "governing": false
+        "governing": true
        }
       ],
       "restraintVoltagePu": 0.97405,
@@ -1730,22 +1730,22 @@
       "limitInSettingUnit": 11.826,
       "met": true,
       "marginPercent": 15.4,
-      "governingConfigurationId": "g1+g2",
+      "governingConfigurationId": "g2",
       "outcomes": [
        {
         "configurationId": "g1+g2",
-        "voltageKv": 13.442,
-        "voltagePu": 0.97405,
+        "voltageKv": 13.564,
+        "voltagePu": 0.98292,
         "load": {
          "pMw": 43.7,
          "qMvar": 69.86,
          "sMva": 82.4,
          "angleDeg": 57.97
         },
-        "limit": 2.1927,
+        "limit": 2.2328,
         "met": true,
-        "marginPercent": 15.4,
-        "governing": true
+        "marginPercent": 17.0,
+        "governing": false
        },
        {
         "configurationId": "g2",
@@ -1760,7 +1760,7 @@
         "limit": 2.1927,
         "met": true,
         "marginPercent": 15.4,
-        "governing": false
+        "governing": true
        }
       ],
       "governing": true,
@@ -1906,22 +1906,22 @@
       "limitInSettingUnit": 5.899,
       "met": true,
       "marginPercent": 18.7,
-      "governingConfigurationId": "g1+g2",
+      "governingConfigurationId": "g2",
       "outcomes": [
        {
         "configurationId": "g1+g2",
-        "voltageKv": 13.442,
-        "voltagePu": 0.97405,
+        "voltageKv": 13.564,
+        "voltagePu": 0.98292,
         "load": {
          "pMw": 43.7,
          "qMvar": 69.86,
          "sMva": 82.4,
          "angleDeg": 57.97
         },
-        "limit": 3539.4,
+        "limit": 3507.4,
         "met": true,
-        "marginPercent": 18.7,
-        "governing": true
+        "marginPercent": 19.7,
+        "governing": false
        },
        {
         "configurationId": "g2",
@@ -1936,7 +1936,7 @@
         "limit": 3539.4,
         "met": true,
         "marginPercent": 18.7,
-        "governing": false
+        "governing": true
        }
       ],
       "governing": true,

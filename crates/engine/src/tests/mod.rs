@@ -6373,7 +6373,7 @@ fn expected_configurations_are_those_the_units_give() {
 
     // Twelve feeder symbols: one configuration, every feeder in service.
     let case = stored_case("vb18-twelve-feeders");
-    for id in ["rt-51", "rt-21"] {
+    for id in ["rt-51", "rt-21", "rt-21-load-encroachment"] {
         let expectation = &case["expected"]["elements"][id];
         assert_eq!(lines(expectation), ["Asynchronous resources"], "{id}");
         assert_eq!(
