@@ -422,6 +422,29 @@ mod tests {
         assert_eq!(above.curve_too_short_multiple, Some(1.6));
     }
 
+    /// CURVES-02. A current that equals the last point of the curve is at
+    /// the point. Pickup 1.2 A at -5 % is 1.14 A; the last point is 2.5
+    /// times that, 2.85 A, and 2.85 / 1.14 is 2.5000000000000004 in double
+    /// precision: read as above the point, the check would fail on 0 s
+    /// where the curve says 1000 s.
+    #[test]
+    fn exclusion_7_at_the_last_point_reads_the_point() {
+        let element = fastest(
+            &custom(&[(1.2, 4000.0), (2.5, 1000.0)]),
+            1.2,
+            5.0,
+            (0.0, 0.0),
+        );
+        let at = exclusion_7_check(&element, 2.85).unwrap();
+        assert_eq!(time_s(&at.fastest), 1000.0);
+        assert!(at.holds);
+        assert_eq!(at.curve_too_short_multiple, None);
+        // 2.86 A is above it.
+        let above = exclusion_7_check(&element, 2.86).unwrap();
+        assert!(!above.holds);
+        assert!(above.curve_too_short_multiple.is_some());
+    }
+
     /// CURVES-02, the not-strict side. The exact results of the formulas
     /// of 14.2 on the numbers as typed are the thresholds themselves:
     /// 1028.6 s x 0.875 - 0.025 s = 900 s (899.9999999999999 in binary)

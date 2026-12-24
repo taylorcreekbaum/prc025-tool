@@ -188,12 +188,11 @@ pub struct TimeReading {
     pub custom: Option<CustomReading>,
 }
 
-/// A time curve ready to be evaluated: the family and its law with every
-/// input checked (architecture 14.1). Built by [`resolve_element_curve`];
+/// A time curve ready to be evaluated: its law with every input checked
+/// (architecture 14.1). Built by [`resolve_element_curve`];
 /// cannot hold an unusable value.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCurve {
-    family: CurveFamily,
     law: CurveLaw,
 }
 
@@ -315,10 +314,7 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
         }
     }
     issues.finish(
-        law.map(|law| ResolvedCurve {
-            family: curve.family,
-            law,
-        }),
+        law.map(|law| ResolvedCurve { law }),
         CurveInput::Curve,
     )
 }
@@ -371,14 +367,8 @@ impl ResolvedCurve {
     /// multiple above pickup (architecture 14.1, row `definiteTime`).
     fn instantaneous() -> Self {
         Self {
-            family: CurveFamily::DefiniteTime,
             law: CurveLaw::DefiniteTime { delay_s: 0.0 },
         }
-    }
-
-    /// The family the curve was entered as.
-    pub fn family(&self) -> CurveFamily {
-        self.family
     }
 
     /// The law of the curve with its constants, for the report.
@@ -1021,7 +1011,7 @@ pub(super) mod tests {
         let invalid = |curve: &TimeCurve, input: CurveInput| {
             let error = resolve_curve(curve).unwrap_err();
             assert!(!error.is_missing_only(), "{error}");
-            assert!(error.concerns(input), "{error}");
+            assert!(error.issues().iter().any(|issue| issue.input == input), "{error}");
         };
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             invalid(&dial_curve(F::IeeeVeryInverse, bad), CurveInput::TimeDial);
@@ -1045,8 +1035,8 @@ pub(super) mod tests {
             multiple: 2.0,
         }];
         let error = resolve_curve(&curve).unwrap_err();
-        assert!(error.concerns(CurveInput::Points));
-        assert!(error.concerns(CurveInput::PointsLower));
+        assert!(error.issues().iter().any(|issue| issue.input == CurveInput::Points));
+        assert!(error.issues().iter().any(|issue| issue.input == CurveInput::PointsLower));
     }
 
     /// CURVES-04. No rule compares `pointsLower` with `points`

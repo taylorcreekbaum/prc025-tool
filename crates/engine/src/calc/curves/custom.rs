@@ -3,6 +3,7 @@
 
 use crate::model::CurvePoint;
 
+use super::compare::{standing, Standing};
 use super::error::{Coordinate, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange};
 use super::math;
 
@@ -47,15 +48,6 @@ pub enum CustomReading {
 }
 
 impl CustomReading {
-    /// True when the read was outside the entered points: below the first
-    /// point (time of the first point held) or above the last (0 s).
-    pub fn is_outside_points(&self) -> bool {
-        matches!(
-            self,
-            Self::BelowFirstPoint { .. } | Self::AboveLastPoint { .. }
-        )
-    }
-
     /// True when the read was above the last point, the condition of
     /// `custom-curve-too-short` (architecture 14.1, rule 2).
     pub fn is_above_last_point(&self) -> bool {
@@ -183,8 +175,24 @@ impl CustomCurve {
                 CustomReading::BelowFirstPoint { first: self.first },
             );
         }
-        if multiple > self.last.multiple {
-            return (0.0, CustomReading::AboveLastPoint { last: self.last });
+        // Above the last point the time drops to 0 s, so the comparison
+        // with it decides: it is that of architecture 10.2. The quotient
+        // of two currents can come out a binary place above the multiple
+        // it equals, and is then at the point, not above it.
+        match standing(multiple, self.last.multiple) {
+            Standing::Above => {
+                return (0.0, CustomReading::AboveLastPoint { last: self.last });
+            }
+            Standing::Equal => {
+                return (
+                    self.last.time_s,
+                    CustomReading::AtPoint {
+                        index: self.points.len().saturating_sub(1),
+                        point: self.last,
+                    },
+                );
+            }
+            Standing::Below => {}
         }
         // Number of points at or below the multiple: at least one here.
         let count = self
@@ -340,7 +348,12 @@ mod tests {
         // Below the first point: its time is held.
         let (t, reading) = c.read(1.2);
         assert_eq!(t, 10.0);
-        assert!(reading.is_outside_points());
+        assert_eq!(
+            reading,
+            CustomReading::BelowFirstPoint {
+                first: point(2.0, 10.0)
+            }
+        );
         assert!(!reading.is_above_last_point());
         // At the points: exactly their times.
         for (index, (m, expected)) in [(2.0, 10.0), (4.0, 2.5), (10.0, 1.0)].iter().enumerate() {
@@ -353,7 +366,7 @@ mod tests {
                     point: point(*m, *expected)
                 }
             );
-            assert!(!reading.is_outside_points());
+            assert!(!reading.is_above_last_point());
         }
         // Between the points.
         close(c.read(3.0).0, 40.0 / 9.0);
@@ -371,7 +384,31 @@ mod tests {
         // Above the last point: 0 s, flagged.
         let (t, reading) = c.read(10.000001);
         assert_eq!(t, 0.0);
-        assert!(reading.is_outside_points());
+        assert!(reading.is_above_last_point());
+    }
+
+    /// CURVES-02. A multiple that equals the last point is at the point:
+    /// 2.85 / 1.14 is 2.5000000000000004 in double precision, and read as
+    /// above the point it would give 0 s for a curve that says 1000 s.
+    #[test]
+    fn a_multiple_equal_to_the_last_point_is_at_the_point() {
+        let c = curve(&[(1.2, 4000.0), (2.5, 1000.0)]);
+        let multiple = 2.85 / 1.14;
+        assert!(multiple > 2.5);
+        assert_eq!(
+            c.read(multiple),
+            (
+                1000.0,
+                CustomReading::AtPoint {
+                    index: 1,
+                    point: point(2.5, 1000.0)
+                }
+            )
+        );
+        assert_eq!(c.read(2.5 * (1.0 - 5e-13)).0, 1000.0);
+        // A real difference is above the point.
+        let (t, reading) = c.read(2.5 * (1.0 + 2e-12));
+        assert_eq!(t, 0.0);
         assert!(reading.is_above_last_point());
     }
 

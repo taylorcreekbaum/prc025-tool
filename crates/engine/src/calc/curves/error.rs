@@ -37,8 +37,8 @@ pub enum CurveInput {
     NoTripMultiple,
     /// `pickupTolerance.mustTripMultiple`: multiple of the setting.
     MustTripMultiple,
-    /// `timeTolerance` as a whole: no time tolerance is entered, or
-    /// neither of its two parts is.
+    /// `timeTolerance` as a whole: no time tolerance is entered. A term
+    /// that is missing in an entered tolerance is named by its own path.
     TimeTolerance,
     /// `timeTolerance.minusPercent`: percent of the operating time.
     TimeMinusPercent,
@@ -540,11 +540,6 @@ impl CurveError {
     /// The invalid inputs among the issues.
     pub fn invalid(&self) -> impl Iterator<Item = &CurveIssue> {
         self.issues.iter().filter(|issue| !issue.is_missing())
-    }
-
-    /// True when an issue concerns `input`.
-    pub fn concerns(&self, input: CurveInput) -> bool {
-        self.issues.iter().any(|issue| issue.input == input)
     }
 }
 

@@ -735,7 +735,7 @@ mod tests {
         }
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             let error = lowest_pickup(1000.0, Some(&band(bad, 1.2))).unwrap_err();
-            assert!(error.concerns(CurveInput::NoTripMultiple));
+            assert!(error.issues().iter().any(|issue| issue.input == CurveInput::NoTripMultiple));
         }
         // noTripMultiple greater than mustTripMultiple.
         for bound in [lowest_pickup, highest_pickup] {
@@ -754,7 +754,7 @@ mod tests {
         // The pickup itself.
         for bad in [0.0, -10.0, f64::NAN, f64::INFINITY] {
             let error = lowest_pickup(bad, Some(&percent(5.0, 5.0))).unwrap_err();
-            assert!(error.concerns(CurveInput::Pickup));
+            assert!(error.issues().iter().any(|issue| issue.input == CurveInput::Pickup));
         }
         // Pickup and tolerance problems are reported together.
         let error = lowest_pickup(f64::NAN, None).unwrap_err();
@@ -1039,6 +1039,35 @@ mod tests {
             Operation::DoesNotOperate
         );
         assert_eq!(FastestBoundary::NeverWithin.current(), None);
+    }
+
+    /// CURVES-04. `pointsLower` is read as entered: no rule compares it
+    /// with `points` (architecture 19.3, item 4). A lower list that covers
+    /// other multiples than the nominal list, and one that is the slower of
+    /// the two, are accepted and are the fastest characteristic. Points
+    /// (1.1, 50 s), (2, 9 s), (10, 0.9 s) on a pickup of 1000 A at -10 %.
+    #[test]
+    fn points_lower_is_read_as_entered() {
+        let curve = with_lower(
+            &[(1.05, 60.0), (1.5, 4.0)],
+            &[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)],
+        );
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), None);
+        assert_eq!(fastest_time(&fastest, 1000.0), 50.0);
+        // Above the last nominal point (1.5) the lower list still reads.
+        assert_eq!(fastest_time(&fastest, 2000.0), 9.0);
+        assert_eq!(fastest_time(&fastest, 10_000.0), 0.9);
+        assert_eq!(
+            fastest.time_at(2000.0).unwrap().multiple_above_last_point(),
+            None
+        );
+        // A lower list slower than the nominal one.
+        let curve = with_lower(
+            &[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)],
+            &[(1.5, 120.0), (3.0, 24.0)],
+        );
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), None);
+        assert_eq!(fastest_time(&fastest, 3000.0), 24.0);
     }
 
     /// Case D: custom curve with pointsLower (1.2, 50 s), (2, 8 s),
@@ -1488,11 +1517,11 @@ mod tests {
             assert!(fastest
                 .time_at(bad)
                 .unwrap_err()
-                .concerns(CurveInput::Current));
+                .issues().iter().any(|issue| issue.input == CurveInput::Current));
             assert!(fastest
                 .current_for_time(bad)
                 .unwrap_err()
-                .concerns(CurveInput::Time));
+                .issues().iter().any(|issue| issue.input == CurveInput::Time));
         }
         // A boundary current that is not representable.
         let far = fastest_of(

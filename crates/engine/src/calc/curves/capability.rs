@@ -154,11 +154,6 @@ impl ResolvedCapability {
         &self.points
     }
 
-    /// How the curve is read between its points.
-    pub fn interpolation(&self) -> CurveInterpolation {
-        self.interpolation
-    }
-
     /// The multiple of the curve at `time_s` or just before it
     /// (architecture 14.3, item 2). `step`: the multiple of the last
     /// point at or before the time (before it, for "just before").
@@ -350,11 +345,6 @@ pub fn summed_capability(
 }
 
 impl SummedCapability {
-    /// `V`: the Option 5 voltage at the relay location, kV.
-    pub fn voltage_kv(&self) -> f64 {
-        self.voltage_kv
-    }
-
     /// The two sums at `time_s` seconds, 0 or greater: `I_arith(t)` and
     /// `I_vec(t)` of architecture 14.3, item 3, in primary amperes.
     ///
@@ -863,7 +853,7 @@ pub(crate) mod tests {
         let flat = curve(&[(0.0, 1.0)], CurveInterpolation::Step);
         let one = (40.0, 0.85, &flat);
         let capability = summed(example_voltage(), &[one, one, one], &[15.0, 5.0]);
-        close(capability.voltage_kv(), 21.9047619047619);
+        close(example_voltage(), 21.9047619047619);
         for currents in [
             capability.just_before(900.0).unwrap(),
             capability.at(0.0).unwrap(),
