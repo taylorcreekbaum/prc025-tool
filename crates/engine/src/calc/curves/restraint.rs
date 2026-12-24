@@ -158,12 +158,14 @@ impl RestraintCurve {
 }
 
 /// The multiple at `voltage_pu` on the straight line from `lower` to
-/// `upper`, with `lower.voltage_pu < voltage_pu < upper.voltage_pu`. Kept
-/// at or below the upper multiple against the rounding of the arithmetic;
-/// it cannot fall below the lower one, to which nothing negative is added.
+/// `upper`. The voltage lies between the two points by the rule of
+/// architecture 10.2, at least one part in 10^12 of its voltage away from
+/// each. The fraction is therefore above 0 and below 1 by far more than
+/// the rounding of the arithmetic, and the result lies between the two
+/// multiples without being limited to them.
 fn on_the_line(lower: RestraintPoint, upper: RestraintPoint, voltage_pu: f64) -> f64 {
     let fraction = (voltage_pu - lower.voltage_pu) / (upper.voltage_pu - lower.voltage_pu);
-    (lower.multiple + (upper.multiple - lower.multiple) * fraction).min(upper.multiple)
+    lower.multiple + (upper.multiple - lower.multiple) * fraction
 }
 
 #[cfg(test)]
@@ -406,6 +408,57 @@ mod tests {
                 assert!(multiplier > 0.0 && multiplier <= 1.0);
                 assert!(multiplier >= previous, "decreases at {v}");
                 previous = multiplier;
+            }
+        }
+    }
+
+    /// CURVES-C08. On a line between two points the multiplier lies
+    /// between their two multiples, also at the voltages closest to a
+    /// point that are not at it by the rule of 10.2, on segments that are
+    /// short, nearly flat or far from 1: nothing limits the result to the
+    /// two multiples, and nothing has to.
+    #[test]
+    fn the_line_stays_between_its_two_points() {
+        let next =
+            |value: f64, steps: i64| f64::from_bits(value.to_bits().wrapping_add_signed(steps));
+        let segments = [
+            ((0.2, 0.3), (0.6, 0.5)),
+            ((0.0, 0.25), (1.0, 1.0)),
+            ((0.5, 0.999_999_999_999_999_9), (0.9, 1.0)),
+            ((0.5, 0.4), (0.500_000_000_01, 0.9)),
+            ((0.7, 0.123_456_789), (0.700_001, 0.123_456_789_000_000_02)),
+            ((1e-9, 1e-9), (1.5, 1.0)),
+            ((0.3, 0.1), (1.2, 0.3)),
+            ((0.9, 0.5), (1.0, 0.5)),
+        ];
+        for (lower, upper) in segments {
+            let c = characteristic(&[lower, upper]);
+            // As far inside the segment as the rule of 10.2 asks, and the
+            // numbers around those places.
+            let near_upper = upper.0 * (1.0 - 1e-12);
+            let near_lower = lower.0 * (1.0 + 1e-12);
+            let middle = (lower.0 + upper.0) / 2.0;
+            let mut read_on_the_line = 0;
+            for base in [near_lower, middle, near_upper] {
+                for steps in -3..=3 {
+                    if base == 0.0 && steps < 0 {
+                        // No number below 0.
+                        continue;
+                    }
+                    let v = next(base, steps);
+                    let multiplier = m(&c, v);
+                    assert!(
+                        multiplier >= lower.1 && multiplier <= upper.1,
+                        "{lower:?} to {upper:?} at {v}: {multiplier}"
+                    );
+                    if multiplier > lower.1 && multiplier < upper.1 {
+                        read_on_the_line += 1;
+                    }
+                }
+            }
+            // The middle of a segment that is not flat is strictly between.
+            if upper.1 > next(lower.1, 1) {
+                assert!(read_on_the_line >= 7, "{lower:?} to {upper:?}");
             }
         }
     }
