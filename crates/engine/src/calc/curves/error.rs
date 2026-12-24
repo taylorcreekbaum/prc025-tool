@@ -570,6 +570,11 @@ impl Issues {
         self.issues.push(issue);
     }
 
+    /// True while no issue is recorded.
+    pub(super) fn is_empty(&self) -> bool {
+        self.issues.is_empty()
+    }
+
     /// Adds every issue of `error`.
     pub(super) fn extend(&mut self, error: CurveError) {
         self.issues.extend(error.issues);
@@ -661,6 +666,18 @@ pub(super) fn check_argument(
     allowed: ValueRange,
 ) -> Result<f64, CurveError> {
     check_value(value, allowed).map_err(|defect| CurveError::of(input, defect))
+}
+
+/// `value` when it is finite and greater than 0; an error against `input`
+/// that says the result is not representable otherwise. A current that
+/// the arithmetic has turned into 0 or into infinity is not compared with
+/// anything.
+pub(super) fn positive_result(input: CurveInput, value: f64) -> Result<f64, CurveError> {
+    if value > 0.0 {
+        finite_result(input, value)
+    } else {
+        Err(CurveError::of(input, Defect::NotRepresentable))
+    }
 }
 
 /// `value` when it is finite and not negative; an error against `input`

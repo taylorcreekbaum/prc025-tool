@@ -4,75 +4,23 @@
 
 use crate::model::{RestraintCharacteristic, RestraintPoint};
 
+use super::compare::{compare_with_limit, Standing};
 use super::error::{
     check_argument, check_value, Coordinate, CurveError, CurveInput, CurveIssue, Defect, Issues,
     ValueRange,
 };
 
 /// Range of the voltage of a restraint point, per unit of the full
-/// restraint voltage (architecture 19.3): 0 to 1.5, both included.
-pub const RESTRAINT_VOLTAGE_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1.5);
-/// Range of the multiple of a restraint point (architecture 19.3): greater
-/// than 0, up to 1 included.
-pub const RESTRAINT_MULTIPLE_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1.0);
-/// Smallest number of points of a restraint characteristic.
-pub const RESTRAINT_MIN_POINTS: usize = 2;
+/// restraint voltage (catalogue): 0 to 1.5, both included.
+const VOLTAGE_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1.5);
+/// Range of the multiple of a restraint point (catalogue): greater than 0,
+/// up to 1 included.
+const MULTIPLE_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1.0);
 
-/// Where on the characteristic a voltage was read (architecture 13.1).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum RestraintRegion {
-    /// Below the voltage of the first point: its multiple is held.
-    BelowFirstPoint {
-        /// The first point (voltage in per unit of the full restraint
-        /// voltage, multiple of the pickup setting).
-        first: RestraintPoint,
-    },
-    /// Above the voltage of the last point: its multiple is held.
-    AboveLastPoint {
-        /// The last point (per-unit voltage, multiple of the pickup
-        /// setting).
-        last: RestraintPoint,
-    },
-    /// At the voltage of a single point: its multiple.
-    AtPoint {
-        /// The point (per-unit voltage, multiple of the pickup setting).
-        point: RestraintPoint,
-    },
-    /// At a voltage that two or more points share (a step): the lower
-    /// multiple applies.
-    AtStep {
-        /// The first point entered at that voltage; its multiple is the
-        /// lower one and is the multiplier.
-        lower: RestraintPoint,
-        /// The last point entered at that voltage.
-        upper: RestraintPoint,
-    },
-    /// Between two consecutive points: a straight line between them.
-    Between {
-        /// The point below the voltage (per-unit voltage, multiple of
-        /// the pickup setting).
-        lower: RestraintPoint,
-        /// The point above the voltage.
-        upper: RestraintPoint,
-    },
-}
-
-/// The pickup multiplier at a voltage, with what the report needs to print
-/// the step (architecture 13.1).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RestraintReading {
-    /// `v = V / V_full`, per unit of the full restraint voltage.
-    pub voltage_pu: f64,
-    /// The multiplier `m` of the pickup at that voltage, greater than 0
-    /// and not greater than 1. The effective pickup is `m x I_pickup`.
-    pub multiplier: f64,
-    /// Where the voltage lies on the characteristic.
-    pub region: RestraintRegion,
-}
-
-/// A valid restraint characteristic (architecture 13.1 and 19.3): at least
-/// two points, voltages in per unit of the full restraint voltage that do
-/// not decrease from point to point, multiples that do not decrease.
+/// A valid restraint characteristic (architecture 13.1 and 19.3, item 4):
+/// one point or more, voltages in per unit of the full restraint voltage
+/// that do not decrease from point to point, multiples that do not
+/// decrease.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RestraintCurve {
     points: Vec<RestraintPoint>,
@@ -81,61 +29,56 @@ pub struct RestraintCurve {
 }
 
 /// Checks a restraint characteristic of the model and returns it ready to
-/// be evaluated (architecture 13.1; rules of 19.3: voltages 0 to 1.5 per
-/// unit and not decreasing from point to point, two points at one voltage
-/// being a step; multiples greater than 0, not greater than 1 and not
-/// decreasing).
+/// be read (architecture 13.1; rules of 19.3, item 4: voltages do not
+/// decrease from point to point, two points at one voltage being a step,
+/// and multiples do not decrease; ranges of the catalogue: voltages 0 to
+/// 1.5 per unit, multiples greater than 0 and not greater than 1).
 ///
 /// Errors: no characteristic entered (missing `function.restraint`) or no
-/// point entered (missing `function.restraint.points`); fewer than two
-/// points; a voltage or multiple that is not finite or outside its range;
-/// a voltage or a multiple lower than that of the point before it. Every
-/// issue names the point and the coordinate.
+/// point entered (missing `function.restraint.points`); a voltage or
+/// multiple that is not finite or outside its range; a voltage or a
+/// multiple lower than that of the point before it. Every issue names the
+/// point and the coordinate.
+///
+/// RULE-GAP: the rules give no smallest number of points. One point is
+/// accepted: 13.1 holds the first and the last multiple outside the
+/// points, so one point is a constant multiplier. More than two points at
+/// one voltage are accepted as well: the multiples do not decrease, so the
+/// lower multiple at the voltage is that of the first of them.
 pub fn resolve_restraint(
     characteristic: Option<&RestraintCharacteristic>,
 ) -> Result<RestraintCurve, CurveError> {
     let Some(characteristic) = characteristic else {
         return Err(CurveError::of(CurveInput::Restraint, Defect::Missing));
     };
-    let points = &characteristic.points;
     let input = CurveInput::RestraintPoints;
-    let (Some(first), Some(last)) = (points.first().copied(), points.last().copied()) else {
+    if characteristic.points.is_empty() {
         return Err(CurveError::of(input, Defect::Missing));
-    };
-    let mut issues = Issues::new();
-    if points.len() < RESTRAINT_MIN_POINTS {
-        issues.push(CurveIssue::new(
-            input,
-            Defect::TooFewPoints {
-                found: points.len(),
-                required: RESTRAINT_MIN_POINTS,
-            },
-        ));
     }
-    for (index, point) in points.iter().enumerate() {
-        if let Err(defect) = check_value(point.voltage_pu, RESTRAINT_VOLTAGE_RANGE) {
-            issues.push(CurveIssue::at_point(
-                input,
-                index,
-                Some(Coordinate::VoltagePu),
-                defect,
-            ));
-        }
-        if let Err(defect) = check_value(point.multiple, RESTRAINT_MULTIPLE_RANGE) {
-            issues.push(CurveIssue::at_point(
-                input,
-                index,
-                Some(Coordinate::Multiple),
-                defect,
-            ));
-        }
+    let mut issues = Issues::new();
+    let mut points = Vec::with_capacity(characteristic.points.len());
+    for (index, point) in characteristic.points.iter().enumerate() {
+        // A value that cannot be used keeps its place in the list, as not
+        // a number, so that it is not compared with its neighbours.
+        let mut checked = |coordinate: Coordinate, value: f64, allowed: ValueRange| {
+            match check_value(value, allowed) {
+                Ok(value) => value,
+                Err(defect) => {
+                    issues.push(CurveIssue::at_point(input, index, Some(coordinate), defect));
+                    f64::NAN
+                }
+            }
+        };
+        let voltage_pu = checked(Coordinate::VoltagePu, point.voltage_pu, VOLTAGE_RANGE);
+        let multiple = checked(Coordinate::Multiple, point.multiple, MULTIPLE_RANGE);
+        points.push(RestraintPoint {
+            voltage_pu,
+            multiple,
+        });
     }
     for (index, pair) in points.windows(2).enumerate() {
         let [previous, point] = pair else { continue };
-        if previous.voltage_pu.is_finite()
-            && point.voltage_pu.is_finite()
-            && point.voltage_pu < previous.voltage_pu
-        {
+        if point.voltage_pu < previous.voltage_pu {
             issues.push(CurveIssue::at_point(
                 input,
                 index + 1,
@@ -146,10 +89,7 @@ pub fn resolve_restraint(
                 },
             ));
         }
-        if previous.multiple.is_finite()
-            && point.multiple.is_finite()
-            && point.multiple < previous.multiple
-        {
+        if point.multiple < previous.multiple {
             issues.push(CurveIssue::at_point(
                 input,
                 index + 1,
@@ -161,14 +101,16 @@ pub fn resolve_restraint(
             ));
         }
     }
-    issues.finish(
-        Some(RestraintCurve {
-            points: points.clone(),
+    let curve = points
+        .first()
+        .copied()
+        .zip(points.last().copied())
+        .map(|(first, last)| RestraintCurve {
+            points,
             first,
             last,
-        }),
-        input,
-    )
+        });
+    issues.finish(curve, input)
 }
 
 impl RestraintCurve {
@@ -177,95 +119,51 @@ impl RestraintCurve {
         &self.points
     }
 
-    /// The pickup multiplier `m(v)` at the voltage `voltage_pu`, per unit
-    /// of the full restraint voltage (architecture 13.1): piecewise linear
-    /// through the points, the first and the last multiple held outside
-    /// them, the lower multiple at a step.
+    /// The pickup multiplier `m` at the voltage `voltage_pu = V / V_full`,
+    /// per unit of the full restraint voltage (architecture 13.1):
+    /// piecewise linear through the points, the first and the last
+    /// multiple held outside them, the lower multiple at a step. The
+    /// result is greater than 0 and not greater than 1; the effective
+    /// pickup is `m x I_pickup`.
     ///
-    /// Because the multiples do not decrease with the voltage, the lower
-    /// multiple at a step is the multiple of the first point entered at
-    /// that voltage, and `m` never decreases as the voltage rises.
+    /// Whether the voltage lies at a point is decided by the equality
+    /// rule of architecture 10.2: `V / V_full` of two typed values is at
+    /// the step when the exact quotient is, whatever the last binary
+    /// place of the division. Because the multiples do not decrease with
+    /// the voltage, the lower multiple at a step is that of the first
+    /// point entered there, and `m` never decreases as the voltage rises.
     ///
     /// Errors: `voltage_pu` not finite or negative.
-    pub fn multiplier_at(&self, voltage_pu: f64) -> Result<RestraintReading, CurveError> {
+    pub fn multiplier_at(&self, voltage_pu: f64) -> Result<f64, CurveError> {
         let voltage_pu =
             check_argument(CurveInput::VoltagePu, voltage_pu, ValueRange::NON_NEGATIVE)?;
-        let reading = |multiplier: f64, region: RestraintRegion| RestraintReading {
-            voltage_pu,
-            multiplier,
-            region,
-        };
-        if voltage_pu < self.first.voltage_pu {
-            return Ok(reading(
-                self.first.multiple,
-                RestraintRegion::BelowFirstPoint { first: self.first },
-            ));
+        // The last point below the voltage, then the first point at it or
+        // above it.
+        let mut below: Option<RestraintPoint> = None;
+        for point in &self.points {
+            match compare_with_limit(voltage_pu, point.voltage_pu) {
+                Standing::Above => below = Some(*point),
+                Standing::Equal => return Ok(point.multiple),
+                Standing::Below => {
+                    return Ok(match below {
+                        Some(lower) => on_the_line(lower, *point, voltage_pu),
+                        None => self.first.multiple,
+                    })
+                }
+            }
         }
-        if voltage_pu > self.last.voltage_pu {
-            return Ok(reading(
-                self.last.multiple,
-                RestraintRegion::AboveLastPoint { last: self.last },
-            ));
-        }
-        // Points below the voltage, and points at or below it.
-        let below = self
-            .points
-            .partition_point(|point| point.voltage_pu < voltage_pu);
-        let at_or_below = self
-            .points
-            .partition_point(|point| point.voltage_pu <= voltage_pu);
-        if at_or_below > below {
-            // One or more points at exactly this voltage. The first has
-            // the lowest multiple.
-            // RULE-GAP: architecture 19.3 says that two points at one
-            // voltage are a step and is silent on three or more. They are
-            // accepted: the multiples do not decrease, so the lower
-            // multiple at the voltage is that of the first of them, and
-            // the line above the voltage starts from the last.
-            let lower = self.points.get(below).copied().unwrap_or(self.first);
-            let upper = self
-                .points
-                .get(at_or_below.saturating_sub(1))
-                .copied()
-                .unwrap_or(lower);
-            let region = if at_or_below - below > 1 {
-                RestraintRegion::AtStep { lower, upper }
-            } else {
-                RestraintRegion::AtPoint { point: lower }
-            };
-            return Ok(reading(lower.multiple, region));
-        }
-        // Strictly between the point before `below` and the point at it.
-        let lower = self
-            .points
-            .get(below.saturating_sub(1))
-            .copied()
-            .unwrap_or(self.first);
-        let upper = self.points.get(below).copied().unwrap_or(self.last);
-        let span = upper.voltage_pu - lower.voltage_pu;
-        let multiplier = if span > 0.0 {
-            let fraction = (voltage_pu - lower.voltage_pu) / span;
-            (lower.multiple + (upper.multiple - lower.multiple) * fraction)
-                .max(lower.multiple)
-                .min(upper.multiple)
-        } else {
-            lower.multiple
-        };
-        Ok(reading(
-            multiplier,
-            RestraintRegion::Between { lower, upper },
-        ))
+        Ok(self.last.multiple)
     }
 }
 
-/// The pickup multiplier of `characteristic` at `voltage_pu`, per unit of
-/// the full restraint voltage (architecture 13.1): [`resolve_restraint`]
-/// followed by [`RestraintCurve::multiplier_at`].
-pub fn restraint_multiplier(
-    characteristic: &RestraintCharacteristic,
-    voltage_pu: f64,
-) -> Result<RestraintReading, CurveError> {
-    resolve_restraint(Some(characteristic))?.multiplier_at(voltage_pu)
+/// The multiple at `voltage_pu` on the straight line from `lower` to
+/// `upper`, with `lower.voltage_pu < voltage_pu < upper.voltage_pu`. Kept
+/// between the two multiples against the rounding of the arithmetic.
+fn on_the_line(lower: RestraintPoint, upper: RestraintPoint, voltage_pu: f64) -> f64 {
+    let fraction = (voltage_pu - lower.voltage_pu) / (upper.voltage_pu - lower.voltage_pu);
+    (lower.multiple + (upper.multiple - lower.multiple) * fraction)
+        .max(lower.multiple)
+        .min(upper.multiple)
 }
 
 #[cfg(test)]
@@ -295,9 +193,10 @@ mod tests {
     }
 
     fn m(characteristic: &RestraintCharacteristic, voltage_pu: f64) -> f64 {
-        restraint_multiplier(characteristic, voltage_pu)
+        resolve_restraint(Some(characteristic))
             .unwrap()
-            .multiplier
+            .multiplier_at(voltage_pu)
+            .unwrap()
     }
 
     fn close(actual: f64, expected: f64) {
@@ -365,21 +264,24 @@ mod tests {
             ] {
                 close(m(&c, v), expected);
             }
-            let at_step = restraint_multiplier(&c, 0.9).unwrap();
-            assert_eq!(
-                at_step.region,
-                RestraintRegion::AtStep {
-                    lower: RestraintPoint {
-                        voltage_pu: 0.9,
-                        multiple: 0.9
-                    },
-                    upper: RestraintPoint {
-                        voltage_pu: 0.9,
-                        multiple: 1.0
-                    },
-                }
-            );
         }
+    }
+
+    /// CURVES-02, the voltage: an option voltage of 11.88 kV on a full
+    /// restraint voltage of 13.2 kV is 0.9 per unit exactly, the step of
+    /// the GE presets, where the lower multiple 0.9 applies. The division
+    /// gives 0.9000000000000001 in binary, which is not above the step.
+    #[test]
+    fn a_voltage_equal_to_the_step_voltage_takes_the_lower_multiple() {
+        let v = 11.88 / 13.2;
+        assert!(v > 0.9);
+        assert_eq!(m(&preset("ge-ur"), v), 0.9);
+        // The same from below: 12.42 kV on 13.8 kV is 0.8999999999999999.
+        let v = 12.42 / 13.8;
+        assert!(v < 0.9);
+        assert_eq!(m(&preset("ge-ur"), v), 0.9);
+        // One part in 10^9 above the step is above it.
+        assert_eq!(m(&preset("ge-ur"), 0.9 * (1.0 + 1e-9)), 1.0);
     }
 
     /// Beckwith preset: pickup proportional to voltage, minimum 25 %.
@@ -449,52 +351,41 @@ mod tests {
         close(m(&c, 0.05), 0.1);
         close(m(&c, 0.1), 0.1);
         close(m(&c, 0.55), 0.7);
-        // Three points at one voltage: the lowest multiple at the voltage.
+        // Three points at one voltage: the lowest multiple at the voltage,
+        // the line above it from the highest: 0.6 + 0.4 x 0.5 = 0.8.
         let c = characteristic(&[(0.0, 0.2), (0.5, 0.2), (0.5, 0.4), (0.5, 0.6), (1.0, 1.0)]);
         close(m(&c, 0.5), 0.2);
         close(m(&c, 0.75), 0.8);
-        assert!(matches!(
-            restraint_multiplier(&c, 0.5).unwrap().region,
-            RestraintRegion::AtStep { lower, upper } if lower.multiple == 0.2 && upper.multiple == 0.6
-        ));
     }
 
     /// A characteristic that is not proportional: (0.2, 0.3), (0.6, 0.5),
     /// (1.0, 1.0). By hand: 0.3 held below 0.2 pu; at 0.4 pu
-    /// 0.3 + 0.2 x 0.5 = 0.4; at 0.7 pu 0.5 + 0.5 x 0.25 = 0.625; at
-    /// 0.8 pu 0.75.
+    /// 0.3 + 0.2 x 0.5 = 0.4; at 0.6 pu the point; at 0.7 pu
+    /// 0.5 + 0.5 x 0.25 = 0.625; at 0.8 pu 0.75; 1.0 held above 1.0 pu.
     #[test]
-    fn sloped_characteristic_with_regions() {
+    fn sloped_characteristic() {
         let c = characteristic(&[(0.2, 0.3), (0.6, 0.5), (1.0, 1.0)]);
         close(m(&c, 0.1), 0.3);
         close(m(&c, 0.4), 0.4);
+        assert_eq!(m(&c, 0.6), 0.5);
         close(m(&c, 0.7), 0.625);
         close(m(&c, 0.8), 0.75);
-        let p = |voltage_pu: f64, multiple: f64| RestraintPoint {
-            voltage_pu,
-            multiple,
-        };
-        assert_eq!(
-            restraint_multiplier(&c, 0.1).unwrap().region,
-            RestraintRegion::BelowFirstPoint { first: p(0.2, 0.3) }
-        );
-        assert_eq!(
-            restraint_multiplier(&c, 0.6).unwrap().region,
-            RestraintRegion::AtPoint { point: p(0.6, 0.5) }
-        );
-        assert_eq!(
-            restraint_multiplier(&c, 0.7).unwrap().region,
-            RestraintRegion::Between {
-                lower: p(0.6, 0.5),
-                upper: p(1.0, 1.0)
-            }
-        );
-        assert_eq!(
-            restraint_multiplier(&c, 1.2).unwrap().region,
-            RestraintRegion::AboveLastPoint { last: p(1.0, 1.0) }
-        );
-        let reading = restraint_multiplier(&c, 0.7).unwrap();
-        assert_eq!(reading.voltage_pu, 0.7);
+        assert_eq!(m(&c, 1.2), 1.0);
+    }
+
+    /// CURVES-16. Architecture 13.1 holds the first and the last multiple
+    /// outside the points, and 19.3 asks for no smallest number of them:
+    /// one point is a constant multiplier.
+    #[test]
+    fn one_point_is_a_constant_multiplier() {
+        let c = characteristic(&[(1.0, 1.0)]);
+        for v in [0.0, 0.9, 1.0, 1.3] {
+            assert_eq!(m(&c, v), 1.0);
+        }
+        let c = characteristic(&[(0.5, 0.4)]);
+        for v in [0.0, 0.5, 1.5] {
+            assert_eq!(m(&c, v), 0.4);
+        }
     }
 
     #[test]
@@ -505,17 +396,26 @@ mod tests {
             preset("beckwith"),
             characteristic(&[(0.0, 0.25), (0.5, 0.25), (0.5, 0.5), (0.8, 0.5), (0.8, 1.0)]),
             characteristic(&[(0.2, 0.3), (0.6, 0.5), (1.0, 1.0)]),
+            characteristic(&[(0.7, 0.7)]),
         ];
         for c in &characteristics {
             let mut previous = 0.0;
             for step in 0..=15_000 {
-                let v = step as f64 / 10_000.0;
+                let v = f64::from(step) / 10_000.0;
                 let multiplier = m(c, v);
                 assert!(multiplier > 0.0 && multiplier <= 1.0);
                 assert!(multiplier >= previous, "decreases at {v}");
                 previous = multiplier;
             }
         }
+    }
+
+    /// CURVES-06. A voltage entered as -0.0 is 0.
+    #[test]
+    fn negative_zero_is_read_as_zero() {
+        let curve = resolve_restraint(Some(&characteristic(&[(-0.0, 0.5), (1.0, 1.0)]))).unwrap();
+        assert_eq!(curve.points()[0].voltage_pu.to_bits(), 0.0_f64.to_bits());
+        assert_eq!(curve.multiplier_at(-0.0).unwrap(), 0.5);
     }
 
     #[test]
@@ -525,32 +425,21 @@ mod tests {
                 .unwrap_err()
                 .issues()
                 .iter()
-                .map(|issue| (issue.element_path().unwrap_or_default(), issue.defect))
+                .map(|issue| (issue.path().unwrap_or_default(), issue.defect))
                 .collect()
         };
         // Not entered.
         let error = resolve_restraint(None).unwrap_err();
         assert!(error.is_missing_only());
         assert_eq!(
-            error.issues()[0].element_path().as_deref(),
+            error.issues()[0].path().as_deref(),
             Some("function.restraint")
         );
         let error = resolve_restraint(Some(&characteristic(&[]))).unwrap_err();
         assert!(error.is_missing_only());
         assert_eq!(
-            error.issues()[0].element_path().as_deref(),
+            error.issues()[0].path().as_deref(),
             Some("function.restraint.points")
-        );
-        // One point only.
-        assert_eq!(
-            paths(&characteristic(&[(0.5, 0.5)])),
-            vec![(
-                "function.restraint.points".to_string(),
-                Defect::TooFewPoints {
-                    found: 1,
-                    required: 2
-                }
-            )]
         );
         // Voltage decreasing.
         assert_eq!(
@@ -574,7 +463,7 @@ mod tests {
                 }
             )]
         );
-        // Values outside their ranges and not finite.
+        // Values outside their ranges and not finite, one issue each.
         let found = paths(&characteristic(&[
             (-0.1, 0.5),
             (0.2, 0.0),
@@ -583,21 +472,25 @@ mod tests {
             (f64::NAN, 1.0),
             (1.0, f64::INFINITY),
         ]));
-        let has = |path: &str| found.iter().any(|(p, _)| p == path);
-        assert!(has("function.restraint.points[0].voltagePu"));
-        assert!(has("function.restraint.points[1].multiple"));
-        assert!(has("function.restraint.points[2].multiple"));
-        assert!(has("function.restraint.points[3].voltagePu"));
-        assert!(has("function.restraint.points[4].voltagePu"));
-        assert!(has("function.restraint.points[5].multiple"));
+        assert_eq!(
+            found.iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(),
+            vec![
+                "function.restraint.points[0].voltagePu",
+                "function.restraint.points[1].multiple",
+                "function.restraint.points[2].multiple",
+                "function.restraint.points[3].voltagePu",
+                "function.restraint.points[4].voltagePu",
+                "function.restraint.points[5].multiple",
+            ]
+        );
         // The voltage argument.
-        let c = preset("sel");
+        let c = resolve_restraint(Some(&preset("sel"))).unwrap();
         for bad in [-0.01, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            let error = restraint_multiplier(&c, bad).unwrap_err();
+            let error = c.multiplier_at(bad).unwrap_err();
             assert_eq!(error.issues()[0].input, CurveInput::VoltagePu);
         }
         // A very high voltage is not an error: the last multiple is held.
-        close(m(&c, 1e6), 1.0);
+        assert_eq!(c.multiplier_at(1e6).unwrap(), 1.0);
     }
 
     #[test]
@@ -617,11 +510,11 @@ mod tests {
         };
         assert_eq!(
             range_of("function.restraint.points[].voltagePu"),
-            RESTRAINT_VOLTAGE_RANGE
+            VOLTAGE_RANGE
         );
         assert_eq!(
             range_of("function.restraint.points[].multiple"),
-            RESTRAINT_MULTIPLE_RANGE
+            MULTIPLE_RANGE
         );
     }
 }
