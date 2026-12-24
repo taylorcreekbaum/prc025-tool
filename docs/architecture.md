@@ -1056,11 +1056,11 @@ for the element are one configuration.
    | an entry is the second for one `unit`, whatever that id names and whatever the two lists hold | `operatingConfigurations.dependences[n]`, the later entry |
    | the dependences join more than `MAX_GROUP_UNITS = 8` units into one group (item 3) | `operatingConfigurations.dependences[n]`, the first entry in file order whose unit is in that group and whose list names a unit (an entry with an empty list joins nothing); `related` lists the units of the group |
 
-   For the last row the groups are formed from every entry that names a
-   unit, a second entry of one unit included. The Errors stand in the
-   order of the entries in the file and, for one entry, in the order of
-   the first three rows; those of the last row follow, in the order of
-   the groups.
+   For the last row the groups are formed from every entry of a
+   synchronous unit that names another, a second entry of one unit
+   included. The Errors stand in the order of the entries in the file
+   and, for one entry, in the order of the first three rows; those of the
+   last row follow, in the order of the groups.
 
    While one such Error stands nothing is generated: no state and no
    configuration is formed, `Evaluation.configurations` holds no
@@ -1152,20 +1152,20 @@ for the element are one configuration.
    | `realPower` | A list of `UnitRealPower`: `unit`, `mw` and `reference` (item 6). |
 
    Both lists are read as sets: the order plays no part and an id listed
-   twice counts once. A list that is absent from the file is an empty
-   list (section 20.2, step 4): an entry without `outOfService` is read
-   as made while its units in service were the whole group, and is
-   matched so; the interface writes both lists. An entry *names* the generated state whose units in
-   service are exactly those of `inService`, when every unit of
+   twice counts once. A list that is absent from the file is an empty list
+   (section 20.2, step 4): an entry without `outOfService` is read as made
+   while its units in service were the whole group, and is matched so; the
+   interface writes both lists. An entry *names* the generated state whose
+   units in service are exactly those of `inService`, when every unit of
    `outOfService` that is still a generating unit of the project is in the
-   group of that state. An entry with `inService` empty names the state
-   out of service of the group that holds every unit of `outOfService`
-   that is still a generating unit of the project; at least one must be.
-   An entry names no state when no generated state has exactly these
-   units in service, when a unit of `outOfService` that still exists is in
-   another group, when an id stands in both lists, or when both lists are
-   empty. An entry *applies* to the state it names; of two entries that
-   name one state the first applies.
+   group of that state. An entry with `inService` empty names the state out
+   of service of the group that holds every unit of `outOfService` that is
+   still a generating unit of the project; at least one must be. An entry
+   names no state when no generated state has exactly these units in
+   service, when a unit of `outOfService` that still exists is in another
+   group, when an id stands in both lists, or when both lists are empty. An
+   entry *applies* to the state it names; of two entries that name one
+   state the first applies.
 
    [Tool] With both lists an entry never comes to stand for more than it
    did when the user made it. A group that has grown still matches: the
@@ -1254,10 +1254,10 @@ for the element are one configuration.
      decides: the Error is raised and no missing input is formed at the
      reference.
    - A value on a de-selected state is read by no option; it stays in the
-     file and in the result (item 16). Its range is checked all the same:
-     `value-out-of-range` stands at it in `Evaluation.diagnostics` and
-     concerns no element, because the value would be read as soon as the
-     state is selected again.
+     file and in the result (item 16). Its range is checked all the
+     same, because the value would be read as soon as the state is
+     selected again: `value-out-of-range` stands at it in
+     `Evaluation.diagnostics` and concerns no element.
 
    The entered value is an input of every result that uses it
    (`ElementResult.inputs`, at
@@ -1353,29 +1353,28 @@ for the element are one configuration.
     formed for an element or not.
 14. `aggregate-configuration-not-evaluated` (Warning): no configuration
     evaluated for the element has all units of `B` in service with every
-    synchronous unit among them at its Real Power basis `MW_b`. It is
-    raised only for an element with at least one evaluated configuration;
-    an element without one is `Incomplete` by item 8 or 9. `related` lists
-    the units of `B`. The message says which of the two brought it about:
-    where no evaluated configuration has all units of `B` in service, it
-    gives the largest number of them in service together; where one has,
-    it names the units for which a Real Power entered by the user is used
-    there: the units of `B` that are not at their basis in a configuration
-    with all units of `B` in service, of all such configurations, in file
-    order. A unit whose `MW_b` is not entered counts as at its basis: a
-    value entered for it is not read (item 6), and the missing input at
-    the unit stands. A unit with an entered value that cannot be used is
-    not at its basis. A de-selection or an entered Real Power brings it
-    about, and nothing else does. [Tool] Both are the user's statement of how the
-    plant runs (D2) and are not overruled: no configuration is added, only
-    the states left selected are evaluated, and an entered Real Power is
-    used as entered. The Warning states that the element was never tested
-    against the whole of the generation behind it at the capability that
-    Attachment 1 names, which is the load of Table 1. It is raised per
-    element and counts only the units behind that element: at a plant
-    whose combustion turbines export apart from the steam turbine, or
-    where every unit has its own export line, no element is held against
-    the whole plant.
+    synchronous unit among them at its Real Power basis `MW_b`. It is raised
+    only for an element with at least one evaluated configuration; an
+    element without one is `Incomplete` by item 8 or 9. `related` lists the
+    units of `B`. The message says which of the two brought it about: where
+    no evaluated configuration has all units of `B` in service, it gives the
+    largest number of them in service together; where one has, it names the
+    units for which a Real Power entered by the user is used there: the
+    units of `B` that are not at their basis in a configuration with all
+    units of `B` in service, of all such configurations, in file order. A
+    unit whose `MW_b` is not entered counts as at its basis: a value entered
+    for it is not read (item 6), and the missing input at the unit stands. A
+    unit with an entered value that cannot be used is not at its basis. A
+    de-selection or an entered Real Power brings it about, and nothing else
+    does. [Tool] Both are the user's statement of how the plant runs (D2)
+    and are not overruled: no configuration is added, only the states left
+    selected are evaluated, and an entered Real Power is used as entered.
+    The Warning states that the element was never tested against the whole
+    of the generation behind it at the capability that Attachment 1 names,
+    which is the load of Table 1. It is raised per element and counts only
+    the units behind that element: at a plant whose combustion turbines
+    export apart from the steam turbine, or where every unit has its own
+    export line, no element is held against the whole plant.
 15. *The record.* The basis record holds one entry `configurations`
     (section 22), always.
     - *Nothing in effect*: no dependence is in effect (item 2), no state

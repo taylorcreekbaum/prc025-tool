@@ -2697,7 +2697,18 @@ fn sample_configurations_are_those_of_the_generating_code() {
 /// formed from.
 #[test]
 fn cases_v15_rest_on_the_configurations_left_selected() {
-    let cases: [(&str, [&str; 2], bool, &[&str], usize, &[&str]); 2] = [
+    // The name of a case, the status and its code, whether the option is
+    // met, the configurations of the zone, the largest number of units in
+    // service together and the units never in service.
+    type Case<'a> = (
+        &'a str,
+        [&'a str; 2],
+        bool,
+        &'a [&'a str],
+        usize,
+        &'a [&'a str],
+    );
+    let cases: [Case; 2] = [
         (
             "v15-configurations-without-aggregate",
             ["nonCompliant", "meets-no-option"],

@@ -169,8 +169,11 @@ pub struct StateRealPower {
     /// user where one is applied, otherwise the Real Power basis of the
     /// unit. `None` where no value can be used: the Real Power basis of
     /// the unit is not entered, or the entered value is outside its range.
+    /// A value without its reference is shown as entered, although no
+    /// option uses it.
     pub mw: Option<Quantity>,
-    /// True when an applied entry of the user gives the value.
+    /// True when an applied entry of the user names the unit, also where
+    /// `mw` is `None`.
     pub entered: bool,
     /// The reference of that entry, as entered. Empty without one.
     pub reference: String,
