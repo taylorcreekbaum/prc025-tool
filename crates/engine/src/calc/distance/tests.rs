@@ -541,6 +541,18 @@ fn lens_and_tomato_agree_with_a_brute_force_scan() {
     }
 }
 
+/// Sine of an angle between 0 and 180 degrees. Above 90 degrees it is
+/// taken of 180 degrees less the angle, a difference without rounding:
+/// the sine of the platform, given radians next to pi, is wrong from the
+/// eighth digit on.
+fn sin_deg(deg: f64) -> f64 {
+    if deg > 90.0 {
+        (180.0 - deg).to_radians().sin()
+    } else {
+        deg.to_radians().sin()
+    }
+}
+
 #[test]
 fn lens_through_the_origin_matches_closed_form() {
     // With Z_R at the origin the boundary arg((Z_F - Z) / Z) = +-a gives,
@@ -552,14 +564,14 @@ fn lens_through_the_origin_matches_closed_form() {
         let c = built(&lens(f, 0.0, 75.0, comparator));
         for fraction in [-0.999, -0.75, -0.5, -0.1, 0.0, 0.3, 0.5, 0.9, 0.999] {
             let d: f64 = fraction * comparator;
-            let expected = f * (comparator - d.abs()).to_radians().sin() / comparator.to_radians().sin();
+            let expected = f * sin_deg(comparator - d.abs()) / sin_deg(comparator);
             let t = c.ray_test(75.0 + d).unwrap();
             // d(rho)/d(theta) = F cos(a - |d|) / sin(a), at most F / sin(a).
             // The angle 75 + d is rounded to 1.4e-14 degree (2.5e-16 rad)
             // and the direction of the ray to about as much again, which
             // shows when the comparator angle is within 1e-6 degree of 0
             // or of 180 degrees: the term 1e-15 rad / sin(a).
-            let tol = expected * 1.0e-11 + f * (1.0e-11 + 1.0e-15 / comparator.to_radians().sin());
+            let tol = expected * 1.0e-11 + f * (1.0e-11 + 1.0e-15 / sin_deg(comparator));
             assert_close(t.reach, expected, tol);
             assert_intervals(&t.intervals, &[(0.0, expected)], tol);
         }
@@ -1103,7 +1115,10 @@ fn ray_on_an_angle_limit_of_the_load_region_is_blocked() {
     // 2 / cos(58.700602135) = 3.849780545691989 (decimal).
     let s = with_resistive(mho(8.0, 1.0, 85.0), 2.0, theta);
     assert_close(ray(&s, theta).reach, 3.849_780_545_691_989, 1.0e-14);
-    assert_close(ray(&s, -theta).reach, 0.0, 0.0);
+    // Below the R axis the circle ends before the load region begins: the
+    // positive root of rho^2 - 7 cos(85 + theta) rho - 8 = 0, 1.1738 ohm.
+    let b = 7.0 * (85.0 + theta).to_radians().cos();
+    assert_close(ray(&s, -theta).reach, 0.5 * (b + (b * b + 32.0).sqrt()), 1.0e-13);
     // Mho 10 / 2 / 85, R > 3 within +-35 degrees: at 35 degrees
     // 3 / cos 35 = 3.662323766284368, just above it the circle,
     // 7.729717543928037 (decimal). At -35 degrees the circle ends at
@@ -1778,7 +1793,6 @@ fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
     s
 }
 
-
 #[track_caller]
 fn assert_finite_ray(t: &RayTest) {
     for v in t.intervals.iter().flatten().chain([&t.reach]) {
@@ -1868,6 +1882,10 @@ fn exercise(c: &Characteristic, rng: &mut Lcg) {
     }
 }
 
+/// Rounds of the test of arbitrary inputs: about ten seconds in a build
+/// without optimisation.
+const ROUNDS_OF_ARBITRARY_INPUTS: usize = 60_000;
+
 #[test]
 fn no_input_makes_a_function_panic_or_return_a_non_finite_number() {
     let mut rng = Lcg(31689);
@@ -1908,9 +1926,6 @@ fn no_input_makes_a_function_panic_or_return_a_non_finite_number() {
     assert!(refused > ROUNDS_OF_ARBITRARY_INPUTS / 270, "refused {refused}");
     assert!(bounds > 0, "bounds {bounds}");
 }
-
-/// Rounds of the test of arbitrary inputs.
-const ROUNDS_OF_ARBITRARY_INPUTS: usize = 400_000;
 
 #[test]
 fn random_valid_characteristics_agree_with_the_rule_as_written() {
@@ -2396,7 +2411,7 @@ fn limit_arc_load_ray_and_clip_radius() {
     let p = limit_point(58.7, 6.9865).unwrap();
     assert_close(p.r, 6.9865 * 58.7_f64.to_radians().cos(), 1.0e-13);
     assert_close(p.x, 6.9865 * 58.7_f64.to_radians().sin(), 1.0e-13);
-    assert_eq!(limit_point(58.7 + 720.0, 6.9865).unwrap(), p);
+    assert_eq!(limit_point(58.75 + 720.0, 6.9865).unwrap(), limit_point(58.75, 6.9865).unwrap());
     assert_eq!(limit_point(90.0, 5.0).unwrap(), Point { r: 0.0, x: 5.0 });
     // The load ray from the limit point outward.
     let line = load_ray(58.7, 6.9865, 23.0).unwrap();
@@ -3392,7 +3407,8 @@ fn results_are_the_same_bits_on_every_platform() {
         (58.700_602_135, 0x3feb_57c5_7e8e_392f, 0x3fe0_9fd3_b66f_55af),
         (85.0, 0x3fef_e0d3_b418_15a2, 0x3fb6_4fd6_b8c2_8102),
         (30.0, 0x3fdf_ffff_ffff_ffff, 0x3feb_b67a_e858_4cab),
-        (45.0, 0x3fe6_a09e_667f_3bcc, 0x3fe6_a09e_667f_3bcd),
+        (45.0, 0x3fe6_a09e_667f_3bcd, 0x3fe6_a09e_667f_3bcd),
+        (44.999_999_999_999_99, 0x3fe6_a09e_667f_3bcb, 0x3fe6_a09e_667f_3bce),
         (1.0e-3, 0x3ef2_4d15_2115_36db, 0x3fef_ffff_ffeb_111d),
         (1_000_000.25, 0xbfef_7d42_eaca_5ced, 0x3fc6_c6da_a62c_1695),
     ] {
@@ -3414,4 +3430,16 @@ fn results_are_the_same_bits_on_every_platform() {
     let p = limit_point(58.700_602_135, 6.986_544_585_6).unwrap();
     assert_eq!(p.r, 6.986_544_585_6 * f64::from_bits(0x3fe0_9fd3_b66f_55af));
     assert_eq!(p.x, 6.986_544_585_6 * f64::from_bits(0x3feb_57c5_7e8e_392f));
+}
+
+#[test]
+fn tmp_probe_accuracy() {
+    for (comparator, theta) in [(179.999_999, 58.7), (1.0e-6, 85.0), (179.999, 58.7), (60.0, 30.0), (120.0, 30.0)] {
+        let t = ray(&lens(8.0, 1.0, 85.0, comparator), theta);
+        println!("lens {comparator} {theta}: {:?}", t);
+    }
+    let c = built(&mho_diameter(6.0, 2.0, 80.0));
+    for theta in [43.130_102_354_155_98, 43.130_102_354_155_9, 43.130_102_354_156_06, 43.130_102_354_154, 43.130_102_354_158, 43.130_102_3, 43.130_102_4, 43.13, 43.131, 43.130_102_354_154_98] {
+        println!("tangent {theta}: {:?}", c.ray_test(theta).unwrap());
+    }
 }

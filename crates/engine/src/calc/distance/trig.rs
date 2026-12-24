@@ -5,14 +5,16 @@
 //! mathematical library of the platform and differ in the last binary place
 //! between the native build and the WebAssembly build, which is enough to
 //! change the last digit of a reach. The functions here use additions,
-//! multiplications and one remainder only, which IEEE 754 defines exactly.
+//! multiplications, one remainder and one square root only, which IEEE 754
+//! defines exactly.
 //!
 //! The angle is reduced in degrees, where the reduction is exact, to at
 //! most 45 degrees, and the Taylor series is summed to the term that no
 //! longer changes a double (`x^15` for the sine, `x^16` for the cosine).
-//! The multiples of 90 degrees are exact. Against a 60-digit reference the
-//! result is within 2 units in the last place (largest error found in
-//! 250 000 angles: 1.54).
+//! The multiples of 90 degrees are exact, and the sine and cosine of 45
+//! degrees are the same number. Against a 60-digit reference the result is
+//! within 2 units in the last place (largest error found in 250 000 angles:
+//! 1.54).
 
 /// Radians per degree, the double nearest to pi / 180.
 const RAD_PER_DEG: f64 = 0.017453292519943295;
@@ -73,7 +75,12 @@ pub(super) fn sin_cos_deg(deg: f64) -> (f64, f64) {
     } else {
         (3, r - 270.0)
     };
-    let (s, c) = if f <= 45.0 {
+    let (s, c) = if f == 45.0 {
+        // The two series differ in the last place here; sine and cosine of
+        // 45 degrees are the same number.
+        let half_root_two = 0.5_f64.sqrt();
+        (half_root_two, half_root_two)
+    } else if f < 45.0 {
         let y = f * RAD_PER_DEG;
         (sin_small(y), cos_small(y))
     } else {

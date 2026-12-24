@@ -377,7 +377,10 @@ fn polygon_meets(pts: &[Point], u: Point) -> (Vec<f64>, Vec<Span>) {
         } else if sb == 0.0 {
             cuts.push(tb);
         } else if (sa > 0.0) != (sb > 0.0) {
-            cuts.push(ta + (tb - ta) * (sa / (sa - sb)));
+            // Each end weighted by the distance of the other from the
+            // line. Written so, an end far out does not blur a crossing
+            // next to the origin.
+            cuts.push((ta * sb - tb * sa) / (sb - sa));
         }
     }
     cuts.retain(|t| *t >= 0.0);
