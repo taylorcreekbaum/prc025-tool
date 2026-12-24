@@ -29,6 +29,7 @@
 
 pub mod basis_doc;
 mod basis_record;
+pub mod calc;
 pub mod catalog;
 mod catalog_basis;
 mod configurations;
