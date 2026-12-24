@@ -674,10 +674,13 @@ A result that fails one of these is not used and not converted; the option
 then has no result and says why.
 
 Why the place matters, on the Option 14b example (p. 100): 440.7 Mvar and
-351.9 kV at the high side give a limit of 26.04 ohm secondary. At the
-remote end, where the simulation holds 0.85 x 345 kV, the same Reactive
-Power gives 18.08 ohm. Using the high-side voltage for the remote-end relay
-would allow a reach 44 % longer.
+351.9 kV at the high side give a limit of 26.04 ohm secondary. With the
+same Reactive Power and 0.85 x 345 kV, the voltage at the remote end
+before field-forcing, the limit is 18.08 ohm. Using the high-side voltage
+for the remote-end relay could allow a reach up to 44 % longer. During
+field-forcing the voltage at the remote end is higher than 0.85 per unit,
+and the Reactive Power there is lower by what the line takes up: the
+result for the remote end is a pair of its own, not the high-side pair.
 
 ### 3.3 S-ASYNC: asynchronous generation behind the element
 
@@ -3798,11 +3801,12 @@ does the tool state that the setting meets a criterion.
   overridden.
 - The measured quantity. An overcurrent criterion cannot be selected for a
   distance element, nor the reverse. Options 3 and 6 are for a 51V-C only.
-  A 51V-C can be given any option of the overcurrent rows, for example
-  Option 13a at a UAT or Option 15a at the interconnection, where Table 1
-  has no criterion for it. It is then compared by its pickup like a 51,
-  `I_pickup > I_lim`: the pickup is the tested setting, and the control
-  voltage is shown for information (Rules 13.2).
+  A 51V-C can be given an overcurrent option of the application in
+  effect, for example Option 13a at a UAT or Option 15a at the
+  interconnection, where Table 1 has no criterion for it. It is then
+  compared by its pickup like a 51, `I_pickup > I_lim`: the pickup is the
+  tested setting, and the control voltage is shown for information
+  (Rules 13.2).
 - The capability of Option 5b and the measured current of Option 13b.
   They are read from the equipment behind the element; an entered
   criterion is not accepted with Options 3, 5b, 6 and 13b, and an entered

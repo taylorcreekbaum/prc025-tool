@@ -216,8 +216,7 @@ pub fn example_projects() -> Vec<ExampleProject> {
     EXAMPLES
         .iter()
         .map(|(id, file, title, description)| {
-            let case: serde_json::Value =
-                serde_json::from_str(file).expect("a case file is JSON");
+            let case: serde_json::Value = serde_json::from_str(file).expect("a case file is JSON");
             let project = parse_project(&case["project"].to_string())
                 .expect("the project of a scope fixture loads");
             ExampleProject {

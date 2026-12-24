@@ -337,7 +337,10 @@ fn study_defaults_follow_the_owner_decisions() {
         let stored = field.strip_prefix("study.").unwrap();
         assert!(entered[stored].is_null(), "{id}: the model holds a default");
         let defaults = choice.options.iter().filter(|o| o.id == option).count();
-        assert_eq!(defaults, 1, "{id}: {option} is not one option of the choice");
+        assert_eq!(
+            defaults, 1,
+            "{id}: {option} is not one option of the choice"
+        );
         assert!(!choice.default_reason.trim().is_empty(), "{id}");
         // The reader is told what the other option changes.
         assert_eq!(choice.options.len(), 2, "{id}");
@@ -3702,7 +3705,9 @@ fn check_override_result(
     let raised = expectation.get("diagnostics").map_or(Vec::new(), strings);
     let warned_at = |field: &str| {
         let path = format!("elementOverride.{field}");
-        raised.iter().any(|code| code == "override-less-restrictive")
+        raised
+            .iter()
+            .any(|code| code == "override-less-restrictive")
             && (expectation.get("diagnosticsAt"))
                 .and_then(|located| located.get("override-less-restrictive"))
                 .is_some_and(|paths| strings(paths).contains(&path))
@@ -3792,7 +3797,10 @@ fn check_override_result(
             );
         }
     }
-    if raised.iter().any(|code| code == "override-less-restrictive") {
+    if raised
+        .iter()
+        .any(|code| code == "override-less-restrictive")
+    {
         assert!(
             ["load", "voltageKv", "unitsBehind"].into_iter().any(warned_at),
             "{at}: override-less-restrictive is raised at the field concerned (diagnosticsAt; architecture 16.4, rule 10)"
@@ -4195,8 +4203,9 @@ fn check_stated_configurations(at: &str, project: &Project, expectation: &Value)
     let formed: Vec<Value> = (formed.iter())
         .map(|configuration| {
             let summary = &configuration.summary;
-            let in_service: Vec<&str> =
-                (summary.in_service.iter()).map(|unit| unit.id.as_str()).collect();
+            let in_service: Vec<&str> = (summary.in_service.iter())
+                .map(|unit| unit.id.as_str())
+                .collect();
             let also: Vec<Value> = (summary.also_stands_for.iter())
                 .map(|other| json!({ "id": other.id, "name": other.name }))
                 .collect();
@@ -4293,8 +4302,7 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
                             .get(part)
                             .unwrap_or_else(|| panic!("{of}: load without {part}"));
                         let number = stated.as_f64().unwrap_or_default();
-                        point[index] =
-                            stated_number(&of, part, stated, decimals_of(unit, number));
+                        point[index] = stated_number(&of, part, stated, decimals_of(unit, number));
                     }
                     // The apparent power is that of the two parts, within
                     // the rounding of the three numbers.
@@ -4350,7 +4358,11 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
     assert_eq!(governing.len(), 1, "{at}: one outcome governs the option");
     let governing = governing[0];
     let margins: Vec<f64> = outcomes.iter().filter_map(stated_margin).collect();
-    assert_eq!(margins.len(), outcomes.len(), "{at}: every outcome has a margin");
+    assert_eq!(
+        margins.len(),
+        outcomes.len(),
+        "{at}: every outcome has a margin"
+    );
     let smallest = margins.iter().copied().fold(f64::INFINITY, f64::min);
     assert_eq!(
         stated_margin(governing),
@@ -4450,8 +4462,13 @@ fn check_determination(at: &str, element: &ProtectionElement, expectation: &Valu
             .map(|(option, _)| option.as_str())
             .collect();
         follows.sort_unstable();
-        assert_eq!(stated, follows, "{at}: optionsMet are the options stated met");
-        let status = expectation.get("status").map(|status| parse::<Status>(status, at));
+        assert_eq!(
+            stated, follows,
+            "{at}: optionsMet are the options stated met"
+        );
+        let status = expectation
+            .get("status")
+            .map(|status| parse::<Status>(status, at));
         if let Some(status @ (Status::Compliant | Status::NonCompliant)) = status {
             assert_eq!(
                 status == Status::Compliant,
@@ -4493,7 +4510,10 @@ fn check_determination(at: &str, element: &ProtectionElement, expectation: &Valu
     }
     // `OptionResult.leastRestrictive`: the available option that allows
     // the most, where the options state it.
-    if options.values().any(|outcome| outcome.get("leastRestrictive").is_some()) {
+    if options
+        .values()
+        .any(|outcome| outcome.get("leastRestrictive").is_some())
+    {
         let least = flagged("leastRestrictive");
         assert_eq!(least.len(), 1, "{at}: one option is the least restrictive");
         assert_eq!(
@@ -4807,9 +4827,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         let orphans: Vec<&str> = (evaluation.orphan_notes.iter())
             .map(|note| note.entry.as_str())
             .collect();
-        let stated = |key: &str, empty: Value| {
-            case["expected"].get(key).cloned().unwrap_or(empty)
-        };
+        let stated = |key: &str, empty: Value| case["expected"].get(key).cloned().unwrap_or(empty);
         assert_eq!(
             stated("notes", json!({})),
             Value::Object(attached.clone()),
@@ -5847,11 +5865,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             let generator_side = matches!(
                 entered.application,
                 Some(
-                    A::SyncGenerator
-                        | A::AsyncGenerator
-                        | A::GsuSync
-                        | A::GsuAsync
-                        | A::GsuHybrid
+                    A::SyncGenerator | A::AsyncGenerator | A::GsuSync | A::GsuAsync | A::GsuHybrid
                 )
             );
             let with_voltage = entered.option.is_some() && entered.voltage_kv.is_some();
@@ -6053,8 +6067,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 "{at}: the code model-error without an Error among the diagnostics of the element (architecture 16.2)"
             );
         }
-        if let Some(result) = override_result.filter(|_| expectation.get("diagnostics").is_some())
-        {
+        if let Some(result) = override_result.filter(|_| expectation.get("diagnostics").is_some()) {
             for error in strings(&result["withoutOverride"]["errors"]) {
                 assert!(
                     raises(&error),
@@ -6714,7 +6727,13 @@ type Terminal = (String, String);
 /// devices of `cut` join nothing: they are the CTs of a cut, removed
 /// (architecture 5.2).
 fn branches(project: &Project, uats_joined: bool, cut: &[String]) -> Vec<[Terminal; 2]> {
-    let kind = |id: &str| project.nodes.iter().find(|n| n.id == id).map(|n| &n.component);
+    let kind = |id: &str| {
+        project
+            .nodes
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| &n.component)
+    };
     let terminal = |end: &PortRef| {
         let port = match kind(&end.node) {
             Some(Component::Bus(_)) => String::new(),
@@ -7168,9 +7187,15 @@ fn check_basis_keys(
 
     // 2. The cut and the configurations.
     let cut = entry("switching-state-as-drawn");
-    let derived = ["split", "applicationRule", "locationClass", "unitsBehind", "application"]
-        .iter()
-        .any(|key| expectation.get(key).is_some())
+    let derived = [
+        "split",
+        "applicationRule",
+        "locationClass",
+        "unitsBehind",
+        "application",
+    ]
+    .iter()
+    .any(|key| expectation.get(key).is_some())
         || !available.is_empty();
     required(&cut, derived, "whose cut is made");
     let role_of = |node: &Node| match &node.component {
@@ -7203,7 +7228,8 @@ fn check_basis_keys(
     // 13a and 13b, and the option of an override that enters the criterion
     // and the voltage (architecture 7, items 12 and 17, and 9.4, item 5).
     let once = |option: &str| {
-        ["13a", "13b"].contains(&option) || (load_entered && voltage_entered && Some(option) == named)
+        ["13a", "13b"].contains(&option)
+            || (load_entered && voltage_entered && Some(option) == named)
     };
     refused(
         "configurations",
@@ -7281,7 +7307,11 @@ fn check_basis_keys(
             "that row 7 decides with B smaller than Z",
         ),
         (Some(7), _, _) => {}
-        _ => refused(&away, true, "row 7 of section 6 does not decide the element"),
+        _ => refused(
+            &away,
+            true,
+            "row 7 of section 6 does not decide the element",
+        ),
     }
     let uats = units_of("uats");
     if let Some(uats) = &uats {
@@ -7298,17 +7328,18 @@ fn check_basis_keys(
         trip_unit && options.is_some_and(|options| !options.is_empty()),
         "of a trip unit whose evaluated cell holds at least one option",
     );
-    refused(&in_column, !trip_unit, "the element is no element of a trip unit");
+    refused(
+        &in_column,
+        !trip_unit,
+        "the element is no element of a trip unit",
+    );
     // The table of the rows written for another relay type (architecture
     // 9.2).
     let interconnection = matches!(
         application,
         Some(A::InterconnectionSync | A::InterconnectionAsync | A::InterconnectionHybrid)
     );
-    let at_gsu = matches!(
-        application,
-        Some(A::GsuSync | A::GsuAsync | A::GsuHybrid)
-    );
+    let at_gsu = matches!(application, Some(A::GsuSync | A::GsuAsync | A::GsuHybrid));
     let at_unit = matches!(application, Some(A::SyncGenerator | A::AsyncGenerator));
     let other_type = match relay_type {
         F::DirectionalTimeOvercurrent => at_unit || application == Some(A::Uat),
@@ -7425,11 +7456,7 @@ fn check_basis_keys(
     let option_5b = available.contains(&"5b");
     let preset = relay.is_some_and(|relay| !relay.preset.trim().is_empty());
     let constants = entry("manufacturer-curve-constants");
-    required(
-        &constants,
-        preset,
-        "of a relay whose preset is entered",
-    );
+    required(&constants, preset, "of a relay whose preset is entered");
     required(
         &constants,
         manufacturer && (option_5b || check_made(&[ExclusionId::E6, ExclusionId::E7])),
@@ -7446,7 +7473,11 @@ fn check_basis_keys(
         family == "custom" && (option_5b || check_made(&[ExclusionId::E7])),
         "whose test of Option 5b or check of Exclusion 7 read a curve of family custom",
     );
-    refused(&custom, family != "custom", "its curve is not of family custom");
+    refused(
+        &custom,
+        family != "custom",
+        "its curve is not of family custom",
+    );
 
     // 5. The exclusions.
     exactly(
@@ -7482,7 +7513,8 @@ fn check_basis_keys(
     }
 
     // 6. The equipment the entry speaks of is in the project.
-    let holds = |test: &dyn Fn(&Component) -> bool| project.nodes.iter().any(|n| test(&n.component));
+    let holds =
+        |test: &dyn Fn(&Component) -> bool| project.nodes.iter().any(|n| test(&n.component));
     let transformer_ltc = |component: &Component| match component {
         Component::Transformer2W(transformer) => Some(transformer.ltc.is_some()),
         Component::Transformer3W(transformer) => Some(transformer.ltc.is_some()),
@@ -7519,9 +7551,9 @@ fn check_basis_keys(
         ),
         (
             entry("synchronous-condenser-as-static-device"),
-            holds(&|c| {
-                matches!(c, Component::ReactiveDevice(device) if device.kind == ReactiveKind::SynchronousCondenser)
-            }),
+            holds(
+                &|c| matches!(c, Component::ReactiveDevice(device) if device.kind == ReactiveKind::SynchronousCondenser),
+            ),
             "a synchronous condenser",
         ),
         (
@@ -8206,12 +8238,16 @@ fn scope_arrangements_need_no_flag_and_no_override() {
                 "{at}: the units behind the CTs"
             );
             assert!(
-                (project.nodes.iter()).filter(|node| behind.contains(&node.id.as_str())).all(|node| {
-                    matches!(
-                        node.component,
-                        Component::SyncGenerator(_) | Component::AsyncResource(_)
-                    )
-                }) && (behind.iter()).all(|unit| project.nodes.iter().any(|node| node.id == *unit)),
+                (project.nodes.iter())
+                    .filter(|node| behind.contains(&node.id.as_str()))
+                    .all(|node| {
+                        matches!(
+                            node.component,
+                            Component::SyncGenerator(_) | Component::AsyncResource(_)
+                        )
+                    })
+                    && (behind.iter())
+                        .all(|unit| project.nodes.iter().any(|node| node.id == *unit)),
                 "{at}: the units behind are generating units of the project"
             );
             reached.insert(*row);
@@ -8250,11 +8286,14 @@ fn scope_arrangements_need_no_flag_and_no_override() {
                     .map(|(option, _)| option.as_str())
                     .collect()
             };
-            let set = |options: &[&'static str]| -> BTreeSet<&str> {
-                options.iter().copied().collect()
-            };
+            let set =
+                |options: &[&'static str]| -> BTreeSet<&str> { options.iter().copied().collect() };
             assert_eq!(with("available"), set(calculated), "{at}: calculated");
-            assert_eq!(with("missingInputs"), set(lacking), "{at}: missing an input");
+            assert_eq!(
+                with("missingInputs"),
+                set(lacking),
+                "{at}: missing an input"
+            );
             assert_eq!(options.len(), calculated.len() + lacking.len(), "{at}");
             // The two lists are the cell of the application and the relay
             // type (architecture 9.2), all of it.
@@ -8267,7 +8306,10 @@ fn scope_arrangements_need_no_flag_and_no_override() {
                 .flat_map(|cell| cell.options.iter().map(String::as_str))
                 .collect();
             let stated: BTreeSet<&str> = options.keys().map(String::as_str).collect();
-            assert_eq!(stated, cell, "{at}: the cell of {application:?}, {relay_type:?}");
+            assert_eq!(
+                stated, cell,
+                "{at}: the cell of {application:?}, {relay_type:?}"
+            );
         }
 
         // Relays at every location named in architecture 1.3.
@@ -8284,7 +8326,9 @@ fn scope_arrangements_need_no_flag_and_no_override() {
             "{name}: a relay at a UAT, on an Element toward the Transmission system and one that carries what enters the GSU"
         );
         assert!(
-            reached.contains(&8) || reached.contains(&10) || name == "scope-g-asynchronous-one-symbol",
+            reached.contains(&8)
+                || reached.contains(&10)
+                || name == "scope-g-asynchronous-one-symbol",
             "{name}: a relay at a generating unit or on a feeder of resources"
         );
 
@@ -8333,7 +8377,13 @@ fn scope_arrangements_need_no_flag_and_no_override() {
             if outcome["availability"] != json!("available") {
                 continue;
             }
-            for key in ["limit", "unit", "limitSecondary", "limitInSettingUnit", "met"] {
+            for key in [
+                "limit",
+                "unit",
+                "limitSecondary",
+                "limitInSettingUnit",
+                "met",
+            ] {
                 assert!(!outcome[key].is_null(), "{id}, option {option}: {key}");
                 assert_eq!(
                     outcome[key], in_other["options"][option][key],
@@ -8469,7 +8519,10 @@ fn expected_configurations_are_those_the_units_give() {
         let expectation = &case["expected"]["elements"][id];
         assert_eq!(lines(expectation), ["Asynchronous resources"], "{id}");
         assert_eq!(
-            expectation["configurations"][0]["inService"].as_array().unwrap().len(),
+            expectation["configurations"][0]["inService"]
+                .as_array()
+                .unwrap()
+                .len(),
             12,
             "{id}"
         );
@@ -8512,7 +8565,10 @@ fn example_projects_are_the_scope_fixtures() {
         // What the user sees in the list: a name of its own and one line,
         // which ends with the sentence that the values are examples.
         assert!(!example.title.trim().is_empty(), "{id}: no name");
-        assert!(titles.insert(example.title.as_str()), "{id}: the name is used twice");
+        assert!(
+            titles.insert(example.title.as_str()),
+            "{id}: the name is used twice"
+        );
         let description = example.description.trim();
         assert!(
             !description.is_empty() && !description.contains('\n'),
@@ -8520,24 +8576,34 @@ fn example_projects_are_the_scope_fixtures() {
         );
         let own = description
             .strip_suffix(crate::EXAMPLE_VALUES_NOTICE)
-            .unwrap_or_else(|| panic!("{id}: the description does not end with the notice on example values"));
-        assert!(!own.trim().is_empty(), "{id}: the description says nothing of the plant");
+            .unwrap_or_else(|| {
+                panic!("{id}: the description does not end with the notice on example values")
+            });
+        assert!(
+            !own.trim().is_empty(),
+            "{id}: the description says nothing of the plant"
+        );
 
         // The name stands on the plant it names: the generating units, the
         // GSU transformers and the grid symbols of the project are those
         // of the plant that `EXAMPLE_PLANTS` gives for the name.
         let count = |test: &dyn Fn(&Component) -> bool| {
-            example.project.nodes.iter().filter(|node| test(&node.component)).count()
+            example
+                .project
+                .nodes
+                .iter()
+                .filter(|node| test(&node.component))
+                .count()
         };
         let drawn = (
             count(&|c| matches!(c, Component::SyncGenerator(_))),
             count(&|c| matches!(c, Component::AsyncResource(_))),
-            count(&|c| {
-                matches!(c, Component::Transformer2W(t) if t.role == Some(TransformerRole::Gsu))
-            }),
-            count(&|c| {
-                matches!(c, Component::Transformer3W(t) if t.role == Some(TransformerRole::Gsu))
-            }),
+            count(
+                &|c| matches!(c, Component::Transformer2W(t) if t.role == Some(TransformerRole::Gsu)),
+            ),
+            count(
+                &|c| matches!(c, Component::Transformer3W(t) if t.role == Some(TransformerRole::Gsu)),
+            ),
             count(&|c| matches!(c, Component::Grid(_))),
         );
         let (_, plant) = (EXAMPLE_PLANTS.iter())
