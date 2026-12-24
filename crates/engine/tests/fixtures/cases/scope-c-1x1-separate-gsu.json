@@ -1,0 +1,3267 @@
+{
+ "id": "scope-c-1x1-separate-gsu",
+ "title": "Arrangement (c): 1x1 combined cycle, each unit on its own GSU, one high-voltage bus",
+ "source": "Architecture 1.3, arrangement (c); architecture 6, row 8 and rule 2",
+ "notes": "The CTG has a generator bus with the UAT of the plant; the STG is the only unit on its GSU and its relay sits between the unit and the GSU. That relay has the unit alone behind it (row 8): its 21 and its 51V-C keep the unit rows, Options 1a to 1c and 3, and its 67 is evaluated as gsuSync under Options 9a to 9c, the rows Table 1 writes for a 67 at a GSU (architecture 6, rule 2); applicationRule is 8 for all three. The relay at the CTG terminals is syncGenerator, the relay on the low-voltage side of GSU 1 is gsuSync (row 9). Each generator zone holds one unit, so the elements of the CTG side are evaluated once, with the CTG in service (Simple cycle CTG, which also stands for 1x1), and those of the STG side once, for 1x1. The line relay has both units behind it and is evaluated for 1x1 and for Simple cycle CTG. The c options, Options 14b to 16b and 13b are missingInputs: no simulation and no UAT measurement are entered. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
+ "project": {
+  "schemaVersion": 2,
+  "savedBy": null,
+  "info": {
+   "facilityName": "Example plant (c): 1x1 combined cycle, each unit on its own GSU",
+   "entityName": "",
+   "ncrId": "",
+   "functions": [
+    "generatorOwner"
+   ],
+   "region": "",
+   "transmissionPlanner": "",
+   "capabilityReference": "",
+   "documentNumber": "",
+   "revision": "",
+   "studyDate": "",
+   "preparedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "reviewedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "approvedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "revisionHistory": [],
+   "notes": ""
+  },
+  "study": {
+   "restraintEvaluation": null,
+   "capabilitySum": null,
+   "reactiveWithSynchronous": null,
+   "parallelExportPaths": null
+  },
+  "operatingConfigurations": {
+   "dependences": [
+    {
+     "unit": "stg",
+     "runsOnlyWith": [
+      "ctg"
+     ]
+    }
+   ],
+   "changes": []
+  },
+  "assumptions": [],
+  "basisNotes": [],
+  "confirmation": null,
+  "migrationNotes": [],
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "Transmission system",
+    "x": 0.0,
+    "y": 0.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "grid",
+     "nominalKv": 230.0
+    }
+   },
+   {
+    "id": "line1",
+    "name": "Line 1",
+    "x": 0.0,
+    "y": 60.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "line",
+     "nominalKv": 230.0,
+     "length": "11 mi"
+    }
+   },
+   {
+    "id": "brk-l1",
+    "name": "52-L1",
+    "x": 0.0,
+    "y": 120.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "breaker",
+     "normallyOpen": false,
+     "tripUnit": null
+    }
+   },
+   {
+    "id": "ct-line",
+    "name": "CT-L1",
+    "x": 0.0,
+    "y": 160.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 2000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "bus-hv",
+    "name": "230 kV bus",
+    "x": 0.0,
+    "y": 220.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 230.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ct-gsu1-h",
+    "name": "CT-GSU1-H",
+    "x": -200.0,
+    "y": 260.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 1200.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "gsu1",
+    "name": "GSU 1",
+    "x": -200.0,
+    "y": 320.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 250.0,
+     "hvKv": 230.0,
+     "lvKv": 18.0,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 150.0,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 8.5,
+       "xOverR": 40.0
+      }
+     },
+     "vectorGroup": "YNd1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "ct-gsu1-l",
+    "name": "CT-GSU1-L",
+    "x": -200.0,
+    "y": 380.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 10000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "bus-ctg",
+    "name": "CTG bus",
+    "x": -200.0,
+    "y": 440.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 18.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ct-ctg",
+    "name": "CT-CTG",
+    "x": -200.0,
+    "y": 480.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 10000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "ctg",
+    "name": "CTG",
+    "x": -200.0,
+    "y": 560.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 234.0,
+     "ratedPf": 0.85,
+     "ratedKv": 18.0,
+     "grossMwReported": 190.0,
+     "electedMw": null,
+     "capabilityReference": "Capability reported to the Transmission Planner",
+     "capabilityDate": "2025-06-10",
+     "fieldForcing": null
+    }
+   },
+   {
+    "id": "ct-uat",
+    "name": "CT-UAT",
+    "x": -360.0,
+    "y": 480.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 600.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "uat",
+    "name": "UAT",
+    "x": -360.0,
+    "y": 540.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "uat",
+     "maxMva": 12.0,
+     "hvKv": 18.0,
+     "lvKv": 4.16,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 12.0,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 7.0,
+       "xOverR": 14.0
+      }
+     },
+     "vectorGroup": "Dyn1",
+     "uatMeasurement": null,
+     "associatedUnits": [
+      "ctg",
+      "stg"
+     ]
+    }
+   },
+   {
+    "id": "bus-aux",
+    "name": "4.16 kV auxiliary bus",
+    "x": -360.0,
+    "y": 600.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 4.16,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "aux",
+    "name": "Plant auxiliaries",
+    "x": -360.0,
+    "y": 660.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "load",
+     "mva": 9.0
+    }
+   },
+   {
+    "id": "ct-gsu2-h",
+    "name": "CT-GSU2-H",
+    "x": 200.0,
+    "y": 260.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 800.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "gsu2",
+    "name": "GSU 2",
+    "x": 200.0,
+    "y": 320.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 140.0,
+     "hvKv": 230.0,
+     "lvKv": 13.8,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 84.0,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 7.5,
+       "xOverR": 38.0
+      }
+     },
+     "vectorGroup": "YNd1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "bus-stg",
+    "name": "STG bus",
+    "x": 200.0,
+    "y": 400.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 13.8,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ct-stg",
+    "name": "CT-STG",
+    "x": 200.0,
+    "y": 460.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 8000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "stg",
+    "name": "STG",
+    "x": 200.0,
+    "y": 560.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 130.0,
+     "ratedPf": 0.85,
+     "ratedKv": 13.8,
+     "grossMwReported": 105.0,
+     "electedMw": null,
+     "capabilityReference": "Capability reported to the Transmission Planner",
+     "capabilityDate": "2025-06-10",
+     "fieldForcing": null
+    }
+   },
+   {
+    "id": "vt-ctg",
+    "name": "VT-CTG",
+    "x": -80.0,
+    "y": 440.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 18000.0,
+     "ratioSecondary": 120.0,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "vt-stg",
+    "name": "VT-STG",
+    "x": 320.0,
+    "y": 400.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 14400.0,
+     "ratioSecondary": 120.0,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "vt-hv",
+    "name": "VT-HV",
+    "x": 120.0,
+    "y": 220.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 230000.0,
+     "ratioSecondary": 115.0,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "r-ctg",
+    "name": "R-CTG",
+    "x": -520.0,
+    "y": 480.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Generator protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 10000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 150.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 120.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-ctg-21",
+       "label": "21",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "offsetForm": "forwardReachAndReverseOffset",
+        "reach": 8.0,
+        "offset": 0.0,
+        "resistiveReach": null,
+        "unit": "secondaryOhms",
+        "mtaDeg": 82.0,
+        "comparatorAngleDeg": null,
+        "polygon": [],
+        "loadEncroachment": null,
+        "blinders": null
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-ctg-51v",
+       "label": "51V",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "voltageRestrained",
+        "pickup": 8.0,
+        "unit": "secondaryAmps",
+        "fullRestraintVoltage": 120.0,
+        "voltageUnit": "secondaryVoltsLineToLine",
+        "restraint": {
+         "points": [
+          {
+           "voltagePu": 0.0,
+           "multiple": 0.25
+          },
+          {
+           "voltagePu": 0.25,
+           "multiple": 0.25
+          },
+          {
+           "voltagePu": 1.0,
+           "multiple": 1.0
+          }
+         ],
+         "reference": "Relay setting record"
+        },
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 4.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-gsu1-l",
+    "name": "R-GSU1-L",
+    "x": -520.0,
+    "y": 380.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Transformer protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 10000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 150.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 120.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-gsu1-l-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 7.8,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-gsu1-l-67",
+       "label": "67",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 7.6,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-uat",
+    "name": "R-UAT",
+    "x": -520.0,
+    "y": 560.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Overcurrent protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 600.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-uat-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5.4,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-stg",
+    "name": "R-STG",
+    "x": 480.0,
+    "y": 460.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Generator protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 8000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 120.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-stg-21",
+       "label": "21",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "offsetForm": "forwardReachAndReverseOffset",
+        "reach": 8.5,
+        "offset": 0.0,
+        "resistiveReach": null,
+        "unit": "secondaryOhms",
+        "mtaDeg": 82.0,
+        "comparatorAngleDeg": null,
+        "polygon": [],
+        "loadEncroachment": null,
+        "blinders": null
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-stg-51v",
+       "label": "51V",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "voltageControlled",
+        "pickup": 4.0,
+        "unit": "secondaryAmps",
+        "controlVoltage": 80.0,
+        "voltageUnit": "secondaryVoltsLineToLine",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 4.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-stg-67",
+       "label": "67",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 7.2,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-gsu1-h",
+    "name": "R-GSU1-H",
+    "x": -520.0,
+    "y": 260.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Transformer protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 1200.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 2000.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-gsu1-h-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-gsu2-h",
+    "name": "R-GSU2-H",
+    "x": 480.0,
+    "y": 260.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Transformer protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 800.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 2000.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-gsu2-h-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.2,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-line",
+    "name": "R-L1",
+    "x": 480.0,
+    "y": 160.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Line protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 2000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 2000.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-line-21",
+       "label": "21",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "offsetForm": "forwardReachAndReverseOffset",
+        "reach": 9.0,
+        "offset": 0.0,
+        "resistiveReach": null,
+        "unit": "secondaryOhms",
+        "mtaDeg": 82.0,
+        "comparatorAngleDeg": null,
+        "polygon": [],
+        "loadEncroachment": null,
+        "blinders": null
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-line-67",
+       "label": "67",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.6,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "line1",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "line1",
+     "port": "b"
+    },
+    "to": {
+     "node": "brk-l1",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "brk-l1",
+     "port": "b"
+    },
+    "to": {
+     "node": "ct-line",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "ct-line",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "bus-hv",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-gsu1-h",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "ct-gsu1-h",
+     "port": "b"
+    },
+    "to": {
+     "node": "gsu1",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "gsu1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct-gsu1-l",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p8",
+    "kind": "power",
+    "from": {
+     "node": "ct-gsu1-l",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-ctg",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p9",
+    "kind": "power",
+    "from": {
+     "node": "bus-ctg",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-ctg",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p10",
+    "kind": "power",
+    "from": {
+     "node": "ct-ctg",
+     "port": "b"
+    },
+    "to": {
+     "node": "ctg",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p11",
+    "kind": "power",
+    "from": {
+     "node": "bus-ctg",
+     "port": "p2"
+    },
+    "to": {
+     "node": "ct-uat",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p12",
+    "kind": "power",
+    "from": {
+     "node": "ct-uat",
+     "port": "b"
+    },
+    "to": {
+     "node": "uat",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p13",
+    "kind": "power",
+    "from": {
+     "node": "uat",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-aux",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p14",
+    "kind": "power",
+    "from": {
+     "node": "bus-aux",
+     "port": "p1"
+    },
+    "to": {
+     "node": "aux",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p15",
+    "kind": "power",
+    "from": {
+     "node": "bus-hv",
+     "port": "p2"
+    },
+    "to": {
+     "node": "ct-gsu2-h",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p16",
+    "kind": "power",
+    "from": {
+     "node": "ct-gsu2-h",
+     "port": "b"
+    },
+    "to": {
+     "node": "gsu2",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p17",
+    "kind": "power",
+    "from": {
+     "node": "gsu2",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-stg",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p18",
+    "kind": "power",
+    "from": {
+     "node": "bus-stg",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-stg",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p19",
+    "kind": "power",
+    "from": {
+     "node": "ct-stg",
+     "port": "b"
+    },
+    "to": {
+     "node": "stg",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p20",
+    "kind": "power",
+    "from": {
+     "node": "vt-ctg",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-ctg",
+     "port": "p3"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p21",
+    "kind": "power",
+    "from": {
+     "node": "vt-stg",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-stg",
+     "port": "p2"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p22",
+    "kind": "power",
+    "from": {
+     "node": "vt-hv",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p3"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s1",
+    "kind": "signal",
+    "from": {
+     "node": "ct-ctg",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-ctg",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s2",
+    "kind": "signal",
+    "from": {
+     "node": "vt-ctg",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-ctg",
+     "port": "v"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s3",
+    "kind": "signal",
+    "from": {
+     "node": "ct-gsu1-l",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu1-l",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s4",
+    "kind": "signal",
+    "from": {
+     "node": "vt-ctg",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu1-l",
+     "port": "v"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s5",
+    "kind": "signal",
+    "from": {
+     "node": "ct-uat",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-uat",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s6",
+    "kind": "signal",
+    "from": {
+     "node": "ct-stg",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-stg",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s7",
+    "kind": "signal",
+    "from": {
+     "node": "vt-stg",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-stg",
+     "port": "v"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s8",
+    "kind": "signal",
+    "from": {
+     "node": "ct-gsu1-h",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu1-h",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s9",
+    "kind": "signal",
+    "from": {
+     "node": "vt-hv",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu1-h",
+     "port": "v"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s10",
+    "kind": "signal",
+    "from": {
+     "node": "ct-gsu2-h",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu2-h",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s11",
+    "kind": "signal",
+    "from": {
+     "node": "vt-hv",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu2-h",
+     "port": "v"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s12",
+    "kind": "signal",
+    "from": {
+     "node": "ct-line",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-line",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s13",
+    "kind": "signal",
+    "from": {
+     "node": "vt-hv",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-line",
+     "port": "v"
+    },
+    "waypoints": []
+   }
+  ],
+  "annotations": []
+ },
+ "expected": {
+  "summary": {
+   "total": 12,
+   "compliant": 12,
+   "compliantByOverride": 0,
+   "nonCompliant": 0,
+   "nonCompliantByOverride": 0,
+   "incomplete": 0,
+   "notSupported": 0,
+   "entityEvaluated": 0,
+   "excluded": 0,
+   "notApplicable": 0,
+   "notApplicableByStatement": 0,
+   "extendedBeyondTable1": 0,
+   "disabled": 0
+  },
+  "configurations": {
+   "dependences": [
+    {
+     "unit": "stg",
+     "runsOnlyWith": [
+      "ctg"
+     ]
+    }
+   ],
+   "groups": [
+    {
+     "units": [
+      "ctg",
+      "stg"
+     ],
+     "states": [
+      {
+       "id": "ctg",
+       "name": "Simple cycle CTG",
+       "inService": [
+        "ctg"
+       ],
+       "evaluated": true,
+       "reason": "",
+       "realPower": [
+        {
+         "unit": "ctg",
+         "mw": 190.0,
+         "entered": false,
+         "reference": ""
+        }
+       ]
+      },
+      {
+       "id": "ctg+stg",
+       "name": "1x1",
+       "inService": [
+        "ctg",
+        "stg"
+       ],
+       "evaluated": true,
+       "reason": "",
+       "realPower": [
+        {
+         "unit": "ctg",
+         "mw": 190.0,
+         "entered": false,
+         "reference": ""
+        },
+        {
+         "unit": "stg",
+         "mw": 105.0,
+         "entered": false,
+         "reference": ""
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "basis": {
+   "choice:restrained-overcurrent-voltage": {
+    "source": "softwareDefault",
+    "state": "atFullVoltage"
+   },
+   "choice:capability-sum": {
+    "source": "softwareDefault",
+    "state": "vectorAtRatedPowerFactor"
+   },
+   "choice:reactive-devices-with-synchronous": {
+    "source": "softwareDefault",
+    "state": "exclude"
+   },
+   "choice:parallel-export-paths": {
+    "source": "softwareDefault",
+    "state": "allConnectedGeneration"
+   },
+   "configurations": {
+    "source": "userSelected",
+    "state": "dep:stg=ctg"
+   }
+  },
+  "diagnostics": [],
+  "elements": {
+   "r-ctg-21": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "cutDeviceIds": [
+     "ct-ctg"
+    ],
+    "zoneUnitIds": [
+     "ctg"
+    ],
+    "unitsBehind": [
+     "ctg"
+    ],
+    "relevantUnits": [
+     "ctg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": [
+       {
+        "id": "ctg+stg",
+        "name": "1x1"
+       }
+      ]
+     }
+    ],
+    "settings": {
+     "reach": {
+      "relaySecondary": 8.0,
+      "actualPrimary": 0.6,
+      "programmedPrimary": 0.6
+     }
+    },
+    "options": {
+     "1a": {
+      "availability": "available",
+      "rows": [
+       "1a"
+      ],
+      "limit": 0.7189,
+      "unit": "ohmPrimary",
+      "limitSecondary": 9.585,
+      "limitInSettingUnit": 10.532,
+      "met": true,
+      "marginPercent": 24.0,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 17.1,
+        "voltagePu": 0.95,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 0.7189,
+        "met": true,
+        "marginPercent": 24.0,
+        "governing": true
+       }
+      ],
+      "governing": false,
+      "leastRestrictive": false
+     },
+     "1b": {
+      "availability": "available",
+      "rows": [
+       "1b"
+      ],
+      "limit": 0.8178,
+      "unit": "ohmPrimary",
+      "limitSecondary": 10.905,
+      "limitInSettingUnit": 11.982,
+      "met": true,
+      "marginPercent": 33.2,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 18.239,
+        "voltagePu": 1.0133,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 0.8178,
+        "met": true,
+        "marginPercent": 33.2,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "1c": {
+      "availability": "missingInputs",
+      "rows": [
+       "1c"
+      ]
+     }
+    },
+    "governingOption": "1b",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "1a",
+     "1b"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
+   },
+   "r-ctg-51v": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "cutDeviceIds": [
+     "ct-ctg"
+    ],
+    "zoneUnitIds": [
+     "ctg"
+    ],
+    "unitsBehind": [
+     "ctg"
+    ],
+    "relevantUnits": [
+     "ctg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": [
+       {
+        "id": "ctg+stg",
+        "name": "1x1"
+       }
+      ]
+     }
+    ],
+    "settings": {
+     "pickup": {
+      "relaySecondary": 8.0,
+      "actualPrimary": 16000.0,
+      "programmedPrimary": 16000.0
+     }
+    },
+    "options": {
+     "2a": {
+      "availability": "available",
+      "rows": [
+       "2a"
+      ],
+      "limit": 13734.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.867,
+      "limitInSettingUnit": 6.867,
+      "met": true,
+      "marginPercent": 16.5,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 17.1,
+        "voltagePu": 0.95,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 13734.0,
+        "met": true,
+        "marginPercent": 16.5,
+        "governing": true
+       }
+      ],
+      "restraintVoltagePu": 0.95,
+      "restraintMultiplier": 0.95,
+      "effectivePickup": 15200.0,
+      "governing": false,
+      "leastRestrictive": false
+     },
+     "2b": {
+      "availability": "available",
+      "rows": [
+       "2b"
+      ],
+      "limit": 12876.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.438,
+      "limitInSettingUnit": 6.438,
+      "met": true,
+      "marginPercent": 24.3,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 18.239,
+        "voltagePu": 1.0133,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 12876.0,
+        "met": true,
+        "marginPercent": 24.3,
+        "governing": true
+       }
+      ],
+      "restraintVoltagePu": 1.0133,
+      "restraintMultiplier": 1.0,
+      "effectivePickup": 16000.0,
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "2c": {
+      "availability": "missingInputs",
+      "rows": [
+       "2c"
+      ]
+     }
+    },
+    "governingOption": "2b",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "2a",
+     "2b"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "choice:restrained-overcurrent-voltage",
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:restraint-multiplier-from-points"
+    ]
+   },
+   "r-gsu1-l-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 9,
+    "application": "gsuSync",
+    "cutDeviceIds": [
+     "ct-gsu1-l"
+    ],
+    "zoneUnitIds": [
+     "ctg"
+    ],
+    "unitsBehind": [
+     "ctg"
+    ],
+    "relevantUnits": [
+     "ctg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": [
+       {
+        "id": "ctg+stg",
+        "name": "1x1"
+       }
+      ]
+     }
+    ],
+    "settings": {
+     "pickup": {
+      "relaySecondary": 7.8,
+      "actualPrimary": 15600.0,
+      "programmedPrimary": 15600.0
+     }
+    },
+    "options": {
+     "8a": {
+      "availability": "available",
+      "rows": [
+       "8a"
+      ],
+      "limit": 13734.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.867,
+      "limitInSettingUnit": 6.867,
+      "met": true,
+      "marginPercent": 13.6,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 17.1,
+        "voltagePu": 0.95,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 13734.0,
+        "met": true,
+        "marginPercent": 13.6,
+        "governing": true
+       }
+      ],
+      "governing": false,
+      "leastRestrictive": false
+     },
+     "8b": {
+      "availability": "available",
+      "rows": [
+       "8b"
+      ],
+      "limit": 12876.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.438,
+      "limitInSettingUnit": 6.438,
+      "met": true,
+      "marginPercent": 21.2,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 18.239,
+        "voltagePu": 1.0133,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 12876.0,
+        "met": true,
+        "marginPercent": 21.2,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "8c": {
+      "availability": "missingInputs",
+      "rows": [
+       "8c"
+      ]
+     }
+    },
+    "governingOption": "8b",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "8a",
+     "8b"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:loads-not-subtracted",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-gsu1-l-67": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 9,
+    "application": "gsuSync",
+    "cutDeviceIds": [
+     "ct-gsu1-l"
+    ],
+    "zoneUnitIds": [
+     "ctg"
+    ],
+    "unitsBehind": [
+     "ctg"
+    ],
+    "relevantUnits": [
+     "ctg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": [
+       {
+        "id": "ctg+stg",
+        "name": "1x1"
+       }
+      ]
+     }
+    ],
+    "settings": {
+     "pickup": {
+      "relaySecondary": 7.6,
+      "actualPrimary": 15200.0,
+      "programmedPrimary": 15200.0
+     }
+    },
+    "options": {
+     "9a": {
+      "availability": "available",
+      "rows": [
+       "9a"
+      ],
+      "limit": 13734.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.867,
+      "limitInSettingUnit": 6.867,
+      "met": true,
+      "marginPercent": 10.7,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 17.1,
+        "voltagePu": 0.95,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 13734.0,
+        "met": true,
+        "marginPercent": 10.7,
+        "governing": true
+       }
+      ],
+      "governing": false,
+      "leastRestrictive": false
+     },
+     "9b": {
+      "availability": "available",
+      "rows": [
+       "9b"
+      ],
+      "limit": 12876.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.438,
+      "limitInSettingUnit": 6.438,
+      "met": true,
+      "marginPercent": 18.1,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 18.239,
+        "voltagePu": 1.0133,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 343.1,
+         "sMva": 406.77,
+         "angleDeg": 57.51
+        },
+        "limit": 12876.0,
+        "met": true,
+        "marginPercent": 18.1,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "9c": {
+      "availability": "missingInputs",
+      "rows": [
+       "9c"
+      ]
+     }
+    },
+    "governingOption": "9b",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "9a",
+     "9b"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:loads-not-subtracted",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-uat-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "uat",
+    "applicationRule": 4,
+    "application": "uat",
+    "cutDeviceIds": [
+     "ct-uat"
+    ],
+    "unitsBehind": [],
+    "uats": [
+     "uat"
+    ],
+    "measurement": "notEntered",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 5.4,
+      "actualPrimary": 648.0,
+      "programmedPrimary": 648.0
+     }
+    },
+    "options": {
+     "13a": {
+      "availability": "available",
+      "rows": [
+       "13a"
+      ],
+      "voltageKv": 18.0,
+      "limit": 577.4,
+      "unit": "aPrimary",
+      "limitSecondary": 4.811,
+      "limitInSettingUnit": 4.812,
+      "met": true,
+      "marginPercent": 12.2,
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "13b": {
+      "availability": "missingInputs",
+      "rows": [
+       "13b"
+      ]
+     }
+    },
+    "governingOption": "13a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "13a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-stg-21": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "cutDeviceIds": [
+     "ct-stg"
+    ],
+    "zoneUnitIds": [
+     "stg"
+    ],
+    "unitsBehind": [
+     "stg"
+    ],
+    "relevantUnits": [
+     "stg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg+stg",
+      "name": "1x1",
+      "inService": [
+       "stg"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "settings": {
+     "reach": {
+      "relaySecondary": 8.5,
+      "actualPrimary": 0.6375,
+      "programmedPrimary": 0.6375
+     }
+    },
+    "options": {
+     "1a": {
+      "availability": "available",
+      "rows": [
+       "1a"
+      ],
+      "limit": 0.7617,
+      "unit": "ohmPrimary",
+      "limitSecondary": 10.156,
+      "limitInSettingUnit": 11.148,
+      "met": true,
+      "marginPercent": 23.8,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 13.11,
+        "voltagePu": 0.95,
+        "load": {
+         "pMw": 120.75,
+         "qMvar": 190.61,
+         "sMva": 225.64,
+         "angleDeg": 57.65
+        },
+        "limit": 0.7617,
+        "met": true,
+        "marginPercent": 23.8,
+        "governing": true
+       }
+      ],
+      "governing": false,
+      "leastRestrictive": false
+     },
+     "1b": {
+      "availability": "available",
+      "rows": [
+       "1b"
+      ],
+      "limit": 0.8376,
+      "unit": "ohmPrimary",
+      "limitSecondary": 11.168,
+      "limitInSettingUnit": 12.258,
+      "met": true,
+      "marginPercent": 30.7,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 13.747,
+        "voltagePu": 0.99619,
+        "load": {
+         "pMw": 120.75,
+         "qMvar": 190.61,
+         "sMva": 225.64,
+         "angleDeg": 57.65
+        },
+        "limit": 0.8376,
+        "met": true,
+        "marginPercent": 30.7,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "1c": {
+      "availability": "missingInputs",
+      "rows": [
+       "1c"
+      ]
+     }
+    },
+    "governingOption": "1b",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "1a",
+     "1b"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
+   },
+   "r-stg-51v": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 8,
+    "application": "syncGenerator",
+    "cutDeviceIds": [
+     "ct-stg"
+    ],
+    "zoneUnitIds": [
+     "stg"
+    ],
+    "unitsBehind": [
+     "stg"
+    ],
+    "relevantUnits": [
+     "stg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg+stg",
+      "name": "1x1",
+      "inService": [
+       "stg"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "settings": {
+     "controlVoltage": {
+      "relaySecondary": 80.0,
+      "actualPrimary": 9.6,
+      "programmedPrimary": 9.6
+     }
+    },
+    "options": {
+     "3": {
+      "availability": "available",
+      "rows": [
+       "3"
+      ],
+      "limit": 10.35,
+      "unit": "kv",
+      "limitSecondary": 86.25,
+      "limitInSettingUnit": 86.25,
+      "met": true,
+      "marginPercent": 7.2,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 13.8,
+        "voltagePu": 1.0,
+        "limit": 10.35,
+        "met": true,
+        "marginPercent": 7.2,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     }
+    },
+    "governingOption": "3",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "3"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-stg-67": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "generatorSide",
+    "applicationRule": 8,
+    "application": "gsuSync",
+    "cutDeviceIds": [
+     "ct-stg"
+    ],
+    "zoneUnitIds": [
+     "stg"
+    ],
+    "unitsBehind": [
+     "stg"
+    ],
+    "relevantUnits": [
+     "stg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg+stg",
+      "name": "1x1",
+      "inService": [
+       "stg"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "settings": {
+     "pickup": {
+      "relaySecondary": 7.2,
+      "actualPrimary": 11520.0,
+      "programmedPrimary": 11520.0
+     }
+    },
+    "options": {
+     "9a": {
+      "availability": "available",
+      "rows": [
+       "9a"
+      ],
+      "limit": 9937.0,
+      "unit": "aPrimary",
+      "limitSecondary": 6.211,
+      "limitInSettingUnit": 6.211,
+      "met": true,
+      "marginPercent": 15.9,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 13.11,
+        "voltagePu": 0.95,
+        "load": {
+         "pMw": 120.75,
+         "qMvar": 190.61,
+         "sMva": 225.64,
+         "angleDeg": 57.65
+        },
+        "limit": 9937.0,
+        "met": true,
+        "marginPercent": 15.9,
+        "governing": true
+       }
+      ],
+      "governing": false,
+      "leastRestrictive": false
+     },
+     "9b": {
+      "availability": "available",
+      "rows": [
+       "9b"
+      ],
+      "limit": 9476.3,
+      "unit": "aPrimary",
+      "limitSecondary": 5.923,
+      "limitInSettingUnit": 5.923,
+      "met": true,
+      "marginPercent": 21.6,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 13.747,
+        "voltagePu": 0.99619,
+        "load": {
+         "pMw": 120.75,
+         "qMvar": 190.61,
+         "sMva": 225.64,
+         "angleDeg": 57.65
+        },
+        "limit": 9476.3,
+        "met": true,
+        "marginPercent": 21.6,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "9c": {
+      "availability": "missingInputs",
+      "rows": [
+       "9c"
+      ]
+     }
+    },
+    "governingOption": "9b",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "9a",
+     "9b"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:application-by-ct-position",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:calculated-voltage-per-unit-convention",
+     "assumption:calculated-voltage-flow-of-the-zone",
+     "assumption:closed-form-calculated-voltage",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-gsu1-h-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-gsu1-h"
+    ],
+    "unitsBehind": [
+     "ctg"
+    ],
+    "relevantUnits": [
+     "ctg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": [
+       {
+        "id": "ctg+stg",
+        "name": "1x1"
+       }
+      ]
+     }
+    ],
+    "simulationLocation": "gsuHighSide",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 5.0,
+      "actualPrimary": 1200.0,
+      "programmedPrimary": 1200.0
+     }
+    },
+    "options": {
+     "15a": {
+      "availability": "available",
+      "rows": [
+       "15a"
+      ],
+      "limit": 1036.1,
+      "unit": "aPrimary",
+      "limitSecondary": 4.317,
+      "limitInSettingUnit": 4.317,
+      "met": true,
+      "marginPercent": 15.8,
+      "governingConfigurationId": "ctg",
+      "outcomes": [
+       {
+        "configurationId": "ctg",
+        "voltageKv": 195.5,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 274.48,
+         "sMva": 350.83,
+         "angleDeg": 51.48
+        },
+        "limit": 1036.1,
+        "met": true,
+        "marginPercent": 15.8,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "15b": {
+      "availability": "missingInputs",
+      "rows": [
+       "15b"
+      ]
+     }
+    },
+    "governingOption": "15a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "15a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-gsu2-h-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-gsu2-h"
+    ],
+    "unitsBehind": [
+     "stg"
+    ],
+    "relevantUnits": [
+     "stg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg+stg",
+      "name": "1x1",
+      "inService": [
+       "stg"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "simulationLocation": "gsuHighSide",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 4.2,
+      "actualPrimary": 672.0,
+      "programmedPrimary": 672.0
+     }
+    },
+    "options": {
+     "15a": {
+      "availability": "available",
+      "rows": [
+       "15a"
+      ],
+      "limit": 574.4,
+      "unit": "aPrimary",
+      "limitSecondary": 3.59,
+      "limitInSettingUnit": 3.591,
+      "met": true,
+      "marginPercent": 17.0,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 195.5,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 120.75,
+         "qMvar": 152.49,
+         "sMva": 194.51,
+         "angleDeg": 51.63
+        },
+        "limit": 574.4,
+        "met": true,
+        "marginPercent": 17.0,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "15b": {
+      "availability": "missingInputs",
+      "rows": [
+       "15b"
+      ]
+     }
+    },
+    "governingOption": "15a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "15a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "r-line-21": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-line"
+    ],
+    "unitsBehind": [
+     "ctg",
+     "stg"
+    ],
+    "relevantUnits": [
+     "ctg",
+     "stg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg+stg",
+      "name": "1x1",
+      "inService": [
+       "ctg",
+       "stg"
+      ],
+      "alsoStandsFor": []
+     },
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "simulationLocation": "gsuHighSide",
+    "settings": {
+     "reach": {
+      "relaySecondary": 9.0,
+      "actualPrimary": 45.0,
+      "programmedPrimary": 45.0
+     }
+    },
+    "options": {
+     "14a": {
+      "availability": "available",
+      "rows": [
+       "14a"
+      ],
+      "limit": 70.0852,
+      "unit": "ohmPrimary",
+      "limitSecondary": 14.017,
+      "limitInSettingUnit": 16.262,
+      "met": true,
+      "marginPercent": 44.7,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 195.5,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 339.25,
+         "qMvar": 426.97,
+         "sMva": 545.34,
+         "angleDeg": 51.53
+        },
+        "limit": 70.0852,
+        "met": true,
+        "marginPercent": 44.7,
+        "governing": true
+       },
+       {
+        "configurationId": "ctg",
+        "voltageKv": 195.5,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 274.48,
+         "sMva": 350.83,
+         "angleDeg": 51.48
+        },
+        "limit": 108.942,
+        "met": true,
+        "marginPercent": 64.4,
+        "governing": false
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "14b": {
+      "availability": "missingInputs",
+      "rows": [
+       "14b"
+      ]
+     }
+    },
+    "governingOption": "14a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "14a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
+   },
+   "r-line-67": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-line"
+    ],
+    "unitsBehind": [
+     "ctg",
+     "stg"
+    ],
+    "relevantUnits": [
+     "ctg",
+     "stg"
+    ],
+    "configurations": [
+     {
+      "id": "ctg+stg",
+      "name": "1x1",
+      "inService": [
+       "ctg",
+       "stg"
+      ],
+      "alsoStandsFor": []
+     },
+     {
+      "id": "ctg",
+      "name": "Simple cycle CTG",
+      "inService": [
+       "ctg"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "simulationLocation": "gsuHighSide",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 4.6,
+      "actualPrimary": 1840.0,
+      "programmedPrimary": 1840.0
+     }
+    },
+    "options": {
+     "16a": {
+      "availability": "available",
+      "rows": [
+       "16a"
+      ],
+      "limit": 1610.5,
+      "unit": "aPrimary",
+      "limitSecondary": 4.026,
+      "limitInSettingUnit": 4.027,
+      "met": true,
+      "marginPercent": 14.3,
+      "governingConfigurationId": "ctg+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg+stg",
+        "voltageKv": 195.5,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 339.25,
+         "qMvar": 426.97,
+         "sMva": 545.34,
+         "angleDeg": 51.53
+        },
+        "limit": 1610.5,
+        "met": true,
+        "marginPercent": 14.3,
+        "governing": true
+       },
+       {
+        "configurationId": "ctg",
+        "voltageKv": 195.5,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 274.48,
+         "sMva": 350.83,
+         "angleDeg": 51.48
+        },
+        "limit": 1036.1,
+        "met": true,
+        "marginPercent": 77.6,
+        "governing": false
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "16b": {
+      "availability": "missingInputs",
+      "rows": [
+       "16b"
+      ]
+     }
+    },
+    "governingOption": "16a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "16a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   }
+  }
+ }
+}

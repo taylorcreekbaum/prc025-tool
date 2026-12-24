@@ -3160,7 +3160,43 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "v26-supervised-element",
     "vb18-twelve-feeders",
     "vb21-diagnostic-scope",
+    "scope-a-single-unit",
+    "scope-b-1x1-shared-bus",
+    "scope-c-1x1-separate-gsu",
+    "scope-d-common-hv-bus",
+    "scope-e-separate-interconnections",
+    "scope-f-2x1",
+    "scope-g-asynchronous-one-symbol",
+    "scope-g-asynchronous-by-feeder",
+    "scope-h-hybrid-shared-bus",
+    "scope-h-hybrid-separate-gsu",
+    "scope-three-winding-gsu-two-units",
 );
+
+/// The scope fixtures: one plant for each supported arrangement of
+/// architecture 1.3, in the order of that section. They are the built-in
+/// examples as well (`example_projects`).
+const SCOPE_CASES: [&str; 11] = [
+    "scope-a-single-unit",
+    "scope-b-1x1-shared-bus",
+    "scope-c-1x1-separate-gsu",
+    "scope-d-common-hv-bus",
+    "scope-e-separate-interconnections",
+    "scope-f-2x1",
+    "scope-g-asynchronous-one-symbol",
+    "scope-g-asynchronous-by-feeder",
+    "scope-h-hybrid-shared-bus",
+    "scope-h-hybrid-separate-gsu",
+    "scope-three-winding-gsu-two-units",
+];
+
+/// A stored case by its name.
+fn stored_case(name: &str) -> Value {
+    let (_, text) = (CASES.iter())
+        .find(|(case, _)| *case == name)
+        .unwrap_or_else(|| panic!("{name} is not stored"));
+    serde_json::from_str(text).unwrap()
+}
 
 /// Version 1 files, one per case of the migration (architecture 20.3).
 const V1_CASES: &[(&str, &str)] = fixtures!("v1":
@@ -3857,6 +3893,423 @@ fn read_claim(
     reading
 }
 
+/// `Evaluation.configurations` in the form in which a case states it under
+/// `expected.configurations`: every unit by its id, and the Real Power of a
+/// unit in a state as the number the engine prints (architecture 7, item
+/// 16, and 17.4).
+fn stated_configurations(basis: &crate::result::ConfigurationBasis) -> Value {
+    let ids = |units: &[crate::result::NodeRef]| -> Vec<String> {
+        units.iter().map(|unit| unit.id.clone()).collect()
+    };
+    let dependences: Vec<Value> = (basis.dependences.iter())
+        .map(|dependence| {
+            json!({
+                "unit": dependence.unit.id,
+                "runsOnlyWith": ids(&dependence.runs_only_with),
+            })
+        })
+        .collect();
+    let groups: Vec<Value> = (basis.groups.iter())
+        .map(|group| {
+            let states: Vec<Value> = (group.states.iter())
+                .map(|state| {
+                    let real_power: Vec<Value> = (state.real_power.iter())
+                        .map(|power| {
+                            let mw = power.mw.as_ref().map(|mw| {
+                                let printed = mw.text.trim_end_matches(" MW");
+                                printed.parse::<f64>().unwrap_or_else(|_| {
+                                    panic!("the Real Power \"{}\" is not a number of MW", mw.text)
+                                })
+                            });
+                            json!({
+                                "unit": power.unit.id,
+                                "mw": mw,
+                                "entered": power.entered,
+                                "reference": power.reference,
+                            })
+                        })
+                        .collect();
+                    json!({
+                        "id": state.id,
+                        "name": state.name,
+                        "inService": ids(&state.in_service),
+                        "evaluated": state.evaluated,
+                        "reason": state.reason,
+                        "realPower": real_power,
+                    })
+                })
+                .collect();
+            json!({ "units": ids(&group.units), "states": states })
+        })
+        .collect();
+    json!({ "dependences": dependences, "groups": groups })
+}
+
+/// The configurations that the expectation of an element states
+/// (`ElementResult.configurations`) against those that
+/// `element_configurations` forms for the units behind it and its relevant
+/// units as the expectation states them (architecture 7, items 7 to 9):
+/// the same configurations in the same order, each with its id, its name,
+/// the relevant units in service and the combinations it also stands for.
+fn check_stated_configurations(at: &str, project: &Project, expectation: &Value) {
+    use crate::configurations::{element_configurations, generate, ElementConfigurations};
+    let Some(stated) = expectation.get("configurations") else {
+        return;
+    };
+    let units = |key: &str| {
+        let stated = expectation
+            .get(key)
+            .unwrap_or_else(|| panic!("{at}: configurations are stated without {key}"));
+        strings(stated)
+    };
+    let (behind, relevant) = (units("unitsBehind"), units("relevantUnits"));
+    for unit in &behind {
+        assert!(
+            relevant.contains(unit),
+            "{at}: the unit {unit} behind the element is not among its relevant units"
+        );
+    }
+    let behind: Vec<&str> = behind.iter().map(String::as_str).collect();
+    let relevant: Vec<&str> = relevant.iter().map(String::as_str).collect();
+    let generated = generate(project);
+    let formed = match element_configurations(&generated, &behind, &relevant) {
+        ElementConfigurations::Formed { configurations, .. } => configurations,
+        other => panic!("{at}: no configuration is formed for the units stated: {other:?}"),
+    };
+    let formed: Vec<Value> = (formed.iter())
+        .map(|configuration| {
+            let summary = &configuration.summary;
+            let in_service: Vec<&str> =
+                (summary.in_service.iter()).map(|unit| unit.id.as_str()).collect();
+            let also: Vec<Value> = (summary.also_stands_for.iter())
+                .map(|other| json!({ "id": other.id, "name": other.name }))
+                .collect();
+            json!({
+                "id": summary.id,
+                "name": summary.name,
+                "inService": in_service,
+                "alsoStandsFor": also,
+            })
+        })
+        .collect();
+    assert_eq!(
+        *stated,
+        json!(formed),
+        "{at}: the configurations are not those that the units behind and the relevant units give (architecture 7)"
+    );
+}
+
+/// The margin that an option or an outcome states: `clearancePercent` for
+/// Option 5b, `marginPercent` for every other.
+fn stated_margin(outcome: &Value) -> Option<f64> {
+    (outcome.get("marginPercent"))
+        .or_else(|| outcome.get("clearancePercent"))
+        .and_then(Value::as_f64)
+}
+
+/// The outcomes by configuration that an option states (`outcomes`, the
+/// `ConfigurationOutcome`s of `OptionResult.configurations`) against the
+/// option and against the configurations of the element (architecture 7,
+/// item 13, and 10.2): one outcome for every configuration in their order,
+/// the numbers with the decimals of their units, the option met when every
+/// outcome is, and the governing outcome the one with the smallest margin,
+/// whose limit, margin and configuration the option carries.
+fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) {
+    use crate::result::Unit;
+    let Some(outcomes) = outcome.get("outcomes") else {
+        return;
+    };
+    let at = format!("{at}: option {option}");
+    let outcomes = outcomes.as_array().unwrap();
+    let configurations = expectation
+        .get("configurations")
+        .and_then(Value::as_array)
+        .unwrap_or_else(|| panic!("{at}: outcomes without the configurations of the element"));
+    let ids = |list: &[Value], key: &str| -> Vec<String> {
+        (list.iter())
+            .map(|entry| entry[key].as_str().expect("an id").to_string())
+            .collect()
+    };
+    assert_eq!(
+        ids(outcomes, "configurationId"),
+        ids(configurations, "id"),
+        "{at}: one outcome for every configuration of the element, in their order"
+    );
+    let unit = outcome.get("unit").map(|unit| parse::<Unit>(unit, &at));
+    for stated in outcomes {
+        let of = format!("{at}, configuration {}", stated["configurationId"]);
+        for (key, value) in stated.as_object().unwrap() {
+            let number = value.as_f64().unwrap_or_default();
+            match key.as_str() {
+                "configurationId" => {}
+                "met" | "governing" => assert!(value.is_boolean(), "{of}: {key}"),
+                "voltageKv" => {
+                    stated_number(&of, key, value, decimals_of(Unit::Kv, number));
+                }
+                "voltagePu" => {
+                    stated_number(&of, key, value, decimals_of(Unit::PerUnit, number));
+                }
+                "limit" => {
+                    let unit = unit.unwrap_or_else(|| panic!("{of}: limit without its unit"));
+                    stated_number(&of, key, value, decimals_of(unit, number));
+                }
+                "marginPercent" | "clearancePercent" => {
+                    let margin = stated_number(&of, key, value, MARGIN_DECIMALS);
+                    assert_eq!(
+                        stated["met"],
+                        json!(margin > 0.0),
+                        "{of}: {key} {margin} does not have the sign of the outcome"
+                    );
+                    assert_eq!(key == "clearancePercent", option == "5b", "{of}: {key}");
+                }
+                // `LoadPoint`: the criterion of the option, margins included.
+                "load" => {
+                    let mut point = [0.0; 4];
+                    let parts = [
+                        ("pMw", Unit::Mw),
+                        ("qMvar", Unit::Mvar),
+                        ("sMva", Unit::Mva),
+                        ("angleDeg", Unit::Degree),
+                    ];
+                    assert_eq!(value.as_object().unwrap().len(), parts.len(), "{of}: load");
+                    for (index, (part, unit)) in parts.into_iter().enumerate() {
+                        let stated = value
+                            .get(part)
+                            .unwrap_or_else(|| panic!("{of}: load without {part}"));
+                        let number = stated.as_f64().unwrap_or_default();
+                        point[index] =
+                            stated_number(&of, part, stated, decimals_of(unit, number));
+                    }
+                    // The apparent power is that of the two parts, within
+                    // the rounding of the three numbers.
+                    assert!(
+                        (point[0].hypot(point[1]) - point[2]).abs() < 0.02,
+                        "{of}: load: {} MVA is not the apparent power of {} MW and {} Mvar",
+                        point[2],
+                        point[0],
+                        point[1]
+                    );
+                }
+                other => panic!("{of}: unknown key \"{other}\" of an outcome"),
+            }
+        }
+    }
+    let governing: Vec<&Value> = (outcomes.iter())
+        .filter(|stated| stated["governing"] == json!(true))
+        .collect();
+    assert_eq!(governing.len(), 1, "{at}: one outcome governs the option");
+    let governing = governing[0];
+    let margins: Vec<f64> = outcomes.iter().filter_map(stated_margin).collect();
+    assert_eq!(margins.len(), outcomes.len(), "{at}: every outcome has a margin");
+    let smallest = margins.iter().copied().fold(f64::INFINITY, f64::min);
+    assert_eq!(
+        stated_margin(governing),
+        Some(smallest),
+        "{at}: the governing outcome is that with the smallest margin (architecture 7, item 13)"
+    );
+    let all_met = outcomes.iter().all(|stated| stated["met"] == json!(true));
+    assert_eq!(
+        outcome["met"],
+        json!(all_met),
+        "{at}: the option is met when it is met in every configuration"
+    );
+    assert_eq!(
+        stated_margin(outcome),
+        stated_margin(governing),
+        "{at}: the margin of the option is that of its governing outcome"
+    );
+    if let Some(limit) = governing.get("limit") {
+        assert_eq!(
+            outcome.get("limit"),
+            Some(limit),
+            "{at}: the limit of the option is that of its governing outcome"
+        );
+    }
+    if let Some(id) = outcome.get("governingConfigurationId") {
+        assert_eq!(
+            *id, governing["configurationId"],
+            "{at}: governingConfigurationId is the configuration of the governing outcome"
+        );
+    }
+}
+
+/// The verdict as the expectation of an element states it against its
+/// options (architecture 10.3): the options met, the governing option and
+/// why it governs, the option that allows the most, and the bound on the
+/// setting against the setting that is entered. Each part is held where it
+/// is stated; an element with an override is decided by section 16.4 and
+/// is not read here.
+fn check_determination(at: &str, element: &ProtectionElement, expectation: &Value) {
+    use crate::result::{GoverningBasis, Status};
+    let Some(options) = expectation.get("options").and_then(Value::as_object) else {
+        return;
+    };
+    let available = |outcome: &Value| outcome["availability"] == json!("available");
+    for (option, outcome) in options {
+        check_outcomes(at, option, outcome, expectation);
+        // `Limit.inSettingUnit`: the bound on the setting that is tested,
+        // in the unit in which it is entered. A pickup meets the option
+        // from the bound upwards, a reach or a control voltage up to it.
+        if let Some(bound) = outcome.get("limitInSettingUnit") {
+            let bound = bound
+                .as_f64()
+                .unwrap_or_else(|| panic!("{at}: option {option}: limitInSettingUnit"));
+            let setting = match &element.function {
+                ElementFunction::Distance(settings) => settings.reach.map(|reach| reach <= bound),
+                ElementFunction::VoltageControlled(settings) => {
+                    settings.control_voltage.map(|voltage| voltage <= bound)
+                }
+                ElementFunction::Overcurrent(settings) => {
+                    settings.pickup.map(|pickup| pickup >= bound)
+                }
+                ElementFunction::VoltageRestrained(settings) => {
+                    settings.pickup.map(|pickup| pickup >= bound)
+                }
+            };
+            let meets = setting
+                .unwrap_or_else(|| panic!("{at}: option {option}: the setting is not entered"));
+            assert_eq!(
+                outcome["met"],
+                json!(meets),
+                "{at}: option {option}: the entered setting against the bound {bound} in its unit does not give the outcome stated"
+            );
+        }
+    }
+    if element.element_override.is_some() {
+        return;
+    }
+    let margin_of = |option: &str| stated_margin(&options[option]);
+    let largest = |among: &dyn Fn(&Value) -> bool| {
+        (options.values())
+            .filter(|outcome| among(outcome))
+            .filter_map(stated_margin)
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let met = |outcome: &Value| outcome["met"] == json!(true);
+    let flagged = |flag: &str| -> Vec<&str> {
+        (options.iter())
+            .filter(|(_, outcome)| outcome[flag] == json!(true))
+            .map(|(option, _)| option.as_str())
+            .collect()
+    };
+    if let Some(stated) = expectation.get("optionsMet") {
+        let mut stated = strings(stated);
+        stated.sort();
+        let mut follows: Vec<&str> = (options.iter())
+            .filter(|(_, outcome)| met(outcome))
+            .map(|(option, _)| option.as_str())
+            .collect();
+        follows.sort_unstable();
+        assert_eq!(stated, follows, "{at}: optionsMet are the options stated met");
+        let status = expectation.get("status").map(|status| parse::<Status>(status, at));
+        if let Some(status @ (Status::Compliant | Status::NonCompliant)) = status {
+            assert_eq!(
+                status == Status::Compliant,
+                !follows.is_empty(),
+                "{at}: Compliant with an option met, NonCompliant with none (architecture 10.3)"
+            );
+        }
+    }
+    if let Some(governing) = expectation.get("governingOption") {
+        let governing = governing.as_str().expect("an option id");
+        let outcome = options
+            .get(governing)
+            .unwrap_or_else(|| panic!("{at}: the governing option {governing} is not stated"));
+        assert!(
+            available(outcome),
+            "{at}: the governing option {governing} is not available"
+        );
+        assert_eq!(
+            flagged("governing"),
+            [governing],
+            "{at}: the governing option and no other is marked governing"
+        );
+        let basis: GoverningBasis = parse(&expectation["governingBasis"], at);
+        let (expected_basis, best) = if met(outcome) {
+            (GoverningBasis::LargestMargin, largest(&met))
+        } else {
+            (GoverningBasis::SmallestShortfall, largest(&available))
+        };
+        assert!(
+            options.values().any(met) == met(outcome),
+            "{at}: an option is met and the governing option {governing} is not"
+        );
+        assert_eq!(basis, expected_basis, "{at}: governingBasis");
+        assert_eq!(
+            margin_of(governing),
+            Some(best),
+            "{at}: the governing option {governing} has the largest margin of the options met, or the smallest shortfall where none is met (architecture 10.3)"
+        );
+    }
+    // `OptionResult.leastRestrictive`: the available option that allows
+    // the most, where the options state it.
+    if options.values().any(|outcome| outcome.get("leastRestrictive").is_some()) {
+        let least = flagged("leastRestrictive");
+        assert_eq!(least.len(), 1, "{at}: one option is the least restrictive");
+        assert_eq!(
+            margin_of(least[0]),
+            Some(largest(&available)),
+            "{at}: the least restrictive option {} has the largest margin of the available options",
+            least[0]
+        );
+    }
+}
+
+/// The counts of `Evaluation.summary` that a case states against the
+/// statuses it states for its elements (architecture 17.2).
+fn check_summary(
+    name: &str,
+    summary: &Value,
+    expected: &serde_json::Map<String, Value>,
+    elements: &std::collections::BTreeMap<&str, &ProtectionElement>,
+) {
+    use crate::result::{Status, Summary};
+    let stated: Summary = parse(summary, name);
+    let keys = |counts: &Value| -> BTreeSet<String> {
+        counts.as_object().unwrap().keys().cloned().collect()
+    };
+    assert_eq!(
+        keys(summary),
+        keys(&serde_json::to_value(Summary::default()).unwrap()),
+        "{name}: expected.summary states every count of the summary and no other key"
+    );
+    let mut counted = Summary::default();
+    for (id, element) in elements {
+        if !element.enabled {
+            counted.disabled += 1;
+            continue;
+        }
+        counted.total += 1;
+        let expectation = &expected[*id];
+        let at = format!("{name}, element {id}");
+        let status: Status = parse(&expectation["status"], &at);
+        let by_override = expectation.get("byOverride") == Some(&json!(true));
+        let count = match (status, by_override) {
+            (Status::Compliant, false) => &mut counted.compliant,
+            (Status::Compliant, true) => &mut counted.compliant_by_override,
+            (Status::NonCompliant, false) => &mut counted.non_compliant,
+            (Status::NonCompliant, true) => &mut counted.non_compliant_by_override,
+            (Status::Incomplete, _) => &mut counted.incomplete,
+            (Status::NotSupported, _) => &mut counted.not_supported,
+            (Status::EntityEvaluated, _) => &mut counted.entity_evaluated,
+            (Status::Excluded, _) => &mut counted.excluded,
+            (Status::NotApplicable, _) => &mut counted.not_applicable,
+        };
+        *count += 1;
+        if expectation["statusCode"] == json!("not-subject-by-statement") {
+            counted.not_applicable_by_statement += 1;
+        }
+        let verdict = matches!(status, Status::Compliant | Status::NonCompliant);
+        if verdict && expectation.get("extendsTable1") == Some(&json!(true)) {
+            counted.extended_beyond_table1 += 1;
+        }
+    }
+    assert_eq!(
+        stated, counted,
+        "{name}: expected.summary is not the count of the statuses stated for the elements (architecture 17.2)"
+    );
+}
+
 /// One case fixture against the contract and the rules. It panics with the
 /// place of the first fault.
 ///
@@ -4034,9 +4487,44 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
 
     for key in case["expected"].as_object().unwrap().keys() {
         assert!(
-            ["basis", "anywhere", "elements"].contains(&key.as_str()),
+            [
+                "basis",
+                "anywhere",
+                "elements",
+                "summary",
+                "configurations",
+                "diagnostics",
+            ]
+            .contains(&key.as_str()),
             "{name}: {key}"
         );
+    }
+    // `Evaluation.configurations` (architecture 7, item 16): the placeholder
+    // engine forms it without a calculation, so the stated list is held
+    // against it.
+    if let Some(stated) = case["expected"].get("configurations") {
+        assert_eq!(
+            *stated,
+            stated_configurations(&evaluate(project).configurations),
+            "{name}: expected.configurations is not the list that the units and their dependences give (architecture 7)"
+        );
+    }
+    // The codes of `Evaluation.diagnostics`, all of them. What the
+    // placeholder engine raises there needs no calculation and is in the
+    // list, but for the notice that nothing is calculated.
+    if let Some(stated) = case["expected"].get("diagnostics") {
+        let stated = strings(stated);
+        for code in &stated {
+            assert!(diagnostic(code), "{name}: diagnostic {code}");
+        }
+        for raised in &evaluate(project).diagnostics {
+            let code = serde_json::to_value(raised.code).unwrap();
+            let code = code.as_str().unwrap();
+            assert!(
+                code == "engine-not-implemented" || stated.iter().any(|stated| stated == code),
+                "{name}: expected.diagnostics lacks {code}, which the project raises without a calculation"
+            );
+        }
     }
     // Diagnostics expected somewhere in the evaluation, on an element
     // or in `Evaluation.diagnostics`, and diagnostics expected nowhere.
@@ -4127,6 +4615,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             expected.contains_key(*element_id),
             "{name}, element {element_id}: no expectation (architecture 22, rule 11)"
         );
+    }
+    if let Some(summary) = case["expected"].get("summary") {
+        check_summary(name, summary, expected, &elements);
     }
     for (element_id, expectation) in expected {
         let at = format!("{name}, element {element_id}");
@@ -4225,8 +4716,12 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 }
                 "options" => {
                     for (option, outcome) in value.as_object().unwrap() {
+                        // An option of Table 1, or a hybrid pair as a
+                        // derived cell names it (architecture 9.2, note 2).
                         assert!(
-                            catalog.options.iter().any(|o| o.id == *option),
+                            catalog.options.iter().any(|o| o.id == *option)
+                                || (catalog.derived_cells.iter())
+                                    .any(|cell| cell.options.contains(option)),
                             "{at}: option {option}"
                         );
                         let availability: Availability = parse(&outcome["availability"], &at);
@@ -4245,6 +4740,13 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                                     "effectivePickup",
                                     "configurations",
                                     "rows",
+                                    "governing",
+                                    "leastRestrictive",
+                                    "voltageKv",
+                                    "limitSecondary",
+                                    "limitInSettingUnit",
+                                    "governingConfigurationId",
+                                    "outcomes",
                                 ]
                                 .contains(&key.as_str()),
                                 "{at}: option key {key}"
@@ -4252,7 +4754,8 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                             match key.as_str() {
                                 // The number of configuration outcomes.
                                 "configurations" => assert!(expected.is_u64(), "{at}"),
-                                // Ids of `OptionResult.rows`.
+                                // Ids of `OptionResult.rows`: the row of
+                                // the option, the two rows of a pair.
                                 "rows" => {
                                     for row in strings(expected) {
                                         assert!(
@@ -4260,6 +4763,53 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                                             "{at}: Table 1 row {row}"
                                         );
                                     }
+                                    if option.contains('+') {
+                                        let pair: Vec<&str> = option.split('+').collect();
+                                        assert_eq!(
+                                            strings(expected),
+                                            pair,
+                                            "{at}: the rows of the pair {option}, the synchronous row first"
+                                        );
+                                    }
+                                }
+                                // Held against each other and against the
+                                // element below (`check_determination`).
+                                "governing" | "leastRestrictive" => {
+                                    assert!(expected.is_boolean(), "{at}: {what}")
+                                }
+                                "governingConfigurationId" => {
+                                    assert!(expected.is_string(), "{at}: {what}")
+                                }
+                                "outcomes" => assert!(expected.is_array(), "{at}: {what}"),
+                                // The voltage of an option that is
+                                // evaluated without a configuration.
+                                "voltageKv" => {
+                                    let decimals = decimals_of(Unit::Kv, 0.0);
+                                    stated_number(&at, &what, expected, decimals);
+                                }
+                                // `Limit.secondary`: the limit at the
+                                // relay terminals, in the unit that
+                                // belongs to the unit of the limit.
+                                "limitSecondary" => {
+                                    let unit = outcome
+                                        .get("unit")
+                                        .unwrap_or_else(|| panic!("{at}: {what} without the unit"));
+                                    let unit = match parse::<Unit>(unit, &at) {
+                                        Unit::APrimary => Unit::ASecondary,
+                                        Unit::OhmPrimary => Unit::OhmSecondary,
+                                        Unit::Kv => Unit::VSecondaryLineToLine,
+                                        other => panic!("{at}: {what} beside a limit in {other:?}"),
+                                    };
+                                    let limit = expected.as_f64().unwrap_or_default();
+                                    stated_number(&at, &what, expected, decimals_of(unit, limit));
+                                }
+                                // `Limit.inSettingUnit` as a number.
+                                "limitInSettingUnit" => {
+                                    assert!(expected.is_number(), "{at}: {what}");
+                                    assert!(
+                                        outcome.get("met").is_some(),
+                                        "{at}: {what} without the outcome"
+                                    );
                                 }
                                 // Only a calculated option has an outcome
                                 // (architecture 10.1).
@@ -4397,9 +4947,10 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     };
                     assert!(value["effective"].is_boolean(), "{at}");
                 }
-                // The counted generating units behind the element, and
-                // the units of its generator zone (`Derivation.zoneUnitIds`).
-                "unitsBehind" | "zoneUnitIds" => {
+                // The counted generating units behind the element, the
+                // units of its generator zone (`Derivation.zoneUnitIds`)
+                // and its relevant units (architecture 7, item 7).
+                "unitsBehind" | "zoneUnitIds" | "relevantUnits" => {
                     for id in strings(value) {
                         assert!(generating_unit(&id), "{at}: {id} is not a generating unit");
                     }
@@ -4440,8 +4991,84 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     }
                     basis = Some(keys);
                 }
+                // `ElementResult.configurations`; held against the
+                // configurations that the units give, below.
+                "configurations" => {
+                    for configuration in value.as_array().unwrap() {
+                        let stated: BTreeSet<&str> = (configuration.as_object().unwrap().keys())
+                            .map(String::as_str)
+                            .collect();
+                        assert_eq!(
+                            stated,
+                            BTreeSet::from(["alsoStandsFor", "id", "inService", "name"]),
+                            "{at}: the keys of a configuration"
+                        );
+                    }
+                }
+                // Held against the options, below (`check_determination`).
+                "governingOption" => assert!(value.is_string(), "{at}: {key}"),
+                "governingBasis" => {
+                    let _: crate::result::GoverningBasis = parse(value, &at);
+                }
+                "optionsMet" => {
+                    for option in strings(value) {
+                        assert!(
+                            expectation["options"].get(&option).is_some(),
+                            "{at}: optionsMet names {option}, which is not stated"
+                        );
+                    }
+                }
+                // `ElementResult.settings` by the id of the setting that
+                // is tested: the value at the relay terminals, and in
+                // primary through the installed and through the programmed
+                // ratios (architecture 11).
+                "settings" => {
+                    for (setting, stated) in value.as_object().unwrap() {
+                        let (secondary, primary) = match setting.as_str() {
+                            "pickup" => (Unit::ASecondary, Unit::APrimary),
+                            "reach" => (Unit::OhmSecondary, Unit::OhmPrimary),
+                            "controlVoltage" => (Unit::VSecondaryLineToLine, Unit::Kv),
+                            other => panic!("{at}: settings: unknown setting \"{other}\""),
+                        };
+                        for (key, number) in stated.as_object().unwrap() {
+                            let what = format!("settings.{setting}.{key}");
+                            let unit = match key.as_str() {
+                                "relaySecondary" => secondary,
+                                "actualPrimary" | "programmedPrimary" => primary,
+                                other => panic!("{at}: settings.{setting}: \"{other}\""),
+                            };
+                            let value = number.as_f64().unwrap_or_default();
+                            stated_number(&at, &what, number, decimals_of(unit, value));
+                        }
+                    }
+                }
+                // The list `diagnostics` is every diagnostic of the element.
+                "diagnosticsComplete" => {
+                    assert_eq!(*value, json!(true), "{at}: {key}");
+                    assert!(
+                        expectation.get("diagnostics").is_some(),
+                        "{at}: diagnosticsComplete without the list"
+                    );
+                }
                 other => panic!("{at}: unknown expectation \"{other}\""),
             }
+        }
+        check_stated_configurations(&at, project, expectation);
+        check_determination(&at, element, expectation);
+        // The register entry `installed-ratios-used` is listed where a
+        // tested setting stands for another primary value through the
+        // installed ratio than through the programmed one (architecture
+        // 11.2), and only there.
+        if let Some(settings) = expectation.get("settings").and_then(Value::as_object) {
+            let differs = (settings.values())
+                .any(|setting| setting["actualPrimary"] != setting["programmedPrimary"]);
+            let listed = strings(&expectation["basis"])
+                .iter()
+                .any(|key| key == "assumption:installed-ratios-used");
+            assert_eq!(
+                listed, differs,
+                "{at}: installed-ratios-used is listed where the installed ratio gives the setting another primary value than the programmed one"
+            );
         }
         if let Some(code) = expectation.get("statusCode").and_then(Value::as_str) {
             let info = catalog
@@ -5221,6 +5848,15 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         if let Some(application) = application {
             let relay_type = relay_type(element);
             let mut cell = cell_options(&catalog, application, relay_type);
+            // A hybrid option is stated by the id of the pair.
+            let pairs: Vec<&str> = (catalog.derived_cells.iter())
+                .filter(|cell| {
+                    cell.application == application && cell.element_types.contains(&relay_type)
+                })
+                .flat_map(|cell| cell.options.iter().map(String::as_str))
+                .filter(|option| option.contains('+'))
+                .collect();
+            let hybrid = !pairs.is_empty();
             let named = entered.and_then(|entered| entered.option.as_deref());
             if let (true, Some(named)) = (elected, named) {
                 assert!(
@@ -5230,8 +5866,13 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             }
             cell.extend(named);
             for option in options.into_iter().flatten().map(|(option, _)| option) {
+                let in_cell = if hybrid && named != Some(option.as_str()) {
+                    pairs.contains(&option.as_str())
+                } else {
+                    cell.contains(&option.as_str())
+                };
                 assert!(
-                    cell.contains(&option.as_str()),
+                    in_cell,
                     "{at}: option {option} is not in the cell of {application:?} for {relay_type:?}"
                 );
             }
@@ -5273,11 +5914,517 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 48);
+    assert_eq!(CASES.len(), 59);
     let paths = written_paths();
     for (name, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();
         check_case(name, &case, &paths);
+    }
+}
+
+/// One element of a scope fixture as architecture 6 and 9 give it: its id,
+/// the application of its relay location, the options of its cell that are
+/// calculated and those that lack an input.
+type ScopeElement = (
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+/// The elements of the scope fixtures, relay by relay. The table is
+/// written from the drawings of the plants and from the rules, not from the
+/// expected blocks: the row of architecture 6 for the place of the CTs, the
+/// cell of architecture 9.2 for the relay type, and an option that lacks an
+/// input where no simulation (architecture 8.7), no measurement of the UAT
+/// (9.5) or no tolerance (14) is entered. The simulations are entered in
+/// `scope-a-single-unit` alone; the measurement of the UAT in (a), (d) and
+/// (f).
+#[rustfmt::skip]
+const SCOPE_ELEMENTS: [(&str, &[ScopeElement]); 11] = [
+    ("scope-a-single-unit", &[
+        // Unit terminals: the unit alone behind the CTs (row 8).
+        ("r-g1-21", "syncGenerator", &["1a", "1b", "1c"], &[]),
+        ("r-g1-51v", "syncGenerator", &["2a", "2b", "2c"], &[]),
+        // Low-voltage side of the GSU, the UAT tap behind it (row 9).
+        ("r-gsu-l-21", "gsuSync", &["7a", "7b", "7c"], &[]),
+        ("r-gsu-l-51", "gsuSync", &["8a", "8b", "8c"], &[]),
+        ("r-gsu-l-67", "gsuSync", &["9a", "9b", "9c"], &[]),
+        // Feeder of the UAT (row 4).
+        ("r-uat-50", "uat", &["13a", "13b"], &[]),
+        ("r-uat-51", "uat", &["13a", "13b"], &[]),
+        // High-voltage side of the GSU and both ends of the line (row 6).
+        ("r-gsu-h-21", "interconnectionSync", &["14a", "14b"], &[]),
+        ("r-gsu-h-51", "interconnectionSync", &["15a", "15b"], &[]),
+        ("r-line-67", "interconnectionSync", &["16a", "16b"], &[]),
+        ("r-rem-21", "interconnectionSync", &["14a", "14b"], &[]),
+    ]),
+    ("scope-b-1x1-shared-bus", &[
+        // One unit of two behind the CTs (row 8); the CTG on neutral CTs.
+        ("r-ctg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg-51v", "syncGenerator", &["3"], &[]),
+        ("r-stg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-stg-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        // Both units behind the CTs (row 9).
+        ("r-gsu-l-21", "gsuSync", &["7a", "7b"], &["7c"]),
+        ("r-gsu-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-51", "uat", &["13a"], &["13b"]),
+        ("r-gsu-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+    ]),
+    ("scope-c-1x1-separate-gsu", &[
+        ("r-ctg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsu1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-gsu1-l-67", "gsuSync", &["9a", "9b"], &["9c"]),
+        ("r-uat-51", "uat", &["13a"], &["13b"]),
+        // The STG alone on its GSU (row 8): the 67 takes the rows of the
+        // GSU (architecture 6, rule 2), the others keep the unit rows.
+        ("r-stg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-stg-51v", "syncGenerator", &["3"], &[]),
+        ("r-stg-67", "gsuSync", &["9a", "9b"], &["9c"]),
+        ("r-gsu1-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-gsu2-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+    ]),
+    ("scope-d-common-hv-bus", &[
+        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-t1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-50", "uat", &["13a", "13b"], &[]),
+        ("r-uat-51", "uat", &["13a", "13b"], &[]),
+        ("r-g2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g2-51v", "syncGenerator", &["3"], &[]),
+        ("r-g3-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g3-51", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-t1-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-t2-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-t3-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+    ]),
+    ("scope-e-separate-interconnections", &[
+        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsu1-l-21", "gsuSync", &["7a", "7b"], &["7c"]),
+        ("r-gsu1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat1-51", "uat", &["13a"], &["13b"]),
+        ("r-gsu1-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-l1-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-l1-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-g2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g2-51v", "syncGenerator", &["3"], &[]),
+        ("r-gsu2-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-l2-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-l2-67", "interconnectionSync", &["16a"], &["16b"]),
+    ]),
+    ("scope-f-2x1", &[
+        ("r-ctg1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-ctg2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-ctg2-51v", "syncGenerator", &["3"], &[]),
+        ("r-stg-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-stg-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsua-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-gsua-l-67", "gsuSync", &["9a", "9b"], &["9c"]),
+        ("r-gsua-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-gsub-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-gsub-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-tie-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-tie-67", "interconnectionSync", &["16a"], &["16b"]),
+        ("r-uat-51", "uat", &["13a", "13b"], &[]),
+    ]),
+    ("scope-g-asynchronous-one-symbol", &[
+        // With one symbol every relay on the generator side carries the
+        // whole zone (row 11): no Option 5b.
+        ("r-f-51", "gsuAsync", &["11"], &[]),
+        ("r-mt-l-21", "gsuAsync", &["10"], &[]),
+        ("r-mt-l-51", "gsuAsync", &["11"], &[]),
+        ("r-mt-l-67", "gsuAsync", &["12"], &[]),
+        ("r-mt-h-51", "interconnectionAsync", &["18"], &[]),
+        ("r-line-21", "interconnectionAsync", &["17"], &[]),
+        ("r-line-67", "interconnectionAsync", &["19"], &[]),
+    ]),
+    ("scope-g-asynchronous-by-feeder", &[
+        // A feeder relay carries one symbol of three (row 10). Option 5b
+        // needs the tolerances, which the 50 of feeder 3 does not have.
+        ("r-f1-51", "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-f1-51v", "asyncGenerator", &["6"], &[]),
+        ("r-f2-21", "asyncGenerator", &["4"], &[]),
+        ("r-f2-51", "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-f3-50", "asyncGenerator", &["5a"], &["5b"]),
+        ("r-f3-51", "asyncGenerator", &["5a", "5b"], &[]),
+        ("r-mt-l-21", "gsuAsync", &["10"], &[]),
+        ("r-mt-l-51", "gsuAsync", &["11"], &[]),
+        ("r-mt-l-67", "gsuAsync", &["12"], &[]),
+        ("r-mt-h-51", "interconnectionAsync", &["18"], &[]),
+        ("r-line-21", "interconnectionAsync", &["17"], &[]),
+        ("r-line-67", "interconnectionAsync", &["19"], &[]),
+    ]),
+    ("scope-h-hybrid-shared-bus", &[
+        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-bess-51", "asyncGenerator", &["5a", "5b"], &[]),
+        // Both types behind the CTs (row 7): the pairs.
+        ("r-gsu-l-21", "gsuHybrid", &["7a+10", "7b+10"], &["7c+10"]),
+        ("r-gsu-l-51", "gsuHybrid", &["8a+11", "8b+11"], &["8c+11"]),
+        ("r-gsu-l-67", "gsuHybrid", &["9a+12", "9b+12"], &["9c+12"]),
+        ("r-uat-51", "uat", &["13a"], &["13b"]),
+        ("r-gsu-h-51", "interconnectionHybrid", &["15a+18"], &["15b+18"]),
+        ("r-line-21", "interconnectionHybrid", &["14a+17"], &["14b+17"]),
+        ("r-line-67", "interconnectionHybrid", &["16a+19"], &["16b+19"]),
+    ]),
+    ("scope-h-hybrid-separate-gsu", &[
+        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-gsu1-l-51", "gsuSync", &["8a", "8b"], &["8c"]),
+        ("r-uat-51", "uat", &["13a"], &["13b"]),
+        ("r-gsu2-l-51", "gsuAsync", &["11"], &[]),
+        ("r-gsu2-l-67", "gsuAsync", &["12"], &[]),
+        // One type behind each transformer relay, both behind the line.
+        ("r-gsu1-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-gsu2-h-51", "interconnectionAsync", &["18"], &[]),
+        ("r-line-21", "interconnectionHybrid", &["14a+17"], &["14b+17"]),
+        ("r-line-67", "interconnectionHybrid", &["16a+19"], &["16b+19"]),
+    ]),
+    ("scope-three-winding-gsu-two-units", &[
+        ("r-g1-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g1-51v", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-g2-21", "syncGenerator", &["1a", "1b"], &["1c"]),
+        ("r-g2-51", "syncGenerator", &["2a", "2b"], &["2c"]),
+        ("r-g2-51v", "syncGenerator", &["3"], &[]),
+        ("r-t-h-51", "interconnectionSync", &["15a"], &["15b"]),
+        ("r-line-21", "interconnectionSync", &["14a"], &["14b"]),
+        ("r-line-67", "interconnectionSync", &["16a"], &["16b"]),
+    ]),
+];
+
+/// Architecture 1.3, check of the scope: every supported arrangement is
+/// evaluated as it is drawn. For every element of every scope fixture: the
+/// project enters no override and no exclusion claim, the expected result
+/// is a verdict with no "not supported" reason and no Error, and the
+/// application and the options are those of `SCOPE_ELEMENTS`, the whole
+/// cell of the application and the relay type.
+#[test]
+fn scope_arrangements_need_no_flag_and_no_override() {
+    let catalog = catalog();
+    assert_eq!(SCOPE_ELEMENTS.map(|(name, _)| name), SCOPE_CASES);
+    let mut not_compliant = Vec::new();
+    for (name, rows) in SCOPE_ELEMENTS {
+        let case = stored_case(name);
+        let project = parse_project(&case["project"].to_string()).unwrap();
+        // The project: every element is enabled and is evaluated as it is
+        // drawn, and nothing but the notice of this build is raised before
+        // the calculation.
+        let mut elements = std::collections::BTreeMap::new();
+        for node in &project.nodes {
+            for element in protective_elements(&node.component) {
+                let at = format!("{name}, element {}", element.id);
+                assert!(element.enabled, "{at}: not enabled");
+                assert!(element.element_override.is_none(), "{at}: an override");
+                assert!(element.exclusion.is_none(), "{at}: an exclusion claim");
+                elements.insert(element.id.as_str(), element);
+            }
+        }
+        for raised in &evaluate(&project).diagnostics {
+            assert_eq!(
+                raised.code,
+                crate::catalog::DiagnosticCode::EngineNotImplemented,
+                "{name}: {}",
+                raised.message
+            );
+        }
+        assert_eq!(case["expected"]["diagnostics"], json!([]), "{name}");
+
+        // The table names every element of the plant and no other.
+        let listed: Vec<&str> = rows.iter().map(|row| row.0).collect();
+        assert_eq!(
+            listed.iter().copied().collect::<BTreeSet<_>>(),
+            elements.keys().copied().collect::<BTreeSet<_>>(),
+            "{name}: the elements of the table and of the project"
+        );
+        assert_eq!(listed.len(), elements.len(), "{name}: an element twice");
+
+        for (id, application, calculated, lacking) in rows {
+            let at = format!("{name}, element {id}");
+            let expectation = &case["expected"]["elements"][*id];
+            let status = expectation["status"].as_str().unwrap_or_default();
+            assert!(
+                ["compliant", "nonCompliant"].contains(&status),
+                "{at}: the status {status} is no verdict"
+            );
+            if status != "compliant" {
+                not_compliant.push((name, *id, expectation["statusCode"].clone()));
+            }
+            assert_eq!(expectation["notSupported"], json!([]), "{at}");
+            assert!(expectation.get("overrideResult").is_none(), "{at}");
+            for key in strings(&expectation["basis"]) {
+                let kind = key.split(':').next().unwrap_or_default();
+                assert!(
+                    !["override", "elected", "exclusion"].contains(&kind),
+                    "{at}: the basis key {key}"
+                );
+            }
+            // Every diagnostic of the element is stated, and none is an
+            // Error.
+            assert_eq!(expectation["diagnosticsComplete"], json!(true), "{at}");
+            for code in strings(&expectation["diagnostics"]) {
+                let info = (catalog.diagnostics.iter())
+                    .find(|info| json!(info.code) == json!(code))
+                    .unwrap_or_else(|| panic!("{at}: diagnostic {code}"));
+                assert_ne!(info.severity, Severity::Error, "{at}: the Error {code}");
+            }
+
+            assert_eq!(expectation["application"], json!(application), "{at}");
+            let options = expectation["options"].as_object().unwrap();
+            let with = |availability: &str| -> BTreeSet<&str> {
+                (options.iter())
+                    .filter(|(_, outcome)| outcome["availability"] == json!(availability))
+                    .map(|(option, _)| option.as_str())
+                    .collect()
+            };
+            let set = |options: &[&'static str]| -> BTreeSet<&str> {
+                options.iter().copied().collect()
+            };
+            assert_eq!(with("available"), set(calculated), "{at}: calculated");
+            assert_eq!(with("missingInputs"), set(lacking), "{at}: missing an input");
+            assert_eq!(options.len(), calculated.len() + lacking.len(), "{at}");
+            // The two lists are the cell of the application and the relay
+            // type (architecture 9.2), all of it.
+            let application: Application = parse(&json!(application), &at);
+            let relay_type = relay_type(elements[id]);
+            let cell: BTreeSet<&str> = (catalog.derived_cells.iter())
+                .filter(|cell| {
+                    cell.application == application && cell.element_types.contains(&relay_type)
+                })
+                .flat_map(|cell| cell.options.iter().map(String::as_str))
+                .collect();
+            let stated: BTreeSet<&str> = options.keys().map(String::as_str).collect();
+            assert_eq!(stated, cell, "{at}: the cell of {application:?}, {relay_type:?}");
+        }
+
+        // Nothing rests on the user's determination and nothing is left
+        // without a verdict.
+        let summary = &case["expected"]["summary"];
+        assert_eq!(summary["total"], json!(rows.len()), "{name}");
+        for count in [
+            "compliantByOverride",
+            "nonCompliantByOverride",
+            "incomplete",
+            "notSupported",
+            "entityEvaluated",
+            "excluded",
+            "notApplicable",
+            "notApplicableByStatement",
+            "disabled",
+        ] {
+            assert_eq!(summary[count], json!(0), "{name}: {count}");
+        }
+    }
+    // One element of the set shows a setting that meets no option: the 21
+    // of CTG1 in the 2x1, whose reach suits one configuration and not the
+    // governing one. Every other element is Compliant.
+    assert_eq!(
+        not_compliant,
+        [("scope-f-2x1", "r-ctg1-21", json!("meets-no-option"))]
+    );
+
+    // The wind plant drawn with one symbol and drawn by feeder (architecture
+    // 6, checks): the elements at the main transformer and on the line have
+    // the same application and the same limits in both drawings.
+    let one = stored_case("scope-g-asynchronous-one-symbol");
+    let by_feeder = stored_case("scope-g-asynchronous-by-feeder");
+    let mut compared = 0;
+    for (id, in_one) in one["expected"]["elements"].as_object().unwrap() {
+        if id.starts_with("r-f-") {
+            continue;
+        }
+        let in_other = &by_feeder["expected"]["elements"][id];
+        assert_eq!(in_one["application"], in_other["application"], "{id}");
+        for (option, outcome) in in_one["options"].as_object().unwrap() {
+            for key in ["limit", "unit", "limitSecondary", "limitInSettingUnit", "met"] {
+                assert!(!outcome[key].is_null(), "{id}, option {option}: {key}");
+                assert_eq!(
+                    outcome[key], in_other["options"][option][key],
+                    "{id}, option {option}: {key} in the two drawings"
+                );
+            }
+            compared += 1;
+        }
+    }
+    assert_eq!(compared, 6);
+}
+
+/// The configurations in the expected block of every element of
+/// `scope-f-2x1` and of `vb18-twelve-feeders` are those that
+/// `element_configurations` gives for the units behind and the relevant
+/// units the fixture states (architecture 7), and for the 2x1 they are
+/// those of the table of the worked plants.
+#[test]
+fn expected_configurations_are_those_the_units_give() {
+    // "Name [also name, name]" for every configuration an element states.
+    fn lines(expectation: &Value) -> Vec<String> {
+        (expectation["configurations"].as_array().unwrap().iter())
+            .map(|configuration| {
+                let name = configuration["name"].as_str().unwrap();
+                let also: Vec<&str> = (configuration["alsoStandsFor"].as_array().unwrap().iter())
+                    .map(|other| other["name"].as_str().unwrap())
+                    .collect();
+                if also.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{name} [also {}]", also.join(", "))
+                }
+            })
+            .collect()
+    }
+    for name in ["scope-f-2x1", "vb18-twelve-feeders"] {
+        let case = stored_case(name);
+        let project = parse_project(&case["project"].to_string()).unwrap();
+        let mut checked = 0;
+        for (id, expectation) in case["expected"]["elements"].as_object().unwrap() {
+            let at = format!("{name}, element {id}");
+            // Options 13a and 13b are evaluated once, without a
+            // configuration (architecture 7, item 12).
+            if expectation["application"] == json!("uat") {
+                assert!(expectation.get("configurations").is_none(), "{at}");
+                continue;
+            }
+            assert!(
+                (expectation["configurations"].as_array()).is_some_and(|list| !list.is_empty()),
+                "{at}: no configuration is stated"
+            );
+            check_stated_configurations(&at, &project, expectation);
+            checked += 1;
+        }
+        assert!(checked >= 2, "{name}");
+    }
+
+    // The 2x1 (architecture 7, worked plants): STG runs only with CTG1 or
+    // CTG2, nothing else is entered.
+    let case = stored_case("scope-f-2x1");
+    assert_eq!(
+        case["project"]["operatingConfigurations"],
+        json!({
+            "dependences": [{ "unit": "stg", "runsOnlyWith": ["ctg1", "ctg2"] }],
+            "changes": [],
+        })
+    );
+    let states: Vec<&str> = (case["expected"]["configurations"]["groups"][0]["states"]
+        .as_array()
+        .unwrap()
+        .iter())
+    .map(|state| {
+        assert_eq!(state["evaluated"], json!(true));
+        state["name"].as_str().unwrap()
+    })
+    .collect();
+    assert_eq!(
+        states,
+        [
+            "Simple cycle CTG1",
+            "Simple cycle CTG2",
+            "Simple cycle CTG1 + CTG2",
+            "1x1 with CTG1",
+            "1x1 with CTG2",
+            "2x1",
+        ]
+    );
+    let at_ctg1 = [
+        "Simple cycle CTG1 + CTG2 [also 2x1]",
+        "Simple cycle CTG1 [also 1x1 with CTG1]",
+    ];
+    let at_stg = ["1x1 with CTG1 [also 1x1 with CTG2, 2x1]"];
+    let at_gsu_a = [
+        "Simple cycle CTG1 + CTG2 [also 2x1]",
+        "Simple cycle CTG1 [also 1x1 with CTG1]",
+        "Simple cycle CTG2 [also 1x1 with CTG2]",
+    ];
+    let tie_line = [
+        "2x1",
+        "Simple cycle CTG1 + CTG2",
+        "1x1 with CTG1",
+        "1x1 with CTG2",
+        "Simple cycle CTG1",
+        "Simple cycle CTG2",
+    ];
+    let table: [(&str, &[&str]); 7] = [
+        ("r-ctg1-21", &at_ctg1),
+        ("r-ctg1-51v", &at_ctg1),
+        // Option 3 reads the unit behind the element alone.
+        (
+            "r-ctg2-51v",
+            &["Simple cycle CTG2 [also Simple cycle CTG1 + CTG2, 1x1 with CTG2, 2x1]"],
+        ),
+        ("r-stg-21", &at_stg),
+        ("r-gsub-h-51", &at_stg),
+        ("r-gsua-l-51", &at_gsu_a),
+        ("r-tie-21", &tie_line),
+    ];
+    for (id, list) in table {
+        let expectation = &case["expected"]["elements"][id];
+        assert_eq!(lines(expectation), list, "scope-f-2x1, element {id}");
+    }
+    // On the tie line the 2x1 governs.
+    let tie = &case["expected"]["elements"]["r-tie-67"]["options"]["16a"];
+    assert_eq!(tie["governingConfigurationId"], json!("ctg1+ctg2+stg"));
+
+    // Twelve feeder symbols: one configuration, every feeder in service.
+    let case = stored_case("vb18-twelve-feeders");
+    for id in ["rt-51", "rt-21"] {
+        let expectation = &case["expected"]["elements"][id];
+        assert_eq!(lines(expectation), ["Asynchronous resources"], "{id}");
+        assert_eq!(
+            expectation["configurations"][0]["inService"].as_array().unwrap().len(),
+            12,
+            "{id}"
+        );
+    }
+}
+
+/// Architecture 2: the built-in examples are the projects of the scope
+/// fixtures, one starting template for each supported arrangement, read
+/// from the files of those fixtures. Each loads without a warning and
+/// carries no confirmation record.
+#[test]
+fn example_projects_are_the_scope_fixtures() {
+    let examples = example_projects();
+    let ids: Vec<&str> = examples.iter().map(|example| example.id.as_str()).collect();
+    assert_eq!(ids, SCOPE_CASES);
+    let mut titles = BTreeSet::new();
+    for example in &examples {
+        let id = &example.id;
+        // The project is that of the fixture, key for key as the file
+        // holds it: the file is a complete project of the current version.
+        let case = stored_case(id);
+        assert_eq!(
+            serde_json::to_value(&example.project).unwrap(),
+            case["project"],
+            "{id}: the example is not the project of the fixture as the file writes it"
+        );
+        // It loads as the interface loads it: no warning, no migration.
+        let loaded = load_project(&serde_json::to_string(&example.project).unwrap()).unwrap();
+        assert_eq!(loaded.warnings, [], "{id}");
+        assert_eq!(loaded.migrated_from, None, "{id}");
+        assert_eq!(loaded.project, example.project, "{id}");
+        assert!(example.project.migration_notes.is_empty(), "{id}");
+        // A template is not a confirmed plant.
+        assert!(example.project.confirmation.is_none(), "{id}");
+        assert_eq!(
+            confirmation_state(&example.project),
+            ConfirmationState::NotConfirmed,
+            "{id}"
+        );
+        // What the user sees in the list: a name of its own and one line.
+        assert!(!example.title.trim().is_empty(), "{id}: no name");
+        assert!(titles.insert(example.title.as_str()), "{id}: the name is used twice");
+        let description = example.description.trim();
+        assert!(
+            !description.is_empty() && !description.contains('\n'),
+            "{id}: the description is one line"
+        );
     }
 }
 
@@ -8366,6 +9513,13 @@ fn the_tool_says_the_user_and_not_the_engineer() {
 
     // The catalogue, as the interface receives it.
     assert_eq!(found(&serde_json::to_string(&catalog()).unwrap()), none);
+
+    // The built-in examples with their names, their descriptions and
+    // every text of their projects.
+    assert_eq!(
+        found(&serde_json::to_string(&example_projects()).unwrap()),
+        none
+    );
 
     // The migration: every message that a stored version 1 file gives,
     // and the source of the step with the messages no stored file gives.

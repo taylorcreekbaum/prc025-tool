@@ -124,9 +124,100 @@ pub fn default_components() -> Vec<model::Component> {
     ]
 }
 
-/// Built-in example projects. This build holds none.
+/// The built-in examples, in the order of the list the user sees: the id
+/// of a scope fixture (architecture 1.3), the file of that fixture, and the
+/// name and the one-line description of the example.
+const EXAMPLES: &[(&str, &str, &str, &str)] = &[
+    (
+        "scope-a-single-unit",
+        include_str!("../tests/fixtures/cases/scope-a-single-unit.json"),
+        "One synchronous unit",
+        "A steam unit with its GSU, a unit auxiliary transformer and one line to the grid.",
+    ),
+    (
+        "scope-b-1x1-shared-bus",
+        include_str!("../tests/fixtures/cases/scope-b-1x1-shared-bus.json"),
+        "1x1 combined cycle on one generator bus",
+        "Combustion turbine and steam turbine on one generator bus with one GSU.",
+    ),
+    (
+        "scope-c-1x1-separate-gsu",
+        include_str!("../tests/fixtures/cases/scope-c-1x1-separate-gsu.json"),
+        "1x1 combined cycle with two GSUs",
+        "Combustion turbine and steam turbine, each on its own GSU, on one high-voltage bus.",
+    ),
+    (
+        "scope-d-common-hv-bus",
+        include_str!("../tests/fixtures/cases/scope-d-common-hv-bus.json"),
+        "Several units on one high-voltage bus",
+        "Three independent units, each on its own GSU, with one line to the grid.",
+    ),
+    (
+        "scope-e-separate-interconnections",
+        include_str!("../tests/fixtures/cases/scope-e-separate-interconnections.json"),
+        "Two units with separate lines",
+        "Two units on one site, each with its own GSU and its own line to the grid.",
+    ),
+    (
+        "scope-f-2x1",
+        include_str!("../tests/fixtures/cases/scope-f-2x1.json"),
+        "2x1 combined cycle",
+        "Two combustion turbines on one GSU and the steam turbine on another, with the six operating states of the block.",
+    ),
+    (
+        "scope-g-asynchronous-one-symbol",
+        include_str!("../tests/fixtures/cases/scope-g-asynchronous-one-symbol.json"),
+        "Wind plant, one symbol",
+        "A wind plant drawn with one symbol for all turbines behind the main transformer.",
+    ),
+    (
+        "scope-g-asynchronous-by-feeder",
+        include_str!("../tests/fixtures/cases/scope-g-asynchronous-by-feeder.json"),
+        "Wind plant, by collector feeder",
+        "The same wind plant drawn with its three collector feeders and their relays.",
+    ),
+    (
+        "scope-h-hybrid-shared-bus",
+        include_str!("../tests/fixtures/cases/scope-h-hybrid-shared-bus.json"),
+        "Hybrid plant on one generator bus",
+        "A gas turbine and battery storage on one generator bus with one GSU.",
+    ),
+    (
+        "scope-h-hybrid-separate-gsu",
+        include_str!("../tests/fixtures/cases/scope-h-hybrid-separate-gsu.json"),
+        "Hybrid plant with two GSUs",
+        "A synchronous unit and a solar plant, each on its own GSU, on one high-voltage bus.",
+    ),
+    (
+        "scope-three-winding-gsu-two-units",
+        include_str!("../tests/fixtures/cases/scope-three-winding-gsu-two-units.json"),
+        "Two units on a three-winding GSU",
+        "Two units on the two low-voltage windings of one three-winding GSU.",
+    ),
+];
+
+/// Built-in example projects: one starting template for each supported
+/// arrangement (architecture 1.3 and 2). The projects are those of the
+/// scope fixtures and are read from the files of those fixtures, so that an
+/// example is a plant the tests hold against the rules. An example carries
+/// no confirmation record: the user who starts from it confirms the plant
+/// information of the plant it becomes.
 pub fn example_projects() -> Vec<ExampleProject> {
-    Vec::new()
+    EXAMPLES
+        .iter()
+        .map(|(id, file, title, description)| {
+            let case: serde_json::Value =
+                serde_json::from_str(file).expect("a case file is JSON");
+            let project = parse_project(&case["project"].to_string())
+                .expect("the project of a scope fixture loads");
+            ExampleProject {
+                id: (*id).to_string(),
+                title: (*title).to_string(),
+                description: (*description).to_string(),
+                project,
+            }
+        })
+        .collect()
 }
 
 /// Evaluate a project against PRC-025-2, Table 1. Total: the function
