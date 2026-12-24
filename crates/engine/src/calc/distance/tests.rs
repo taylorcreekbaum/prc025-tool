@@ -1112,8 +1112,20 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
     // taken to touch: decided on the computed numbers alone, the element
     // would not operate at all on a ray on which it does.
     for (diameter, offset, mta, theta, exact) in [
-        (13.6, 6.0, 90.0, 57.910_048_743_719_7, 10.844_353_456_519_622),
-        (13.6, 6.0, 90.0, 122.089_951_256_280_3, 10.844_353_456_519_622),
+        (
+            13.6,
+            6.0,
+            90.0,
+            57.910_048_743_719_7,
+            10.844_353_456_519_622,
+        ),
+        (
+            13.6,
+            6.0,
+            90.0,
+            122.089_951_256_280_3,
+            10.844_353_456_519_622,
+        ),
         (6.3, 2.6, 85.0, 51.781_999_094_089_41, 4.810_405_397_946_461),
         (3.97, 0.8, 85.0, 39.541_150_976_016_4, 1.953_458_490_666_386),
         (12.3, 4.7, 13.3, 47.828_790_273_154_64, 8.938_680_059_837_19),
@@ -2723,7 +2735,10 @@ fn assert_closed_line(line: &Polyline) {
     assert!(line.closed && !line.open_ended, "{line:?}");
     assert!(line.points.len() >= 3, "{line:?}");
     assert_eq!(line.points.first(), line.points.last(), "{line:?}");
-    assert!(line.points.iter().all(|p| p.r.is_finite() && p.x.is_finite()));
+    assert!(line
+        .points
+        .iter()
+        .all(|p| p.r.is_finite() && p.x.is_finite()));
 }
 
 #[track_caller]
@@ -3104,7 +3119,11 @@ fn blinders_and_load_region_lines_are_clipped() {
             assert_close(p.r.hypot(p.x), 30.0, 1.0e-12);
         }
         let (a, b) = (line.points[0], line.points[1]);
-        assert_close((b.r - a.r).hypot(b.x - a.x), 2.0 * 500.0_f64.sqrt(), 1.0e-12);
+        assert_close(
+            (b.r - a.r).hypot(b.x - a.x),
+            2.0 * 500.0_f64.sqrt(),
+            1.0e-12,
+        );
     }
     assert_eq!(wide(29.999).len(), 2);
     // At the clip radius the line only touches the circle, and beyond it
@@ -3409,13 +3428,22 @@ fn no_line_of_an_outline_is_open_however_thin_the_region() {
         }
 
         // A polygon that thin: a bar along the R axis.
-        let bar = [(-1.0, 0.0), (9.0, 0.0), (9.0, 10.0 * width), (-1.0, 10.0 * width)];
+        let bar = [
+            (-1.0, 0.0),
+            (9.0, 0.0),
+            (9.0, 10.0 * width),
+            (-1.0, 10.0 * width),
+        ];
         let plot = built(&polygon(&bar)).plot(30.0).unwrap();
         assert_eq!(plot.characteristic.len(), 1, "width {width}");
         let outline = &plot.characteristic[0];
         assert_closed_loop(outline);
         assert_eq!(outline.points.len(), 5);
-        assert_close(0.5 * twice_loop_area(outline), 100.0 * width, 1.0e-9 * width);
+        assert_close(
+            0.5 * twice_loop_area(outline),
+            100.0 * width,
+            1.0e-9 * width,
+        );
         // Entered clockwise it is the same loop, the inside on its left.
         let mut clockwise = bar;
         clockwise.reverse();
@@ -3521,7 +3549,11 @@ fn parts_joined_by_a_neck_too_narrow_for_the_drawing_are_two_loops() {
     let t = c.ray_test(21.801_409_486_351_81).unwrap();
     assert_eq!(t.intervals.len(), 3, "{t:?}");
     assert_close(t.intervals[1][0], 29.0_f64.sqrt(), 1.0e-12);
-    assert_close(t.intervals[1][1] - t.intervals[1][0], 2.692_582_4e-9, 1.0e-13);
+    assert_close(
+        t.intervals[1][1] - t.intervals[1][0],
+        2.692_582_4e-9,
+        1.0e-13,
+    );
     assert_close(t.reach, 116.0_f64.sqrt(), 1.0e-12);
 }
 
@@ -4098,6 +4130,17 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
     assert_eq!(ray(&bar, 0.0).reach, 9.0);
     let thin = polygon(&[(1.1, 0.7), (2.3, 1.9), (3.4, 3.000_000_1)]);
     assert!(ray(&thin, 40.0).reach > 2.9);
+    // The bound is the rounding of the area and no more: with the third
+    // point 1e-13 ohm off the line the triangle encloses 6e-14 square ohm,
+    // six times what the rounding of its 2e1 square ohm of products can
+    // hide, and it is a polygon.
+    for off_the_line in [1.0e-13, 1.0e-12, 1.0e-10] {
+        let third = (3.4, 3.0 + off_the_line);
+        assert!(
+            characteristic(&polygon(&[(1.1, 0.7), (2.3, 1.9), third])).is_ok(),
+            "{off_the_line}"
+        );
+    }
 
     // Edges that touch without crossing are not reported as crossing: what
     // is inside such a polygon depends on a convention the rules do not
@@ -4474,7 +4517,10 @@ fn scaled_settings_refuses_a_length_it_would_lose() {
     assert_eq!(scaled_settings(&mho(1.0e100, 0.0, 85.0), 1.0e100), lost);
     assert_eq!(scaled_settings(&mho(8.0, 0.0, 85.0), 1.0e-160), lost);
     assert_eq!(scaled_settings(&mho(8.0, 0.5, 85.0), 1.0e-150), lost);
-    assert_eq!(scaled_settings(&mho_diameter(8.0, -2.0, 85.0), 1.0e150), lost);
+    assert_eq!(
+        scaled_settings(&mho_diameter(8.0, -2.0, 85.0), 1.0e150),
+        lost
+    );
     assert_eq!(
         scaled_settings(&quad(1.0, 0.0, 1.0e-100, 85.0), 1.0e-100),
         lost

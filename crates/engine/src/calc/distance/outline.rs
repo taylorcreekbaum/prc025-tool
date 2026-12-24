@@ -549,7 +549,11 @@ impl Corners {
                 if ccw {
                     points.extend(arc_samples(c, r, from, to, full, self.snap));
                 } else {
-                    points.extend(arc_samples(c, r, to, from, full, self.snap).into_iter().rev());
+                    points.extend(
+                        arc_samples(c, r, to, from, full, self.snap)
+                            .into_iter()
+                            .rev(),
+                    );
                 }
             }
             points.push(to);
@@ -572,7 +576,11 @@ impl Characteristic {
         let snap = SNAP * self.extent;
         let mut points = match &self.shape {
             Shape::Round {
-                discs, axis, zf, zr, ..
+                discs,
+                axis,
+                zf,
+                zr,
+                ..
             } => match discs.as_slice() {
                 // One circle: its points at the whole multiples of 5
                 // degrees, from 0 degrees round.
@@ -829,14 +837,10 @@ impl Characteristic {
                 .collect();
             while let Some(at) = walk.last().map(|piece| piece.to) {
                 if let Some(start) = walk.iter().position(|piece| piece.from == at) {
-                    let chain = walk.split_off(start);
-                    let line = corners.closed_line(&chain);
-                    // Two straight pieces, there and back, enclose nothing,
-                    // and a line of two points is a circle smaller than the
+                    let line = corners.closed_line(&walk.split_off(start));
+                    // A line of two points is a circle smaller than the
                     // resolution of the drawing.
-                    let there_and_back =
-                        chain.len() <= 2 && chain.iter().all(|piece| piece.path == Path::Line);
-                    if line.points.len() > 2 && !there_and_back {
+                    if line.points.len() > 2 {
                         loops.push(line);
                     }
                 } else if let Some(next) = unused.iter_mut().find_map(|slot| {
