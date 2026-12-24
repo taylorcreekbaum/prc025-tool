@@ -1,0 +1,822 @@
+{
+ "id": "m02-two-export-lines-override",
+ "title": "Two export lines with the choice parallel-export-paths set to notEvaluated: NotSupported without an override, 'Compliant (override)' with the application and the units named by the user",
+ "source": "Simplification plan 6.2, mechanism m02; architecture 5.3, 8.1, 8.7, 16.3 (parallel-paths) and 16.4",
+ "notes": "The plant of fixture m01-two-export-lines-all-generation with the compliance choice parallel-export-paths set to notEvaluated. The cut of each line relay does not split the network (architecture 5.3, case 1; row 3 of architecture 6), and under this option the tool names no generation for a relay on one of several export paths. r-l1-21 has no override: it is NotSupported with the reason parallel-paths, nothing is calculated for it and it has no option. r-l2-51 carries an override of kind calculation with application = interconnectionSync and unitsBehind = Unit 1, its reason, author and date; no reference is required, because neither a criterion nor a voltage is entered (architecture 16.4, rule 5). The override supplies what the reason left open (architecture 16.3): the reason is lifted and stays in the result, marked as lifted. The class is that of the selected application, the relay location node is the first node of the cut in file order, and the nominal voltage is taken there (architecture 8.1, an element evaluated without a split). Option 15a at 293.25 kV with Unit 1 as the generation of the criterion gives 2619.3 A; the pickup of 3000.0 A meets it by 14.5 %. Without a split the place of a simulation cannot be checked, so Option 15b is evaluated from an entered criterion and an entered voltage only: it is missingInputs, and the missing inputs name elementOverride.load and elementOverride.voltageKv (architecture 8.7). Where the result records the override: the status reads 'Compliant (override)', the summary counts the element in compliantByOverride and not in compliant, overrideResult names the entered fields and the outcome without the override (NotSupported, parallel-paths), the element lists override:r-l2-51, and the interface and the report show the notice on an override beside it (architecture 16.4; the text is held once in the catalogue). The choice is in the record as selected by the user and is listed on both elements; under notEvaluated it does not extend Table 1, so no status carries the mark.",
+ "project": {
+  "schemaVersion": 2,
+  "savedBy": null,
+  "info": {
+   "facilityName": "Example plant: one unit, two export lines",
+   "entityName": "",
+   "ncrId": "",
+   "functions": [
+    "generatorOwner"
+   ],
+   "region": "",
+   "transmissionPlanner": "",
+   "capabilityReference": "",
+   "documentNumber": "",
+   "revision": "",
+   "studyDate": "",
+   "preparedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "reviewedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "approvedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "revisionHistory": [],
+   "notes": ""
+  },
+  "study": {
+   "restraintEvaluation": null,
+   "capabilitySum": null,
+   "reactiveWithSynchronous": null,
+   "parallelExportPaths": "notEvaluated"
+  },
+  "operatingConfigurations": {
+   "dependences": [],
+   "changes": []
+  },
+  "assumptions": [],
+  "basisNotes": [],
+  "confirmation": null,
+  "migrationNotes": [],
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "Transmission system",
+    "x": 0.0,
+    "y": 0.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "bus-sys",
+    "name": "345 kV system bus",
+    "x": 0.0,
+    "y": 60.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 345.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "line1",
+    "name": "Line 1",
+    "x": 0.0,
+    "y": 120.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "line",
+     "nominalKv": 345.0,
+     "length": "12 mi"
+    }
+   },
+   {
+    "id": "ct-l1",
+    "name": "CT-L1",
+    "x": 0.0,
+    "y": 180.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 2000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "line2",
+    "name": "Line 2",
+    "x": 0.0,
+    "y": 240.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "line",
+     "nominalKv": 345.0,
+     "length": "12 mi"
+    }
+   },
+   {
+    "id": "ct-l2",
+    "name": "CT-L2",
+    "x": 0.0,
+    "y": 300.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 2000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "bus-hv",
+    "name": "345 kV plant bus",
+    "x": 0.0,
+    "y": 360.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 345.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "gsu",
+    "name": "GSU",
+    "x": 0.0,
+    "y": 420.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 345.0,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5,
+      "positionLabel": "3",
+      "evidenceReference": "Tap position record",
+      "evidenceDate": "2025-04-02"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     },
+     "vectorGroup": "YNd1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "bus-gen",
+    "name": "22 kV generator bus",
+    "x": 0.0,
+    "y": 480.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 22.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "g1",
+    "name": "Unit 1",
+    "x": 0.0,
+    "y": 540.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null,
+     "capabilityReference": "Capability reported to the Transmission Planner",
+     "capabilityDate": "2025-06-10",
+     "fieldForcing": null
+    }
+   },
+   {
+    "id": "vt-hv",
+    "name": "VT-HV",
+    "x": -120.0,
+    "y": 600.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 345000.0,
+     "ratioSecondary": 115.0,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "r-l1",
+    "name": "R-L1",
+    "x": 320.0,
+    "y": 660.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Line protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 2000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 3000.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-l1-21",
+       "label": "21",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "offsetForm": "forwardReachAndReverseOffset",
+        "reach": 9.0,
+        "offset": 0.0,
+        "resistiveReach": null,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "comparatorAngleDeg": null,
+        "polygon": [],
+        "loadEncroachment": null,
+        "blinders": null
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-l2",
+    "name": "R-L2",
+    "x": 320.0,
+    "y": 720.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Overcurrent protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 2000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-l2-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 3000.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": {
+        "kind": "calculation",
+        "application": "interconnectionSync",
+        "option": null,
+        "unitsBehind": [
+         "g1"
+        ],
+        "load": null,
+        "voltageKv": null,
+        "statementType": null,
+        "reason": "Line 2 carries the whole output of Unit 1 while Line 1 is out of service",
+        "reference": "",
+        "by": "A. Reviewer",
+        "date": "2026-03-02"
+       },
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "bus-sys",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "bus-sys",
+     "port": "p1"
+    },
+    "to": {
+     "node": "line1",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "line1",
+     "port": "b"
+    },
+    "to": {
+     "node": "ct-l1",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "ct-l1",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "bus-sys",
+     "port": "p2"
+    },
+    "to": {
+     "node": "line2",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "line2",
+     "port": "b"
+    },
+    "to": {
+     "node": "ct-l2",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "ct-l2",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p2"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p8",
+    "kind": "power",
+    "from": {
+     "node": "bus-hv",
+     "port": "p1"
+    },
+    "to": {
+     "node": "gsu",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p9",
+    "kind": "power",
+    "from": {
+     "node": "gsu",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-gen",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p10",
+    "kind": "power",
+    "from": {
+     "node": "bus-gen",
+     "port": "p1"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p11",
+    "kind": "power",
+    "from": {
+     "node": "vt-hv",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p3"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s1",
+    "kind": "signal",
+    "from": {
+     "node": "ct-l1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-l1",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s2",
+    "kind": "signal",
+    "from": {
+     "node": "vt-hv",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-l1",
+     "port": "v"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s3",
+    "kind": "signal",
+    "from": {
+     "node": "ct-l2",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-l2",
+     "port": "i"
+    },
+    "waypoints": []
+   }
+  ],
+  "annotations": []
+ },
+ "expected": {
+  "summary": {
+   "total": 2,
+   "compliant": 0,
+   "compliantByOverride": 1,
+   "nonCompliant": 0,
+   "nonCompliantByOverride": 0,
+   "incomplete": 0,
+   "notSupported": 1,
+   "entityEvaluated": 0,
+   "excluded": 0,
+   "notApplicable": 0,
+   "notApplicableByStatement": 0,
+   "extendedBeyondTable1": 0,
+   "disabled": 0
+  },
+  "configurations": {
+   "dependences": [],
+   "groups": [
+    {
+     "units": [
+      "g1"
+     ],
+     "states": [
+      {
+       "id": "g1",
+       "name": "Unit 1",
+       "inService": [
+        "g1"
+       ],
+       "evaluated": true,
+       "reason": "",
+       "realPower": [
+        {
+         "unit": "g1",
+         "mw": 700.0,
+         "entered": false,
+         "reference": ""
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "basis": {
+   "choice:parallel-export-paths": {
+    "source": "userSelected",
+    "state": "notEvaluated"
+   },
+   "configurations": {
+    "source": "softwareDefault",
+    "state": "generated"
+   },
+   "override:r-l2-51": {
+    "source": "userSelected"
+   }
+  },
+  "diagnostics": [],
+  "elements": {
+   "r-l1-21": {
+    "status": "notSupported",
+    "statusCode": "not-supported",
+    "extendsTable1": false,
+    "notSupported": [
+     "parallel-paths"
+    ],
+    "split": "bothSidesReachGrid",
+    "applicationRule": 3,
+    "cutDeviceIds": [
+     "ct-l1"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "choice:parallel-export-paths",
+     "assumption:switching-state-as-drawn"
+    ]
+   },
+   "r-l2-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "statusText": "Compliant (override)",
+    "byOverride": true,
+    "extendsTable1": false,
+    "notSupported": [
+     "parallel-paths"
+    ],
+    "notSupportedLifted": [
+     "parallel-paths"
+    ],
+    "split": "bothSidesReachGrid",
+    "locationClass": "interconnection",
+    "applicationRule": 3,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-l2"
+    ],
+    "unitsBehind": [
+     "g1"
+    ],
+    "relevantUnits": [
+     "g1"
+    ],
+    "configurations": [
+     {
+      "id": "g1",
+      "name": "Unit 1",
+      "inService": [
+       "g1"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "settings": {
+     "pickup": {
+      "relaySecondary": 7.5,
+      "actualPrimary": 3000.0,
+      "programmedPrimary": 3000.0
+     }
+    },
+    "options": {
+     "15a": {
+      "availability": "available",
+      "rows": [
+       "15a"
+      ],
+      "limit": 2619.3,
+      "unit": "aPrimary",
+      "limitSecondary": 6.548,
+      "limitInSettingUnit": 2619.3,
+      "met": true,
+      "marginPercent": 14.5,
+      "governingConfigurationId": "g1",
+      "outcomes": [
+       {
+        "configurationId": "g1",
+        "voltageKv": 293.25,
+        "voltagePu": 0.85,
+        "load": {
+         "pMw": 805.0,
+         "qMvar": 1059.22,
+         "sMva": 1330.4,
+         "angleDeg": 52.77
+        },
+        "limit": 2619.3,
+        "met": true,
+        "marginPercent": 14.5,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "15b": {
+      "availability": "missingInputs",
+      "rows": [
+       "15b"
+      ]
+     }
+    },
+    "governingOption": "15a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "15a"
+    ],
+    "missing": [
+     {
+      "at": "r-l2-51",
+      "path": "elementOverride.load"
+     },
+     {
+      "at": "r-l2-51",
+      "path": "elementOverride.voltageKv"
+     }
+    ],
+    "overrideResult": {
+     "kind": "calculation",
+     "selfContained": false,
+     "fields": [
+      "application",
+      "unitsBehind"
+     ],
+     "withoutOverride": {
+      "status": "notSupported",
+      "statusCode": "not-supported",
+      "notSupported": [
+       "parallel-paths"
+      ],
+      "errors": []
+     }
+    },
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "choice:parallel-export-paths",
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "override:r-l2-51"
+    ]
+   }
+  }
+ }
+}

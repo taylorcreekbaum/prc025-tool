@@ -1,0 +1,828 @@
+{
+ "id": "vb18-twelve-feeders",
+ "title": "Twelve feeder symbols: one configuration, every feeder in service",
+ "source": "architecture 7, items 3, 4 and 8; owner decision D2",
+ "notes": "A wind plant drawn as 12 feeders of 10 x 2.5 MVA at 0.95 pf on a 34.5 kV collector bus, GSU 138/34.5 kV, relay on the low side of the GSU: every feeder is behind it and B equals Z (architecture 6, row 11), application gsuAsync. The project holds no dependence and no change of a state; the tool forms the configurations itself. The asynchronous resource symbols of a project are one group, in service or out of service together (architecture 7, item 3; register entry asynchronous-resources-in-service-together), and the group has one state with units in service (item 4). The twelve symbols are the relevant units of every element, and each element is evaluated for one configuration, every feeder in service, whatever the number of feeder symbols (item 8). Option 11 (51): 1.30 x 300 MVA at 34.500 kV = 6526.6 A; the pickup of 8000 A meets it (+22.6 %). Option 10 (21): 3.0519 ohm primary, 16.277 ohm secondary, on the load ray at 18.19 deg. The plain mho through the origin (12 ohm secondary at 80 deg) reaches 5.670 ohm secondary on the load ray (+65.2 %). With load encroachment (impedance arc of 4 ohm secondary between -30 and +30 deg) the load region beyond 4 ohm is removed on the load ray: the reach there is 4.000 ohm secondary (+75.4 %). Each option lists one configuration.",
+ "project": {
+  "schemaVersion": 2,
+  "info": {
+   "facilityName": "vb18-twelve-feeders"
+  },
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "GRID",
+    "component": {
+     "type": "grid",
+     "nominalKv": 138.0
+    }
+   },
+   {
+    "id": "t1",
+    "name": "T1",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 320.0,
+     "hvKv": 138.0,
+     "lvKv": 34.5,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 138.0
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 320.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 9.0,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ct-t",
+    "name": "CT-T",
+    "component": {
+     "type": "ct",
+     "primaryA": 8000.0,
+     "secondaryA": 5.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "bus-c",
+    "name": "BUS-C",
+    "component": {
+     "type": "bus",
+     "nominalKv": 34.5
+    }
+   },
+   {
+    "id": "vt-c",
+    "name": "VT-C",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 34500.0,
+     "ratioSecondary": 115.0,
+     "connection": "wye",
+     "basis": {
+      "source": "fieldVerified",
+      "reference": "Fixture"
+     }
+    }
+   },
+   {
+    "id": "f01",
+    "name": "Feeder 1",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f02",
+    "name": "Feeder 2",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f03",
+    "name": "Feeder 3",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f04",
+    "name": "Feeder 4",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f05",
+    "name": "Feeder 5",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f06",
+    "name": "Feeder 6",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f07",
+    "name": "Feeder 7",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f08",
+    "name": "Feeder 8",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f09",
+    "name": "Feeder 9",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f10",
+    "name": "Feeder 10",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f11",
+    "name": "Feeder 11",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "f12",
+    "name": "Feeder 12",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 2.5,
+     "ratedPf": 0.95,
+     "ratedKv": 34.5,
+     "unitCount": 10
+    }
+   },
+   {
+    "id": "rt",
+    "name": "RT",
+    "component": {
+     "type": "relay",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 8000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye"
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 300.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "elements": [
+      {
+       "id": "rt-51",
+       "label": "rt-51",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 5.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0
+        }
+       },
+       "currentInputs": []
+      },
+      {
+       "id": "rt-21",
+       "label": "rt-21",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 12.0,
+        "unit": "secondaryOhms",
+        "mtaDeg": 80.0,
+        "offset": 0.0
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      },
+      {
+       "id": "rt-21-load-encroachment",
+       "label": "rt-21-load-encroachment",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "reach": 12.0,
+        "unit": "secondaryOhms",
+        "mtaDeg": 80.0,
+        "offset": 0.0,
+        "loadEncroachment": {
+         "type": "impedanceArc",
+         "reach": 4.0,
+         "positiveAngleDeg": 30.0,
+         "negativeAngleDeg": -30.0
+        }
+       },
+       "currentInputs": [],
+       "voltageInput": "v",
+       "direction": "towardTransmission"
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "t1",
+     "port": "hv"
+    }
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "t1",
+     "port": "lv"
+    },
+    "to": {
+     "node": "ct-t",
+     "port": "a"
+    }
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct-t",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-c",
+     "port": "p0"
+    }
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "vt-c",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-c",
+     "port": "pv"
+    }
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p1"
+    },
+    "to": {
+     "node": "f01",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p2"
+    },
+    "to": {
+     "node": "f02",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p3"
+    },
+    "to": {
+     "node": "f03",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p8",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p4"
+    },
+    "to": {
+     "node": "f04",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p9",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p5"
+    },
+    "to": {
+     "node": "f05",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p10",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p6"
+    },
+    "to": {
+     "node": "f06",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p11",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p7"
+    },
+    "to": {
+     "node": "f07",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p12",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p8"
+    },
+    "to": {
+     "node": "f08",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p13",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p9"
+    },
+    "to": {
+     "node": "f09",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p14",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p10"
+    },
+    "to": {
+     "node": "f10",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p15",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p11"
+    },
+    "to": {
+     "node": "f11",
+     "port": "t"
+    }
+   },
+   {
+    "id": "p16",
+    "kind": "power",
+    "from": {
+     "node": "bus-c",
+     "port": "p12"
+    },
+    "to": {
+     "node": "f12",
+     "port": "t"
+    }
+   },
+   {
+    "id": "s17",
+    "kind": "signal",
+    "from": {
+     "node": "ct-t",
+     "port": "s"
+    },
+    "to": {
+     "node": "rt",
+     "port": "i"
+    }
+   },
+   {
+    "id": "s18",
+    "kind": "signal",
+    "from": {
+     "node": "vt-c",
+     "port": "s"
+    },
+    "to": {
+     "node": "rt",
+     "port": "v"
+    }
+   }
+  ]
+ },
+ "expected": {
+  "elements": {
+   "rt-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "locationClass": "generatorSide",
+    "applicationRule": 11,
+    "application": "gsuAsync",
+    "unitsBehind": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "zoneUnitIds": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "relevantUnits": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "configurations": [
+     {
+      "id": "f01+f02+f03+f04+f05+f06+f07+f08+f09+f10+f11+f12",
+      "name": "Asynchronous resources",
+      "inService": [
+       "f01",
+       "f02",
+       "f03",
+       "f04",
+       "f05",
+       "f06",
+       "f07",
+       "f08",
+       "f09",
+       "f10",
+       "f11",
+       "f12"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "options": {
+     "11": {
+      "availability": "available",
+      "limit": 6526.6,
+      "unit": "aPrimary",
+      "met": true,
+      "marginPercent": 22.6,
+      "configurations": 1
+     }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:asynchronous-resources-in-service-together",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set"
+    ]
+   },
+   "rt-21": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "applicationRule": 11,
+    "application": "gsuAsync",
+    "unitsBehind": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "zoneUnitIds": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "relevantUnits": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "configurations": [
+     {
+      "id": "f01+f02+f03+f04+f05+f06+f07+f08+f09+f10+f11+f12",
+      "name": "Asynchronous resources",
+      "inService": [
+       "f01",
+       "f02",
+       "f03",
+       "f04",
+       "f05",
+       "f06",
+       "f07",
+       "f08",
+       "f09",
+       "f10",
+       "f11",
+       "f12"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "reachAtLoadAngle": 5.670,
+    "options": {
+     "10": {
+      "availability": "available",
+      "limit": 3.0519,
+      "unit": "ohmPrimary",
+      "met": true,
+      "marginPercent": 65.2,
+      "configurations": 1
+     }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:asynchronous-resources-in-service-together",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
+   },
+   "rt-21-load-encroachment": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "applicationRule": 11,
+    "application": "gsuAsync",
+    "unitsBehind": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "zoneUnitIds": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "relevantUnits": [
+     "f01",
+     "f02",
+     "f03",
+     "f04",
+     "f05",
+     "f06",
+     "f07",
+     "f08",
+     "f09",
+     "f10",
+     "f11",
+     "f12"
+    ],
+    "configurations": [
+     {
+      "id": "f01+f02+f03+f04+f05+f06+f07+f08+f09+f10+f11+f12",
+      "name": "Asynchronous resources",
+      "inService": [
+       "f01",
+       "f02",
+       "f03",
+       "f04",
+       "f05",
+       "f06",
+       "f07",
+       "f08",
+       "f09",
+       "f10",
+       "f11",
+       "f12"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "reachAtLoadAngle": 4.000,
+    "options": {
+     "10": {
+      "availability": "available",
+      "limit": 3.0519,
+      "unit": "ohmPrimary",
+      "met": true,
+      "marginPercent": 75.4,
+      "configurations": 1
+     }
+    },
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:application-by-ct-position",
+     "assumption:larger-of-nameplate-and-reported-mva",
+     "assumption:asynchronous-criterion-at-rated-power-factor",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:asynchronous-resources-in-service-together",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:no-ltc-unless-entered",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray"
+    ]
+   }
+  }
+ }
+}
