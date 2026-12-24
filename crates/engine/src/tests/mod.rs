@@ -4338,20 +4338,27 @@ fn check_summary(
 ///   21.1, and `byOverride`, whether the element is counted in
 ///   `DeviceResult.byOverride` (architecture 17.2): both are stated with
 ///   `overrideResult` and follow from it, they are not fields of the result;
-///   `extendsTable1`, `notSupported`, `missing`;
+///   `extendsTable1`, `notSupported`, `missing`; `notSupportedLifted`, the
+///   codes of `notSupported` whose reason is lifted
+///   (`NotSupportedReason.lifted`);
 /// - of `Derivation`: `split`, `locationClass`, `applicationRule`,
 ///   `zoneUnitIds`, `cutDeviceIds`, `relayLocationNodeIds`,
 ///   `simulationLocation`, `inputs`;
 /// - `application`, `unitsBehind`, `uats`, `measurement`, `options` by
-///   option id, `orientation`, `reachAtLoadAngle`, `capabilityCurrent`,
-///   `exclusion`, `supervisedElement`;
+///   option id (with `enteredCriterion` on an option whose criterion an
+///   override enters), `orientation`, `reachAtLoadAngle`,
+///   `capabilityCurrent`, `exclusion`, `supervisedElement`;
 /// - `overrideResult` (see `check_override_result`);
 /// - `basis`: the keys of `ElementResult.basis`, in the order of the record;
 /// - `diagnostics`, `diagnosticsAbsent`, `diagnosticsAt`.
 ///
 /// `expected.basis` states entries of `Evaluation.basis` by key, each with
-/// its `source` and, where the rules fix it, its `state`. `expected.anywhere`
-/// holds diagnostics expected somewhere in the evaluation, or nowhere.
+/// its `source` and, where the rules fix it, its `state`; an assumption of
+/// the user by its key `user:<id>`. `expected.notes` states, by the key of
+/// the entry, whether the note of the user on it is current, and
+/// `expected.orphanNotes` the entries of the notes that the record does not
+/// hold (architecture 22.4). `expected.anywhere` holds diagnostics expected
+/// somewhere in the evaluation, or nowhere.
 ///
 /// *Numbers.* A stated number is the number that the engine prints for the
 /// `Quantity` it stands for: the value rounded half away from zero to the
@@ -4409,6 +4416,19 @@ fn check_summary(
 /// verdict, or the result holds the parts of the run without the override
 /// (a statement, an own evaluation, an override that is not applied) and
 /// that run ended in one.
+///
+/// *The override.* A reason is stated as lifted exactly where the applied
+/// override supplies what the table of architecture 16.3 asks for; a
+/// verdict is reached only with every reason lifted, and `NotSupported`
+/// stands while one is not. An element evaluated without a split (row 3
+/// with `parallel-paths` lifted) states the class of the selected
+/// application (architecture 8.1). An own evaluation recorded where the
+/// tool has a status of its own other than `NotSupported` or `Incomplete`
+/// leaves the element `Incomplete`, `model-error`, with `override-invalid`.
+///
+/// *The keys of the basis* are held, for every enabled element of every
+/// case, against the rules that say on which elements an entry is listed
+/// (`check_basis_keys`).
 fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     use crate::result::{
         Availability, BasisSource, CharacteristicOrientation, ExclusionCheck, InputUse,
@@ -7611,6 +7631,20 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         });
         element.as_object_mut().unwrap().remove("missing");
     }
+    /// A key of the basis taken off an element, and a key put on it at
+    /// its place in the order of the record.
+    fn unlist(case: &mut Value, id: &str, key: &str) {
+        let keys = basis(element(case, id));
+        assert!(keys.contains(&json!(key)), "{id} does not list {key}");
+        keys.retain(|listed| listed != key);
+    }
+    fn list(case: &mut Value, id: &str, key: &str) {
+        let catalog = catalog();
+        let keys = basis(element(case, id));
+        assert!(!keys.contains(&json!(key)), "{id} lists {key}");
+        keys.push(json!(key));
+        keys.sort_by_key(|key| basis_rank(&catalog, key.as_str().unwrap(), id));
+    }
     const VERDICT: &str = "assumption:verdict-by-any-met-option";
     fn unlist_verdict(case: &mut Value, id: &str) {
         let keys = basis(element(case, id));
@@ -8282,8 +8316,399 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             |case| element(case, "rt-21")["reachAtLoadAngle"] = json!(5.6697),
             "reachAtLoadAngle 5.6697 is not rounded to the 3 decimals of its unit",
         ),
+        // A reason that an override lifts (architecture 16.3 and 16.4,
+        // rule 7): the mark is stated where the override supplies what the
+        // reason left open, and nowhere else; the reason stays listed; a
+        // verdict is reached only with every reason lifted; the class of
+        // an element evaluated without a split is that of the selected
+        // application.
+        (
+            "m02-two-export-lines-override",
+            |case| remove(element(case, "r-l2-51"), "notSupportedLifted"),
+            "a reason that is not lifted beside a verdict",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| element(case, "r-l1-21")["notSupportedLifted"] = json!(["parallel-paths"]),
+            "not supported without a reason that is not lifted",
+        ),
+        (
+            "m04-override-21-at-uat",
+            |case| {
+                remove(&mut case["expected"], "summary");
+                let element = element(case, "r-uat-21-z2");
+                element["notSupportedLifted"] = json!(["no-table1-criterion"]);
+                element["status"] = json!("incomplete");
+                element["statusCode"] = json!("inputs-missing");
+            },
+            "the reason no-table1-criterion is lifted where the override of the element supplies what the reason left open",
+        ),
+        (
+            "m06-own-evaluation",
+            |case| {
+                element(case, "r-gsu-h-51vc")["notSupportedLifted"] =
+                    json!(["no-table1-criterion"])
+            },
+            "the reason no-table1-criterion is lifted where the override of the element supplies what the reason left open",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| element(case, "r-l2-51")["notSupportedLifted"] = json!(["parallel-gsu"]),
+            "notSupportedLifted names parallel-gsu, which is no reason of the element",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| {
+                let element = element(case, "r-l2-51");
+                element["notSupported"] = json!([]);
+                element["notSupportedLifted"] = json!([]);
+            },
+            "the reason parallel-paths of the run without the override is not listed on the element",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| element(case, "r-l2-51")["locationClass"] = json!("generatorSide"),
+            "class of row 3",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| remove(element(case, "r-l2-51"), "locationClass"),
+            "an element evaluated without a split states its application and the class",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| element(case, "r-l1-21")["locationClass"] = json!("interconnection"),
+            "class of row 3",
+        ),
+        // The criterion entered by an override (architecture 9.4, items 2
+        // and 5): the option is marked, no other option is, and it is
+        // evaluated once.
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| remove(&mut element(case, "r-g1-21")["options"]["1a"], "enteredCriterion"),
+            "enteredCriterion is stated",
+        ),
+        (
+            "m04-override-21-at-uat",
+            |case| element(case, "r-uat-21")["options"]["1a"]["enteredCriterion"] = json!(false),
+            "enteredCriterion is stated",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| element(case, "r-l2-51")["options"]["15a"]["enteredCriterion"] = json!(true),
+            "enteredCriterion without a criterion that an applied override enters",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| element(case, "r-l2-51")["options"]["15a"]["enteredCriterion"] = json!(true),
+            "enteredCriterion without a criterion that an applied override enters",
+        ),
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| {
+                element(case, "r-g1-21")["options"]["1a"]["governingConfigurationId"] = json!("g1")
+            },
+            "is evaluated once",
+        ),
+        // An own evaluation where the tool has a verdict (architecture
+        // 16.4): it is neither "Evaluated by the user" nor left standing
+        // without the Error.
+        (
+            "m06-own-evaluation",
+            |case| {
+                remove(&mut case["expected"], "summary");
+                let element = element(case, "r-gsu-h-51");
+                element["status"] = json!("entityEvaluated");
+                element["statusCode"] = json!("own-evaluation");
+                element["statusText"] = json!("Evaluated by the user");
+                element["byOverride"] = json!(true);
+            },
+            "an own evaluation beside a status of the tool that it cannot replace",
+        ),
+        (
+            "m06-own-evaluation",
+            |case| element(case, "r-gsu-h-51")["diagnostics"] = json!([]),
+            "raises override-invalid, and the element is Incomplete, model-error",
+        ),
+        (
+            "m06-own-evaluation",
+            |case| element(case, "r-gsu-h-51")["statusCode"] = json!("inputs-missing"),
+            "raises override-invalid, and the element is Incomplete, model-error",
+        ),
+        // The notes of the user and the assumption of the user in the
+        // record (architecture 22.4).
+        (
+            "m09-basis-record",
+            |case| remove(&mut case["expected"], "notes"),
+            "expected.notes is not the notes of the user that the record attaches",
+        ),
+        (
+            "m09-basis-record",
+            |case| case["expected"]["notes"]["choice:capability-sum"]["current"] = json!(true),
+            "expected.notes is not the notes of the user that the record attaches",
+        ),
+        (
+            "m09-basis-record",
+            |case| remove(&mut case["expected"], "orphanNotes"),
+            "expected.orphanNotes is not the notes of the user whose entry is not in the record",
+        ),
+        (
+            "m09-basis-record",
+            |case| {
+                case["project"]["basisNotes"][0]["entry"] = json!("assumption:uat-is-a-load");
+                case["expected"]["notes"] = json!({
+                    "assumption:uat-is-a-load": { "current": false },
+                    "choice:capability-sum": { "current": false },
+                });
+            },
+            "the record of the calculation does not hold that entry",
+        ),
+        (
+            "m09-basis-record",
+            |case| case["expected"]["diagnostics"] = json!([]),
+            "expected.diagnostics lacks basis-note-stale",
+        ),
+        (
+            "m09-basis-record",
+            |case| case["expected"]["basis"]["user:ua-line-outage"]["state"] = json!("R-L1"),
+            "basis entry user:ua-line-outage: state",
+        ),
+        (
+            "m09-basis-record",
+            |case| {
+                case["expected"]["basis"]["user:ua-other"] = json!({ "source": "userSelected" })
+            },
+            "basis entry user:ua-other: the record has no such entry",
+        ),
+        (
+            "m09-basis-record",
+            |case| {
+                case["expected"]["basis"]["input:installed-ratio-source"]["state"] =
+                    json!("ct-l2=fieldVerified")
+            },
+            "the stated source of the installed ratio of ct-l2",
+        ),
+        (
+            "m08-unit-behind-open-breaker",
+            |case| {
+                case["expected"]["basis"]["assumption:switching-state-as-drawn"]["state"] =
+                    json!("")
+            },
+            "basis entry assumption:switching-state-as-drawn: state",
+        ),
+        (
+            "m11-lower-real-power-in-the-1x1-states",
+            |case| {
+                case["expected"]["basis"]["configurations"]["state"] = json!("dep:stg=ctg1+ctg2")
+            },
+            "basis entry configurations: state",
+        ),
+        // The keys of the basis by the rules of architecture 22.1 to 22.3
+        // (`check_basis_keys`): an entry that a calculated option rests on
+        // is listed, and it is not listed where nothing rests on it.
+        (
+            "m01-two-export-lines-all-generation",
+            |case| unlist(case, "r-l2-51", "assumption:strict-comparison"),
+            "assumption:strict-comparison is not listed",
+        ),
+        (
+            "m07-not-subject-on-only-path",
+            |case| unlist(case, "r-line-51", "assumption:setting-compared-as-set"),
+            "assumption:setting-compared-as-set is not listed",
+        ),
+        (
+            "m11-lower-real-power-in-the-1x1-states",
+            |case| unlist(case, "r-gsub-h-21", "assumption:distance-tested-along-load-ray"),
+            "assumption:distance-tested-along-load-ray is not listed",
+        ),
+        (
+            "m10-reactive-devices-choice-exclude",
+            |case| unlist(case, "r-gsu-l-51", "assumption:calculated-voltage-flow-of-the-zone"),
+            "assumption:calculated-voltage-flow-of-the-zone is not listed",
+        ),
+        (
+            "scope-g-asynchronous-one-symbol",
+            |case| unlist(case, "r-mt-l-51", "assumption:in-service-units-at-full-criterion"),
+            "assumption:in-service-units-at-full-criterion is not listed",
+        ),
+        (
+            "m02-two-export-lines-override",
+            |case| list(case, "r-l1-21", "assumption:strict-comparison"),
+            "assumption:strict-comparison is listed, and it is listed on an element with at least one calculated option",
+        ),
+        (
+            "m06-own-evaluation",
+            |case| list(case, "r-gsu-h-51vc", "assumption:time-delay-not-credited"),
+            "assumption:time-delay-not-credited is listed, and",
+        ),
+        (
+            "m04-override-21-at-uat",
+            |case| list(case, "r-uat-21", "assumption:nominal-voltage-is-system-nominal"),
+            "assumption:nominal-voltage-is-system-nominal is listed, and",
+        ),
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| list(case, "r-g1-21", "assumption:in-service-units-at-full-criterion"),
+            "assumption:in-service-units-at-full-criterion is listed, and",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:calculated-voltage-per-unit-convention"),
+            "assumption:calculated-voltage-per-unit-convention is listed, and",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:closed-form-calculated-voltage"),
+            "no option of the element has a calculated voltage",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:distance-tested-along-load-ray"),
+            "assumption:distance-tested-along-load-ray is listed, and",
+        ),
+        (
+            "scope-b-1x1-shared-bus",
+            |case| list(case, "r-ctg-51v", "assumption:limit-from-criterion-and-voltage"),
+            "assumption:limit-from-criterion-and-voltage is listed, and",
+        ),
+        // The cut, the configurations and the place of the element.
+        (
+            "m04-override-21-at-uat",
+            |case| unlist(case, "r-uat-21-z2", "assumption:uat-is-a-load"),
+            "assumption:uat-is-a-load is listed on an element whose cut is made, when the project holds a transformer of role uat",
+        ),
+        (
+            "m08-unit-behind-open-breaker",
+            |case| unlist(case, "r-gsu-h-51", "assumption:switching-state-as-drawn"),
+            "assumption:switching-state-as-drawn is not listed",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| unlist(case, "r-l1-21", "configurations"),
+            "assumption:most-restrictive-configuration-governs is listed on an element that lists the entry configurations",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| {
+                unlist(case, "r-l1-21", "configurations");
+                unlist(case, "r-l1-21", "assumption:most-restrictive-configuration-governs");
+            },
+            "configurations is not listed, and it is listed on an element with an option evaluated per configuration",
+        ),
+        (
+            "m03-self-contained-override-without-gsu",
+            |case| {
+                list(case, "r-g1-21", "configurations");
+                list(case, "r-g1-21", "assumption:most-restrictive-configuration-governs");
+            },
+            "no option of the element is evaluated for a configuration",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l1-21", "assumption:distance-orientation-tested"),
+            "the element is no 21 directed toward the generation or without a direction",
+        ),
+        (
+            "m05-override-across-families",
+            |case| list(case, "r-gsu-h-51", "assumption:row-of-nearest-relay-type"),
+            "is no row written for another relay type",
+        ),
+        (
+            "m08-unit-behind-open-breaker",
+            |case| list(case, "r-gsu-l-51", "assumption:hybrid-sum-away-from-gsu"),
+            "row 7 of section 6 does not decide the element",
+        ),
+        (
+            "m11-lower-real-power-in-the-1x1-states",
+            |case| list(case, "r-tie-51", "assumption:larger-of-nameplate-and-reported-mva"),
+            "with an asynchronous resource among its relevant units",
+        ),
+        (
+            "m11-lower-real-power-in-the-1x1-states",
+            |case| list(case, "r-gsub-h-51", "input:elected-mw"),
+            "input:elected-mw is listed on an element with a unit whose elected Real Power is entered",
+        ),
+        (
+            "m08-unit-behind-open-breaker",
+            |case| list(case, "r-gsu-h-51", "assumption:loads-not-subtracted"),
+            "the project holds no such equipment or entry: a load or a transformer of role uat",
+        ),
+        (
+            "m04-override-21-at-uat",
+            |case| list(case, "r-uat-21", "assumption:loads-not-subtracted"),
+            "the override enters the criterion and the voltage, which take the place of the entry",
+        ),
+        (
+            "m09-basis-record",
+            |case| {
+                remove(&mut case["expected"]["basis"], "input:installed-ratio-source");
+                unlist(case, "r-l2-51", "input:installed-ratio-source");
+            },
+            "input:installed-ratio-source is listed on an element that uses a mismatched ratio",
+        ),
+        (
+            "m09-basis-record",
+            |case| list(case, "r-l1-21", "input:installed-ratio-source"),
+            "input:installed-ratio-source is listed on an element that uses a mismatched ratio",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:manufacturer-curve-constants"),
+            "its relay has no preset and its curve is of no manufacturer's family",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:exclusion-7-check"),
+            "the element does not claim that exclusion",
+        ),
+        // The choices on the elements they affected (architecture 22.2).
+        (
+            "m01-two-export-lines-all-generation",
+            |case| element(case, "r-l1-21")["split"] = json!("split"),
+            "choice:parallel-export-paths is listed on an element on one of several export paths",
+        ),
+        (
+            "m11-lower-real-power-in-the-1x1-states",
+            |case| element(case, "r-tie-51")["split"] = json!("bothSidesReachGrid"),
+            "choice:parallel-export-paths is not listed",
+        ),
+        (
+            "m10-reactive-devices-choice-exclude",
+            |case| {
+                list(case, "r-gsu-l-51", "assumption:reactive-devices-in-every-configuration")
+            },
+            "under the option exclude the device is in no criterion",
+        ),
+        (
+            "m10-reactive-devices-choice-exclude",
+            |case| element(case, "r-gsu-l-51")["diagnostics"] = json!([]),
+            "names the devices that were left out",
+        ),
+        (
+            "m10-reactive-devices-choice-add-at-130-percent",
+            |case| {
+                unlist(case, "r-gsu-l-51", "assumption:reactive-devices-in-every-configuration")
+            },
+            "with a calculated option whose criterion includes the device under the option addAt130Percent",
+        ),
+        (
+            "m10-reactive-devices-choice-add-at-130-percent",
+            |case| {
+                element(case, "r-gsu-l-51")["diagnostics"] =
+                    json!(["reactive-device-not-in-synchronous-criterion"])
+            },
+            "is raised under the option exclude alone",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "choice:reactive-devices-with-synchronous"),
+            "is listed on an element with a reactive device in its part behind",
+        ),
     ];
     let paths = written_paths();
+    // Every row is tried, and the rows that do not fail as named are
+    // reported together.
+    let mut wrong = Vec::new();
     for (name, alter, message) in rows {
         let text = CASES.iter().find(|(case, _)| case == name).unwrap().1;
         let mut case: Value = serde_json::from_str(text).unwrap();
@@ -8291,18 +8716,22 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             check_case(name, &case, &paths)
         }));
-        let payload =
-            outcome.expect_err(&format!("{name}: the altered fixture passes ({message})"));
+        let Err(payload) = outcome else {
+            wrong.push(format!("{name}: the altered fixture passes ({message})"));
+            continue;
+        };
         let failure = payload
             .downcast_ref::<String>()
             .cloned()
             .or_else(|| payload.downcast_ref::<&str>().map(|text| text.to_string()))
             .unwrap_or_default();
-        assert!(
-            failure.contains(message),
-            "{name}: the altered fixture fails with\n  {failure}\ninstead of\n  {message}"
-        );
+        if !failure.contains(message) {
+            wrong.push(format!(
+                "{name}: the altered fixture fails with\n  {failure}\ninstead of\n  {message}"
+            ));
+        }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }
 
 /// The version 1 file of a migration case, loaded.
