@@ -65,6 +65,17 @@
 //!   inside the kernel (module `trig`) and no function of the platform's
 //!   mathematical library is called; additions, multiplications, divisions
 //!   and square roots are the same everywhere.
+//! - **Accuracy.** A distance along the ray is right to a few units in the
+//!   last place of double precision (a relative error of some `1e-15`),
+//!   also for a lens or tomato whose comparator angle is next to 0 or 180
+//!   degrees. One case is worse by its nature: a ray that is nearly tangent
+//!   to a circle it does not start in. There the two crossings depend on the
+//!   last place of the angle itself. With the radius `r` and half the
+//!   distance between the two crossings `h`, their error is at most
+//!   `5e-16 r^2 / h`, and never more than `3e-8 r`; whether such a ray
+//!   touches the circle at all is decided by one comparison of computed
+//!   numbers. A ray from inside a circle, as for every mho that contains the
+//!   origin, is never in this case.
 //! - **Totality.** No function panics. An argument that cannot be used
 //!   gives [`DistanceError::Argument`]; no result holds a NaN or an
 //!   infinity. Nothing is rounded.
@@ -117,7 +128,10 @@ pub enum DistanceField {
     Polygon,
     /// `function.polygon[index].r` or `function.polygon[index].x`, `index`
     /// counted from 0
-    PolygonPoint { index: usize, coordinate: Coordinate },
+    PolygonPoint {
+        index: usize,
+        coordinate: Coordinate,
+    },
     /// `function.blinders.resistiveReach`
     BlindersResistiveReach,
     /// `function.blinders.angleDeg`

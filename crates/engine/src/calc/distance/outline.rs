@@ -10,9 +10,7 @@
 //! joined into closed loops and the arcs sampled.
 
 use super::build::{Front, Round, Shape};
-use super::geom::{
-    edges, intersect, norm_deg, polygon_inside, polygon_inside_on_ray, unit, Ray,
-};
+use super::geom::{edges, intersect, norm_deg, polygon_inside, polygon_inside_on_ray, unit, Ray};
 use super::ray::{checked_angle, checked_magnitude};
 use super::{
     Argument, ArgumentProblem, Characteristic, CharacteristicPlot, DistanceError, Point, Polyline,
@@ -161,7 +159,11 @@ fn arc_middle(c: Point, r: f64, from: Point, to: Point, full: bool) -> Point {
     // lies clockwise of a.
     let sin_half = (0.5 * b.minus(a).norm() / r).min(1.0);
     let cos_half = (0.5 * a.plus(b).norm() / r).min(1.0);
-    let cos_half = if a.cross(b) < 0.0 { -cos_half } else { cos_half };
+    let cos_half = if a.cross(b) < 0.0 {
+        -cos_half
+    } else {
+        cos_half
+    };
     let start = a.scaled(1.0 / a.norm());
     c.plus(
         Point::new(
@@ -178,14 +180,22 @@ fn arc_middle(c: Point, r: f64, from: Point, to: Point, full: bool) -> Point {
 /// within `snap` of an end is left out.
 fn arc_samples(c: Point, r: f64, from: Point, to: Point, full: bool, snap: f64) -> Vec<Point> {
     let start = from.minus(c).turn();
-    let sweep = if full { 4.0 } else { turn_from(start, to.minus(c).turn()) };
+    let sweep = if full {
+        4.0
+    } else {
+        turn_from(start, to.minus(c).turn())
+    };
     let mut samples: Vec<(f64, Point)> = Vec::new();
     let mut deg = 0.0;
     while deg < 360.0 {
         let direction = unit(deg);
         let offset = turn_from(start, direction.turn());
         let p = c.plus(direction.scaled(r));
-        if offset > 0.0 && offset < sweep && p.minus(from).norm() > snap && p.minus(to).norm() > snap {
+        if offset > 0.0
+            && offset < sweep
+            && p.minus(from).norm() > snap
+            && p.minus(to).norm() > snap
+        {
             samples.push((offset, p));
         }
         deg += ARC_STEP_DEG;
@@ -209,7 +219,10 @@ fn arc_by_degrees(r: f64, start_deg: f64, end_deg: f64) -> Vec<Point> {
     if start_deg > end_deg {
         degrees.reverse();
     }
-    degrees.into_iter().map(|deg| Point::polar(r, deg)).collect()
+    degrees
+        .into_iter()
+        .map(|deg| Point::polar(r, deg))
+        .collect()
 }
 
 fn clip_error(problem: ArgumentProblem) -> DistanceError {
@@ -1031,14 +1044,20 @@ impl CharacteristicPlot {
         }
         let turn = unit(checked_angle(rotation_deg, Argument::RotationDeg)?);
         let all = |lines: &[Polyline]| -> Vec<Polyline> {
-            lines.iter().map(|l| l.transformed_by(scale, turn)).collect()
+            lines
+                .iter()
+                .map(|l| l.transformed_by(scale, turn))
+                .collect()
         };
         let out = CharacteristicPlot {
             characteristic: all(&self.characteristic),
             operating_region: all(&self.operating_region),
             blinders: all(&self.blinders),
             load_encroachment: all(&self.load_encroachment),
-            mta_line: self.mta_line.as_ref().map(|l| l.transformed_by(scale, turn)),
+            mta_line: self
+                .mta_line
+                .as_ref()
+                .map(|l| l.transformed_by(scale, turn)),
         };
         if out.is_finite() {
             Ok(out)

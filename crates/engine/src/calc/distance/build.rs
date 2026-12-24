@@ -161,7 +161,12 @@ struct Range {
 }
 
 impl Range {
-    const fn new(min: Option<f64>, min_inclusive: bool, max: Option<f64>, max_inclusive: bool) -> Self {
+    const fn new(
+        min: Option<f64>,
+        min_inclusive: bool,
+        max: Option<f64>,
+        max_inclusive: bool,
+    ) -> Self {
         Self {
             min,
             min_inclusive,
@@ -171,8 +176,11 @@ impl Range {
     }
 
     fn holds(&self, v: f64) -> bool {
-        self.min.is_none_or(|m| v > m || (self.min_inclusive && v == m))
-            && self.max.is_none_or(|m| v < m || (self.max_inclusive && v == m))
+        self.min
+            .is_none_or(|m| v > m || (self.min_inclusive && v == m))
+            && self
+                .max
+                .is_none_or(|m| v < m || (self.max_inclusive && v == m))
     }
 }
 
@@ -217,7 +225,13 @@ impl Problems {
 
     /// The value when it is entered and usable; otherwise the problem is
     /// recorded and `None` returned.
-    fn value(&mut self, value: Option<f64>, field: DistanceField, range: Range, is_length: bool) -> Option<f64> {
+    fn value(
+        &mut self,
+        value: Option<f64>,
+        field: DistanceField,
+        range: Range,
+        is_length: bool,
+    ) -> Option<f64> {
         let Some(v) = value else {
             self.missing.push(field);
             return None;
@@ -384,7 +398,9 @@ fn round(settings: &DistanceSettings, lens: bool, problems: &mut Problems) -> Op
     } else if cos_a == 0.0 {
         disc(1.0).map(|d| vec![d])
     } else {
-        disc(1.0).zip(disc(-1.0)).map(|(plus, minus)| vec![plus, minus])
+        disc(1.0)
+            .zip(disc(-1.0))
+            .map(|(plus, minus)| vec![plus, minus])
     };
     let kind = if !lens {
         Round::Mho
@@ -549,7 +565,10 @@ fn blinders(settings: &DistanceSettings, problems: &mut Problems) -> Option<Opti
     };
     if !distance.is_normal() {
         // The blinders are too flat to stand apart in double precision.
-        problems.invalid(DistanceField::BlindersAngleDeg, InvalidReason::NotRepresentable);
+        problems.invalid(
+            DistanceField::BlindersAngleDeg,
+            InvalidReason::NotRepresentable,
+        );
         return None;
     }
     Some(Some(Strip::inclined(angle_deg, distance)))
@@ -576,7 +595,11 @@ fn load_region(settings: &DistanceSettings, problems: &mut Problems) -> Option<O
                 DistanceField::LoadEncroachmentNegativeAngleDeg,
                 NOT_POSITIVE,
             );
-            Some(Some(LoadRegion::new(Front::Arc(reach?), positive?, negative?)))
+            Some(Some(LoadRegion::new(
+                Front::Arc(reach?),
+                positive?,
+                negative?,
+            )))
         }
         Some(LoadEncroachment::ResistiveReach {
             resistive_reach,

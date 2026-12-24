@@ -43,7 +43,9 @@ const COS: [f64; 7] = [
 
 /// `c[0] + c[1] z + ... + c[6] z^6`.
 fn series(c: &[f64; 7], z: f64) -> f64 {
-    c.iter().rev().fold(0.0, |sum, coefficient| coefficient + z * sum)
+    c.iter()
+        .rev()
+        .fold(0.0, |sum, coefficient| coefficient + z * sum)
 }
 
 /// Sine of `x` radians, `|x| <= pi / 4`.

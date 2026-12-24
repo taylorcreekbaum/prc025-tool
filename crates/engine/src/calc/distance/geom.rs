@@ -246,7 +246,9 @@ impl Disc {
         };
         let ok = a > 0.0
             && g > 0.0
-            && [a, along, across, c, g, disc.radius()].iter().all(|v| v.is_finite())
+            && [a, along, across, c, g, disc.radius()]
+                .iter()
+                .all(|v| v.is_finite())
             && disc.center().is_finite();
         ok.then_some(disc)
     }

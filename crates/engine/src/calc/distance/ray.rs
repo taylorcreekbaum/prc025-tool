@@ -242,7 +242,11 @@ impl Characteristic {
     /// Errors: [`Argument::ThetaDeg`] when the angle is not finite;
     /// [`Argument::Limit`] when the limit is not finite, not greater than
     /// zero or outside `1e-150` to `1e150` ohms.
-    pub fn max_reach_at_mta(&self, theta_deg: f64, limit: f64) -> Result<Option<f64>, DistanceError> {
+    pub fn max_reach_at_mta(
+        &self,
+        theta_deg: f64,
+        limit: f64,
+    ) -> Result<Option<f64>, DistanceError> {
         let z = checked_magnitude(limit, Argument::Limit)?;
         let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
         let Some((axis, o)) = self.mho_around_origin() else {
@@ -353,7 +357,11 @@ pub fn reach_bound(
         candidate.reach = Some(steps as f64 / steps_per_unit);
         let built = characteristic(&scaled_settings(&candidate, factor).ok()?).ok()?;
         for entry in limits {
-            if !built.compare_with_limit(entry.theta_deg, entry.limit).ok()?.met {
+            if !built
+                .compare_with_limit(entry.theta_deg, entry.limit)
+                .ok()?
+                .met
+            {
                 return Some(false);
             }
         }
