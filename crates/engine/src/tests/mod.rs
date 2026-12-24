@@ -4505,6 +4505,16 @@ fn check_summary(
 /// tool has a status of its own other than `NotSupported` or `Incomplete`
 /// leaves the element `Incomplete`, `model-error`, with `override-invalid`.
 ///
+/// *The connectivity pass* (architecture 4.1, item 5, and 5.4, item 2) is
+/// read from the project (`unplaced_units`): a generating unit that
+/// reaches no grid symbol, because nothing is connected to its terminal or
+/// because a breaker drawn open cuts it off, raises
+/// `generating-unit-not-connected` on every enabled element, and an
+/// element without an override and without an exclusion claim is then
+/// `Incomplete`, `model-error`; a unit that reaches a grid symbol only with
+/// the UATs joined gives the reason `generation-behind-uat` once on every
+/// such element. Neither is stated where every unit is connected.
+///
 /// *The keys of the basis* are held, for every enabled element of every
 /// case, against the rules that say on which elements an entry is listed
 /// (`check_basis_keys`).
@@ -4554,6 +4564,8 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     // Every protective element of the project, by id; as the project
     // writes it; and the elements of a trip unit stated non-adjustable.
     let mut elements = std::collections::BTreeMap::new();
+    // The generating units the connectivity pass does not place.
+    let unplaced = unplaced_units(project);
     let mut owners = std::collections::BTreeMap::new();
     let mut written_elements = std::collections::BTreeMap::new();
     let mut non_adjustable = BTreeSet::new();
@@ -5704,6 +5716,51 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             }
         }
 
+        // The connectivity pass (architecture 4.1, item 5, and 5.4, item
+        // 2), read from the project: a generating unit that reaches no
+        // grid symbol, the UATs joined or not, raises
+        // `generating-unit-not-connected` on every enabled element,
+        // whether nothing is connected to its terminal or a breaker drawn
+        // open cuts it off; a unit that reaches one only with the UATs
+        // joined raises the reason `generation-behind-uat` on every
+        // enabled element, once for each such unit. Neither is stated
+        // where every unit is connected. An element without an override
+        // and without an exclusion claim is then `Incomplete` with the
+        // code `model-error` (architecture 16.1, rules 6 and 7).
+        if element.enabled {
+            let (cut_off, behind_uat) = &unplaced;
+            let own_determination = entered.is_none() && element.exclusion.is_none();
+            let listed_reasons = reasons.as_deref().unwrap_or_default();
+            let of_uat = (listed_reasons.iter())
+                .filter(|reason| *reason == "generation-behind-uat")
+                .count();
+            assert!(
+                !cut_off.is_empty() || !raises("generating-unit-not-connected"),
+                "{at}: generating-unit-not-connected is stated and every generating unit of the project reaches a grid symbol"
+            );
+            assert!(
+                !behind_uat.is_empty() || of_uat == 0,
+                "{at}: generation-behind-uat is stated and no generating unit of the project is behind a unit auxiliary transformer"
+            );
+            if own_determination && !cut_off.is_empty() {
+                assert!(
+                    raises("generating-unit-not-connected")
+                        && status == Some(Status::Incomplete)
+                        && code == Some("model-error"),
+                    "{at}: {} reaches no grid symbol: generating-unit-not-connected is raised on every enabled element, which is Incomplete with the code model-error",
+                    cut_off.join(", ")
+                );
+            }
+            if own_determination && reasons.is_some() {
+                assert_eq!(
+                    of_uat,
+                    behind_uat.len(),
+                    "{at}: the reason generation-behind-uat is listed once for each unit that reaches a grid symbol only with the UATs joined ({})",
+                    behind_uat.join(", ")
+                );
+            }
+        }
+
         // The compliance choices that act on a calculated option are part
         // of the basis of the element (architecture 22.2, table of the
         // elements a choice affected): `capability-sum` with a calculated
@@ -6278,31 +6335,87 @@ struct StatedElement<'a> {
     claimed: Option<ExclusionId>,
 }
 
-/// The keys of `ElementResult.basis` of an enabled element against the
-/// rules that say on which elements an entry is listed: the column "Listed
-/// on every element" of the register (architecture 22.1), the table of the
-/// elements a choice affected (22.2), the table of the elements that use an
-/// input (22.3) and rules 8 and 9 of section 22. The conditions are written
-/// here from those tables. Nothing is taken from the expected blocks but
-/// what the conditions read: the options that are calculated, the status,
-/// the row of section 6, the units and the UATs.
-///
-/// A condition is held in both directions where the expectation states all
-/// that it reads. Three limits follow from the fixtures and the missing
-/// derivation:
-///
-/// - A fixture of the older form states the options its case is about, not
-///   every option of the cell. An entry that rests on a calculated option is
-///   then required for the options that are stated (forward), and refused
-///   only where the stated options are the whole cell, where an applied
-///   override names the one option that decides, or where nothing is
-///   calculated (`NotSupported`).
-/// - What needs the part behind the CTs (a load, a reactive device, a
-///   transformer of the ratio chain) is held against the project as a whole:
-///   the entry is refused where the project holds no such equipment.
-/// - An entry that an applied override replaced is not listed (section 22,
-///   rule 9): the generation, the voltage and what belongs to them where the
-///   override enters the criterion and the voltage.
+/// The connectivity pass of architecture 5.4, item 2, read from the
+/// project (the branches of architecture 3.1): the generating units that
+/// reach no grid symbol also with the UATs joined, and those that reach one
+/// only with the UATs joined; each in file order.
+fn unplaced_units(project: &Project) -> (Vec<String>, Vec<String>) {
+    let kind = |id: &str| project.nodes.iter().find(|n| n.id == id).map(|n| &n.component);
+    // Every port of a bus is one terminal.
+    let terminal = |end: &PortRef| {
+        let port = match kind(&end.node) {
+            Some(Component::Bus(_)) => String::new(),
+            _ => end.port.clone(),
+        };
+        (end.node.clone(), port)
+    };
+    let connected = |uats_joined: bool| -> BTreeSet<String> {
+        let mut joined: Vec<[(String, String); 2]> = (project.edges.iter())
+            .filter(|edge| edge.kind == EdgeKind::Power)
+            .map(|edge| [terminal(&edge.from), terminal(&edge.to)])
+            .collect();
+        for node in &project.nodes {
+            let conducts = |role: Option<TransformerRole>| {
+                role != Some(TransformerRole::Uat) || uats_joined
+            };
+            let ports: &[&str] = match &node.component {
+                Component::Line(_) | Component::Ct(_) => &["a", "b"],
+                Component::Breaker(breaker) if !breaker.normally_open => &["a", "b"],
+                Component::Transformer2W(transformer) if conducts(transformer.role) => {
+                    &["hv", "lv"]
+                }
+                Component::Transformer3W(transformer) if conducts(transformer.role) => {
+                    &["w1", "w2", "w3"]
+                }
+                _ => &[],
+            };
+            for pair in ports.windows(2) {
+                joined.push([
+                    (node.id.clone(), pair[0].to_string()),
+                    (node.id.clone(), pair[1].to_string()),
+                ]);
+            }
+        }
+        let mut reached: BTreeSet<(String, String)> = (project.nodes.iter())
+            .filter(|n| matches!(n.component, Component::Grid(_)))
+            .map(|n| (n.id.clone(), "t".to_string()))
+            .collect();
+        loop {
+            let before = reached.len();
+            for [a, b] in &joined {
+                if reached.contains(a) || reached.contains(b) {
+                    reached.insert(a.clone());
+                    reached.insert(b.clone());
+                }
+            }
+            if reached.len() == before {
+                break;
+            }
+        }
+        (reached.into_iter())
+            .filter(|(_, port)| port == "t")
+            .map(|(node, _)| node)
+            .collect()
+    };
+    let (study, with_uats) = (connected(false), connected(true));
+    let units = project.nodes.iter().filter(|n| {
+        matches!(
+            n.component,
+            Component::SyncGenerator(_) | Component::AsyncResource(_)
+        )
+    });
+    let mut cut_off = Vec::new();
+    let mut behind_uat = Vec::new();
+    for unit in units {
+        if !with_uats.contains(&unit.id) {
+            cut_off.push(unit.id.clone());
+        } else if !study.contains(&unit.id) {
+            behind_uat.push(unit.id.clone());
+        }
+    }
+    (cut_off, behind_uat)
+}
+
 /// The neutral-side CTs of the project (architecture 5.2, item 2): the CTs
 /// of the neutral chain of a generating unit, where that chain holds
 /// nothing but port `n` of the unit and primary terminals of CTs.
@@ -6356,6 +6469,35 @@ fn neutral_side_cts(project: &Project) -> BTreeSet<String> {
     found
 }
 
+/// The keys of `ElementResult.basis` of an enabled element against the
+/// rules that say on which elements an entry is listed: the column "Listed
+/// on every element" of the register (architecture 22.1), the table of the
+/// elements a choice affected (22.2), the table of the elements that use an
+/// input (22.3) and rules 8 and 9 of section 22. The conditions are written
+/// here from those tables. Nothing is taken from the expected blocks but
+/// what the conditions read: the options that are calculated, the status,
+/// the row of section 6, the units and the UATs. What the project itself
+/// decides is read from the project: the relay type, the preset and the
+/// curve, the tolerances and conversions entered, the simulation results,
+/// the CTs wired to the inputs of the element and whether one of them is a
+/// neutral-side CT (`neutral_side_cts`).
+///
+/// A condition is held in both directions where the expectation states all
+/// that it reads. Three limits follow from the fixtures and the missing
+/// derivation:
+///
+/// - A fixture of the older form states the options its case is about, not
+///   every option of the cell. An entry that rests on a calculated option is
+///   then required for the options that are stated (forward), and refused
+///   only where the stated options are the whole cell, where an applied
+///   override names the one option that decides, or where nothing is
+///   calculated (`NotSupported`).
+/// - What needs the part behind the CTs (a load, a reactive device, a
+///   transformer of the ratio chain) is held against the project as a whole:
+///   the entry is refused where the project holds no such equipment.
+/// - An entry that an applied override replaced is not listed (section 22,
+///   rule 9): the generation, the voltage and what belongs to them where the
+///   override enters the criterion and the voltage.
 fn check_basis_keys(
     catalog: &Catalog,
     project: &Project,
@@ -8572,6 +8714,43 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
                     json!(["no-table1-criterion"])
             },
             "the reason no-table1-criterion is lifted where the override of the element supplies what the reason left open",
+        ),
+        // The connectivity pass: a unit that a breaker drawn open cuts off
+        // from every grid symbol, or with nothing on its terminal, raises
+        // its Error on every enabled element, and a unit that is connected
+        // raises none.
+        (
+            "m08-unit-behind-open-breaker",
+            |case| {
+                let element = element(case, "r-gsu-h-51");
+                let raised = element["diagnostics"].as_array_mut().unwrap();
+                raised.retain(|code| code != "generating-unit-not-connected");
+            },
+            "g2 reaches no grid symbol: generating-unit-not-connected is raised on every enabled element",
+        ),
+        (
+            "v11-generating-unit-not-connected",
+            |case| {
+                let element = element(case, "r1-51");
+                element["status"] = json!("compliant");
+                element["statusCode"] = json!("meets-option");
+            },
+            "g2 reaches no grid symbol: generating-unit-not-connected is raised on every enabled element",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| {
+                let element = element(case, "r-l2-51");
+                element["diagnostics"] = json!(["generating-unit-not-connected"]);
+            },
+            "generating-unit-not-connected is stated and every generating unit of the project reaches a grid symbol",
+        ),
+        (
+            "v11-open-device-and-unit-behind-uat",
+            |case| {
+                element(case, "rx-51")["notSupported"] = json!(["generation-behind-uat"]);
+            },
+            "the reason generation-behind-uat is listed once for each unit that reaches a grid symbol only with the UATs joined (dg-a, dg-b)",
         ),
         // What lifts a reason is the table of architecture 16.3: the
         // application alone does not lift `parallel-paths`, a
