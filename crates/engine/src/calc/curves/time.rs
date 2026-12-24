@@ -2,6 +2,7 @@
 
 use crate::model::{CurveFamily, OvercurrentKind, TimeCurve};
 
+use super::compare::is_above;
 use super::custom::{CustomCurve, CustomReading};
 use super::error::{
     check_argument, finite_result, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange,
@@ -12,7 +13,7 @@ use super::math;
 /// 14.1, with its constants. `M` is the multiple of pickup, `TD` the time
 /// dial; times are in seconds.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum FamilyEquation {
+enum FamilyEquation {
     /// `definiteTime`: `t = definiteTimeS` for `M > 1`.
     DefiniteTime,
     /// `t = TD x (a / (M^p - 1) + b)`: the IEEE, IEC and SEL families.
@@ -51,7 +52,7 @@ pub enum FamilyEquation {
 /// IEC constants those of IEC 60255-151; the SEL and GE constants are
 /// manufacturer data still to be verified against the instruction manuals
 /// (architecture 23, point 36).
-pub fn family_equation(family: CurveFamily) -> FamilyEquation {
+fn family_equation(family: CurveFamily) -> FamilyEquation {
     use CurveFamily as F;
     let power = |a: f64, b: f64, p: f64| FamilyEquation::InversePower { a, b, p };
     let rational =
@@ -144,27 +145,14 @@ pub enum CurveLaw {
     },
 }
 
-impl CurveLaw {
-    /// The law in symbols, as written in architecture 14.1.
-    pub fn formula(&self) -> &'static str {
-        match self {
-            Self::DefiniteTime { .. } => "t = definiteTimeS",
-            Self::InversePower { .. } => "t = TD x (a / (M^p - 1) + b)",
-            Self::Rational { .. } => "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)",
-            Self::I2t { .. } => "t = definiteTimeS x (referenceMultiple / M)^2",
-            Self::Points { .. } => "straight lines between the entered points on log-log axes",
-        }
-    }
-}
-
 /// Whether and when an element operates at a current (architecture 14.1
 /// and 14.2).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Operation {
     /// The element does not operate at this current: the multiple is at or
     /// below 1 (nominal curve), or the current is at or below the lowest
-    /// pickup (fastest curve). The operating time is infinite; it is never
-    /// represented by a number.
+    /// pickup (fastest curve), equality being that of architecture 10.2.
+    /// The operating time is infinite; it is never represented by a number.
     DoesNotOperate,
     /// The element operates after `time_s` seconds.
     Operates {
@@ -181,17 +169,6 @@ impl Operation {
         match self {
             Self::DoesNotOperate => None,
             Self::Operates { time_s } => Some(*time_s),
-        }
-    }
-
-    /// True when the element operates and its operating time is at least
-    /// `time_s` seconds, or when it does not operate at all: the "no
-    /// faster than" comparison of Exclusions 6 and 7 (architecture 15,
-    /// rule 5, not strict).
-    pub fn is_no_faster_than(&self, time_s: f64) -> bool {
-        match self {
-            Self::DoesNotOperate => true,
-            Self::Operates { time_s: own } => *own >= time_s,
         }
     }
 }
@@ -212,8 +189,8 @@ pub struct TimeReading {
 }
 
 /// A time curve ready to be evaluated: the family and its law with every
-/// input checked (architecture 14.1). Built by [`resolve_curve`] or
-/// [`resolve_element_curve`]; cannot hold an unusable value.
+/// input checked (architecture 14.1). Built by [`resolve_element_curve`];
+/// cannot hold an unusable value.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCurve {
     family: CurveFamily,
@@ -231,8 +208,11 @@ pub struct ResolvedCurve {
 /// not read.
 ///
 /// The error lists every missing input ([`Defect::Missing`]) and every
-/// entered value that is not usable, each with its field.
-pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
+/// entered value that is not usable, each with its field. A value of a
+/// field that the family does not read is not examined here: its range is
+/// the business of the general field validation of architecture 19.3,
+/// item 1.
+pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
     let mut issues = Issues::new();
     let time_dial = |issues: &mut Issues| {
         issues.required(CurveInput::TimeDial, curve.time_dial, ValueRange::POSITIVE)
@@ -279,14 +259,10 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
         FamilyEquation::Parametric => {
             let time_dial = time_dial(&mut issues);
             let equation = curve.equation.unwrap_or_default();
-            // RULE-GAP: architecture 14.1 gives the parametric equation
-            // `TD x (a / (M^p - 1) + b)` and architecture 19.3 has no range
-            // for `a`, `b` and `p`. Accepted here: a > 0, b >= 0, p > 0,
-            // the only values for which the time is positive and falls as
-            // the current rises, which the tolerance rules of 14.2 and the
-            // tests built on them assume. A negative `b` (used by some
-            // curve fits) is refused, not clamped: the curve must then be
-            // entered as `custom` points.
+            // The ranges of the catalogue (architecture 19.3, item 1):
+            // a > 0, b >= 0, p > 0. With them the time is positive and
+            // falls as the current rises, which the tolerance rules of
+            // 14.2 and the search of `I_op` rest on.
             let a = issues.required(CurveInput::EquationA, equation.a, PARAMETRIC_A);
             let b = issues.required(CurveInput::EquationB, equation.b, PARAMETRIC_B);
             let p = issues.required(CurveInput::EquationP, equation.p, PARAMETRIC_P);
@@ -316,18 +292,10 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
                     }
                 }
             };
-            if let (Some(nominal), Some(Some(lower))) = (&nominal, &lower) {
-                // RULE-GAP: architecture 14.2 reads the fastest time from
-                // `pointsLower` and 19.3 checks its shape only. Nothing
-                // says what happens when `pointsLower` lies above `points`
-                // (the two lists exchanged, for example), which would give
-                // a "fastest" time slower than the nominal time. Such a
-                // curve is refused here as an invalid input: the
-                // comparison is made where both lists have points.
-                if let Some(defect) = lower.first_slower_than(nominal) {
-                    issues.push(CurveIssue::new(CurveInput::PointsLower, defect));
-                }
-            }
+            // RULE-GAP: no rule compares `pointsLower` with `points`
+            // (architecture 14.2 reads the fastest time from `pointsLower`
+            // and 19.3 checks the shape of each list). A `pointsLower`
+            // that is slower than `points` is therefore read as entered.
             nominal
                 .zip(lower)
                 .map(|(nominal, lower)| CurveLaw::Points { nominal, lower })
@@ -337,10 +305,11 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
         // The time the law approaches at large multiples (`TD x b`) must
         // be a finite number: a `parametric` curve with a very large time
         // dial and constant `b` is refused here, so that every resolved
-        // curve has a finite limit time.
+        // curve has a finite limit time. The product is at fault, not one
+        // of its factors: the issue names the curve.
         if !limit_time_of(law).is_finite() {
             issues.push(CurveIssue::new(
-                CurveInput::TimeDial,
+                CurveInput::Curve,
                 Defect::NotRepresentable,
             ));
         }
@@ -355,7 +324,8 @@ pub fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
 }
 
 /// Time in seconds that `law` approaches as the multiple grows without
-/// bound (see [`ResolvedCurve::limit_time_s`]).
+/// bound: `TD x b` and `TD x A` for the equation families, the delay of a
+/// definite-time curve, 0 s for `i2t` and for a `custom` curve.
 fn limit_time_of(law: &CurveLaw) -> f64 {
     match law {
         CurveLaw::DefiniteTime { delay_s } => *delay_s,
@@ -365,13 +335,12 @@ fn limit_time_of(law: &CurveLaw) -> f64 {
     }
 }
 
-/// Range accepted for `equation.a` of a `parametric` curve (see the
-/// RULE-GAP note in [`resolve_curve`]).
-pub const PARAMETRIC_A: ValueRange = ValueRange::POSITIVE;
-/// Range accepted for `equation.b` of a `parametric` curve.
-pub const PARAMETRIC_B: ValueRange = ValueRange::NON_NEGATIVE;
-/// Range accepted for `equation.p` of a `parametric` curve.
-pub const PARAMETRIC_P: ValueRange = ValueRange::POSITIVE;
+/// Range of `equation.a` of a `parametric` curve (catalogue).
+const PARAMETRIC_A: ValueRange = ValueRange::POSITIVE;
+/// Range of `equation.b` of a `parametric` curve (catalogue).
+const PARAMETRIC_B: ValueRange = ValueRange::NON_NEGATIVE;
+/// Range of `equation.p` of a `parametric` curve (catalogue).
+const PARAMETRIC_P: ValueRange = ValueRange::POSITIVE;
 
 /// The time curve of an element, with the rule of architecture 14.1 for an
 /// element without a curve: an `instantaneous50` or `tripUnitInstantaneous`
@@ -400,7 +369,7 @@ pub(super) const FIRST_MULTIPLE_ABOVE_PICKUP: f64 = 1.0 + f64::EPSILON;
 impl ResolvedCurve {
     /// The curve of an instantaneous element: operation in 0 s at every
     /// multiple above pickup (architecture 14.1, row `definiteTime`).
-    pub fn instantaneous() -> Self {
+    fn instantaneous() -> Self {
         Self {
             family: CurveFamily::DefiniteTime,
             law: CurveLaw::DefiniteTime { delay_s: 0.0 },
@@ -423,43 +392,40 @@ impl ResolvedCurve {
         matches!(self.law, CurveLaw::DefiniteTime { delay_s } if delay_s == 0.0)
     }
 
-    /// The nominal points of a `custom` curve; `None` for other families.
-    pub fn custom_points(&self) -> Option<&CustomCurve> {
+    /// True when the nominal points or the fastest points of a `custom`
+    /// curve start above 1.1 times pickup: the condition of
+    /// `custom-curve-starts-above-pickup` (architecture 14.1, rule 1).
+    /// False for every other family.
+    pub fn starts_above_pickup(&self) -> bool {
         match &self.law {
-            CurveLaw::Points { nominal, .. } => Some(nominal),
-            _ => None,
+            CurveLaw::Points { nominal, lower } => {
+                nominal.starts_above_pickup()
+                    || lower.as_ref().is_some_and(CustomCurve::starts_above_pickup)
+            }
+            _ => false,
         }
     }
 
     /// The fastest points (`pointsLower`) of a `custom` curve when they
     /// are entered; `None` otherwise.
-    pub fn custom_points_lower(&self) -> Option<&CustomCurve> {
+    pub(super) fn custom_points_lower(&self) -> Option<&CustomCurve> {
         match &self.law {
             CurveLaw::Points { lower, .. } => lower.as_ref(),
             _ => None,
         }
     }
 
-    /// Operating time in seconds that the law approaches as the multiple
-    /// of pickup grows without bound: `TD x b` and `TD x A` for the
-    /// equation families, the delay of a definite-time curve, 0 s for
-    /// `i2t` and for a `custom` curve (0 s above its last point). An
-    /// equation family is slower than this at every multiple. Always a
-    /// finite number, zero or greater: [`resolve_curve`] refuses a curve
-    /// for which the product is not representable.
-    pub fn limit_time_s(&self) -> f64 {
-        limit_time_of(&self.law)
-    }
-
     /// Operating time at the multiple of pickup `multiple = I / I_pickup`
     /// (architecture 14.1): no operation for `M <= 1`, otherwise the time
-    /// of the family's equation or of the custom points, in seconds.
+    /// of the family's equation or of the custom points, in seconds. A
+    /// multiple equal to 1 by the rule of architecture 10.2 does not
+    /// operate.
     ///
     /// Errors: `multiple` not finite or negative; a time that is not a
     /// finite number with the values entered (overflow).
     pub fn time_at(&self, multiple: f64) -> Result<TimeReading, CurveError> {
         let multiple = check_argument(CurveInput::Multiple, multiple, ValueRange::NON_NEGATIVE)?;
-        if multiple <= 1.0 {
+        if !is_above(multiple, 1.0) {
             return Ok(TimeReading {
                 multiple,
                 operation: Operation::DoesNotOperate,
@@ -467,40 +433,12 @@ impl ResolvedCurve {
             });
         }
         let (time_s, custom) = self.time_above_pickup(multiple);
-        let time_s = finite_result(self.scale_input(), time_s)?;
+        let time_s = finite_result(CurveInput::Curve, time_s)?;
         Ok(TimeReading {
             multiple,
             operation: Operation::Operates { time_s },
             custom,
         })
-    }
-
-    /// Operating time at the current `current` for the pickup `pickup`,
-    /// both in the same unit of current (in the engine: primary amperes at
-    /// the relay location). The element does not operate for
-    /// `current <= pickup`; above it the curve is read at
-    /// `M = current / pickup` (architecture 14.1). The comparison is made
-    /// on the currents, so that a current above the pickup by less than
-    /// the rounding of the division still operates.
-    ///
-    /// Errors: `pickup` not finite or not greater than 0; `current` not
-    /// finite or negative; a multiple or a time that is not finite.
-    pub fn time_at_current(&self, current: f64, pickup: f64) -> Result<TimeReading, CurveError> {
-        let pickup = check_argument(CurveInput::Pickup, pickup, ValueRange::POSITIVE)?;
-        let current = check_argument(CurveInput::Current, current, ValueRange::NON_NEGATIVE)?;
-        let multiple = check_argument(
-            CurveInput::Multiple,
-            current / pickup,
-            ValueRange::NON_NEGATIVE,
-        )?;
-        if current <= pickup {
-            return Ok(TimeReading {
-                multiple,
-                operation: Operation::DoesNotOperate,
-                custom: None,
-            });
-        }
-        self.time_at(multiple.max(FIRST_MULTIPLE_ABOVE_PICKUP))
     }
 
     /// Time of the law at a finite multiple above 1, in seconds, and the
@@ -544,23 +482,6 @@ impl ResolvedCurve {
             }
         }
     }
-
-    /// The input that scales the time of the law, named when the time is
-    /// not representable.
-    pub(super) fn scale_input(&self) -> CurveInput {
-        match &self.law {
-            CurveLaw::DefiniteTime { .. } | CurveLaw::I2t { .. } => CurveInput::DefiniteTimeS,
-            CurveLaw::InversePower { .. } | CurveLaw::Rational { .. } => CurveInput::TimeDial,
-            CurveLaw::Points { .. } => CurveInput::Points,
-        }
-    }
-}
-
-/// Operating time of `curve` at the multiple of pickup `multiple`
-/// (architecture 14.1): [`resolve_curve`] followed by
-/// [`ResolvedCurve::time_at`]. Seconds; `M = I / I_pickup` without unit.
-pub fn operating_time(curve: &TimeCurve, multiple: f64) -> Result<TimeReading, CurveError> {
-    resolve_curve(curve)?.time_at(multiple)
 }
 
 /// `M^p - 1` for `M > 1` and `p > 0`. The exponents 2 and 1 of the

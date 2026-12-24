@@ -5,7 +5,7 @@ use std::fmt;
 
 /// An input of the curves kernel: a field of the model, or an argument of a
 /// kernel function. Used by [`CurveIssue`] to name what is missing or not
-/// usable (architecture 14.1, 14.2, 13.1; field paths of section 19).
+/// usable (architecture 13.1, 14.1 to 14.4, 15; field paths of section 19).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CurveInput {
     /// The time curve as a whole (`function.curve`): no curve is entered
@@ -59,25 +59,40 @@ pub enum CurveInput {
     Time,
     /// Argument: voltage in per unit of the full restraint voltage.
     VoltagePu,
-    /// Argument: first multiple of a sampling range.
-    SampleFromMultiple,
-    /// Argument: last multiple of a sampling range.
-    SampleToMultiple,
-    /// Argument: number of base points of a sampling range.
-    SampleBasePoints,
-    /// Argument: lowest time drawn, seconds.
-    SampleMinTime,
-    /// Argument: highest time drawn, seconds.
-    SampleMaxTime,
-    /// Argument: refinement tolerance of a sampling, in `ln(t)`.
-    SampleRefinement,
+    /// `component.capabilityCurve` of an asynchronous resource as a whole:
+    /// no capability curve is entered.
+    CapabilityCurve,
+    /// `component.capabilityCurve.points`.
+    CapabilityPoints,
+    /// `component.capabilityCurve.reference`: the document the curve was
+    /// taken from.
+    CapabilityReference,
+    /// Argument: the asynchronous resources behind the element.
+    Resources,
+    /// Argument: the MVA basis of a resource behind the element.
+    MvaBasis,
+    /// Argument: the rated power factor of a resource behind the element.
+    PowerFactor,
+    /// Argument: the rated Reactive Power of a reactive device behind the
+    /// element, Mvar.
+    ReactiveMvar,
+    /// Argument: the Option 5 voltage at the relay location, kV.
+    VoltageKv,
+    /// Argument: the synchronous units behind the element (Exclusion 6).
+    Units,
+    /// Argument: the nameplate rating of a synchronous unit, MVA.
+    NameplateMva,
+    /// Argument: the rated voltage of a synchronous unit, kV.
+    RatedKv,
 }
 
 impl CurveInput {
-    /// Path of the field inside its `ProtectionElement`, in the grammar of
-    /// architecture 19.1 (target `element`). `None` for an argument of a
-    /// kernel function, which has no place in the model.
-    pub fn element_path(self) -> Option<&'static str> {
+    /// Path of the field inside its target, in the grammar of architecture
+    /// 19.1: the `ProtectionElement` for the inputs of an element (target
+    /// `element`), the node of the resource for a capability curve (target
+    /// `node`). `None` for an argument of a kernel function, which has no
+    /// place in the model.
+    pub fn path(self) -> Option<&'static str> {
         match self {
             Self::Curve => Some("function.curve"),
             Self::TimeDial => Some("function.curve.timeDial"),
@@ -98,24 +113,29 @@ impl CurveInput {
             Self::TimeMinusSeconds => Some("timeTolerance.minusSeconds"),
             Self::Restraint => Some("function.restraint"),
             Self::RestraintPoints => Some("function.restraint.points"),
+            Self::CapabilityCurve => Some("component.capabilityCurve"),
+            Self::CapabilityPoints => Some("component.capabilityCurve.points"),
+            Self::CapabilityReference => Some("component.capabilityCurve.reference"),
             Self::Multiple
             | Self::Current
             | Self::Pickup
             | Self::Time
             | Self::VoltagePu
-            | Self::SampleFromMultiple
-            | Self::SampleToMultiple
-            | Self::SampleBasePoints
-            | Self::SampleMinTime
-            | Self::SampleMaxTime
-            | Self::SampleRefinement => None,
+            | Self::Resources
+            | Self::MvaBasis
+            | Self::PowerFactor
+            | Self::ReactiveMvar
+            | Self::VoltageKv
+            | Self::Units
+            | Self::NameplateMva
+            | Self::RatedKv => None,
         }
     }
 
     /// Name used in messages: the field path, or a plain name for an
     /// argument.
     pub fn name(self) -> &'static str {
-        match self.element_path() {
+        match self.path() {
             Some(path) => path,
             None => match self {
                 Self::Multiple => "multiple of pickup",
@@ -123,12 +143,14 @@ impl CurveInput {
                 Self::Pickup => "pickup current",
                 Self::Time => "time",
                 Self::VoltagePu => "voltage in per unit of the full restraint voltage",
-                Self::SampleFromMultiple => "first multiple of the sampling range",
-                Self::SampleToMultiple => "last multiple of the sampling range",
-                Self::SampleBasePoints => "number of base points of the sampling",
-                Self::SampleMinTime => "lowest time of the sampling",
-                Self::SampleMaxTime => "highest time of the sampling",
-                Self::SampleRefinement => "refinement tolerance of the sampling",
+                Self::Resources => "asynchronous resources behind the element",
+                Self::MvaBasis => "MVA basis of the resource",
+                Self::PowerFactor => "rated power factor of the resource",
+                Self::ReactiveMvar => "rated Reactive Power of the reactive device",
+                Self::VoltageKv => "voltage at the relay location",
+                Self::Units => "synchronous units behind the element",
+                Self::NameplateMva => "nameplate rating of the unit",
+                Self::RatedKv => "rated voltage of the unit",
                 _ => "input",
             },
         }
@@ -136,11 +158,13 @@ impl CurveInput {
 }
 
 /// Coordinate of a point of a list ([`CurveInput::Points`],
-/// [`CurveInput::PointsLower`], [`CurveInput::RestraintPoints`]).
+/// [`CurveInput::PointsLower`], [`CurveInput::RestraintPoints`],
+/// [`CurveInput::CapabilityPoints`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Coordinate {
-    /// `multiple`: multiple of pickup of a curve point, or pickup
-    /// multiplier of a restraint point.
+    /// `multiple`: multiple of pickup of a curve point, pickup multiplier
+    /// of a restraint point, or multiple of the basis current of a
+    /// capability point.
     Multiple,
     /// `timeS`: seconds.
     TimeS,
@@ -277,13 +301,6 @@ pub enum Defect {
         /// The range the value must lie in, in the same unit.
         allowed: ValueRange,
     },
-    /// A list has fewer points than the rule requires.
-    TooFewPoints {
-        /// Number of points entered.
-        found: usize,
-        /// Smallest number of points the rule accepts.
-        required: usize,
-    },
     /// Custom curve: the multiple of this point is not greater than the
     /// multiple of the point before it (unsorted or duplicate points).
     MultipleNotIncreasing {
@@ -325,25 +342,31 @@ pub enum Defect {
         /// `mustTripMultiple` as entered, multiple of the pickup setting.
         must_trip: f64,
     },
-    /// Custom curve: `pointsLower` states a longer time than `points` at
-    /// a multiple of pickup.
-    SlowerThanNominal {
-        /// Multiple of pickup at which the two lists were compared.
-        multiple: f64,
-        /// Time read from `pointsLower` there, in seconds.
-        lower_time_s: f64,
-        /// Time read from `points` there, in seconds.
-        nominal_time_s: f64,
-    },
-    /// A sampling range whose last multiple is not greater than its first,
-    /// or a time window whose highest time is not greater than its lowest.
-    NotAboveStart {
-        /// The first multiple of the range, or the lowest time of the
-        /// window in seconds.
-        start: f64,
-        /// The value that must be greater than `start`.
+    /// Capability curve: the first point is not at time 0 (architecture
+    /// 14.3, item 4).
+    NotStartingAtZero {
+        /// Time of the first point, in seconds.
         value: f64,
     },
+    /// Capability curve: the time of this point is not greater than the
+    /// time of the point before it.
+    TimeNotIncreasing {
+        /// Time of the point before, in seconds.
+        previous: f64,
+        /// Time of this point, in seconds.
+        value: f64,
+    },
+    /// Capability curve: the multiple of this point is greater than the
+    /// multiple of the point before it.
+    MultipleIncreasing {
+        /// Multiple of the point before, of the basis current.
+        previous: f64,
+        /// Multiple of this point.
+        value: f64,
+    },
+    /// Capability curve: no reference is entered (architecture 14.3,
+    /// item 4: a curve is valid when it has a reference).
+    NoReference,
     /// The result of the calculation is not a finite number (overflow of
     /// the equation with the values entered).
     NotRepresentable,
@@ -355,7 +378,8 @@ pub struct CurveIssue {
     /// The field or argument concerned.
     pub input: CurveInput,
     /// Position in the list, counted from 0, when the issue is about one
-    /// point of a list.
+    /// point of a list or about one entry of a list passed as an argument
+    /// (the resources, reactive devices or units behind the element).
     pub index: Option<usize>,
     /// Coordinate of the point, when the issue is about one coordinate.
     pub coordinate: Option<Coordinate>,
@@ -395,12 +419,12 @@ impl CurveIssue {
         matches!(self.defect, Defect::Missing)
     }
 
-    /// Path of the input inside its `ProtectionElement` (architecture
-    /// 19.1), with the index and coordinate of the point where the issue
-    /// is about one: `function.curve.points[2].timeS`. `None` for an
-    /// argument of a kernel function.
-    pub fn element_path(&self) -> Option<String> {
-        let base = self.input.element_path()?;
+    /// Path of the input inside its target (architecture 19.1; see
+    /// [`CurveInput::path`]), with the index and coordinate of the point
+    /// where the issue is about one: `function.curve.points[2].timeS`.
+    /// `None` for an argument of a kernel function.
+    pub fn path(&self) -> Option<String> {
+        let base = self.input.path()?;
         let mut path = base.to_string();
         if let Some(index) = self.index {
             path.push_str(&format!("[{index}]"));
@@ -415,19 +439,18 @@ impl CurveIssue {
 
 impl fmt::Display for CurveIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = self
-            .element_path()
-            .unwrap_or_else(|| self.input.name().to_string());
+        // Only values as entered are printed, never a calculated one: the
+        // text is then the same on every platform and needs no rounding.
+        let name = self.path().unwrap_or_else(|| match self.index {
+            Some(index) => format!("{} (entry {})", self.input.name(), index + 1),
+            None => self.input.name().to_string(),
+        });
         match self.defect {
             Defect::Missing => write!(f, "{name} is not entered"),
             Defect::NotFinite => write!(f, "{name} is not a finite number"),
             Defect::OutOfRange { value, allowed } => {
                 write!(f, "{name} = {value} is not usable: it must be {allowed}")
             }
-            Defect::TooFewPoints { found, required } => write!(
-                f,
-                "{name} has {found} point(s); at least {required} are required"
-            ),
             Defect::MultipleNotIncreasing { previous, value } => write!(
                 f,
                 "{name} = {value} is not greater than the multiple of the point before it ({previous}); multiples must increase from point to point"
@@ -448,20 +471,22 @@ impl fmt::Display for CurveIssue {
                 f,
                 "{name} = {no_trip} is greater than the must-trip multiple ({must_trip})"
             ),
-            Defect::SlowerThanNominal {
-                multiple,
-                lower_time_s,
-                nominal_time_s,
-            } => write!(
+            Defect::NotStartingAtZero { value } => write!(
                 f,
-                "{name} states {lower_time_s} s at {multiple} times pickup, which is slower than the nominal curve ({nominal_time_s} s); the fastest curve must not lie above the nominal curve"
+                "{name} = {value} s: the first point of a capability curve must be at time 0"
             ),
-            Defect::NotAboveStart { start, value } => {
-                write!(f, "{name} = {value} must be greater than {start}")
-            }
+            Defect::TimeNotIncreasing { previous, value } => write!(
+                f,
+                "{name} = {value} s is not greater than the time of the point before it ({previous} s); times must increase from point to point"
+            ),
+            Defect::MultipleIncreasing { previous, value } => write!(
+                f,
+                "{name} = {value} is greater than the multiple of the point before it ({previous}); the capability must not increase with time"
+            ),
+            Defect::NoReference => write!(f, "{name} is empty: the curve needs its reference"),
             Defect::NotRepresentable => write!(
                 f,
-                "the result is not a finite number with the value of {name}"
+                "the calculation with {name} does not give a finite number"
             ),
         }
     }
@@ -550,6 +575,18 @@ impl Issues {
         self.issues.extend(error.issues);
     }
 
+    /// The value of `result`, or its issues recorded and `None`: the way
+    /// the outcomes of several stages are reported together.
+    pub(super) fn take<T>(&mut self, result: Result<T, CurveError>) -> Option<T> {
+        match result {
+            Ok(value) => Some(value),
+            Err(error) => {
+                self.extend(error);
+                None
+            }
+        }
+    }
+
     /// A value that must be entered and lie in `allowed`. Returns the
     /// value when it is usable; records the issue and returns `None`
     /// otherwise.
@@ -599,15 +636,22 @@ impl Issues {
     }
 }
 
-/// `value` when it is finite and inside `allowed`, the defect otherwise.
+/// `value` when it is finite and inside `allowed`, the defect otherwise. A
+/// negative zero is returned as zero, so that two projects with equal
+/// values give the same result byte for byte (architecture 2).
 pub(super) fn check_value(value: f64, allowed: ValueRange) -> Result<f64, Defect> {
     if !value.is_finite() {
         Err(Defect::NotFinite)
     } else if !allowed.contains(value) {
         Err(Defect::OutOfRange { value, allowed })
     } else {
-        Ok(value)
+        Ok(without_negative_zero(value))
     }
+}
+
+/// `value`, with a negative zero turned into zero.
+pub(super) fn without_negative_zero(value: f64) -> f64 {
+    value + 0.0
 }
 
 /// An argument of a kernel function that must lie in `allowed`.
@@ -620,10 +664,11 @@ pub(super) fn check_argument(
 }
 
 /// `value` when it is finite and not negative; an error against `input`
-/// that says the result is not representable otherwise.
+/// that says the result is not representable otherwise. No number that is
+/// not finite leaves the kernel.
 pub(super) fn finite_result(input: CurveInput, value: f64) -> Result<f64, CurveError> {
     if value.is_finite() && value >= 0.0 {
-        Ok(value)
+        Ok(without_negative_zero(value))
     } else {
         Err(CurveError::of(input, Defect::NotRepresentable))
     }

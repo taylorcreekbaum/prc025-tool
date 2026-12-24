@@ -9,13 +9,7 @@ use super::math;
 /// Multiple of pickup above which the first point of a custom curve raises
 /// `custom-curve-starts-above-pickup` (architecture 14.1, rule 1): the
 /// warning is raised when the first multiple is greater than this value.
-pub const CUSTOM_CURVE_START_WARNING_MULTIPLE: f64 = 1.1;
-
-/// Relative margin of the comparison of `pointsLower` against `points`:
-/// a fastest time is taken as slower than the nominal time only when it
-/// exceeds it by more than this fraction, so that two curves entered with
-/// the same values are not rejected for rounding in the interpolation.
-const SLOWER_THAN_NOMINAL_MARGIN: f64 = 1e-9;
+const START_WARNING_MULTIPLE: f64 = 1.1;
 
 /// How a custom curve was read at a multiple of pickup (architecture 14.1).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -166,8 +160,9 @@ impl CustomCurve {
 
     /// True when the first point is above 1.1 times pickup, the condition
     /// of `custom-curve-starts-above-pickup` (architecture 14.1, rule 1).
-    pub fn starts_above_pickup(&self) -> bool {
-        self.first.multiple > CUSTOM_CURVE_START_WARNING_MULTIPLE
+    /// The two are entered values, compared as entered.
+    pub(super) fn starts_above_pickup(&self) -> bool {
+        self.first.multiple > START_WARNING_MULTIPLE
     }
 
     /// Time in seconds at a finite `multiple` of pickup by the rules of
@@ -175,6 +170,12 @@ impl CustomCurve {
     /// point at every multiple below it (the caller decides whether a
     /// multiple at or below 1 operates at all), straight lines on log-log
     /// axes between the points, 0 s above the last point.
+    ///
+    /// Accuracy: the time is exact for the multiple passed in. On a
+    /// segment that is almost vertical (two multiples that differ by less
+    /// than about one part in 10^6) the rounding of the multiple itself,
+    /// `I / I_low`, moves the time by more than the last places; the
+    /// result stays between the times of the two points.
     pub(super) fn read(&self, multiple: f64) -> (f64, CustomReading) {
         if multiple < self.first.multiple {
             return (
@@ -207,41 +208,6 @@ impl CustomCurve {
                 lower_index,
                 lower,
                 upper,
-            },
-        )
-    }
-
-    /// The first multiple, among the points of both curves inside the
-    /// range of multiples that both curves cover, at which this curve
-    /// (read as `pointsLower`) states a longer time than `nominal`. Both
-    /// curves are straight between their points on log-log axes, so the
-    /// check at the points of both covers the whole common range.
-    pub(super) fn first_slower_than(&self, nominal: &Self) -> Option<Defect> {
-        let from = self.first.multiple.max(nominal.first.multiple);
-        let to = self.last.multiple.min(nominal.last.multiple);
-        if from > to {
-            return None;
-        }
-        let candidates = [from, to]
-            .into_iter()
-            .chain(self.points.iter().map(|point| point.multiple))
-            .chain(nominal.points.iter().map(|point| point.multiple))
-            .filter(|multiple| *multiple >= from && *multiple <= to);
-        let mut found: Option<(f64, f64, f64)> = None;
-        for multiple in candidates {
-            let (lower_time_s, _) = self.read(multiple);
-            let (nominal_time_s, _) = nominal.read(multiple);
-            let slower = lower_time_s > nominal_time_s * (1.0 + SLOWER_THAN_NOMINAL_MARGIN);
-            let earlier = found.is_none_or(|(at, _, _)| multiple < at);
-            if slower && earlier {
-                found = Some((multiple, lower_time_s, nominal_time_s));
-            }
-        }
-        found.map(
-            |(multiple, lower_time_s, nominal_time_s)| Defect::SlowerThanNominal {
-                multiple,
-                lower_time_s,
-                nominal_time_s,
             },
         )
     }
@@ -292,7 +258,7 @@ mod tests {
         assert!(error.is_missing_only());
         assert_eq!(error.issues().len(), 1);
         assert_eq!(
-            error.issues()[0].element_path().as_deref(),
+            error.issues()[0].path().as_deref(),
             Some("function.curve.pointsLower")
         );
     }
@@ -315,7 +281,7 @@ mod tests {
         let paths: Vec<(String, Defect)> = error
             .issues()
             .iter()
-            .map(|issue| (issue.element_path().unwrap_or_default(), issue.defect))
+            .map(|issue| (issue.path().unwrap_or_default(), issue.defect))
             .collect();
         let has = |path: &str, test: &dyn Fn(&Defect) -> bool| {
             paths.iter().any(|(p, d)| p == path && test(d))
@@ -481,42 +447,5 @@ mod tests {
             let (t, _) = c.read(m);
             assert!(t.is_finite());
         }
-    }
-
-    #[test]
-    fn lower_curve_slower_than_nominal_is_found() {
-        let nominal = curve(&[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)]);
-        // Entirely below the nominal curve: accepted.
-        let lower = curve(&[(1.5, 80.0), (3.0, 16.0), (10.0, 1.6)]);
-        assert_eq!(lower.first_slower_than(&nominal), None);
-        // The same values: accepted.
-        assert_eq!(nominal.first_slower_than(&nominal), None);
-        // Swapped by mistake: the "fastest" curve is above the nominal one.
-        let swapped = curve(&[(1.5, 120.0), (3.0, 24.0), (10.0, 2.4)]);
-        match swapped.first_slower_than(&nominal) {
-            Some(Defect::SlowerThanNominal {
-                multiple,
-                lower_time_s,
-                nominal_time_s,
-            }) => {
-                assert_eq!(multiple, 1.5);
-                assert_eq!(lower_time_s, 120.0);
-                assert_eq!(nominal_time_s, 100.0);
-            }
-            other => panic!("expected SlowerThanNominal, found {other:?}"),
-        }
-        // Crossing between the points of the nominal curve is found at a
-        // point of the lower curve. By hand: the nominal curve at 5 is
-        // 20 x (5/3)^(ln 0.1 / ln(10/3)) = 7.53 s, below the 12 s entered;
-        // at 3 the lower curve is 30 x 2^(ln 0.4 / ln(10/3)) = 17.7 s,
-        // below the 20 s of the nominal curve.
-        let crossing = curve(&[(1.5, 30.0), (5.0, 12.0), (10.0, 1.6)]);
-        assert!(matches!(
-            crossing.first_slower_than(&nominal),
-            Some(Defect::SlowerThanNominal { multiple, .. }) if multiple == 5.0
-        ));
-        // No common range: nothing to compare.
-        let apart = curve(&[(12.0, 50.0), (20.0, 40.0)]);
-        assert_eq!(apart.first_slower_than(&nominal), None);
     }
 }
