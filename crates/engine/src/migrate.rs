@@ -1273,11 +1273,9 @@ fn v1_to_v2_rows(root: &mut Value, notes: &mut Vec<LoadWarning>) {
                         ),
                     }
                 }
-                "vt" => {
-                    if !component.contains_key("ratioSecondary") {
-                        component.insert("ratioSecondary".to_string(), json!(1.0));
-                        default_written(notes, format!("{path}.ratioSecondary"), "1");
-                    }
+                "vt" if !component.contains_key("ratioSecondary") => {
+                    component.insert("ratioSecondary".to_string(), json!(1.0));
+                    default_written(notes, format!("{path}.ratioSecondary"), "1");
                 }
                 _ => {}
             }

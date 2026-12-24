@@ -1966,8 +1966,10 @@ fn real_power_is_printed_half_away_from_zero() {
 /// Power of a unit that is not relevant keeps combinations apart, when the
 /// Warning of item 14 is not formed although no configuration has every
 /// unit behind the element in service at its full basis, when it names
-/// the wrong cause or the wrong units, and when it is formed for a value
-/// that equals the basis.
+/// the wrong cause or the wrong units, when it is formed for a value
+/// that equals the basis, when a Real Power entered for a relevant unit
+/// that is not behind the element brings it about, and when a value
+/// entered for a unit whose Real Power basis is not entered does.
 #[test]
 fn entered_real_power_in_the_configurations_of_an_element() {
     let both_1x1 = |mw_1: f64, mw_2: f64, reference: &str| {
@@ -2101,6 +2103,52 @@ fn entered_real_power_in_the_configurations_of_an_element() {
         formed(&at_basis, STG_RELAY.0, STG_RELAY.1).1,
         Aggregate::Evaluated
     );
+    // Only the units behind the element count. A 1x1 whose simple cycle is
+    // de-selected, with 60 MW entered for the STG in "1x1": the relay of
+    // the CTG has its one unit in service at its full basis, although the
+    // STG, relevant to it and not behind it, is taken at an entered value.
+    let one_on_one = generate(&with_changes(
+        plant(
+            vec![sync("ctg", 50.0), sync("stg", 100.0)],
+            &[("stg", &["ctg"])],
+        ),
+        vec![
+            off(&["ctg"], &["stg"], "Not operated."),
+            at_mw(&["ctg", "stg"], &[], vec![item("stg", 60.0, "TP report")]),
+        ],
+    ));
+    assert!(one_on_one.diagnostics.is_empty());
+    let (ctg, aggregate) = formed(&one_on_one, &["ctg"], &["ctg", "stg"]);
+    assert_eq!(ctg.len(), 1);
+    assert_eq!(ctg[0].real_power[1].real_power(), RealPower::Mw(60.0));
+    assert_eq!(aggregate, Aggregate::Evaluated);
+    // The relay of the STG, and one with both units behind it, carry it.
+    for behind in [&["stg"][..], &["ctg", "stg"]] {
+        assert_eq!(
+            formed(&one_on_one, behind, &["ctg", "stg"]).1,
+            Aggregate::EnteredRealPower {
+                units: vec![one_on_one.units[1].clone()]
+            }
+        );
+    }
+    // A unit whose Real Power basis is not entered counts as at its basis:
+    // the value entered for it is not read (item 6), and the missing input
+    // at the unit stands.
+    let open_basis = generate(&with_changes(
+        plant(
+            vec![node(
+                "g1",
+                "G1",
+                Component::SyncGenerator(SyncGenerator::default()),
+            )],
+            &[],
+        ),
+        vec![at_mw(&["g1"], &[], vec![item("g1", 10.0, "TP report")])],
+    ));
+    assert!(open_basis.diagnostics.is_empty());
+    let (g1, aggregate) = formed(&open_basis, &["g1"], &["g1"]);
+    assert_eq!(g1[0].real_power[0].real_power(), RealPower::BasisNotEntered);
+    assert_eq!(aggregate, Aggregate::Evaluated);
     // A value that cannot be used leaves the unit short of its basis.
     let unusable = generate(&with_changes(
         two_on_one(),
@@ -2188,7 +2236,11 @@ fn entered_real_power_in_the_configurations_of_an_element() {
 /// Power, when a statement differs from the rules or says that every
 /// configuration was evaluated although a state is de-selected, when the
 /// sentence on the Real Power is written for a value on a state that is
-/// not evaluated, when the items of the state are not in the order of the
+/// not evaluated or for a value that cannot be used (out of range, without
+/// its reference, or for a unit whose Real Power basis is not entered),
+/// when such a value is left out of the entry, when the sentence is
+/// missing although one value was used, when the items of the state are
+/// not in the order of the
 /// rules or the reference does not follow them, and when the entry says
 /// that configurations were evaluated while a dependence is invalid.
 #[test]
@@ -2339,6 +2391,69 @@ fn record_entry_in_each_of_its_forms() {
     ));
     assert_eq!(state, "off:stg; mw:stg:stg=95.00 MW");
     assert_eq!(statement, SELECTED);
+
+    // A Real Power that cannot be used is listed, with its reference, and
+    // the sentence is not written: no option read it. Out of range (the
+    // Error of the same evaluation says that it is not used), without its
+    // reference, and for a unit whose Real Power basis is not entered.
+    let in_one_on_ones = |mw: f64, reference: &str| {
+        with_changes(
+            two_on_one(),
+            vec![
+                at_mw(
+                    &["ctg1", "stg"],
+                    &["ctg2"],
+                    vec![item("stg", mw, reference)],
+                ),
+                at_mw(
+                    &["ctg2", "stg"],
+                    &["ctg1"],
+                    vec![item("stg", mw, reference)],
+                ),
+            ],
+        )
+    };
+    let out_of_range = in_one_on_ones(0.0, reported);
+    assert_eq!(
+        places(&generate(&out_of_range).diagnostics, OUT_OF_RANGE).len(),
+        2
+    );
+    assert_eq!(
+        selected(&out_of_range),
+        text(
+            "dep:stg=ctg1+ctg2; mw:ctg1+stg:stg=0.00 MW; mw:ctg2+stg:stg=0.00 MW",
+            ALL,
+            &format!("1x1 with CTG1, STG: {reported}; 1x1 with CTG2, STG: {reported}")
+        )
+    );
+    assert_eq!(
+        selected(&in_one_on_ones(95.0, " ")),
+        text(
+            "dep:stg=ctg1+ctg2; mw:ctg1+stg:stg=95.00 MW; mw:ctg2+stg:stg=95.00 MW",
+            ALL,
+            "1x1 with CTG1, STG; 1x1 with CTG2, STG"
+        )
+    );
+    let open_basis = with_changes(
+        plant(
+            vec![node(
+                "g1",
+                "G1",
+                Component::SyncGenerator(SyncGenerator::default()),
+            )],
+            &[],
+        ),
+        vec![at_mw(&["g1"], &[], vec![item("g1", 10.0, reported)])],
+    );
+    assert_eq!(
+        selected(&open_basis),
+        text("mw:g1:g1=10.00 MW", ALL, &format!("G1, G1: {reported}"))
+    );
+    // One value that can be used beside one that cannot: the sentence is
+    // written.
+    let mut one_usable = in_one_on_ones(0.0, reported);
+    one_usable.operating_configurations.changes[1].real_power[0].mw = 95.0;
+    assert_eq!(selected(&one_usable).1, format!("{ALL} {REAL_POWER}"));
 
     // Entries stored but none applied: the entries of the 2x1 after its
     // dependence was removed, an item that is not applied, and an applied
@@ -2537,6 +2652,78 @@ fn sample_configurations_are_those_of_the_generating_code() {
     assert_eq!(aggregate, Aggregate::Evaluated);
 }
 
+/// The two cases of verification finding V-15: three independent units
+/// behind one relay, and what the selection of the user leaves of them.
+/// `v15-compliant-on-the-configurations-left-selected` is the pass that
+/// rests on that selection, with its trace.
+///
+/// Fails when no case expects a Compliant element that carries the
+/// Warnings `aggregate-configuration-not-evaluated` and
+/// `unit-never-in-service`, when the generating code forms another list
+/// for the units of the zone of a case than the configurations whose
+/// governing limit the case states (one unit: G1 alone; two units: G1 with
+/// G2 first), and when it does not give the facts the two Warnings are
+/// formed from.
+#[test]
+fn cases_v15_rest_on_the_configurations_left_selected() {
+    let cases: [(&str, [&str; 2], bool, &[&str], usize, &[&str]); 2] = [
+        (
+            "v15-configurations-without-aggregate",
+            ["nonCompliant", "meets-no-option"],
+            false,
+            &["G1; G2", "G1", "G2"],
+            2,
+            &["g3"],
+        ),
+        (
+            "v15-compliant-on-the-configurations-left-selected",
+            ["compliant", "meets-option"],
+            true,
+            &["G1"],
+            1,
+            &["g2", "g3"],
+        ),
+    ];
+    for (name, status, met, list, largest, never_in_service) in cases {
+        let (_, text) = (super::CASES.iter())
+            .find(|(case, _)| *case == name)
+            .unwrap_or_else(|| panic!("{name} is not stored"));
+        let case: serde_json::Value = serde_json::from_str(text).unwrap();
+        let expected = &case["expected"]["elements"]["rt-51"];
+        assert_eq!(expected["status"], status[0], "{name}");
+        assert_eq!(expected["statusCode"], status[1], "{name}");
+        assert_eq!(expected["options"]["8a"]["met"], met, "{name}");
+        assert_eq!(
+            expected["diagnostics"],
+            serde_json::json!([
+                "aggregate-configuration-not-evaluated",
+                "unit-never-in-service"
+            ]),
+            "{name}"
+        );
+        let zone: Vec<&str> = (expected["zoneUnitIds"].as_array().unwrap().iter())
+            .map(|id| id.as_str().unwrap())
+            .collect();
+        assert_eq!(zone, ["g1", "g2", "g3"], "{name}");
+
+        let project = crate::parse_project(&case["project"].to_string()).unwrap();
+        let generated = generate(&project);
+        assert!(generated.diagnostics.is_empty(), "{name}");
+        // The configurations left selected, the governing one first.
+        assert_eq!(configurations(&generated, &zone, &zone), list, "{name}");
+        // Never all three units in service together.
+        assert_eq!(
+            formed(&generated, &zone, &zone).1,
+            Aggregate::NotAllInService { largest },
+            "{name}"
+        );
+        let never: Vec<&str> = (generated.never_in_service().iter())
+            .map(|unit| unit.id.as_str())
+            .collect();
+        assert_eq!(never, never_in_service, "{name}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Generated plants
 // ---------------------------------------------------------------------------
@@ -2681,8 +2868,8 @@ fn generated_plant(numbers: &mut Numbers) -> Model {
     for (unit, named) in needs.iter().enumerate() {
         pairs.extend(named.iter().map(|other| (unit, *other)));
     }
-    for unit in 0..synchronous.len() {
-        if let (false, Some(first)) = (synchronous[unit], first_resource) {
+    for (unit, synchronous) in synchronous.iter().enumerate() {
+        if let (false, Some(first)) = (*synchronous, first_resource) {
             pairs.push((first, unit));
         }
     }

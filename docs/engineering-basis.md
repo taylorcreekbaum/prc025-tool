@@ -314,9 +314,9 @@ A state that the user de-selects is not evaluated. It stays in the study and is 
 
 Each synchronous unit in service is taken at its Real Power basis. The user can enter a lower Real Power for a unit in a configuration in which the unit cannot reach its reported capability, such as the steam turbine of a 2x1 plant that runs as a 1x1. The entry needs a reference that says where the value is reported or documented, and the report prints it as the user's entry. The Reactive Power criterion is not changed by it, because Table 1 forms it from the nameplate rating.
 
-Attachment 1 forms the criterion from the maximum gross Real Power capability that is reported to the Transmission Planner. The tool cannot check whether a unit can reach that capability in a configuration: it records the entered value as the user's statement. The entry of the record then also says "A Real Power entered by the user was used in place of the Real Power basis of a unit."
+Attachment 1 forms the criterion from the maximum gross Real Power capability that is reported to the Transmission Planner. The tool cannot check whether a unit can reach that capability in a configuration: it records the entered value as the user's statement. Where such a value was used in a configuration that is evaluated, the entry of the record also says "A Real Power entered by the user was used in place of the Real Power basis of a unit."
 
-The entry is marked "selected by the user", and its basis is the choice of the user, while a dependence is in effect, a state is de-selected or an entered Real Power is used. With none of these it is marked "default of the software", and its basis is engineering judgement (design decision D2).
+The entry is marked "selected by the user", and its basis is the choice of the user, while a dependence is in effect, a state is de-selected or an entered Real Power is applied. With none of these it is marked "default of the software", and its basis is engineering judgement (design decision D2).
 
 A de-selection, its reason and an entered Real Power are kept when the plant changes, wherever the configuration still exists. An entry whose configuration no longer exists is not applied and is kept in the file: the tool raises a warning and removes nothing by itself. The states are then evaluated, at the full Real Power basis.
 

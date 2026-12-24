@@ -746,10 +746,12 @@ pub fn full_project() -> Project {
     };
     // The record of the confirmation holds the fingerprint of the inputs
     // that were confirmed; the key itself is outside the fingerprint. The
-    // states are those the rules generate for G1, G2 and PV1.
+    // states are those the rules generate for G1, G2 and PV1. Its date is
+    // not before any date of the inputs it covers: a later input would
+    // lapse it (architecture 21.3, item 2).
     project.confirmation = Some(Confirmation {
         by: s("A. Engineer"),
-        date: s("2025-06-02"),
+        date: s("2026-01-20"),
         fingerprint: crate::study_fingerprint(&project),
         engine_version: s("0.1.0"),
         states: vec![s("g1"), s("g1+g2"), s("out:g1+g2"), s("pv1"), s("out:pv1")],
@@ -1738,16 +1740,18 @@ fn calculated(
     }
 }
 
+/// An entry of the list of [`in_configurations`]: the units behind the
+/// element that are in service, the limit and the margin where they differ
+/// from those of the governing configuration, and a note.
+type InConfiguration<'a> = (&'a [&'a str], Option<(Quantity, f64)>, &'a str);
+
 /// The same option in every configuration of its element, in their order.
 /// `calculated` wrote the outcome of the governing configuration. Each
 /// entry gives the units behind the element that are in service, the limit
 /// and the margin where they differ from those of the governing
 /// configuration, and a note. The first entry without other numbers
 /// governs: the margin of every other is larger or equal.
-fn in_configurations(
-    mut option: OptionResult,
-    list: &[(&[&str], Option<(Quantity, f64)>, &str)],
-) -> OptionResult {
+fn in_configurations(mut option: OptionResult, list: &[InConfiguration]) -> OptionResult {
     let governing = option.configurations[0].clone();
     let smallest = governing.margin_percent.as_ref().map(|margin| margin.value);
     let mut marked = false;

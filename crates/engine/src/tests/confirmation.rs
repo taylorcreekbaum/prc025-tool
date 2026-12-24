@@ -96,7 +96,8 @@ fn confirmation_has_three_states() {
     }
 
     // A change of an input after the confirmation.
-    let changes: [(&str, fn(&mut Project)); 6] = [
+    type Change = fn(&mut Project);
+    let changes: [(&str, Change); 6] = [
         ("a value of a unit", |project| {
             let unit = (project.nodes.iter_mut())
                 .find_map(|node| match &mut node.component {
@@ -235,9 +236,12 @@ fn the_record_is_outside_the_fingerprint_and_the_evaluation() {
 ///
 /// Fails when the fingerprint of the record is not that of the inputs of
 /// the sample, when its list of states is not the ids of all generated
-/// states of the sample, evaluated or not, in their order, and when the
-/// sample is not `confirmed` once its record names this version of the
-/// engine.
+/// states of the sample, evaluated or not, in their order, when the record
+/// is dated before a date that the confirmed project holds (an input
+/// entered after the confirmation lapses it, architecture 21.3, item 2, so
+/// the stored example would tell a story the tool does not allow), and
+/// when the sample is not `confirmed` once its record names this version
+/// of the engine.
 #[test]
 fn sample_record_is_the_one_the_interface_writes() {
     let project = samples::full_project();
@@ -249,6 +253,27 @@ fn sample_record_is_the_one_the_interface_writes() {
     assert_eq!(stored.fingerprint, written.fingerprint);
     assert_eq!(stored.states, written.states);
     assert!(!stored.by.trim().is_empty() && !stored.date.trim().is_empty());
+    // Every date of the project, read from the file as it is written.
+    fn dates(value: &serde_json::Value, found: &mut Vec<String>) {
+        match value {
+            serde_json::Value::String(text) => {
+                let date = text.len() == 10
+                    && text.bytes().enumerate().all(|(at, byte)| match at {
+                        4 | 7 => byte == b'-',
+                        _ => byte.is_ascii_digit(),
+                    });
+                found.extend(date.then(|| text.clone()));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|item| dates(item, found)),
+            serde_json::Value::Object(keys) => keys.values().for_each(|item| dates(item, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    dates(&serde_json::to_value(&project).unwrap(), &mut found);
+    assert!(found.len() > 10 && found.contains(&stored.date), "{found:?}");
+    let latest = found.iter().max().unwrap();
+    assert_eq!(&stored.date, latest, "the confirmation is the last entry");
     // The file holds the version it was confirmed with as a text; another
     // version of the engine reads the same file as `lapsed`.
     let expected = if stored.engine_version == version() {

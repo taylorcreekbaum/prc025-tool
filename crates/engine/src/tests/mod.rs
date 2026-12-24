@@ -3140,6 +3140,7 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "v12-shared-uat-feeder",
     "v14-no-criterion-and-delta-cts",
     "v15-configurations-without-aggregate",
+    "v15-compliant-on-the-configurations-left-selected",
     "v16-option-5b-on-the-gsu",
     "v17-statements-need-a-basis",
     "v18-exclusion-7-at-a-generator",
@@ -5272,7 +5273,7 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 47);
+    assert_eq!(CASES.len(), 48);
     let paths = written_paths();
     for (name, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();

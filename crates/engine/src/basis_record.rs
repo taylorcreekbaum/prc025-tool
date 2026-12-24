@@ -15,7 +15,7 @@ use serde::Serialize;
 use crate::catalog::{
     assumptions_register, choices, Assumption, BasisOrigin, ChoiceId, ChoiceInfo, DiagnosticCode,
 };
-use crate::configurations::{mw_quantity, Generated};
+use crate::configurations::{mw_quantity, Generated, RealPower};
 use crate::model::{
     BasisNote, Component, Project, ProtectionElement, StudySettings, UserAssumption,
 };
@@ -261,15 +261,17 @@ fn configurations_entry(generated: &Generated) -> BasisEntry {
             references.push(with(state.name.clone(), &state.reason));
         }
     }
-    // An applied Real Power, also on a de-selected state; it was used where
-    // the state is evaluated.
+    // An applied Real Power, also on a de-selected state. It was used
+    // where the state is evaluated and the value can be used (item 6): a
+    // value out of range, one without its reference and one for a unit
+    // whose Real Power basis is not entered are listed and were not used.
     let mut used = false;
     for state in states() {
         for power in &state.real_power {
             let Some(entered) = &power.entered else {
                 continue;
             };
-            used |= state.summary.evaluated;
+            used |= state.summary.evaluated && matches!(power.real_power(), RealPower::Mw(_));
             items.push(format!(
                 "mw:{}:{}={}",
                 state.summary.id,
