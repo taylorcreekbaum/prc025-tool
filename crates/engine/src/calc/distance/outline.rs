@@ -574,12 +574,16 @@ impl Characteristic {
             Shape::Round {
                 discs, axis, zf, zr, ..
             } => match discs.as_slice() {
-                // One circle, from its point at 0 degrees.
+                // One circle: its points at the whole multiples of 5
+                // degrees, from 0 degrees round.
                 [circle] => {
                     let (c, r) = (circle.center(), circle.radius());
-                    let start = c.plus(Point::new(r, 0.0));
-                    let mut points = vec![start];
-                    points.extend(arc_samples(c, r, start, start, true, snap));
+                    let mut points = Vec::new();
+                    let mut deg = 0.0;
+                    while deg < 360.0 {
+                        points.push(c.plus(unit(deg).scaled(r)));
+                        deg += ARC_STEP_DEG;
+                    }
                     points
                 }
                 // Lens and tomato: from Z_R along the first circle to Z_F
@@ -826,9 +830,14 @@ impl Characteristic {
             while let Some(at) = walk.last().map(|piece| piece.to) {
                 if let Some(start) = walk.iter().position(|piece| piece.from == at) {
                     let chain = walk.split_off(start);
-                    // Two straight pieces, there and back, enclose nothing.
-                    if chain.iter().any(|piece| piece.path != Path::Line) || chain.len() > 2 {
-                        loops.push(corners.closed_line(&chain));
+                    let line = corners.closed_line(&chain);
+                    // Two straight pieces, there and back, enclose nothing,
+                    // and a line of two points is a circle smaller than the
+                    // resolution of the drawing.
+                    let there_and_back =
+                        chain.len() <= 2 && chain.iter().all(|piece| piece.path == Path::Line);
+                    if line.points.len() > 2 && !there_and_back {
+                        loops.push(line);
                     }
                 } else if let Some(next) = unused.iter_mut().find_map(|slot| {
                     if slot.as_ref().is_some_and(|piece| piece.from == at) {

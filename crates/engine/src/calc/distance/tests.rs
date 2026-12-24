@@ -3360,6 +3360,172 @@ fn outline_of_a_strip_far_thinner_than_the_shape() {
 }
 
 #[test]
+fn no_line_of_an_outline_is_open_however_thin_the_region() {
+    // Parts of the plot that are 1e-8, 1e-9 and 1e-12 of the size of the
+    // shape wide. The outline of the shape as set is one closed loop
+    // whatever its proportions; the outline of a cut region is made of
+    // closed loops, and what is too thin for it is left out.
+    for width in [1.0e-8, 1.0e-9, 1.0e-12] {
+        // A strip between blinders through a mho of 10 ohm.
+        for (angle, measure) in [
+            (85.0, BlinderMeasure::RAxisIntercept),
+            (90.0, BlinderMeasure::Perpendicular),
+            (40.0, BlinderMeasure::RAxisIntercept),
+        ] {
+            let s = with_blinders(mho(10.0, 0.0, 85.0), 5.0 * width, angle, measure);
+            let c = built(&s);
+            let plot = c.plot(30.0).unwrap();
+            assert_eq!(plot.characteristic.len(), 1);
+            assert_closed_loop(&plot.characteristic[0]);
+            assert_eq!(plot.characteristic[0].points.len(), 73);
+            for line in &plot.operating_region {
+                assert_closed_line(line);
+            }
+            // The test along a ray does not read the outline: along the
+            // strip the element reaches the circle.
+            assert_close(
+                c.ray_test(angle).unwrap().reach,
+                10.0 * sin_cos_deg(85.0 - angle).1,
+                1.0e-12,
+            );
+        }
+
+        // A quadrilateral that thin: its four corners, 2 x resistiveReach
+        // wide and 8 + 1 ohm high.
+        let half = 4.0 * width;
+        let plot = built(&quad(8.0, 1.0, half, 70.0)).plot(30.0).unwrap();
+        assert_eq!(plot.characteristic.len(), 1, "width {width}");
+        assert_eq!(plot.operating_region, plot.characteristic);
+        let outline = &plot.characteristic[0];
+        assert_closed_loop(outline);
+        assert_eq!(outline.points.len(), 5);
+        assert_close(0.5 * twice_loop_area(outline), 18.0 * half, 0.018 * half);
+        // Cut by a load region it runs through.
+        let cut = with_arc(quad(8.0, 1.0, half, 70.0), 2.0, 80.0, -20.0);
+        let plot = built(&cut).plot(30.0).unwrap();
+        assert_closed_loop(&plot.characteristic[0]);
+        for line in &plot.operating_region {
+            assert_closed_line(line);
+        }
+
+        // A polygon that thin: a bar along the R axis.
+        let bar = [(-1.0, 0.0), (9.0, 0.0), (9.0, 10.0 * width), (-1.0, 10.0 * width)];
+        let plot = built(&polygon(&bar)).plot(30.0).unwrap();
+        assert_eq!(plot.characteristic.len(), 1, "width {width}");
+        let outline = &plot.characteristic[0];
+        assert_closed_loop(outline);
+        assert_eq!(outline.points.len(), 5);
+        assert_close(0.5 * twice_loop_area(outline), 100.0 * width, 1.0e-9 * width);
+        // Entered clockwise it is the same loop, the inside on its left.
+        let mut clockwise = bar;
+        clockwise.reverse();
+        let plot = built(&polygon(&clockwise)).plot(30.0).unwrap();
+        assert_closed_loop(&plot.characteristic[0]);
+        assert_close(
+            0.5 * twice_loop_area(&plot.characteristic[0]),
+            100.0 * width,
+            1.0e-9 * width,
+        );
+        let cut = with_blinders(polygon(&bar), 3.0, 90.0, BlinderMeasure::Perpendicular);
+        let plot = built(&cut).plot(30.0).unwrap();
+        assert_closed_loop(&plot.characteristic[0]);
+        for line in &plot.operating_region {
+            assert_closed_line(line);
+        }
+
+        // A lens that thin: 12 ohm long between Z_R and Z_F, the comparator
+        // angle so small that its two arcs lie 6 x angle (radians) apart.
+        // The outline runs from Z_R along one arc to Z_F and along the
+        // other back.
+        let comparator = 100.0 * width;
+        let plot = built(&lens(10.0, 2.0, 75.0, comparator))
+            .plot(30.0)
+            .unwrap();
+        assert_eq!(plot.characteristic.len(), 1, "width {width}");
+        assert_eq!(plot.operating_region, plot.characteristic);
+        let outline = &plot.characteristic[0];
+        assert_closed_line(outline);
+        let (sin, cos) = sin_cos_deg(75.0);
+        let tip = |z: f64| Point {
+            r: cos * z,
+            x: sin * z,
+        };
+        assert_eq!(outline.points[0], tip(-2.0));
+        assert!(outline.points.contains(&tip(10.0)), "{outline:?}");
+        // A point of an arc is right to the rounding of its circle, whose
+        // radius is 6 / sin(angle).
+        let radius = 6.0 / sin_cos_deg(comparator).0;
+        for p in &outline.points {
+            let off_the_chord = (p.x * cos - p.r * sin).abs();
+            assert!(
+                off_the_chord <= 3.0 * comparator.to_radians() + 4.0 * f64::EPSILON * radius,
+                "{p:?} is {off_the_chord} ohm off the chord"
+            );
+        }
+    }
+}
+
+#[test]
+fn parts_joined_by_a_neck_too_narrow_for_the_drawing_are_two_loops() {
+    // Two squares of 4 x 4 ohm joined by a neck 2 ohm long and 1e-9 ohm
+    // wide, a tenth of the resolution of the drawing. Blinders far outside
+    // cut nothing off; with them the outline is put together from pieces.
+    let neck = 1.0e-9;
+    let dumbbell = [
+        (0.0, 0.0),
+        (4.0, 0.0),
+        (4.0, 2.0),
+        (6.0, 2.0),
+        (6.0, 0.0),
+        (10.0, 0.0),
+        (10.0, 4.0),
+        (6.0, 4.0),
+        (6.0, 2.0 + neck),
+        (4.0, 2.0 + neck),
+        (4.0, 4.0),
+        (0.0, 4.0),
+    ];
+    let s = with_blinders(
+        polygon(&dumbbell),
+        20.0,
+        90.0,
+        BlinderMeasure::Perpendicular,
+    );
+    let c = built(&s);
+    let plot = c.plot(30.0).unwrap();
+    // The shape as set is the polygon as entered, neck included.
+    assert_eq!(plot.characteristic.len(), 1);
+    assert_closed_loop(&plot.characteristic[0]);
+    assert_eq!(plot.characteristic[0].points.len(), 13);
+    assert_close(
+        0.5 * twice_loop_area(&plot.characteristic[0]),
+        32.0 + 2.0 * neck,
+        1.0e-13,
+    );
+    // The outline of the region: the two squares, each a closed loop; the
+    // neck is left out, and nothing of it remains as a line.
+    assert_eq!(
+        plot.operating_region.len(),
+        2,
+        "{:?}",
+        plot.operating_region
+    );
+    for outline in &plot.operating_region {
+        assert_closed_loop(outline);
+        assert_close(0.5 * twice_loop_area(outline), 16.0, 1.0e-7);
+    }
+    // The test along a ray does not read the outline and sees the neck:
+    // the ray through (5, 2) leaves the first square at R = 4, crosses the
+    // neck over 1e-9 / sin(21.8 deg) = 2.7e-9 ohm and runs through the
+    // second square to its corner (10, 4).
+    let t = c.ray_test(21.801_409_486_351_81).unwrap();
+    assert_eq!(t.intervals.len(), 3, "{t:?}");
+    assert_close(t.intervals[1][0], 29.0_f64.sqrt(), 1.0e-12);
+    assert_close(t.intervals[1][1] - t.intervals[1][0], 2.692_582_4e-9, 1.0e-13);
+    assert_close(t.reach, 116.0_f64.sqrt(), 1.0e-12);
+}
+
+#[test]
 fn corner_of_load_region_and_blinder_next_to_the_origin() {
     // A lens 172 ohm long, a load region R > 0.00186 ohm within 43.857
     // degrees and blinders at 0.00375 ohm: the corner where the angle limit
