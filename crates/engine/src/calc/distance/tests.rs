@@ -1269,6 +1269,42 @@ fn ray_on_an_angle_limit_of_the_load_region_is_blocked() {
 }
 
 #[test]
+fn point_on_an_angle_limit_is_in_the_load_region() {
+    // Architecture 12.1: negativeAngleDeg <= arg(Z) <= positiveAngleDeg.
+    // The outline is traced with the test of a point, where a ray on a
+    // limit never comes by; the limits belong to the region there too.
+    let direction = |deg: f64| {
+        let (sin, cos) = sin_cos_deg(deg);
+        Point { r: cos, x: sin }
+    };
+    for (negative, inside, outside) in [
+        (-10.0, [0.0, 29.0, -9.0], [31.0, -11.0, 180.0, -90.0]),
+        // Wider than a half plane.
+        (-170.0, [0.0, -90.0, -169.0], [31.0, 100.0, 180.0, -171.0]),
+        // No lower limit: everything but the angles above the upper one,
+        // the negative R axis (arg = 180 degrees) among them.
+        (-180.0, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, 179.0]),
+        (-500.0, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, 179.0]),
+    ] {
+        let region = built(&with_arc(mho(8.0, 1.0, 85.0), 4.0, 30.0, negative))
+            .load
+            .unwrap();
+        assert!(region.between_limits(region.up), "{negative}");
+        assert_eq!(
+            region.between_limits(region.down),
+            negative > -180.0,
+            "{negative}"
+        );
+        for deg in inside {
+            assert!(region.between_limits(direction(deg)), "{negative}: {deg}");
+        }
+        for deg in outside {
+            assert!(!region.between_limits(direction(deg)), "{negative}: {deg}");
+        }
+    }
+}
+
+#[test]
 fn load_region_below_minus_90_degrees() {
     // The catalogue admits every `negativeAngleDeg` that is not above 0.
     // arg(Z) lies in (-180, 180] degrees: a lower limit of -120 degrees
@@ -4479,4 +4515,54 @@ fn accuracy_of_the_crossings() {
     ] {
         assert_eq!(c.ray_test(theta).unwrap().reach, 0.0, "{theta}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// The question for elements toward generation, against a scan
+// ---------------------------------------------------------------------------
+
+#[test]
+fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
+    // One direction is exact. A sampled point with R < 0 and X <= 0 at
+    // which the rule as written says "operates" is, turned by 180 degrees,
+    // a point with R > 0 and X >= 0: the answer has to be true, or an
+    // element that can operate for exported power would leave the study.
+    // The other direction is counted: a region too thin for the scan to
+    // find is rare.
+    let mut rng = Lcg(77003);
+    let (mut yes, mut found_for_yes, mut no) = (0, 0, 0);
+    for _ in 0..6000 {
+        let s = random_valid_settings(&mut rng);
+        let Ok(c) = characteristic(&s) else { continue };
+        let answer = c.operates_for_export_when_reversed();
+        let mut found = false;
+        for i in 0..48 {
+            // Distances from a billionth of the size of the shape to all
+            // of it: the part behind the origin is often small.
+            let rho = 1.05 * c.extent * 10.0_f64.powf(-(f64::from(i) + rng.next()) / 5.0);
+            for j in 0..40 {
+                // The first direction is the negative R axis itself.
+                let (r, x) = if j == 0 {
+                    (-rho, 0.0)
+                } else {
+                    let (sin, cos) = (90.0 * (f64::from(j) - rng.next()) / 39.0)
+                        .to_radians()
+                        .sin_cos();
+                    (-rho * cos, -rho * sin)
+                };
+                found |= r < 0.0 && as_written(&s, r, x);
+            }
+        }
+        assert!(answer || !found, "{s:?}");
+        if answer {
+            yes += 1;
+            found_for_yes += usize::from(found);
+        } else {
+            no += 1;
+        }
+    }
+    assert!(yes > 500 && no > 500, "yes {yes}, no {no}");
+    // 4603 of 4654 when this was written; the other 51 were looked at one
+    // by one: strips of blinders a few millionths of a degree wide.
+    assert!(found_for_yes * 100 >= yes * 97, "{found_for_yes} of {yes}");
 }
