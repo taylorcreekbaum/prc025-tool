@@ -1128,9 +1128,9 @@ mod tests {
             each.v_ls_pu
         );
         assert!((v.v_a_pu.abs() - each.v_ls_abs_pu).abs() < 1e-9);
-        // The same voltages from the rectangular form of the two-winding
-        // equation through 2 Z_g + Z_k, evaluated outside this code with
-        // 60-digit decimals.
+        // V_a from the rectangular form of the two-winding equation through
+        // 2 Z_g + Z_k, and the star point V_g + Z_g x 2 I with its current,
+        // evaluated outside this code with 60-digit decimals.
         assert!(close(
             v.v_a_pu,
             Complex::new(1.002_940_120_819_272_3, 0.118_870_588_235_294_13),

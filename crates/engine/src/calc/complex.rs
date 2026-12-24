@@ -503,7 +503,9 @@ mod tests {
             // Five phasors on which the last place depends on the order in
             // which the series is summed: the same value summed as
             // (1 - (2k + 1) u^2 sum) / (2k + 1) gives ...9aec, ...d09b,
-            // ...5422, ...3a13 and ...abde.
+            // ...5422, ...3a13 and ...abde. On the first of them the
+            // conversion to degrees shows too: dividing by pi / 180 in
+            // place of multiplying by 180 / pi also gives ...9aec.
             (18.0, 7.0, 0x4035402121009aed, 21.250_505_507_133_239),
             (24.0, 5.0, 0x4027895d2ab9d09c, 11.768_288_932_020_645),
             (26.0, 21.0, 0x404376b9bf9a5421, 38.927_543_592_792_3),
@@ -511,9 +513,7 @@ mod tests {
             (21.0, -26.0, 0xc04989464065abdf, -51.072_456_407_207_7),
             // Just below 22.5 degrees, where the series has its largest
             // argument: the last of its 24 terms decides the last place
-            // (23 terms give ...9358). On the first line of this group the
-            // conversion to degrees shows too: dividing by pi / 180 in
-            // place of multiplying by 180 / pi gives ...9aec.
+            // (23 terms give ...9358).
             (213.0, 88.0, 0x4036729fa79d9357, 22.447_748_638_125_03),
         ];
         for (re, im, bits, exact) in expected {
