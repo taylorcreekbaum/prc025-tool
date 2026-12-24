@@ -5915,6 +5915,16 @@ fn case_fixtures_follow_the_contract() {
     }
 
     assert_eq!(CASES.len(), 59);
+    // The list and the directory are in step: a case file that the list
+    // does not name would be read by no test.
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cases");
+    let on_disk: BTreeSet<String> = (std::fs::read_dir(&directory).unwrap())
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    let listed: BTreeSet<String> = (CASES.iter())
+        .map(|(name, _)| format!("{name}.json"))
+        .collect();
+    assert_eq!(on_disk, listed, "the case files and the list of the tests");
     let paths = written_paths();
     for (name, text) in CASES {
         let case: Value = serde_json::from_str(text).unwrap();

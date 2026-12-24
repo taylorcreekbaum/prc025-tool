@@ -1,7 +1,7 @@
 {
  "id": "scope-three-winding-gsu-two-units",
  "title": "Two units on the low-voltage windings of a three-winding GSU",
- "source": "Architecture 1.3, supported arrangements, three-winding GSU; architecture 8.5",
+ "source": "Architecture 1.3, supported arrangements, three-winding GSU; architecture 8.5 and 8.6",
  "notes": "G1 and G2 on the two low-voltage windings of one GSU, each with its relay between the unit and its winding. A relay has its unit alone behind it (row 8): syncGenerator. The calculated voltage of Options 1b and 2b is found on the star equivalent of the transformer with both units feeding it, so the other unit is relevant and the element is evaluated with both in service and with its own unit alone; under Option 3 the 51V-C of G2 reads its own unit only. The elements on the generator side list the register entry three-winding-star-equivalent, which extends Table 1, and carry the mark; the elements on the high-voltage side and on the line do not have the transformer between them and the grid and carry no mark (architecture 5.5). No UAT is drawn. The c options and Options 14b to 16b are missingInputs. Every element is Compliant. No reason of 'not supported' is raised, no override is entered and no Error is listed.",
  "project": {
   "schemaVersion": 2,
