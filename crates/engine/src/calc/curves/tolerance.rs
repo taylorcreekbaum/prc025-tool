@@ -532,7 +532,10 @@ impl FastestCharacteristic {
     /// greater, so the element can operate within `tau` there.
     ///
     /// Errors: `time_s` not finite or not greater than 0 (the test times
-    /// of 14.4 are greater than 0); a current that is not representable.
+    /// of 14.4 are greater than 0); a current that is not representable; a
+    /// bound that rests on an operating time that is not representable
+    /// (the equation overflows with the values entered where the bound
+    /// would lie), reported at `function.curve`.
     pub fn current_for_time(&self, time_s: f64) -> Result<FastestBoundary, CurveError> {
         let time_s = check_argument(CurveInput::Time, time_s, ValueRange::POSITIVE)?;
         let lowest_pickup = self.lowest.current;
@@ -542,7 +545,7 @@ impl FastestCharacteristic {
                 self.lowest.pickup,
             ),
             FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous => (
-                boundary_multiple(&self.curve, &self.margin(), time_s),
+                boundary_multiple(&self.curve, &self.margin(), time_s)?,
                 lowest_pickup,
             ),
         };

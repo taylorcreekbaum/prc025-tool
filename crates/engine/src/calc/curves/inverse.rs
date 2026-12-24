@@ -4,6 +4,7 @@
 
 use super::compare::is_above;
 use super::custom::CustomCurve;
+use super::error::{CurveError, CurveInput, Defect};
 use super::time::{CurveLaw, ResolvedCurve, FIRST_MULTIPLE_ABOVE_PICKUP};
 use super::tolerance::TimeMargin;
 
@@ -40,36 +41,54 @@ pub(super) enum TimeBoundary {
 /// then found by bisection on the representable numbers between the pickup
 /// and the largest number (or between two points of a custom curve), which
 /// ends on two adjacent numbers after at most 64 evaluations.
+///
+/// Errors: the boundary rests on an operating time that is not
+/// representable. Where the equation overflows with the values entered the
+/// time is unknown, not long: it is never the reason for which the element
+/// counts as slower than `time_s`.
 pub(super) fn boundary_multiple(
     curve: &ResolvedCurve,
     margin: &TimeMargin,
     time_s: f64,
-) -> TimeBoundary {
+) -> Result<TimeBoundary, CurveError> {
     match curve.law() {
         CurveLaw::DefiniteTime { delay_s } => {
             if is_above(margin.fastest(*delay_s), time_s) {
-                TimeBoundary::NeverWithin
+                Ok(TimeBoundary::NeverWithin)
             } else {
-                TimeBoundary::AtPickup
+                Ok(TimeBoundary::AtPickup)
             }
         }
-        CurveLaw::Points { nominal, .. } => boundary_of_points(nominal, margin, time_s),
+        CurveLaw::Points { nominal, .. } => Ok(boundary_of_points(nominal, margin, time_s)),
         CurveLaw::InversePower { .. } | CurveLaw::Rational { .. } | CurveLaw::I2t { .. } => {
             // The time of these laws falls as the multiple rises.
-            let is_slower = |multiple: f64| {
-                is_above(margin.fastest(curve.time_above_pickup(multiple).0), time_s)
-            };
+            let nominal = |multiple: f64| curve.time_above_pickup(multiple).0;
+            let is_slower = |multiple: f64| is_above(margin.fastest(nominal(multiple)), time_s);
             if !is_slower(FIRST_MULTIPLE_ABOVE_PICKUP) {
-                return TimeBoundary::AtPickup;
+                return Ok(TimeBoundary::AtPickup);
             }
-            // At the largest number the equation has reached the time it
-            // approaches (`TD x b`, `TD x A`, 0 s for `i2t`).
-            if is_slower(f64::MAX) {
-                return TimeBoundary::NeverWithin;
+            // The boundary, and the largest multiple at which the element
+            // was found slower than `time_s`: the largest number when it
+            // is slower there, otherwise the number just below the
+            // boundary.
+            let (slower, boundary) = if is_slower(f64::MAX) {
+                (f64::MAX, TimeBoundary::NeverWithin)
+            } else {
+                let (slower, multiple) =
+                    bracket(FIRST_MULTIPLE_ABOVE_PICKUP, f64::MAX, is_slower);
+                (slower, TimeBoundary::At { multiple })
+            };
+            // An overflow of the equation reads as an infinite time, which
+            // counts as slower. That is sound while a finite time decides:
+            // the time falls as the multiple rises, so every multiple
+            // below a finite slower time is slower too. A result that the
+            // overflow itself decides is refused: the time there is not
+            // known, and with a large `minusSeconds` the fastest time can
+            // be 0 s.
+            if !nominal(slower).is_finite() {
+                return Err(CurveError::of(CurveInput::Curve, Defect::NotRepresentable));
             }
-            TimeBoundary::At {
-                multiple: bisect(FIRST_MULTIPLE_ABOVE_PICKUP, f64::MAX, is_slower),
-            }
+            Ok(boundary)
         }
     }
 }
@@ -111,13 +130,12 @@ pub(super) fn boundary_of_points(
 
 /// Bisection on the representable numbers between `slow` and `fast`,
 /// positive and finite with `slow < fast`, where `is_slower(slow)` is true
-/// and `is_slower(fast)` is false. Returns the smallest number found at
-/// which `is_slower` is false; when `is_slower` changes once over the
-/// interval, the number below it is the largest at which it is true. For
-/// positive numbers the order of the bit patterns is the order of the
-/// values, so halving the distance between the patterns ends in at most 64
-/// steps on two adjacent numbers.
-pub(super) fn bisect(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> f64 {
+/// and `is_slower(fast)` is false. Returns two adjacent numbers: the
+/// largest number found at which `is_slower` is true and, just above it,
+/// the smallest found at which it is false. For positive numbers the order
+/// of the bit patterns is the order of the values, so halving the distance
+/// between the patterns ends in at most 64 steps on two adjacent numbers.
+fn bracket(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> (f64, f64) {
     let mut slow_bits = slow.to_bits();
     let mut fast_bits = fast.to_bits();
     for _ in 0..64 {
@@ -131,7 +149,14 @@ pub(super) fn bisect(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> f
             fast_bits = middle_bits;
         }
     }
-    f64::from_bits(fast_bits)
+    (f64::from_bits(slow_bits), f64::from_bits(fast_bits))
+}
+
+/// The upper number of [`bracket`]: the smallest number found at which
+/// `is_slower` is false. When `is_slower` changes once over the interval,
+/// the number below it is the largest at which it is true.
+pub(super) fn bisect(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> f64 {
+    bracket(slow, fast, is_slower).1
 }
 
 #[cfg(test)]
