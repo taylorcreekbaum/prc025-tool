@@ -313,7 +313,10 @@ impl Problems {
 ///   each has its ends strictly on either side of the other. A polygon
 ///   whose points enclose no area is refused
 ///   ([`InvalidReason::PolygonHasNoArea`]): nothing would lie inside it,
-///   and an element that cannot operate would pass every option. A
+///   and an element that cannot operate would pass every option. The area
+///   counts as none when double precision cannot tell it from zero, so
+///   that points entered on one line with decimal numbers are refused
+///   whether or not they are on one line as doubles. A
 ///   polygon with two edges that touch or lie on each other without
 ///   crossing is refused too ([`InvalidReason::PolygonEdgesTouch`]): what
 ///   is inside it depends on a convention the rules do not give (a loop
@@ -528,7 +531,7 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
             first_edge,
             second_edge,
         })
-    } else if corners.len() < 3 || twice_area(&corners) == 0.0 {
+    } else if corners.len() < 3 || encloses_no_area(&corners) {
         Some(InvalidReason::PolygonHasNoArea)
     } else if let Some(pair) = edges_that(&corners, Meeting::Touch) {
         let (first_edge, second_edge) = entered_index(pair);
@@ -546,6 +549,27 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
     // Greater than zero, because the corners enclose an area.
     let extent = corners.iter().map(|p| p.norm()).fold(0.0, f64::max);
     Some((Shape::Polygon(corners), extent))
+}
+
+/// Whether the area the corners enclose cannot be told from zero.
+///
+/// The corners are entered as decimal numbers, and a double holds each of
+/// them only to half a unit in its last place: the points (0.1, 0.3),
+/// (0.2, 0.6) and (0.3, 0.9) lie on one line as entered and do not as
+/// doubles, where they enclose 7e-18 square ohms. The area is therefore
+/// compared with the bound on its own rounding error and not with zero.
+/// With `n` corners and `S` the sum of the magnitudes of the `2n` products
+/// the area is summed from, the entered numbers, one conversion to other
+/// ohms, the products and the sum leave an error of at most `(n + 5)` half
+/// units in the last place of `S`; `(n + 1)` whole units are not less for
+/// any polygon. This is the error bound of one sum and no tolerance on a
+/// result: some `1e-15` of the square of the size of the polygon.
+fn encloses_no_area(corners: &[Point]) -> bool {
+    let products: f64 = edges(corners)
+        .map(|(a, b)| (a.r * b.x).abs() + (a.x * b.r).abs())
+        .sum();
+    let rounding = (corners.len() + 1) as f64 * f64::EPSILON * products;
+    twice_area(corners).abs() <= rounding
 }
 
 /// How two edges of a polygon meet.
@@ -712,9 +736,13 @@ fn load_region(settings: &DistanceSettings, problems: &mut Problems) -> Option<O
 ///
 /// Errors: [`DistanceError::Argument`] with [`Argument::Factor`] when
 /// `factor` is not finite or not greater than zero, and with
-/// [`ArgumentProblem::NotRepresentable`] when a length would become
-/// infinite or a length other than zero would become zero: the converted
-/// settings would describe another characteristic.
+/// [`ArgumentProblem::NotRepresentable`] when the factor takes a length
+/// out of what the kernel works with: a length would become infinite, a
+/// length other than zero would become zero, or a length that
+/// [`characteristic`] accepts would leave `1e-150` to `1e150` ohms. The
+/// factor is named then, and not the setting, which was entered in its
+/// range. A length that [`characteristic`] refuses as entered is not held
+/// against the factor.
 pub fn scaled_settings(
     settings: &DistanceSettings,
     factor: f64,
@@ -732,7 +760,10 @@ pub fn scaled_settings(
     let mut lost = false;
     let mut scale = |v: f64| {
         let scaled = v * factor;
-        lost |= v.is_finite() && (!scaled.is_finite() || (scaled == 0.0 && v != 0.0));
+        lost |= v.is_finite()
+            && (!scaled.is_finite()
+                || (scaled == 0.0 && v != 0.0)
+                || (representable(v) && !representable(scaled)));
         scaled
     };
     let mut out = settings.clone();

@@ -140,19 +140,14 @@ impl Characteristic {
     /// characteristic that the ray leaves at the origin has `rho_max` = 0
     /// and no interval.
     ///
-    /// Errors: [`Argument::ThetaDeg`] when `theta_deg` is not finite, or
-    /// when a distance along the ray is not a finite number.
+    /// Every distance is a finite number: each shape that
+    /// [`characteristic`] accepts is bounded, with corners, centres and
+    /// radii that double precision holds.
+    ///
+    /// Errors: [`Argument::ThetaDeg`] when `theta_deg` is not finite.
     pub fn ray_test(&self, theta_deg: f64) -> Result<RayTest, DistanceError> {
         let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
         let spans = self.spans(&Ray::at(theta));
-        if spans.iter().any(|s| !s.1.is_finite()) {
-            // Every shape is bounded; only a circle too large for double
-            // precision gets here.
-            return Err(DistanceError::Argument {
-                argument: Argument::ThetaDeg,
-                problem: ArgumentProblem::NotRepresentable,
-            });
-        }
         let intervals: Vec<[f64; 2]> = spans
             .iter()
             .filter(|s| s.1 > 0.0)

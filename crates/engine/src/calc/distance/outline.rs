@@ -2,15 +2,22 @@
 //! (architecture 17.5) and the question of architecture 12.1 for an
 //! element directional toward the generating units.
 //!
-//! The boundary of the operating region is made of pieces of a few curves:
-//! the circles and straight lines of the shape, the two blinders and the
-//! boundary of the load region. Every curve is cut at each point where it
-//! meets another curve; a piece between two cuts belongs to the outline
-//! when the region lies on exactly one side of it. The pieces are then
-//! joined into closed loops and the arcs sampled.
+//! The outline of the shape as set is given by the shape itself: the
+//! circle, the two arcs between `Z_R` and `Z_F`, the corners.
+//!
+//! The boundary of the operating region of a shape that is cut by blinders
+//! or by load encroachment is made of pieces of a few curves: the circles
+//! and straight lines of the shape, the two blinders and the boundary of
+//! the load region. Every curve is cut at each point where it meets
+//! another curve; a piece between two cuts belongs to the outline when the
+//! region lies on exactly one side of it. The pieces are then joined into
+//! closed loops and the arcs sampled. A piece that is part of no loop is
+//! left out: no line of an outline is open.
 
 use super::build::{Front, Round, Shape};
-use super::geom::{edges, intersect, norm_deg, polygon_inside, polygon_inside_on_ray, unit, Ray};
+use super::geom::{
+    edges, intersect, norm_deg, polygon_inside, polygon_inside_on_ray, twice_area, unit, Disc, Ray,
+};
 use super::ray::{checked_angle, checked_magnitude};
 use super::{
     Argument, ArgumentProblem, Characteristic, CharacteristicPlot, DistanceError, Point, Polyline,
@@ -25,9 +32,10 @@ const ARC_STEP_DEG: f64 = 5.0;
 const LIMIT_ARC_DEG: (f64, f64) = (-30.0, 120.0);
 
 /// Points of the drawing closer than this fraction of the extent of the
-/// shape are one corner of the outline. It is the resolution of the
-/// drawing, a thousand times finer than a pixel of any plot; no test reads
-/// it.
+/// shape are one corner of the outline of a cut region. It is the
+/// resolution of the drawing, a thousand times finer than a pixel of any
+/// plot; no test reads it. A part of a cut region narrower than twice this
+/// is left out of its outline.
 const SNAP: f64 = 1.0e-9;
 
 /// The blinders and the boundary of the load region are followed out to
@@ -356,9 +364,8 @@ impl Characteristic {
 
     /// Whether the element operates at `p` when the part `forced.0` is
     /// taken to hold (`forced.1` true) or not to hold there, whatever `p`
-    /// is. Boundary points of the shape and the blinders count. With
-    /// `shape_only` the blinders and the load region are left out.
-    fn operates_with(&self, p: Point, forced: (Part, bool), shape_only: bool) -> bool {
+    /// is. Boundary points of the shape and the blinders count.
+    fn operates_with(&self, p: Point, forced: (Part, bool)) -> bool {
         let holds = |part: Part, actual: bool| if part == forced.0 { forced.1 } else { actual };
         let in_shape = match &self.shape {
             Shape::Round { kind, discs, .. } => {
@@ -386,9 +393,6 @@ impl Characteristic {
             }
             Shape::Polygon(pts) => holds(Part::Polygon, polygon_inside(pts, p)),
         };
-        if shape_only {
-            return in_shape;
-        }
         let between_blinders = self.blinders.as_ref().is_none_or(|strip| {
             let across = strip.n.dot(p);
             holds(Part::Blinder(0), across <= strip.half)
@@ -532,14 +536,81 @@ impl Corners {
 }
 
 impl Characteristic {
-    /// The outline of the operating region as closed loops, the region on
-    /// the left of each; with `shape_only` the outline of the shape as set.
-    fn outline(&self, shape_only: bool) -> Vec<Polyline> {
-        let set = if shape_only {
-            self.shape_boundaries()
-        } else {
-            self.all_boundaries()
+    /// The outline of the shape as set: one closed loop with the shape on
+    /// its left. It is put together from the shape itself (the circle, the
+    /// two arcs between `Z_R` and `Z_F`, the corners in their order), so
+    /// that it is given whatever the size and the proportions of the shape.
+    fn shape_outline(&self) -> Vec<Polyline> {
+        let snap = SNAP * self.extent;
+        let mut points = match &self.shape {
+            Shape::Round {
+                kind,
+                discs,
+                axis,
+                zf,
+                zr,
+            } => match discs.as_slice() {
+                [first, second] => {
+                    // The chord from Z_R to Z_F cuts each circle into a
+                    // shorter and a longer arc, the shorter one on the side
+                    // away from the centre. A lens is bounded by the two
+                    // shorter arcs, a tomato by the two longer ones. The
+                    // centre of a disc lies -across / 2a to the left of the
+                    // axis, so that counter-clockwise about it the shorter
+                    // arc runs from Z_F to Z_R when `across` is negative.
+                    let (tip_f, tip_r) = (axis.e.scaled(*zf), axis.e.scaled(*zr));
+                    let leaves_tip_f = (first.across < 0.0) == (*kind != Round::Tomato);
+                    let (start, turn) = if leaves_tip_f {
+                        (tip_f, tip_r)
+                    } else {
+                        (tip_r, tip_f)
+                    };
+                    let arc = |disc: &Disc, from: Point, to: Point| {
+                        arc_samples(disc.center(), disc.radius(), from, to, false, snap)
+                    };
+                    let mut points = vec![start];
+                    points.extend(arc(first, start, turn));
+                    points.push(turn);
+                    points.extend(arc(second, turn, start));
+                    points
+                }
+                // One circle, from its point at 0 degrees.
+                circles => circles
+                    .iter()
+                    .flat_map(|disc| {
+                        let (c, r) = (disc.center(), disc.radius());
+                        let start = c.plus(Point::new(r, 0.0));
+                        let mut points = vec![start];
+                        points.extend(arc_samples(c, r, start, start, true, snap));
+                        points
+                    })
+                    .collect(),
+            },
+            Shape::Quadrilateral { corners, .. } => corners.to_vec(),
+            Shape::Polygon(pts) => {
+                // With the edge entered first, in the direction that has
+                // the inside on its left.
+                let mut points = pts.clone();
+                if twice_area(pts) < 0.0 {
+                    points.reverse();
+                    points.rotate_right(2);
+                }
+                points
+            }
         };
+        points.extend(points.first().copied());
+        vec![Polyline {
+            points,
+            closed: true,
+            open_ended: false,
+        }]
+    }
+
+    /// The outline of the operating region of a shape cut by blinders or
+    /// by load encroachment, as closed loops with the region on the left of
+    /// each.
+    fn cut_outline(&self) -> Vec<Polyline> {
+        let set = self.all_boundaries();
         let snap = SNAP * self.extent;
         let mut corners = Corners {
             points: Vec::new(),
@@ -665,12 +736,10 @@ impl Characteristic {
             let on_left = self.operates_with(
                 middle.plus(left.scaled(step)),
                 (boundary.part, part_on_left),
-                shape_only,
             );
             let on_right = self.operates_with(
                 middle.minus(left.scaled(step)),
                 (boundary.part, !part_on_left),
-                shape_only,
             );
             let directed = match (on_left, on_right) {
                 (true, false) => piece,
@@ -723,46 +792,68 @@ impl Characteristic {
             }
         }
 
-        // Join the pieces into loops.
-        let mut remaining: Vec<Option<Piece>> = pieces.into_iter().map(Some).collect();
+        // Join the pieces into loops: walk from piece to piece, and when
+        // the walk comes back to a corner it has left before, the pieces
+        // since then are a loop. A piece from whose end no piece goes on
+        // is part of no loop and is left out, so that no line is open; it
+        // is what remains of a part too narrow for the drawing.
+        let mut unused: Vec<Option<Piece>> = pieces.into_iter().map(Some).collect();
         let mut loops = Vec::new();
-        for i in 0..remaining.len() {
-            let Some(first) = remaining.get_mut(i).and_then(Option::take) else {
-                continue;
-            };
-            let mut chain = vec![first];
-            let mut at = first.to;
-            while at != first.from {
-                let next = remaining.iter_mut().find_map(|slot| {
-                    if slot.as_ref().is_some_and(|p| p.from == at) {
+        for i in 0..unused.len() {
+            let mut walk: Vec<Piece> = unused
+                .get_mut(i)
+                .and_then(Option::take)
+                .into_iter()
+                .collect();
+            while let Some(at) = walk.last().map(|piece| piece.to) {
+                if let Some(start) = walk.iter().position(|piece| piece.from == at) {
+                    let chain = walk.split_off(start);
+                    // Two straight pieces, there and back, enclose nothing.
+                    if chain.iter().any(|piece| piece.path != Path::Line) || chain.len() > 2 {
+                        loops.push(self.sampled(&chain, &corners));
+                    }
+                } else if let Some(next) = unused.iter_mut().find_map(|slot| {
+                    if slot.as_ref().is_some_and(|piece| piece.from == at) {
                         slot.take()
                     } else {
                         None
                     }
-                });
-                let Some(piece) = next else { break };
-                at = piece.to;
-                chain.push(piece);
-            }
-            let mut points = vec![corners.at(first.from)];
-            for piece in &chain {
-                let (from, to) = (corners.at(piece.from), corners.at(piece.to));
-                if let Path::Arc { c, r, ccw, full } = piece.path {
-                    if ccw {
-                        points.extend(arc_samples(c, r, from, to, full, snap));
-                    } else {
-                        points.extend(arc_samples(c, r, to, from, full, snap).into_iter().rev());
-                    }
+                }) {
+                    walk.push(next);
+                } else {
+                    walk.pop();
                 }
-                points.push(to);
             }
-            loops.push(Polyline {
-                points,
-                closed: at == first.from,
-                open_ended: false,
-            });
         }
         loops
+    }
+
+    /// The closed line through the pieces of a loop: their corners, and
+    /// between the two corners of an arc its points at the whole multiples
+    /// of [`ARC_STEP_DEG`] degrees.
+    fn sampled(&self, chain: &[Piece], corners: &Corners) -> Polyline {
+        let snap = corners.snap;
+        let mut points: Vec<Point> = chain
+            .first()
+            .map(|piece| corners.at(piece.from))
+            .into_iter()
+            .collect();
+        for piece in chain {
+            let (from, to) = (corners.at(piece.from), corners.at(piece.to));
+            if let Path::Arc { c, r, ccw, full } = piece.path {
+                if ccw {
+                    points.extend(arc_samples(c, r, from, to, full, snap));
+                } else {
+                    points.extend(arc_samples(c, r, to, from, full, snap).into_iter().rev());
+                }
+            }
+            points.push(to);
+        }
+        Polyline {
+            points,
+            closed: true,
+            open_ended: false,
+        }
     }
 }
 
@@ -788,9 +879,11 @@ impl Characteristic {
     /// quarter runs through the region over a length greater than zero.
     /// Whether a ray does can change only at the directions of the points
     /// where two boundaries meet, of the tangents from the origin to the
-    /// circles and of the angle limits of the load region. The ray half
-    /// way between each neighbouring pair of these directions is tested.
-    /// Directions are compared as vectors; no angle is computed.
+    /// circles and of the angle limits of the load region (the lower
+    /// limit starts at a meeting point; the upper one is not in this
+    /// quarter). The ray half way between each neighbouring pair of these
+    /// directions is tested. Directions are compared as vectors; no angle
+    /// is computed.
     pub fn operates_for_export_when_reversed(&self) -> bool {
         self.operates_on_negative_r_axis() || self.operates_below_negative_r_axis()
     }
@@ -831,9 +924,6 @@ impl Characteristic {
                 directions.push(toward.plus(across));
                 directions.push(toward.minus(across));
             }
-        }
-        if let Some(load) = &self.load {
-            directions.push(load.down);
         }
         let mut turns: Vec<(f64, Point)> = directions
             .into_iter()
@@ -884,19 +974,23 @@ impl Characteristic {
     /// ([`Characteristic::plot_clip_radius`]) and marked `open_ended`; one
     /// that lies entirely beyond the clip radius is left out.
     ///
-    /// The outline of the operating region follows the shape and, where
-    /// blinders or load encroachment cut it, the cut edges. Parts of it
-    /// narrower than a few billionths of the size of the shape are not
-    /// drawn.
+    /// Every line of `characteristic` and of `operating_region` is a
+    /// closed loop. The outline of the shape as set is given whatever its
+    /// size. The outline of the operating region follows the shape and,
+    /// where blinders or load encroachment cut it, the cut edges; it is
+    /// put together at a resolution of a billionth of the largest distance
+    /// of the shape from the origin, and a part of the region narrower
+    /// than two billionths of that distance is left out of it. The test
+    /// along a ray does not read the outline and has no such limit.
     ///
     /// Errors: [`Argument::ClipRadius`] when `clip_radius` is not finite,
     /// not greater than zero or outside `1e-150` to `1e150` ohms, or when
     /// a coordinate of the drawing is not a finite number.
     pub fn plot(&self, clip_radius: f64) -> Result<CharacteristicPlot, DistanceError> {
         let clip = checked_magnitude(clip_radius, Argument::ClipRadius)?;
-        let characteristic = self.outline(true);
+        let characteristic = self.shape_outline();
         let operating_region = if self.blinders.is_some() || self.load.is_some() {
-            self.outline(false)
+            self.cut_outline()
         } else {
             characteristic.clone()
         };

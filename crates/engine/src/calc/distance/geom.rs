@@ -3,7 +3,11 @@
 //! (disc, strip, polygon).
 //!
 //! Everything here is private to the kernel. Angles are in degrees. No
-//! function compares with a tolerance.
+//! function compares with a tolerance. Two decisions are taken with the
+//! bound on the rounding error of the number they read, to the side of the
+//! larger reach: whether a ray meets a corner of a polygon
+//! ([`CORNER_ROUNDING`]) and whether it touches a circle
+//! ([`TANGENT_ROUNDING`]).
 
 use super::trig::sin_cos_deg;
 use super::Point;
@@ -11,6 +15,33 @@ use super::Point;
 /// A closed interval `[lo, hi]` of distances along a ray, `lo <= hi`. `hi`
 /// may be `f64::INFINITY` inside the kernel; no such value leaves it.
 pub(super) type Span = (f64, f64);
+
+/// Bound on the rounding error of the distance of a point `p` from the line
+/// of a ray along the unit vector `u`, `u.r p.x - u.x p.r`, as a multiple
+/// of `|u.r p.x| + |u.x p.r|`. The sine and cosine of the angle of the ray
+/// are right to 1.54 units in the last place, each product and the
+/// coordinates after a conversion to other ohms to half a unit, the
+/// difference to half a unit: 3.04 units together, taken as 4.
+///
+/// A distance within the bound cannot be told from zero: the point is then
+/// taken to lie on the ray, because the ray of the same angle in exact
+/// arithmetic may pass through it, and a corner that the ray meets counts
+/// (module documentation, "Boundaries"). Without this the last binary
+/// place of the sine decided whether a ray aimed at a corner reaches it.
+const CORNER_ROUNDING: f64 = 4.0 * f64::EPSILON;
+
+/// Bound on the rounding error of `k` in [`Disc::on_ray`], twice `a` times
+/// the distance of the centre of a circle from the line of the ray, as a
+/// multiple of `|along| + |across|`: the sine and cosine (1.54 units in the
+/// last place), the difference of the two angles they are taken of (up to
+/// 2.36 units for an angle of 270 degrees), the coefficients of the circle
+/// (2.54), the two products, their difference and the chord `g` (half a
+/// unit each); 7.94 units together, taken as 8.
+///
+/// A ray that passes the circle within the bound cannot be told from a
+/// tangent and touches the circle, for the same reason as a ray aimed at a
+/// corner.
+const TANGENT_ROUNDING: f64 = 8.0 * f64::EPSILON;
 
 impl Point {
     pub(super) const ORIGIN: Point = Point { r: 0.0, x: 0.0 };
@@ -286,7 +317,14 @@ impl Disc {
             // cancellation as (g - k)(g + k).
             let k = (self.along * sin_d - self.across * cos_d).abs();
             if k > self.g {
-                return None;
+                // The ray passes the circle. When it does so by less than
+                // the rounding of k it touches: at -b / 2a, the foot of the
+                // centre on the line of the ray.
+                let rounding = TANGENT_ROUNDING * (self.along.abs() + self.across.abs());
+                let foot = -0.5 * b / a;
+                return (k - self.g <= rounding)
+                    .then(|| forward_part(foot, foot))
+                    .flatten();
             }
             (self.g - k) * (self.g + k)
         };
@@ -360,6 +398,19 @@ pub(super) fn polygon_inside(pts: &[Point], p: Point) -> bool {
     inside
 }
 
+/// The distance of `p` from the line of the ray along the unit vector `u`,
+/// positive on its left; exactly 0 when double precision cannot tell it
+/// from 0 ([`CORNER_ROUNDING`]).
+fn off_ray(u: Point, p: Point) -> f64 {
+    let (first, second) = (u.r * p.x, u.x * p.r);
+    let off = first - second;
+    if off.abs() <= CORNER_ROUNDING * (first.abs() + second.abs()) {
+        0.0
+    } else {
+        off
+    }
+}
+
 /// Where the ray along the unit vector `u` meets the edges of a polygon:
 /// the distances of the single meeting points, and the parts of the ray
 /// along which an edge lies.
@@ -369,7 +420,7 @@ fn polygon_meets(pts: &[Point], u: Point) -> (Vec<f64>, Vec<Span>) {
     for (a, b) in edges(pts) {
         // Signed distances of the two ends from the line of the ray, and
         // their positions along it.
-        let (sa, sb) = (u.cross(a), u.cross(b));
+        let (sa, sb) = (off_ray(u, a), off_ray(u, b));
         let (ta, tb) = (u.dot(a), u.dot(b));
         if sa == 0.0 && sb == 0.0 {
             if let Some(span) = forward_part(ta.min(tb), ta.max(tb)) {
