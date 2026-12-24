@@ -128,12 +128,6 @@ impl Complex {
         large * (1.0 + ratio * ratio).sqrt()
     }
 
-    /// The squared magnitude `re^2 + im^2`, in the square of the unit of the
-    /// operand (support of section 8.5: `|A|^2` of the closed form).
-    pub fn abs_sq(self) -> f64 {
-        self.re * self.re + self.im * self.im
-    }
-
     /// The angle of the number in degrees, `atan2(im, re)`, from -180 to 180
     /// (section 9.4 of `docs/architecture.md`: angles by `atan2`; section
     /// 17.4: an angle is reported in degrees). A number on the negative real
@@ -198,7 +192,9 @@ impl Complex {
     ///
     /// Computed by scaling with the larger part of the divisor (Smith's
     /// method), so that `c^2 + d^2` is never formed. A division by a real
-    /// number divides both parts exactly as `f64` does.
+    /// number divides both parts exactly as `f64` does. A dividend below
+    /// the smallest normal number (2.2e-308) gives a quotient with as few
+    /// digits as the dividend has.
     pub fn checked_div(self, divisor: Complex) -> Option<Complex> {
         let (a, b, c, d) = (self.re, self.im, divisor.re, divisor.im);
         let (re, im, denominator) = if c.abs() >= d.abs() {
@@ -305,7 +301,6 @@ mod tests {
         assert_eq!(b * a, Complex::new(5.0, 10.0));
         // z x conj(z) = |z|^2
         assert_eq!(a * a.conj(), Complex::new(25.0, 0.0));
-        assert_eq!(a.abs_sq(), 25.0);
         // j x j = -1; multiplication by one and by zero
         let j = Complex::new(0.0, 1.0);
         assert_eq!(j * j, Complex::new(-1.0, 0.0));

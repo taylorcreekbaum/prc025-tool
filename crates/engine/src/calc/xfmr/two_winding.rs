@@ -34,8 +34,8 @@ pub struct ExactVoltage {
     pub a: Complex,
     /// `2 Re A + V_hs^2`, per unit squared.
     pub sum: f64,
-    /// The value under the square root, `(2 Re A + V_hs^2)^2 - 4 |A|^2`;
-    /// zero or greater.
+    /// The value under the square root, `(2 Re A + V_hs^2)^2 - 4 |A|^2`,
+    /// per unit to the fourth power; zero or greater.
     pub discriminant: f64,
     /// `|V_ls|^2 = [ (2 Re A + V_hs^2) + sqrt(discriminant) ] / 2`, per unit
     /// squared; greater than zero.
@@ -72,9 +72,7 @@ pub enum ExactVoltageError {
         a: Complex,
         /// `2 Re A + V_hs^2`, per unit squared.
         sum: f64,
-        /// The value under the square root, `sum^2 - 4 |A|^2`. It is
-        /// negative, or `sum` is negative (which implies a negative value
-        /// under the square root in exact arithmetic).
+        /// The value under the square root, `sum^2 - 4 |A|^2`: negative.
         discriminant: f64,
     },
 }
@@ -102,8 +100,21 @@ pub enum ExactVoltageError {
 /// [`ExactVoltageError::Infeasible`]. `VoltageBasis.method` is
 /// `exactClosedForm` and `VoltageBasis.iterations` is 0.
 ///
+/// The two differences of the formula are computed in their written-out
+/// form, in which the squares of `Re A` have cancelled:
+///
+/// ```text
+/// (2 Re A + V_hs^2)^2 - 4 |A|^2 = V_hs^4 + 4 (Re A x V_hs^2 - (Im A)^2)
+/// |V_ls|^2 - Re A               = (V_hs^2 + sqrt(...)) / 2
+/// ```
+///
+/// The values are the same. Formed as the difference of two large squares,
+/// the value under the square root rounds to zero once `|A|` is far above
+/// `V_hs^2`, and a load beyond the limit would be read as a solution.
+///
 /// Errors: an argument that is not finite; a value of the calculation too
-/// large for `f64` (`|A|` above about 1e153 per unit); no solution.
+/// large for `f64` (`A` not finite, or `Im A` above about 1e154 per unit);
+/// no solution.
 pub fn low_side_voltage_exact(
     s_pu: Complex,
     z_pu: Complex,
@@ -113,17 +124,13 @@ pub fn low_side_voltage_exact(
     let v_hs = HIGH_SIDE_VOLTAGE_PU;
 
     let a = s_pu * z_pu.conj();
-    let sum = 2.0 * a.re + v_hs * v_hs;
-    let discriminant = sum * sum - 4.0 * a.abs_sq();
+    let v_hs_sq = v_hs * v_hs;
+    let sum = 2.0 * a.re + v_hs_sq;
+    let discriminant = v_hs_sq * v_hs_sq + 4.0 * (a.re * v_hs_sq - a.im * a.im);
     if !(a.is_finite() && sum.is_finite() && discriminant.is_finite()) {
         return Err(ArgumentError::NotRepresentable.into());
     }
-    // A negative sum implies a negative value under the square root:
-    // sum < 0 gives Re A < -V_hs^2 / 2, and that value equals
-    // 4 Re A V_hs^2 + V_hs^4 - 4 (Im A)^2 < -V_hs^4. Testing the sum as well
-    // keeps a value that rounding has lifted to zero from being read as a
-    // solution.
-    if discriminant < 0.0 || sum < 0.0 {
+    if discriminant < 0.0 {
         return Err(ExactVoltageError::Infeasible {
             a,
             sum,
@@ -131,11 +138,14 @@ pub fn low_side_voltage_exact(
         });
     }
 
-    // From here every value is finite and |V_ls|^2 is greater than zero: the
-    // squares above are finite, so `sum` and both parts of `A` are below
-    // 1.4e154, and `sum` and the root cannot both be zero while V_hs is not.
-    let v_ls_sq = (sum + discriminant.sqrt()) / 2.0;
-    let v_ls_pu = Complex::new((v_ls_sq - a.re) / v_hs, -a.im / v_hs);
+    // From here every value is finite and |V_ls|^2 is greater than zero: a
+    // value under the root that is not negative needs Re A >= -V_hs^2 / 4,
+    // so `sum` is at least V_hs^2 / 2, and the root is below 1.4e154.
+    let root = discriminant.sqrt();
+    let v_ls_sq = (sum + root) / 2.0;
+    // Subtracting from zero keeps an imaginary part of zero without a sign:
+    // it would be printed as -0.
+    let v_ls_pu = Complex::new((v_hs_sq + root) / (2.0 * v_hs), (0.0 - a.im) / v_hs);
     Ok(ExactVoltage {
         a,
         sum,
@@ -254,7 +264,7 @@ mod tests {
         let current = quotient(s, v.v_ls_pu).conj();
         let received = Complex::from_real(0.85) * current.conj();
         assert!((received.re - s.re).abs() < 1e-15);
-        let absorbed = current.abs_sq() * 0.1214;
+        let absorbed = current.abs() * current.abs() * 0.1214;
         assert!((s.im - received.im - absorbed).abs() < 1e-14);
     }
 
@@ -520,10 +530,7 @@ mod tests {
                                 assert!((v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-14, "{case}");
                                 // It is the solution with the larger voltage: the
                                 // product of the two |V|^2 is |A|^2.
-                                assert!(
-                                    v.v_ls_sq * v.v_ls_sq >= v.a.abs_sq() * (1.0 - 1e-12),
-                                    "{case}"
-                                );
+                                assert!(v.v_ls_sq >= v.a.abs() * (1.0 - 1e-12), "{case}");
                                 // Bisection finds the same voltage.
                                 let direct =
                                     direct.unwrap_or_else(|| panic!("no direct solution: {case}"));
@@ -647,15 +654,15 @@ mod tests {
 
         // Reactive Power alone toward the system through a pure reactance
         // supports the voltage and has no limit:
-        // V = [V_hs + sqrt(V_hs^2 + 4 Q X)] / 2 for every Q.
-        // (The formula of the rule subtracts two nearly equal squares when
-        // |A| is far above V_hs^2, hence the wider tolerance at 1e6 per unit.)
-        for (q, tolerance) in [(1.0, 1e-15), (1e3, 1e-14), (1e6, 1e-12)] {
-            let v = low_side_voltage_exact(Complex::new(0.0, q), Complex::new(0.0, 0.1214))
-                .unwrap()
-                .v_ls_abs_pu;
+        // V_ls = [V_hs + sqrt(V_hs^2 + 4 Q X)] / 2 at angle 0 for every Q,
+        // to the last digits at every magnitude.
+        for q in [1.0, 1e3, 1e6, 1e12, 1e20, 1e100, 1e300] {
+            let v =
+                low_side_voltage_exact(Complex::new(0.0, q), Complex::new(0.0, 0.1214)).unwrap();
             let expected = (0.85 + (0.7225 + 4.0 * q * 0.1214).sqrt()) / 2.0;
-            assert!((v / expected - 1.0).abs() < tolerance, "Q = {q}");
+            assert!((v.v_ls_abs_pu / expected - 1.0).abs() < 1e-15, "Q = {q}");
+            assert!((v.v_ls_pu.re / expected - 1.0).abs() < 1e-15, "Q = {q}");
+            assert_eq!((v.v_ls_pu.im, v.angle_deg), (0.0, 0.0), "Q = {q}");
         }
     }
 
@@ -704,12 +711,12 @@ mod tests {
     }
 
     #[test]
-    fn a_negative_sum_is_no_solution_when_rounding_lifts_the_root_to_zero() {
+    fn a_load_far_beyond_the_limit_is_no_solution_at_any_magnitude() {
         // Review finding XFMR-07. S = -1e16, Z = 1: A = -1e16,
-        // 2 Re A + V_hs^2 = -2e16 (0.7225 is lost in rounding), and the
-        // value under the square root, 4e32 - 4e32, is exactly zero although
-        // its true value is about -5.8e16. Without the test of the sum this
-        // would be read as a solution with |V_ls|^2 = -1e16.
+        // 2 Re A + V_hs^2 = -2e16 (0.7225 is lost in rounding). As the
+        // difference of two squares the value under the square root would be
+        // 4e32 - 4e32 = 0, which is a solution by section 8.5; its true
+        // value is V_hs^4 - 4e16 V_hs^2 = -2.89e16.
         let result = low_side_voltage_exact(Complex::new(-1e16, 0.0), Complex::new(1.0, 0.0));
         match result {
             Err(ExactVoltageError::Infeasible {
@@ -719,16 +726,34 @@ mod tests {
             }) => {
                 assert_eq!(a, Complex::new(-1e16, 0.0));
                 assert_eq!(sum, -2e16);
-                assert_eq!(discriminant, 0.0);
+                assert!(
+                    (discriminant / -2.89e16 - 1.0).abs() < 1e-15,
+                    "{discriminant}"
+                );
             }
             other => panic!("{other:?}"),
         }
-        // The same load with every value in range of the formula: the
-        // direct solver finds no solution either.
+        // The direct solver finds no solution either.
         assert_eq!(
             bisection(Complex::new(-1e16, 0.0), Complex::new(1.0, 0.0)),
             None
         );
+
+        // The same loss on the other side: S = 1e11 + j1e20 through j0.1214
+        // gives A = 1.214e19 - j1.214e10. The true value under the square
+        // root is V_hs^4 + 4 (1.214e19 x 0.7225 - 1.214e10^2) = -5.544e20
+        // (scratch script grid_2w.py of the fix stage, exact fractions): no
+        // solution. The difference of the two squares is exactly zero.
+        let result = low_side_voltage_exact(Complex::new(1e11, 1e20), Complex::new(0.0, 0.1214));
+        match result {
+            Err(ExactVoltageError::Infeasible { discriminant, .. }) => {
+                assert!(
+                    (discriminant / -5.544_338e20 - 1.0).abs() < 1e-6,
+                    "{discriminant}"
+                );
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
@@ -797,10 +822,14 @@ mod tests {
             low_side_voltage_exact(huge, huge),
             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable))
         );
+        // A = -j1e160: the square of Im A.
         assert_eq!(
-            low_side_voltage_exact(Complex::new(0.0, 1e160), Complex::new(0.0, 1.0)),
+            low_side_voltage_exact(Complex::new(1e160, 0.0), Complex::new(0.0, 1.0)),
             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable))
         );
+        // A = 1e160 is in range: V_ls = [0.85 + sqrt(0.7225 + 4e160)] / 2.
+        let v = low_side_voltage_exact(Complex::new(0.0, 1e160), Complex::new(0.0, 1.0)).unwrap();
+        assert!((v.v_ls_abs_pu / 1e80 - 1.0).abs() < 1e-15);
         // Review finding XFMR-05: the current is no longer part of the
         // result, so its overflow cannot refuse a voltage. S = -j1.7e308,
         // Z = j1e-309: A = -0.17, sum 0.3825, under the root 0.03070625,
@@ -854,7 +883,11 @@ mod tests {
                                     assert!(value.is_finite(), "{p} {q} {r} {x}: {v:?}");
                                 }
                                 assert!(v.v_ls_sq > 0.0 && v.v_ls_abs_pu > 0.0);
-                                assert!(v.discriminant >= 0.0 && v.sum >= 0.0);
+                                assert!(v.discriminant >= 0.0 && v.sum > 0.36);
+                                // No zero carries a sign.
+                                for zero in [v.v_ls_pu.im, v.angle_deg] {
+                                    assert!(zero != 0.0 || zero.is_sign_positive(), "{v:?}");
+                                }
                             }
                             Err(ExactVoltageError::Infeasible {
                                 a,
@@ -862,9 +895,8 @@ mod tests {
                                 discriminant,
                             }) => {
                                 infeasible += 1;
-                                assert!(
-                                    a.is_finite() && sum.is_finite() && discriminant.is_finite()
-                                );
+                                assert!(a.is_finite() && sum.is_finite());
+                                assert!(discriminant.is_finite() && discriminant < 0.0);
                             }
                             Err(ExactVoltageError::Argument(ArgumentError::NotRepresentable)) => {
                                 too_large += 1;
