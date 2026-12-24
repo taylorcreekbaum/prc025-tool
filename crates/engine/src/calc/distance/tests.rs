@@ -1065,11 +1065,11 @@ fn ray_next_to_a_tangent_of_a_circle() {
     let s = mho_diameter(6.0, 2.0, 80.0);
     let half_angle = 36.869_897_645_844_01;
     // The tangent angle is not a double. At the doubles next to it the ray
-    // misses the circle or cuts a piece shorter than 1e-6 ohm at the point
-    // of contact; nothing makes a ray that misses touch.
+    // cuts a piece shorter than 1e-6 ohm at the point of contact or cannot
+    // be told from the tangent, and then touches there.
     for theta in [80.0 + half_angle, 80.0 - half_angle] {
         let t = ray(&s, theta);
-        assert!(t.intervals.len() <= 1, "{t:?}");
+        assert_eq!(t.intervals.len(), 1, "{t:?}");
         for i in &t.intervals {
             assert!(
                 close(i[0], 4.0, 1.0e-6) && close(i[1], 4.0, 1.0e-6),
@@ -1077,7 +1077,9 @@ fn ray_next_to_a_tangent_of_a_circle() {
             );
         }
     }
-    // 1e-12 degree outside the tangent (70 doubles away): nothing.
+    // 1e-12 degree outside the tangent (70 doubles away) the ray passes the
+    // circle by seven times the rounding of its distance from the centre:
+    // nothing. No tolerance makes a ray that misses touch.
     for theta in [80.0 + half_angle + 1.0e-12, 80.0 - half_angle - 1.0e-12] {
         let t = ray(&s, theta);
         assert!(t.intervals.is_empty(), "{t:?}");
@@ -1096,6 +1098,60 @@ fn ray_next_to_a_tangent_of_a_circle() {
         &[(5.0 * d.cos() - half_chord, 5.0 * d.cos() + half_chord)],
         1.0e-11,
     );
+}
+
+#[test]
+fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
+    // Circles the origin is outside of (`diameterAndOffset`: diameter,
+    // offset, MTA) and a ray next to a tangent. In 80-digit arithmetic on
+    // the same doubles each of these rays cuts the circle, over less than a
+    // millionth of an ohm, and reaches the distance in the last column
+    // (fix2/scripts/d12/check.py). In double precision the distance of the
+    // centre from the ray comes out a last place larger than the radius.
+    // That difference is within the rounding of the distance, so the ray is
+    // taken to touch: decided on the computed numbers alone, the element
+    // would not operate at all on a ray on which it does.
+    for (diameter, offset, mta, theta, exact) in [
+        (13.6, 6.0, 90.0, 57.910_048_743_719_7, 10.844_353_456_519_622),
+        (13.6, 6.0, 90.0, 122.089_951_256_280_3, 10.844_353_456_519_622),
+        (6.3, 2.6, 85.0, 51.781_999_094_089_41, 4.810_405_397_946_461),
+        (3.97, 0.8, 85.0, 39.541_150_976_016_4, 1.953_458_490_666_386),
+        (12.3, 4.7, 13.3, 47.828_790_273_154_64, 8.938_680_059_837_19),
+    ] {
+        let c = built(&mho_diameter(diameter, offset, mta));
+        let t = c.ray_test(theta).unwrap();
+        assert_eq!(t.intervals.len(), 1, "{diameter} {offset} {mta}: {t:?}");
+        // One point of contact, right to the accuracy next to a tangent
+        // (module documentation: 3e-8 of the radius).
+        assert_eq!(t.intervals[0][0], t.intervals[0][1]);
+        assert_close(t.reach, exact, 3.0e-8 * 0.5 * diameter);
+        // A limit well inside the point of contact is not met.
+        let cmp = c.compare_with_limit(theta, 0.9 * exact).unwrap();
+        assert!(!cmp.met && cmp.margin_percent < -10.0, "{cmp:?}");
+    }
+
+    // The circle from 2 to 8 ohm at 80 degrees, which the ray from the
+    // origin touches at 43.13010235415598 degrees, 4 ohm out. The ray
+    // 8e-14 degree outside the tangent passes the circle by 2e-15 of its
+    // radius, less than the rounding of that distance: it touches. The ray
+    // 3e-13 degree outside passes it by more: nothing.
+    let c = built(&mho_diameter(6.0, 2.0, 80.0));
+    let t = c.ray_test(43.130_102_354_155_9).unwrap();
+    assert_eq!(t.intervals.len(), 1, "{t:?}");
+    assert_eq!(t.intervals[0][0], t.intervals[0][1]);
+    assert_close(t.reach, 4.0, 1.0e-14);
+    let t = c.ray_test(43.130_102_354_155_7).unwrap();
+    assert!(t.intervals.is_empty(), "{t:?}");
+    assert_eq!(t.reach, 0.0);
+    // The same at the other tangent, 80 + 36.86989764584402 degrees.
+    assert_close(ray_reach(&c, 116.869_897_645_844_1), 4.0, 1.0e-14);
+    assert_eq!(ray_reach(&c, 116.869_897_645_844_3), 0.0);
+    // Behind the origin the line of the ray touches and the ray does not.
+    assert_eq!(ray_reach(&c, 43.130_102_354_155_9 + 180.0), 0.0);
+}
+
+fn ray_reach(c: &Characteristic, theta_deg: f64) -> f64 {
+    c.ray_test(theta_deg).unwrap().reach
 }
 
 #[test]
@@ -1148,6 +1204,88 @@ fn ray_through_a_corner_of_a_polygon() {
     let mut clockwise = TOOTH;
     clockwise.reverse();
     assert_eq!(ray(&polygon(&clockwise), 0.0), t);
+}
+
+#[test]
+fn ray_that_cannot_be_told_from_one_through_a_corner_meets_it() {
+    // Triangles with a corner that the ray passes on the inside: in
+    // 80-digit arithmetic on the same doubles each ray enters and leaves
+    // the triangle within 1e-13 ohm of the corner, at the distance in the
+    // last column (fix2/scripts/d12/check.py). In double precision the
+    // corner comes out on the other side of the ray, by less than the
+    // rounding of its distance from the ray. The corner is then taken to
+    // be met: decided on the computed numbers alone, the element would not
+    // operate at all on a ray on which it does.
+    for (corners, theta, exact) in [
+        (
+            [(1.2, 8.1), (7.9, 0.5), (1.2, 2.1)],
+            3.621_484_704_117_339_7,
+            7.915_806_970_865_320_5,
+        ),
+        (
+            [(2.5, 1.1), (3.5, 2.1), (9.0, 2.6)],
+            30.963_756_532_073_52,
+            4.081_666_326_391_71,
+        ),
+        (
+            [(9.0, 2.3), (1.2, 6.3), (8.1, 4.9)],
+            79.215_702_132_437_4,
+            6.413_267_497_929_585,
+        ),
+        (
+            [(7.3, 7.3), (7.7, 1.7), (9.0, 7.6)],
+            12.449_996_507_806_6,
+            7.885_429_601_486_529,
+        ),
+        (
+            [(4.4, 8.4), (5.5, 8.1), (0.8, 3.9)],
+            55.823_011_226_207_1,
+            9.790_812_019_439_45,
+        ),
+    ] {
+        let c = built(&polygon(&corners));
+        let t = c.ray_test(theta).unwrap();
+        assert!(!t.intervals.is_empty(), "{corners:?}: {t:?}");
+        assert_close(t.reach, exact, 1.0e-13);
+        let cmp = c.compare_with_limit(theta, 0.9 * exact).unwrap();
+        assert!(!cmp.met && cmp.margin_percent < -10.0, "{cmp:?}");
+    }
+
+    // The first triangle: its corner (7.9, 0.5) lies at 3.62148470411734
+    // degrees, 7.9158 ohm out, and the triangle above that ray. At the
+    // doubles next to that angle the corner is met.
+    let c = built(&polygon(&[(1.2, 8.1), (7.9, 0.5), (1.2, 2.1)]));
+    let corner = 7.9_f64.hypot(0.5);
+    for theta in [
+        3.621_484_704_117_339,
+        3.621_484_704_117_339_7,
+        3.621_484_704_117_34,
+        3.621_484_704_117_340_6,
+    ] {
+        assert_close(ray_reach(&c, theta), corner, 1.0e-14);
+    }
+    // 4e-14 degree below it (90 doubles) the ray passes the corner by more
+    // than the rounding and does not meet the triangle; 1e-11 degree above
+    // it runs through the triangle over 1e-12 ohm and leaves it 3e-13 ohm
+    // before the corner.
+    let t = c.ray_test(3.621_484_704_117_3).unwrap();
+    assert!(t.intervals.is_empty(), "{t:?}");
+    let t = c.ray_test(3.621_484_704_12).unwrap();
+    assert_eq!(t.intervals.len(), 1, "{t:?}");
+    assert!(t.intervals[0][0] < t.intervals[0][1] && t.reach < corner);
+    assert_close(t.reach, corner, 1.0e-12);
+
+    // An edge both of whose corners cannot be told from points of the ray
+    // lies on it: the square with its lower edge from (3, 4) to (6, 8),
+    // along the ray at atan(4/3). The sine and cosine of that angle are not
+    // 0.8 and 0.6 to the last place, and the reach is the far corner.
+    let tilted = polygon(&[(3.0, 4.0), (6.0, 8.0), (2.0, 11.0), (-1.0, 7.0)]);
+    assert_close(ray(&tilted, 53.130_102_354_155_98).reach, 10.0, 1.0e-14);
+    assert_intervals(
+        &ray(&tilted, 53.130_102_354_155_98).intervals,
+        &[(5.0, 10.0)],
+        1.0e-14,
+    );
 }
 
 #[test]
@@ -1279,6 +1417,8 @@ fn point_on_an_angle_limit_is_in_the_load_region() {
     };
     for (negative, inside, outside) in [
         (-10.0, [0.0, 29.0, -9.0], [31.0, -11.0, 180.0, -90.0]),
+        // Exactly a half plane wide: the two limits are one line.
+        (-150.0, [0.0, -90.0, -149.0], [31.0, 100.0, 180.0, -151.0]),
         // Wider than a half plane.
         (-170.0, [0.0, -90.0, -169.0], [31.0, 100.0, 180.0, -171.0]),
         (-179.5, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, -179.75]),
@@ -1303,6 +1443,31 @@ fn point_on_an_angle_limit_is_in_the_load_region() {
             assert!(!region.between_limits(direction(deg)), "{negative}: {deg}");
         }
     }
+}
+
+#[test]
+fn point_on_the_near_boundary_is_not_in_the_load_region() {
+    // Architecture 12.1 step 2: `|Z| > reach` and `R > resistiveReach`. A
+    // point at the reach itself is not in the load region.
+    let at = |r: f64, x: f64| Point { r, x };
+    let arc = built(&with_arc(mho(10.0, 0.0, 85.0), 4.0, 30.0, -20.0))
+        .load
+        .unwrap();
+    for on in [at(4.0, 0.0), at(0.0, 4.0), at(-4.0, 0.0), at(0.0, -4.0)] {
+        assert!(!arc.beyond_front(on), "{on:?}");
+    }
+    assert!(arc.beyond_front(at(4.000_000_000_000_001, 0.0)));
+    assert!(!arc.beyond_front(at(3.999_999_999_999_999_6, 0.0)));
+    assert!(!arc.beyond_front(Point::ORIGIN));
+    let line = built(&with_resistive(mho(10.0, 0.0, 85.0), 3.0, 30.0))
+        .load
+        .unwrap();
+    for on in [at(3.0, 0.0), at(3.0, 0.5), at(3.0, -7.0)] {
+        assert!(!line.beyond_front(on), "{on:?}");
+    }
+    assert!(line.beyond_front(at(3.000_000_000_000_000_4, 0.5)));
+    assert!(!line.beyond_front(at(2.999_999_999_999_999_6, 0.5)));
+    assert!(!line.beyond_front(at(-3.5, 0.0)));
 }
 
 #[test]
@@ -1659,6 +1824,32 @@ fn max_reach_at_mta_special_cases() {
         .max_reach_at_mta(58.7, 7.0)
         .unwrap()
         .is_some());
+    // So does one that lies behind the origin and ends in it (Z_F = 0, Z_R
+    // at 2.5 ohm behind): the origin is a point of the circle, as it is for
+    // the mho "through the origin" of architecture 12.2, and o = 2.5 ohm.
+    // Option 1a of the standard's example, limit 6.9865445856 ohm at
+    // 58.700602135 degrees: z (z + o cos d) / (z cos d + o) with
+    // cos d = cos(26.299397865 deg) = 0.89649...
+    let behind = mho_diameter(2.5, -2.5, 85.0);
+    assert_eq!(
+        built(&behind)
+            .max_reach_at_mta(58.700_602_135, 6.986_544_585_6)
+            .unwrap(),
+        Some(7.356_782_404_136_659)
+    );
+    // The setting of this form is the diameter: 2.5 + 7.3567 ohm, rounded
+    // down to the three decimals of a relay ohm.
+    assert_eq!(
+        reach_bound(&behind, 1.0, 3, &[on_ray(58.700_602_135, 6.986_544_585_6)]).unwrap(),
+        Some(9.856)
+    );
+    // One that ends before the origin does not contain it.
+    let short = mho_diameter(2.5, -2.500_000_000_000_000_4, 85.0);
+    assert_eq!(built(&short).max_reach_at_mta(58.7, 7.0).unwrap(), None);
+    assert_eq!(
+        reach_bound(&short, 1.0, 3, &[on_ray(58.7, 7.0)]).unwrap(),
+        None
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -2143,21 +2334,17 @@ fn assert_finite_plot(plot: &CharacteristicPlot) {
             assert!(p.r.is_finite() && p.x.is_finite());
         }
     }
+    // No line of an outline is open.
     for line in plot.characteristic.iter().chain(&plot.operating_region) {
-        if line.closed {
-            assert_eq!(line.points.first(), line.points.last());
-        }
+        assert_closed_line(line);
     }
+    assert_eq!(plot.characteristic.len(), 1);
 }
 
 /// Every public function on a built characteristic, with awkward
 /// arguments: no panic, and nothing in a result that is not finite.
 fn exercise(c: &Characteristic, rng: &mut Lcg) {
     assert!(c.extent.is_finite() && c.extent > 0.0);
-    let not_representable = |argument| DistanceError::Argument {
-        argument,
-        problem: ArgumentProblem::NotRepresentable,
-    };
     for _ in 0..6 {
         let theta = if rng.next() < 0.5 {
             rng.awkward()
@@ -2170,12 +2357,9 @@ fn exercise(c: &Characteristic, rng: &mut Lcg) {
                 assert!(theta.is_finite());
                 assert_finite_ray(&t);
             }
-            // A finite angle is refused only when a distance along the ray
-            // is beyond double precision.
-            Err(e) => assert!(
-                !theta.is_finite() || e == not_representable(Argument::ThetaDeg),
-                "{e:?}: {c:?}"
-            ),
+            // Only an angle that is not a finite number is refused: every
+            // shape is bounded.
+            Err(e) => assert!(!theta.is_finite(), "{e:?}: {c:?}"),
         }
         if let Ok(cmp) = c.compare_with_limit(theta, limit) {
             assert!(cmp.margin_percent.is_finite());
@@ -2529,6 +2713,17 @@ fn twice_loop_area(line: &Polyline) -> f64 {
         .windows(2)
         .map(|w| w[0].r * w[1].x - w[0].x * w[1].r)
         .sum()
+}
+
+/// A line of an outline: closed, back at its first point, of finite
+/// numbers. A loop too thin for the points of its arcs is a line there and
+/// back, three points.
+#[track_caller]
+fn assert_closed_line(line: &Polyline) {
+    assert!(line.closed && !line.open_ended, "{line:?}");
+    assert!(line.points.len() >= 3, "{line:?}");
+    assert_eq!(line.points.first(), line.points.last(), "{line:?}");
+    assert!(line.points.iter().all(|p| p.r.is_finite() && p.x.is_finite()));
 }
 
 #[track_caller]
@@ -2887,6 +3082,35 @@ fn blinders_and_load_region_lines_are_clipped() {
     // Beyond the clip radius nothing is drawn.
     let plot = built(&s).plot(1.5).unwrap();
     assert!(plot.blinders.is_empty() && plot.load_encroachment.is_empty());
+    // Blinders anywhere inside the clip radius are drawn: 20 ohm from the
+    // origin with a clip radius of 30, each a chord of the clip circle of
+    // 2 sqrt(30^2 - 20^2) = 44.72 ohm.
+    let wide = |distance: f64| {
+        let s = with_blinders(
+            mho(10.0, 0.0, 85.0),
+            distance,
+            85.0,
+            BlinderMeasure::Perpendicular,
+        );
+        built(&s).plot(30.0).unwrap().blinders
+    };
+    let lines = wide(20.0);
+    assert_eq!(lines.len(), 2);
+    for (line, side) in lines.iter().zip([1.0, -1.0]) {
+        assert!(line.open_ended && !line.closed);
+        assert_eq!(line.points.len(), 2);
+        for p in &line.points {
+            assert_close(nr * p.r + nx * p.x, side * 20.0, 1.0e-12);
+            assert_close(p.r.hypot(p.x), 30.0, 1.0e-12);
+        }
+        let (a, b) = (line.points[0], line.points[1]);
+        assert_close((b.r - a.r).hypot(b.x - a.x), 2.0 * 500.0_f64.sqrt(), 1.0e-12);
+    }
+    assert_eq!(wide(29.999).len(), 2);
+    // At the clip radius the line only touches the circle, and beyond it
+    // there is nothing to draw.
+    assert!(wide(30.0).is_empty());
+    assert!(wide(31.0).is_empty());
 
     // resistiveReach: R = 3 between -35 and +35 degrees, then the two rays.
     let s = with_resistive(mho(10.0, 2.0, 85.0), 3.0, 35.0);
@@ -3666,6 +3890,48 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
         reason(&[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]),
         Some(InvalidReason::PolygonHasNoArea)
     );
+    // Points on one line as they are entered are not on one line as
+    // doubles: 0.1 x 0.6 and 0.2 x 0.3 differ in the last place, and the
+    // first three points below enclose 7e-18 square ohm. An area that
+    // double precision cannot tell from zero is none: such an element
+    // would operate nowhere and meet every option.
+    for on_one_line in [
+        [(0.1, 0.3), (0.2, 0.6), (0.3, 0.9)],
+        [(2.1, 0.7), (4.2, 1.4), (6.3, 2.1)],
+        [(0.3, 0.9), (0.1, 0.3), (0.2, 0.6)],
+        [(-0.1, -0.3), (0.7, 2.1), (0.3, 0.9)],
+        [(1.1, 1.21), (2.3, 2.53), (3.4, 3.74)],
+        [(110.7, 36.9), (221.4, 73.8), (332.1, 110.7)],
+    ] {
+        assert_eq!(
+            reason(&on_one_line),
+            Some(InvalidReason::PolygonHasNoArea),
+            "{on_one_line:?}"
+        );
+        // In primary ohms too.
+        let primary = scaled_settings(&polygon(&on_one_line), 20.0 / 3.0).unwrap();
+        assert_eq!(
+            invalid_reason(&primary, DistanceField::Polygon),
+            Some(InvalidReason::PolygonHasNoArea),
+            "{on_one_line:?}"
+        );
+    }
+    // More points on one line are refused too, with one of the reasons of a
+    // polygon: which one, the last places of the doubles decide.
+    for on_one_line in [
+        vec![(0.1, 0.3), (0.2, 0.6), (0.3, 0.9), (0.7, 2.1)],
+        vec![(0.1, 0.3), (0.3, 0.9), (0.2, 0.6), (0.4, 1.2)],
+        vec![(2.1, 0.7), (4.2, 1.4), (6.3, 2.1), (0.3, 0.1), (0.9, 0.3)],
+    ] {
+        assert!(reason(&on_one_line).is_some(), "{on_one_line:?}");
+    }
+    // What encloses an area, however thin, is a polygon: a bar 1e-10 ohm
+    // high, with a reach along the R axis of 9 ohm, and a triangle whose
+    // third point lies 1e-7 ohm off the line through the other two.
+    let bar = polygon(&[(-1.0, 0.0), (9.0, 0.0), (9.0, 1.0e-10), (-1.0, 1.0e-10)]);
+    assert_eq!(ray(&bar, 0.0).reach, 9.0);
+    let thin = polygon(&[(1.1, 0.7), (2.3, 1.9), (3.4, 3.000_000_1)]);
+    assert!(ray(&thin, 40.0).reach > 2.9);
 
     // Edges that touch without crossing are not reported as crossing: what
     // is inside such a polygon depends on a convention the rules do not
@@ -4034,6 +4300,69 @@ fn scaled_settings_refuses_a_length_it_would_lose() {
         ),
         lost
     );
+    // A length that the kernel works with must stay one: 1e-100 ohm times
+    // 1e-100 is the number 1e-200, which `characteristic` refuses at the
+    // reach although the reach was entered in its range. The factor is
+    // named. The same at the other end, and for every other length.
+    assert_eq!(scaled_settings(&mho(1.0e-100, 0.0, 85.0), 1.0e-100), lost);
+    assert_eq!(scaled_settings(&mho(1.0e100, 0.0, 85.0), 1.0e100), lost);
+    assert_eq!(scaled_settings(&mho(8.0, 0.0, 85.0), 1.0e-160), lost);
+    assert_eq!(scaled_settings(&mho(8.0, 0.5, 85.0), 1.0e-150), lost);
+    assert_eq!(scaled_settings(&mho_diameter(8.0, -2.0, 85.0), 1.0e150), lost);
+    assert_eq!(
+        scaled_settings(&quad(1.0, 0.0, 1.0e-100, 85.0), 1.0e-100),
+        lost
+    );
+    assert_eq!(
+        scaled_settings(
+            &polygon(&[(0.0, 0.0), (1.0, 0.0), (0.0, -1.0e100)]),
+            1.0e100
+        ),
+        lost
+    );
+    assert_eq!(
+        scaled_settings(
+            &with_blinders(
+                mho(1.0, 0.0, 85.0),
+                1.0e-100,
+                85.0,
+                BlinderMeasure::Perpendicular
+            ),
+            1.0e-100
+        ),
+        lost
+    );
+    assert_eq!(
+        scaled_settings(
+            &with_arc(mho(1.0, 0.0, 85.0), 1.0e100, 30.0, -10.0),
+            1.0e100
+        ),
+        lost
+    );
+    assert_eq!(
+        scaled_settings(
+            &with_resistive(mho(1.0, 0.0, 85.0), 1.0e-100, 30.0),
+            1.0e-100
+        ),
+        lost
+    );
+    // The two ends of the range are kept (a product with 2 is exact), and
+    // what `scaled_settings` returns, `characteristic` takes.
+    for factor in [5.0e-151, 5.0e149] {
+        let scaled = scaled_settings(&mho(2.0, 0.0, 85.0), factor).unwrap();
+        assert_eq!(scaled.reach, Some(2.0 * factor));
+        assert!(characteristic(&scaled).is_ok(), "factor {factor}");
+    }
+    assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 4.9e-151), lost);
+    assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 5.1e149), lost);
+    // A length that `characteristic` refuses as entered is not held against
+    // the factor: it stays for `characteristic` to report it at its field.
+    let out = scaled_settings(&mho(1.0e-200, 0.0, 85.0), 2.0).unwrap();
+    assert_eq!(out.reach, Some(2.0e-200));
+    assert_eq!(
+        invalid_reason(&out, DistanceField::Reach),
+        Some(InvalidReason::NotRepresentable)
+    );
     // A length of zero stays zero, and a length that is not a number stays
     // what it is, for `characteristic` to report it at its field.
     let out = scaled_settings(&mho(f64::INFINITY, 0.0, 85.0), 1.0e-200).unwrap();
@@ -4045,7 +4374,7 @@ fn scaled_settings_refuses_a_length_it_would_lose() {
         .is_nan());
     // Angles are not lengths.
     assert_eq!(
-        scaled_settings(&mho(1.0, 0.0, 1.0e-200), 1.0e-200)
+        scaled_settings(&mho(1.0, 0.0, 1.0e-200), 1.0e-100)
             .unwrap()
             .mta_deg,
         Some(1.0e-200)
@@ -4533,9 +4862,13 @@ fn accuracy_of_the_crossings() {
         assert_close(t.intervals[0][0], from, tolerance);
         assert_close(t.reach, to, tolerance);
     }
-    // Outside the tangent the ray does not touch, however near it passes.
+    // A ray that passes the circle does not touch it: from 3e-13 degree
+    // outside the tangent, where the ray passes the circle by more than the
+    // rounding of its distance from the centre. (Nearer than that it cannot
+    // be told from the tangent:
+    // `ray_that_cannot_be_told_from_a_tangent_touches_the_circle`.)
     for theta in [
-        43.130_102_354_155_9,
+        43.130_102_354_155_7,
         43.130_102_354_154,
         43.130_102_3,
         43.13,

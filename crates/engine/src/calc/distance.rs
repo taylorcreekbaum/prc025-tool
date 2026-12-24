@@ -236,7 +236,8 @@ pub enum InvalidReason {
         second_edge: usize,
     },
     /// Polygon: the points enclose no area, so that no point of the plane
-    /// lies inside.
+    /// lies inside. An area that double precision cannot tell from zero is
+    /// none: points entered on one line with decimal numbers.
     PolygonHasNoArea,
     /// Polygon: the edges that start at the points `first_edge` and
     /// `second_edge` touch or lie on each other without crossing (a corner
@@ -292,8 +293,8 @@ pub enum ArgumentProblem {
     /// Must be greater than zero.
     NotPositive,
     /// The result for this argument is not a finite number in double
-    /// precision, a length would become zero, or a magnitude is outside
-    /// `1e-150` to `1e150` ohms.
+    /// precision, a magnitude is outside `1e-150` to `1e150` ohms, or a
+    /// factor would make a length zero or take it out of that range.
     NotRepresentable,
     /// Clip radius of a load ray: not greater than the limit at which the
     /// ray starts.
