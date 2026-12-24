@@ -279,7 +279,7 @@ pub enum Argument {
     Limit,
     /// Radius at which lines without an end are clipped, ohms.
     ClipRadius,
-    /// Factor of a conversion between two units of ohms.
+    /// Factor from the unit of the settings to primary ohms.
     Factor,
     /// Rotation angle, degrees.
     RotationDeg,
@@ -294,9 +294,9 @@ pub enum ArgumentProblem {
     NotFinite,
     /// Must be greater than zero.
     NotPositive,
-    /// A magnitude or a factor is outside `1e-100` to `1e100`, a number of
-    /// decimals is above 6, or the result for this argument is not a
-    /// finite number in double precision.
+    /// A limit magnitude or a factor is outside `1e-100` to `1e100`, a
+    /// clip radius is outside `1e-150` to `1e150`, or a number of decimals
+    /// is above 6.
     NotRepresentable,
     /// Clip radius of a load ray: not greater than the limit at which the
     /// ray starts.

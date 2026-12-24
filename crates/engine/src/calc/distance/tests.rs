@@ -1403,57 +1403,78 @@ fn ray_along_an_edge_operates_along_it() {
 }
 
 #[test]
-fn ray_on_an_angle_limit_of_the_load_region_is_blocked() {
+fn ray_on_an_angle_limit_of_the_load_region_is_not_blocked() {
     // Architecture 12.1 step 2: the load region is `|Z| > reach` and
-    // `negativeAngleDeg <= arg(Z) <= positiveAngleDeg`. The limits belong
-    // to it.
+    // `negativeAngleDeg < arg(Z) < positiveAngleDeg`. No limit of it
+    // belongs to it: a boundary counts on the side that cannot make a
+    // setting pass, and on an angle limit the element operates as if the
+    // load region were not there.
     //
     // Mho 10 ohm at 85 degrees, load region beyond 4 ohm from -20 to +40
-    // degrees. At 40 degrees the ray is blocked at 4 ohm; the next angle
-    // above it is free and the circle decides, 10 cos 45 = 7.0711.
+    // degrees. At 40 degrees the circle decides, 10 cos 45 =
+    // 7.0710678118654755; the next angle below it is blocked at 4 ohm.
     let s = with_arc(mho(10.0, 0.0, 85.0), 4.0, 40.0, -20.0);
-    assert_eq!(ray(&s, 40.0).intervals, vec![[0.0, 4.0]]);
+    let on_the_limit = ray(&s, 40.0);
+    assert_eq!(on_the_limit.intervals.len(), 1);
+    assert_close(on_the_limit.reach, 7.071_067_811_865_475_5, 1.0e-12);
     assert_eq!(ray(&s, 40.0 - 1.0e-9).reach, 4.0);
+    assert_eq!(ray(&s, 39.999_999_999_999_99).reach, 4.0);
     assert_close(
         ray(&s, 40.000_000_000_000_01).reach,
-        7.071_067_811_865_475,
+        7.071_067_811_865_475_5,
         1.0e-12,
     );
     // The same angle given as 400 degrees.
-    assert_eq!(ray(&s, 400.0).reach, 4.0);
+    assert_close(ray(&s, 400.0).reach, 7.071_067_811_865_475_5, 1.0e-12);
     // The lower limit: at -20 degrees the circle does not operate at all.
     assert_eq!(ray(&s, -20.0).reach, 0.0);
 
     // The inputs of the review: mho 12 / 1 / 80, load region beyond 4 ohm
-    // from 0 to 30 degrees, limit 6 ohm at 30 degrees. O = [0, 4], met,
-    // margin 100 (6 - 4) / 6 = 33.33 %. Without the load region the circle
-    // reaches 8.4849 ohm (decimal).
+    // from 0 to 30 degrees, limit 6 ohm at 30 degrees. The ray lies on the
+    // upper limit and is not blocked: rho is the positive root of
+    // rho^2 - 11 cos 50 rho - 12 = 0, 8.484935000275499 ohm; not met,
+    // margin 100 (6 - 8.484935000275499) / 6 = -41.415583337924986 % (own
+    // calculation, 60 digits). One billionth of a degree inside the region
+    // the ray is blocked at 4 ohm and the limit is met with
+    // 100 (6 - 4) / 6 = 33.33 %.
     let s = with_arc(mho(12.0, 1.0, 80.0), 4.0, 30.0, 0.0);
     let cmp = built(&s).compare_with_limit(30.0, 6.0).unwrap();
-    assert_eq!(cmp.ray.intervals, vec![[0.0, 4.0]]);
-    assert!(cmp.met);
-    assert_close(cmp.margin_percent, 33.333_333_333_333_336, 1.0e-12);
-    assert_eq!(ray(&s, 29.999_999_999).reach, 4.0);
+    assert_intervals(&cmp.ray.intervals, &[(0.0, 8.484_935_000_275_499)], 1.0e-12);
+    assert!(!cmp.met);
+    assert!(cmp.operates_at_limit);
+    assert_close(cmp.margin_percent, -41.415_583_337_924_986, 1.0e-10);
+    let inside = built(&s).compare_with_limit(29.999_999_999, 6.0).unwrap();
+    assert_eq!(inside.ray.reach, 4.0);
+    assert!(inside.met);
+    assert_close(inside.margin_percent, 33.333_333_333_333_336, 1.0e-12);
     assert_close(ray(&s, 30.000_000_001).reach, 8.484_935_000_275_499, 1.0e-8);
-    // The lower limit at 0 degrees, the ray along the +R axis.
+    // The lower limit at 0 degrees, the ray along the +R axis: mho
+    // 8 / 1 / 85 reaches the positive root of rho^2 - 7 cos 85 rho - 8 = 0,
+    // 3.1498741828483827 ohm, although the load region begins at 0.5 ohm
+    // just above the axis.
     let s = with_arc(mho(8.0, 1.0, 85.0), 0.5, 40.0, 0.0);
-    assert_eq!(ray(&s, 0.0).reach, 0.5);
+    assert_close(ray(&s, 0.0).reach, 3.149_874_182_848_382_7, 1.0e-13);
+    assert_eq!(ray(&s, 1.0e-9).reach, 0.5);
 
-    // The upper limit equal to the load angle of Option 1a: mho 8 / 1 / 85,
-    // limit 6.9865445856 ohm. Blocked at 4 ohm, margin
-    // 100 (6.9865445856 - 4) / 6.9865445856 = 42.747 % (decimal).
+    // The upper limit equal to the load angle of Option 1a (58.700602135
+    // degrees, limit 6.9865445856 ohm, `spec/examples`): mho 8 / 1 / 85
+    // with a load region beyond 4 ohm. The circle decides: the positive
+    // root of rho^2 - 7 cos 26.299397865 rho - 8 = 0, 7.3620861274664335
+    // ohm; not met, margin -5.375211411954119 %.
     let (theta, z) = (58.700_602_135, 6.986_544_585_6);
     let s = with_arc(mho(8.0, 1.0, 85.0), 4.0, theta, -10.0);
     let cmp = built(&s).compare_with_limit(theta, z).unwrap();
-    assert_eq!(cmp.ray.reach, 4.0);
-    assert!(cmp.met);
-    assert_close(cmp.margin_percent, 42.747_091_198_066_364, 1.0e-11);
+    assert_close(cmp.ray.reach, 7.362_086_127_466_433_5, 1.0e-12);
+    assert!(!cmp.met);
+    assert_close(cmp.margin_percent, -5.375_211_411_954_119, 1.0e-10);
 
-    // `resistiveReach`: `R > resistiveReach` and `|arg(Z)| <= angleDeg`.
-    // On the limit the ray is blocked at resistiveReach / cos(theta):
-    // 2 / cos(58.700602135) = 3.849780545691989 (decimal).
+    // `resistiveReach`: `R > resistiveReach` and `|arg(Z)| < angleDeg`.
+    // On the limit the circle decides again; one billionth of a degree
+    // inside, the ray is blocked at resistiveReach / cos(theta):
+    // 2 / cos(58.700602135) = 3.849780545691989.
     let s = with_resistive(mho(8.0, 1.0, 85.0), 2.0, theta);
-    assert_close(ray(&s, theta).reach, 3.849_780_545_691_989, 1.0e-14);
+    assert_close(ray(&s, theta).reach, 7.362_086_127_466_433_5, 1.0e-12);
+    assert_close(ray(&s, theta - 1.0e-9).reach, 3.849_780_545_691_989, 1.0e-8);
     // Below the R axis the circle ends before the load region begins: the
     // positive root of rho^2 - 7 cos(85 + theta) rho - 8 = 0, 1.1738 ohm.
     let b = 7.0 * math::cos((85.0 + theta).to_radians());
@@ -1462,46 +1483,38 @@ fn ray_on_an_angle_limit_of_the_load_region_is_blocked() {
         0.5 * (b + (b * b + 32.0).sqrt()),
         1.0e-13,
     );
-    // Mho 10 / 2 / 85, R > 3 within +-35 degrees: at 35 degrees
-    // 3 / cos 35 = 3.662323766284368, just above it the circle,
-    // 7.729717543928037 (decimal). At -35 degrees the circle ends at
-    // 2.8905 ohm, before the load region begins.
+    // Mho 10 / 2 / 85, R > 3 within +-35 degrees: at 35 degrees the circle,
+    // 7.729717543928037; just inside, 3 / cos 35 = 3.662323766284368. At
+    // -35 degrees the circle ends at 2.898979485566356 ohm, before the
+    // load region begins.
     let s = with_resistive(mho(10.0, 2.0, 85.0), 3.0, 35.0);
-    assert_close(ray(&s, 35.0).reach, 3.662_323_766_284_368, 1.0e-14);
+    assert_close(ray(&s, 35.0).reach, 7.729_717_543_928_037, 1.0e-12);
     assert_close(ray(&s, 35.000_000_001).reach, 7.729_717_543_928_037, 1.0e-8);
-    assert!(ray(&s, -35.0).reach < 3.0);
+    assert_close(ray(&s, 34.999_999_999).reach, 3.662_323_766_284_368, 1.0e-8);
+    assert_close(ray(&s, -35.0).reach, 2.898_979_485_566_356, 1.0e-12);
 }
 
 #[test]
-fn point_on_an_angle_limit_is_in_the_load_region() {
-    // Architecture 12.1: negativeAngleDeg <= arg(Z) <= positiveAngleDeg.
+fn point_on_an_angle_limit_is_not_in_the_load_region() {
+    // Architecture 12.1: negativeAngleDeg < arg(Z) < positiveAngleDeg.
     // The outline is traced with the test of a point, where a ray on a
-    // limit never comes by; the limits belong to the region there too.
+    // limit never comes by; the limits do not belong to the region there
+    // either.
     let direction = |deg: f64| {
         let (sin, cos) = sin_cos_deg(deg);
         Point { r: cos, x: sin }
     };
     for (negative, inside, outside) in [
         (-10.0, [0.0, 29.0, -9.0], [31.0, -11.0, 180.0, -90.0]),
-        // Exactly a half plane wide: the two limits are one line.
-        (-150.0, [0.0, -90.0, -149.0], [31.0, 100.0, 180.0, -151.0]),
-        // Wider than a half plane.
-        (-170.0, [0.0, -90.0, -169.0], [31.0, 100.0, 180.0, -171.0]),
-        (-179.5, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, -179.75]),
-        // No lower limit: everything but the angles above the upper one,
-        // the negative R axis (arg = 180 degrees) among them.
-        (-180.0, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, 179.0]),
-        (-500.0, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, 179.0]),
+        (0.0, [1.0e-9, 15.0, 29.0], [31.0, -1.0e-9, 180.0, -90.0]),
+        // The lowest limit of architecture 19.3 item 10.
+        (-90.0, [0.0, 29.0, -89.0], [31.0, 91.0, 180.0, -91.0]),
     ] {
         let region = built(&with_arc(mho(8.0, 1.0, 85.0), 4.0, 30.0, negative))
             .load
             .unwrap();
-        assert!(region.between_limits(region.up), "{negative}");
-        assert_eq!(
-            region.between_limits(region.down),
-            negative > -180.0,
-            "{negative}"
-        );
+        assert!(!region.between_limits(region.up), "{negative}");
+        assert!(!region.between_limits(region.down), "{negative}");
         for deg in inside {
             assert!(region.between_limits(direction(deg)), "{negative}: {deg}");
         }
@@ -1509,49 +1522,35 @@ fn point_on_an_angle_limit_is_in_the_load_region() {
             assert!(!region.between_limits(direction(deg)), "{negative}: {deg}");
         }
     }
-
-    // Exactly a half plane wide, the two limits are one line: the two
-    // vectors are opposite to the last place, so that it makes no
-    // difference which of the two ways of asking is taken there.
-    let load = |positive: f64| {
-        built(&with_arc(mho(8.0, 1.0, 85.0), 4.0, positive, -150.0))
-            .load
-            .unwrap()
-    };
-    let half_plane = load(30.0);
-    assert_eq!(half_plane.up.r, -half_plane.down.r);
-    assert_eq!(half_plane.up.x, -half_plane.down.x);
-    // Next to a half plane the difference of the two limits does not tell
-    // which side of it a region is on: with the upper limit a few units in
-    // the last place of 30 degrees away from it, the difference is still
-    // 180. The limits belong to the region on either side.
-    for steps in [1, 2, 3, 4] {
-        // Wider than a half plane: 30 degrees is below the upper limit.
-        let positive = f64::from_bits(30.0_f64.to_bits() + steps);
-        assert!(positive > 30.0 && positive - -150.0 == 180.0);
-        let region = load(positive);
-        assert!(region.between_limits(region.up), "{steps}");
-        assert!(region.between_limits(region.down), "{steps}");
-        for deg in [30.0, 0.0, -90.0, -150.0] {
-            assert!(region.between_limits(direction(deg)), "{steps}: {deg}");
-        }
-        for deg in [31.0, 100.0, 180.0, -151.0] {
-            assert!(!region.between_limits(direction(deg)), "{steps}: {deg}");
-        }
+    // Where the direction of a limit is exact in double precision the
+    // limit itself is exact: the +R axis for a lower limit of 0 degrees,
+    // the -X axis for one of -90 degrees.
+    let at = |r: f64, x: f64| Point { r, x };
+    let region = built(&with_arc(mho(8.0, 1.0, 85.0), 4.0, 30.0, 0.0))
+        .load
+        .unwrap();
+    assert!(!region.between_limits(at(5.0, 0.0)));
+    assert!(region.between_limits(at(5.0, 1.0e-12)));
+    assert!(!region.between_limits(at(5.0, -1.0e-12)));
+    let region = built(&with_arc(mho(8.0, 1.0, 85.0), 4.0, 30.0, -90.0))
+        .load
+        .unwrap();
+    assert!(!region.between_limits(at(0.0, -5.0)));
+    assert!(region.between_limits(at(1.0e-12, -5.0)));
+    assert!(!region.between_limits(at(-1.0e-12, -5.0)));
+    // The origin is on both limits.
+    assert!(!region.between_limits(Point::ORIGIN));
+    // `resistiveReach`: |arg(Z)| < angleDeg.
+    let region = built(&with_resistive(mho(8.0, 1.0, 85.0), 3.0, 35.0))
+        .load
+        .unwrap();
+    assert!(!region.between_limits(region.up));
+    assert!(!region.between_limits(region.down));
+    for deg in [0.0, 34.0, -34.0] {
+        assert!(region.between_limits(direction(deg)), "{deg}");
     }
-    for steps in [2, 3, 4] {
-        // Narrower than a half plane: 30 degrees is above the upper limit.
-        let positive = f64::from_bits(30.0_f64.to_bits() - steps);
-        assert!(positive < 30.0 && positive - -150.0 == 180.0);
-        let region = load(positive);
-        assert!(region.between_limits(region.up), "{steps}");
-        assert!(region.between_limits(region.down), "{steps}");
-        for deg in [0.0, -90.0, -150.0] {
-            assert!(region.between_limits(direction(deg)), "{steps}: {deg}");
-        }
-        for deg in [30.0, 31.0, 100.0, 180.0, -151.0] {
-            assert!(!region.between_limits(direction(deg)), "{steps}: {deg}");
-        }
+    for deg in [36.0, -36.0, 180.0] {
+        assert!(!region.between_limits(direction(deg)), "{deg}");
     }
 }
 
@@ -1581,29 +1580,35 @@ fn point_on_the_near_boundary_is_not_in_the_load_region() {
 }
 
 #[test]
-fn load_region_below_minus_90_degrees() {
-    // The catalogue admits every `negativeAngleDeg` that is not above 0.
-    // arg(Z) lies in (-180, 180] degrees: a lower limit of -120 degrees
-    // takes the rays down to -120 degrees, one at or below -180 degrees
-    // every ray below the upper limit.
-    let s = with_arc(mho(8.0, 6.0, 85.0), 2.0, 30.0, -120.0);
-    for theta in [30.0, 0.0, -90.0, -120.0, 240.0] {
+fn load_region_down_to_minus_90_degrees() {
+    // The catalogue admits a `negativeAngleDeg` from -90 to 0 degrees
+    // (architecture 19.3 item 10). With -90 degrees the region takes the
+    // rays below the upper limit down to the -X axis, which is not part of
+    // it. Mho 8 ohm with 6 ohm reverse offset at 85 degrees reaches the
+    // positive root of rho^2 - 2 cos(85 - theta) rho - 48 = 0:
+    // 7.525481925376136 ohm at 30 degrees and 6.003262700628966 ohm at
+    // -90 degrees (own calculation, 60 digits).
+    let s = with_arc(mho(8.0, 6.0, 85.0), 2.0, 30.0, -90.0);
+    for theta in [29.999, 0.0, -45.0, -89.999, 270.001] {
         assert_eq!(ray(&s, theta).reach, 2.0, "theta {theta}");
     }
-    for theta in [30.001, 90.0, 180.0, -120.001, 239.999] {
+    for theta in [30.001, 90.0, 180.0, -90.001, 269.999] {
         assert!(ray(&s, theta).reach > 2.0, "theta {theta}");
     }
-    for negative in [-180.0, -200.0, -1.0e6] {
-        let s = with_arc(mho(8.0, 6.0, 85.0), 2.0, 30.0, negative);
-        for theta in [30.0, 0.0, -90.0, -179.0, 181.0, 30.0 - 360.0] {
-            assert_eq!(ray(&s, theta).reach, 2.0, "limit {negative}, theta {theta}");
-        }
-        for theta in [30.001, 90.0, 179.999, 180.0, -180.0, 100.0 - 360.0] {
-            assert!(
-                ray(&s, theta).reach > 2.0,
-                "limit {negative}, theta {theta}"
-            );
-        }
+    assert_close(ray(&s, 30.0).reach, 7.525_481_925_376_136, 1.0e-12);
+    assert_close(ray(&s, -90.0).reach, 6.003_262_700_628_966, 1.0e-12);
+    assert_close(ray(&s, 270.0).reach, 6.003_262_700_628_966, 1.0e-12);
+    // A lower limit below -90 degrees is outside the range: a load region
+    // that reaches behind the element is no load region.
+    for negative in [-90.001, -120.0, -180.0] {
+        assert_eq!(
+            invalid_reason(
+                &with_arc(mho(8.0, 6.0, 85.0), 2.0, 30.0, negative),
+                DistanceField::LoadEncroachmentNegativeAngleDeg
+            ),
+            out_of(-90.0, true, 0.0, true),
+            "{negative}"
+        );
     }
 }
 
@@ -2510,7 +2515,7 @@ fn exercise(c: &Characteristic, rng: &mut Lcg) {
     for clip in [3.0 * c.extent, 0.5 * c.extent, rng.awkward()] {
         if let Ok(plot) = c.plot(clip) {
             assert_finite_plot(&plot);
-            if let Ok(turned) = plot.transformed(rng.awkward(), rng.awkward()) {
+            if let Ok(turned) = plot.turned(rng.awkward()) {
                 assert_finite_plot(&turned);
             }
         }
@@ -3326,7 +3331,7 @@ fn limit_arc_load_ray_and_clip_radius() {
 }
 
 #[test]
-fn plot_geometry_is_turned_and_scaled() {
+fn plot_geometry_is_turned() {
     let s = with_arc(
         with_blinders(
             mho(10.0, 2.0, 80.0),
@@ -3339,8 +3344,8 @@ fn plot_geometry_is_turned_and_scaled() {
         -20.0,
     );
     let plot = built(&s).plot(30.0).unwrap();
-    // Reversed orientation and 0.04 primary ohm per relay ohm.
-    let turned = plot.transformed(0.04, 180.0).unwrap();
+    // Reversed orientation: every point through the origin.
+    let turned = plot.turned(180.0).unwrap();
     let pairs = plot
         .operating_region
         .iter()
@@ -3366,12 +3371,12 @@ fn plot_geometry_is_turned_and_scaled() {
         );
         assert_eq!(before.points.len(), after.points.len());
         for (p, q) in before.points.iter().zip(&after.points) {
-            assert_eq!((q.r, q.x), (0.04 * -p.r, 0.04 * -p.x));
+            assert_eq!((q.r, q.x), (-p.r, -p.x));
         }
     }
     assert_eq!(lines, 6);
     // A quarter turn: (r, x) becomes (-x, r).
-    let quarter = plot.transformed(1.0, 90.0).unwrap();
+    let quarter = plot.turned(90.0).unwrap();
     for (p, q) in plot.operating_region[0]
         .points
         .iter()
@@ -3379,19 +3384,33 @@ fn plot_geometry_is_turned_and_scaled() {
     {
         assert_eq!((q.r, q.x), (-p.x, p.r));
     }
-    // No turn and no scale: the same plot.
-    assert_eq!(plot.transformed(1.0, 0.0).unwrap(), plot);
-    assert_eq!(plot.transformed(1.0, 360.0).unwrap(), plot);
+    // No turn: the same plot.
+    assert_eq!(plot.turned(0.0).unwrap(), plot);
+    assert_eq!(plot.turned(360.0).unwrap(), plot);
     // 30 degrees.
-    let turned = plot.transformed(2.0, 30.0).unwrap();
+    let turned = plot.turned(30.0).unwrap();
     let (sin, cos) = sin_cos(30.0_f64.to_radians());
     for (p, q) in plot.operating_region[0]
         .points
         .iter()
         .zip(&turned.operating_region[0].points)
     {
-        assert_close(q.r, 2.0 * (p.r * cos - p.x * sin), 1.0e-12);
-        assert_close(q.x, 2.0 * (p.r * sin + p.x * cos), 1.0e-12);
+        assert_close(q.r, p.r * cos - p.x * sin, 1.0e-12);
+        assert_close(q.x, p.r * sin + p.x * cos, 1.0e-12);
+    }
+    // The factor to primary ohms is applied when the characteristic is
+    // built: the plot of the characteristic built with 0.04 primary ohm
+    // per relay ohm is the plot above with every coordinate times 0.04
+    // (a product with the same rounding in every point, so to 1e-12 of the
+    // 30 ohm of the clip radius).
+    let primary = characteristic(&s, 0.04).unwrap().plot(30.0 * 0.04).unwrap();
+    assert_eq!(primary.operating_region.len(), plot.operating_region.len());
+    for (before, after) in plot.operating_region.iter().zip(&primary.operating_region) {
+        assert_eq!(before.points.len(), after.points.len());
+        for (p, q) in before.points.iter().zip(&after.points) {
+            assert_close(q.r, 0.04 * p.r, 1.0e-12);
+            assert_close(q.x, 0.04 * p.x, 1.0e-12);
+        }
     }
 }
 
@@ -3729,7 +3748,17 @@ const fn point_field(index: usize, coordinate: Coordinate) -> DistanceField {
 }
 
 fn invalid_reason(s: &DistanceSettings, field: DistanceField) -> Option<InvalidReason> {
-    match characteristic(s, 1.0) {
+    invalid_reason_with(s, 1.0, field)
+}
+
+/// The reason for which `field` is refused when the characteristic is built
+/// with the factor `factor` to primary ohms.
+fn invalid_reason_with(
+    s: &DistanceSettings,
+    factor: f64,
+    field: DistanceField,
+) -> Option<InvalidReason> {
+    match characteristic(s, factor) {
         Err(DistanceError::Settings(p)) => p
             .invalid
             .iter()
@@ -3737,6 +3766,21 @@ fn invalid_reason(s: &DistanceSettings, field: DistanceField) -> Option<InvalidR
             .map(|i| i.reason),
         _ => None,
     }
+}
+
+/// A hard range of architecture 19.3 item 10 as the kernel reports it.
+fn out_of(min: f64, min_inclusive: bool, max: f64, max_inclusive: bool) -> Option<InvalidReason> {
+    Some(InvalidReason::OutOfRange {
+        min: Some(min),
+        min_inclusive,
+        max: Some(max),
+        max_inclusive,
+    })
+}
+
+/// The range of every reach: 0.000001 to 1000000 ohm.
+fn reach_range() -> Option<InvalidReason> {
+    out_of(1.0e-6, true, 1.0e6, true)
 }
 
 #[test]
@@ -3815,18 +3859,20 @@ fn settings_not_entered_are_missing_inputs() {
 #[test]
 fn settings_out_of_range_are_invalid_inputs() {
     use DistanceField as F;
-    let out_of_range =
-        |r: Option<InvalidReason>| matches!(r, Some(InvalidReason::OutOfRange { .. }));
-    // Reach: greater than 0.
-    for reach in [0.0, -1.0] {
-        assert!(out_of_range(invalid_reason(
-            &mho(reach, 0.0, 85.0),
-            F::Reach
-        )));
-        assert!(out_of_range(invalid_reason(
-            &quad(reach, 0.0, 3.0, 85.0),
-            F::Reach
-        )));
+    // The hard ranges of architecture 19.3 item 10, as the catalogue has
+    // them (`hard_ranges_agree_with_the_catalogue`), with both ends.
+    // Reach: 0.000001 to 1000000 ohm.
+    for reach in [0.0, -1.0, 9.99e-7, 1.000_001e6, 5.0e-324, 1.0e151, f64::MAX] {
+        assert_eq!(
+            invalid_reason(&mho(reach, 0.0, 85.0), F::Reach),
+            reach_range(),
+            "{reach}"
+        );
+        assert_eq!(
+            invalid_reason(&quad(reach, 0.0, 3.0, 85.0), F::Reach),
+            reach_range(),
+            "{reach}"
+        );
     }
     assert_eq!(
         invalid_reason(&mho(f64::NAN, 0.0, 85.0), F::Reach),
@@ -3836,26 +3882,34 @@ fn settings_out_of_range_are_invalid_inputs() {
         invalid_reason(&mho(f64::INFINITY, 0.0, 85.0), F::Reach),
         Some(InvalidReason::NotFinite)
     );
-    // Offset: not negative in the forward form and for the quadrilateral,
-    // any sign in the diameter form (rule between fields, architecture
-    // 19.3).
-    assert_eq!(
-        invalid_reason(&mho(8.0, -0.1, 85.0), F::Offset),
-        Some(InvalidReason::OutOfRange {
-            min: Some(0.0),
-            min_inclusive: true,
-            max: None,
-            max_inclusive: false
-        })
-    );
-    assert!(out_of_range(invalid_reason(
-        &quad(8.0, -0.1, 3.0, 85.0),
-        F::Offset
-    )));
-    assert!(out_of_range(invalid_reason(
-        &lens(8.0, -0.1, 85.0, 60.0),
-        F::Offset
-    )));
+    // Offset: 0 to 1000000 ohm where it is a reverse reach (the forward
+    // form and the quadrilateral), -1000000 to 1000000 ohm in the diameter
+    // form (rule between fields, architecture 19.3 item 4).
+    let reverse_reach = out_of(0.0, true, 1.0e6, true);
+    for offset in [-0.1, -1.0e-300, 1.000_001e6] {
+        assert_eq!(
+            invalid_reason(&mho(8.0, offset, 85.0), F::Offset),
+            reverse_reach,
+            "{offset}"
+        );
+        assert_eq!(
+            invalid_reason(&quad(8.0, offset, 3.0, 85.0), F::Offset),
+            reverse_reach,
+            "{offset}"
+        );
+        assert_eq!(
+            invalid_reason(&lens(8.0, offset, 85.0, 60.0), F::Offset),
+            reverse_reach,
+            "{offset}"
+        );
+    }
+    for offset in [-1.000_001e6, 1.000_001e6, -2.0e9] {
+        assert_eq!(
+            invalid_reason(&mho_diameter(8.0, offset, 85.0), F::Offset),
+            out_of(-1.0e6, true, 1.0e6, true),
+            "{offset}"
+        );
+    }
     assert!(characteristic(&mho_diameter(8.0, -0.1, 85.0), 1.0).is_ok());
     assert!(characteristic(&mho_diameter(8.0, 0.1, 85.0), 1.0).is_ok());
     assert!(characteristic(&lens_diameter(8.0, -0.1, 85.0, 60.0), 1.0).is_ok());
@@ -3863,32 +3917,38 @@ fn settings_out_of_range_are_invalid_inputs() {
         invalid_reason(&mho_diameter(8.0, f64::NAN, 85.0), F::Offset),
         Some(InvalidReason::NotFinite)
     );
-    // MTA: greater than 0, at most 90.
-    for mta in [0.0, -5.0, 90.000_001, 180.0] {
+    // MTA: 1 to 90 degrees.
+    for mta in [0.0, -5.0, 0.999, 1.0e-7, 90.000_001, 180.0] {
         assert_eq!(
             invalid_reason(&mho(8.0, 0.0, mta), F::MtaDeg),
-            Some(InvalidReason::OutOfRange {
-                min: Some(0.0),
-                min_inclusive: false,
-                max: Some(90.0),
-                max_inclusive: true
-            })
+            out_of(1.0, true, 90.0, true),
+            "{mta}"
+        );
+        assert_eq!(
+            invalid_reason(&quad(8.0, 0.0, 3.0, mta), F::MtaDeg),
+            out_of(1.0, true, 90.0, true),
+            "{mta}"
         );
     }
     assert!(characteristic(&mho(8.0, 0.0, 90.0), 1.0).is_ok());
-    // Comparator angle: greater than 0 and less than 180.
-    for angle in [0.0, 180.0, -60.0, 200.0] {
-        assert!(out_of_range(invalid_reason(
-            &lens(8.0, 0.0, 85.0, angle),
-            F::ComparatorAngleDeg
-        )));
+    assert!(characteristic(&mho(8.0, 0.0, 1.0), 1.0).is_ok());
+    // Comparator angle: 1 to 179 degrees.
+    for angle in [0.0, 0.999, 1.0e-7, 179.001, 180.0, -60.0, 200.0] {
+        assert_eq!(
+            invalid_reason(&lens(8.0, 0.0, 85.0, angle), F::ComparatorAngleDeg),
+            out_of(1.0, true, 179.0, true),
+            "{angle}"
+        );
     }
-    // Quadrilateral: resistive reach greater than 0.
-    assert!(out_of_range(invalid_reason(
-        &quad(8.0, 0.0, 0.0, 85.0),
-        F::ResistiveReach
-    )));
-    // Blinders.
+    // Quadrilateral: resistive reach 0.000001 to 1000000 ohm.
+    for reach in [0.0, 9.99e-7, 1.000_001e6] {
+        assert_eq!(
+            invalid_reason(&quad(8.0, 0.0, reach, 85.0), F::ResistiveReach),
+            reach_range(),
+            "{reach}"
+        );
+    }
+    // Blinders: the same reach, and an angle of 1 to 90 degrees.
     let b = |reach: f64, angle: f64| {
         with_blinders(
             mho(8.0, 0.0, 85.0),
@@ -3897,61 +3957,84 @@ fn settings_out_of_range_are_invalid_inputs() {
             BlinderMeasure::RAxisIntercept,
         )
     };
-    assert!(out_of_range(invalid_reason(
-        &b(0.0, 85.0),
-        F::BlindersResistiveReach
-    )));
-    assert!(out_of_range(invalid_reason(
-        &b(2.0, 0.0),
-        F::BlindersAngleDeg
-    )));
-    assert!(out_of_range(invalid_reason(
-        &b(2.0, 90.5),
-        F::BlindersAngleDeg
-    )));
+    for reach in [0.0, 9.99e-7, 1.000_001e6] {
+        assert_eq!(
+            invalid_reason(&b(reach, 85.0), F::BlindersResistiveReach),
+            reach_range(),
+            "{reach}"
+        );
+    }
+    for angle in [0.0, 0.999, 90.5] {
+        assert_eq!(
+            invalid_reason(&b(2.0, angle), F::BlindersAngleDeg),
+            out_of(1.0, true, 90.0, true),
+            "{angle}"
+        );
+    }
     assert!(characteristic(&b(2.0, 90.0), 1.0).is_ok());
-    // Load encroachment. The negative angle has one bound: not above 0.
+    assert!(characteristic(&b(2.0, 1.0), 1.0).is_ok());
+    // Load encroachment: the reach as every reach; the positive angle
+    // above 0 and below 90 degrees; the negative angle -90 to 0 degrees.
     let arc = |reach: f64, pos: f64, neg: f64| with_arc(mho(8.0, 0.0, 85.0), reach, pos, neg);
-    assert!(out_of_range(invalid_reason(
-        &arc(0.0, 30.0, -10.0),
-        F::LoadEncroachmentReach
-    )));
-    assert!(out_of_range(invalid_reason(
-        &arc(4.0, 0.0, -10.0),
-        F::LoadEncroachmentPositiveAngleDeg
-    )));
-    assert!(out_of_range(invalid_reason(
-        &arc(4.0, 90.0, -10.0),
-        F::LoadEncroachmentPositiveAngleDeg
-    )));
-    assert_eq!(
-        invalid_reason(&arc(4.0, 30.0, 0.5), F::LoadEncroachmentNegativeAngleDeg),
-        Some(InvalidReason::OutOfRange {
-            min: None,
-            min_inclusive: false,
-            max: Some(0.0),
-            max_inclusive: true
-        })
-    );
-    for negative in [0.0, -90.0, -90.5, -120.0, -180.0, -1.0e6] {
+    for reach in [0.0, 9.99e-7, 1.000_001e6, 1.0e200] {
+        assert_eq!(
+            invalid_reason(&arc(reach, 30.0, -10.0), F::LoadEncroachmentReach),
+            reach_range(),
+            "{reach}"
+        );
+    }
+    for positive in [0.0, 90.0, -5.0, 120.0] {
+        assert_eq!(
+            invalid_reason(
+                &arc(4.0, positive, -10.0),
+                F::LoadEncroachmentPositiveAngleDeg
+            ),
+            out_of(0.0, false, 90.0, false),
+            "{positive}"
+        );
+    }
+    for negative in [0.5, -90.5, -120.0, -180.0, -1.0e6] {
+        assert_eq!(
+            invalid_reason(
+                &arc(4.0, 30.0, negative),
+                F::LoadEncroachmentNegativeAngleDeg
+            ),
+            out_of(-90.0, true, 0.0, true),
+            "{negative}"
+        );
+    }
+    for negative in [0.0, -0.001, -45.0, -90.0] {
         assert!(
             characteristic(&arc(4.0, 30.0, negative), 1.0).is_ok(),
             "negativeAngleDeg {negative}"
         );
     }
     let rr = |reach: f64, angle: f64| with_resistive(mho(8.0, 0.0, 85.0), reach, angle);
-    assert!(out_of_range(invalid_reason(
-        &rr(-3.0, 30.0),
-        F::LoadEncroachmentResistiveReach
-    )));
-    assert!(out_of_range(invalid_reason(
-        &rr(3.0, 0.0),
-        F::LoadEncroachmentAngleDeg
-    )));
-    assert!(out_of_range(invalid_reason(
-        &rr(3.0, 90.0),
-        F::LoadEncroachmentAngleDeg
-    )));
+    for reach in [-3.0, 0.0, 9.99e-7, 1.000_001e6] {
+        assert_eq!(
+            invalid_reason(&rr(reach, 30.0), F::LoadEncroachmentResistiveReach),
+            reach_range(),
+            "{reach}"
+        );
+    }
+    for angle in [0.0, 90.0, -30.0] {
+        assert_eq!(
+            invalid_reason(&rr(3.0, angle), F::LoadEncroachmentAngleDeg),
+            out_of(0.0, false, 90.0, false),
+            "{angle}"
+        );
+    }
+    // The ranges are those of the values as entered: a reach of 2000000
+    // ohm is refused whatever the factor to primary ohms, and a reach of
+    // 0.0000005 ohm too.
+    assert_eq!(
+        invalid_reason_with(&mho(2.0e6, 0.0, 85.0), 1.0e-3, F::Reach),
+        reach_range()
+    );
+    assert_eq!(
+        invalid_reason_with(&mho(5.0e-7, 0.0, 85.0), 10.0, F::Reach),
+        reach_range()
+    );
     // Every problem of one element is reported at once, in field order.
     let mut s = with_blinders(
         lens(-8.0, -1.0, 0.0, 180.0),
@@ -3981,150 +4064,173 @@ fn settings_out_of_range_are_invalid_inputs() {
 
 #[test]
 fn every_value_the_catalogue_admits_is_evaluated() {
-    use DistanceField as F;
-    // The kernel has no range of its own: reaches far outside what a relay
-    // can be set to are evaluated as they are.
-    for reach in [1.0e-10, 1.0e-30, 1.0e10, 1.0e30, 1_000_000_000.000_000_1] {
-        // reach x cos(MTA - theta) with MTA 85, theta 55:
-        // cos 30 = 0.8660254037844386.
+    // The ends of the hard ranges of architecture 19.3 item 10 are
+    // evaluated as they are. A mho through the origin reaches
+    // reach x cos(MTA - theta); with MTA 85 and theta 55 degrees that is
+    // reach x cos 30 = reach x 0.8660254037844386, and against a limit
+    // equal to the reach the margin is 100 (1 - cos 30) =
+    // 13.397459621556136 % (own calculation, 60 digits).
+    for reach in [1.0e-6, 1.0e-3, 999_999.999_999, 1.0e6] {
         let t = ray(&mho(reach, 0.0, 85.0), 55.0);
         assert_close(t.reach, reach * 0.866_025_403_784_438_6, 4.0e-16 * reach);
         let cmp = built(&mho(reach, 0.0, 85.0))
             .compare_with_limit(55.0, reach)
             .unwrap();
         assert!(cmp.met);
-        assert_close(cmp.margin_percent, 13.397_459_621_556_14, 1.0e-12);
+        assert_close(cmp.margin_percent, 13.397_459_621_556_136, 1.0e-12);
     }
-    assert!(characteristic(&mho(8.0, 2.0e9, 85.0), 1.0).is_ok());
-    assert!(characteristic(&mho_diameter(8.0, -2.0e9, 85.0), 1.0).is_ok());
-    // A limit of any size.
+    // The largest offsets, with the smallest reach too.
+    assert!(characteristic(&mho(8.0, 1.0e6, 85.0), 1.0).is_ok());
+    assert!(characteristic(&mho(1.0e-6, 1.0e6, 85.0), 1.0).is_ok());
+    assert!(characteristic(&mho_diameter(8.0, -1.0e6, 85.0), 1.0).is_ok());
+    // A circle of 0.000001 ohm that begins 1000000 ohm from the origin:
+    // along its diameter the ray is in it from 1000000 to 1000000.000001
+    // ohm. Double precision cannot tell this ray from a tangent, and the
+    // rule of architecture 12.2 takes the side that cannot make a setting
+    // pass: the reach reported is never below the exact one, and here at
+    // most 1e-7 of the distance of the circle above it.
+    let far = ray(&mho_diameter(1.0e-6, 1.0e6, 85.0), 85.0);
+    assert!(far.reach >= 1_000_000.000_001, "{far:?}");
+    assert!(far.reach <= 1_000_000.1, "{far:?}");
+    // One degree to the side the ray passes 1000000 sin 1 deg = 17452 ohm
+    // from the circle.
+    assert!(ray(&mho_diameter(1.0e-6, 1.0e6, 85.0), 84.0)
+        .intervals
+        .is_empty());
+
+    // A limit from 1e-100 to 1e100 ohm.
     let c = built(&mho(8.0, 0.0, 85.0));
     assert!(c.compare_with_limit(55.0, 1.0e12).unwrap().met);
+    assert!(c.compare_with_limit(55.0, 1.0e100).unwrap().met);
     assert!(!c.compare_with_limit(55.0, 1.0e-12).unwrap().met);
+    assert!(!c.compare_with_limit(55.0, 1.0e-100).unwrap().met);
     assert_eq!(limit_arc(1.0e12).unwrap().points.len(), 31);
+    let argument = |argument, problem| Err(DistanceError::Argument { argument, problem });
+    for limit in [5.0e-324, 1.0e-151, 9.9e-101, 1.1e100, 1.0e151, f64::MAX] {
+        assert_eq!(
+            c.compare_with_limit(55.0, limit).map(|cmp| cmp.met),
+            argument(Argument::Limit, ArgumentProblem::NotRepresentable),
+            "{limit}"
+        );
+    }
 
-    // Comparator angles next to 0 and to 180 degrees. Through the origin
-    // the boundary is rho = F sin(a - |d|) / sin(a) at the angle d from the
-    // MTA; on the MTA itself the reach is F.
-    for comparator in [1.0e-7, 1.0e-12, 179.999_999_9, 179.999_999_999_999_97] {
+    // Comparator angles at the ends of their range, 1 and 179 degrees.
+    // Through the origin the boundary is rho = F sin(a - |d|) / sin(a) at
+    // the angle d from the MTA; on the MTA itself the reach is F.
+    for comparator in [1.0, 179.0] {
         let c = built(&lens(8.0, 0.0, 85.0, comparator));
         assert_close(c.ray_test(85.0).unwrap().reach, 8.0, 1.0e-12);
     }
-    // Half way to the edge of a lens of 1e-7 degree: F sin(a/2) / sin(a) =
-    // F / (2 cos(a/2)) = 4.
-    let t = built(&lens(8.0, 0.0, 85.0, 1.0e-7))
-        .ray_test(85.0 + 0.5e-7)
+    // Half way to the edge of a lens of 1 degree:
+    // 8 sin 0.5 / sin 1 = 4.000152313542948 (own calculation, 60 digits).
+    let t = built(&lens(8.0, 0.0, 85.0, 1.0)).ray_test(85.5).unwrap();
+    assert_close(t.reach, 4.000_152_313_542_948, 1.0e-12);
+    // A tomato of 179 degrees, 100 degrees from the MTA:
+    // 8 sin 79 / sin 179 = 449.967601648615.
+    let t = built(&lens(8.0, 0.0, 85.0, 179.0))
+        .ray_test(185.0)
         .unwrap();
-    assert_close(t.reach, 4.0, 1.0e-5);
+    assert_close(t.reach, 449.967_601_648_615, 1.0e-10);
 
-    // Sides of a quadrilateral and blinders inclined by 1e-7 degree: the
-    // strip between the sides is resistiveReach x sin(1e-7 deg) =
-    // 5.236e-9 ohm wide on either side of a line that is almost the R
-    // axis. Straight up the ray leaves it at
-    // 3 sin(1e-7 deg) / sin(90 deg - 1e-7 deg) = 5.235987755982989e-09.
-    let t = ray(&quad(8.0, 0.0, 3.0, 1.0e-7), 90.0);
-    assert_close(t.reach, 5.235_987_755_982_989e-9, 1.0e-21);
+    // Sides of a quadrilateral and blinders inclined by 1 degree, the
+    // lower end of their range. The strip between the sides of the
+    // quadrilateral lies 3 sin 1 deg either side of a line at 1 degree;
+    // straight up the ray leaves it at
+    // 3 sin 1 / sin 89 = 0.052365194784652756.
+    let t = ray(&quad(8.0, 0.0, 3.0, 1.0), 90.0);
+    assert_close(t.reach, 0.052_365_194_784_652_756, 1.0e-16);
     for measure in [
         BlinderMeasure::RAxisIntercept,
         BlinderMeasure::Perpendicular,
     ] {
-        let s = with_blinders(mho(8.0, 0.0, 85.0), 2.0, 1.0e-7, measure);
+        let s = with_blinders(mho(8.0, 0.0, 85.0), 2.0, 1.0, measure);
         let t = ray(&s, 90.0);
         let expected = match measure {
-            BlinderMeasure::RAxisIntercept => 2.0 * 1.745_329_251_994_329_5e-9,
-            BlinderMeasure::Perpendicular => 2.0,
+            // 2 sin 1 / sin 89, and 2 / sin 89.
+            BlinderMeasure::RAxisIntercept => 0.034_910_129_856_435_17,
+            BlinderMeasure::Perpendicular => 2.000_304_656_087_815_5,
         };
         assert_close(t.reach, expected, 1.0e-14 * expected);
     }
 
-    // What double precision cannot hold is refused at its field, as not
-    // representable, and is not reported as outside a range of the rules.
-    for reach in [1.0e-151, 5.0e-324, 1.0e151, f64::MAX] {
-        assert_eq!(
-            invalid_reason(&mho(reach, 0.0, 85.0), F::Reach),
-            Some(InvalidReason::NotRepresentable)
-        );
-        assert_eq!(
-            invalid_reason(&quad(reach, 0.0, 3.0, 85.0), F::Reach),
-            Some(InvalidReason::NotRepresentable)
-        );
-    }
-    assert!(characteristic(&mho(1.0e-150, 0.0, 85.0), 1.0).is_ok());
-    assert!(characteristic(&mho(1.0e150, 0.0, 85.0), 1.0).is_ok());
-    assert_eq!(
-        invalid_reason(&mho(8.0, 1.0e-151, 85.0), F::Offset),
-        Some(InvalidReason::NotRepresentable)
-    );
-    assert_eq!(
-        invalid_reason(
-            &with_arc(mho(8.0, 0.0, 85.0), 1.0e200, 30.0, 0.0),
-            F::LoadEncroachmentReach
+    // Nothing inside the ranges is refused for a reason of double
+    // precision: the smallest and the largest values together, as entered
+    // and with the smallest and the largest factor to primary ohms.
+    let smallest = with_resistive(
+        with_blinders(
+            quad(1.0e-6, 0.0, 1.0e-6, 1.0),
+            1.0e-6,
+            1.0,
+            BlinderMeasure::RAxisIntercept,
         ),
-        Some(InvalidReason::NotRepresentable)
+        1.0e-6,
+        0.001,
     );
-    // A comparator angle whose sine is too small to form the circles with.
-    assert_eq!(
-        invalid_reason(
-            &lens(1.0e-150, 1.0e-150, 85.0, 1.0e-300),
-            F::ComparatorAngleDeg
+    let largest = with_arc(
+        with_blinders(
+            quad(1.0e6, 1.0e6, 1.0e6, 1.0),
+            1.0e6,
+            1.0,
+            BlinderMeasure::Perpendicular,
         ),
-        Some(InvalidReason::NotRepresentable)
+        1.0e6,
+        89.999,
+        -90.0,
     );
-    // Sides so flat that the strip between them has no width.
-    assert_eq!(
-        invalid_reason(&quad(8.0, 0.0, 1.0e-150, 1.0e-300), F::MtaDeg),
-        Some(InvalidReason::NotRepresentable)
-    );
-    assert_eq!(
-        invalid_reason(
-            &with_blinders(
-                mho(8.0, 0.0, 85.0),
-                1.0e-150,
-                1.0e-300,
-                BlinderMeasure::RAxisIntercept
-            ),
-            F::BlindersAngleDeg
-        ),
-        Some(InvalidReason::NotRepresentable)
-    );
-    // A limit outside what double precision can square.
-    let argument = |argument, problem| Err(DistanceError::Argument { argument, problem });
-    for limit in [5.0e-324, 1.0e-151, 1.0e151] {
-        assert_eq!(
-            c.compare_with_limit(55.0, limit).map(|cmp| cmp.met),
-            argument(Argument::Limit, ArgumentProblem::NotRepresentable)
-        );
+    let mut tiny_corners = polygon(&[(1.0e-6, 0.0), (0.0, 1.0e-6), (-1.0e-6, -1.0e-6)]);
+    tiny_corners.polygon[0].x = 5.0e-324;
+    let wide_corners = polygon(&[(1.0e6, -1.0e6), (1.0e6, 1.0e6), (-1.0e6, 0.5)]);
+    for s in [
+        smallest,
+        largest,
+        lens(1.0e-6, 0.0, 1.0, 1.0),
+        lens(1.0e6, 1.0e6, 90.0, 179.0),
+        lens_diameter(1.0e6, -1.0e6, 90.0, 1.0),
+        tiny_corners,
+        wide_corners,
+    ] {
+        for factor in [1.0e-100, 1.0, 1.0e100] {
+            let c = characteristic(&s, factor)
+                .unwrap_or_else(|e| panic!("factor {factor}, {s:?}: {e:?}"));
+            assert!(c.extent.is_finite() && c.extent > 0.0);
+            for theta in [0.0, 1.0, 45.0, 90.0, 181.0, 270.0] {
+                assert_finite_ray(&c.ray_test(theta).unwrap());
+            }
+            let cmp = c.compare_with_limit(30.0, c.extent * 2.0).unwrap();
+            // Nothing operates beyond the largest distance of the shape.
+            assert!(cmp.met, "factor {factor}, {s:?}: {cmp:?}");
+        }
     }
 }
 
 #[test]
 fn shape_far_larger_than_the_limit() {
-    // Quadrilateral with a reactive reach of 1e9 ohm, resistive reach
-    // 1e6 ohm and sides inclined by 0.001 degree: the strip between the
-    // sides is 1e6 sin(0.001 deg) = 17.4533 ohm wide on either side of a
-    // line at 0.001 degree. The ray at 58.7 degrees leaves it at
-    // 17.4533 / sin(58.699 deg) = 20.42635305350227 ohm, the ray at 30
-    // degrees at 34.9076403010275 ohm (expected.py, section "strips").
-    // The shape is 5.7e13 ohm long; no part of the ray is dropped for
-    // being short against that.
-    let c = built(&quad(1.0e9, 0.0, 1.0e6, 1.0e-3));
+    // Quadrilateral with a reactive reach of 1000000 ohm, a resistive
+    // reach of 1000 ohm and sides inclined by 1 degree, the ends of their
+    // ranges: the strip between the sides lies 1000 sin 1 deg = 17.4524
+    // ohm either side of a line at 1 degree. The ray at 58.7 degrees
+    // leaves it at 1000 sin 1 / sin 57.7 = 20.64733760752069 ohm, the ray
+    // at 30 degrees at 1000 sin 1 / sin 29 = 35.998473851273324 ohm (own
+    // calculation, 60 digits). The shape is 5.7e7 ohm long; no part of
+    // the ray is dropped for being short against that.
+    let c = built(&quad(1.0e6, 0.0, 1000.0, 1.0));
     let t = c.ray_test(58.7).unwrap();
-    assert_intervals(&t.intervals, &[(0.0, 20.426_353_053_502_27)], 1.0e-13);
+    assert_intervals(&t.intervals, &[(0.0, 20.647_337_607_520_69)], 1.0e-12);
     assert_close(
         c.ray_test(30.0).unwrap().reach,
-        34.907_640_301_027_5,
-        1.0e-13,
+        35.998_473_851_273_324,
+        1.0e-12,
     );
     // Against a limit of 10 ohm: not met, margin
-    // 100 (10 - 20.42635305350227) / 10 = -104.26 %.
+    // 100 (10 - 20.64733760752069) / 10 = -106.47 %.
     let cmp = c.compare_with_limit(58.7, 10.0).unwrap();
     assert!(!cmp.met);
-    assert_close(cmp.margin_percent, -104.263_530_535_022_7, 1.0e-11);
+    assert_close(cmp.margin_percent, -106.473_376_075_206_9, 1.0e-10);
     assert!(cmp.operates_at_limit);
     // A thousand times smaller in every length.
-    let c = built(&quad(1.0e6, 0.0, 1.0e3, 1.0e-3));
+    let c = built(&quad(1.0e3, 0.0, 1.0, 1.0));
     let cmp = c.compare_with_limit(58.7, 0.01).unwrap();
-    assert_close(cmp.ray.reach, 0.020_426_353_053_502_27, 1.0e-16);
+    assert_close(cmp.ray.reach, 0.020_647_337_607_520_69, 1.0e-15);
     assert!(!cmp.met);
 
     // A polygon with a part 1e-12 of its size: a bar 2e-9 ohm high along
@@ -4210,9 +4316,8 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
             "{on_one_line:?}"
         );
         // In primary ohms too.
-        let primary = scaled_settings(&polygon(&on_one_line), 20.0 / 3.0).unwrap();
         assert_eq!(
-            invalid_reason(&primary, DistanceField::Polygon),
+            invalid_reason_with(&polygon(&on_one_line), 20.0 / 3.0, DistanceField::Polygon),
             Some(InvalidReason::PolygonHasNoArea),
             "{on_one_line:?}"
         );
@@ -4288,15 +4393,16 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
         reason(&[square.to_vec(), back].concat()),
         Some(InvalidReason::PolygonHasNoArea)
     );
-    // An L-shaped polygon whose arms are 0.001 ohm wide and 1e9 ohm long:
-    // neighbouring edges share their corner and nothing else.
+    // An L-shaped polygon whose arms are 0.001 ohm wide and 1000000 ohm
+    // long, the largest coordinate: neighbouring edges share their corner
+    // and nothing else.
     let l_shape = [
         (0.0, 0.0),
-        (1.0e9, 0.0),
-        (1.0e9, 0.001),
+        (1.0e6, 0.0),
+        (1.0e6, 0.001),
         (0.001, 0.001),
-        (0.001, 1.0e9),
-        (0.0, 1.0e9),
+        (0.001, 1.0e6),
+        (0.0, 1.0e6),
     ];
     assert_eq!(ray(&polygon(&l_shape), 45.0).intervals.len(), 1);
     assert_close(
@@ -4304,10 +4410,10 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
         0.001 * 2.0_f64.sqrt(),
         1.0e-17,
     );
-    assert_close(ray(&polygon(&l_shape), 90.0).reach, 1.0e9, 0.0);
+    assert_close(ray(&polygon(&l_shape), 90.0).reach, 1.0e6, 0.0);
     // The ray at 30 degrees leaves through the edge at X = 0.001 ohm, one
-    // end of which is 1e9 ohm away: rho = 0.001 / sin 30 deg = 0.002. The
-    // far end does not blur the crossing next to the origin.
+    // end of which is 1000000 ohm away: rho = 0.001 / sin 30 deg = 0.002.
+    // The far end does not blur the crossing next to the origin.
     assert_close(ray(&polygon(&l_shape), 30.0).reach, 0.002, 1.0e-17);
     // At 60 degrees through the edge at R = 0.001 ohm: 0.001 / cos 60 deg.
     assert_close(ray(&polygon(&l_shape), 60.0).reach, 0.002, 1.0e-17);
@@ -4329,12 +4435,15 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
     }
 
     // A coordinate that cannot be used is reported at its own path
-    // (architecture 19.1: `function.polygon[1].x`).
+    // (architecture 19.1: `function.polygon[1].x`): what is not a number,
+    // and what is outside -1000000 to 1000000 ohm (architecture 19.3
+    // item 10).
     let p = problems(&polygon(&[
         (0.0, 0.0),
         (1.0, f64::NAN),
         (f64::INFINITY, 3.0),
         (0.0, 2.0e200),
+        (-1.000_001e6, 1.0e6),
     ]));
     assert!(p.missing.is_empty());
     let found: Vec<(String, InvalidReason)> = p
@@ -4349,7 +4458,11 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
             ("function.polygon[2].r".to_owned(), InvalidReason::NotFinite),
             (
                 "function.polygon[3].x".to_owned(),
-                InvalidReason::NotRepresentable
+                out_of(-1.0e6, true, 1.0e6, true).unwrap()
+            ),
+            (
+                "function.polygon[4].r".to_owned(),
+                out_of(-1.0e6, true, 1.0e6, true).unwrap()
             ),
         ]
     );
@@ -4405,6 +4518,8 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
         (0.0, P::NotPositive),
         (-3.0, P::NotPositive),
         (1.0e-200, P::NotRepresentable),
+        (9.9e-101, P::NotRepresentable),
+        (1.1e100, P::NotRepresentable),
         (1.0e200, P::NotRepresentable),
     ] {
         assert_eq!(
@@ -4451,40 +4566,39 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
         (A::ClipRadius, P::NotBeyondLimit)
     );
     let plot = c.plot(30.0).unwrap();
-    assert_eq!(
-        argument(plot.transformed(0.0, 0.0).unwrap_err()),
-        (A::Factor, P::NotPositive)
-    );
-    assert_eq!(
-        argument(plot.transformed(-1.0, 0.0).unwrap_err()),
-        (A::Factor, P::NotPositive)
-    );
-    assert_eq!(
-        argument(plot.transformed(f64::NAN, 0.0).unwrap_err()),
-        (A::Factor, P::NotFinite)
-    );
-    assert_eq!(
-        argument(plot.transformed(1.0, f64::NAN).unwrap_err()),
-        (A::RotationDeg, P::NotFinite)
-    );
-    // A factor that takes a coordinate (30 ohms here) past the largest f64.
-    assert!(plot.transformed(1.0e305, 0.0).is_ok());
-    assert_eq!(
-        argument(plot.transformed(1.0e308, 0.0).unwrap_err()),
-        (A::Factor, P::NotRepresentable)
-    );
-    assert_eq!(
-        argument(scaled_settings(&mho(1.0, 0.0, 85.0), 0.0).unwrap_err()),
-        (A::Factor, P::NotPositive)
-    );
-    assert_eq!(
-        argument(scaled_settings(&mho(1.0, 0.0, 85.0), -2.0).unwrap_err()),
-        (A::Factor, P::NotPositive)
-    );
-    assert_eq!(
-        argument(scaled_settings(&mho(1.0, 0.0, 85.0), f64::NAN).unwrap_err()),
-        (A::Factor, P::NotFinite)
-    );
+    for rotation in [f64::NAN, f64::INFINITY] {
+        assert_eq!(
+            argument(plot.turned(rotation).unwrap_err()),
+            (A::RotationDeg, P::NotFinite)
+        );
+    }
+    // The factor to primary ohms: a finite number greater than zero, from
+    // 1e-100 to 1e100.
+    for (factor, problem) in [
+        (0.0, P::NotPositive),
+        (-2.0, P::NotPositive),
+        (f64::NAN, P::NotFinite),
+        (f64::INFINITY, P::NotFinite),
+        (5.0e-324, P::NotRepresentable),
+        (9.9e-101, P::NotRepresentable),
+        (1.1e100, P::NotRepresentable),
+        (f64::MAX, P::NotRepresentable),
+    ] {
+        assert_eq!(
+            argument(characteristic(&mho(1.0, 0.0, 85.0), factor).unwrap_err()),
+            (A::Factor, problem),
+            "{factor}"
+        );
+        // It is checked first: settings that cannot be used do not hide it.
+        assert_eq!(
+            argument(characteristic(&DistanceSettings::default(), factor).unwrap_err()),
+            (A::Factor, problem),
+            "{factor}"
+        );
+    }
+    for factor in [1.0e-100, 1.0e100] {
+        assert!(characteristic(&mho(1.0, 0.0, 85.0), factor).is_ok());
+    }
     // Angles of any size are accepted and reduced.
     assert_eq!(c.ray_test(58.7 + 3600.0).unwrap().intervals.len(), 1);
     assert_close(
@@ -4504,196 +4618,108 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
 }
 
 #[test]
-fn scaled_settings_multiplies_every_length_and_no_angle() {
-    // Primary ohms to relay ohms with CTR 5000 and VTR 200: factor 25.
-    let mut s = with_arc(
+fn the_factor_multiplies_every_length_and_no_angle() {
+    // Relay ohms to primary ohms with CTR 800 and VTR 200 (architecture
+    // 11.2): factor 200 / 800 = 0.25, a product without rounding. The
+    // characteristic built from the settings in relay ohms with the factor
+    // is the characteristic built from the same settings entered in
+    // primary ohms: every length times 0.25, every angle as it is.
+    let relay = with_arc(
         with_blinders(
-            quad(0.32, 0.06, 0.12, 70.0),
-            0.08,
+            quad(8.0, 1.5, 3.0, 70.0),
+            2.0,
             85.0,
             BlinderMeasure::RAxisIntercept,
         ),
-        0.16,
+        4.0,
         40.0,
         -20.0,
     );
-    s.comparator_angle_deg = Some(60.0);
-    s.polygon = vec![ImpedancePoint { r: 0.04, x: -0.08 }];
-    let out = scaled_settings(&s, 25.0).unwrap();
-    assert_eq!(out.reach, Some(0.32 * 25.0));
-    assert_eq!(out.offset, Some(0.06 * 25.0));
-    assert_eq!(out.resistive_reach, Some(0.12 * 25.0));
-    assert_eq!(
-        out.polygon,
-        vec![ImpedancePoint {
-            r: 0.04 * 25.0,
-            x: -0.08 * 25.0
-        }]
+    let primary = with_arc(
+        with_blinders(
+            quad(2.0, 0.375, 0.75, 70.0),
+            0.5,
+            85.0,
+            BlinderMeasure::RAxisIntercept,
+        ),
+        1.0,
+        40.0,
+        -20.0,
     );
-    assert_eq!(out.mta_deg, Some(70.0));
-    assert_eq!(out.comparator_angle_deg, Some(60.0));
-    assert_eq!(out.shape, s.shape);
-    assert_eq!(out.offset_form, s.offset_form);
-    assert_eq!(out.unit, s.unit);
-    let b = out.blinders.unwrap();
-    assert_eq!(
-        (b.resistive_reach, b.angle_deg, b.measure),
-        (Some(2.0), Some(85.0), BlinderMeasure::RAxisIntercept)
+    assert_eq!(characteristic(&relay, 0.25), characteristic(&primary, 1.0));
+    // The same for the lens with its comparator angle, the diameter form,
+    // the other load region and the other measure of the blinders.
+    let relay = with_resistive(
+        with_blinders(
+            lens_diameter(8.0, -1.5, 75.0, 60.0),
+            2.0,
+            85.0,
+            BlinderMeasure::Perpendicular,
+        ),
+        3.0,
+        35.0,
     );
-    assert_eq!(
-        out.load_encroachment,
-        Some(LoadEncroachment::ImpedanceArc {
-            reach: Some(4.0),
-            positive_angle_deg: Some(40.0),
-            negative_angle_deg: Some(-20.0)
-        })
+    let primary = with_resistive(
+        with_blinders(
+            lens_diameter(2.0, -0.375, 75.0, 60.0),
+            0.5,
+            85.0,
+            BlinderMeasure::Perpendicular,
+        ),
+        0.75,
+        35.0,
     );
-    let out = scaled_settings(&with_resistive(mho(1.0, 0.0, 85.0), 0.12, 35.0), 25.0).unwrap();
+    assert_eq!(characteristic(&relay, 0.25), characteristic(&primary, 1.0));
+    // And for the corners of a polygon.
+    let quarter: Vec<(f64, f64)> = P1.iter().map(|p| (0.25 * p.0, 0.25 * p.1)).collect();
     assert_eq!(
-        out.load_encroachment,
-        Some(LoadEncroachment::ResistiveReach {
-            resistive_reach: Some(3.0),
-            angle_deg: Some(35.0)
-        })
+        characteristic(&polygon(&P1), 0.25),
+        characteristic(&polygon(&quarter), 1.0)
     );
-    // What is not entered stays not entered.
-    let out = scaled_settings(&DistanceSettings::default(), 25.0).unwrap();
-    assert_eq!(out, DistanceSettings::default());
-    // The scaled characteristic is the characteristic scaled.
-    let small = mho(0.332, 0.1, 85.0);
-    let large = scaled_settings(&small, 25.0).unwrap();
+    // A factor that is not a power of two: CTR 5000 and VTR 200 give
+    // 0.04 primary ohm per relay ohm. Mho 8.3 ohm with 2.5 ohm reverse
+    // offset at 85 degrees on the ray at 58.7 degrees: rho is the positive
+    // root of rho^2 - 5.8 cos 26.3 rho - 20.75 = 0, 7.844714403762449 relay
+    // ohm, which is 0.31378857615049793 primary ohm (own calculation, 60
+    // digits).
+    let small = mho(8.3, 2.5, 85.0);
+    assert_close(ray(&small, 58.7).reach, 7.844_714_403_762_449, 1.0e-13);
+    let in_primary = characteristic(&small, 0.04).unwrap();
     assert_close(
-        ray(&large, 58.7).reach,
-        25.0 * ray(&small, 58.7).reach,
-        1.0e-12,
+        in_primary.ray_test(58.7).unwrap().reach,
+        0.313_788_576_150_497_93,
+        1.0e-14,
     );
 }
 
 #[test]
-fn scaled_settings_refuses_a_length_it_would_lose() {
-    let argument = |argument, problem| Err(DistanceError::Argument { argument, problem });
-    let lost = argument(Argument::Factor, ArgumentProblem::NotRepresentable);
-    // A finite reach must not become infinite: 2 x 1e308 overflows.
-    assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 1.0e308), lost);
-    // A reach greater than zero must not become zero: 1e-200 x 1e-200.
-    assert_eq!(scaled_settings(&mho(1.0e-200, 0.0, 85.0), 1.0e-200), lost);
-    // The same for every other length.
-    assert_eq!(scaled_settings(&mho(1.0, 2.0, 85.0), 1.0e308), lost);
-    assert_eq!(
-        scaled_settings(&quad(1.0, 0.0, 1.0e-200, 85.0), 1.0e-200),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(&polygon(&[(0.0, 0.0), (1.0, 0.0), (0.0, 2.0)]), 1.0e308),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(
-            &polygon(&[(0.0, 0.0), (1.0, 0.0), (0.0, -1.0e-200)]),
-            1.0e-200
-        ),
-        lost
-    );
-    let b = with_blinders(
-        mho(1.0, 0.0, 85.0),
-        3.0,
-        85.0,
-        BlinderMeasure::Perpendicular,
-    );
-    assert_eq!(scaled_settings(&b, 1.0e308), lost);
-    assert_eq!(
-        scaled_settings(&with_arc(mho(1.0, 0.0, 85.0), 3.0, 30.0, -10.0), 1.0e308),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(
-            &with_resistive(mho(1.0, 0.0, 85.0), 1.0e-200, 30.0),
-            1.0e-200
-        ),
-        lost
-    );
-    // A length that the kernel works with must stay one: 1e-100 ohm times
-    // 1e-100 is the number 1e-200, which `characteristic` refuses at the
-    // reach although the reach was entered in its range. The factor is
-    // named. The same at the other end, and for every other length.
-    assert_eq!(scaled_settings(&mho(1.0e-100, 0.0, 85.0), 1.0e-100), lost);
-    assert_eq!(scaled_settings(&mho(1.0e100, 0.0, 85.0), 1.0e100), lost);
-    assert_eq!(scaled_settings(&mho(8.0, 0.0, 85.0), 1.0e-160), lost);
-    assert_eq!(scaled_settings(&mho(8.0, 0.5, 85.0), 1.0e-150), lost);
-    assert_eq!(
-        scaled_settings(&mho_diameter(8.0, -2.0, 85.0), 1.0e150),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(&quad(1.0, 0.0, 1.0e-100, 85.0), 1.0e-100),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(
-            &polygon(&[(0.0, 0.0), (1.0, 0.0), (0.0, -1.0e100)]),
-            1.0e100
-        ),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(
-            &with_blinders(
-                mho(1.0, 0.0, 85.0),
-                1.0e-100,
-                85.0,
-                BlinderMeasure::Perpendicular
-            ),
-            1.0e-100
-        ),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(
-            &with_arc(mho(1.0, 0.0, 85.0), 1.0e100, 30.0, -10.0),
-            1.0e100
-        ),
-        lost
-    );
-    assert_eq!(
-        scaled_settings(
-            &with_resistive(mho(1.0, 0.0, 85.0), 1.0e-100, 30.0),
-            1.0e-100
-        ),
-        lost
-    );
-    // The two ends of the range are kept (a product with 2 is exact), and
-    // what `scaled_settings` returns, `characteristic` takes.
-    for factor in [5.0e-151, 5.0e149] {
-        let scaled = scaled_settings(&mho(2.0, 0.0, 85.0), factor).unwrap();
-        assert_eq!(scaled.reach, Some(2.0 * factor));
-        assert!(characteristic(&scaled, 1.0).is_ok(), "factor {factor}");
-    }
-    assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 4.9e-151), lost);
-    assert_eq!(scaled_settings(&mho(2.0, 0.0, 85.0), 5.1e149), lost);
-    // A length that `characteristic` refuses as entered is not held against
-    // the factor: it stays for `characteristic` to report it at its field.
-    let out = scaled_settings(&mho(1.0e-200, 0.0, 85.0), 2.0).unwrap();
-    assert_eq!(out.reach, Some(2.0e-200));
-    assert_eq!(
-        invalid_reason(&out, DistanceField::Reach),
-        Some(InvalidReason::NotRepresentable)
-    );
-    // A length of zero stays zero, and a length that is not a number stays
-    // what it is, for `characteristic` to report it at its field.
-    let out = scaled_settings(&mho(f64::INFINITY, 0.0, 85.0), 1.0e-200).unwrap();
-    assert_eq!((out.reach, out.offset), (Some(f64::INFINITY), Some(0.0)));
-    assert!(scaled_settings(&mho(f64::NAN, 0.0, 85.0), 2.0)
-        .unwrap()
-        .reach
-        .unwrap()
-        .is_nan());
-    // Angles are not lengths.
-    assert_eq!(
-        scaled_settings(&mho(1.0, 0.0, 1.0e-200), 1.0e-100)
-            .unwrap()
-            .mta_deg,
-        Some(1.0e-200)
-    );
+fn the_test_is_made_in_primary_ohms() {
+    // Architecture 12.2: the limit is in primary ohms and the lengths of
+    // the settings are taken there before the test. Mho 0.3 relay ohm at
+    // 90 degrees with 3 primary ohm per relay ohm reaches 0.9 primary ohm
+    // straight up; the limit of 0.9 primary ohm is not met, a setting
+    // equal to its limit fails (architecture 10.2). In double precision
+    // 0.3 x 3 is 0.8999999999999999: the rule on equality decides, the
+    // last place of the product does not.
+    let c = characteristic(&mho(0.3, 0.0, 90.0), 3.0).unwrap();
+    let cmp = c.compare_with_limit(90.0, 0.9).unwrap();
+    assert!(!cmp.met);
+    assert_eq!(cmp.margin_percent, 0.0);
+    assert!(cmp.operates_at_limit);
+    // One part in a million either side of it: 0.9000009 primary ohm is
+    // met with a margin of 100 x 0.0000009 / 0.9000009 = 0.0001 %,
+    // 0.8999991 primary ohm is not met.
+    let cmp = c.compare_with_limit(90.0, 0.900_000_9).unwrap();
+    assert!(cmp.met);
+    assert_close(cmp.margin_percent, 9.999_990_000_01e-5, 1.0e-12);
+    assert!(!c.compare_with_limit(90.0, 0.899_999_1).unwrap().met);
+    // The reach that just meets a limit is searched in the unit of the
+    // setting and tested in primary ohms: with 3 primary ohm per relay ohm
+    // and a limit of 0.9 primary ohm straight up, the largest reach on a
+    // step of 0.001 relay ohm that is met is 0.299 (0.3 is equal to the
+    // limit and fails).
+    let bound = reach_bound(&mho(0.2, 0.0, 90.0), 3.0, 3, &[on_ray(90.0, 0.9)]).unwrap();
+    assert_eq!(bound, Some(0.299));
 }
 
 // ---------------------------------------------------------------------------

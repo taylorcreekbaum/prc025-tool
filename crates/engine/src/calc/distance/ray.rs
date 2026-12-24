@@ -17,13 +17,19 @@ use crate::model::DistanceSettings;
 /// exact double. Architecture 17.4 asks for 5 at most.
 const MAX_DECIMALS: u32 = 6;
 
-/// Smallest and largest value of an argument that is a magnitude in ohms
-/// or a factor between two units of ohms: a limit, a clip radius, the
-/// factor of [`characteristic`]. They are no fields and have no range in
-/// the catalogue; a value outside this range is no impedance and no ratio
-/// of any plant and is refused by name. With it and the ranges of
+/// Smallest and largest value of a limit magnitude and of the factor of
+/// [`characteristic`]. They are no fields and have no range in the
+/// catalogue; a value outside this range is no impedance and no ratio of
+/// any plant and is refused by name. With it and the ranges of
 /// architecture 19.3 no product the kernel forms leaves double precision.
 const MAGNITUDE_RANGE: (f64, f64) = (1.0e-100, 1.0e100);
+
+/// Smallest and largest clip radius. Three times the largest limit and
+/// three times the largest distance of a shape from the origin lie inside
+/// it: a reach of 1 000 000 with the largest factor under sides inclined
+/// by 1 degree gives `6e107`, the smallest reach with the smallest factor
+/// `1e-106`.
+const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 
 /// Checks an angle argument.
 pub(super) fn checked_angle(deg: f64, argument: Argument) -> Result<f64, DistanceError> {
@@ -39,11 +45,15 @@ pub(super) fn checked_angle(deg: f64, argument: Argument) -> Result<f64, Distanc
 
 /// Checks a magnitude or a factor that must be greater than zero.
 pub(super) fn checked_magnitude(value: f64, argument: Argument) -> Result<f64, DistanceError> {
+    let range = match argument {
+        Argument::ClipRadius => CLIP_RANGE,
+        _ => MAGNITUDE_RANGE,
+    };
     let problem = if !value.is_finite() {
         ArgumentProblem::NotFinite
     } else if value <= 0.0 {
         ArgumentProblem::NotPositive
-    } else if !(MAGNITUDE_RANGE.0..=MAGNITUDE_RANGE.1).contains(&value) {
+    } else if !(range.0..=range.1).contains(&value) {
         ArgumentProblem::NotRepresentable
     } else {
         return Ok(value);
@@ -233,9 +243,9 @@ impl Characteristic {
     /// [`Characteristic::ray_test`].
     ///
     /// `None`, as architecture 12.2 has it: the shape is not `mho`, the
-    /// circle does not contain the origin, or the formula has no value
-    /// greater than zero (`z cos d + o <= 0`: no forward reach takes the
-    /// circle to the limit point; `z + o cos d <= 0`: the reverse reach
+    /// circle does not contain the origin, or the formula has no finite
+    /// value greater than zero (`z cos d + o <= 0`: no forward reach takes
+    /// the circle to the limit point; `z + o cos d <= 0`: the reverse reach
     /// alone reaches it). The comparison of
     /// [`Characteristic::compare_with_limit`] decides the option either
     /// way.
@@ -259,6 +269,9 @@ impl Characteristic {
         if !(numerator > 0.0 && denominator > 0.0) {
             return Ok(None);
         }
+        // An offset next to the smallest double under a ray at 90 degrees
+        // from the MTA gives a quotient beyond double precision: no reach
+        // is the bound then.
         let reach = z * numerator / denominator;
         Ok(reach.is_finite().then_some(reach))
     }

@@ -938,7 +938,10 @@ impl Characteristic {
     }
 
     /// Geometry of the characteristic for the R-X plot (architecture
-    /// 17.5), in the plane and the ohms of the characteristic as entered.
+    /// 17.5), in the ohms of the characteristic (primary ohms when it was
+    /// built with the factor of architecture 11.2) and in the orientation
+    /// as entered; [`CharacteristicPlot::turned`] gives the orientation
+    /// that is tested.
     /// Circles and arcs are given by their points at the whole multiples
     /// of 5 degrees about their centre (73 points for a full circle) and
     /// by their ends, straight lines by their end points. Blinders and the
@@ -960,8 +963,7 @@ impl Characteristic {
     /// the outline and has no such limit.
     ///
     /// Errors: [`Argument::ClipRadius`] when `clip_radius` is not finite,
-    /// not greater than zero or outside `1e-100` to `1e100` ohms, or when
-    /// a coordinate of the drawing is not a finite number.
+    /// not greater than zero or outside `1e-150` to `1e150` ohms.
     pub fn plot(&self, clip_radius: f64) -> Result<CharacteristicPlot, DistanceError> {
         let clip = checked_magnitude(clip_radius, Argument::ClipRadius)?;
         let characteristic = self.shape_outline();
@@ -1041,24 +1043,18 @@ impl Characteristic {
             open_ended: false,
         });
 
-        let plot = CharacteristicPlot {
+        Ok(CharacteristicPlot {
             characteristic,
             operating_region,
             blinders,
             load_encroachment,
             mta_line,
-        };
-        if plot.is_finite() {
-            Ok(plot)
-        } else {
-            Err(clip_error(ArgumentProblem::NotRepresentable))
-        }
+        })
     }
 }
 
 impl Polyline {
-    /// The line multiplied by `scale` and then turned by the unit vector
-    /// `turn`.
+    /// The line turned by the unit vector `turn`.
     fn turned_by(&self, turn: Point) -> Polyline {
         Polyline {
             points: self
@@ -1078,68 +1074,29 @@ impl Polyline {
 }
 
 impl CharacteristicPlot {
-    /// Every line multiplied by `scale` and then turned by `rotation_deg`
-    /// degrees counter-clockwise about the origin.
+    /// Every line turned by `rotation_deg` degrees counter-clockwise about
+    /// the origin.
     ///
-    /// This takes the geometry from the plane of the characteristic as
-    /// entered to the plane of the plot (architecture 17.5: primary ohms,
-    /// exported power at +R): `scale` is the factor from the ohms of the
-    /// characteristic to primary ohms through the installed ratios
-    /// (architecture 11.2), `rotation_deg` is 180 for the reversed
-    /// orientation of architecture 12.1. A turn by a whole multiple of 90
-    /// degrees changes signs and exchanges coordinates without rounding.
+    /// The characteristic is built in primary ohms (architecture 12.2), so
+    /// the lines are in the ohms of the plot already. The turn takes them
+    /// to the orientation that is tested (architecture 12.1 and 17.5):
+    /// `rotation_deg` is 180 for the reversed orientation, and the angle of
+    /// architecture 11.2 is added to it for an element on delta-connected
+    /// CTs. A turn by a whole multiple of 90 degrees changes signs and
+    /// exchanges coordinates without rounding.
     ///
-    /// Errors: [`Argument::Factor`] when `scale` is not finite or not
-    /// greater than zero, or when a coordinate of the result is not a
-    /// finite number; [`Argument::RotationDeg`] when the angle is not
-    /// finite.
-    pub fn transformed(
-        &self,
-        scale: f64,
-        rotation_deg: f64,
-    ) -> Result<CharacteristicPlot, DistanceError> {
-        let refused = |problem| DistanceError::Argument {
-            argument: Argument::Factor,
-            problem,
-        };
-        if !scale.is_finite() {
-            return Err(refused(ArgumentProblem::NotFinite));
-        }
-        if scale <= 0.0 {
-            return Err(refused(ArgumentProblem::NotPositive));
-        }
+    /// Errors: [`Argument::RotationDeg`] when the angle is not finite.
+    pub fn turned(&self, rotation_deg: f64) -> Result<CharacteristicPlot, DistanceError> {
         let turn = unit(checked_angle(rotation_deg, Argument::RotationDeg)?);
-        let all = |lines: &[Polyline]| -> Vec<Polyline> {
-            lines
-                .iter()
-                .map(|l| l.transformed_by(scale, turn))
-                .collect()
-        };
-        let out = CharacteristicPlot {
+        let all =
+            |lines: &[Polyline]| -> Vec<Polyline> { lines.iter().map(|l| l.turned_by(turn)).collect() };
+        Ok(CharacteristicPlot {
             characteristic: all(&self.characteristic),
             operating_region: all(&self.operating_region),
             blinders: all(&self.blinders),
             load_encroachment: all(&self.load_encroachment),
-            mta_line: self
-                .mta_line
-                .as_ref()
-                .map(|l| l.transformed_by(scale, turn)),
-        };
-        if out.is_finite() {
-            Ok(out)
-        } else {
-            Err(refused(ArgumentProblem::NotRepresentable))
-        }
-    }
-
-    fn is_finite(&self) -> bool {
-        self.characteristic
-            .iter()
-            .chain(&self.operating_region)
-            .chain(&self.blinders)
-            .chain(&self.load_encroachment)
-            .chain(&self.mta_line)
-            .all(Polyline::is_finite)
+            mta_line: self.mta_line.as_ref().map(|l| l.turned_by(turn)),
+        })
     }
 }
 
@@ -1179,7 +1136,7 @@ pub fn limit_point(theta_deg: f64, limit: f64) -> Result<Point, DistanceError> {
 ///
 /// Errors: [`Argument::ThetaDeg`] and [`Argument::Limit`] as for
 /// [`limit_point`]; [`Argument::ClipRadius`] when `clip_radius` is not
-/// finite, not greater than zero, outside `1e-100` to `1e100` ohms or not
+/// finite, not greater than zero, outside `1e-150` to `1e150` ohms or not
 /// greater than `limit`.
 pub fn load_ray(theta_deg: f64, limit: f64, clip_radius: f64) -> Result<Polyline, DistanceError> {
     let start = limit_point(theta_deg, limit)?;
