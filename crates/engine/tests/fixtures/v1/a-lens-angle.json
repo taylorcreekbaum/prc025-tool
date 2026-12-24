@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "a-lens-angle"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "lens120",
+            "function": {
+              "type": "distance",
+              "shape": "lens",
+              "reach": 8.0,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85,
+              "lensAngleDeg": 120
+            }
+          },
+          {
+            "id": "lens60",
+            "function": {
+              "type": "distance",
+              "shape": "lens",
+              "reach": 8.0,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85,
+              "lensAngleDeg": 60
+            }
+          },
+          {
+            "id": "circle",
+            "function": {
+              "type": "distance",
+              "shape": "lens",
+              "reach": 8.0,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85,
+              "lensAngleDeg": 90
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

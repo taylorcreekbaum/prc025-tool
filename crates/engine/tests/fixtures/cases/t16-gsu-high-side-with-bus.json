@@ -1,0 +1,494 @@
+{
+  "id": "t16-gsu-high-side-with-bus",
+  "title": "GSU high-side relay ahead of a bus, and a relay that the user states to be on a line not used exclusively to export energy (Figure 3, R1 and R2)",
+  "source": "Finding VB-01; review scenario topology T16; PRC-025-2 Figure 3",
+  "notes": "CT-R1 is between the high-voltage terminal of T1 and BUS-A: the cut splits with G1 behind, class interconnection, application interconnectionSync, Options 14 to 16. S = 1.15 x (700 + j921.06) MVA at 0.85 x 345 kV: 14a = 64.64 ohm primary and 15a = 2619.3 A, which the 51 meets; 14b and 15b are missingInputs, because no simulation result is entered. CT-R2 is on line L1. Its element carries the user's statement that the relay is on a Transmission line not used exclusively to export energy (override of kind notSubject, statementType transmissionLine, with reason, reference, author and date): the relay is NotApplicable by that statement (not-subject-by-statement), shown as \"Not applicable (user's statement)\". L1 is the only connection of G1 to the grid, so the Warning statement-on-only-path is raised on that relay. The result shows beside the statement what the tool determines without it (overrideResult.withoutOverride): the cut splits with G1 behind, class interconnection, Option 15a = 2619.3 A, the pickup of 3000 A meets it (+14.5 %), Compliant.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "T16 with bus"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "l1",
+        "name": "L1",
+        "component": {
+          "type": "line",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "ct-r2",
+        "name": "CT-R2",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "ct-r1",
+        "name": "CT-R1",
+        "component": {
+          "type": "ct",
+          "primaryA": 3000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "vt-a",
+        "name": "VT-A",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 345000.0,
+          "ratioSecondary": 115.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 3000.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-21",
+              "label": "21",
+              "function": {
+                "type": "distance",
+                "shape": "mho",
+                "reach": 10.0,
+                "unit": "secondaryOhms",
+                "mtaDeg": 85.0,
+                "offset": 0.0
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "r2",
+        "name": "R2",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 3000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 3000.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r2-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 3000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "notSubject",
+                "statementType": "transmissionLine",
+                "reason": "Fixture: L1 is a Transmission line that is not used exclusively to export energy from the plant",
+                "reference": "Fixture one-line diagram",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "bus-a",
+        "name": "BUS-A",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "l1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "l1",
+          "port": "b"
+        },
+        "to": {
+          "node": "ct-r2",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "ct-r1",
+          "port": "b"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-r1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "vt-a",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "v"
+        }
+      },
+      {
+        "id": "s3",
+        "kind": "signal",
+        "from": {
+          "node": "ct-r2",
+          "port": "s"
+        },
+        "to": {
+          "node": "r2",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s4",
+        "kind": "signal",
+        "from": {
+          "node": "vt-a",
+          "port": "s"
+        },
+        "to": {
+          "node": "r2",
+          "port": "v"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct-r2",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-a",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "bus-a",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-r1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "vt-a",
+          "port": "p"
+        },
+        "to": {
+          "node": "bus-a",
+          "port": "p2"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "r1-21": {
+        "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
+        "options": {
+          "14a": {
+            "availability": "available",
+            "limit": 64.6388,
+            "unit": "ohmPrimary"
+          },
+          "14b": {
+            "availability": "missingInputs"
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:distance-tested-along-load-ray"
+        ]
+      },
+      "r1-51": {
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "aPrimary",
+            "met": true
+          },
+          "15b": {
+            "availability": "missingInputs"
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
+      },
+      "r2-51": {
+        "status": "notApplicable",
+        "statusCode": "not-subject-by-statement",
+        "statusText": "Not applicable (user's statement)",
+        "byOverride": true,
+        "split": "split",
+        "locationClass": "interconnection",
+        "applicationRule": 6,
+        "application": "interconnectionSync",
+        "unitsBehind": [
+          "g1"
+        ],
+        "options": {
+          "15a": {
+            "availability": "available",
+            "limit": 2619.3,
+            "unit": "aPrimary",
+            "met": true,
+            "marginPercent": 14.5
+          }
+        },
+        "overrideResult": {
+          "kind": "notSubject",
+          "statementType": "transmissionLine",
+          "selfContained": false,
+          "fields": [],
+          "withoutOverride": {
+            "status": "compliant",
+            "statusCode": "meets-option",
+            "application": "interconnectionSync",
+            "governingOption": "15a",
+            "marginPercent": 14.5,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "diagnostics": [
+          "statement-on-only-path"
+        ],
+        "diagnosticsAt": {
+          "statement-on-only-path": [
+            "elementOverride.statementType"
+          ]
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:r2-51"
+        ]
+      }
+    }
+  }
+}

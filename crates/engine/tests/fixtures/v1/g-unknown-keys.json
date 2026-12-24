@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "g-unknown-keys"
+  },
+  "nodes": [
+    {
+      "id": "t1",
+      "component": {
+        "type": "transformer2W",
+        "role": "gsu",
+        "tap": {
+          "kind": "detc",
+          "side": "hv",
+          "inServiceKv": 346.5,
+          "position": 3
+        }
+      }
+    },
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200,
+          "frequencyHz": 60
+        },
+        "elements": []
+      }
+    }
+  ],
+  "edges": []
+}

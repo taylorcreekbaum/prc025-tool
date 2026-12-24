@@ -1,4 +1,6 @@
-//! Relays, trip units, their inputs and their protective elements as set.
+//! Relays, trip units, their inputs and their protective elements as set,
+//! with what the user determines for an element in place of the tool
+//! ([`ElementOverride`]).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -147,7 +149,10 @@ pub struct VoltageInputConfig {
     /// settings in per unit or percent of nominal.
     pub nominal_voltage: Option<f64>,
     pub nominal_voltage_form: NominalVoltageForm,
-    pub nominal_voltage_basis: VoltageBasisKind,
+    /// Whether `nominal_voltage` is a line-to-line or a line-to-neutral
+    /// value. No default: the two differ by sqrt(3), so a setting in per
+    /// unit or percent of nominal is a missing input until it is entered.
+    pub nominal_voltage_basis: Option<VoltageBasisKind>,
 }
 
 impl Default for VoltageInputConfig {
@@ -157,7 +162,7 @@ impl Default for VoltageInputConfig {
             vt_connection: None,
             nominal_voltage: None,
             nominal_voltage_form: NominalVoltageForm::SecondaryVolts,
-            nominal_voltage_basis: VoltageBasisKind::LineToLine,
+            nominal_voltage_basis: None,
         }
     }
 }
@@ -199,9 +204,9 @@ pub struct TripUnit {
     pub settings_date: String,
     /// Installed current sensor rating, primary amperes.
     pub sensor_a: Option<f64>,
-    /// Installed rating plug, primary amperes. Not entered means
-    /// `MissingInputs` for settings in multiples of the plug; the sensor
-    /// rating is not assumed.
+    /// Installed rating plug, primary amperes. Not entered is a missing
+    /// input for settings in multiples of the plug; the sensor rating is
+    /// not assumed.
     pub plug_a: Option<f64>,
     /// Long-time pickup (Ir), primary amperes, for devices whose long-time
     /// element is not entered as an element. Settings in multiples of the
@@ -209,9 +214,10 @@ pub struct TripUnit {
     /// when there is one, otherwise this value.
     pub long_time_pickup_a: Option<f64>,
     /// True when the device has no adjustable settings. This is the only
-    /// way to state Exclusion 8: every element of the device is `Excluded`.
+    /// way to state Exclusion 8: every element of the device is `Excluded`
+    /// and the statement is an entry of the basis record (architecture 15).
     pub non_adjustable: bool,
-    /// Elements of a trip unit have no relay inputs: `current_input` and
+    /// Elements of a trip unit have no relay inputs: `current_inputs` and
     /// `voltage_input` are ignored.
     pub elements: Vec<ProtectionElement>,
 }
@@ -221,6 +227,13 @@ pub struct TripUnit {
 // ---------------------------------------------------------------------------
 
 /// One load-responsive protective element of a relay or trip unit.
+///
+/// The element carries its settings and what it measures. Where it is
+/// applied, which rows of Table 1 it falls under and which generation it
+/// carries are derived from the diagram. The user replaces any of
+/// these, or takes the element out of the study, with `element_override`
+/// and its reason; no other field of the element states an application, a
+/// scheme or an exemption.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -238,11 +251,16 @@ pub struct ProtectionElement {
     #[serde(default)]
     pub setting_group: String,
     pub function: ElementFunction,
-    /// Id of the relay's current input this element measures. `None` on a
-    /// relay with exactly one current input means that input; otherwise the
-    /// element is `Incomplete`.
+    /// Ids of the relay's current inputs this element measures. One id is
+    /// the usual case. Several ids state that the relay sums those inputs
+    /// for this element (a line or transformer relay fed from the CTs of
+    /// two breakers, each on its own input with its own programmed ratio):
+    /// the cut is made by the CTs of all of them and the first id is the
+    /// reference input for settings in secondary amperes (architecture 5.1,
+    /// 11.4). Empty on a relay with exactly one current input means that
+    /// input; otherwise the element is `Incomplete`. Ids must be distinct.
     #[serde(default)]
-    pub current_input: Option<String>,
+    pub current_inputs: Vec<String>,
     /// Id of the relay's voltage input this element measures, with the same
     /// rule. Needed by distance, voltage-restrained and voltage-controlled
     /// elements and by voltage settings.
@@ -250,43 +268,17 @@ pub struct ProtectionElement {
     pub voltage_input: Option<String>,
     #[serde(default)]
     pub direction: Direction,
-    /// Role in a communication-assisted scheme. Read only for instantaneous
-    /// overcurrent elements of the interconnection class (Options 15, 16,
-    /// 18, 19); ignored elsewhere with `scheme-role-ignored` (Info).
-    #[serde(default)]
-    pub scheme: SchemeRole,
-    /// Why the scheme role applies (required for
-    /// `commSchemeSupervisorNoTripOnLoss`).
-    #[serde(default)]
-    pub scheme_basis: String,
-    /// Override of the derived application (architecture 6).
-    #[serde(default)]
-    pub applied_on: AppliedOn,
-    /// False states that operation of the element does not trip the
-    /// associated generator. Read only for elements of the unit auxiliary
-    /// transformer class, where Option 13 is limited to relays whose
-    /// operation trips the generator; ignored elsewhere with
-    /// `trips-generator-flag-ignored` (Info).
-    #[serde(default = "yes")]
-    pub trips_generator: bool,
-    /// Why operation does not trip the generator. Required when
-    /// `trips_generator` is false; otherwise the element is `Incomplete`.
-    #[serde(default)]
-    pub trips_generator_basis: String,
-    /// A non-empty justification states that the element is not
-    /// load-responsive (for example a differential or a ground element
-    /// entered by mistake). The element is `NotApplicable`, reason
-    /// `not-load-responsive`, and the text is printed.
-    #[serde(default)]
-    pub not_load_responsive: String,
-    /// Claim of one of the Attachment 1 exclusions.
+    /// Claim of one of the Attachment 1 exclusions. `None`: no claim.
     #[serde(default)]
     pub exclusion: Option<ExclusionClaim>,
-    /// Table 1 option the entity elects for this element (for example
-    /// `1b`). When set it alone decides the verdict (owner decision D1). For
-    /// a hybrid application the synchronous option of the pair is named.
+    /// What the user determines for this element in place of the tool:
+    /// another calculation, the statement that the element is not subject
+    /// to PRC-025, or an evaluation made outside the tool (architecture
+    /// 16.4). `None` (`null` in the file) when nothing is determined by the
+    /// user. Field paths name its fields also while it is `None`
+    /// (`elementOverride.unitsBehind`).
     #[serde(default)]
-    pub option_override: Option<String>,
+    pub element_override: Option<ElementOverride>,
     /// Simulation results for the generation seen by this element at the
     /// relay location (Options 1c, 2c, 7c, 8c, 9c, 14b, 15b, 16b; D7).
     #[serde(default)]
@@ -300,9 +292,11 @@ pub struct ProtectionElement {
     /// and the checks of Exclusions 6 and 7.
     #[serde(default)]
     pub time_tolerance: Option<TimeTolerance>,
-    /// Acceptance of a result that Table 1 does not directly address (D6).
+    /// Conversion of the settings of a distance, 51V-R or 51V-C element fed
+    /// from delta-connected CTs (architecture 11.2). Required there; not
+    /// read for other elements or on wye CTs.
     #[serde(default)]
-    pub acceptance: Option<Acceptance>,
+    pub delta_ct_conversion: Option<DeltaCtConversion>,
     /// Documentation only.
     #[serde(default)]
     pub notes: String,
@@ -312,61 +306,59 @@ fn yes() -> bool {
     true
 }
 
+/// How the settings of an element fed from delta-connected CTs relate to
+/// primary quantities under balanced conditions. The tool does not derive
+/// this from the relay type: it depends on how the relay forms its
+/// measuring loops and is taken from the instruction manual.
+///
+/// Distance element: the characteristic in relay ohms is multiplied by
+/// `factor`, turned by `angle_deg` (counter-clockwise) and then converted
+/// with the installed ratios, `Z_pri = factor x Z_sec x VTR / CTR`. A
+/// relay that measures a delta current against a line-to-neutral voltage
+/// has `factor = sqrt(3)` and an angle of +30 or -30 degrees; one that
+/// measures a delta current against the matching line-to-line voltage has
+/// `factor = 1` and angle 0.
+///
+/// 51V-R and 51V-C element: `I_pri = factor x I_sec x CTR`; `factor` is
+/// `1/sqrt(3)` for a relay whose pickup is set in amperes of delta
+/// current. `angle_deg` is not read.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct DeltaCtConversion {
+    /// Greater than 0. No default.
+    pub factor: Option<f64>,
+    /// Degrees, -180 to 180; 0 is a valid entry. Required for a distance
+    /// element.
+    pub angle_deg: Option<f64>,
+    /// Instruction manual or calculation the values were taken from.
+    /// Required.
+    pub reference: String,
+}
+
 /// Forward direction of an element.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Direction {
-    /// Operates for current in either direction.
+    /// Overcurrent: operates for current in either direction. Distance:
+    /// the orientation of the characteristic is not stated; it is tested as
+    /// entered and turned by 180 degrees, and the larger reach along the
+    /// load ray decides (architecture 12.1).
     #[default]
     NonDirectional,
     /// Looks from the relay toward the Transmission system.
     TowardTransmission,
-    /// Looks from the relay toward the generating units. Outside the
-    /// standard: `NotApplicable`, reason `directional-toward-generation`.
+    /// Looks from the relay toward the generating units. An overcurrent
+    /// element is outside the standard: `NotApplicable`, reason
+    /// `directional-toward-generation`. A distance element is tested with
+    /// its characteristic turned by 180 degrees (a reverse offset reaches
+    /// into the load direction) and is `NotApplicable` only when it cannot
+    /// operate anywhere on the load ray (architecture 12.1).
     TowardGeneration,
     /// Unit auxiliary transformer class only: looks into the transformer,
     /// toward the auxiliary load.
     TowardAuxiliaryLoad,
-}
-
-/// Role of an instantaneous overcurrent element in a communication-assisted
-/// scheme (Options 15, 16, 18, 19).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum SchemeRole {
-    /// The element trips by itself.
-    #[default]
-    Standalone,
-    /// Supervisory element of a current-based communication-assisted scheme
-    /// that can trip for loss of communications: covered by Table 1.
-    CommSchemeSupervisorTripsOnLoss,
-    /// Supervisory element of a scheme that cannot trip for loss of
-    /// communications: outside the Table 1 rows. `NotApplicable`, reason
-    /// `comm-supervisor-no-trip-on-loss`; `scheme_basis` is required.
-    CommSchemeSupervisorNoTripOnLoss,
-}
-
-/// Override of the application derived from the diagram.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum AppliedOn {
-    /// Derived from the relay location. Default.
-    #[default]
-    Auto,
-    /// Generating unit or aggregation Element (Options 1 to 6). Accepted
-    /// only for a generator-side location.
-    GeneratingUnit,
-    /// Generator side of the GSU (Options 7 to 12). Accepted only for a
-    /// generator-side location.
-    Gsu,
-    /// Accepted only where the derived class is already interconnection.
-    Interconnection,
-    /// Accepted only where the derived class is already unit auxiliary
-    /// transformer.
-    Uat,
 }
 
 /// The eight exclusions of Attachment 1.
@@ -394,7 +386,10 @@ pub enum ExclusionId {
     E8,
 }
 
-/// Claim of an Attachment 1 exclusion (architecture 15).
+/// Claim of an Attachment 1 exclusion (architecture 15). The engine checks
+/// what the model lets it check; for the rest the claim is reported as
+/// "claimed, not verified by the tool". Every claim is an entry of the
+/// basis record (`exclusion:<elementId>`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -409,34 +404,190 @@ pub struct ExclusionClaim {
     #[serde(default)]
     pub evidence_reference: String,
     /// Exclusion 3: id of the distance element this fault detector
-    /// supervises. The exclusion holds only while that element exists, is
-    /// enabled and is `Compliant`.
+    /// supervises. It must name another element that is a distance element
+    /// and is fed from the same current transformers as this one
+    /// (`supervised-element-invalid` otherwise). The exclusion holds only
+    /// while that element is enabled and its status is `Compliant`, by the
+    /// tool or by an override (architecture 15); that this element is
+    /// employed to supervise it rests on `justification`.
     #[serde(default)]
     pub supervised_element: Option<String>,
 }
 
-/// Acceptance by the entity of a result that Table 1 does not directly
-/// address (owner decision D6). It takes effect only when all four text
-/// fields are filled in and `covers` names every beyond-Table-1 reason
-/// currently reported for the element.
+// ---------------------------------------------------------------------------
+// The user's determination
+// ---------------------------------------------------------------------------
+
+/// What the user determines for one element in place of the tool
+/// (architecture 16.4). Whatever the tool determines, the user can
+/// replace, with a reason.
+///
+/// Which fields belong to which kind: `application`, `option`,
+/// `units_behind`, `load` and `voltage_kv` to `calculation`;
+/// `statement_type` to `notSubject`; the four texts to every kind. A field
+/// is *entered* when it is not `None`; `load` is entered when the object is
+/// present, also with a component that is not entered. A field that does
+/// not belong to the kind and is entered raises `override-invalid` (Error):
+/// no entered value is ignored silently. A text is empty when it holds no
+/// character other than white space.
+///
+/// A calculation in which `option` alone is entered, naming an option of
+/// the cell the tool derives, is the *election* of owner decision D1: it
+/// needs no reason and is not counted as an override. Every other override
+/// needs `reason`, `by` and `date`; `reference` is required for the kinds
+/// `notSubject` and `ownEvaluation` and whenever `load` or `voltage_kv` is
+/// entered. A required text that is empty is a missing input and makes the
+/// element `Incomplete`.
+///
+/// `kind` has no default: an override that is present always states what
+/// it is, and a file that holds an override without it does not load.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ElementOverride {
+    /// What the user determines.
+    pub kind: OverrideKind,
+    /// Kind `calculation`: the rows of Table 1 to use. Any of the nine
+    /// applications; with it the location no longer decides the status.
+    #[serde(default)]
+    pub application: Option<Application>,
+    /// Kind `calculation`: the Table 1 option that decides, for example
+    /// `1b`. Under a hybrid application the synchronous option of the pair.
+    /// It must be an option of the family of the element and of the
+    /// application in effect.
+    #[serde(default)]
+    pub option: Option<String>,
+    /// Kind `calculation`: the generating units of the criterion, node ids
+    /// of `syncGenerator` and `asyncResource` symbols. At least one, none
+    /// twice. Excludes `load`.
+    #[serde(default)]
+    pub units_behind: Option<Vec<String>>,
+    /// Kind `calculation`: the criterion, entered. Requires `option`;
+    /// excludes `units_behind`.
+    #[serde(default)]
+    pub load: Option<EnteredLoad>,
+    /// Kind `calculation`: the voltage of the option, entered, line-to-line
+    /// kV, above 0. Used as it is: no per-unit factor, ratio or tap is
+    /// applied to it. Requires `option`.
+    #[serde(default)]
+    pub voltage_kv: Option<f64>,
+    /// Kind `notSubject`: which of the four statements the standard knows
+    /// is made. `None`: another reason, given in `reason`.
+    #[serde(default)]
+    pub statement_type: Option<StatementType>,
+    /// Why. The tool requires the reason and does not judge it.
+    #[serde(default)]
+    pub reason: String,
+    /// The evidence: the document the determination rests on.
+    #[serde(default)]
+    pub reference: String,
+    /// Who made the determination.
+    #[serde(default)]
+    pub by: String,
+    /// When, ISO date `YYYY-MM-DD`.
+    #[serde(default)]
+    pub date: String,
+}
+
+/// The three kinds of an [`ElementOverride`] (architecture 16.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OverrideKind {
+    /// Another calculation: the application, the option that decides, the
+    /// generating units of the criterion or the criterion itself, the
+    /// voltage. The status is that of the procedure with the override; a
+    /// verdict reads "Compliant (override)" or "Non-compliant (override)".
+    Calculation,
+    /// The element is not subject to PRC-025: `NotApplicable`,
+    /// `not-subject-by-statement`. The statement is accepted on any element
+    /// and is never verified; the result shows what the tool determines
+    /// without it.
+    NotSubject,
+    /// An evaluation made outside the tool, admissible where the tool gives
+    /// no verdict of its own (`NotSupported` or `Incomplete` without the
+    /// override): `EntityEvaluated`, `own-evaluation`. Never `Compliant`.
+    OwnEvaluation,
+}
+
+/// Table 1 application of an element (architecture 6): the rows of Table 1
+/// it falls under. Derived from the location of the CTs, or selected by the
+/// user in [`ElementOverride::application`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Application {
+    /// Synchronous generating unit (Options 1 to 3).
+    SyncGenerator,
+    /// Asynchronous generating unit or aggregation Element (Options 4 to 6).
+    AsyncGenerator,
+    /// Generator side of the GSU, synchronous (Options 7 to 9).
+    GsuSync,
+    /// Generator side of the GSU, asynchronous only (Options 10 to 12).
+    GsuAsync,
+    /// Generator side of the GSU, both types (hybrid rule).
+    GsuHybrid,
+    /// Unit auxiliary transformer (Option 13).
+    Uat,
+    /// High side of the GSU or remote end of the line, synchronous
+    /// (Options 14 to 16).
+    InterconnectionSync,
+    /// The same, asynchronous only (Options 17 to 19).
+    InterconnectionAsync,
+    /// The same, both types (hybrid rule).
+    InterconnectionHybrid,
+}
+
+/// The criterion `S_c` of an option as the user enters it
+/// ([`ElementOverride::load`]): `S_c = criterion_mw + j criterion_mvar`,
+/// with the 115 %, 130 % or 150 % of the Table 1 row included. It is used
+/// in every configuration and no factor of Table 1 is applied to it. A
+/// component that is not entered is a missing input and is never read as
+/// 0; the two are not both 0.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
-pub struct Acceptance {
-    /// Person who accepts the result.
-    pub accepted_by: String,
-    /// ISO `YYYY-MM-DD`.
-    pub date: String,
-    /// Why the calculated result is an adequate basis.
-    pub justification: String,
-    /// The entity's analysis or simulation that supports it.
-    pub reference: String,
-    /// Codes of the beyond-Table-1 reasons the acceptance was given for
-    /// (architecture 16.3). A reason that appears later is not covered.
-    pub covers: Vec<String>,
+pub struct EnteredLoad {
+    /// Real Power of the criterion, MW, not below 0.
+    pub criterion_mw: Option<f64>,
+    /// Reactive Power of the criterion, Mvar, of either sign.
+    pub criterion_mvar: Option<f64>,
 }
 
-/// Manufacturer pickup tolerance.
+/// The four statements the standard knows by which an element is not
+/// subject to PRC-025 ([`ElementOverride::statement_type`]). The tool makes
+/// no admissibility check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum StatementType {
+    /// The element is not load-responsive (Requirement R1 applies to
+    /// load-responsive protective relays).
+    NotLoadResponsive,
+    /// The relay is on a Transmission line that is not used exclusively to
+    /// export energy from the plant: it is subject to PRC-023
+    /// (Applicability 4.2 and Figure 3). Self-check
+    /// `statement-on-only-path` (Warning) when the element is the only
+    /// connection of generating units to the Transmission system.
+    TransmissionLine,
+    /// A unit auxiliary transformer relay whose operation does not trip the
+    /// generator (Option 13 is limited to relays whose operation does).
+    DoesNotTripGenerator,
+    /// The supervisory element of a communication-assisted scheme that
+    /// cannot trip for loss of communications (Options 15, 16, 18 and 19
+    /// name the supervisory element of a scheme that can).
+    SchemeCannotTripOnLossOfComms,
+}
+
+/// Manufacturer pickup tolerance (architecture 14.2).
+///
+/// The value on the low side (`minus_percent`, `no_trip_multiple`) decides
+/// Option 5b and the checks of Exclusions 6 and 7. It has no default: while
+/// it is not entered those tests have a missing input, and it is never read
+/// as "no tolerance". An entered 0 (`percent`) or 1 (`band`) states that
+/// the element has no tolerance on the low side. The value on the high side
+/// (`plus_percent`, `must_trip_multiple`) is read only by the upper
+/// tolerance series of the time-current plot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export)]
@@ -465,8 +616,11 @@ pub enum PickupTolerance {
 
 /// Manufacturer tolerance of the operating time, on the fast side. The
 /// shortest operating time is
-/// `t * (1 - minus_percent / 100) - minus_seconds`, each term taken as zero
-/// when not entered; at least one of the two must be entered.
+/// `t * (1 - minus_percent / 100) - minus_seconds`. Both terms are required
+/// wherever the tolerance is read (Option 5b, Exclusions 6 and 7): a term
+/// that is not entered is a missing input and is never read as zero; 0 is
+/// a valid entry for a term the manufacturer does not state (architecture
+/// 14.2).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -510,13 +664,19 @@ pub struct DistanceSettings {
     /// Quadrilateral: forward reactive reach (ohms on the X axis).
     pub reach: Option<f64>,
     /// `forwardReachAndReverseOffset`: reach behind the origin along the
-    /// maximum torque angle, >= 0; not entered means 0 (the characteristic
-    /// passes through the origin). `diameterAndOffset`: signed displacement
-    /// of the near end of the diameter from the origin along the maximum
-    /// torque angle; negative values include the origin (reverse reach =
-    /// -offset, forward reach = diameter + offset), positive values give a
-    /// circle that does not include the origin; required in this form.
-    /// Quadrilateral: reverse reactive reach, >= 0.
+    /// maximum torque angle, >= 0; 0 states that the characteristic passes
+    /// through the origin. `diameterAndOffset`: signed displacement of the
+    /// near end of the diameter from the origin along the maximum torque
+    /// angle; negative values include the origin (reverse reach = -offset,
+    /// forward reach = diameter + offset), positive values give a circle
+    /// that does not include the origin. Quadrilateral: reverse reactive
+    /// reach, >= 0. A negative value where >= 0 is required raises
+    /// `value-out-of-range` (architecture 19.3): read as entered it would
+    /// take the origin out of the characteristic and shorten the tested
+    /// reach. Required for the shapes `mho`, `lens` and
+    /// `quadrilateral`: a reverse offset enlarges the reach along the load
+    /// ray, so a value that is not entered is a missing input and is never
+    /// read as 0.
     pub offset: Option<f64>,
     /// Quadrilateral only: resistive reach, the R-axis intercept of the
     /// right-hand side; the left-hand side is its mirror image through the
@@ -707,9 +867,16 @@ impl Default for OvercurrentSettings {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum OvercurrentKind {
-    /// Instantaneous or definite-time element (50).
+    /// Instantaneous or definite-time element (50): its operating time does
+    /// not depend on the current. `curve` is absent (no intentional delay)
+    /// or has the family `definiteTime`, whose `definite_time_s` is the
+    /// delay.
     Instantaneous50,
-    /// Inverse-time element (51).
+    /// Inverse-time element (51): `curve` is absent or has any family other
+    /// than `definiteTime`. A definite-time element is never entered as a
+    /// 51: the kind and the curve state the same fact, and an entry in
+    /// which they disagree raises `overcurrent-kind-contradicts-curve`
+    /// (architecture 9.1).
     Time51,
     /// Long-time element of a low-voltage trip unit (L).
     TripUnitLongTime,
@@ -763,11 +930,18 @@ pub struct TimeCurve {
     /// `parametric`: constants of `t = TD * (a / (M^p - 1) + b)`.
     pub equation: Option<CurveEquation>,
     /// `custom`: nominal operating time versus multiple of pickup, times
-    /// decreasing as multiples increase.
+    /// decreasing as multiples increase. The points are all that is known
+    /// of the curve and it is never read as slower than they state
+    /// (architecture 14.1): between pickup and the first point the time of
+    /// the first point is used (never "no operation"), above the last point
+    /// the element is taken to operate without delay. The first point
+    /// should therefore be at or just above pickup and the last point above
+    /// the largest current of interest; `custom-curve-starts-above-pickup`
+    /// and `custom-curve-too-short` say when this matters.
     pub points: Vec<CurvePoint>,
     /// `custom`: fastest operating time versus multiple of pickup (lower
-    /// edge of the tolerance band). When empty, `time_tolerance` of the
-    /// element is applied to `points`.
+    /// edge of the tolerance band), read by the same rules. When empty,
+    /// `time_tolerance` of the element is applied to `points`.
     pub points_lower: Vec<CurvePoint>,
 }
 
@@ -874,12 +1048,18 @@ pub struct VoltageRestrainedSettings {
     pub unit: CurrentUnit,
     /// Voltage at and above which the pickup is not reduced (1.0 on the
     /// voltage axis of the restraint characteristic), in `voltage_unit`. No
-    /// fallback: when not entered, the comparison at the option's voltage is
-    /// `MissingInputs`.
+    /// fallback to a rated voltage: when not entered, the comparison at the
+    /// option's voltage is not made. Under the choice `atFullVoltage` the
+    /// element is then evaluated like a 51 (`restraint-data-not-entered`,
+    /// Info); under `atCalculatedVoltage` the option is `missingInputs`
+    /// (architecture 13.1).
     pub full_restraint_voltage: Option<f64>,
-    pub voltage_unit: VoltageUnit,
-    /// Pickup multiplier versus voltage. `None` means not entered: the
-    /// comparison at the option's voltage is then `MissingInputs`.
+    /// Unit of `full_restraint_voltage`. No default: a line-to-neutral value
+    /// read as line-to-line is sqrt(3) too low. Not entered is a missing
+    /// input wherever the voltage is used.
+    pub voltage_unit: Option<VoltageUnit>,
+    /// Pickup multiplier versus voltage. `None` means not entered, with
+    /// the same consequence as for `full_restraint_voltage`.
     pub restraint: Option<RestraintCharacteristic>,
     pub curve: Option<TimeCurve>,
 }
@@ -890,7 +1070,7 @@ impl Default for VoltageRestrainedSettings {
             pickup: None,
             unit: CurrentUnit::SecondaryAmps,
             full_restraint_voltage: None,
-            voltage_unit: VoltageUnit::SecondaryVoltsLineToLine,
+            voltage_unit: None,
             restraint: None,
             curve: None,
         }
@@ -928,13 +1108,18 @@ pub struct RestraintPoint {
 #[ts(export)]
 pub struct VoltageControlledSettings {
     /// Overcurrent pickup, in `unit`. Reported for information: Options 3
-    /// and 6 test the control voltage only.
+    /// and 6 test the control voltage only. Under a current option that an
+    /// override elects for the element it is the tested setting
+    /// (architecture 13.2).
     pub pickup: Option<f64>,
     pub unit: CurrentUnit,
     /// Voltage below which the overcurrent element is enabled, in
     /// `voltage_unit`.
     pub control_voltage: Option<f64>,
-    pub voltage_unit: VoltageUnit,
+    /// Unit of `control_voltage`. No default: a line-to-neutral value read
+    /// as line-to-line is sqrt(3) too low and can turn a fail into a pass.
+    /// Not entered is a missing input of Options 3 and 6.
+    pub voltage_unit: Option<VoltageUnit>,
     pub curve: Option<TimeCurve>,
 }
 
@@ -944,7 +1129,7 @@ impl Default for VoltageControlledSettings {
             pickup: None,
             unit: CurrentUnit::SecondaryAmps,
             control_voltage: None,
-            voltage_unit: VoltageUnit::SecondaryVoltsLineToLine,
+            voltage_unit: None,
             curve: None,
         }
     }

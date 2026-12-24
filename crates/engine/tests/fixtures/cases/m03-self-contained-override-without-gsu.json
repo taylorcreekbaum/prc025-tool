@@ -1,0 +1,515 @@
+{
+ "id": "m03-self-contained-override-without-gsu",
+ "title": "A unit with no transformer of role gsu on its path: Incomplete without an override, 'Compliant (override)' with a self-contained override",
+ "source": "Simplification plan 6.2, mechanism m03; architecture 5.5 (further rule 2), 9.4 (entered by an override), 16.1 (rule 6) and 16.4 (self-contained, rule 7)",
+ "notes": "Unit 1 is drawn connected at generator voltage: the grid symbol stands at the 13.8 kV bus and the project holds no transformer of role gsu. The CTs at the unit carry Unit 1 and their grid-side node reaches the grid symbol without passing a GSU: row 6 of architecture 6, class interconnection, and a unit behind the cut that reaches it without passing a transformer of role gsu raises no-gsu-on-path, an Error of the derivation (architecture 5.5, further rule 2). r-g1-51 has no override: it is Incomplete with the code model-error, and no option is calculated for it. r-g1-21 carries an override of kind calculation that enters every quantity of the limit of its option: application = syncGenerator, option = 1a, the criterion 23.0 MW and 36.66 Mvar with the margin of the row included, and the voltage 13.11 kV, with reason, reference, author and date. The override is self-contained (architecture 16.4): nothing of the topology is used, the Error of the derivation is set aside and stays in the diagnostics of the element, and the limit comes from the entered values alone, Z = V x V / S = 3.9714 ohm primary at the angle of the entered criterion. The setting is converted through the element's own CT and VT ratios: the reach of 2.3958 ohm primary meets the limit along the load ray by 44.1 %. The option is evaluated once, without an operating configuration, because neither its criterion nor its voltage depends on the units in service (architecture 7, item 17), and it is labelled as a criterion entered by the user (enteredCriterion). Where the result records the override: the status reads 'Compliant (override)', the summary counts it in compliantByOverride, overrideResult states selfContained, the four entered fields and the outcome without the override (Incomplete, model-error, with the Error no-gsu-on-path), and the element lists override:r-g1-21. The tool has no value of its own for the criterion or the voltage here, so nothing is compared with the entered values and override-less-restrictive is not raised. The same relay without the override is the Incomplete of r-g1-51.",
+ "project": {
+  "schemaVersion": 2,
+  "savedBy": null,
+  "info": {
+   "facilityName": "Example plant: a unit connected at generator voltage",
+   "entityName": "",
+   "ncrId": "",
+   "functions": [
+    "generatorOwner"
+   ],
+   "region": "",
+   "transmissionPlanner": "",
+   "capabilityReference": "",
+   "documentNumber": "",
+   "revision": "",
+   "studyDate": "",
+   "preparedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "reviewedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "approvedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "revisionHistory": [],
+   "notes": ""
+  },
+  "study": {
+   "restraintEvaluation": null,
+   "capabilitySum": null,
+   "reactiveWithSynchronous": null,
+   "parallelExportPaths": null
+  },
+  "operatingConfigurations": {
+   "dependences": [],
+   "changes": []
+  },
+  "assumptions": [],
+  "basisNotes": [],
+  "confirmation": null,
+  "migrationNotes": [],
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "Transmission system",
+    "x": 0.0,
+    "y": 0.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "grid",
+     "nominalKv": 13.8
+    }
+   },
+   {
+    "id": "bus-gen",
+    "name": "13.8 kV bus",
+    "x": 0.0,
+    "y": 60.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 13.8,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ct-g1",
+    "name": "CT-G1",
+    "x": 0.0,
+    "y": 120.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 1200.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "g1",
+    "name": "Unit 1",
+    "x": 0.0,
+    "y": 180.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 25.0,
+     "ratedPf": 0.85,
+     "ratedKv": 13.8,
+     "grossMwReported": 20.0,
+     "electedMw": null,
+     "capabilityReference": "Capability reported to the Transmission Planner",
+     "capabilityDate": "2025-06-10",
+     "fieldForcing": null
+    }
+   },
+   {
+    "id": "vt-gen",
+    "name": "VT-GEN",
+    "x": -120.0,
+    "y": 240.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 13800.0,
+     "ratioSecondary": 120.0,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "r-g1",
+    "name": "R-G1",
+    "x": 320.0,
+    "y": 300.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Generator protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 1200.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 115.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 120.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-g1-21",
+       "label": "21",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "offsetForm": "forwardReachAndReverseOffset",
+        "reach": 5.0,
+        "offset": 0.0,
+        "resistiveReach": null,
+        "unit": "secondaryOhms",
+        "mtaDeg": 80.0,
+        "comparatorAngleDeg": null,
+        "polygon": [],
+        "loadEncroachment": null,
+        "blinders": null
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": {
+        "kind": "calculation",
+        "application": "syncGenerator",
+        "option": "1a",
+        "unitsBehind": null,
+        "load": {
+         "criterionMw": 23.0,
+         "criterionMvar": 36.66
+        },
+        "voltageKv": 13.11,
+        "statementType": null,
+        "reason": "The step-up transformer belongs to the Transmission Owner and is not part of this study; the criterion of Option 1a is formed by hand from the capability of the unit",
+        "reference": "Calculation sheet C-1, revision 2",
+        "by": "A. Reviewer",
+        "date": "2026-03-02"
+       },
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-g1-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 6.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "bus-gen",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "bus-gen",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-g1",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct-g1",
+     "port": "b"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "vt-gen",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-gen",
+     "port": "p2"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s1",
+    "kind": "signal",
+    "from": {
+     "node": "ct-g1",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-g1",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s2",
+    "kind": "signal",
+    "from": {
+     "node": "vt-gen",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-g1",
+     "port": "v"
+    },
+    "waypoints": []
+   }
+  ],
+  "annotations": []
+ },
+ "expected": {
+  "summary": {
+   "total": 2,
+   "compliant": 0,
+   "compliantByOverride": 1,
+   "nonCompliant": 0,
+   "nonCompliantByOverride": 0,
+   "incomplete": 1,
+   "notSupported": 0,
+   "entityEvaluated": 0,
+   "excluded": 0,
+   "notApplicable": 0,
+   "notApplicableByStatement": 0,
+   "extendedBeyondTable1": 0,
+   "disabled": 0
+  },
+  "configurations": {
+   "dependences": [],
+   "groups": [
+    {
+     "units": [
+      "g1"
+     ],
+     "states": [
+      {
+       "id": "g1",
+       "name": "Unit 1",
+       "inService": [
+        "g1"
+       ],
+       "evaluated": true,
+       "reason": "",
+       "realPower": [
+        {
+         "unit": "g1",
+         "mw": 20.0,
+         "entered": false,
+         "reference": ""
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "basis": {
+   "configurations": {
+    "source": "softwareDefault",
+    "state": "generated"
+   },
+   "override:r-g1-21": {
+    "source": "userSelected"
+   }
+  },
+  "diagnostics": [],
+  "elements": {
+   "r-g1-21": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "statusText": "Compliant (override)",
+    "byOverride": true,
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "syncGenerator",
+    "cutDeviceIds": [
+     "ct-g1"
+    ],
+    "unitsBehind": [
+     "g1"
+    ],
+    "settings": {
+     "reach": {
+      "relaySecondary": 5.0,
+      "actualPrimary": 2.3958,
+      "programmedPrimary": 2.3958
+     }
+    },
+    "options": {
+     "1a": {
+      "availability": "available",
+      "rows": [
+       "1a"
+      ],
+      "voltageKv": 13.11,
+      "limit": 3.9714,
+      "unit": "ohmPrimary",
+      "limitSecondary": 8.288,
+      "limitInSettingUnit": 8.945,
+      "met": true,
+      "marginPercent": 44.1,
+      "enteredCriterion": true,
+      "governing": true,
+      "leastRestrictive": true
+     }
+    },
+    "governingOption": "1a",
+    "governingBasis": "elected",
+    "optionsMet": [
+     "1a"
+    ],
+    "overrideResult": {
+     "kind": "calculation",
+     "selfContained": true,
+     "fields": [
+      "application",
+      "option",
+      "load",
+      "voltageKv"
+     ],
+     "withoutOverride": {
+      "status": "incomplete",
+      "statusCode": "model-error",
+      "application": "interconnectionSync",
+      "notSupported": [],
+      "errors": [
+       "no-gsu-on-path"
+      ]
+     }
+    },
+    "diagnostics": [
+     "no-gsu-on-path"
+    ],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray",
+     "override:r-g1-21"
+    ]
+   },
+   "r-g1-51": {
+    "status": "incomplete",
+    "statusCode": "model-error",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-g1"
+    ],
+    "unitsBehind": [
+     "g1"
+    ],
+    "diagnostics": [
+     "no-gsu-on-path"
+    ],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn"
+    ]
+   }
+  }
+ }
+}

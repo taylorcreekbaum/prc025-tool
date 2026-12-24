@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "d-unwired-reference"
+  },
+  "nodes": [
+    {
+      "id": "ct1",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "ct9",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "vt1",
+      "component": {
+        "type": "vt",
+        "ratioPrimary": 200
+      }
+    },
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "wired",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "ct": "ct1"
+          },
+          {
+            "id": "unwired",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "ct": "ct9"
+          },
+          {
+            "id": "ghost",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "ct": "nothing"
+          },
+          {
+            "id": "wrong-kind",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "ct": "vt1"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "s1",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    }
+  ]
+}

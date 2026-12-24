@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "e-defaults"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "no-family",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "timeDial": 2.0
+              }
+            }
+          },
+          {
+            "id": "added-delay",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "ieeeVeryInverse",
+                "timeDial": 2.0,
+                "definiteTimeS": 0.3
+              }
+            }
+          },
+          {
+            "id": "no-minimum",
+            "function": {
+              "type": "voltageRestrained",
+              "pickup": 8.5,
+              "unit": "secondaryAmps"
+            }
+          },
+          {
+            "id": "empty-minimum",
+            "function": {
+              "type": "voltageRestrained",
+              "pickup": 8.5,
+              "unit": "secondaryAmps",
+              "minimumMultiplier": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1",
+      "component": {
+        "type": "breaker",
+        "tripUnit": {
+          "sensorA": 3200,
+          "plugA": null,
+          "elements": []
+        }
+      }
+    },
+    {
+      "id": "pv",
+      "component": {
+        "type": "asyncResource",
+        "unitMva": 2.5,
+        "unitCount": 4,
+        "capabilityCurve": []
+      }
+    }
+  ],
+  "edges": []
+}

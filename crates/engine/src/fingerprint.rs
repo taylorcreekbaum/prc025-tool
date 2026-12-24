@@ -8,8 +8,34 @@
 //!
 //! Display-only keys left out: `savedBy` and `annotations` of the project;
 //! `x`, `y`, `rotation` and `size` of a node; `waypoints` of an edge; `style`
-//! of a bus. Everything else is part of the fingerprint, including names,
-//! references, notes and the order of nodes and elements.
+//! of a bus.
+//!
+//! The key `confirmation` of the project is left out as well and is no
+//! display-only key: the record of the confirmation holds the fingerprint
+//! of the inputs that were confirmed and cannot be part of it (architecture
+//! 20.1, item 7, and 21.3). A change of the record alone therefore changes
+//! no fingerprint, and every other change of a key that is not display-only
+//! does.
+//!
+//! Two facts of an edge that the rules declare to be without meaning
+//! (architecture 3.1) are brought to one form before hashing:
+//! - the port of an edge end on a `bus` is replaced by the fixed name `p`,
+//!   because all ports of a bus are one terminal whatever their names;
+//! - the two ends of every edge are put in order (by node id, then by port
+//!   name), because an edge has no direction.
+//!
+//! Everything else is part of the fingerprint, including names, references,
+//! notes, the ids of edges and the order of nodes, edges and elements.
+//!
+//! Part of it is therefore everything the user chose or determined: the
+//! compliance choices in `study` (a choice that is not entered, `null`,
+//! differs from the same option entered), the dependences and the changes
+//! of `operatingConfigurations`, `elementOverride` and the exclusion claim
+//! of every element, and the lists `assumptions` and `basisNotes` of the
+//! project. The notes of a conversion, `migrationNotes`, are part of it
+//! too. After a change of a choice, a dependence, a change of a state, an
+//! override, an assumption or a note an evaluation is stale and no report
+//! is built from it.
 
 use serde_json::Value;
 
@@ -30,6 +56,9 @@ fn strip_layout(project: &mut Value) {
     };
     project.remove("savedBy");
     project.remove("annotations");
+    // Not display-only, and left out all the same: the record holds the
+    // fingerprint (architecture 20.1, item 7).
+    project.remove("confirmation");
     if let Some(nodes) = project.get_mut("nodes").and_then(Value::as_array_mut) {
         for node in nodes.iter_mut().filter_map(Value::as_object_mut) {
             for key in ["x", "y", "rotation", "size"] {
@@ -42,10 +71,50 @@ fn strip_layout(project: &mut Value) {
             }
         }
     }
+    let buses: Vec<String> = project
+        .get("nodes")
+        .and_then(Value::as_array)
+        .map(|nodes| {
+            nodes
+                .iter()
+                .filter(|node| node["component"]["type"].as_str() == Some("bus"))
+                .filter_map(|node| node["id"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
     if let Some(edges) = project.get_mut("edges").and_then(Value::as_array_mut) {
         for edge in edges.iter_mut().filter_map(Value::as_object_mut) {
             edge.remove("waypoints");
+            canonical_ends(edge, &buses);
         }
+    }
+}
+
+/// Fixed port name that stands for every port of a bus in the fingerprint.
+const BUS_PORT: &str = "p";
+
+/// Brings the two ends of an edge to one form: bus ports renamed to
+/// [`BUS_PORT`], the ends ordered by node id and then by port name.
+fn canonical_ends(edge: &mut serde_json::Map<String, Value>, buses: &[String]) {
+    let end = |edge: &serde_json::Map<String, Value>, key: &str| -> Option<(String, String)> {
+        let end = edge.get(key)?;
+        let node = end.get("node")?.as_str()?.to_string();
+        let port = if buses.contains(&node) {
+            BUS_PORT.to_string()
+        } else {
+            end.get("port")?.as_str()?.to_string()
+        };
+        Some((node, port))
+    };
+    let (Some(from), Some(to)) = (end(edge, "from"), end(edge, "to")) else {
+        return;
+    };
+    let (first, second) = if to < from { (to, from) } else { (from, to) };
+    for (key, (node, port)) in [("from", first), ("to", second)] {
+        let mut value = serde_json::Map::new();
+        value.insert("node".to_string(), Value::String(node));
+        value.insert("port".to_string(), Value::String(port));
+        edge.insert(key.to_string(), Value::Object(value));
     }
 }
 
@@ -80,12 +149,12 @@ fn canonical(value: &Value, out: &mut String) {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// SHA-256 (FIPS 180-4).
-fn sha256(message: &[u8]) -> [u8; 32] {
+pub(crate) fn sha256(message: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,

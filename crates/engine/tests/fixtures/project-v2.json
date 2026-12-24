@@ -44,27 +44,99 @@
     "notes": "Sample data."
   },
   "study": {
-    "voltageIteration": "standardOnePercent",
     "restraintEvaluation": "atCalculatedVoltage",
-    "reactiveWithSynchronous": "addAt130Percent"
+    "capabilitySum": "vectorAtRatedPowerFactor",
+    "reactiveWithSynchronous": "addAt130Percent",
+    "parallelExportPaths": null
   },
-  "operatingConfigurations": [
+  "operatingConfigurations": {
+    "dependences": [
+      {
+        "unit": "g2",
+        "runsOnlyWith": [
+          "g1"
+        ]
+      }
+    ],
+    "changes": [
+      {
+        "inService": [
+          "g1"
+        ],
+        "outOfService": [
+          "g2"
+        ],
+        "evaluated": true,
+        "reason": "",
+        "realPower": [
+          {
+            "unit": "g1",
+            "mw": 650.0,
+            "reference": "Capability report CR-7, table 4: G1 in simple cycle"
+          }
+        ]
+      },
+      {
+        "inService": [],
+        "outOfService": [
+          "g1",
+          "g2"
+        ],
+        "evaluated": false,
+        "reason": "PV1 does not export while the combined cycle is out of service.",
+        "realPower": []
+      }
+    ]
+  },
+  "assumptions": [
     {
-      "id": "all",
-      "name": "All units",
-      "inService": [
-        "g1",
-        "pv1"
+      "id": "ua-1",
+      "title": "Station service transformer",
+      "statement": "SST supplies building services only and is not needed to keep G1 online.",
+      "appliesTo": [
+        "sst",
+        "e51u"
       ],
-      "basis": "Normal operation"
+      "reference": "One-line E-001, sheet 3",
+      "by": "A. Engineer",
+      "date": "2026-01-15"
     },
     {
-      "id": "g1only",
-      "name": "G1 alone",
-      "inService": [
-        "g1"
-      ],
-      "basis": "Night"
+      "id": "ua-2",
+      "title": "",
+      "statement": "The capabilities are those of the 2025 submission.",
+      "appliesTo": [],
+      "reference": "",
+      "by": "A. Engineer",
+      "date": "2026-01-15"
+    }
+  ],
+  "basisNotes": [
+    {
+      "entry": "choice:capability-sum",
+      "text": "The inverter manufacturer confirms that the units share one power factor.",
+      "writtenFor": "vectorAtRatedPowerFactor",
+      "by": "B. Reviewer",
+      "date": "2026-01-20"
+    }
+  ],
+  "confirmation": {
+    "by": "A. Engineer",
+    "date": "2026-01-20",
+    "fingerprint": "542de87e0d7917a790290e86608796ea35710e12734e772410d4238ffc664e1f",
+    "engineVersion": "0.1.0",
+    "states": [
+      "g1",
+      "g1+g2",
+      "out:g1+g2",
+      "pv1",
+      "out:pv1"
+    ]
+  },
+  "migrationNotes": [
+    {
+      "path": "nodes[20].component.ratioSecondary",
+      "message": "Not entered in the version 1 file; the version 1 default 1 was written."
     }
   ],
   "nodes": [
@@ -108,7 +180,8 @@
           }
         },
         "vectorGroup": "",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -136,8 +209,6 @@
       "component": {
         "type": "line",
         "nominalKv": 345.0,
-        "exportOnly": false,
-        "exportBasis": "Networked line, see one-line E-001",
         "length": "12.4 mi"
       }
     },
@@ -176,7 +247,8 @@
           }
         },
         "vectorGroup": "YNd1",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -224,6 +296,26 @@
       }
     },
     {
+      "id": "g2",
+      "name": "G2",
+      "x": 40.0,
+      "y": 280.0,
+      "rotation": 0,
+      "size": null,
+      "notes": "",
+      "component": {
+        "type": "syncGenerator",
+        "nameplateMva": 250.0,
+        "ratedPf": 0.9,
+        "ratedKv": 22.0,
+        "grossMwReported": 225.0,
+        "electedMw": null,
+        "capabilityReference": "MOD-025 test report 2024",
+        "capabilityDate": "2024-08-14",
+        "fieldForcing": null
+      }
+    },
+    {
       "id": "uat",
       "name": "UAT1",
       "x": 80.0,
@@ -256,7 +348,10 @@
           "generatorMw": 702.0,
           "reference": "Historian tag UAT1.IA",
           "date": "2025-07-21"
-        }
+        },
+        "associatedUnits": [
+          "g1"
+        ]
       }
     },
     {
@@ -284,7 +379,8 @@
           }
         },
         "vectorGroup": "",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -367,7 +463,8 @@
           "maxKv": 37.95
         },
         "vectorGroup": "YNd1d1",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -401,7 +498,8 @@
           }
         },
         "vectorGroup": "Dyn1",
-        "uatMeasurement": null
+        "uatMeasurement": null,
+        "associatedUnits": []
       }
     },
     {
@@ -445,17 +543,11 @@
                   "pointsLower": []
                 }
               },
-              "currentInput": null,
+              "currentInputs": [],
               "voltageInput": null,
               "direction": "nonDirectional",
-              "scheme": "standalone",
-              "schemeBasis": "",
-              "appliedOn": "auto",
-              "tripsGenerator": true,
-              "tripsGeneratorBasis": "",
-              "notLoadResponsive": "",
               "exclusion": null,
-              "optionOverride": null,
+              "elementOverride": null,
               "simulations": [],
               "pickupTolerance": {
                 "type": "band",
@@ -466,7 +558,7 @@
                 "minusPercent": 10.0,
                 "minusSeconds": 0.02
               },
-              "acceptance": null,
+              "deltaCtConversion": null,
               "notes": ""
             },
             {
@@ -489,21 +581,15 @@
                   "pointsLower": []
                 }
               },
-              "currentInput": null,
+              "currentInputs": [],
               "voltageInput": null,
               "direction": "nonDirectional",
-              "scheme": "standalone",
-              "schemeBasis": "",
-              "appliedOn": "auto",
-              "tripsGenerator": true,
-              "tripsGeneratorBasis": "",
-              "notLoadResponsive": "",
               "exclusion": null,
-              "optionOverride": null,
+              "elementOverride": null,
               "simulations": [],
               "pickupTolerance": null,
               "timeTolerance": null,
-              "acceptance": null,
+              "deltaCtConversion": null,
               "notes": ""
             },
             {
@@ -518,21 +604,15 @@
                 "unit": "multipleOfSensor",
                 "curve": null
               },
-              "currentInput": null,
+              "currentInputs": [],
               "voltageInput": null,
               "direction": "nonDirectional",
-              "scheme": "standalone",
-              "schemeBasis": "",
-              "appliedOn": "auto",
-              "tripsGenerator": true,
-              "tripsGeneratorBasis": "",
-              "notLoadResponsive": "",
               "exclusion": null,
-              "optionOverride": null,
+              "elementOverride": null,
               "simulations": [],
               "pickupTolerance": null,
               "timeTolerance": null,
-              "acceptance": null,
+              "deltaCtConversion": null,
               "notes": ""
             }
           ]
@@ -654,7 +734,7 @@
         "primaryA": 25000.0,
         "secondaryA": null,
         "fullRatioPrimaryA": null,
-        "connection": "wye",
+        "connection": null,
         "basis": {
           "source": "unverified",
           "reference": ""
@@ -768,17 +848,27 @@
                 "measure": "perpendicular"
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": "v",
             "direction": "towardTransmission",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "generatingUnit",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": "1c",
+            "elementOverride": {
+              "kind": "calculation",
+              "application": "syncGenerator",
+              "option": "1c",
+              "unitsBehind": [
+                "g1"
+              ],
+              "load": null,
+              "voltageKv": null,
+              "statementType": null,
+              "reason": "Relay 21G of the unit protection: the unit rows apply.",
+              "reference": "Drawing E-110",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [
               {
                 "maxMvar": 1250.0,
@@ -789,7 +879,7 @@
                 "reference": "Dynamic study DS-12",
                 "date": "2025-11-03",
                 "case": "Summer peak, both units",
-                "configurationId": "all"
+                "configurationId": "g1+g2"
               },
               {
                 "maxMvar": 1250.0,
@@ -805,15 +895,7 @@
             ],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": {
-              "acceptedBy": "B. Reviewer",
-              "date": "2026-01-20",
-              "justification": "Star-equivalent calculation reviewed against the planning model.",
-              "reference": "Calculation C-204",
-              "covers": [
-                "multi-winding-transformer"
-              ]
-            },
+            "deltaCtConversion": null,
             "notes": "Backup distance."
           },
           {
@@ -843,21 +925,15 @@
                 "measure": "rAxisIntercept"
               }
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": "v",
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -879,21 +955,30 @@
               "loadEncroachment": null,
               "blinders": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "gsu",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "calculation",
+              "application": "gsuSync",
+              "option": "7a",
+              "unitsBehind": null,
+              "load": {
+                "criterionMw": 805.0,
+                "criterionMvar": 1151.3
+              },
+              "voltageKv": 20.81,
+              "statementType": null,
+              "reason": "Transformer backup protection; criterion from the planning study.",
+              "reference": "Calculation C-204",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -932,21 +1017,27 @@
               "loadEncroachment": null,
               "blinders": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "interconnection",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "ownEvaluation",
+              "application": null,
+              "option": null,
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": null,
+              "reason": "Reshaped characteristic evaluated with the relay manufacturer's tool.",
+              "reference": "Calculation C-311",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -969,21 +1060,30 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w1",
+            "currentInputs": [
+              "w1",
+              "w2"
+            ],
             "voltageInput": null,
             "direction": "towardTransmission",
-            "scheme": "commSchemeSupervisorTripsOnLoss",
-            "schemeBasis": "POTT scheme with loss-of-channel trip",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "calculation",
+              "application": null,
+              "option": "15a",
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": null,
+              "reason": "",
+              "reference": "",
+              "by": "",
+              "date": ""
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -998,21 +1098,27 @@
               "unit": "percentOfBase",
               "curve": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "towardGeneration",
-            "scheme": "commSchemeSupervisorNoTripOnLoss",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "notSubject",
+              "application": null,
+              "option": null,
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": "schemeCannotTripOnLossOfComms",
+              "reason": "Supervisory element of a blocking scheme that cannot trip for loss of the channel.",
+              "reference": "Logic diagram L-20",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1035,22 +1141,18 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": null,
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": {
               "exclusion": "e6",
               "justification": "Stator overload element coordinated with C50.13.",
               "evidenceReference": "SS-87T rev 4, sheet 12",
               "supervisedElement": null
             },
-            "optionOverride": null,
+            "elementOverride": null,
             "simulations": [],
             "pickupTolerance": {
               "type": "percent",
@@ -1061,7 +1163,7 @@
               "minusPercent": 4.0,
               "minusSeconds": null
             },
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1076,26 +1178,20 @@
               "unit": "multipleOfNominal",
               "curve": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": {
               "exclusion": "e3",
               "justification": "Fault detector for 21P1.",
               "evidenceReference": "",
               "supervisedElement": "e21"
             },
-            "optionOverride": null,
+            "elementOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1122,21 +1218,27 @@
                 "pointsLower": []
               }
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "towardAuxiliaryLoad",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": false,
-            "tripsGeneratorBasis": "Trips the auxiliary bus feeder only; see logic diagram L-12.",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "notSubject",
+              "application": null,
+              "option": null,
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": "doesNotTripGenerator",
+              "reason": "Trips the auxiliary bus feeder only.",
+              "reference": "Logic diagram L-12",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1177,21 +1279,27 @@
                 ]
               }
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "uat",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "Entered for the time-current plot only; ground element.",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "notSubject",
+              "application": null,
+              "option": null,
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": "notLoadResponsive",
+              "reason": "Entered for the time-current plot only; ground element.",
+              "reference": "Settings file R1-2025-06, group 1",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1236,21 +1344,29 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": "v",
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "notSubject",
+              "application": null,
+              "option": null,
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": null,
+              "reason": "Out of service since the relay replacement; kept for the record.",
+              "reference": "Work order WO-5120",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           },
           {
@@ -1274,21 +1390,21 @@
                 "pointsLower": []
               }
             },
-            "currentInput": "w2",
+            "currentInputs": [
+              "w2"
+            ],
             "voltageInput": "v",
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": null,
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": {
+              "factor": 0.57735,
+              "angleDeg": 0.0,
+              "reference": "G60 instruction manual, CT connection"
+            },
             "notes": ""
           },
           {
@@ -1304,21 +1420,27 @@
               "voltageUnit": "primaryKvLineToLine",
               "curve": null
             },
-            "currentInput": null,
+            "currentInputs": [],
             "voltageInput": null,
             "direction": "nonDirectional",
-            "scheme": "standalone",
-            "schemeBasis": "",
-            "appliedOn": "auto",
-            "tripsGenerator": true,
-            "tripsGeneratorBasis": "",
-            "notLoadResponsive": "",
             "exclusion": null,
-            "optionOverride": null,
+            "elementOverride": {
+              "kind": "notSubject",
+              "application": null,
+              "option": null,
+              "unitsBehind": null,
+              "load": null,
+              "voltageKv": null,
+              "statementType": "transmissionLine",
+              "reason": "Relay of the networked line L1, which is not used exclusively to export energy.",
+              "reference": "One-line E-001",
+              "by": "A. Engineer",
+              "date": "2026-01-15"
+            },
             "simulations": [],
             "pickupTolerance": null,
             "timeTolerance": null,
-            "acceptance": null,
+            "deltaCtConversion": null,
             "notes": ""
           }
         ]
@@ -1579,6 +1701,19 @@
       "to": {
         "node": "sst",
         "port": "hv"
+      },
+      "waypoints": []
+    },
+    {
+      "id": "p20",
+      "kind": "power",
+      "from": {
+        "node": "j1",
+        "port": "p5"
+      },
+      "to": {
+        "node": "g2",
+        "port": "t"
       },
       "waypoints": []
     },

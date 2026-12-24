@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "o-configurations-and-confirmation"
+  },
+  "operatingConfigurations": {
+    "dependences": [
+      {
+        "unit": "stg",
+        "runsOnlyWith": [
+          "ctg"
+        ]
+      }
+    ],
+    "changes": [
+      {
+        "inService": [
+          "ctg"
+        ],
+        "outOfService": [
+          "stg"
+        ],
+        "evaluated": false,
+        "reason": "Written by hand into a version 1 file",
+        "realPower": []
+      },
+      {
+        "inService": [
+          "ctg",
+          "stg"
+        ],
+        "outOfService": [],
+        "evaluated": true,
+        "reason": "",
+        "realPower": [
+          {
+            "unit": "stg",
+            "mw": 20.0,
+            "reference": "Written by hand into a version 1 file"
+          }
+        ]
+      }
+    ]
+  },
+  "confirmation": {
+    "by": "A. Engineer",
+    "date": "2026-02-01",
+    "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+    "engineVersion": "0.1.0",
+    "states": [
+      "ctg",
+      "ctg+stg"
+    ]
+  },
+  "migrationNotes": [
+    {
+      "path": "study",
+      "message": "Written by hand into a version 1 file"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ctg",
+      "name": "CTG",
+      "component": {
+        "type": "syncGenerator",
+        "nameplateMva": 60.0,
+        "ratedPf": 0.85,
+        "ratedKv": 13.8,
+        "grossMwReported": 50.0
+      }
+    },
+    {
+      "id": "stg",
+      "name": "STG",
+      "component": {
+        "type": "syncGenerator",
+        "nameplateMva": 40.0,
+        "ratedPf": 0.85,
+        "ratedKv": 13.8,
+        "grossMwReported": 30.0
+      }
+    }
+  ],
+  "edges": []
+}
