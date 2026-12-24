@@ -43,10 +43,16 @@
 //!   number: an infinite operating time is [`Operation::DoesNotOperate`],
 //!   an unbounded current is [`FastestBoundary::NeverWithin`]. A negative
 //!   zero that is entered is read as zero.
-//! - An operating time that is not representable with the values entered
-//!   (the equation overflows) is not known. It is refused wherever it
-//!   would decide a result, at `function.curve`, and is never read as a
-//!   long time.
+//! - Every field of a time curve and of the tolerances has a hard range
+//!   with an upper bound, and the exponent of a `parametric` curve a
+//!   lower one (architecture 19.3, item 9). A value outside its range is
+//!   refused at its own field. With the ranges the operating time of
+//!   every curve that is accepted is a finite number at every multiple
+//!   above pickup, so that no function here holds a path for a time that
+//!   cannot be represented. The pickup, the currents, the voltages and
+//!   the ratings are arguments formed outside this kernel, in primary
+//!   quantities: a product or a quotient of them that is not a finite
+//!   number is refused by name, never used.
 //! - Nothing is rounded here: rounding for display is the business of
 //!   architecture 17.4.
 //! - Logarithms and exponentials are those of `calc::math`, which the
@@ -56,11 +62,10 @@
 //!   9.4).
 //! - A function validates the values it reads. The range of a value that
 //!   it does not read (the high side of a pickup tolerance when the low
-//!   side is asked, a time tolerance beside `pointsLower`) is the
-//!   business of the general field validation of architecture 19.3,
-//!   item 1.
-//! - Places where the rules are silent or ambiguous are marked
-//!   `RULE-GAP:` in the code, with the reading implemented.
+//!   side is asked, the time tolerance of an instantaneous element) is
+//!   the business of the general field validation of architecture 19.3,
+//!   item 1, which raises `value-out-of-range` for every field whether or
+//!   not an option reads it.
 
 mod capability;
 mod custom;
@@ -472,18 +477,25 @@ mod tests {
             }
         }
         assert!(usable > 20);
-        // A time `TD x b` that is not representable is refused when the
-        // curve is resolved.
-        for (time_dial, b) in [(f64::MAX, 1.5), (1.5, f64::MAX)] {
-            let curve = parametric(time_dial, 3.0, b, 3.0);
+        // A time dial or a constant far outside any relay is refused when
+        // the curve is resolved, by the range of its field (architecture
+        // 19.3, item 9).
+        for (time_dial, a, b, p) in [
+            (f64::MAX, 3.0, 1.5, 3.0),
+            (1.5, 3.0, f64::MAX, 3.0),
+            (1e-300, 1e-300, 0.0, 1e-300),
+            (0.5, f64::MAX, f64::MAX, f64::MAX),
+        ] {
+            let curve = parametric(time_dial, a, b, p);
             assert!(resolve_element_curve(Some(&curve), None).is_err());
         }
-        // The whole exercise on usable parametric curves at the edge of
-        // what numbers can represent.
+        // The whole exercise on parametric curves at the corners of the
+        // ranges.
         for (time_dial, a, b, p) in [
-            (1e-300, 1e-300, 0.0, 1e-300),
-            (f64::MAX, 3.0, 0.5, 3.0),
-            (0.5, f64::MAX, f64::MAX, f64::MAX),
+            (1e-300, 1e-300, 0.0, 0.001),
+            (5e-324, 5e-324, 0.0, 100.0),
+            (10_000.0, 100_000.0, 0.0, 0.001),
+            (10_000.0, 100_000.0, 100_000.0, 100.0),
         ] {
             assert!(exercise(Some(&parametric(time_dial, a, b, p)), None));
         }
@@ -530,8 +542,9 @@ mod tests {
                 }
             }
         }
-        // The only usable combinations: multiples 1.5 < 3 < MAX with
-        // positive times that do not increase.
+        // The only usable combinations: the multiples 1.5 and 3 with
+        // times inside their range that do not increase; a lower list
+        // that repeats the points is not slower than they are.
         assert!(usable >= 6);
     }
 

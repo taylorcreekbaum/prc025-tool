@@ -254,9 +254,56 @@ fn log_log(lower: CurvePoint, upper: CurvePoint, multiple: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::{field_specs, FieldScope};
 
     fn point(multiple: f64, time_s: f64) -> CurvePoint {
         CurvePoint { time_s, multiple }
+    }
+
+    /// The ranges applied to the points are the hard ranges of the
+    /// catalogue (architecture 19.3, item 9), the same for `points` and
+    /// `pointsLower`: a value the catalogue refuses is never used and a
+    /// value it accepts is never refused.
+    #[test]
+    fn ranges_are_those_of_the_catalogue() {
+        let specs = field_specs();
+        let range_of = |path: &str| -> ValueRange {
+            let spec = specs
+                .iter()
+                .find(|spec| spec.scope == FieldScope::Element && spec.path == path)
+                .unwrap_or_else(|| panic!("no field rule for {path}"));
+            ValueRange {
+                min: spec.min,
+                min_inclusive: spec.min_inclusive,
+                max: spec.max,
+                max_inclusive: spec.max_inclusive,
+            }
+        };
+        for list in ["points", "pointsLower"] {
+            assert_eq!(
+                range_of(&format!("function.curve.{list}[].multiple")),
+                MULTIPLE_RANGE
+            );
+            assert_eq!(
+                range_of(&format!("function.curve.{list}[].timeS")),
+                TIME_RANGE
+            );
+        }
+        // The bounds are inside the ranges, the next numbers are not: a
+        // multiple of 1000 and a time of 1 000 000 s are accepted.
+        let above = |value: f64| f64::from_bits(value.to_bits() + 1);
+        assert!(CustomCurve::new(&[point(1000.0, 1_000_000.0)], CurveInput::Points).is_ok());
+        for (bad, coordinate) in [
+            (point(above(1000.0), 5.0), Coordinate::Multiple),
+            (point(2.0, above(1_000_000.0)), Coordinate::TimeS),
+        ] {
+            let error = CustomCurve::new(&[bad], CurveInput::Points).unwrap_err();
+            let [issue] = error.issues() else {
+                panic!("one issue expected: {error}");
+            };
+            assert_eq!(issue.coordinate, Some(coordinate));
+            assert!(matches!(issue.defect, Defect::OutOfRange { .. }));
+        }
     }
 
     fn curve(points: &[(f64, f64)]) -> CustomCurve {

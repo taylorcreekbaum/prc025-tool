@@ -2531,6 +2531,28 @@ precision `0.75 x 13.8` is 10.350000000000001, and without this rule the
 setting would pass by floating-point noise (fixture
 `m12-setting-equal-to-its-limit`).
 
+*Equality in the other comparisons.* [Tool] Sections 13 to 15 compare
+calculated values in more places than the table above. The same rule
+decides each of them: two values that differ by less than one part in
+`10^12` are equal, and at equality the comparison is read as it is
+written (`<=`, `>`, `>=`). The table says what that gives. Its last row
+has no wording of the standard behind it and is decided against the
+claim: a boundary counts on the unfavourable side.
+
+| Comparison | At equality |
+| --- | --- |
+| a current with the pickup: `M <= 1` (section 14.1), `I <= I_low` (section 14.2) | the element does not operate at that current |
+| `t_low(I) > tau` in the bound `I_op(tau)` (section 14.4) | not greater: the element can operate within `tau` at that current |
+| a multiple with the last point of a `custom` curve, `M >` the last multiple (section 14.1) | at the point: the time of the point, not 0 s |
+| the voltage `v` with the voltage of a step of the restraint characteristic (section 13.1) | at the step: the lower multiple |
+| the time of `pointsLower` with the time of `points` (section 14.1, rule 3) | not slower |
+| `I_low >= 1.15 x I_r`, `t_low >= 7 s` and `t_low >= 900 s` (section 15, rule 5) | the condition holds: the text of the standard includes the boundary |
+| the current of a time check of Exclusion 6 or 7 with `I_low` (section 15, rule 5) | the check does not hold |
+
+Values that are entered are compared with each other and with their
+ranges as entered, without this rule: the order of the points of a list, a
+value with its hard range (section 19.3).
+
 *The limit in the unit of the setting* (`Limit.inSettingUnit`, a text;
 read by the document "Recommendations", section 21.4). It is the limit of
 the option as a bound on the setting that is tested, in the unit in which
@@ -2977,6 +2999,20 @@ are made:
    has no voltage of its own (section 8.8); `V` is then the voltage of
    Option 13a.
 
+The restraint characteristic has at least two points (section 19.3,
+item 4). [Tool] One point would be the same multiplier at every voltage,
+1.0 for the point (1.0, 1.0). That is no restraint, and under
+`atCalculatedVoltage` it would compare the pickup setting where the
+effective pickup is asked for: a single point is refused by name
+(`value-out-of-range` at `function.restraint.points`) and never read as a
+constant. A list without a point is a characteristic that is not entered,
+a missing input. Two points at one voltage are a step, and three or more
+are a step like two: the first of them holds the lower multiple. A voltage
+`v` equal to the voltage of a step (section 10.2) is at the step and takes
+the lower multiple: 11.88 kV on a full restraint voltage of 13.2 kV is
+`v` = 0.9, and on a characteristic with a step at 0.9 pu the multiple is
+the one below the step, whichever way the division is rounded.
+
 [Std] Table 1 does not say at which restraint voltage the pickup is
 compared. Which comparison decides the option is therefore a compliance
 choice of the user: `restrained-overcurrent-voltage`, stored in
@@ -3033,8 +3069,10 @@ reported as informational.
 
 ### 14.1 Operating time
 
-`M = I / I_pickup`. For `M <= 1` the element does not operate. `TD` is
-`timeDial`.
+`M = I / I_pickup`. For `M <= 1` the element does not operate; a multiple
+equal to 1 by the rule of section 10.2 is at pickup. `TD` is `timeDial`.
+Every field of a curve has a hard range (section 19.3, item 9), and inside
+the ranges every operating time of this section is a finite number.
 
 | Family | Operating time in seconds |
 | --- | --- |
@@ -3053,7 +3091,7 @@ reported as informational.
 | `selU4` | `TD x (0.0352 + 5.67 / (M^2 - 1))` |
 | `selU5` | `TD x (0.00262 + 0.00342 / (M^0.02 - 1))` |
 | `geIac...`, `geAnsi...` | `TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)`, constants below |
-| `i2t` | `definiteTimeS x (referenceMultiple / M)^2` |
+| `i2t` | `definiteTimeS x (referenceMultiple / M)^2`. `definiteTimeS` is greater than 0 here: an `i2t` curve is a time curve, and a time of 0 s is refused (`value-out-of-range`, section 19.3, item 4), never read as an instantaneous element. |
 | `parametric` | `TD x (a / (M^p - 1) + b)` |
 | `custom` | Between the first and the last multiple of `points`: straight lines between the points on log-log axes. For `1 < M <` the first multiple: the time of the first point. For `M >` the last multiple: 0 s. Rules below. |
 
@@ -3087,10 +3125,27 @@ the curve is never read as slower than they state:
    the element is taken to operate without delay (0 s).
    `custom-curve-too-short` (Warning) is raised when the current of a test
    lies above the last point: for Option 5b, `I_cap(just before tau)` at a
-   test time; for the check of Exclusion 7, the current of the check. It
-   names the multiple that was needed. Entering the curve up to that
-   multiple removes the assumption.
-3. `pointsLower` is read by the same rules (section 14.2).
+   test time, by either sum of section 14.3 (both tests are made, section
+   14.4); for the check of Exclusion 7, the current of the check. It
+   names the largest multiple of pickup that was needed. Entering the
+   curve up to that multiple removes the assumption. A multiple equal to
+   the last multiple (section 10.2) is at the point and reads its time.
+3. `pointsLower` is read by the same rules (section 14.2). It states the
+   fastest times of the relay and is nowhere slower than `points`: over
+   the multiples that both lists cover, at the multiple of every point of
+   either list, the time read from `pointsLower` is not greater than the
+   time read from `points`. A list that is slower is refused
+   (`value-out-of-range` at `function.curve.pointsLower`, section 19.3,
+   item 4) and is not read as entered: it would lengthen every fastest
+   time, and it is an entry error, most often the two lists exchanged.
+   Outside the common multiples nothing is compared, because there one of
+   the two lists is read by rule 1 or 2, which says nothing about the
+   relay.
+4. A list without a point is a list that is not entered (section 19.3,
+   item 3). `points` without a point is a missing input wherever the
+   operating time of a `custom` curve is needed; `pointsLower` without a
+   point says that no fastest points are entered, and the time tolerance
+   is applied to `points` (section 14.2).
 
 A test can therefore fail because a curve was entered too short, and never
 pass because of it.
@@ -3103,12 +3158,34 @@ the pickup comparison of the other options (section 10.2).
 - Lowest pickup: `I_low = I_pickup x (1 - minusPercent/100)` (`percent`) or
   `I_pickup x noTripMultiple` (`band`).
 - Fastest operating time at a current `I`:
-  `t_low(I) = max(0, t(I / I_low) x (1 - minusPercent/100) - minusSeconds)`;
-  for a `custom` curve with `pointsLower` and `I > I_low`, the time read
-  from `pointsLower` at `I / I_pickup` by the rules of section 14.1 (the
-  time of its first point at every lower multiple, 0 s above its last
-  point). `t_low` is infinite for `I <= I_low` and finite for every
-  `I > I_low`.
+  `t_low(I) = max(0, t(I / I_b) x (1 - minusPercent/100) - minusSeconds)`,
+  with `I_b` the smaller of `I_low` and `I_pickup`. `t_low` is infinite
+  for `I <= I_low` and finite for every `I > I_low`.
+- The base `I_b`. With a tolerance in percent, and with a band whose
+  `noTripMultiple` is not above 1, `I_b = I_low`: the curve moves down
+  with the pickup. [Tool] With a band above the setting (`noTripMultiple`
+  greater than 1, as trip units state it: no trip below 1.05 times the
+  setting, trip above 1.20 times) `I_b = I_pickup`: the curve is read in
+  multiples of the setting, and the element operates only above `I_low`.
+  Read in multiples of `I_low` the whole curve would move to higher
+  currents and every time would be longer, for an `i2t` curve by the
+  factor `noTripMultiple^2`. The reading of a tolerance would then favour
+  Option 5b and the checks of Exclusions 6 and 7, so the faster of the two
+  readings is taken. Example: `i2t` with 5 s at 6 times a setting of
+  1000 A, band 1.05 / 1.20, no time tolerance. `I_low` = 1050 A; at
+  6000 A the fastest time is 5 s (5.51 s in multiples of `I_low`), and
+  `I_op(2 s)` of section 14.4 is 9487 A (9961 A in multiples of `I_low`).
+- For a `custom` curve with `pointsLower`, the time is read from
+  `pointsLower` at `I / I_pickup` by the rules of section 14.1 (the time
+  of its first point at every lower multiple, 0 s above its last point),
+  and the time tolerance is applied to it like to every other time:
+  `t_low(I) = max(0, t_lower(I / I_pickup) x (1 - minusPercent/100) - minusSeconds)`
+  for `I > I_low`. [Tool] Both terms of the time tolerance are required
+  beside `pointsLower` as beside every time curve, and an entered term is
+  never left out. A list that already states the fastest times of the
+  relay has both terms entered as 0. Example: fastest points (2, 8 s) and
+  (4, 2 s), 5 % and 0.05 s: at 3 times pickup the list gives 3.556 s and
+  `t_low` = 3.556 x 0.95 - 0.05 = 3.328 s.
 - Both parts of the time tolerance are applied together [Tool:
   manufacturers state "x % and y ms" or "x % or y ms, whichever is
   greater"; applying both gives the earlier time for either wording].
@@ -3118,7 +3195,8 @@ the pickup comparison of the other options (section 10.2).
   and both terms of the time tolerance (`timeTolerance.minusPercent` and
   `timeTolerance.minusSeconds`). A value that is not entered is a missing
   input at its own path (at `pickupTolerance` or `timeTolerance` when the
-  whole object is absent) and is never read as zero: read as zero it would
+  whole object is absent; an object that is present without any value
+  lists each of its values) and is never read as zero: read as zero it would
   raise `I_low` or `t_low` and favour Option 5b and the checks of
   Exclusions 6 and 7. Option 5b is then `missingInputs`; a claimed
   Exclusion 6 or 7 leaves the element `Incomplete` (section 15, rule 4). An
@@ -3192,7 +3270,9 @@ static or dynamic reactive devices (Figure A).
    1054 A: a curve that falls to 0.9 gives 949 A and a pickup of 960 A
    would meet the test). A manufacturer curve on another base is converted
    to the basis current before it is entered
-   (register entry `capability-in-multiples-of-basis-current`).
+   (register entry `capability-in-multiples-of-basis-current`). A curve
+   without a point is a curve that is not entered: a missing input, and
+   Option 5b is `missingInputs` (section 14.4).
 
 ### 14.4 The Option 5b test
 

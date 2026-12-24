@@ -624,17 +624,58 @@ mod tests {
         assert!(!check.pickup_holds && !check.holds);
     }
 
-    /// A current at or below the lowest pickup: the element does not
-    /// operate, which is "no faster than" any time.
+    /// A current below the lowest pickup: the element does not operate,
+    /// which is "no faster than" any time.
     #[test]
     fn an_element_that_does_not_operate_is_no_faster() {
         let element = fastest(&dial_curve(F::IecVeryInverse, 0.1), 5000.0, 5.0, (5.0, 0.0));
-        for current in [0.0, 3000.0, 4750.0] {
+        for current in [0.0, 3000.0, 4749.0] {
             let check = exclusion_7_check(&element, current).unwrap();
             assert_eq!(check.fastest.operation, Operation::DoesNotOperate);
             assert!(check.holds);
         }
         assert!(!exclusion_7_check(&element, 6000.0).unwrap().holds);
+    }
+
+    /// Architecture 15, rule 5: a current of a check equal to the lowest
+    /// pickup does not hold the check. The boundary counts on the
+    /// unfavourable side, as a pickup equal to its limit does not meet an
+    /// option (architecture 10.2). A definite time of 10 s on a pickup of
+    /// 5000 A at -5 %: I_low = 4750 A. With the largest limit of the
+    /// options at 4750 A the element could pick up at the limit and trip
+    /// in 10 s: Exclusion 7 fails. One ampere below, it holds.
+    #[test]
+    fn a_current_equal_to_the_lowest_pickup_does_not_hold_a_check() {
+        let element = fastest(&definite(10.0), 5000.0, 5.0, (0.0, 0.0));
+        assert_eq!(element.lowest_pickup().current, 4750.0);
+        let at = exclusion_7_check(&element, 4750.0).unwrap();
+        assert_eq!(at.fastest.operation, Operation::DoesNotOperate);
+        assert!(!at.holds);
+        // Equal by the rule of 10.2: one part in 10^13 above or below.
+        for current in [4750.0 * (1.0 + 1e-13), 4750.0 * (1.0 - 1e-13)] {
+            assert!(!exclusion_7_check(&element, current).unwrap().holds);
+        }
+        assert!(exclusion_7_check(&element, 4749.0).unwrap().holds);
+        assert!(!exclusion_7_check(&element, 4751.0).unwrap().holds);
+        // The same for the time check of Exclusion 6: one unit of
+        // 100 MVA at 13.8 kV, I_r = 4183.698 A, checked at 2.18 x I_r =
+        // 9120.46 A. An extremely inverse curve whose lowest pickup is
+        // that current holds (a), and (b) does not hold at the pickup.
+        let unit = [UnitBehind {
+            nameplate_mva: 100.0,
+            rated_kv: 13.8,
+        }];
+        let check_current = 2.18 * (1000.0 * 100.0 / (3.0_f64.sqrt() * 13.8));
+        let element = fastest(
+            &dial_curve(F::IeeeExtremelyInverse, 5.0),
+            check_current,
+            0.0,
+            (0.0, 0.0),
+        );
+        let check = exclusion_6_check(&element, &unit).unwrap();
+        assert!(check.family_holds && check.pickup_holds);
+        assert_eq!(check.fastest.operation, Operation::DoesNotOperate);
+        assert!(!check.time_holds && !check.holds);
     }
 
     #[test]

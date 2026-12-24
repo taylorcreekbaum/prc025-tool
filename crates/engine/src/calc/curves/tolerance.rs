@@ -1149,8 +1149,11 @@ mod tests {
     }
 
     /// Case C: band 1.05 / 1.20 on 800 A, IEC long-time inverse TMS 1,
-    /// zero time tolerance. I_low = 840 A; at 1000 A M = 1.190476 and
-    /// t_low = 120/(M - 1) = 630 s.
+    /// zero time tolerance. I_low = 840 A lies above the setting, so the
+    /// curve is read in multiples of the setting (architecture 14.2): at
+    /// 1000 A M = 1.25 and t_low = 120/(M - 1) = 480 s. Read at I / I_low
+    /// (M = 1.190476) the time would be 630 s: the curve moved to higher
+    /// currents, every time longer.
     #[test]
     fn worked_case_band_and_zero_time_tolerance() {
         let fastest = fastest_of(
@@ -1160,42 +1163,125 @@ mod tests {
             Some(&time_tolerance(0.0, 0.0)),
         );
         close(fastest.lowest_pickup().current, 840.0);
-        close(fastest_time(&fastest, 1000.0), 630.0);
-        // The setting itself is below the lowest pickup of this band.
+        assert_eq!(fastest.curve_base(), 800.0);
+        close(fastest_time(&fastest, 1000.0), 480.0);
+        assert!(matches!(
+            fastest.time_at(1000.0).unwrap().detail,
+            FastestDetail::TimeTolerance { multiple, .. } if multiple == 1.25
+        ));
+        // The setting itself is below the lowest pickup of this band, and
+        // so is every current up to 840 A.
+        for current in [800.0, 839.0, 840.0] {
+            assert_eq!(
+                fastest.time_at(current).unwrap().operation,
+                Operation::DoesNotOperate
+            );
+        }
+        // I_op: 480 s is passed at 1.25 x 800 A = 1000 A; 2000 s at
+        // M = 1 + 120/2000 = 1.06, 848 A; 3000 s at M = 1.04, 832 A, a
+        // current the element cannot pick up at, so that the bound is the
+        // lowest pickup.
+        close(
+            fastest.current_for_time(480.0).unwrap().current().unwrap(),
+            1000.0,
+        );
+        close(
+            fastest.current_for_time(2000.0).unwrap().current().unwrap(),
+            848.0,
+        );
         assert_eq!(
-            fastest.time_at(800.0).unwrap().operation,
-            Operation::DoesNotOperate
+            fastest.current_for_time(3000.0).unwrap(),
+            FastestBoundary::At { current: 840.0 }
         );
         assert_eq!(FastestBoundary::NeverWithin.current(), None);
     }
 
-    /// CURVES-04. `pointsLower` is read as entered: no rule compares it
-    /// with `points` (architecture 19.3, item 4). A lower list that covers
-    /// other multiples than the nominal list, and one that is the slower of
-    /// the two, are accepted and are the fastest characteristic. Points
-    /// (1.1, 50 s), (2, 9 s), (10, 0.9 s) on a pickup of 1000 A at -10 %.
+    /// A trip unit: `i2t` 5 s at 6 times the setting of 1000 A, band
+    /// 1.05 / 1.20, zero time tolerance (architecture 14.2; a calculation
+    /// of my own, scripts/numbers_lower_points.py of the stage
+    /// decide-curves). At 6000 A the time is 5 s, the time the curve
+    /// states at 6 times the setting; read at I / I_low it would be
+    /// 5 x 1.05^2 = 5.5125 s. I_op(2 s) = 1000 A x 6 x sqrt(5/2) =
+    /// 9486.83 A, not 9961.17 A.
     #[test]
-    fn points_lower_is_read_as_entered() {
+    fn a_band_above_the_setting_is_read_in_multiples_of_the_setting() {
+        let fastest = fastest_of(
+            &i2t(5.0, 6.0),
+            1000.0,
+            &band(1.05, 1.20),
+            Some(&NO_TOLERANCE),
+        );
+        close(fastest.lowest_pickup().current, 1050.0);
+        close(fastest_time(&fastest, 6000.0), 5.0);
+        close(
+            fastest.current_for_time(2.0).unwrap().current().unwrap(),
+            9486.832980505137995996680633298155601160,
+        );
+        // A band below the setting moves the curve down with the pickup,
+        // as a tolerance in percent does: 0.9 x 1000 A = 900 A, and 5 s at
+        // 6 x 900 A = 5400 A.
+        let fastest = fastest_of(
+            &i2t(5.0, 6.0),
+            1000.0,
+            &band(0.9, 1.20),
+            Some(&NO_TOLERANCE),
+        );
+        assert_eq!(fastest.curve_base(), fastest.lowest_pickup().current);
+        close(fastest_time(&fastest, 5400.0), 5.0);
+        // A band at the setting: the two readings are one.
+        let fastest = fastest_of(
+            &i2t(5.0, 6.0),
+            1000.0,
+            &band(1.0, 1.20),
+            Some(&NO_TOLERANCE),
+        );
+        close(fastest_time(&fastest, 6000.0), 5.0);
+    }
+
+    /// A lower list that covers other multiples than the nominal list is
+    /// the fastest characteristic over its own multiples. Points
+    /// (1.1, 40 s), (1.5, 3.5 s), (2, 3 s), (10, 0.9 s) on a pickup of
+    /// 1000 A at -10 %, beside the points (1.05, 60 s), (1.5, 4 s). A
+    /// lower list that is slower than the points is refused (architecture
+    /// 19.3, item 4), and the element has no fastest characteristic.
+    #[test]
+    fn points_lower_cover_their_own_multiples_and_are_never_slower() {
         let curve = with_lower(
             &[(1.05, 60.0), (1.5, 4.0)],
-            &[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)],
+            &[(1.1, 40.0), (1.5, 3.5), (2.0, 3.0), (10.0, 0.9)],
         );
         let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&NO_TOLERANCE));
-        assert_eq!(fastest_time(&fastest, 1000.0), 50.0);
+        assert_eq!(fastest_time(&fastest, 1000.0), 40.0);
         // Above the last nominal point (1.5) the lower list still reads.
-        assert_eq!(fastest_time(&fastest, 2000.0), 9.0);
+        assert_eq!(fastest_time(&fastest, 2000.0), 3.0);
         assert_eq!(fastest_time(&fastest, 10_000.0), 0.9);
         assert_eq!(
             fastest.time_at(2000.0).unwrap().multiple_above_last_point(),
             None
         );
-        // A lower list slower than the nominal one.
+        // A lower list slower than the nominal one: 120 s against 100 s
+        // at 1.5 times pickup.
         let curve = with_lower(
             &[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)],
             &[(1.5, 120.0), (3.0, 24.0)],
         );
-        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&NO_TOLERANCE));
-        assert_eq!(fastest_time(&fastest, 3000.0), 24.0);
+        let error = FastestCharacteristic::new(
+            Some(&curve),
+            None,
+            1000.0,
+            Some(&percent(10.0, 10.0)),
+            Some(&NO_TOLERANCE),
+        )
+        .unwrap_err();
+        assert!(!error.is_missing_only());
+        assert_eq!(
+            error.issues(),
+            [CurveIssue::new(
+                CurveInput::PointsLower,
+                Defect::SlowerThanPoints { multiple: 1.5 }
+            )]
+        );
+        assert_eq!(paths(&error), vec!["function.curve.pointsLower"]);
     }
 
     /// Case D: custom curve with pointsLower (1.2, 50 s), (2, 8 s),
@@ -1209,10 +1295,9 @@ mod tests {
             &[(1.2, 70.0), (2.0, 11.0), (10.0, 0.7)],
             &[(1.2, 50.0), (2.0, 8.0), (10.0, 0.5)],
         );
-        // The time tolerance is entered and is not applied: the times are
-        // those of pointsLower whatever its two terms are.
-        let entered = time_tolerance(20.0, 1.5);
-        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&entered));
+        // Both terms of the time tolerance entered as 0: the list states
+        // the fastest times of the relay.
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&NO_TOLERANCE));
         assert!(matches!(fastest.basis(), FastestBasis::LowerPoints { .. }));
         close(fastest.lowest_pickup().current, 900.0);
         assert_eq!(
@@ -1246,6 +1331,72 @@ mod tests {
             fastest.current_for_time(0.1).unwrap(),
             FastestBoundary::At { current: 10_000.0 }
         );
+    }
+
+    /// Architecture 14.2: the time tolerance is applied to the time read
+    /// from `pointsLower` as to every other time; it is required beside
+    /// the list and never dropped. Lower points (2, 8 s), (4, 2 s), the
+    /// line t = 32 / M^2, pickup 1000 A at -10 %, time tolerance 5 % and
+    /// 0.05 s (calculations of my own, scripts/numbers_lower_points.py of
+    /// the stage decide-curves): at 3000 A the list gives 32/9 =
+    /// 3.5556 s and t_low = 3.5556 x 0.95 - 0.05 = 3.32778 s; 2 s is
+    /// passed at M = sqrt(30.4 / 2.05) = 3.850879, 3850.88 A, not at the
+    /// 4000 A of the list alone.
+    #[test]
+    fn the_time_tolerance_is_applied_to_points_lower() {
+        let curve = with_lower(&[(2.0, 10.0), (4.0, 2.5)], &[(2.0, 8.0), (4.0, 2.0)]);
+        let entered = time_tolerance(5.0, 0.05);
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&entered));
+        let margin = TimeMargin {
+            minus_percent: 5.0,
+            minus_seconds: 0.05,
+        };
+        assert!(matches!(
+            fastest.basis(),
+            FastestBasis::LowerPoints { margin: applied, .. } if *applied == margin
+        ));
+        close(
+            fastest_time(&fastest, 3000.0),
+            3.327777777777777777777777777777777777778,
+        );
+        match fastest.time_at(3000.0).unwrap().detail {
+            FastestDetail::LowerPoints {
+                multiple,
+                points_time_s,
+                margin: applied,
+                ..
+            } => {
+                assert_eq!(multiple, 3.0);
+                close(points_time_s, 32.0 / 9.0);
+                assert_eq!(applied, margin);
+            }
+            other => panic!("read from pointsLower expected, found {other:?}"),
+        }
+        // Below the first point its time is held: 8 x 0.95 - 0.05 s.
+        close(fastest_time(&fastest, 1500.0), 7.55);
+        close(
+            fastest.current_for_time(2.0).unwrap().current().unwrap(),
+            3850.878898729863567983797948955494421505,
+        );
+        // With both terms entered as 0 the list is read as it stands.
+        let plain = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&NO_TOLERANCE));
+        close(fastest_time(&plain, 3000.0), 32.0 / 9.0);
+        close(
+            plain.current_for_time(2.0).unwrap().current().unwrap(),
+            4000.0,
+        );
+        // Not entered, the tolerance is a missing input beside the list
+        // as beside any time curve.
+        let error = FastestCharacteristic::new(
+            Some(&curve),
+            None,
+            1000.0,
+            Some(&percent(10.0, 10.0)),
+            None,
+        )
+        .unwrap_err();
+        assert!(error.is_missing_only());
+        assert_eq!(paths(&error), vec!["timeTolerance"]);
     }
 
     /// With pointsLower that pass a time below the lowest pickup of a band
@@ -1507,7 +1658,9 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(paths(&error), vec!["timeTolerance"]);
-        // And an i2t curve with a time of 0 s (RULE-GAP in `new`).
+        // An i2t curve with a time of 0 s is no instantaneous element: the
+        // time is refused at its field (architecture 14.1 and 19.3, item
+        // 4), and the time tolerance is asked for all the same.
         let error = FastestCharacteristic::new(
             Some(&i2t(0.0, 6.0)),
             None,
@@ -1516,7 +1669,11 @@ mod tests {
             None,
         )
         .unwrap_err();
-        assert_eq!(paths(&error), vec!["timeTolerance"]);
+        assert!(!error.is_missing_only());
+        assert_eq!(
+            paths(&error),
+            vec!["function.curve.definiteTimeS", "timeTolerance"]
+        );
         // An instantaneous element does not: no curve on an instantaneous
         // kind, or a definite time entered as 0.
         for (curve, kind) in [
@@ -1684,14 +1841,23 @@ mod tests {
                 .iter()
                 .any(|issue| issue.input == CurveInput::Time));
         }
-        // A boundary current that is not representable.
+        // A boundary current that is not representable: the pickup is an
+        // argument in primary amperes, formed from the setting and the CT
+        // ratio, and has no range of its own. 0.001 s is passed at
+        // M = sqrt(1 + 80 / 0.001) = 283, and 283 x 1e307 A overflows.
         let far = fastest_of(
-            &dial_curve(F::IecExtremelyInverse, 1e300),
-            1e300,
+            &dial_curve(F::IecExtremelyInverse, 1.0),
+            1e307,
             &percent(0.0, 0.0),
             Some(&time_tolerance(0.0, 0.0)),
         );
-        assert!(far.current_for_time(1e-3).is_err());
+        assert_eq!(
+            far.current_for_time(1e-3).unwrap_err().issues(),
+            [CurveIssue::new(
+                CurveInput::Pickup,
+                Defect::NotRepresentable
+            )]
+        );
     }
 
     /// CURVES-C03. A segment that is almost vertical: points
@@ -1727,90 +1893,87 @@ mod tests {
         ));
     }
 
-    /// CURVES-C01. Where the equation overflows the operating time is not
-    /// known; it is never the reason for which the element counts as
-    /// slower than a test time. An `i2t` curve with 1.1 s at a reference
-    /// multiple of 1.797e308, on a lowest pickup of 196 300 A, with a time
-    /// tolerance of 0.2113 % and 1.797e308 s: below 1.4e154 times the
-    /// lowest pickup the nominal time is not representable, and from
-    /// every time that is representable the tolerance leaves 0 s. No
-    /// current has a known fastest time above 1 s. `I_op` is refused, as
-    /// `t_low` is at those currents; before, the overflow counted as
-    /// "slower" and the bound was 2.7604e159 A, above the exact
-    /// 2.7575e159 A (196 300 A x sqrt(1.1 x 0.997887 x 1.797e308)).
+    /// Architecture 19.3, item 9. The curves on which the search of
+    /// `I_op` used to meet an operating time that the equation could not
+    /// represent are refused by the ranges of their fields, each value by
+    /// name: an `i2t` curve with 1.1 s at a reference multiple of
+    /// 1.797e308 behind a band of 100 times the setting and a time
+    /// tolerance of 1.797e308 s; a time dial of 1e300; an exponent of
+    /// 1e-320. No element with such a curve has a fastest characteristic,
+    /// so no bound rests on a time that is not known.
     #[test]
-    fn a_bound_decided_by_an_overflow_is_refused() {
-        let not_representable = [CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable)];
-        let fastest = fastest_of(
-            &i2t(1.1, f64::MAX),
-            1963.0,
-            &band(100.0, 64_530.0),
-            Some(&time_tolerance(0.2113, f64::MAX)),
-        );
-        assert_eq!(fastest.lowest_pickup().current, 196_300.0);
-        // The forward function: refused where the time overflows, 0 s
-        // where it does not.
-        for current in [1e150, 2.7e159, 2.76e159] {
-            assert_eq!(
-                fastest.time_at(current).unwrap_err().issues(),
-                not_representable
-            );
-        }
-        assert_eq!(fastest_time(&fastest, 2.77e159), 0.0);
-        assert_eq!(fastest_time(&fastest, 1e160), 0.0);
-        // The bound: refused for every test time, at the curve.
-        for time_s in [1e-300, 1.0, 337.6, 900.0, f64::MAX] {
-            let error = fastest.current_for_time(time_s).unwrap_err();
-            assert_eq!(error.issues(), not_representable, "{time_s} s");
-            assert_eq!(error.issues()[0].path().as_deref(), Some("function.curve"));
-        }
-        // The same curve without the tolerance: every bound rests on a
-        // finite time and is given. I_op(1e300 s) = 196 300 A x 1.797e308
-        // x sqrt(1.1e-300) = 3.7011e163 A; at the largest number the time
-        // is still 1.1 s, so the element cannot operate within 1 s.
-        let plain = fastest_of(
-            &i2t(1.1, f64::MAX),
-            1963.0,
-            &band(100.0, 64_530.0),
-            Some(&NO_TOLERANCE),
-        );
-        let current = plain.current_for_time(1e300).unwrap().current().unwrap();
-        assert!(((current - 3.701_111_783_029_55e163) / current).abs() < 1e-11);
+    fn the_curves_that_overflowed_are_refused_by_their_ranges() {
+        let refused = |curve: &TimeCurve,
+                       pickup_tolerance: &PickupTolerance,
+                       time_tolerance: &TimeTolerance|
+         -> Vec<String> {
+            let error = FastestCharacteristic::new(
+                Some(curve),
+                None,
+                1963.0,
+                Some(pickup_tolerance),
+                Some(time_tolerance),
+            )
+            .unwrap_err();
+            assert!(error
+                .issues()
+                .iter()
+                .all(|issue| matches!(issue.defect, Defect::OutOfRange { .. })));
+            paths(&error)
+        };
         assert_eq!(
-            plain.current_for_time(1.0).unwrap(),
-            FastestBoundary::NeverWithin
-        );
-    }
-
-    /// CURVES-C01, the other side: an overflow below the bound does not
-    /// refuse a bound that a finite time decides. IEC long-time inverse
-    /// with a time dial of 1e300 overflows just above pickup
-    /// (1e300 x 120 / 1e-7); 1e300 s is passed at M = 121, where the
-    /// time is finite: I_op(1e300 s) = 121 x 950 A.
-    #[test]
-    fn an_overflow_below_the_bound_does_not_refuse_it() {
-        let fastest = fastest_of(
-            &dial_curve(F::IecLongTimeInverse, 1e300),
-            1000.0,
-            &percent(5.0, 5.0),
-            Some(&NO_TOLERANCE),
-        );
-        assert!(fastest.time_at(950.0 * 1.000_000_1).is_err());
-        let current = fastest.current_for_time(1e300).unwrap().current().unwrap();
-        close(current, 121.0 * 950.0);
-        // An exponent so small that M^p - 1 is zero in double precision:
-        // the time is not representable at any multiple, and "cannot
-        // operate within the time at any current" is not concluded from
-        // that.
-        let flat = fastest_of(
-            &parametric(1.0, 1.0, 0.0, 1e-320),
-            1000.0,
-            &percent(5.0, 5.0),
-            Some(&NO_TOLERANCE),
+            refused(
+                &i2t(1.1, f64::MAX),
+                &band(100.0, 64_530.0),
+                &time_tolerance(0.2113, f64::MAX)
+            ),
+            vec![
+                "function.curve.referenceMultiple",
+                "pickupTolerance.noTripMultiple",
+                "timeTolerance.minusSeconds"
+            ]
         );
         assert_eq!(
-            flat.current_for_time(900.0).unwrap_err().issues(),
-            [CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable)]
+            refused(
+                &dial_curve(F::IecLongTimeInverse, 1e300),
+                &percent(5.0, 5.0),
+                &NO_TOLERANCE
+            ),
+            vec!["function.curve.timeDial"]
+        );
+        assert_eq!(
+            refused(
+                &parametric(1.0, 1.0, 0.0, 1e-320),
+                &percent(5.0, 5.0),
+                &NO_TOLERANCE
+            ),
+            vec!["function.curve.equation.p"]
+        );
+        // At the far corner of the ranges every bound is a number. `i2t`
+        // with 1 000 000 s at 1000 times a pickup of 1000 A, no tolerance:
+        // 1 s is passed at M = 1000 x sqrt(10^6 / 1) = 10^6, so
+        // I_op(1 s) = 10^9 A, and the time at pickup, 10^12 s, is finite.
+        let far = fastest_of(
+            &i2t(1_000_000.0, 1000.0),
+            1000.0,
+            &percent(0.0, 0.0),
+            Some(&NO_TOLERANCE),
+        );
+        close(far.current_for_time(1.0).unwrap().current().unwrap(), 1e9);
+        close(fastest_time(&far, 1000.0 * (1.0 + 1e-9)), 1e12 / (1.0 + 2e-9));
+        // The largest seconds term of the range leaves 0 s of every time.
+        let all = fastest_of(
+            &i2t(1_000_000.0, 1000.0),
+            1000.0,
+            &percent(0.0, 0.0),
+            Some(&time_tolerance(0.0, 1_000_000.0)),
+        );
+        assert_eq!(fastest_time(&all, 1_000_000.0), 0.0);
+        // t_low = 10^6 x (1000 / M)^2 - 10^6 s is above 1 s below
+        // M = 1000 / sqrt(1.000001): I_op(1 s) = 999 999.5 A.
+        close(
+            all.current_for_time(1.0).unwrap().current().unwrap(),
+            1e6 / 1.000_001_f64.sqrt(),
         );
     }
 

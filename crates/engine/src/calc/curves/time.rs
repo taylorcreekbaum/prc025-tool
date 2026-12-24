@@ -900,8 +900,6 @@ pub(super) mod tests {
                 "i2t",
             );
         }
-        // A reference time of 0 s is operation without delay.
-        assert_eq!(time(&i2t(0.0, 6.0), 3.0), 0.0);
     }
 
     #[test]
@@ -1558,9 +1556,11 @@ pub(super) mod tests {
         assert!(!starts(&custom(&[(1.05, 60.0), (1.5, 4.0)])));
         assert!(!starts(&custom(&[(1.1, 60.0), (1.5, 4.0)])));
         assert!(starts(&custom(&[(2.0, 100.0), (10.0, 1.0)])));
+        // The points give 21.8 s at 1.2 times pickup; a fastest point of
+        // 20 s there is not slower.
         let mut curve = custom(&[(1.05, 60.0), (1.5, 4.0)]);
         curve.points_lower = vec![CurvePoint {
-            time_s: 30.0,
+            time_s: 20.0,
             multiple: 1.2,
         }];
         assert!(starts(&curve));

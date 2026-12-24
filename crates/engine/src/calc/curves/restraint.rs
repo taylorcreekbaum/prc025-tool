@@ -383,19 +383,36 @@ mod tests {
         assert_eq!(m(&c, 1.2), 1.0);
     }
 
-    /// CURVES-16. Architecture 13.1 holds the first and the last multiple
-    /// outside the points, and 19.3 asks for no smallest number of them:
-    /// one point is a constant multiplier.
+    /// Architecture 19.3, item 4: a restraint characteristic has at least
+    /// two points. One point would be a multiplier that does not depend on
+    /// the voltage, 1.0 at every voltage for the point (1.0, 1.0), which
+    /// is no restraint and favours the comparison at the option's voltage:
+    /// it is refused by name. A list without a point is not entered.
     #[test]
-    fn one_point_is_a_constant_multiplier() {
-        let c = characteristic(&[(1.0, 1.0)]);
-        for v in [0.0, 0.9, 1.0, 1.3] {
-            assert_eq!(m(&c, v), 1.0);
+    fn one_point_is_no_characteristic() {
+        for point in [(1.0, 1.0), (0.5, 0.4)] {
+            let error = resolve_restraint(Some(&characteristic(&[point]))).unwrap_err();
+            assert!(!error.is_missing_only());
+            assert_eq!(
+                error.issues(),
+                [CurveIssue::new(
+                    CurveInput::RestraintPoints,
+                    Defect::TooFewPoints
+                )]
+            );
+            assert_eq!(
+                error.issues()[0].path().as_deref(),
+                Some("function.restraint.points")
+            );
         }
-        let c = characteristic(&[(0.5, 0.4)]);
-        for v in [0.0, 0.5, 1.5] {
-            assert_eq!(m(&c, v), 0.4);
-        }
+        let error = resolve_restraint(Some(&characteristic(&[]))).unwrap_err();
+        assert!(error.is_missing_only());
+        // Two points are a characteristic, also two at one voltage (a
+        // step): 0.25 below 0.8 pu and at it, 1.0 above.
+        let step = characteristic(&[(0.8, 0.25), (0.8, 1.0)]);
+        assert_eq!(m(&step, 0.5), 0.25);
+        assert_eq!(m(&step, 0.8), 0.25);
+        assert_eq!(m(&step, 0.9), 1.0);
     }
 
     #[test]
@@ -406,7 +423,7 @@ mod tests {
             preset("beckwith"),
             characteristic(&[(0.0, 0.25), (0.5, 0.25), (0.5, 0.5), (0.8, 0.5), (0.8, 1.0)]),
             characteristic(&[(0.2, 0.3), (0.6, 0.5), (1.0, 1.0)]),
-            characteristic(&[(0.7, 0.7)]),
+            characteristic(&[(0.7, 0.7), (0.7, 0.7)]),
         ];
         for c in &characteristics {
             let mut previous = 0.0;

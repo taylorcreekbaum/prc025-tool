@@ -655,11 +655,9 @@ mod tests {
             &[(1.2, 70.0), (2.0, 11.0), (10.0, 0.7)],
             &[(1.2, 50.0), (2.0, 8.0), (10.0, 0.5)],
         );
-        // The time tolerance is entered and is not applied to pointsLower.
-        let entered = TimeTolerance {
-            minus_percent: Some(20.0),
-            minus_seconds: Some(1.5),
-        };
+        // Both terms of the time tolerance entered as 0: the list states
+        // the fastest times.
+        let entered = time_tolerance(0.0, 0.0);
         let fastest = fastest_of(&curve, 1000.0, &percent(10.0), Some(&entered));
         let found = pairs(&fastest_series(&fastest).unwrap());
         assert_eq!(found.len(), 5);
@@ -674,19 +672,75 @@ mod tests {
                 (10_000.0, 0.01)
             ]
         );
-        // A band far above the setting: the lowest pickup, 12 000 A, lies
-        // above the last point, where the element is taken to operate
-        // without delay: a line at 0.01 s from 1.03 to 40 times it.
+        // A time tolerance of 5 % and 0.05 s is applied to the times of
+        // the list (architecture 14.2): 50 x 0.95 - 0.05 = 47.45 s,
+        // 8 x 0.95 - 0.05 = 7.55 s, 0.5 x 0.95 - 0.05 = 0.425 s.
+        let reduced = fastest_of(
+            &curve,
+            1000.0,
+            &percent(10.0),
+            Some(&time_tolerance(5.0, 0.05)),
+        );
+        let found_reduced = pairs(&fastest_series(&reduced).unwrap());
+        assert_eq!(found_reduced.len(), 5);
+        for (point, (current, time_s)) in found_reduced.iter().zip([
+            (927.0, 47.45),
+            (1200.0, 47.45),
+            (2000.0, 7.55),
+            (10_000.0, 0.425),
+            (10_000.0, 0.01),
+        ]) {
+            close(point.0, current);
+            close(point.1, time_s);
+        }
+        // A band far above the setting, with lists that end at 8 times
+        // the setting: the lowest pickup, 9000 A, lies above the last
+        // point, where the element is taken to operate without delay: a
+        // line at 0.01 s from 1.03 to 40 times it.
+        let short = with_lower(
+            &[(1.2, 70.0), (2.0, 11.0), (8.0, 0.9)],
+            &[(1.2, 50.0), (2.0, 8.0), (8.0, 0.6)],
+        );
         let band = PickupTolerance::Band {
-            no_trip_multiple: Some(12.0),
-            must_trip_multiple: Some(13.0),
+            no_trip_multiple: Some(9.0),
+            must_trip_multiple: Some(9.5),
         };
-        let fastest = fastest_of(&curve, 1000.0, &band, Some(&entered));
+        let fastest = fastest_of(&short, 1000.0, &band, Some(&entered));
         let found = pairs(&fastest_series(&fastest).unwrap());
         assert_eq!(found.len(), 2);
-        close(found[0].0, 12_360.0);
-        close(found[1].0, 480_000.0);
+        close(found[0].0, 9270.0);
+        close(found[1].0, 360_000.0);
         assert!(found.iter().all(|point| point.1 == 0.01));
+    }
+
+    /// A band above the setting (architecture 14.2 and 17.5): the series
+    /// covers 1.03 to 40 times the lowest pickup, and the times are read
+    /// in multiples of the setting. IEC very inverse TMS 1 on 100 A, band
+    /// 1.10 / 1.20, no time tolerance: I_low = 110 A; from 113.3 A, where
+    /// M = 1.133 and t = 13.5 / 0.133 = 101.50 s, to 4400 A, where M = 44
+    /// and t = 13.5 / 43 = 0.31395 s.
+    #[test]
+    fn fastest_series_of_a_band_above_the_setting() {
+        let band = PickupTolerance::Band {
+            no_trip_multiple: Some(1.10),
+            must_trip_multiple: Some(1.20),
+        };
+        let fastest = fastest_of(
+            &dial_curve(F::IecVeryInverse, 1.0),
+            100.0,
+            &band,
+            Some(&time_tolerance(0.0, 0.0)),
+        );
+        let points = fastest_series(&fastest).unwrap();
+        assert_eq!(points.len(), 60);
+        close(points[0].current_a, 113.3);
+        close(points[0].time_s, 13.5 / 0.133);
+        close(points[59].current_a, 4400.0);
+        close(points[59].time_s, 13.5 / 43.0);
+        for point in &points {
+            close(point.time_s, 13.5 / (point.current_a / 100.0 - 1.0));
+        }
+        assert_well_formed(&points);
     }
 
     /// Custom points with a time tolerance: the points are at their
@@ -839,7 +893,7 @@ mod tests {
             definite(999.0),
             definite(5000.0),
             i2t(10.0, 6.0),
-            i2t(0.0, 6.0),
+            i2t(0.001, 6.0),
             parametric(1.0, 0.0515, 0.114, 0.02),
             parametric(3.0, 80.0, 0.0, 2.0),
             custom_curve(&[(1.001, 1e6), (1.5, 100.0), (50.0, 1e-5)]),
