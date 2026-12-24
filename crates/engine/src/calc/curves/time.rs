@@ -307,16 +307,10 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
         // curve has a finite limit time. The product is at fault, not one
         // of its factors: the issue names the curve.
         if !limit_time_of(law).is_finite() {
-            issues.push(CurveIssue::new(
-                CurveInput::Curve,
-                Defect::NotRepresentable,
-            ));
+            issues.push(CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable));
         }
     }
-    issues.finish(
-        law.map(|law| ResolvedCurve { law }),
-        CurveInput::Curve,
-    )
+    issues.finish(law.map(|law| ResolvedCurve { law }), CurveInput::Curve)
 }
 
 /// Time in seconds that `law` approaches as the multiple grows without
@@ -875,10 +869,7 @@ pub(super) mod tests {
         assert_eq!(above.operation, Operation::Operates { time_s: 0.0 });
         assert!(above.custom.is_some_and(|c| c.is_above_last_point()));
         let within = reading(&curve, 3.0);
-        assert!(matches!(
-            within.custom,
-            Some(CustomReading::Between { .. })
-        ));
+        assert!(matches!(within.custom, Some(CustomReading::Between { .. })));
     }
 
     #[test]
@@ -895,7 +886,14 @@ pub(super) mod tests {
             // The last two are 1 by the rule of architecture 10.2: a
             // quotient of two currents that are equal can come out a
             // binary place above 1.
-            for multiple in [0.0, 0.5, 0.999999, 1.0, FIRST_MULTIPLE_ABOVE_PICKUP, 1.0 + 5e-13] {
+            for multiple in [
+                0.0,
+                0.5,
+                0.999999,
+                1.0,
+                FIRST_MULTIPLE_ABOVE_PICKUP,
+                1.0 + 5e-13,
+            ] {
                 let below = reading(curve, multiple);
                 assert_eq!(below.operation, Operation::DoesNotOperate);
                 assert_eq!(below.custom, None);
@@ -1011,7 +1009,10 @@ pub(super) mod tests {
         let invalid = |curve: &TimeCurve, input: CurveInput| {
             let error = resolve_curve(curve).unwrap_err();
             assert!(!error.is_missing_only(), "{error}");
-            assert!(error.issues().iter().any(|issue| issue.input == input), "{error}");
+            assert!(
+                error.issues().iter().any(|issue| issue.input == input),
+                "{error}"
+            );
         };
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             invalid(&dial_curve(F::IeeeVeryInverse, bad), CurveInput::TimeDial);
@@ -1035,8 +1036,14 @@ pub(super) mod tests {
             multiple: 2.0,
         }];
         let error = resolve_curve(&curve).unwrap_err();
-        assert!(error.issues().iter().any(|issue| issue.input == CurveInput::Points));
-        assert!(error.issues().iter().any(|issue| issue.input == CurveInput::PointsLower));
+        assert!(error
+            .issues()
+            .iter()
+            .any(|issue| issue.input == CurveInput::Points));
+        assert!(error
+            .issues()
+            .iter()
+            .any(|issue| issue.input == CurveInput::PointsLower));
     }
 
     /// CURVES-04. No rule compares `pointsLower` with `points`
@@ -1170,10 +1177,7 @@ pub(super) mod tests {
         ] {
             let error = resolve_element_curve(None, kind).unwrap_err();
             assert!(error.is_missing_only());
-            assert_eq!(
-                error.issues()[0].path().as_deref(),
-                Some("function.curve")
-            );
+            assert_eq!(error.issues()[0].path().as_deref(), Some("function.curve"));
         }
         // An entered curve is used whatever the kind; a definite-time
         // curve without its time is a missing input even on a 50 element.
@@ -1204,7 +1208,9 @@ pub(super) mod tests {
     #[test]
     fn only_a_delay_of_zero_is_instantaneous() {
         for delay_s in [5e-324, 0.001, 0.01, 0.1] {
-            assert!(!resolve_curve(&definite(delay_s)).unwrap().is_instantaneous());
+            assert!(!resolve_curve(&definite(delay_s))
+                .unwrap()
+                .is_instantaneous());
         }
         assert!(resolve_curve(&definite(0.0)).unwrap().is_instantaneous());
         // An i2t curve is a time curve whatever its time.

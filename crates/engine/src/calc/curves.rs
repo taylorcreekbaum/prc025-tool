@@ -94,9 +94,9 @@ mod tests {
 
     use super::*;
     use crate::model::{
-        CapabilityCurve, CapabilitySum, CurveEquation, CurveFamily, CurveInterpolation,
-        CurvePoint, OvercurrentKind, PickupTolerance, RestraintCharacteristic, RestraintPoint,
-        TimeCurve, TimeTolerance,
+        CapabilityCurve, CapabilitySum, CurveEquation, CurveFamily, CurveInterpolation, CurvePoint,
+        OvercurrentKind, PickupTolerance, RestraintCharacteristic, RestraintPoint, TimeCurve,
+        TimeTolerance,
     };
     use crate::result::TccPoint;
 
@@ -452,8 +452,7 @@ mod tests {
                     for p in HOSTILE_SHORT {
                         let curve = parametric(time_dial, a, b, p);
                         assert!(!is_extremely_inverse(&curve));
-                        let Some(resolved) = seen(resolve_element_curve(Some(&curve), None))
-                        else {
+                        let Some(resolved) = seen(resolve_element_curve(Some(&curve), None)) else {
                             continue;
                         };
                         usable += 1;
@@ -608,11 +607,12 @@ mod tests {
     fn capability_and_comparison_are_total() {
         // Curves of every length from 0 to 3 with hostile values, and two
         // points in every combination of a short list.
-        let entered = |points: Vec<CurvePoint>, interpolation: CurveInterpolation| CapabilityCurve {
-            points,
-            interpolation,
-            reference: "Capability sheet 12".to_string(),
-        };
+        let entered =
+            |points: Vec<CurvePoint>, interpolation: CurveInterpolation| CapabilityCurve {
+                points,
+                interpolation,
+                reference: "Capability sheet 12".to_string(),
+            };
         let mut usable = Vec::new();
         for interpolation in [CurveInterpolation::Step, CurveInterpolation::LogLog] {
             for length in 0..=3 {

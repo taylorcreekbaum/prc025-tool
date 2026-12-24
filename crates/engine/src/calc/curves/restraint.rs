@@ -60,15 +60,16 @@ pub fn resolve_restraint(
     for (index, point) in characteristic.points.iter().enumerate() {
         // A value that cannot be used keeps its place in the list, as not
         // a number, so that it is not compared with its neighbours.
-        let mut checked = |coordinate: Coordinate, value: f64, allowed: ValueRange| {
-            match check_value(value, allowed) {
+        let mut checked =
+            |coordinate: Coordinate, value: f64, allowed: ValueRange| match check_value(
+                value, allowed,
+            ) {
                 Ok(value) => value,
                 Err(defect) => {
                     issues.push(CurveIssue::at_point(input, index, Some(coordinate), defect));
                     f64::NAN
                 }
-            }
-        };
+            };
         let voltage_pu = checked(Coordinate::VoltagePu, point.voltage_pu, VOLTAGE_RANGE);
         let multiple = checked(Coordinate::Multiple, point.multiple, MULTIPLE_RANGE);
         points.push(RestraintPoint {

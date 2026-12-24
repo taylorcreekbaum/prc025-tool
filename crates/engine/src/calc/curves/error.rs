@@ -671,13 +671,14 @@ pub(super) fn check_argument(
     check_value(value, allowed).map_err(|defect| CurveError::of(input, defect))
 }
 
-/// `value` when it is finite and greater than 0; an error against `input`
-/// that says the result is not representable otherwise. A current that
-/// the arithmetic has turned into 0 or into infinity is not compared with
-/// anything.
+/// `value` when it is greater than 0 and a number with all its digits (a
+/// normal number); an error against `input` that says the result is not
+/// representable otherwise. A current that the arithmetic has turned into
+/// 0 or into infinity, or that is so small that its last digits are lost
+/// (below about 2.2e-308), is not compared with anything.
 pub(super) fn positive_result(input: CurveInput, value: f64) -> Result<f64, CurveError> {
-    if value > 0.0 {
-        finite_result(input, value)
+    if value > 0.0 && value.is_normal() {
+        Ok(value)
     } else {
         Err(CurveError::of(input, Defect::NotRepresentable))
     }

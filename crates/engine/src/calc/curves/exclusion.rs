@@ -103,16 +103,14 @@ pub fn exclusion_6_check(
     }
     let mut rated_current = 0.0;
     for (index, unit) in units.iter().enumerate() {
-        let mut checked = |input: CurveInput, value: f64| match check_value(
-            value,
-            ValueRange::POSITIVE,
-        ) {
-            Ok(value) => value,
-            Err(defect) => {
-                issues.push(CurveIssue::at_point(input, index, None, defect));
-                f64::NAN
-            }
-        };
+        let mut checked =
+            |input: CurveInput, value: f64| match check_value(value, ValueRange::POSITIVE) {
+                Ok(value) => value,
+                Err(defect) => {
+                    issues.push(CurveIssue::at_point(input, index, None, defect));
+                    f64::NAN
+                }
+            };
         let nameplate_mva = checked(CurveInput::NameplateMva, unit.nameplate_mva);
         let rated_kv = checked(CurveInput::RatedKv, unit.rated_kv);
         rated_current += amperes(nameplate_mva, rated_kv);
@@ -197,7 +195,9 @@ pub fn exclusion_7_check(
 fn is_no_faster_than(operation: &Operation, time_s: f64) -> bool {
     match operation {
         Operation::DoesNotOperate => true,
-        Operation::Operates { time_s: operating_s } => is_at_least(*operating_s, time_s),
+        Operation::Operates {
+            time_s: operating_s,
+        } => is_at_least(*operating_s, time_s),
     }
 }
 
@@ -263,7 +263,10 @@ mod tests {
             F::DefiniteTime,
             F::Custom,
         ] {
-            assert!(!is_extremely_inverse(&dial_curve(family, 1.0)), "{family:?}");
+            assert!(
+                !is_extremely_inverse(&dial_curve(family, 1.0)),
+                "{family:?}"
+            );
         }
         // Parametric: with p = 2 only.
         assert!(is_extremely_inverse(&parametric(1.0, 28.2, 0.1217, 2.0)));
@@ -389,7 +392,12 @@ mod tests {
         close(time_s(&delayed.fastest), 1140.0, 1e-9);
         assert!(delayed.holds);
         let held = exclusion_7_check(
-            &fastest(&custom(&[(2.0, 100.0), (10.0, 1.0)]), 2400.0, 5.0, (0.0, 0.0)),
+            &fastest(
+                &custom(&[(2.0, 100.0), (10.0, 1.0)]),
+                2400.0,
+                5.0,
+                (0.0, 0.0),
+            ),
             3765.3,
         )
         .unwrap();
@@ -472,8 +480,8 @@ mod tests {
             nameplate_mva: 100.0,
             rated_kv: 13.8,
         }];
-        let seven = exclusion_6_check(&fastest(&definite(10.0), 6000.0, 5.0, (29.6, 0.04)), &unit)
-            .unwrap();
+        let seven =
+            exclusion_6_check(&fastest(&definite(10.0), 6000.0, 5.0, (29.6, 0.04)), &unit).unwrap();
         assert!(time_s(&seven.fastest) < 7.0);
         assert!(seven.time_holds && seven.holds);
     }

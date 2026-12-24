@@ -73,15 +73,16 @@ pub fn resolve_capability(
     for (index, point) in curve.points.iter().enumerate() {
         // A value that cannot be used keeps its place in the list, as not
         // a number, so that it is not compared with its neighbours.
-        let mut checked = |coordinate: Coordinate, value: f64, allowed: ValueRange| {
-            match check_value(value, allowed) {
+        let mut checked =
+            |coordinate: Coordinate, value: f64, allowed: ValueRange| match check_value(
+                value, allowed,
+            ) {
                 Ok(value) => value,
                 Err(defect) => {
                     issues.push(CurveIssue::at_point(input, index, Some(coordinate), defect));
                     f64::NAN
                 }
-            }
-        };
+            };
         let time_s = checked(Coordinate::TimeS, point.time_s, TIME_RANGE);
         let multiple = checked(Coordinate::Multiple, point.multiple, MULTIPLE_RANGE);
         points.push(CurvePoint { time_s, multiple });
@@ -169,7 +170,10 @@ impl ResolvedCapability {
         // is read; the fallbacks keep the function total.
         let count = self.points.partition_point(reached);
         let fallback = self.points.first().map_or(1.0, |point| point.multiple);
-        let Some(from) = count.checked_sub(1).and_then(|index| self.points.get(index)) else {
+        let Some(from) = count
+            .checked_sub(1)
+            .and_then(|index| self.points.get(index))
+        else {
             return fallback;
         };
         let Some(to) = self.points.get(count) else {
@@ -281,15 +285,16 @@ pub fn summed_capability(
     if resources.is_empty() {
         issues.push(CurveIssue::new(CurveInput::Resources, Defect::Missing));
     }
-    let mut checked_at = |input: CurveInput, index: usize, value: f64, allowed: ValueRange| {
-        match check_value(value, allowed) {
+    let mut checked_at =
+        |input: CurveInput, index: usize, value: f64, allowed: ValueRange| match check_value(
+            value, allowed,
+        ) {
             Ok(value) => Some(value),
             Err(defect) => {
                 issues.push(CurveIssue::at_point(input, index, None, defect));
                 None
             }
-        }
-    };
+        };
     let mut usable = Vec::with_capacity(resources.len());
     for (index, resource) in resources.iter().enumerate() {
         let mva = checked_at(
@@ -671,8 +676,7 @@ pub(crate) mod tests {
         let error = resolve_capability(None).unwrap_err();
         assert!(error.is_missing_only());
         assert_eq!(paths(&error), vec!["component.capabilityCurve"]);
-        let error =
-            resolve_capability(Some(&entered(&[], CurveInterpolation::Step))).unwrap_err();
+        let error = resolve_capability(Some(&entered(&[], CurveInterpolation::Step))).unwrap_err();
         assert!(error.is_missing_only());
         assert_eq!(paths(&error), vec!["component.capabilityCurve.points"]);
     }
@@ -769,7 +773,9 @@ pub(crate) mod tests {
         let range_of = |kind: &str, path: &str| -> ValueRange {
             let spec = specs
                 .iter()
-                .find(|spec| spec.scope == FieldScope::Node && spec.kind == kind && spec.path == path)
+                .find(|spec| {
+                    spec.scope == FieldScope::Node && spec.kind == kind && spec.path == path
+                })
                 .unwrap_or_else(|| panic!("no field rule for {path}"));
             ValueRange {
                 min: spec.min,
@@ -783,7 +789,10 @@ pub(crate) mod tests {
             TIME_RANGE
         );
         assert_eq!(
-            range_of("asyncResource", "component.capabilityCurve.points[].multiple"),
+            range_of(
+                "asyncResource",
+                "component.capabilityCurve.points[].multiple"
+            ),
             MULTIPLE_RANGE
         );
         assert_eq!(
@@ -1023,7 +1032,10 @@ pub(crate) mod tests {
         assert!(!by_vector.other.met);
         assert_eq!(by_vector.in_effect.limiting_time_s, 900.0);
         close(by_vector.in_effect.limiting_capability, 3469.62097073043);
-        close(by_vector.capability_at_limiting_time.vector, 3469.62097073043);
+        close(
+            by_vector.capability_at_limiting_time.vector,
+            3469.62097073043,
+        );
         close(
             by_vector.capability_at_limiting_time.arithmetic,
             3690.02128569022,
@@ -1031,7 +1043,10 @@ pub(crate) mod tests {
         let by_arithmetic = option_5b_test(&instantaneous, &capability, ARITHMETIC).unwrap();
         assert_eq!(by_arithmetic.in_effect, by_vector.other);
         assert_eq!(by_arithmetic.other, by_vector.in_effect);
-        close(by_arithmetic.in_effect.limiting_capability, 3690.02128569022);
+        close(
+            by_arithmetic.in_effect.limiting_capability,
+            3690.02128569022,
+        );
         assert_eq!(
             by_arithmetic.capability_at_limiting_time,
             by_vector.capability_at_limiting_time
@@ -1069,7 +1084,10 @@ pub(crate) mod tests {
         let bound = test.in_effect.operating_bound.unwrap();
         assert!((bound - 4128.87166280453).abs() < 1e-6);
         close(test.capability_at_limiting_time.vector, 3469.62097073043);
-        close(test.capability_at_limiting_time.arithmetic, 3690.02128569022);
+        close(
+            test.capability_at_limiting_time.arithmetic,
+            3690.02128569022,
+        );
     }
 
     /// Fixtures `v01-custom-curve-above-last-point` and
@@ -1216,7 +1234,13 @@ pub(crate) mod tests {
         close(test.in_effect.limiting_capability, 1054.29179591149);
         // Pickup 20 000 A: 20000 / 1159.72 - 1 is +1625 % at 10 s.
         let test = option_5b_test(
-            &element(None, Some(OvercurrentKind::Instantaneous50), 20_000.0, 0.0, (0.0, 0.0)),
+            &element(
+                None,
+                Some(OvercurrentKind::Instantaneous50),
+                20_000.0,
+                0.0,
+                (0.0, 0.0),
+            ),
             &capability,
             VECTOR,
         )
@@ -1241,7 +1265,11 @@ pub(crate) mod tests {
         // Every unusable number is named, with its place in the list.
         let error = summed_capability(
             0.0,
-            &[resource(40.0, 0.85), resource(-1.0, 1.2), resource(f64::NAN, 0.0)],
+            &[
+                resource(40.0, 0.85),
+                resource(-1.0, 1.2),
+                resource(f64::NAN, 0.0),
+            ],
             &[5.0, -3.0],
         )
         .unwrap_err();

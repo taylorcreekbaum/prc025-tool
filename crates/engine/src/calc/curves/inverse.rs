@@ -56,8 +56,9 @@ pub(super) fn boundary_multiple(
         CurveLaw::Points { nominal, .. } => boundary_of_points(nominal, margin, time_s),
         CurveLaw::InversePower { .. } | CurveLaw::Rational { .. } | CurveLaw::I2t { .. } => {
             // The time of these laws falls as the multiple rises.
-            let is_slower =
-                |multiple: f64| is_above(margin.fastest(curve.time_above_pickup(multiple).0), time_s);
+            let is_slower = |multiple: f64| {
+                is_above(margin.fastest(curve.time_above_pickup(multiple).0), time_s)
+            };
             if !is_slower(FIRST_MULTIPLE_ABOVE_PICKUP) {
                 return TimeBoundary::AtPickup;
             }

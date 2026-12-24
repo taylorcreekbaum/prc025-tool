@@ -793,10 +793,7 @@ mod tests {
         let mut curves: Vec<TimeCurve> = ALL_FAMILIES
             .iter()
             .filter(|family| {
-                !matches!(
-                    family,
-                    F::DefiniteTime | F::I2t | F::Parametric | F::Custom
-                )
+                !matches!(family, F::DefiniteTime | F::I2t | F::Parametric | F::Custom)
             })
             .flat_map(|family| [0.01, 1.0, 600.0].map(|dial| dial_curve(*family, dial)))
             .collect();

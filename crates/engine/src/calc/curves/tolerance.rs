@@ -6,7 +6,8 @@ use crate::model::{CurveFamily, OvercurrentKind, PickupTolerance, TimeCurve, Tim
 use super::compare::is_above;
 use super::custom::{CustomCurve, CustomReading};
 use super::error::{
-    check_argument, finite_result, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange,
+    check_argument, finite_result, positive_result, CurveError, CurveInput, CurveIssue, Defect,
+    Issues, ValueRange,
 };
 use super::inverse::{boundary_multiple, boundary_of_points, TimeBoundary};
 use super::time::{resolve_element_curve, Operation, ResolvedCurve, FIRST_MULTIPLE_ABOVE_PICKUP};
@@ -170,11 +171,8 @@ fn pickup_bound(
         }
     });
     let bound = issues.finish(bound, CurveInput::PickupTolerance)?;
-    if bound.current.is_finite() && bound.current > 0.0 {
-        Ok(bound)
-    } else {
-        Err(CurveError::of(CurveInput::Pickup, Defect::NotRepresentable))
-    }
+    positive_result(CurveInput::Pickup, bound.current)?;
+    Ok(bound)
 }
 
 /// The time tolerance on the fast side (architecture 14.2). Both terms are
@@ -386,21 +384,17 @@ impl FastestCharacteristic {
     /// tolerance, the two terms of the time tolerance. No value on the
     /// favourable side has a default.
     ///
-    /// The time tolerance is needed for a time-delayed element. It is not
-    /// needed, and not read, for an element that operates in 0 s (an
-    /// instantaneous element without a curve, or a definite time entered
-    /// as 0) and for a `custom` curve with `pointsLower`, whose fastest
-    /// time is read from those points.
+    /// Both terms of the time tolerance are needed for every time-delayed
+    /// element (architecture 14.4 and both rows of 15), also for a
+    /// `custom` curve with `pointsLower`, whose fastest time is read from
+    /// those points and not from the tolerance (14.2). They are not needed,
+    /// and not read, for an element that operates in 0 s: an instantaneous
+    /// element without a curve, or a definite time entered as 0.
     ///
-    /// RULE-GAP: architecture 14.4 and 15 ask for both terms of the time
-    /// tolerance of every time-delayed element, and 14.2 reads
-    /// `pointsLower` in place of the tolerance. Read here: with
-    /// `pointsLower` the time tolerance is not needed. And where the curve
-    /// itself cannot be used, the tolerance is asked for unless the
-    /// entries already show that it will not be read, so that the user
-    /// sees the whole list at once. An `i2t` curve with a time of 0 s
-    /// counts as time-delayed, the direction in which nothing is
-    /// assumed.
+    /// RULE-GAP: where the curve itself cannot be used the rules do not
+    /// say whether the time tolerance is asked for. It is, so that the
+    /// user sees the whole list at once. An `i2t` curve with a time of 0 s
+    /// counts as time-delayed, the direction in which nothing is assumed.
     pub fn new(
         curve: Option<&TimeCurve>,
         kind: Option<OvercurrentKind>,
@@ -411,26 +405,22 @@ impl FastestCharacteristic {
         let mut issues = Issues::new();
         let resolved = issues.take(resolve_element_curve(curve, kind));
         let lowest = issues.take(lowest_pickup(pickup, pickup_tolerance));
-        let reads_lower_points = match &resolved {
-            Some(resolved) => resolved.custom_points_lower().is_some(),
-            None => curve.is_some_and(|curve| {
-                curve.family == CurveFamily::Custom && !curve.points_lower.is_empty()
-            }),
-        };
-        let is_instantaneous = resolved.as_ref().is_some_and(ResolvedCurve::is_instantaneous);
-        let basis = if reads_lower_points {
-            resolved
-                .as_ref()
-                .and_then(ResolvedCurve::custom_points_lower)
-                .map(|lower| FastestBasis::LowerPoints {
-                    lower: lower.clone(),
-                })
-        } else if is_instantaneous {
+        let is_instantaneous = resolved
+            .as_ref()
+            .is_some_and(ResolvedCurve::is_instantaneous);
+        let basis = if is_instantaneous {
             Some(FastestBasis::Instantaneous)
         } else {
-            issues
-                .take(time_margin(time_tolerance))
-                .map(|margin| FastestBasis::TimeTolerance { margin })
+            let margin = issues.take(time_margin(time_tolerance));
+            match resolved
+                .as_ref()
+                .and_then(ResolvedCurve::custom_points_lower)
+            {
+                Some(lower) => Some(FastestBasis::LowerPoints {
+                    lower: lower.clone(),
+                }),
+                None => margin.map(|margin| FastestBasis::TimeTolerance { margin }),
+            }
         };
         let characteristic = match (resolved, lowest, basis) {
             (Some(curve), Some(lowest), Some(basis)) => Some(Self {
@@ -735,7 +725,10 @@ mod tests {
         }
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             let error = lowest_pickup(1000.0, Some(&band(bad, 1.2))).unwrap_err();
-            assert!(error.issues().iter().any(|issue| issue.input == CurveInput::NoTripMultiple));
+            assert!(error
+                .issues()
+                .iter()
+                .any(|issue| issue.input == CurveInput::NoTripMultiple));
         }
         // noTripMultiple greater than mustTripMultiple.
         for bound in [lowest_pickup, highest_pickup] {
@@ -754,7 +747,10 @@ mod tests {
         // The pickup itself.
         for bad in [0.0, -10.0, f64::NAN, f64::INFINITY] {
             let error = lowest_pickup(bad, Some(&percent(5.0, 5.0))).unwrap_err();
-            assert!(error.issues().iter().any(|issue| issue.input == CurveInput::Pickup));
+            assert!(error
+                .issues()
+                .iter()
+                .any(|issue| issue.input == CurveInput::Pickup));
         }
         // Pickup and tolerance problems are reported together.
         let error = lowest_pickup(f64::NAN, None).unwrap_err();
@@ -892,7 +888,8 @@ mod tests {
         // An unusable curve with `pointsLower`: the time tolerance will
         // not be read and is not asked for.
         let unusable = with_lower(&[(0.5, 10.0)], &[(1.2, 5.0)]);
-        let error = FastestCharacteristic::new(Some(&unusable), None, 500.0, None, None).unwrap_err();
+        let error =
+            FastestCharacteristic::new(Some(&unusable), None, 500.0, None, None).unwrap_err();
         assert_eq!(
             paths(&error),
             vec!["function.curve.points[0].multiple", "pickupTolerance"]
@@ -1432,9 +1429,7 @@ mod tests {
         let fastest = fastest_of(&definite(-0.0), 100.0, &percent(-0.0, 0.0), None);
         assert_eq!(fastest.basis(), &FastestBasis::Instantaneous);
         assert!(positive(fastest_time(&fastest, 200.0)));
-        assert!(positive(
-            fastest.time_at(-0.0).unwrap().current
-        ));
+        assert!(positive(fastest.time_at(-0.0).unwrap().current));
     }
 
     #[test]
@@ -1505,6 +1500,35 @@ mod tests {
         }
     }
 
+    /// CURVES-07. A pickup so small that the tolerance cannot change it
+    /// (5e-324 at -5 % stays 5e-324, which would be a lowest pickup equal
+    /// to the setting) is refused; so is a bound that is not finite.
+    #[test]
+    fn a_pickup_bound_that_is_not_representable_is_refused() {
+        for (pickup, tolerance) in [
+            (5e-324, percent(5.0, 5.0)),
+            (1e-310, percent(5.0, 5.0)),
+            (f64::MAX, percent(5.0, 5.0)),
+            (f64::MAX, band(0.9, 1.2)),
+        ] {
+            for bound in [lowest_pickup, highest_pickup] {
+                match bound(pickup, Some(&tolerance)) {
+                    Ok(bound) => assert!(bound.current.is_normal(), "{bound:?}"),
+                    Err(error) => assert_eq!(
+                        error.issues(),
+                        [CurveIssue::new(
+                            CurveInput::Pickup,
+                            Defect::NotRepresentable
+                        )]
+                    ),
+                }
+            }
+        }
+        assert!(lowest_pickup(5e-324, Some(&percent(5.0, 5.0))).is_err());
+        assert!(highest_pickup(f64::MAX, Some(&percent(5.0, 5.0))).is_err());
+        assert!(lowest_pickup(f64::MAX, Some(&percent(5.0, 5.0))).is_ok());
+    }
+
     #[test]
     fn invalid_arguments_are_typed_errors() {
         let fastest = fastest_of(
@@ -1517,11 +1541,15 @@ mod tests {
             assert!(fastest
                 .time_at(bad)
                 .unwrap_err()
-                .issues().iter().any(|issue| issue.input == CurveInput::Current));
+                .issues()
+                .iter()
+                .any(|issue| issue.input == CurveInput::Current));
             assert!(fastest
                 .current_for_time(bad)
                 .unwrap_err()
-                .issues().iter().any(|issue| issue.input == CurveInput::Time));
+                .issues()
+                .iter()
+                .any(|issue| issue.input == CurveInput::Time));
         }
         // A boundary current that is not representable.
         let far = fastest_of(
