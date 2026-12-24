@@ -1273,10 +1273,16 @@ pub(crate) mod tests {
                 assert!(test.met);
                 assert_eq!(test.limiting_time_s, 900.0);
                 assert_eq!(test.operating_bound, None);
-                close(test.limiting_capability, 1265.150_155_093_79);
+                close(test.limiting_capability, 1_265.150_155_093_79);
             }
-            close(test.capability_at_limiting_time.arithmetic, 1265.150_155_093_79);
-            close(test.capability_at_limiting_time.vector, 1265.150_155_093_79);
+            close(
+                test.capability_at_limiting_time.arithmetic,
+                1_265.150_155_093_79,
+            );
+            close(
+                test.capability_at_limiting_time.vector,
+                1_265.150_155_093_79,
+            );
         }
     }
 
@@ -1305,7 +1311,7 @@ pub(crate) mod tests {
                 assert!(test.met);
                 assert_eq!(test.limiting_time_s, 10.0);
                 assert_eq!(test.operating_bound, Some(1200.0));
-                close(test.limiting_capability, 1054.291_795_911_49);
+                close(test.limiting_capability, 1_054.291_795_911_49);
             }
         }
         // Three equal margins, the first of them at 1 s: a definite time

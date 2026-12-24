@@ -163,11 +163,15 @@ impl CustomCurve {
     /// multiple at or below 1 operates at all), straight lines on log-log
     /// axes between the points, 0 s above the last point.
     ///
-    /// Accuracy: the time is exact for the multiple passed in. On a
-    /// segment that is almost vertical (two multiples that differ by less
-    /// than about one part in 10^6) the rounding of the multiple itself,
-    /// `I / I_low`, moves the time by more than the last places; the
-    /// result stays between the times of the two points.
+    /// Accuracy: on a segment from `(M1, t1)` to `(M2, t2)` a relative
+    /// change `e` of the multiple changes the time by the factor
+    /// `(t2 / t1)^(e / ln(M2 / M1))`. Where two multiples differ by less
+    /// than about one part in 10^6 (a segment that is almost vertical),
+    /// one unit in the last place of the current entered already moves
+    /// the time by more than its last places, and the time read is known
+    /// no better than that: double precision from the inputs on
+    /// (architecture 9.4) cannot give more. The result stays between the
+    /// times of the two points and never rises with the multiple.
     pub(super) fn read(&self, multiple: f64) -> (f64, CustomReading) {
         if multiple < self.first.multiple {
             return (

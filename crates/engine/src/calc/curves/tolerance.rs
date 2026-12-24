@@ -1612,6 +1612,39 @@ mod tests {
         assert!(far.current_for_time(1e-3).is_err());
     }
 
+    /// CURVES-C03. A segment that is almost vertical: points
+    /// (1.1, 100 s), (1.100000001, 1 s), (5, 0.5 s) on a pickup of 100 A
+    /// without tolerance, read at 110.00000005 A, the middle of the
+    /// segment. One unit in the last place of that current moves the
+    /// time by 6.5 parts in 10^7: in exact arithmetic on the neighbouring
+    /// numbers (50 digits) it is 10.000008788729414 s one unit below and
+    /// 9.999995700043762 s one unit above. Double precision cannot place
+    /// the time closer than that (architecture 9.4). The reading lies
+    /// between those two times and does not rise with the current.
+    #[test]
+    fn a_nearly_vertical_segment_is_read_within_one_unit_of_the_current() {
+        let fastest = fastest_of(
+            &custom(&[(1.1, 100.0), (1.100_000_001, 1.0), (5.0, 0.5)]),
+            100.0,
+            &percent(0.0, 0.0),
+            Some(&NO_TOLERANCE),
+        );
+        let current = 110.000_000_05_f64;
+        let below = f64::from_bits(current.to_bits() - 1);
+        let above = f64::from_bits(current.to_bits() + 1);
+        let time_s = fastest_time(&fastest, current);
+        assert!((9.999_995_700_043_762..=10.000_008_788_729_414).contains(&time_s));
+        assert!(fastest_time(&fastest, below) >= time_s);
+        assert!(fastest_time(&fastest, above) <= time_s);
+        assert!(matches!(
+            fastest.time_at(current).unwrap().detail,
+            FastestDetail::TimeTolerance {
+                custom: Some(CustomReading::Between { lower_index: 0, .. }),
+                ..
+            }
+        ));
+    }
+
     /// CURVES-C01. Where the equation overflows the operating time is not
     /// known; it is never the reason for which the element counts as
     /// slower than a test time. An `i2t` curve with 1.1 s at a reference
@@ -1625,10 +1658,7 @@ mod tests {
     /// 2.7575e159 A (196 300 A x sqrt(1.1 x 0.997887 x 1.797e308)).
     #[test]
     fn a_bound_decided_by_an_overflow_is_refused() {
-        let not_representable = [CurveIssue::new(
-            CurveInput::Curve,
-            Defect::NotRepresentable,
-        )];
+        let not_representable = [CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable)];
         let fastest = fastest_of(
             &i2t(1.1, f64::MAX),
             1963.0,

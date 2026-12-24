@@ -783,9 +783,9 @@ mod tests {
                 capability_series(&summed(voltage, &[(40.0, 0.85, &ends)], &[]), sum).unwrap();
             let found = pairs(&points);
             assert_eq!(found.len(), 2, "{found:?}");
-            close(found[0].0, 1265.150_155_093_79);
+            close(found[0].0, 1_265.150_155_093_79);
             assert_eq!(found[0].1, 1000.0);
-            close(found[1].0, 1265.150_155_093_79);
+            close(found[1].0, 1_265.150_155_093_79);
             assert_eq!(found[1].1, 0.01);
             assert_well_formed(&points);
         }

@@ -1186,6 +1186,23 @@ pub(super) mod tests {
         assert_eq!(limit_time_of(resolved.law()), 0.5 * f64::MAX);
     }
 
+    /// CURVES-C01. `M^p - 1` is given up to the largest number. A
+    /// `parametric` curve with p = 3 read at M = 1e102: M^3 - 1 = 1e306
+    /// is representable, although its product with 3 ln M, an
+    /// intermediate value of the calculation, is not. With a = 1 s, b = 0
+    /// and a time dial of 1e300 the time is 1e300 / 1e306 = 1e-6 s; it
+    /// was read as 0 s. The tolerance is that of a power with an exponent
+    /// of 704: one part in 10^12.
+    #[test]
+    fn the_power_is_given_up_to_the_largest_number() {
+        let curve = parametric(1e300, 1.0, 0.0, 3.0);
+        let time_s = time(&curve, 1e102);
+        assert!(((time_s - 1e-6) / 1e-6).abs() < 1e-12, "actual {time_s:e}");
+        // Above the largest number the power is infinite and the time is
+        // the one the curve approaches, here 0 s.
+        assert_eq!(time(&curve, 1e103), 0.0);
+    }
+
     #[test]
     fn element_without_a_curve() {
         for kind in [

@@ -159,12 +159,11 @@ impl RestraintCurve {
 
 /// The multiple at `voltage_pu` on the straight line from `lower` to
 /// `upper`, with `lower.voltage_pu < voltage_pu < upper.voltage_pu`. Kept
-/// between the two multiples against the rounding of the arithmetic.
+/// at or below the upper multiple against the rounding of the arithmetic;
+/// it cannot fall below the lower one, to which nothing negative is added.
 fn on_the_line(lower: RestraintPoint, upper: RestraintPoint, voltage_pu: f64) -> f64 {
     let fraction = (voltage_pu - lower.voltage_pu) / (upper.voltage_pu - lower.voltage_pu);
-    (lower.multiple + (upper.multiple - lower.multiple) * fraction)
-        .max(lower.multiple)
-        .min(upper.multiple)
+    (lower.multiple + (upper.multiple - lower.multiple) * fraction).min(upper.multiple)
 }
 
 #[cfg(test)]

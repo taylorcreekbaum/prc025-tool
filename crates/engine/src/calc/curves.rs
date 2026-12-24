@@ -43,6 +43,10 @@
 //!   number: an infinite operating time is [`Operation::DoesNotOperate`],
 //!   an unbounded current is [`FastestBoundary::NeverWithin`]. A negative
 //!   zero that is entered is read as zero.
+//! - An operating time that is not representable with the values entered
+//!   (the equation overflows) is not known. It is refused wherever it
+//!   would decide a result, at `function.curve`, and is never read as a
+//!   long time.
 //! - Nothing is rounded here: rounding for display is the business of
 //!   architecture 17.4.
 //! - Logarithms and powers are calculated by the functions of the module

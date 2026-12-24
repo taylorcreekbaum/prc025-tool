@@ -62,7 +62,8 @@ pub struct Exclusion6Check {
     /// element does not operate at that current.
     pub time_holds: bool,
     /// The family is extremely inverse and both conditions hold: the
-    /// check is `verified`. Otherwise the element is not excluded.
+    /// check is `verified`. With that family and a condition that does
+    /// not hold it is `failed` and the element is evaluated.
     pub holds: bool,
 }
 
@@ -76,9 +77,9 @@ pub struct Exclusion6Check {
 /// Whether the exclusion applies to the element (a 51 of the application
 /// `syncGenerator` with an extremely inverse curve) is decided before
 /// this check: the type of the element and its application are not known
-/// here. The family of the curve is, and it is part of the result
-/// (CURVES-C10): the check holds for no curve of another family, also
-/// when the order is not kept.
+/// here. The family of the curve is known, and it is part of the result:
+/// the check holds for no curve of another family, whatever was decided
+/// before it (CURVES-C10).
 ///
 /// Errors: no unit (missing); a nameplate rating or a rated voltage that
 /// is not finite or not greater than 0, with the position of the unit; a
