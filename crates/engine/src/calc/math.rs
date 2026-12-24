@@ -21,10 +21,11 @@
 //!
 //! Accuracy, measured against a calculation with 60-digit decimals over the
 //! ranges the kernels use: every function is within one unit in the last
-//! place of the true value. None is correctly rounded in every case. The tests below hold, for each function, the bit pattern
-//! that `libm` returns at a list of arguments beside the correctly rounded
-//! one: a change of the implementation shows there before it shows in a
-//! result.
+//! place of the true value (largest error found: 0.86 of a unit, for the
+//! hypotenuse). None is correctly rounded in every case. The tests below
+//! hold, for each function, the bit pattern that `libm` returns at a list
+//! of arguments beside the correctly rounded one: a change of the
+//! implementation shows there before it shows in a result.
 
 /// Natural logarithm of `x`. Negative infinity for 0, NaN for a negative
 /// argument.
@@ -379,10 +380,9 @@ mod tests {
     /// double nearest to it. `serde_json` does so with its feature
     /// `float_roundtrip`, which the manifest of the engine switches on;
     /// without it each of these numbers arrives one unit in the last place
-    /// away, on every platform alike. The first two
-    /// are typed numbers, the third is the shortest decimal of a double,
-    /// as the tool writes it. Bit patterns: the nearest double by exact
-    /// fractions.
+    /// away, on every platform alike. The first two are typed numbers, the
+    /// third is the shortest decimal of a double, as the tool writes it.
+    /// Bit patterns: the nearest double by exact fractions.
     #[test]
     fn a_decimal_of_a_project_file_is_read_as_the_nearest_double() {
         for (text, bits) in [
@@ -449,19 +449,41 @@ mod tests {
         }
     }
 
+    /// The methods of `f64` that go to the mathematics library of the
+    /// platform.
+    const PLATFORM_FUNCTIONS: [&str; 31] = [
+        "powf", "powi", "ln", "ln_1p", "log", "log2", "log10", "exp", "exp2", "exp_m1", "sin",
+        "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh",
+        "acosh", "atanh", "hypot", "cbrt", "mul_add", "gamma", "ln_gamma", "erf", "erfc",
+    ];
+
+    /// The functions of the platform library that a line of source calls:
+    /// as a method, `x.name(`, or by its path, `f64::name`. What follows
+    /// `//` on the line is a comment and is not read.
+    fn platform_calls(line: &str) -> Vec<&'static str> {
+        let code = line.split("//").next().unwrap_or("");
+        let by_path = |form: &str| {
+            code.match_indices(form).any(|(at, _)| {
+                // `f64::exp` and not `f64::exp_m1` or a constant.
+                !code[at + form.len()..]
+                    .starts_with(|next: char| next.is_alphanumeric() || next == '_')
+            })
+        };
+        (PLATFORM_FUNCTIONS.into_iter())
+            .filter(|name| {
+                code.contains(&format!(".{name}("))
+                    || by_path(&format!("f64::{name}"))
+                    || by_path(&format!("f32::{name}"))
+            })
+            .collect()
+    }
+
     /// Rules, sections 2 and 9.4: nothing comes from the mathematics
     /// library of the platform. Every source file of the engine is read,
     /// its tests included; a call of one of the methods of `f64` that go to
-    /// that library, as `x.name(` or as `f64::name`, fails the test. What
-    /// follows `//` on a line is a comment and is not read.
+    /// that library fails the test.
     #[test]
     fn no_function_of_the_platform_library_is_called() {
-        const NAMES: [&str; 31] = [
-            "powf", "powi", "ln", "ln_1p", "log", "log2", "log10", "exp", "exp2", "exp_m1", "sin",
-            "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh",
-            "asinh", "acosh", "atanh", "hypot", "cbrt", "mul_add", "gamma", "ln_gamma", "erf",
-            "erfc",
-        ];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut files = Vec::new();
         sources(&root, &mut files);
@@ -470,25 +492,12 @@ mod tests {
         for path in &files {
             let source = std::fs::read_to_string(path).unwrap();
             for (number, line) in source.lines().enumerate() {
-                let code = line.split("//").next().unwrap_or("");
-                for name in NAMES {
-                    let method = format!(".{name}(");
-                    let on_f64 = format!("f64::{name}");
-                    let on_f32 = format!("f32::{name}");
-                    let path_form = |form: &str| {
-                        code.match_indices(form).any(|(at, _)| {
-                            // `f64::exp` and not `f64::exp_m1` or a constant.
-                            !code[at + form.len()..]
-                                .starts_with(|next: char| next.is_alphanumeric() || next == '_')
-                        })
-                    };
-                    if code.contains(&method) || path_form(&on_f64) || path_form(&on_f32) {
-                        found.push(format!(
-                            "{}:{}: {name}",
-                            path.strip_prefix(&root).unwrap_or(path).display(),
-                            number + 1
-                        ));
-                    }
+                for name in platform_calls(line) {
+                    found.push(format!(
+                        "{}:{}: {name}",
+                        path.strip_prefix(&root).unwrap_or(path).display(),
+                        number + 1
+                    ));
                 }
             }
         }
@@ -496,14 +505,21 @@ mod tests {
             found.is_empty(),
             "functions of the platform library, to be replaced by calc::math: {found:#?}"
         );
-        // The reading itself: it finds the forms it is written for.
-        let finds = |code: &str| {
-            NAMES.iter().any(|name| {
-                code.contains(&format!(".{name}(")) || code.contains(&format!("f64::{name}"))
-            })
-        };
-        assert!(finds(&["x", "powf(y)"].join(".")));
-        assert!(finds(&["values.map(f64", "ln)"].join("::")));
-        assert!(!finds("math::ln(x) + libm::log(x) + x.sqrt() + x.abs()"));
+        // The reading itself finds the forms it is written for. The lines
+        // are put together here, so that this file does not hold them.
+        let method = |name: &str| ["let y = x", &format!("{name}(2.0);")].join(".");
+        let path = |name: &str| ["values.map(f64", &format!("{name})")].join("::");
+        for name in PLATFORM_FUNCTIONS {
+            assert_eq!(platform_calls(&method(name)), [name]);
+            assert_eq!(platform_calls(&path(name)), [name]);
+        }
+        assert_eq!(platform_calls(&["a", "sin_cos()"].join(".")), ["sin_cos"]);
+        for clean in [
+            "math::ln(x) + libm::log(x) + x.sqrt() + x.abs()",
+            "let limit = f64::EPSILON * x.to_radians().max(f64::MIN_POSITIVE);",
+            "value.expect(\"a number\").explain(); // was x.ln() before",
+        ] {
+            assert!(platform_calls(clean).is_empty(), "{clean}");
+        }
     }
 }
