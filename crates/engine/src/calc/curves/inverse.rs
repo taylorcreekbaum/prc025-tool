@@ -5,7 +5,6 @@
 use crate::calc::compare::is_above;
 
 use super::custom::CustomCurve;
-use super::error::{CurveError, CurveInput, Defect};
 use super::time::{CurveLaw, ResolvedCurve, FIRST_MULTIPLE_ABOVE_PICKUP};
 use super::tolerance::TimeMargin;
 
@@ -43,55 +42,36 @@ pub(super) enum TimeBoundary {
 /// and the largest number (or between two points of a custom curve), which
 /// ends on two adjacent numbers after at most 64 evaluations.
 ///
-/// Errors: the boundary rests on an operating time that is not
-/// representable. Where the equation overflows with the values entered the
-/// time is unknown, not long: it is never the reason for which the element
-/// counts as slower than `time_s`.
+/// The time of a resolved curve is a finite number at every multiple of
+/// that range (architecture 19.3, item 9): no boundary rests on a time
+/// that the equation cannot represent.
 pub(super) fn boundary_multiple(
     curve: &ResolvedCurve,
     margin: &TimeMargin,
     time_s: f64,
-) -> Result<TimeBoundary, CurveError> {
+) -> TimeBoundary {
     match curve.law() {
         CurveLaw::DefiniteTime { delay_s } => {
             if is_above(margin.fastest(*delay_s), time_s) {
-                Ok(TimeBoundary::NeverWithin)
+                TimeBoundary::NeverWithin
             } else {
-                Ok(TimeBoundary::AtPickup)
+                TimeBoundary::AtPickup
             }
         }
-        CurveLaw::Points { nominal, .. } => Ok(boundary_of_points(nominal, margin, time_s)),
+        CurveLaw::Points { nominal, .. } => boundary_of_points(nominal, margin, time_s),
         CurveLaw::InversePower { .. } | CurveLaw::Rational { .. } | CurveLaw::I2t { .. } => {
             // The time of these laws falls as the multiple rises.
             let nominal = |multiple: f64| curve.time_above_pickup(multiple).0;
             let is_slower = |multiple: f64| is_above(margin.fastest(nominal(multiple)), time_s);
             if !is_slower(FIRST_MULTIPLE_ABOVE_PICKUP) {
-                return Ok(TimeBoundary::AtPickup);
-            }
-            // The boundary, and the largest multiple at which the element
-            // was found slower than `time_s`: the largest number when it
-            // is slower there, otherwise the number just below the
-            // boundary, on which the bisection ended.
-            let (boundary, slower) = if is_slower(f64::MAX) {
-                (TimeBoundary::NeverWithin, f64::MAX)
+                TimeBoundary::AtPickup
+            } else if is_slower(f64::MAX) {
+                TimeBoundary::NeverWithin
             } else {
-                let multiple = bisect(FIRST_MULTIPLE_ABOVE_PICKUP, f64::MAX, is_slower);
-                (
-                    TimeBoundary::At { multiple },
-                    f64::from_bits(multiple.to_bits() - 1),
-                )
-            };
-            // An overflow of the equation reads as an infinite time, which
-            // counts as slower. That is sound while a finite time decides:
-            // the time falls as the multiple rises, so every multiple
-            // below a finite slower time is slower too. A boundary that
-            // the overflow itself decides is refused: the time there is
-            // not known, and with a large `minusSeconds` the fastest time
-            // can be 0 s (CURVES-C01).
-            if !nominal(slower).is_finite() {
-                return Err(CurveError::of(CurveInput::Curve, Defect::NotRepresentable));
+                TimeBoundary::At {
+                    multiple: bisect(FIRST_MULTIPLE_ABOVE_PICKUP, f64::MAX, is_slower),
+                }
             }
-            Ok(boundary)
         }
     }
 }
@@ -168,7 +148,7 @@ mod tests {
     use crate::model::CurveFamily as F;
 
     fn boundary(curve: &ResolvedCurve, time_s: f64) -> TimeBoundary {
-        boundary_multiple(curve, &TimeMargin::NONE, time_s).expect("a representable time")
+        boundary_multiple(curve, &TimeMargin::NONE, time_s)
     }
 
     fn at(curve: &ResolvedCurve, time_s: f64) -> f64 {
@@ -283,9 +263,6 @@ mod tests {
         assert_eq!(boundary(&curve, 360.0), TimeBoundary::AtPickup);
         assert_eq!(boundary(&curve, 1e6), TimeBoundary::AtPickup);
         close(at(&curve, 90.0), 2.0, 1e-11);
-        // A reference time of 0 s: operation without delay everywhere.
-        let curve = resolve_curve(&i2t(0.0, 6.0)).unwrap();
-        assert_eq!(boundary(&curve, 1e-9), TimeBoundary::AtPickup);
     }
 
     #[test]

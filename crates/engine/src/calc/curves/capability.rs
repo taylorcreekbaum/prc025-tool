@@ -55,9 +55,8 @@ pub struct ResolvedCapability {
 /// names the point and the coordinate; the paths are those of the node of
 /// the resource.
 ///
-/// RULE-GAP: the rules do not say what an entered curve without a point
-/// is. Read here as not entered, a missing input, as the migration of
-/// architecture 19 does with an empty list of an older project.
+/// A curve entered without a point is a curve that is not entered
+/// (architecture 14.3, item 4, and 19.3, item 3): a missing input.
 pub fn resolve_capability(
     curve: Option<&CapabilityCurve>,
 ) -> Result<ResolvedCapability, CurveError> {
@@ -270,11 +269,11 @@ pub(super) fn amperes(mva: f64, kv: f64) -> f64 {
 /// current that is not representable. An issue about a resource or a
 /// device carries its position in the list.
 ///
-/// RULE-GAP: the rules speak of "every in-service asynchronous resource
-/// behind" and do not say what the capability is with none. An empty list
-/// of resources is refused here as a missing input: a capability of the
-/// reactive devices alone, or of nothing, would be a test that almost
-/// every setting passes.
+/// With no in-service asynchronous resource behind the element there is
+/// no capability to test against (architecture 14.4): an empty list of
+/// resources is a missing input, and Option 5b is `missingInputs`. A
+/// capability of the reactive devices alone, or of nothing, would be a
+/// test that almost every setting passes.
 pub fn summed_capability(
     voltage_kv: f64,
     resources: &[ResourceBehind<'_>],
@@ -412,15 +411,12 @@ impl SummedCapability {
 
     /// The test times of Option 5b (architecture 14.4), in increasing
     /// order: every breakpoint time of the summed capability greater than
-    /// 0, 900 s, and in every interval read as `logLog` 16 further times
-    /// equally spaced in `log(t)`. The last of them is 900 s.
-    ///
-    /// RULE-GAP: 14.4 lists every breakpoint time and also says that the
-    /// test ends at 900 s. Read here: a time above 900 s is not tested;
-    /// the capability beyond 900 s is the business of Exclusion 7. The 16
-    /// further times are taken in each interval between two consecutive
-    /// points of a curve entered as `logLog`, the first interval, which
-    /// is read as a step, excepted.
+    /// 0 and not greater than 900 s; 900 s; and, between every two
+    /// consecutive points of a curve entered as `logLog` (its first
+    /// interval, which is read as a step, excepted), 16 further times
+    /// equally spaced in `log(t)` inside the interval, those above 900 s
+    /// left out. The last test time is 900 s: the capability beyond it is
+    /// the business of Exclusion 7.
     pub fn test_times(&self) -> Vec<f64> {
         let mut times = self.breakpoint_times();
         for resource in &self.resources {
@@ -508,13 +504,11 @@ pub struct Option5bTest {
 /// clearance is the smallest margin, limited to 999, and the option is
 /// met when it is greater than 0.
 ///
-/// RULE-GAP: the rules do not say what is reported when the element
-/// cannot operate within any test time at any current (`I_op` unbounded
-/// throughout). Read here: the clearance is the limit, 999, and the
-/// limiting time is the end of the test, 900 s.
-///
-/// RULE-GAP: the rules do not say which test time is the limiting one
-/// when several have the same margin. Read here: the earliest.
+/// When the element cannot operate within any test time at any current
+/// (`I_op` unbounded throughout), the clearance is the limit, 999, the
+/// option is met and the limiting time is the end of the test, 900 s,
+/// with the capability just before it. Of several test times with the
+/// same margin the earliest is the limiting time (architecture 14.4).
 ///
 /// Errors: a current that is not representable.
 pub fn option_5b_test(

@@ -16,14 +16,14 @@ use super::time::{resolve_element_curve, Operation, ResolvedCurve, FIRST_MULTIPL
 /// the setting (catalogue): 0 or greater and less than 50.
 const PICKUP_PERCENT_RANGE: ValueRange = ValueRange::NON_NEGATIVE.below(50.0);
 /// Range of `pickupTolerance.noTripMultiple` and `.mustTripMultiple`,
-/// multiples of the setting (catalogue): greater than 0.
-const PICKUP_MULTIPLE_RANGE: ValueRange = ValueRange::POSITIVE;
+/// multiples of the setting (catalogue): greater than 0, at most 10.
+const PICKUP_MULTIPLE_RANGE: ValueRange = ValueRange::POSITIVE.up_to(10.0);
 /// Range of `timeTolerance.minusPercent`, percent of the operating time
 /// (catalogue): 0 or greater and less than 50.
 const TIME_PERCENT_RANGE: ValueRange = ValueRange::NON_NEGATIVE.below(50.0);
-/// Range of `timeTolerance.minusSeconds`, seconds (catalogue): 0 or
-/// greater.
-const TIME_SECONDS_RANGE: ValueRange = ValueRange::NON_NEGATIVE;
+/// Range of `timeTolerance.minusSeconds`, seconds (catalogue): 0 to
+/// 1 000 000.
+const TIME_SECONDS_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1_000_000.0);
 
 /// The form in which a bound of the pickup was stated.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -183,7 +183,7 @@ pub struct TimeMargin {
     /// `timeTolerance.minusPercent`: percent of the operating time, 0 or
     /// greater and less than 50.
     pub minus_percent: f64,
-    /// `timeTolerance.minusSeconds`: seconds, 0 or greater.
+    /// `timeTolerance.minusSeconds`: seconds, from 0 to 1 000 000.
     pub minus_seconds: f64,
 }
 
@@ -207,8 +207,9 @@ impl TimeMargin {
 /// are needed. A term that is not entered is a missing input at its own
 /// path, `timeTolerance.minusPercent` or `timeTolerance.minusSeconds`, and
 /// is never read as zero: read as zero it would raise `t_low`. The path
-/// `timeTolerance` is named only when the whole object is absent. Zero is
-/// a valid entry for both.
+/// `timeTolerance` is named only when the whole object is absent; an
+/// object entered without a value has both of its terms missing, each at
+/// its own path. Zero is a valid entry for both.
 fn time_margin(tolerance: Option<&TimeTolerance>) -> Result<TimeMargin, CurveError> {
     let Some(tolerance) = tolerance else {
         return Err(CurveError::of(CurveInput::TimeTolerance, Defect::Missing));
@@ -238,21 +239,25 @@ fn time_margin(tolerance: Option<&TimeTolerance>) -> Result<TimeMargin, CurveErr
 /// What the fastest operating time is derived from (architecture 14.2).
 #[derive(Debug, Clone, PartialEq)]
 pub enum FastestBasis {
-    /// The nominal curve read at `I / I_low` and made faster by the time
-    /// tolerance: `max(0, t(I / I_low) x (1 - minusPercent/100) -
-    /// minusSeconds)`.
+    /// The nominal curve read at `I / I_b` and made faster by the time
+    /// tolerance: `max(0, t(I / I_b) x (1 - minusPercent/100) -
+    /// minusSeconds)`. `I_b` is the lowest pickup `I_low`, or the pickup
+    /// setting where `I_low` lies above it.
     TimeTolerance {
         /// The two terms of the time tolerance, both applied.
         margin: TimeMargin,
     },
     /// A `custom` curve with `pointsLower`: the time read from
-    /// `pointsLower` at `I / I_pickup`, the time of its first point at
-    /// every lower multiple, 0 s above its last point. The time tolerance
-    /// is entered and is not applied.
+    /// `pointsLower` at `I / I_pickup` (the time of its first point at
+    /// every lower multiple, 0 s above its last point) and made faster by
+    /// the time tolerance like every other time.
     LowerPoints {
         /// The points of `pointsLower` (multiples of the pickup setting,
         /// seconds).
         lower: CustomCurve,
+        /// The two terms of the time tolerance, both applied. A list that
+        /// already states the fastest times has both entered as 0.
+        margin: TimeMargin,
     },
     /// An element that operates in 0 s at every current above pickup: the
     /// fastest time is 0 s above the lowest pickup, and no time tolerance
@@ -279,7 +284,9 @@ pub enum FastestDetail {
     BelowLowestPickup,
     /// From the nominal curve and the time tolerance.
     TimeTolerance {
-        /// `I / I_low`: the current as a multiple of the lowest pickup.
+        /// `I / I_b`: the current as a multiple of the current the curve
+        /// is read from, which is the lowest pickup, or the pickup setting
+        /// where the lowest pickup lies above it (architecture 14.2).
         multiple: f64,
         /// The nominal curve read at `multiple`, in seconds.
         nominal_time_s: f64,
@@ -288,13 +295,18 @@ pub enum FastestDetail {
         /// The time tolerance applied.
         margin: TimeMargin,
     },
-    /// From `pointsLower`.
+    /// From `pointsLower` and the time tolerance.
     LowerPoints {
         /// `I / I_pickup`: the current as a multiple of the pickup
         /// setting.
         multiple: f64,
+        /// The time read from `pointsLower` at `multiple`, in seconds,
+        /// before the time tolerance.
+        points_time_s: f64,
         /// How `pointsLower` was read.
         reading: CustomReading,
+        /// The time tolerance applied.
+        margin: TimeMargin,
     },
 }
 
@@ -318,15 +330,18 @@ impl FastestReading {
     /// for this current, when the time came from the points of a `custom`
     /// curve and the current lies above the last of them: the condition of
     /// `custom-curve-too-short`, which names this multiple (architecture
-    /// 14.1, rule 2). It is `I / I_low` for `points` and `I / I_pickup`
-    /// for `pointsLower`. `None` otherwise.
+    /// 14.1, rule 2). It is the multiple the list was read at: `I / I_b`
+    /// for `points` and `I / I_pickup` for `pointsLower` (architecture
+    /// 14.2). `None` otherwise.
     pub fn multiple_above_last_point(&self) -> Option<f64> {
         let (multiple, reading) = match self.detail {
             FastestDetail::BelowLowestPickup => return None,
             FastestDetail::TimeTolerance {
                 multiple, custom, ..
             } => (multiple, custom?),
-            FastestDetail::LowerPoints { multiple, reading } => (multiple, reading),
+            FastestDetail::LowerPoints {
+                multiple, reading, ..
+            } => (multiple, reading),
         };
         reading.is_above_last_point().then_some(multiple)
     }
@@ -376,16 +391,13 @@ impl FastestCharacteristic {
     /// favourable side has a default.
     ///
     /// Both terms of the time tolerance are needed for every time-delayed
-    /// element (architecture 14.4 and both rows of 15), also for a
-    /// `custom` curve with `pointsLower`, whose fastest time is read from
-    /// those points and not from the tolerance (14.2). They are not needed,
-    /// and not read, for an element that operates in 0 s: an instantaneous
-    /// element without a curve, or a definite time entered as 0.
-    ///
-    /// RULE-GAP: where the curve itself cannot be used the rules do not
-    /// say whether the time tolerance is asked for. It is, so that the
-    /// user sees the whole list at once. An `i2t` curve with a time of 0 s
-    /// counts as time-delayed, the direction in which nothing is assumed.
+    /// element (architecture 14.2, 14.4 and both rows of 15), also for a
+    /// `custom` curve with `pointsLower`: they are applied to the time
+    /// read from those points. They are not needed, and not read, for an
+    /// element that operates in 0 s: an instantaneous element without a
+    /// curve, or a definite time entered as 0. Where the curve itself
+    /// cannot be used the time tolerance is asked for all the same
+    /// (architecture 14.4), so that the user sees the whole list at once.
     pub fn new(
         curve: Option<&TimeCurve>,
         kind: Option<OvercurrentKind>,
@@ -403,15 +415,16 @@ impl FastestCharacteristic {
             Some(FastestBasis::Instantaneous)
         } else {
             let margin = issues.take(time_margin(time_tolerance));
-            match resolved
+            let lower = resolved
                 .as_ref()
-                .and_then(ResolvedCurve::custom_points_lower)
-            {
-                Some(lower) => Some(FastestBasis::LowerPoints {
+                .and_then(ResolvedCurve::custom_points_lower);
+            margin.map(|margin| match lower {
+                Some(lower) => FastestBasis::LowerPoints {
                     lower: lower.clone(),
-                }),
-                None => margin.map(|margin| FastestBasis::TimeTolerance { margin }),
-            }
+                    margin,
+                },
+                None => FastestBasis::TimeTolerance { margin },
+            })
         };
         let characteristic = match (resolved, lowest, basis) {
             (Some(curve), Some(lowest), Some(basis)) => Some(Self {
@@ -444,12 +457,30 @@ impl FastestCharacteristic {
         &self.basis
     }
 
-    /// The time tolerance applied to the nominal curve:
-    /// [`TimeMargin::NONE`] where none is applied.
+    /// The time tolerance applied to the time read from the curve:
+    /// [`TimeMargin::NONE`] for an instantaneous element, which has none.
     pub(super) fn margin(&self) -> TimeMargin {
         match &self.basis {
-            FastestBasis::TimeTolerance { margin } => *margin,
-            FastestBasis::LowerPoints { .. } | FastestBasis::Instantaneous => TimeMargin::NONE,
+            FastestBasis::TimeTolerance { margin } | FastestBasis::LowerPoints { margin, .. } => {
+                *margin
+            }
+            FastestBasis::Instantaneous => TimeMargin::NONE,
+        }
+    }
+
+    /// The current `I_b` from which the multiples of the curve are counted
+    /// when the fastest time is read (architecture 14.2), in the unit of
+    /// the pickup. For the nominal curve it is the lowest pickup `I_low`:
+    /// the curve moves down with the pickup. Where `I_low` lies above the
+    /// setting (a band with `noTripMultiple` above 1) it is the setting:
+    /// the curve is not moved to higher currents, which would read every
+    /// time longer. `pointsLower` is entered in multiples of the setting.
+    pub(super) fn curve_base(&self) -> f64 {
+        match &self.basis {
+            FastestBasis::LowerPoints { .. } => self.lowest.pickup,
+            FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous => {
+                self.lowest.current.min(self.lowest.pickup)
+            }
         }
     }
 
@@ -459,8 +490,8 @@ impl FastestCharacteristic {
     /// current equal to `I_low` by the rule of architecture 10.2 does not
     /// operate.
     ///
-    /// Errors: `current` not finite or negative; a multiple or a time that
-    /// is not representable with the values entered.
+    /// Errors: `current` not finite or negative; a multiple that is not
+    /// representable (the quotient of the current and the pickup).
     pub fn time_at(&self, current: f64) -> Result<FastestReading, CurveError> {
         let current = check_argument(CurveInput::Current, current, ValueRange::NON_NEGATIVE)?;
         let lowest_pickup = self.lowest.current;
@@ -472,28 +503,31 @@ impl FastestCharacteristic {
                 detail: FastestDetail::BelowLowestPickup,
             });
         }
+        let margin = self.margin();
+        let multiple = check_argument(
+            CurveInput::Multiple,
+            current / self.curve_base(),
+            ValueRange::NON_NEGATIVE,
+        )?;
         let (time_s, detail) = match &self.basis {
-            FastestBasis::LowerPoints { lower } => {
-                let multiple = check_argument(
-                    CurveInput::Multiple,
-                    current / self.lowest.pickup,
-                    ValueRange::NON_NEGATIVE,
-                )?;
-                let (time_s, reading) = lower.read(multiple);
-                (time_s, FastestDetail::LowerPoints { multiple, reading })
+            FastestBasis::LowerPoints { lower, .. } => {
+                let (points_time_s, reading) = lower.read(multiple);
+                (
+                    margin.fastest(points_time_s),
+                    FastestDetail::LowerPoints {
+                        multiple,
+                        points_time_s,
+                        reading,
+                        margin,
+                    },
+                )
             }
             FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous => {
-                let margin = self.margin();
-                // The current is above `I_low`; the quotient is kept above
-                // 1 against the rounding of the division.
-                let multiple = check_argument(
-                    CurveInput::Multiple,
-                    current / lowest_pickup,
-                    ValueRange::NON_NEGATIVE,
-                )?
-                .max(FIRST_MULTIPLE_ABOVE_PICKUP);
+                // The current is above `I_low` and `I_b` is not above
+                // `I_low`; the quotient is kept above 1 against the
+                // rounding of the division.
+                let multiple = multiple.max(FIRST_MULTIPLE_ABOVE_PICKUP);
                 let (nominal_time_s, custom) = self.curve.time_above_pickup(multiple);
-                let nominal_time_s = finite_result(CurveInput::Curve, nominal_time_s)?;
                 (
                     margin.fastest(nominal_time_s),
                     FastestDetail::TimeTolerance {
@@ -508,9 +542,7 @@ impl FastestCharacteristic {
         Ok(FastestReading {
             current,
             lowest_pickup,
-            operation: Operation::Operates {
-                time_s: finite_result(CurveInput::Curve, time_s)?,
-            },
+            operation: Operation::Operates { time_s },
             detail,
         })
     }
@@ -522,22 +554,18 @@ impl FastestCharacteristic {
     /// greater, so the element can operate within `tau` there.
     ///
     /// Errors: `time_s` not finite or not greater than 0 (the test times
-    /// of 14.4 are greater than 0); a current that is not representable; a
-    /// bound that rests on an operating time that is not representable
-    /// (the equation overflows with the values entered where the bound
-    /// would lie), reported at `function.curve`.
+    /// of 14.4 are greater than 0); a current that is not representable.
     pub fn current_for_time(&self, time_s: f64) -> Result<FastestBoundary, CurveError> {
         let time_s = check_argument(CurveInput::Time, time_s, ValueRange::POSITIVE)?;
         let lowest_pickup = self.lowest.current;
-        let (boundary, base) = match &self.basis {
-            FastestBasis::LowerPoints { lower } => (
-                boundary_of_points(lower, &TimeMargin::NONE, time_s),
-                self.lowest.pickup,
-            ),
-            FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous => (
-                boundary_multiple(&self.curve, &self.margin(), time_s)?,
-                lowest_pickup,
-            ),
+        let base = self.curve_base();
+        let boundary = match &self.basis {
+            FastestBasis::LowerPoints { lower, margin } => {
+                boundary_of_points(lower, margin, time_s)
+            }
+            FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous => {
+                boundary_multiple(&self.curve, &self.margin(), time_s)
+            }
         };
         let at_lowest_pickup = FastestBoundary::At {
             current: lowest_pickup,
@@ -551,8 +579,10 @@ impl FastestCharacteristic {
         if is_above(current, lowest_pickup) {
             Ok(FastestBoundary::At { current })
         } else {
-            // `pointsLower` passes the time at a current that the element
-            // cannot pick up at: the boundary is the lowest pickup.
+            // The curve passes the time at a current that the element
+            // cannot pick up at (`pointsLower`, or a curve read in
+            // multiples of the setting below `I_low`): the boundary is the
+            // lowest pickup.
             Ok(at_lowest_pickup)
         }
     }

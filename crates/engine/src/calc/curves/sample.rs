@@ -43,12 +43,11 @@ const MAX_TIME_S: f64 = 1000.0;
 /// element (the effective pickup `I_eff`). An empty list means that
 /// nothing of the curve lies inside the range of times.
 ///
-/// RULE-GAP: "times limited to the range 0.01 s to 1000 s" does not say
-/// how. Read here: a part slower than 1000 s is not drawn, and the series
-/// begins where the curve passes 1000 s (a line at 1000 s would show an
-/// operating time the element does not have); a part faster than 0.01 s
-/// is drawn at 0.01 s from where the curve passes it, as the same section
-/// draws an instantaneous element.
+/// "Limited to the range 0.01 s to 1000 s" (architecture 17.5): a part
+/// slower than 1000 s is not drawn, and the series begins where the curve
+/// passes 1000 s (a line at 1000 s would show an operating time the
+/// element does not have); a part faster than 0.01 s is drawn at 0.01 s
+/// from where the curve passes it, as an instantaneous element is drawn.
 ///
 /// Errors: `pickup` not finite or not greater than 0; a current that is
 /// not representable.
@@ -73,41 +72,35 @@ pub fn nominal_series(curve: &ResolvedCurve, pickup: f64) -> Result<Vec<TccPoint
 
 /// The points of the series `lowerTolerance` of the time-current plot
 /// (architecture 17.5): the fastest characteristic of an element
-/// (architecture 14.2), drawn with the lowest pickup `I_low` and the
-/// fastest time, in the unit of the pickup (primary amperes), ordered by
-/// increasing current. The shapes are those of [`nominal_series`]; with
-/// `pointsLower` the horizontal line at the time of its first point starts
-/// at 1.03 times `I_low` and the points are at their multiples of the
+/// (architecture 14.2), in the unit of the pickup (primary amperes),
+/// ordered by increasing current. The shapes are those of
+/// [`nominal_series`]. The series covers 1.03 to 40 times the lowest
+/// pickup `I_low`, so that it shows the part between `I_low` and the
+/// setting, where the fastest characteristic operates and the nominal one
+/// does not. The times are the fastest times, read at the multiples of
+/// `I_b` (architecture 14.2): with `pointsLower`, and with a band above
+/// the setting, the points of the curve stand at their multiples of the
 /// pickup setting.
-///
-/// RULE-GAP: 17.5 gives the range of an inverse curve as 1.03 to 40 times
-/// "the pickup" and says that this series is drawn with the lowest
-/// pickup. Read here as 1.03 to 40 times `I_low`, so that the series
-/// shows the part between `I_low` and the setting, where the fastest
-/// characteristic operates and the nominal one does not.
 ///
 /// Errors: a current that is not representable.
 pub fn fastest_series(fastest: &FastestCharacteristic) -> Result<Vec<TccPoint>, CurveError> {
     let lowest = fastest.lowest_pickup().current;
-    let pickup = fastest.pickup();
+    let base = fastest.curve_base();
     let margin = fastest.margin();
     let curve = fastest.curve();
-    if let FastestBasis::LowerPoints { lower } = fastest.basis() {
-        // Positions in multiples of the pickup setting, in which
-        // `pointsLower` is entered.
-        let position = |multiple: f64| {
-            check_argument(
-                CurveInput::Pickup,
-                multiple * lowest / pickup,
-                ValueRange::POSITIVE,
-            )
-        };
-        let time = |multiple: f64| lower.read(multiple).0;
+    // A multiple of `I_low` as a multiple of `I_b`, in which the curve is
+    // read. The factor is exactly 1 where the two are the same current.
+    let factor = check_argument(CurveInput::Pickup, lowest / base, ValueRange::POSITIVE)?;
+    let position = |multiple: f64| {
+        check_argument(CurveInput::Pickup, multiple * factor, ValueRange::POSITIVE)
+    };
+    if let FastestBasis::LowerPoints { lower, .. } = fastest.basis() {
+        let time = |multiple: f64| margin.fastest(lower.read(multiple).0);
         return custom(
             lower,
             position(FROM_MULTIPLE)?,
             position(TO_MULTIPLE)?,
-            pickup,
+            base,
             &time,
         );
     }
@@ -115,7 +108,13 @@ pub fn fastest_series(fastest: &FastestCharacteristic) -> Result<Vec<TccPoint>, 
         CurveLaw::DefiniteTime { delay_s } => step(lowest, margin.fastest(*delay_s)),
         CurveLaw::Points { nominal, .. } => {
             let time = |multiple: f64| margin.fastest(nominal.read(multiple).0);
-            custom(nominal, FROM_MULTIPLE, TO_MULTIPLE, lowest, &time)
+            custom(
+                nominal,
+                position(FROM_MULTIPLE)?,
+                position(TO_MULTIPLE)?,
+                base,
+                &time,
+            )
         }
         CurveLaw::InversePower { .. } | CurveLaw::Rational { .. } | CurveLaw::I2t { .. } => {
             let time = |multiple: f64| {
@@ -125,7 +124,11 @@ pub fn fastest_series(fastest: &FastestCharacteristic) -> Result<Vec<TccPoint>, 
                         .0,
                 )
             };
-            trace(&log_grid(), lowest, &time, false)
+            let mut knots = Vec::with_capacity(log_grid().len());
+            for multiple in log_grid() {
+                knots.push(position(multiple)?);
+            }
+            trace(&knots, base, &time, false)
         }
     }
 }
@@ -222,14 +225,13 @@ fn step(base: f64, delay_s: f64) -> Result<Vec<TccPoint>, CurveError> {
 /// the vertical line after the last point (architecture 17.5 and 14.1).
 /// `time` reads the curve at a multiple of `scale`.
 ///
-/// RULE-GAP: 17.5 describes the series for a range that contains the
-/// whole list of points. Read here for the other cases: a range that
-/// begins after the first point or ends before the last one begins or
-/// ends on the curve at that multiple; after the vertical line at the
-/// last point nothing more is drawn, as written; a range that lies wholly
-/// above the last point, where the element is taken to operate without
-/// delay, is drawn as a horizontal line at 0.01 s, as an instantaneous
-/// element is.
+/// Architecture 17.5 for a range that does not contain the whole list of
+/// points: a range that begins after the first point or ends before the
+/// last one begins or ends on the curve at that multiple; after the
+/// vertical line at the last point nothing more is drawn; a range that
+/// lies wholly above the last point, where the element is taken to
+/// operate without delay, is drawn as a horizontal line at 0.01 s, as an
+/// instantaneous element is.
 fn custom(
     points: &CustomCurve,
     from: f64,

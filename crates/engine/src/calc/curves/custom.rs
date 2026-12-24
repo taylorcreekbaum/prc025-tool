@@ -11,6 +11,12 @@ use super::error::{Coordinate, CurveError, CurveInput, CurveIssue, Defect, Issue
 /// `custom-curve-starts-above-pickup` (architecture 14.1, rule 1): the
 /// warning is raised when the first multiple is greater than this value.
 const START_WARNING_MULTIPLE: f64 = 1.1;
+/// Range of the multiple of a point of `points` and of `pointsLower`
+/// (catalogue): greater than 1, at most 1000.
+const MULTIPLE_RANGE: ValueRange = ValueRange::above(1.0).up_to(1000.0);
+/// Range of the time of a point of `points` and of `pointsLower`, seconds
+/// (catalogue): greater than 0, at most 1 000 000.
+const TIME_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1_000_000.0);
 
 /// How a custom curve was read at a multiple of pickup (architecture 14.1).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,8 +62,9 @@ impl CustomReading {
 }
 
 /// A valid list of points of a custom time curve (architecture 14.1 and
-/// 19.3): at least one point, multiples of pickup greater than 1 and
-/// strictly increasing, times in seconds positive and not increasing.
+/// 19.3, items 4 and 9): at least one point, multiples of pickup greater
+/// than 1, at most 1000 and strictly increasing, times in seconds greater
+/// than 0, at most 1 000 000 and not increasing.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CustomCurve {
     points: Vec<CurvePoint>,
@@ -69,15 +76,16 @@ impl CustomCurve {
     /// Checks `points` against the rule of architecture 19.3 for custom
     /// curves. `input` is the list they were read from
     /// ([`CurveInput::Points`] or [`CurveInput::PointsLower`]) and is named
-    /// in the issues. An empty list is a missing input; every other
-    /// violation is an invalid input naming the point and its coordinate.
+    /// in the issues. A list without a point is a list that is not entered
+    /// (architecture 19.3, item 3): a missing input. Every other violation
+    /// is an invalid input naming the point and its coordinate.
     pub(super) fn new(points: &[CurvePoint], input: CurveInput) -> Result<Self, CurveError> {
         let (Some(first), Some(last)) = (points.first().copied(), points.last().copied()) else {
             return Err(CurveError::of(input, Defect::Missing));
         };
         let mut issues = Issues::new();
         for (index, point) in points.iter().enumerate() {
-            if let Err(defect) = super::error::check_value(point.multiple, ValueRange::above(1.0)) {
+            if let Err(defect) = super::error::check_value(point.multiple, MULTIPLE_RANGE) {
                 issues.push(CurveIssue::at_point(
                     input,
                     index,
@@ -85,7 +93,7 @@ impl CustomCurve {
                     defect,
                 ));
             }
-            if let Err(defect) = super::error::check_value(point.time_s, ValueRange::POSITIVE) {
+            if let Err(defect) = super::error::check_value(point.time_s, TIME_RANGE) {
                 issues.push(CurveIssue::at_point(
                     input,
                     index,

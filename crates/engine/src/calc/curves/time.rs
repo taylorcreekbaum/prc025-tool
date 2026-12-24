@@ -6,7 +6,7 @@ use crate::model::{CurveFamily, OvercurrentKind, TimeCurve};
 
 use super::custom::{CustomCurve, CustomReading};
 use super::error::{
-    check_argument, finite_result, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange,
+    check_argument, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange,
 };
 
 /// The equation of a curve family as written in the table of architecture
@@ -93,27 +93,30 @@ fn family_equation(family: CurveFamily) -> FamilyEquation {
 pub enum CurveLaw {
     /// `t = delay_s` for `M > 1`; 0 is instantaneous.
     DefiniteTime {
-        /// The delay `definiteTimeS`, in seconds, zero or greater.
+        /// The delay `definiteTimeS`, in seconds, from 0 to 1 000 000.
         delay_s: f64,
     },
     /// `t = TD x (a / (M^p - 1) + b)`: the IEEE, IEC and SEL families
     /// with the constants of architecture 14.1, and the `parametric`
     /// family with the constants entered.
     InversePower {
-        /// The time dial `TD` as entered, greater than 0, without unit.
+        /// The time dial `TD` as entered, greater than 0 and at most
+        /// 10 000, without unit.
         time_dial: f64,
-        /// Constant `a`, greater than 0, in seconds per unit of time dial.
+        /// Constant `a`, greater than 0 and at most 100 000, in seconds
+        /// per unit of time dial.
         a: f64,
-        /// Constant `b`, zero or greater, in seconds per unit of time
+        /// Constant `b`, from 0 to 100 000, in seconds per unit of time
         /// dial.
         b: f64,
-        /// Exponent `p`, greater than 0, without unit.
+        /// Exponent `p`, from 0.001 to 100, without unit.
         p: f64,
     },
     /// `t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)` with the
     /// constants of a GE IAC or GE ANSI family.
     Rational {
-        /// The time dial `TD` as entered, greater than 0, without unit.
+        /// The time dial `TD` as entered, greater than 0 and at most
+        /// 10 000, without unit.
         time_dial: f64,
         /// Constant `A`, in seconds per unit of time dial.
         a: f64,
@@ -129,18 +132,20 @@ pub enum CurveLaw {
     /// `t = reference_time_s x (reference_multiple / M)^2`.
     I2t {
         /// `definiteTimeS`: the time at the reference multiple, in
-        /// seconds, zero or greater.
+        /// seconds, greater than 0 and at most 1 000 000.
         reference_time_s: f64,
         /// `referenceMultiple`: the multiple of pickup at which the time
-        /// is `reference_time_s`, greater than 0.
+        /// is `reference_time_s`, greater than 0 and at most 1000.
         reference_multiple: f64,
     },
     /// Points entered by the user (family `custom`).
     Points {
         /// The nominal curve, from `points`.
         nominal: CustomCurve,
-        /// The fastest curve of architecture 14.2, from `pointsLower`;
-        /// `None` when that list is empty.
+        /// The fastest points of architecture 14.2, from `pointsLower`;
+        /// `None` when that list is empty. Nowhere slower than `nominal`
+        /// over the multiples that both lists cover (architecture 19.3,
+        /// item 4).
         lower: Option<CustomCurve>,
     },
 }
@@ -219,31 +224,39 @@ pub fn is_extremely_inverse(curve: &TimeCurve) -> bool {
 }
 
 /// Checks the inputs of `curve` for its family and returns the curve ready
-/// to be evaluated (architecture 14.1; ranges of architecture 19.3).
+/// to be evaluated (architecture 14.1; ranges of architecture 19.3, items
+/// 4 and 9).
 ///
-/// Needed per family: `definiteTime`: `definiteTimeS` (0 or greater);
-/// equation families: `timeDial` (greater than 0); `i2t`: `definiteTimeS`
-/// (0 or greater) and `referenceMultiple` (greater than 0); `parametric`:
-/// `timeDial` and `equation.a`, `.b`, `.p`; `custom`: `points`, and
-/// `pointsLower` when it is not empty. Fields the family does not use are
-/// not read.
+/// Needed per family: `definiteTime`: `definiteTimeS`; equation families:
+/// `timeDial`; `i2t`: `definiteTimeS`, greater than 0 (a rule between
+/// fields: an `i2t` curve of 0 s is no curve), and `referenceMultiple`;
+/// `parametric`: `timeDial` and `equation.a`, `.b`, `.p`; `custom`:
+/// `points`, and `pointsLower` when it is not empty, which must nowhere be
+/// slower than `points` over the multiples both lists cover. Fields the
+/// family does not use are not read.
 ///
 /// The error lists every missing input ([`Defect::Missing`]) and every
 /// entered value that is not usable, each with its field. A value of a
 /// field that the family does not read is not examined here: its range is
 /// the business of the general field validation of architecture 19.3,
 /// item 1.
+///
+/// Every range has an upper bound, and the exponent a lower one
+/// (architecture 19.3, item 9). With them the time of a resolved curve is
+/// a finite number at every multiple above pickup, from the first number
+/// above 1 to the largest number: no function of this kernel holds a path
+/// for a curve whose time cannot be represented.
 pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveError> {
     let mut issues = Issues::new();
     let time_dial = |issues: &mut Issues| {
-        issues.required(CurveInput::TimeDial, curve.time_dial, ValueRange::POSITIVE)
+        issues.required(CurveInput::TimeDial, curve.time_dial, TIME_DIAL_RANGE)
     };
     let law = match family_equation(curve.family) {
         FamilyEquation::DefiniteTime => issues
             .required(
                 CurveInput::DefiniteTimeS,
                 curve.definite_time_s,
-                ValueRange::NON_NEGATIVE,
+                DEFINITE_TIME_RANGE,
             )
             .map(|delay_s| CurveLaw::DefiniteTime { delay_s }),
         FamilyEquation::InversePower { a, b, p } => {
@@ -260,15 +273,18 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
             })
         }
         FamilyEquation::I2t => {
+            // Architecture 14.1 and 19.3, item 4: the time of an `i2t`
+            // curve is greater than 0. An entered 0 is refused; it is not
+            // read as an instantaneous element.
             let reference_time_s = issues.required(
                 CurveInput::DefiniteTimeS,
                 curve.definite_time_s,
-                ValueRange::NON_NEGATIVE,
+                I2T_TIME_RANGE,
             );
             let reference_multiple = issues.required(
                 CurveInput::ReferenceMultiple,
                 curve.reference_multiple,
-                ValueRange::POSITIVE,
+                REFERENCE_MULTIPLE_RANGE,
             );
             reference_time_s.zip(reference_multiple).map(
                 |(reference_time_s, reference_multiple)| CurveLaw::I2t {
@@ -280,10 +296,11 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
         FamilyEquation::Parametric => {
             let time_dial = time_dial(&mut issues);
             let equation = curve.equation.unwrap_or_default();
-            // The ranges of the catalogue (architecture 19.3, item 1):
-            // a > 0, b >= 0, p > 0. With them the time is positive and
-            // falls as the current rises, which the tolerance rules of
-            // 14.2 and the search of `I_op` rest on.
+            // The ranges of the catalogue (architecture 19.3, item 9):
+            // a > 0, b >= 0, p >= 0.001, each with its upper bound. With
+            // them the time is positive and falls as the current rises,
+            // which the tolerance rules of 14.2 and the search of `I_op`
+            // rest on.
             let a = issues.required(CurveInput::EquationA, equation.a, PARAMETRIC_A);
             let b = issues.required(CurveInput::EquationB, equation.b, PARAMETRIC_B);
             let p = issues.required(CurveInput::EquationP, equation.p, PARAMETRIC_P);
@@ -313,25 +330,22 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
                     }
                 }
             };
-            // RULE-GAP: no rule compares `pointsLower` with `points`
-            // (architecture 14.2 reads the fastest time from `pointsLower`
-            // and 19.3 checks the shape of each list). A `pointsLower`
-            // that is slower than `points` is therefore read as entered.
+            // Architecture 19.3, item 4: the fastest points are nowhere
+            // slower than the points of the curve. A list that is slower
+            // would favour every test that reads it, and is refused.
+            if let (Some(nominal), Some(Some(lower))) = (&nominal, &lower) {
+                if let Some(multiple) = first_multiple_slower(nominal, lower) {
+                    issues.push(CurveIssue::new(
+                        CurveInput::PointsLower,
+                        Defect::SlowerThanPoints { multiple },
+                    ));
+                }
+            }
             nominal
                 .zip(lower)
                 .map(|(nominal, lower)| CurveLaw::Points { nominal, lower })
         }
     };
-    if let Some(law) = &law {
-        // The time the law approaches at large multiples (`TD x b`) must
-        // be a finite number: a `parametric` curve with a very large time
-        // dial and constant `b` is refused here, so that every resolved
-        // curve has a finite limit time. The product is at fault, not one
-        // of its factors: the issue names the curve.
-        if !limit_time_of(law).is_finite() {
-            issues.push(CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable));
-        }
-    }
     let resolved = law.map(|law| ResolvedCurve {
         law,
         extremely_inverse: is_extremely_inverse(curve),
@@ -339,24 +353,61 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
     issues.finish(resolved, CurveInput::Curve)
 }
 
-/// Time in seconds that `law` approaches as the multiple grows without
-/// bound: `TD x b` and `TD x A` for the equation families, the delay of a
-/// definite-time curve, 0 s for `i2t` and for a `custom` curve.
-fn limit_time_of(law: &CurveLaw) -> f64 {
-    match law {
-        CurveLaw::DefiniteTime { delay_s } => *delay_s,
-        CurveLaw::InversePower { time_dial, b, .. } => time_dial * b,
-        CurveLaw::Rational { time_dial, a, .. } => time_dial * a,
-        CurveLaw::I2t { .. } | CurveLaw::Points { .. } => 0.0,
-    }
+/// The first multiple of pickup at which the fastest points `lower` are
+/// slower than the points `nominal` of the same curve, `None` when they
+/// are nowhere slower (architecture 19.3, item 4).
+///
+/// The two lists are compared over the multiples that both cover, from the
+/// first to the last point of each: at the multiple of every point of
+/// either list that lies inside the other list, the time read from `lower`
+/// must not be greater than the time read from `nominal`. Between two such
+/// multiples both lists are straight lines on log-log axes, so the points
+/// decide. Outside the common multiples nothing is compared: there one of
+/// the two is read by a convention of architecture 14.1 (the time of the
+/// first point held, 0 s above the last point), which says nothing about
+/// the relay. Times equal by the rule of architecture 10.2 are not slower.
+fn first_multiple_slower(nominal: &CustomCurve, lower: &CustomCurve) -> Option<f64> {
+    let covers = |list: &CustomCurve, multiple: f64| {
+        list.first().multiple <= multiple && multiple <= list.last().multiple
+    };
+    let mut multiples: Vec<f64> = nominal
+        .points()
+        .iter()
+        .map(|point| point.multiple)
+        .filter(|multiple| covers(lower, *multiple))
+        .chain(
+            lower
+                .points()
+                .iter()
+                .map(|point| point.multiple)
+                .filter(|multiple| covers(nominal, *multiple)),
+        )
+        .collect();
+    multiples.sort_by(f64::total_cmp);
+    multiples
+        .into_iter()
+        .find(|multiple| is_above(lower.read(*multiple).0, nominal.read(*multiple).0))
 }
 
-/// Range of `equation.a` of a `parametric` curve (catalogue).
-const PARAMETRIC_A: ValueRange = ValueRange::POSITIVE;
-/// Range of `equation.b` of a `parametric` curve (catalogue).
-const PARAMETRIC_B: ValueRange = ValueRange::NON_NEGATIVE;
-/// Range of `equation.p` of a `parametric` curve (catalogue).
-const PARAMETRIC_P: ValueRange = ValueRange::POSITIVE;
+/// Range of `timeDial` (catalogue): greater than 0, at most 10 000.
+const TIME_DIAL_RANGE: ValueRange = ValueRange::POSITIVE.up_to(10_000.0);
+/// Range of `definiteTimeS`, seconds (catalogue): 0 to 1 000 000.
+const DEFINITE_TIME_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1_000_000.0);
+/// Range of `definiteTimeS` of an `i2t` curve, seconds: the range of the
+/// catalogue without the 0 (architecture 19.3, item 4).
+const I2T_TIME_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1_000_000.0);
+/// Range of `referenceMultiple` of an `i2t` curve (catalogue): greater
+/// than 0, at most 1000.
+const REFERENCE_MULTIPLE_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1000.0);
+/// Range of `equation.a` of a `parametric` curve (catalogue): greater than
+/// 0, at most 100 000.
+const PARAMETRIC_A: ValueRange = ValueRange::POSITIVE.up_to(100_000.0);
+/// Range of `equation.b` of a `parametric` curve (catalogue): 0 to
+/// 100 000.
+const PARAMETRIC_B: ValueRange = ValueRange::NON_NEGATIVE.up_to(100_000.0);
+/// Range of `equation.p` of a `parametric` curve (catalogue): 0.001 to
+/// 100.
+const PARAMETRIC_P: ValueRange = ValueRange::at_least(0.001).up_to(100.0);
 
 /// The time curve of an element, with the rule of architecture 14.1 for an
 /// element without a curve: an `instantaneous50` or `tripUnitInstantaneous`
@@ -439,8 +490,7 @@ impl ResolvedCurve {
     /// multiple equal to 1 by the rule of architecture 10.2 does not
     /// operate.
     ///
-    /// Errors: `multiple` not finite or negative; a time that is not a
-    /// finite number with the values entered (overflow).
+    /// Errors: `multiple` not finite or negative.
     pub fn time_at(&self, multiple: f64) -> Result<TimeReading, CurveError> {
         let multiple = check_argument(CurveInput::Multiple, multiple, ValueRange::NON_NEGATIVE)?;
         if !is_above(multiple, 1.0) {
@@ -451,7 +501,6 @@ impl ResolvedCurve {
             });
         }
         let (time_s, custom) = self.time_above_pickup(multiple);
-        let time_s = finite_result(CurveInput::Curve, time_s)?;
         Ok(TimeReading {
             multiple,
             operation: Operation::Operates { time_s },
@@ -460,9 +509,9 @@ impl ResolvedCurve {
     }
 
     /// Time of the law at a finite multiple above 1, in seconds, and the
-    /// reading of a custom curve. The time is zero or greater; it is
-    /// `+infinity` when the equation overflows with the values entered and
-    /// is never NaN.
+    /// reading of a custom curve. The time is a finite number, zero or
+    /// greater: the ranges of the inputs see to it (architecture 19.3,
+    /// item 9; test `every_time_inside_the_ranges_is_a_finite_number`).
     pub(super) fn time_above_pickup(&self, multiple: f64) -> (f64, Option<CustomReading>) {
         match &self.law {
             CurveLaw::DefiniteTime { delay_s } => (*delay_s, None),
@@ -487,12 +536,8 @@ impl ResolvedCurve {
                 reference_time_s,
                 reference_multiple,
             } => {
-                if *reference_time_s == 0.0 {
-                    (0.0, None)
-                } else {
-                    let ratio = reference_multiple / multiple;
-                    (reference_time_s * (ratio * ratio), None)
-                }
+                let ratio = reference_multiple / multiple;
+                (reference_time_s * (ratio * ratio), None)
             }
             CurveLaw::Points { nominal, .. } => {
                 let (time_s, reading) = nominal.read(multiple);
@@ -523,8 +568,21 @@ fn power_minus_one(multiple: f64, p: f64) -> f64 {
 #[allow(clippy::excessive_precision)]
 pub(super) mod tests {
     use super::*;
+    use crate::catalog::{field_specs, FieldScope};
     use crate::model::{CurveEquation, CurvePoint};
     use CurveFamily as F;
+
+    /// Time in seconds that `law` approaches as the multiple grows without
+    /// bound: `TD x b` and `TD x A` for the equation families, the delay
+    /// of a definite-time curve, 0 s for `i2t` and for a `custom` curve.
+    fn limit_time_of(law: &CurveLaw) -> f64 {
+        match law {
+            CurveLaw::DefiniteTime { delay_s } => *delay_s,
+            CurveLaw::InversePower { time_dial, b, .. } => time_dial * b,
+            CurveLaw::Rational { time_dial, a, .. } => time_dial * a,
+            CurveLaw::I2t { .. } | CurveLaw::Points { .. } => 0.0,
+        }
+    }
 
     /// Every family of the model, in the order of the table of
     /// architecture 14.1.
@@ -1064,6 +1122,24 @@ pub(super) mod tests {
         // Zero is a valid definite time and a valid `b`.
         assert!(resolve_curve(&definite(0.0)).is_ok());
         assert!(resolve_curve(&parametric(1.0, 1.0, 0.0, 2.0)).is_ok());
+        // Architecture 14.1 and 19.3, item 4: the time of an `i2t` curve
+        // is greater than 0. An entered 0 is refused by name; it is not
+        // read as an element that operates without delay.
+        for zero in [0.0, -0.0] {
+            let error = resolve_curve(&i2t(zero, 6.0)).unwrap_err();
+            assert!(!error.is_missing_only());
+            assert_eq!(
+                error.issues(),
+                [CurveIssue::new(
+                    CurveInput::DefiniteTimeS,
+                    Defect::OutOfRange {
+                        value: zero,
+                        allowed: I2T_TIME_RANGE
+                    }
+                )]
+            );
+        }
+        assert!(resolve_curve(&i2t(0.001, 6.0)).is_ok());
         // Custom: invalid nominal and lower points are both reported.
         let mut curve = custom(&[(2.0, 1.0), (1.5, 2.0)]);
         curve.points_lower = vec![CurvePoint {
@@ -1081,31 +1157,81 @@ pub(super) mod tests {
             .any(|issue| issue.input == CurveInput::PointsLower));
     }
 
-    /// CURVES-04. No rule compares `pointsLower` with `points`
-    /// (architecture 19.3, item 4, checks each list by itself): the two
-    /// lists are read as entered, also where they do not cover the same
-    /// multiples and where the lower list is the slower one.
+    /// Architecture 19.3, item 4: `pointsLower` is nowhere slower than
+    /// `points` over the multiples that both lists cover. The expected
+    /// times are calculations of my own on the log-log lines (40-digit
+    /// decimal, scripts/numbers_lower_points.py of the stage
+    /// decide-curves).
     #[test]
-    fn lower_points_are_read_as_entered() {
-        let lower = |points: &[(f64, f64)]| -> Vec<CurvePoint> {
-            points
+    fn lower_points_slower_than_the_points_are_refused() {
+        let with_lower = |points: &[(f64, f64)], lower: &[(f64, f64)]| -> TimeCurve {
+            let mut curve = custom(points);
+            curve.points_lower = lower
                 .iter()
                 .map(|&(multiple, time_s)| CurvePoint { time_s, multiple })
-                .collect()
+                .collect();
+            curve
         };
-        let mut curve = custom(&[(1.05, 60.0), (1.5, 4.0)]);
-        curve.points_lower = lower(&[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)]);
-        let resolved = resolve_curve(&curve).unwrap();
+        let refused_at = |curve: &TimeCurve| -> f64 {
+            let error = resolve_curve(curve).unwrap_err();
+            assert!(!error.is_missing_only(), "{error}");
+            let [issue] = error.issues() else {
+                panic!("one issue expected: {error}");
+            };
+            assert_eq!(
+                issue.path().as_deref(),
+                Some("function.curve.pointsLower")
+            );
+            match issue.defect {
+                Defect::SlowerThanPoints { multiple } => multiple,
+                other => panic!("unexpected defect {other:?}"),
+            }
+        };
+        let nominal = [(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)];
+        // A lower list 20 % faster at every point: accepted.
+        let faster = [(1.5, 80.0), (3.0, 16.0), (10.0, 1.6)];
+        let resolved = resolve_curve(&with_lower(&nominal, &faster)).unwrap();
         assert_eq!(
             resolved.custom_points_lower().map(|c| c.points().len()),
             Some(3)
         );
-        let mut curve = custom(&[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)]);
-        curve.points_lower = lower(&[(1.5, 120.0), (3.0, 24.0)]);
-        assert!(resolve_curve(&curve).is_ok());
+        // The same list as the points: equal is not slower.
+        assert!(resolve_curve(&with_lower(&nominal, &nominal)).is_ok());
+        // The two lists exchanged, the mistake the rule is there for:
+        // refused at the first common multiple, 1.5 (100 s against 80 s).
+        assert_eq!(refused_at(&with_lower(&faster, &nominal)), 1.5);
+        // Slower between the points of the curve. Points (2, 10 s),
+        // (4, 2.5 s) are the line t = 40 / M^2: 4.444 s at M = 3, where
+        // the lower list states 5 s.
+        let line = [(2.0, 10.0), (4.0, 2.5), (10.0, 1.0)];
+        assert_eq!(
+            refused_at(&with_lower(&line, &[(2.0, 9.0), (3.0, 5.0), (10.0, 0.9)])),
+            3.0
+        );
+        assert!(resolve_curve(&with_lower(
+            &line,
+            &[(2.0, 9.0), (3.0, 4.4), (4.0, 2.4), (10.0, 0.9)]
+        ))
+        .is_ok());
+        // Lists that cover different multiples are compared where they
+        // overlap, here from 1.1 to 1.5. At 1.1 the points (1.05, 60 s),
+        // (1.5, 4 s) give 42.146 s, and a lower list that states 50 s
+        // there is slower.
+        let short = [(1.05, 60.0), (1.5, 4.0)];
+        assert_eq!(
+            refused_at(&with_lower(&short, &[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)])),
+            1.1
+        );
+        assert!(resolve_curve(&with_lower(
+            &short,
+            &[(1.1, 42.0), (1.5, 3.9), (10.0, 0.9)]
+        ))
+        .is_ok());
+        // Lists without a common multiple: nothing can be compared, and
+        // each list is read as entered.
+        assert!(resolve_curve(&with_lower(&short, &[(2.0, 9.0), (10.0, 0.9)])).is_ok());
         // Without `pointsLower` there is none.
-        curve.points_lower.clear();
-        assert!(resolve_curve(&curve)
+        assert!(resolve_curve(&custom(&nominal))
             .unwrap()
             .custom_points_lower()
             .is_none());
@@ -1144,64 +1270,220 @@ pub(super) mod tests {
         }
     }
 
+    /// The curves that used to overflow are refused by the range of the
+    /// field at fault (architecture 19.3, item 9), each by name: no curve
+    /// whose time cannot be represented is resolved.
     #[test]
-    fn overflow_is_a_typed_error_not_infinity() {
-        // A time dial so large that the product is not representable.
-        let resolved = resolve_curve(&dial_curve(F::IecLongTimeInverse, 1e300)).unwrap();
-        // The product is at fault, not one of its factors: the issue
-        // names the curve (CURVES-08).
-        let error = resolved.time_at(1.0000001).unwrap_err();
-        assert_eq!(
-            error.issues()[0],
-            CurveIssue {
-                input: CurveInput::Curve,
-                index: None,
-                coordinate: None,
-                defect: Defect::NotRepresentable
-            }
+    fn values_beyond_the_ranges_are_refused_by_name() {
+        let refused = |curve: &TimeCurve, input: CurveInput, value: f64| {
+            let error = resolve_curve(curve).unwrap_err();
+            assert!(!error.is_missing_only(), "{error}");
+            let [issue] = error.issues() else {
+                panic!("one issue expected: {error}");
+            };
+            assert_eq!(issue.input, input);
+            assert!(
+                matches!(issue.defect, Defect::OutOfRange { value: found, .. } if found == value),
+                "{error}"
+            );
+        };
+        // A time dial so large that the time was not representable.
+        refused(
+            &dial_curve(F::IecLongTimeInverse, 1e300),
+            CurveInput::TimeDial,
+            1e300,
         );
-        // An exponent so small that M^p - 1 is zero in floating point.
-        let resolved = resolve_curve(&parametric(1.0, 1.0, 0.0, 1e-320)).unwrap();
-        assert!(resolved.time_at(1.5).is_err());
-        // i2t with a reference multiple so large that the square overflows.
-        let resolved = resolve_curve(&i2t(1.0, 1e200)).unwrap();
-        assert!(resolved.time_at(2.0).is_err());
-        let resolved = resolve_curve(&i2t(0.0, 1e200)).unwrap();
-        assert_eq!(resolved.time_at(2.0).unwrap().operation.time_s(), Some(0.0));
-        // A parametric curve whose time TD x b is not representable is
-        // refused when it is resolved.
-        let error = resolve_curve(&parametric(1.5, 1.0, f64::MAX, 2.0)).unwrap_err();
-        assert_eq!(
-            error.issues(),
-            [CurveIssue {
-                input: CurveInput::Curve,
-                index: None,
-                coordinate: None,
-                defect: Defect::NotRepresentable
-            }]
+        // An exponent so small that M^p - 1 was zero in floating point.
+        refused(
+            &parametric(1.0, 1.0, 0.0, 1e-320),
+            CurveInput::EquationP,
+            1e-320,
         );
-        assert!(!error.is_missing_only());
-        // The same constants with a time dial that keeps the product
-        // finite are accepted: 0.5 x MAX is representable.
-        let resolved = resolve_curve(&parametric(0.5, 1.0, f64::MAX, 2.0)).unwrap();
-        assert_eq!(limit_time_of(resolved.law()), 0.5 * f64::MAX);
+        // A reference multiple whose square overflowed.
+        refused(&i2t(1.0, 1e200), CurveInput::ReferenceMultiple, 1e200);
+        // A constant `b` whose product with the time dial overflowed.
+        refused(
+            &parametric(1.5, 1.0, f64::MAX, 2.0),
+            CurveInput::EquationB,
+            f64::MAX,
+        );
+        // The bounds themselves are inside the ranges; the next number
+        // beyond each is not.
+        let above = |value: f64| f64::from_bits(value.to_bits() + 1);
+        let below = |value: f64| f64::from_bits(value.to_bits() - 1);
+        assert!(resolve_curve(&dial_curve(F::IeeeVeryInverse, 10_000.0)).is_ok());
+        refused(
+            &dial_curve(F::IeeeVeryInverse, above(10_000.0)),
+            CurveInput::TimeDial,
+            above(10_000.0),
+        );
+        assert!(resolve_curve(&definite(1_000_000.0)).is_ok());
+        refused(
+            &definite(above(1_000_000.0)),
+            CurveInput::DefiniteTimeS,
+            above(1_000_000.0),
+        );
+        assert!(resolve_curve(&i2t(1_000_000.0, 1000.0)).is_ok());
+        refused(
+            &i2t(10.0, above(1000.0)),
+            CurveInput::ReferenceMultiple,
+            above(1000.0),
+        );
+        assert!(resolve_curve(&parametric(1.0, 100_000.0, 100_000.0, 100.0)).is_ok());
+        assert!(resolve_curve(&parametric(1.0, 1.0, 0.0, 0.001)).is_ok());
+        refused(
+            &parametric(1.0, above(100_000.0), 0.0, 2.0),
+            CurveInput::EquationA,
+            above(100_000.0),
+        );
+        refused(
+            &parametric(1.0, 1.0, above(100_000.0), 2.0),
+            CurveInput::EquationB,
+            above(100_000.0),
+        );
+        refused(
+            &parametric(1.0, 1.0, 0.0, above(100.0)),
+            CurveInput::EquationP,
+            above(100.0),
+        );
+        refused(
+            &parametric(1.0, 1.0, 0.0, below(0.001)),
+            CurveInput::EquationP,
+            below(0.001),
+        );
     }
 
-    /// CURVES-C01. `M^p - 1` is given up to the largest number. A
-    /// `parametric` curve with p = 3 read at M = 1e102: M^3 - 1 = 1e306
-    /// is representable, although its product with 3 ln M, an
-    /// intermediate value of the calculation, is not. With a = 1 s, b = 0
-    /// and a time dial of 1e300 the time is 1e300 / 1e306 = 1e-6 s; it
-    /// was read as 0 s. The tolerance is that of a power with an exponent
-    /// of 704: one part in 10^12.
+    /// Architecture 19.3, item 9: with the ranges of the catalogue the
+    /// time of every curve is a finite number, zero or greater, at every
+    /// multiple above pickup, so that no function of the kernel holds a
+    /// path for a time that cannot be represented. Tried at the corners of
+    /// the ranges, where the time is largest and smallest, from the first
+    /// number above 1 to the largest number.
+    ///
+    /// The largest time is that of the equation at the first number above
+    /// 1, `M = 1 + 2.2e-16`, with the largest time dial and constants and
+    /// the smallest exponent: `M^p - 1 = 0.001 x 2.2e-16`, so that the
+    /// time is `10^4 x 10^5 / 2.2e-19 = 4.5e27 s` (a calculation of my
+    /// own), far below the largest number, 1.8e308.
+    #[test]
+    fn every_time_inside_the_ranges_is_a_finite_number() {
+        let multiples = [
+            FIRST_MULTIPLE_ABOVE_PICKUP,
+            1.0 + 1e-12,
+            1.03,
+            2.0,
+            1000.0,
+            1e102,
+            1e103,
+            1e300,
+            f64::MAX,
+        ];
+        let tiny = f64::MIN_POSITIVE;
+        let mut curves = Vec::new();
+        for time_dial in [tiny, 10_000.0] {
+            for family in ALL_FAMILIES {
+                match family_equation(family) {
+                    FamilyEquation::InversePower { .. } | FamilyEquation::Rational { .. } => {
+                        curves.push(dial_curve(family, time_dial));
+                    }
+                    _ => {}
+                }
+            }
+            for a in [tiny, 100_000.0] {
+                for b in [0.0, 100_000.0] {
+                    for p in [0.001, 0.02, 1.0, 2.0, 3.0, 100.0] {
+                        curves.push(parametric(time_dial, a, b, p));
+                    }
+                }
+            }
+        }
+        for reference_time_s in [tiny, 1_000_000.0] {
+            for reference_multiple in [tiny, 1000.0] {
+                curves.push(i2t(reference_time_s, reference_multiple));
+            }
+        }
+        curves.push(definite(1_000_000.0));
+        curves.push(custom(&[(1.0 + f64::EPSILON, 1_000_000.0), (1000.0, tiny)]));
+        let mut largest: f64 = 0.0;
+        for curve in &curves {
+            let resolved = resolve_curve(curve).expect("inside the ranges");
+            for multiple in multiples {
+                let (time_s, _) = resolved.time_above_pickup(multiple);
+                assert!(
+                    time_s.is_finite() && time_s >= 0.0,
+                    "{curve:?} at {multiple:e}: {time_s:e}"
+                );
+                largest = largest.max(time_s);
+                // The time read through the public function is the same,
+                // from the first multiple that is above 1 by the rule of
+                // architecture 10.2.
+                if is_above(multiple, 1.0) {
+                    assert_eq!(
+                        resolved.time_at(multiple).unwrap().operation,
+                        Operation::Operates { time_s }
+                    );
+                }
+            }
+        }
+        assert!(largest > 4.4e27 && largest < 4.6e27, "{largest:e}");
+    }
+
+    /// `M^p - 1` is given up to the largest number. A `parametric` curve
+    /// with p = 3 read at M = 1e102: M^3 - 1 = 1e306 is representable,
+    /// although its product with 3 ln M, an intermediate value of the
+    /// calculation, is not. With the largest time dial and constant `a`
+    /// of the ranges, 10 000 and 100 000 s, and b = 0 the time is
+    /// 1e9 / 1e306 = 1e-297 s, not 0 s. The tolerance is that of a power
+    /// with an exponent of 704: one part in 10^12.
     #[test]
     fn the_power_is_given_up_to_the_largest_number() {
-        let curve = parametric(1e300, 1.0, 0.0, 3.0);
+        let curve = parametric(10_000.0, 100_000.0, 0.0, 3.0);
         let time_s = time(&curve, 1e102);
-        assert!(((time_s - 1e-6) / 1e-6).abs() < 1e-12, "actual {time_s:e}");
+        assert!(
+            ((time_s - 1e-297) / 1e-297).abs() < 1e-12,
+            "actual {time_s:e}"
+        );
         // Above the largest number the power is infinite and the time is
         // the one the curve approaches, here 0 s.
         assert_eq!(time(&curve, 1e103), 0.0);
+    }
+
+    /// The kernel reads each value against the range of its field in the
+    /// catalogue (architecture 19.3, item 9), so that a value the
+    /// catalogue refuses is never used and a value it accepts is never
+    /// refused. For an `i2t` curve the time is greater than 0 by the rule
+    /// between fields of item 4.
+    #[test]
+    fn ranges_are_those_of_the_catalogue() {
+        let specs = field_specs();
+        let range_of = |path: &str| -> ValueRange {
+            let spec = specs
+                .iter()
+                .find(|spec| spec.scope == FieldScope::Element && spec.path == path)
+                .unwrap_or_else(|| panic!("no field rule for {path}"));
+            ValueRange {
+                min: spec.min,
+                min_inclusive: spec.min_inclusive,
+                max: spec.max,
+                max_inclusive: spec.max_inclusive,
+            }
+        };
+        assert_eq!(range_of("function.curve.timeDial"), TIME_DIAL_RANGE);
+        assert_eq!(range_of("function.curve.definiteTimeS"), DEFINITE_TIME_RANGE);
+        assert_eq!(
+            I2T_TIME_RANGE,
+            ValueRange {
+                min_inclusive: false,
+                ..DEFINITE_TIME_RANGE
+            }
+        );
+        assert_eq!(
+            range_of("function.curve.referenceMultiple"),
+            REFERENCE_MULTIPLE_RANGE
+        );
+        assert_eq!(range_of("function.curve.equation.a"), PARAMETRIC_A);
+        assert_eq!(range_of("function.curve.equation.b"), PARAMETRIC_B);
+        assert_eq!(range_of("function.curve.equation.p"), PARAMETRIC_P);
     }
 
     #[test]
@@ -1251,8 +1533,6 @@ pub(super) mod tests {
         assert_eq!(time_s.to_bits(), 0.0_f64.to_bits());
         let reading = resolved.time_at(-0.0).unwrap();
         assert_eq!(reading.multiple.to_bits(), 0.0_f64.to_bits());
-        let time_s = time(&i2t(-0.0, 6.0), 3.0);
-        assert_eq!(time_s.to_bits(), 0.0_f64.to_bits());
     }
 
     /// A definite time of 0.001 s is a delay: only an entered 0 is
@@ -1265,8 +1545,9 @@ pub(super) mod tests {
                 .is_instantaneous());
         }
         assert!(resolve_curve(&definite(0.0)).unwrap().is_instantaneous());
-        // An i2t curve is a time curve whatever its time.
-        assert!(!resolve_curve(&i2t(0.0, 6.0)).unwrap().is_instantaneous());
+        // An i2t curve is a time curve whatever its time; a time of 0 is
+        // refused (`unusable_values_are_invalid_inputs`).
+        assert!(!resolve_curve(&i2t(5e-324, 6.0)).unwrap().is_instantaneous());
     }
 
     #[test]

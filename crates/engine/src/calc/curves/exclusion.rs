@@ -1,7 +1,7 @@
 //! The checks on the curve of an element that claims Exclusion 6 or
 //! Exclusion 7: architecture 15.
 
-use crate::calc::compare::is_at_least;
+use crate::calc::compare::{is_at_least, is_below};
 
 use super::capability::amperes;
 use super::error::{
@@ -60,7 +60,9 @@ pub struct Exclusion6Check {
     /// The time the element must be no faster than: 7 s.
     pub time_threshold_s: f64,
     /// Condition (b): `t_low(2.18 x I_r) >= 7 s`. It holds also when the
-    /// element does not operate at that current.
+    /// element does not operate at that current because the current is
+    /// below `I_low`; it does not hold when the current equals `I_low`
+    /// (architecture 15, rule 5).
     pub time_holds: bool,
     /// The family is extremely inverse and both conditions hold: the
     /// check is `verified`. With that family and a condition that does
@@ -80,11 +82,14 @@ pub struct Exclusion6Check {
 /// this check: the type of the element and its application are not known
 /// here. The family of the curve is known, and it is part of the result:
 /// the check holds for no curve of another family, whatever was decided
-/// before it (CURVES-C10).
+/// before it. The layer that calls this function raises
+/// `exclusion-not-applicable-to-element` when `family_holds` is false
+/// (architecture 15, rule 2): the element is then `Incomplete`, not an
+/// element with a failed check.
 ///
 /// Errors: no unit (missing); a nameplate rating or a rated voltage that
 /// is not finite or not greater than 0, with the position of the unit; a
-/// current or a time that is not representable.
+/// current that is not representable.
 pub fn exclusion_6_check(
     fastest: &FastestCharacteristic,
     units: &[UnitBehind],
@@ -122,7 +127,7 @@ pub fn exclusion_6_check(
     let lowest_pickup = fastest.lowest_pickup().current;
     let reading = fastest.time_at(check_current)?;
     let pickup_holds = is_at_least(lowest_pickup, pickup_threshold);
-    let time_holds = is_no_faster_than(&reading.operation, EXCLUSION_6_TIME_S);
+    let time_holds = is_no_faster_than(&reading, EXCLUSION_6_TIME_S);
     let family_holds = fastest.curve().is_extremely_inverse();
     Ok(Exclusion6Check {
         family_holds,
@@ -147,8 +152,10 @@ pub struct Exclusion7Check {
     /// The time the element must be no faster than: 900 s.
     pub time_threshold_s: f64,
     /// `t_low(I) >= 900 s`: the check is `verified`. It holds also when
-    /// the element does not operate at that current. Otherwise the check
-    /// is `failed` and the element is evaluated.
+    /// the element does not operate at that current because the current
+    /// is below `I_low`; it does not hold when the current equals `I_low`
+    /// (architecture 15, rule 5). Otherwise the check is `failed` and the
+    /// element is evaluated.
     pub holds: bool,
     /// `Some` when the current of the check lies above the last point of
     /// a `custom` curve, where the element is taken to operate without
@@ -169,7 +176,7 @@ pub struct Exclusion7Check {
 /// architecture 14.1 (rule 7 of section 15): the check can fail for that
 /// reason and never hold for it.
 ///
-/// Errors: `current` not finite or negative; a time that is not
+/// Errors: `current` not finite or negative; a multiple that is not
 /// representable.
 pub fn exclusion_7_check(
     fastest: &FastestCharacteristic,
@@ -179,19 +186,25 @@ pub fn exclusion_7_check(
     Ok(Exclusion7Check {
         fastest: reading,
         time_threshold_s: EXCLUSION_7_TIME_S,
-        holds: is_no_faster_than(&reading.operation, EXCLUSION_7_TIME_S),
+        holds: is_no_faster_than(&reading, EXCLUSION_7_TIME_S),
         curve_too_short_multiple: reading.multiple_above_last_point(),
     })
 }
 
-/// "No faster than" of architecture 15, rule 5: the element does not
-/// operate, or its time is `time_s` or longer by the rule of 10.2.
-fn is_no_faster_than(operation: &Operation, time_s: f64) -> bool {
-    match operation {
-        Operation::DoesNotOperate => true,
+/// "No faster than" of architecture 15, rule 5: the current of the check
+/// is below the lowest pickup, where the element does not operate, or the
+/// fastest time is `time_s` or longer by the rule of 10.2.
+///
+/// A current equal to the lowest pickup by the rule of 10.2 does not hold
+/// the check. The element is taken to be able to pick up at that current,
+/// as a pickup equal to its limit does not meet an option, and the curve
+/// gives no time for it: the boundary counts on the unfavourable side.
+fn is_no_faster_than(reading: &FastestReading, time_s: f64) -> bool {
+    match reading.operation {
+        Operation::DoesNotOperate => is_below(reading.current, reading.lowest_pickup),
         Operation::Operates {
             time_s: operating_s,
-        } => is_at_least(*operating_s, time_s),
+        } => is_at_least(operating_s, time_s),
     }
 }
 

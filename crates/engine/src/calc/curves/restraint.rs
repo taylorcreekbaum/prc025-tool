@@ -16,9 +16,12 @@ const VOLTAGE_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1.5);
 /// Range of the multiple of a restraint point (catalogue): greater than 0,
 /// up to 1 included.
 const MULTIPLE_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1.0);
+/// Smallest number of points of a restraint characteristic (architecture
+/// 19.3, item 4).
+const MIN_POINTS: usize = 2;
 
 /// A valid restraint characteristic (architecture 13.1 and 19.3, item 4):
-/// one point or more, voltages in per unit of the full restraint voltage
+/// two points or more, voltages in per unit of the full restraint voltage
 /// that do not decrease from point to point, multiples that do not
 /// decrease.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,22 +32,24 @@ pub struct RestraintCurve {
 }
 
 /// Checks a restraint characteristic of the model and returns it ready to
-/// be read (architecture 13.1; rules of 19.3, item 4: voltages do not
-/// decrease from point to point, two points at one voltage being a step,
-/// and multiples do not decrease; ranges of the catalogue: voltages 0 to
-/// 1.5 per unit, multiples greater than 0 and not greater than 1).
+/// be read (architecture 13.1; rules of 19.3, item 4: at least two
+/// points, voltages do not decrease from point to point, two points at
+/// one voltage being a step, and multiples do not decrease; ranges of the
+/// catalogue: voltages 0 to 1.5 per unit, multiples greater than 0 and
+/// not greater than 1).
 ///
 /// Errors: no characteristic entered (missing `function.restraint`) or no
-/// point entered (missing `function.restraint.points`); a voltage or
+/// point entered (missing `function.restraint.points`: a list without a
+/// point is a list that is not entered); a single point (a characteristic
+/// needs two: one point would be a multiplier that does not depend on the
+/// voltage, read from a convention and not from the relay); a voltage or
 /// multiple that is not finite or outside its range; a voltage or a
-/// multiple lower than that of the point before it. Every issue names the
-/// point and the coordinate.
+/// multiple lower than that of the point before it. Every issue about a
+/// point names the point and the coordinate.
 ///
-/// RULE-GAP: the rules give no smallest number of points. One point is
-/// accepted: 13.1 holds the first and the last multiple outside the
-/// points, so one point is a constant multiplier. More than two points at
-/// one voltage are accepted as well: the multiples do not decrease, so the
-/// lower multiple at the voltage is that of the first of them.
+/// More than two points at one voltage are accepted: the multiples do not
+/// decrease, so the lower multiple at the voltage is that of the first of
+/// them.
 pub fn resolve_restraint(
     characteristic: Option<&RestraintCharacteristic>,
 ) -> Result<RestraintCurve, CurveError> {
@@ -56,6 +61,9 @@ pub fn resolve_restraint(
         return Err(CurveError::of(input, Defect::Missing));
     }
     let mut issues = Issues::new();
+    if characteristic.points.len() < MIN_POINTS {
+        issues.push(CurveIssue::new(input, Defect::TooFewPoints));
+    }
     let mut points = Vec::with_capacity(characteristic.points.len());
     for (index, point) in characteristic.points.iter().enumerate() {
         // A value that cannot be used keeps its place in the list, as not

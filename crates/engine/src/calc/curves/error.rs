@@ -343,6 +343,16 @@ pub enum Defect {
         /// Pickup multiple of this point.
         value: f64,
     },
+    /// Custom curve: `pointsLower` is slower than `points` at a multiple
+    /// that both lists cover (architecture 19.3, item 4).
+    SlowerThanPoints {
+        /// The first multiple of pickup of a point of either list at
+        /// which the fastest points are slower than the points.
+        multiple: f64,
+    },
+    /// Restraint characteristic: a single point is entered; a
+    /// characteristic has at least two (architecture 19.3, item 4).
+    TooFewPoints,
     /// Pickup band: `noTripMultiple` is greater than `mustTripMultiple`.
     AboveMustTrip {
         /// `noTripMultiple` as entered, multiple of the pickup setting.
@@ -474,6 +484,14 @@ impl fmt::Display for CurveIssue {
             Defect::MultipleDecreasing { previous, value } => write!(
                 f,
                 "{name} = {value} is lower than the multiple of the point before it ({previous}); multiples must not decrease as the voltage increases"
+            ),
+            Defect::SlowerThanPoints { multiple } => write!(
+                f,
+                "{name} is slower than function.curve.points at {multiple} times pickup; the fastest points must nowhere be slower than the points of the curve"
+            ),
+            Defect::TooFewPoints => write!(
+                f,
+                "{name} holds a single point; a restraint characteristic needs at least two points"
             ),
             Defect::AboveMustTrip { no_trip, must_trip } => write!(
                 f,
