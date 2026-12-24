@@ -110,8 +110,15 @@ impl LoadRegion {
         } else {
             // Wider than a half plane: everything but the points strictly
             // between the upper limit and the lower one, going round
-            // counter-clockwise.
-            !(self.up.cross(p) > 0.0 && p.cross(self.down) > 0.0)
+            // counter-clockwise. Without a lower limit (at or below -180
+            // degrees) the negative R axis, where arg(Z) is +180 degrees,
+            // is beyond the upper limit too.
+            let before_lower = if self.negative_deg <= -180.0 {
+                p.cross(self.down) >= 0.0
+            } else {
+                p.cross(self.down) > 0.0
+            };
+            !(self.up.cross(p) > 0.0 && before_lower)
         }
     }
 
