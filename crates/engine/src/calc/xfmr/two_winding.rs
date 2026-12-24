@@ -236,10 +236,7 @@ mod tests {
         // Intermediate values as docs/calculation-basis.md prints them
         // (section 3.5.4): A = 0.154785 - j0.094109, b = 1.032070,
         // disc = 0.933909.
-        assert_eq!(
-            format!("{:.6} {:.6}", v.a.re, v.a.im),
-            "0.154785 -0.094109"
-        );
+        assert_eq!(format!("{:.6} {:.6}", v.a.re, v.a.im), "0.154785 -0.094109");
         assert_eq!(format!("{:.6}", v.sum), "1.032070");
         assert_eq!(format!("{:.6}", v.discriminant), "0.933909");
         // A = S conj(Z) = QX - j PX for a pure reactance.
@@ -290,8 +287,7 @@ mod tests {
         let q_mvar = 1.5 * 767.55;
         let both =
             low_side_voltage_exact(per_unit_power(700.0, q_mvar, 1806.0).unwrap(), z).unwrap();
-        let one =
-            low_side_voltage_exact(per_unit_power(700.0, q_mvar, 903.0).unwrap(), z).unwrap();
+        let one = low_side_voltage_exact(per_unit_power(700.0, q_mvar, 903.0).unwrap(), z).unwrap();
         assert_eq!(format!("{:.4}", both.v_ls_abs_pu), "0.9316");
         assert_eq!(format!("{:.4}", one.v_ls_abs_pu), "0.9996");
         // V_nom x N_gsu of the standard's example: 345 kV x 22 / 346.5.
@@ -521,10 +517,7 @@ mod tests {
                                 feasible += 1;
                                 // The solution satisfies the equation.
                                 assert!(residual(v.v_ls_pu, s, z) < 1e-13, "{case}");
-                                assert!(
-                                    (v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-14,
-                                    "{case}"
-                                );
+                                assert!((v.v_ls_pu.abs() - v.v_ls_abs_pu).abs() < 1e-14, "{case}");
                                 // It is the solution with the larger voltage: the
                                 // product of the two |V|^2 is |A|^2.
                                 assert!(
@@ -587,7 +580,7 @@ mod tests {
             impedance(0.3, Some(10.0)),
             impedance(0.05, Some(4.0)),
         ];
-        let (mut limits_found, mut without_limit) = (0, 0);
+        let mut limits_found = 0;
         for &direction in &directions {
             for &z in &impedances {
                 // Find the scale at which the direct solver stops finding a solution.
@@ -596,15 +589,7 @@ mod tests {
                 while exists(high) && high < 1e6 {
                     high *= 2.0;
                 }
-                if exists(high) {
-                    // No limit in this direction (Reactive Power toward the
-                    // system supports the voltage): every load has a solution.
-                    without_limit += 1;
-                    let s = direction.scale(high);
-                    let v = low_side_voltage_exact(s, z).unwrap();
-                    assert!(residual(v.v_ls_pu, s, z) < 1e-9 * high);
-                    continue;
-                }
+                assert!(!exists(high), "no limit: {direction:?} {z:?}");
                 let mut low = 0.0;
                 for _ in 0..200 {
                     let middle = 0.5 * (low + high);
@@ -658,10 +643,20 @@ mod tests {
                 }
             }
         }
-        // Reactive Power toward the system through a reactance (the last
-        // direction) has no limit with any of the four impedances.
-        assert_eq!(limits_found + without_limit, 24);
-        assert!(limits_found >= 16 && without_limit >= 1, "{limits_found}");
+        assert_eq!(limits_found, 24);
+
+        // Reactive Power alone toward the system through a pure reactance
+        // supports the voltage and has no limit:
+        // V = [V_hs + sqrt(V_hs^2 + 4 Q X)] / 2 for every Q.
+        // (The formula of the rule subtracts two nearly equal squares when
+        // |A| is far above V_hs^2, hence the wider tolerance at 1e6 per unit.)
+        for (q, tolerance) in [(1.0, 1e-15), (1e3, 1e-14), (1e6, 1e-12)] {
+            let v = low_side_voltage_exact(Complex::new(0.0, q), Complex::new(0.0, 0.1214))
+                .unwrap()
+                .v_ls_abs_pu;
+            let expected = (0.85 + (0.7225 + 4.0 * q * 0.1214).sqrt()) / 2.0;
+            assert!((v / expected - 1.0).abs() < tolerance, "Q = {q}");
+        }
     }
 
     #[test]

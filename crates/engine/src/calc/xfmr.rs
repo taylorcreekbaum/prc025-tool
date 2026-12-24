@@ -72,7 +72,9 @@ pub use three_winding::{
     StarBranch, StarEquivalent, StarVoltageError, StarVoltages, ThreeWindingImpedance,
     ThreeWindingImpedanceError, WindingPair, STAR_MAX_PASSES, STAR_START_PU, STAR_TOLERANCE_PU,
 };
-pub use two_winding::{low_side_voltage_exact, ExactVoltage, ExactVoltageError, HIGH_SIDE_VOLTAGE_PU};
+pub use two_winding::{
+    low_side_voltage_exact, ExactVoltage, ExactVoltageError, HIGH_SIDE_VOLTAGE_PU,
+};
 
 use super::complex::Complex;
 

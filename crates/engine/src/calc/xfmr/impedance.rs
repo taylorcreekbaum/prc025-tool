@@ -119,13 +119,13 @@ fn cooling_multiplier(cooling_class: CoolingClass, base_mva: f64) -> f64 {
 }
 
 /// Number of terms of the series of [`half_log_ratio`]. Neighbouring curve
-/// points are at most a factor 4/3 apart (a test holds the curve to a factor
-/// below 2), so the argument of the series is at most 1/7 and the first term
-/// left out is below `49^-12 / 25 = 2e-22` of the result.
+/// points are at most a factor 4/3 apart (a test holds the curve to that),
+/// so the argument of the series is at most 1/7 and the first term left out
+/// is below `49^-12 / 25 = 2e-22` of the result.
 const LOG_SERIES_TERMS: u32 = 12;
 
-/// Half the natural logarithm of `upper / lower`, for
-/// `0 < lower <= upper < 2 x lower`:
+/// Half the natural logarithm of `upper / lower`, for two MVA values within
+/// one segment of the curve, `0 < lower <= upper <= 4/3 x lower`:
 /// `atanh(s) = s (1 + s^2/3 + s^4/5 + ...)` with
 /// `s = (upper - lower) / (upper + lower)`.
 ///
@@ -994,21 +994,22 @@ mod tests {
         // one ...8963 and ...8964.
         //
         // (class, base MVA, bits of X/R, X/R by the definition of section
-        // 8.4 with 60-digit decimals): scratch script deterministic.py of
-        // the fix stage. Its first column carries out the operations of
-        // `read_curve` one by one in IEEE doubles; its second column is
-        // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0).
+        // 8.4): scratch script deterministic.py of the fix stage. Its first
+        // column carries out the operations of `read_curve` one by one in
+        // IEEE doubles; its second column is
+        // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0) with
+        // 60-digit decimals, written here to the digits an f64 holds.
         let expected: [(CoolingClass, f64, u64, f64); 10] = [
-            (Onan, 12.0, 0x403203e590451e7f, 18.015_221_611_857_209),
+            (Onan, 12.0, 0x403203e590451e7f, 18.015_221_611_857_21),
             (Onan, 10.0, 0x4030cf1df2edff71, 16.809_050_734_620_033),
-            (Onan, 60.0, 0x40401c3c6c22b5c2, 32.220_593_945_453_873),
-            (Onan, 299.0, 0x404831e47532fd4a, 48.389_784_479_043_173),
+            (Onan, 60.0, 0x40401c3c6c22b5c2, 32.220_593_945_453_87),
+            (Onan, 299.0, 0x404831e47532fd4a, 48.389_784_479_043_17),
             (Onaf, 10.0, 0x402e95351938877b, 15.291_420_734_549_083),
             (Onaf, 14.9, 0x4031f075582e657a, 17.939_290_534_331_554),
             (Onaf, 15.999, 0x403278ddd92e18f5, 18.472_135_137_323_638),
             (Ofaf, 45.0, 0x4038cef6d859a698, 24.808_454_057_586_088),
             (Ofaf, 350.0, 0x4046ad4d7bc9b8a5, 45.353_927_110_192_027),
-            (Onan, 199.0, 0x40466a7557f18964, 44.831_706_040_323_097),
+            (Onan, 199.0, 0x40466a7557f18964, 44.831_706_040_323_1),
         ];
         for (class, base, bits, exact) in expected {
             let t = typical_x_over_r(base, class).unwrap();
@@ -1033,22 +1034,21 @@ mod tests {
         // hence the tolerance): every segment, 200 positions each.
         for segment in TYPICAL_XR_CURVE.windows(2) {
             let (lower, upper) = (segment[0].0, segment[1].0);
-            // The series is written for neighbours less than a factor 2 apart.
-            assert!(upper / lower < 2.0, "{lower} {upper}");
+            // The series is written for neighbours at most a factor 4/3 apart.
+            assert!(3.0 * upper <= 4.0 * lower, "{lower} {upper}");
             for step in 1..200 {
                 let mva = lower + (upper - lower) * f64::from(step) / 200.0;
                 let ours = half_log_ratio(lower, mva) / half_log_ratio(lower, upper);
-                let reference =
-                    (mva.log10() - lower.log10()) / (upper.log10() - lower.log10());
+                let reference = (mva.log10() - lower.log10()) / (upper.log10() - lower.log10());
                 assert!(
                     (ours - reference).abs() < 2e-14,
                     "{lower} {mva} {upper}: {ours} {reference}"
                 );
             }
         }
-        // Half the natural logarithm itself: ln(4/3) / 2 and ln(2) / 2.
+        // Half the natural logarithm itself, at the widest segment:
+        // ln(4/3) / 2 = 0.14384103622589046.
         assert!((half_log_ratio(3.0, 4.0) - 0.143_841_036_225_890_46).abs() < 1e-16);
-        assert!((half_log_ratio(1.0, 2.0) - std::f64::consts::LN_2 / 2.0).abs() < 1e-15);
         assert_eq!(half_log_ratio(7.5, 7.5), 0.0);
     }
 
@@ -1099,14 +1099,7 @@ mod tests {
             (Onaf, 10.0, 1.33, 13.3, false, 15.291_420_734_549_082),
             (Onaf, 14.9, 1.33, 19.817, false, 17.939_290_534_331_55),
             (Onaf, 15.0, 1.33, 19.95, false, 17.983_468_043_823_89),
-            (
-                Onaf,
-                15.999,
-                1.33,
-                21.278_67,
-                false,
-                18.472_135_137_323_637,
-            ),
+            (Onaf, 15.999, 1.33, 21.278_67, false, 18.472_135_137_323_637),
             (Onaf, 16.0, 1.25, 20.0, false, 18.0),
             (Onaf, 80.0, 1.25, 100.0, false, 32.2),
             (Onaf, 400.0, 1.25, 500.0, false, 48.4),

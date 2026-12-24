@@ -422,7 +422,6 @@ mod tests {
     use super::*;
     use crate::calc::xfmr::{
         low_side_voltage_exact, per_unit_power, ExactVoltageError, FieldProblem, ImpedanceField,
-        HIGH_SIDE_VOLTAGE_PU,
     };
     use crate::model::{CoolingClass, ImpedanceEntry, ResistanceAssumption};
     use crate::result::ImpedanceSource;
@@ -453,6 +452,13 @@ mod tests {
 
     fn branch(z_pu: Complex, s_pu: Complex) -> StarBranch {
         StarBranch { z_pu, s_pu }
+    }
+
+    /// `I = conj(S / V)`, written here for the checks of the tests.
+    fn current(s_pu: Complex, v_pu: Complex) -> Complex {
+        s_pu.checked_div(v_pu)
+            .expect("the voltage is not zero")
+            .conj()
     }
 
     /// Case T1 of the scratch script expected_3w.py: a three-winding GSU with
@@ -733,6 +739,29 @@ mod tests {
         for pair in WindingPair::ALL {
             assert!(errors.of(pair).is_some(), "{}", pair.key());
         }
+
+        // Review finding XFMR-06: one pair that cannot be used beside two
+        // complete ones is named alone, for the first and for the last pair
+        // as for the middle one; no other pair stands in for it.
+        let errors = pair_errors(&invalid, &complete, &complete);
+        assert_eq!((errors.z13.as_ref(), errors.z23.as_ref()), (None, None));
+        let first = errors.z12.as_ref().expect("z12 is not usable");
+        assert!(first.missing.is_empty());
+        assert_eq!(first.invalid.len(), 1);
+        assert_eq!(first.invalid[0].field, ImpedanceField::ZPercent);
+
+        let errors = pair_errors(&complete, &complete, &empty);
+        assert_eq!((errors.z12.as_ref(), errors.z13.as_ref()), (None, None));
+        let third = errors.z23.as_ref().expect("z23 is incomplete");
+        assert_eq!(
+            third.missing,
+            [
+                ImpedanceField::BaseMva,
+                ImpedanceField::ZPercent,
+                ImpedanceField::Resistance
+            ]
+        );
+        assert!(third.invalid.is_empty());
         // Bases whose ratio is not representable.
         assert_eq!(
             three_winding_impedance(
@@ -812,19 +841,18 @@ mod tests {
         None
     }
 
-    /// The equations of section 8.6 as residuals in the four real unknowns
-    /// `Re V_a, Im V_a, Re V_b, Im V_b`, solved by the generic Newton solver
-    /// from a flat start of 1.0 per unit.
+    /// The equations of section 8.6 with `V_g = 0.85` as residuals in the
+    /// four real unknowns `Re V_a, Im V_a, Re V_b, Im V_b`, solved by the
+    /// generic Newton solver from a flat start of 1.0 per unit.
     fn solve_independently(
-        v_g: f64,
         z_g: Complex,
         a: StarBranch,
         b: StarBranch,
     ) -> (Complex, Complex, Complex) {
         let star_point = |v_a: Complex, v_b: Complex| {
-            let i_a = (a.s_pu / v_a).conj();
-            let i_b = (b.s_pu / v_b).conj();
-            (Complex::from_real(v_g) + z_g * (i_a + i_b), i_a, i_b)
+            let i_a = current(a.s_pu, v_a);
+            let i_b = current(b.s_pu, v_b);
+            (Complex::from_real(0.85) + z_g * (i_a + i_b), i_a, i_b)
         };
         let residual = |x: &[f64]| {
             let v_a = Complex::new(x[0], x[1]);
@@ -849,7 +877,7 @@ mod tests {
         // Grid side w1; a = w2, b = w3.
         let a = branch(t.star.z2_pu, s_a);
         let b = branch(t.star.z3_pu, s_b);
-        let v = three_winding_voltages(HIGH_SIDE_VOLTAGE_PU, t.star.z1_pu, a, b).unwrap();
+        let v = three_winding_voltages(t.star.z1_pu, a, b).unwrap();
 
         // Expected values from an independent Newton solution in double
         // precision (expected_3w.py). The iteration stops when the change is
@@ -866,11 +894,9 @@ mod tests {
         assert!((v.v_b_pu.arg_deg() - 4.523_283_667_741_053).abs() < 1e-7);
         // The same fixed-point iteration written independently needs 10 passes.
         assert_eq!(v.passes, 10);
-        assert!(v.last_change_pu < STAR_TOLERANCE_PU);
-        assert_eq!(v.v_g_pu, 0.85);
 
         // The same case solved here by the generic Newton solver.
-        let (n_a, n_b, n_0) = solve_independently(0.85, t.star.z1_pu, a, b);
+        let (n_a, n_b, n_0) = solve_independently(t.star.z1_pu, a, b);
         assert!(close(n_a, v_a, 1e-13) && close(n_b, v_b, 1e-13) && close(n_0, v_0, 1e-13));
         assert!(
             close(v.v_a_pu, n_a, 1e-9)
@@ -878,13 +904,62 @@ mod tests {
                 && close(v.v_star_pu, n_0, 1e-9)
         );
 
-        // The currents are conj(S / V), and the equations hold.
-        assert!(close(v.i_a_pu, (s_a / v.v_a_pu).conj(), 1e-8));
-        assert!(close(v.i_b_pu, (s_b / v.v_b_pu).conj(), 1e-8));
+        // The equations of section 8.6 hold with I_k = conj(S_k / V_k) of
+        // the voltages returned, within the tolerance of the iteration.
+        let i_a = current(s_a, v.v_a_pu);
+        let i_b = current(s_b, v.v_b_pu);
         let v_g = Complex::from_real(0.85);
-        assert_eq!(v.v_star_pu, v_g + t.star.z1_pu * (v.i_a_pu + v.i_b_pu));
-        assert_eq!(v.v_a_pu, v.v_star_pu + a.z_pu * v.i_a_pu);
-        assert_eq!(v.v_b_pu, v.v_star_pu + b.z_pu * v.i_b_pu);
+        assert!(close(v.v_star_pu, v_g + t.star.z1_pu * (i_a + i_b), 1e-9));
+        assert!(close(v.v_a_pu, v.v_star_pu + a.z_pu * i_a, 1e-9));
+        assert!(close(v.v_b_pu, v.v_star_pu + b.z_pu * i_b, 1e-9));
+    }
+
+    #[test]
+    fn worked_number_of_the_calculation_basis() {
+        // docs/calculation-basis.md, three-winding GSU (Rules 8.6): units
+        // CTG1 and CTG2, each 60 MVA at 0.85 with 50 MW reported (flow
+        // 50 + j76.5 MVA), each on its own low-voltage winding;
+        // Z_12 = Z_13 = 10 %, Z_23 = 16 % on 150 MVA, pure reactance;
+        // 13.8 kV is 1.0 per unit on the low side.
+        //   Z_g = (0.10 + 0.10 - 0.16) / 2 = 0.02    Z_a = Z_b = 0.08 per unit
+        //   CTG1 alone:   V_a = 0.90552 per unit   12.496 kV   (8 passes)
+        //   CTG1 + CTG2:  V_a = 0.91571 per unit   12.637 kV   (9 passes)
+        let t = three_winding_impedance(
+            &pure_reactance(150.0, 10.0),
+            &pure_reactance(150.0, 10.0),
+            &pure_reactance(150.0, 16.0),
+        )
+        .unwrap();
+        assert_eq!(t.common_base_mva, 150.0);
+        assert!(close(t.star.z1_pu, Complex::new(0.0, 0.02), 1e-16));
+        assert!(close(t.star.z2_pu, Complex::new(0.0, 0.08), 1e-16));
+        assert!(close(t.star.z3_pu, Complex::new(0.0, 0.08), 1e-16));
+        let unit = per_unit_power(50.0, 76.5, 150.0).unwrap();
+
+        let alone = three_winding_voltages(
+            t.star.z1_pu,
+            branch(t.star.z2_pu, unit),
+            branch(t.star.z3_pu, Complex::ZERO),
+        )
+        .unwrap();
+        assert_eq!(format!("{:.5}", alone.v_a_pu.abs()), "0.90552");
+        assert_eq!(format!("{:.3}", alone.v_a_pu.abs() * 13.8), "12.496");
+        assert_eq!(alone.passes, 8);
+        // "CTG1 alone" equals the two-winding result with 10 %: the flow
+        // passes Z_g + Z_a = 0.10.
+        let two_winding = low_side_voltage_exact(unit, Complex::new(0.0, 0.10)).unwrap();
+        assert!((alone.v_a_pu.abs() - two_winding.v_ls_abs_pu).abs() < 1e-9);
+
+        let both = three_winding_voltages(
+            t.star.z1_pu,
+            branch(t.star.z2_pu, unit),
+            branch(t.star.z3_pu, unit),
+        )
+        .unwrap();
+        assert_eq!(format!("{:.5}", both.v_a_pu.abs()), "0.91571");
+        assert_eq!(format!("{:.3}", both.v_a_pu.abs() * 13.8), "12.637");
+        assert_eq!(both.passes, 9);
+        assert_eq!(both.v_a_pu, both.v_b_pu);
     }
 
     #[test]
@@ -895,7 +970,7 @@ mod tests {
         let t = case_t1();
         let a = branch(t.star.z1_pu, Complex::new(0.5, 0.75));
         let b = branch(t.star.z3_pu, Complex::new(0.3, 0.2));
-        let v = three_winding_voltages(0.85, t.star.z2_pu, a, b).unwrap();
+        let v = three_winding_voltages(t.star.z2_pu, a, b).unwrap();
         assert!(close(
             v.v_a_pu,
             Complex::new(0.956_068_385_698_866_2, 0.104_407_964_805_961_28),
@@ -912,7 +987,7 @@ mod tests {
             1e-12
         ));
         assert_eq!(v.passes, 12);
-        let (n_a, n_b, n_0) = solve_independently(0.85, t.star.z2_pu, a, b);
+        let (n_a, n_b, n_0) = solve_independently(t.star.z2_pu, a, b);
         assert!(
             close(v.v_a_pu, n_a, 1e-9)
                 && close(v.v_b_pu, n_b, 1e-9)
@@ -928,11 +1003,11 @@ mod tests {
         let s = Complex::new(0.6, 0.9);
         let a = branch(t.star.z1_pu, s);
         let b = branch(t.star.z3_pu, Complex::ZERO);
-        let v = three_winding_voltages(0.85, t.star.z2_pu, a, b).unwrap();
+        let v = three_winding_voltages(t.star.z2_pu, a, b).unwrap();
 
         let series = t.star.z2_pu + t.star.z1_pu;
         assert!(close(series, t.z12.z_common_pu, 1e-16));
-        let two_winding = low_side_voltage_exact(s, series, 0.85).unwrap();
+        let two_winding = low_side_voltage_exact(s, series).unwrap();
         assert!(
             close(v.v_a_pu, two_winding.v_ls_pu, 1e-9),
             "{:?} {:?}",
@@ -940,7 +1015,6 @@ mod tests {
             two_winding.v_ls_pu
         );
         assert!((v.v_a_pu.abs() - two_winding.v_ls_abs_pu).abs() < 1e-9);
-        assert!(close(v.i_a_pu, two_winding.current_pu, 1e-8));
         // Independent values (expected_3w.py): 0.9576798385532785 + j0.08150394576009756.
         assert!(close(
             v.v_a_pu,
@@ -951,9 +1025,8 @@ mod tests {
 
         // The unloaded winding carries no current and sits at the star-point
         // voltage: V_0 = V_g + Z_g I_a.
-        assert_eq!(v.i_b_pu, Complex::ZERO);
         assert_eq!(v.v_b_pu, v.v_star_pu);
-        let star_point = Complex::from_real(0.85) + t.star.z2_pu * two_winding.current_pu;
+        let star_point = Complex::from_real(0.85) + t.star.z2_pu * current(s, two_winding.v_ls_pu);
         assert!(close(v.v_star_pu, star_point, 1e-9));
         assert!(close(
             v.v_b_pu,
@@ -962,7 +1035,7 @@ mod tests {
         ));
 
         // The same with the roles of a and b exchanged.
-        let swapped = three_winding_voltages(0.85, t.star.z2_pu, b, a).unwrap();
+        let swapped = three_winding_voltages(t.star.z2_pu, b, a).unwrap();
         assert_eq!(swapped.v_b_pu, v.v_a_pu);
         assert_eq!(swapped.v_a_pu, v.v_b_pu);
         assert_eq!(swapped.v_star_pu, v.v_star_pu);
@@ -998,7 +1071,6 @@ mod tests {
 
         let s = per_unit_power(700.0, 1.5 * (903.0 * 0.85), 903.0).unwrap();
         let v = three_winding_voltages(
-            HIGH_SIDE_VOLTAGE_PU,
             t.star.z1_pu,
             branch(t.star.z2_pu, s),
             branch(t.star.z3_pu, Complex::ZERO),
@@ -1035,12 +1107,11 @@ mod tests {
         let z_g = Complex::new(0.001, 0.02);
         let z_k = Complex::new(0.004, 0.21);
         let s = Complex::new(0.42, 0.66);
-        let v = three_winding_voltages(0.85, z_g, branch(z_k, s), branch(z_k, s)).unwrap();
+        let v = three_winding_voltages(z_g, branch(z_k, s), branch(z_k, s)).unwrap();
         assert_eq!(v.v_a_pu, v.v_b_pu);
-        assert_eq!(v.i_a_pu, v.i_b_pu);
 
-        let each = low_side_voltage_exact(s, z_g.scale(2.0) + z_k, 0.85).unwrap();
-        let total = low_side_voltage_exact(s.scale(2.0), z_g + z_k.scale(0.5), 0.85).unwrap();
+        let each = low_side_voltage_exact(s, z_g.scale(2.0) + z_k).unwrap();
+        let total = low_side_voltage_exact(s.scale(2.0), z_g + z_k.scale(0.5)).unwrap();
         assert!(close(each.v_ls_pu, total.v_ls_pu, 1e-15));
         assert!(
             close(v.v_a_pu, each.v_ls_pu, 1e-9),
@@ -1064,7 +1135,7 @@ mod tests {
         // The star point: V_g + Z_g x 2 I.
         assert!(close(
             v.v_star_pu,
-            Complex::from_real(0.85) + z_g * each.current_pu.scale(2.0),
+            Complex::from_real(0.85) + z_g * current(s, each.v_ls_pu).scale(2.0),
             1e-9
         ));
     }
@@ -1073,7 +1144,6 @@ mod tests {
     fn unloaded_transformer_sits_at_the_grid_side_voltage() {
         let t = case_t1();
         let v = three_winding_voltages(
-            0.85,
             t.star.z1_pu,
             branch(t.star.z2_pu, Complex::ZERO),
             branch(t.star.z3_pu, Complex::ZERO),
@@ -1081,10 +1151,8 @@ mod tests {
         .unwrap();
         let v_g = Complex::new(0.85, 0.0);
         assert_eq!((v.v_a_pu, v.v_b_pu, v.v_star_pu), (v_g, v_g, v_g));
-        assert_eq!((v.i_a_pu, v.i_b_pu), (Complex::ZERO, Complex::ZERO));
         // The first pass moves both voltages from 0.95 to 0.85; the second confirms.
         assert_eq!(v.passes, 2);
-        assert_eq!(v.last_change_pu, 0.0);
     }
 
     #[test]
@@ -1104,10 +1172,9 @@ mod tests {
         ] {
             let a = branch(t.star.z2_pu, s_a.scale(factor));
             let b = branch(t.star.z3_pu, s_b.scale(factor));
-            let v = three_winding_voltages(0.85, t.star.z1_pu, a, b).unwrap();
+            let v = three_winding_voltages(t.star.z1_pu, a, b).unwrap();
             assert_eq!(v.passes, passes, "factor {factor}");
-            assert!(v.last_change_pu < 1e-9);
-            let (n_a, n_b, _) = solve_independently(0.85, t.star.z1_pu, a, b);
+            let (n_a, n_b, _) = solve_independently(t.star.z1_pu, a, b);
             assert!(
                 close(v.v_a_pu, n_a, 2e-9) && close(v.v_b_pu, n_b, 2e-9),
                 "factor {factor}"
@@ -1124,10 +1191,10 @@ mod tests {
         let z_k = Complex::new(0.0, 0.2);
         let run = |p: f64| {
             let s = Complex::new(p, 0.0);
-            three_winding_voltages(0.85, z_g, branch(z_k, s), branch(z_k, s))
+            three_winding_voltages(z_g, branch(z_k, s), branch(z_k, s))
         };
         let two_winding =
-            |p: f64| low_side_voltage_exact(Complex::new(p, 0.0), z_g.scale(2.0) + z_k, 0.85);
+            |p: f64| low_side_voltage_exact(Complex::new(p, 0.0), z_g.scale(2.0) + z_k);
 
         // Below the limit: converged, to the two-winding voltage; slower and
         // slower as the limit is approached (pass counts from expected_3w_b.py).
@@ -1143,25 +1210,21 @@ mod tests {
                 two_winding(p),
                 Err(ExactVoltageError::Infeasible { .. })
             ));
-            match run(p) {
+            assert_eq!(
+                run(p),
                 Err(StarVoltageError::NotConverged {
-                    passes,
-                    last_change_pu,
-                }) => {
-                    assert_eq!(passes, STAR_MAX_PASSES, "P = {p}");
-                    let change = last_change_pu.expect("the last change is reported");
-                    assert!(change.is_finite() && change >= STAR_TOLERANCE_PU);
-                }
-                other => panic!("P = {p}: {other:?}"),
-            }
+                    passes: STAR_MAX_PASSES
+                }),
+                "P = {p}"
+            );
         }
         // Just below the limit a solution exists but 200 passes do not reach
         // it: also not converged (no voltage is returned).
         assert!(two_winding(1.505).is_ok());
-        assert!(matches!(
+        assert_eq!(
             run(1.505),
-            Err(StarVoltageError::NotConverged { passes: 200, .. })
-        ));
+            Err(StarVoltageError::NotConverged { passes: 200 })
+        );
 
         // Case T1 with Real Power only (expected_3w_b.py): 2.0 per unit on
         // each winding converges in 26 passes, 3.0 does not converge.
@@ -1169,7 +1232,6 @@ mod tests {
         let run = |p: f64| {
             let s = Complex::new(p, 0.0);
             three_winding_voltages(
-                0.85,
                 t.star.z1_pu,
                 branch(t.star.z2_pu, s),
                 branch(t.star.z3_pu, s),
@@ -1177,37 +1239,28 @@ mod tests {
         };
         assert_eq!(run(2.0).unwrap().passes, 26);
         for p in [3.0, 4.0, 10.0] {
-            assert!(
-                matches!(
-                    run(p),
-                    Err(StarVoltageError::NotConverged { passes: 200, .. })
-                ),
+            assert_eq!(
+                run(p),
+                Err(StarVoltageError::NotConverged { passes: 200 }),
                 "P = {p}"
             );
         }
         assert_eq!(
-            StarVoltageError::NotConverged {
-                passes: 200,
-                last_change_pu: Some(0.3)
-            }
-            .to_string(),
+            StarVoltageError::NotConverged { passes: 200 }.to_string(),
             "the three-winding voltage iteration did not converge in 200 passes"
         );
     }
 
     #[test]
     fn a_voltage_of_zero_stops_the_iteration() {
-        // Chosen so that the first pass gives V_a = 0 exactly: V_g = 1,
-        // Z_g = 0, Z_a = -1, S_a = 0.95: I_a = 0.95 / 0.95 = 1, V_a = 1 - 1 = 0.
-        // The second pass cannot form conj(S_a / V_a).
-        let a = branch(Complex::new(-1.0, 0.0), Complex::new(0.95, 0.0));
+        // Chosen so that the first pass gives V_a = 0 exactly: Z_g = 0,
+        // Z_a = -0.85, S_a = 0.95: I_a = 0.95 / 0.95 = 1,
+        // V_a = 0.85 - 0.85 = 0. The second pass cannot form conj(S_a / V_a).
+        let a = branch(Complex::new(-0.85, 0.0), Complex::new(0.95, 0.0));
         let b = branch(Complex::new(0.0, 0.1), Complex::ZERO);
         assert_eq!(
-            three_winding_voltages(1.0, Complex::ZERO, a, b),
-            Err(StarVoltageError::NotConverged {
-                passes: 2,
-                last_change_pu: None
-            })
+            three_winding_voltages(Complex::ZERO, a, b),
+            Err(StarVoltageError::NotConverged { passes: 2 })
         );
         // A winding without power at zero voltage is not a failure: its
         // current is zero whatever its voltage.
@@ -1216,6 +1269,27 @@ mod tests {
             Some(Complex::ZERO)
         );
         assert_eq!(branch_current(Complex::new(0.95, 0.0), Complex::ZERO), None);
+    }
+
+    #[test]
+    fn a_value_too_large_for_f64_stops_the_iteration_at_that_pass() {
+        // Review finding XFMR-07. Z_a = 1e300 with S_a = 1e10: the first
+        // pass gives I_a = 1e10 / 0.95 and V_a = 0.85 + 1e300 x 1.05e10,
+        // which f64 cannot hold. The iteration ends at that pass, with no
+        // voltage; it does not carry the value into another pass.
+        let a = branch(Complex::new(1e300, 0.0), Complex::new(1e10, 0.0));
+        let b = branch(Complex::new(0.0, 0.1), Complex::ZERO);
+        assert_eq!(
+            three_winding_voltages(Complex::ZERO, a, b),
+            Err(StarVoltageError::NotConverged { passes: 1 })
+        );
+        // The same through the leg of the grid-side winding: the star-point
+        // voltage is the value that cannot be held.
+        let a = branch(Complex::new(0.0, 0.1), Complex::new(1e10, 0.0));
+        assert_eq!(
+            three_winding_voltages(Complex::new(0.0, 1e300), a, b),
+            Err(StarVoltageError::NotConverged { passes: 1 })
+        );
     }
 
     #[test]
@@ -1230,41 +1304,28 @@ mod tests {
         };
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert_eq!(
-                three_winding_voltages(bad, z, good, good),
-                not_finite("v_g_pu")
-            );
-            assert_eq!(
-                three_winding_voltages(0.85, Complex::new(bad, 0.0), good, good),
+                three_winding_voltages(Complex::new(bad, 0.0), good, good),
                 not_finite("z_g_pu.re")
             );
             assert_eq!(
-                three_winding_voltages(0.85, Complex::new(0.0, bad), good, good),
+                three_winding_voltages(Complex::new(0.0, bad), good, good),
                 not_finite("z_g_pu.im")
             );
             assert_eq!(
-                three_winding_voltages(0.85, z, branch(Complex::new(bad, 0.0), s), good),
+                three_winding_voltages(z, branch(Complex::new(bad, 0.0), s), good),
                 not_finite("a.z_pu.re")
             );
             assert_eq!(
-                three_winding_voltages(0.85, z, branch(z, Complex::new(0.0, bad)), good),
+                three_winding_voltages(z, branch(z, Complex::new(0.0, bad)), good),
                 not_finite("a.s_pu.im")
             );
             assert_eq!(
-                three_winding_voltages(0.85, z, good, branch(Complex::new(0.0, bad), s)),
+                three_winding_voltages(z, good, branch(Complex::new(0.0, bad), s)),
                 not_finite("b.z_pu.im")
             );
             assert_eq!(
-                three_winding_voltages(0.85, z, good, branch(z, Complex::new(bad, 0.0))),
+                three_winding_voltages(z, good, branch(z, Complex::new(bad, 0.0))),
                 not_finite("b.s_pu.re")
-            );
-        }
-        for bad in [0.0, -0.85] {
-            assert_eq!(
-                three_winding_voltages(bad, z, good, good),
-                Err(StarVoltageError::Argument(ArgumentError::NotPositive {
-                    argument: "v_g_pu",
-                    value: bad
-                }))
             );
         }
     }
@@ -1291,28 +1352,21 @@ mod tests {
         for &p in &numbers {
             for &q in &numbers {
                 for &x in &[0.0, 5e-324, 0.1, 0.5, 1e300, -0.05] {
-                    for &v_g in &[5e-324, 1e-200, 0.85, 1.0, 1e160, f64::MAX] {
-                        let a = branch(Complex::new(0.002, x), Complex::new(p, q));
-                        let b = branch(Complex::new(-0.001, 0.07), Complex::new(q, p));
-                        match three_winding_voltages(v_g, Complex::new(0.0005, x), a, b) {
-                            Ok(v) => {
-                                converged += 1;
-                                for value in [v.v_a_pu, v.v_b_pu, v.v_star_pu, v.i_a_pu, v.i_b_pu] {
-                                    assert!(value.is_finite(), "{p} {q} {x} {v_g}: {v:?}");
-                                }
-                                assert!((1..=STAR_MAX_PASSES).contains(&v.passes));
-                                assert!(v.last_change_pu < STAR_TOLERANCE_PU);
+                    let a = branch(Complex::new(0.002, x), Complex::new(p, q));
+                    let b = branch(Complex::new(-0.001, 0.07), Complex::new(q, p));
+                    match three_winding_voltages(Complex::new(0.0005, x), a, b) {
+                        Ok(v) => {
+                            converged += 1;
+                            for value in [v.v_a_pu, v.v_b_pu, v.v_star_pu] {
+                                assert!(value.is_finite(), "{p} {q} {x}: {v:?}");
                             }
-                            Err(StarVoltageError::NotConverged {
-                                passes,
-                                last_change_pu,
-                            }) => {
-                                refused += 1;
-                                assert!((1..=STAR_MAX_PASSES).contains(&passes));
-                                assert!(last_change_pu.is_none_or(f64::is_finite));
-                            }
-                            Err(other) => panic!("{p} {q} {x} {v_g}: {other:?}"),
+                            assert!((1..=STAR_MAX_PASSES).contains(&v.passes));
                         }
+                        Err(StarVoltageError::NotConverged { passes }) => {
+                            refused += 1;
+                            assert!((1..=STAR_MAX_PASSES).contains(&passes));
+                        }
+                        Err(other) => panic!("{p} {q} {x}: {other:?}"),
                     }
                 }
             }
