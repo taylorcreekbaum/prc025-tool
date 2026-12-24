@@ -207,35 +207,40 @@ fn line_r(intercept: f64, angle_deg: f64, x: f64) -> f64 {
     }
 }
 
+/// The operating region of architecture 12.1 at the point `(r, x)`, for
+/// sample points. A sample point lies on a boundary only by rounding (the
+/// boundaries themselves have tests of their own), so the shape and the
+/// blinders are asked without their boundary: rounding then never puts a
+/// point outside the region into it. The load region is asked as the rule
+/// has it, without its limits.
 fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
     let in_shape = match s.shape {
         DistanceShape::Mho => {
-            // Inside or on the circle whose diameter runs from Z_R to Z_F.
+            // Inside the circle whose diameter runs from Z_R to Z_F.
             let (f, b) = ends(s);
             let (cr, cx) = ((f.0 + b.0) / 2.0, (f.1 + b.1) / 2.0);
             let radius = math::hypot(f.0 - b.0, f.1 - b.1) / 2.0;
-            math::hypot(r - cr, x - cx) <= radius
+            math::hypot(r - cr, x - cx) < radius
         }
         DistanceShape::Lens => {
-            // |arg((Z_F - Z) / (Z - Z_R))| <= comparator angle, and the two
-            // points Z_F and Z_R themselves.
+            // |arg((Z_F - Z) / (Z - Z_R))| < comparator angle.
             let (f, b) = ends(s);
             let (ar, ax) = (f.0 - r, f.1 - x);
             let (br, bx) = (r - b.0, x - b.1);
             let den = br * br + bx * bx;
             if den == 0.0 || (ar == 0.0 && ax == 0.0) {
-                true
+                false
             } else {
                 // (a / b) = a conj(b) / |b|^2
                 let re = (ar * br + ax * bx) / den;
                 let im = (ax * br - ar * bx) / den;
-                atan2_deg(im, re).abs() <= s.comparator_angle_deg.unwrap()
+                atan2_deg(im, re).abs() < s.comparator_angle_deg.unwrap()
             }
         }
         DistanceShape::Quadrilateral => {
             let (reach, offset) = (s.reach.unwrap(), s.offset.unwrap());
             let (rr, mta) = (s.resistive_reach.unwrap(), s.mta_deg.unwrap());
-            -offset <= x && x <= reach && line_r(-rr, mta, x) <= r && r <= line_r(rr, mta, x)
+            -offset < x && x < reach && line_r(-rr, mta, x) < r && r < line_r(rr, mta, x)
         }
         DistanceShape::Polygon => {
             let n = s.polygon.len();
@@ -259,7 +264,7 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
                     b.resistive_reach.unwrap() / math::sin(angle.to_radians())
                 }
             };
-            line_r(-intercept, angle, x) <= r && r <= line_r(intercept, angle, x)
+            line_r(-intercept, angle, x) < r && r < line_r(intercept, angle, x)
         }
     };
     let arg = atan2_deg(x, r);
@@ -633,17 +638,7 @@ fn lens_through_the_origin_matches_closed_form() {
     // (a = 90 degrees: F cos d).
     let f = 10.0;
     for comparator in [
-        1.0e-6,
-        0.01,
-        5.0,
-        45.0,
-        60.0,
-        89.999,
-        90.0,
-        90.001,
-        120.0,
-        175.0,
-        179.999_999,
+        1.0, 5.0, 45.0, 60.0, 89.999, 90.0, 90.001, 120.0, 175.0, 179.0,
     ] {
         let c = built(&lens(f, 0.0, 75.0, comparator));
         for fraction in [-0.999, -0.75, -0.5, -0.1, 0.0, 0.3, 0.5, 0.9, 0.999] {
@@ -652,9 +647,9 @@ fn lens_through_the_origin_matches_closed_form() {
             let t = c.ray_test(75.0 + d).unwrap();
             // d(rho)/d(theta) = F cos(a - |d|) / sin(a), at most F / sin(a).
             // The angle 75 + d is rounded to 1.4e-14 degree (2.5e-16 rad)
-            // and the direction of the ray to about as much again, which
-            // shows when the comparator angle is within 1e-6 degree of 0
-            // or of 180 degrees: the term 1e-15 rad / sin(a).
+            // and the direction of the ray to about as much again: the
+            // term 1e-15 rad / sin(a), 6e-14 at the ends of the range of
+            // the comparator angle, 1 and 179 degrees.
             let tol = expected * 1.0e-11 + f * (1.0e-11 + 1.0e-15 / sin_deg(comparator));
             assert_close(t.reach, expected, tol);
             assert_intervals(&t.intervals, &[(0.0, expected)], tol);
@@ -1135,7 +1130,7 @@ fn ray_next_to_a_tangent_of_a_circle() {
 }
 
 #[test]
-fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
+fn ray_that_cannot_be_told_from_a_tangent_meets_the_circle() {
     // Circles the origin is outside of (`diameterAndOffset`: diameter,
     // offset, MTA) and a ray next to a tangent. In 80-digit arithmetic on
     // the same doubles each of these rays cuts the circle, over less than a
@@ -1143,8 +1138,11 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
     // In double precision the distance of the
     // centre from the ray comes out a last place larger than the radius.
     // That difference is within the rounding of the distance, so the ray is
-    // taken to touch: decided on the computed numbers alone, the element
-    // would not operate at all on a ray on which it does.
+    // taken to meet the circle: decided on the computed numbers alone, the
+    // element would not operate at all on a ray on which it does. The part
+    // of the ray in the circle is taken as long as the rounding allows
+    // (architecture 12.2): the reach is not below the exact one, and at
+    // most 1e-7 of the distance of the centre above it.
     for (diameter, offset, mta, theta, exact) in [
         (
             13.6,
@@ -1166,10 +1164,12 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
         let c = built(&mho_diameter(diameter, offset, mta));
         let t = c.ray_test(theta).unwrap();
         assert_eq!(t.intervals.len(), 1, "{diameter} {offset} {mta}: {t:?}");
-        // One point of contact, right to the accuracy next to a tangent
-        // (module documentation: 3e-8 of the radius).
-        assert_eq!(t.intervals[0][0], t.intervals[0][1]);
-        assert_close(t.reach, exact, 3.0e-8 * 0.5 * diameter);
+        let most = 1.0e-7 * (offset + 0.5 * diameter);
+        assert!(t.reach >= exact, "{diameter} {offset} {mta}: {t:?}");
+        assert!(t.reach <= exact + most, "{diameter} {offset} {mta}: {t:?}");
+        // A short piece of the ray about the point of contact.
+        assert!(t.intervals[0][0] <= t.intervals[0][1]);
+        assert!(t.intervals[0][1] - t.intervals[0][0] <= 1.0e-6 + 2.0 * most);
         // A limit well inside the point of contact is not met.
         let cmp = c.compare_with_limit(theta, 0.9 * exact).unwrap();
         assert!(!cmp.met && cmp.margin_percent < -10.0, "{cmp:?}");
@@ -1179,38 +1179,39 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
     // 39.5411509760164 degrees, which cuts it from 1.953458452397544 to
     // 1.953458490666386 ohm in 60-digit arithmetic on the same doubles.
     // (With the sine the kernel summed itself until it took the functions
-    // of `calc::math`, this ray was one of the rows above.) Both ends are
-    // right to the accuracy next to a tangent.
+    // of `calc::math`, this ray was one of the rows above.) The chord is
+    // taken with the rounding on its long side: the far end is not nearer
+    // than the exact one, the near end not farther, and both lie within
+    // 1e-7 of the distance of the centre (0.8 + 3.97 / 2 = 2.785 ohm).
     let c = built(&mho_diameter(3.97, 0.8, 85.0));
     let t = c.ray_test(39.541_150_976_016_4).unwrap();
     assert_eq!(t.intervals.len(), 1, "{t:?}");
-    assert!(t.intervals[0][0] < t.intervals[0][1], "{t:?}");
-    assert_close(
-        t.intervals[0][0],
-        1.953_458_452_397_544,
-        3.0e-8 * 0.5 * 3.97,
-    );
-    assert_close(t.reach, 1.953_458_490_666_386, 3.0e-8 * 0.5 * 3.97);
+    assert!(t.intervals[0][0] <= 1.953_458_452_397_544, "{t:?}");
+    assert!(t.reach >= 1.953_458_490_666_386, "{t:?}");
+    assert_close(t.intervals[0][0], 1.953_458_452_397_544, 2.785e-7);
+    assert_close(t.reach, 1.953_458_490_666_386, 2.785e-7);
     let cmp = c
         .compare_with_limit(39.541_150_976_016_4, 0.9 * 1.953_458_490_666_386)
         .unwrap();
     assert!(!cmp.met && cmp.margin_percent < -10.0, "{cmp:?}");
 
-    // The circle from 2 to 8 ohm at 80 degrees, which the ray from the
-    // origin touches at 43.13010235415598 degrees, 4 ohm out. The ray
-    // 8e-14 degree outside the tangent passes the circle by 2e-15 of its
-    // radius, less than the rounding of that distance: it touches. The ray
-    // 3e-13 degree outside passes it by more: nothing.
+    // The circle from 2 to 8 ohm at 80 degrees (centre 5 ohm out), which
+    // the ray from the origin touches at 43.13010235415598 degrees, 4 ohm
+    // out. The ray 8e-14 degree outside the tangent passes the circle by
+    // 2e-15 of its radius, less than the rounding of that distance: it
+    // meets the circle, and reaches 4 ohm and at most 1e-7 x 5 ohm more.
+    // The ray 3e-13 degree outside passes it by more: nothing.
     let c = built(&mho_diameter(6.0, 2.0, 80.0));
     let t = c.ray_test(43.130_102_354_155_9).unwrap();
     assert_eq!(t.intervals.len(), 1, "{t:?}");
-    assert_eq!(t.intervals[0][0], t.intervals[0][1]);
-    assert_close(t.reach, 4.0, 1.0e-14);
+    assert!(t.intervals[0][0] <= 4.0 && 4.0 <= t.reach, "{t:?}");
+    assert_close(t.reach, 4.0, 5.0e-7);
     let t = c.ray_test(43.130_102_354_155_7).unwrap();
     assert!(t.intervals.is_empty(), "{t:?}");
     assert_eq!(t.reach, 0.0);
     // The same at the other tangent, 80 + 36.86989764584402 degrees.
-    assert_close(ray_reach(&c, 116.869_897_645_844_1), 4.0, 1.0e-14);
+    let other = ray_reach(&c, 116.869_897_645_844_1);
+    assert!((4.0..=4.000_000_5).contains(&other), "{other}");
     assert_eq!(ray_reach(&c, 116.869_897_645_844_3), 0.0);
     // Behind the origin the line of the ray touches and the ray does not.
     assert_eq!(ray_reach(&c, 43.130_102_354_155_9 + 180.0), 0.0);
@@ -1926,6 +1927,16 @@ fn max_reach_at_mta_special_cases() {
     let c = built(&mho(10.0, 0.0, 85.0));
     assert_eq!(c.max_reach_at_mta(-5.0, 3.0).unwrap(), None);
     assert_eq!(c.max_reach_at_mta(-30.0, 3.0).unwrap(), None);
+    // With a reverse offset the ray at 90 degrees from the MTA has a
+    // value: cos d = 0 and the formula is z^2 / o. Limit 1000000 ohm,
+    // offset 1e-9 ohm: 1e12 / 1e-9 = 1e21 ohm. An offset next to the
+    // smallest double takes the quotient beyond double precision: no reach
+    // is the bound, and nothing is reported.
+    let c = built(&mho(8.0, 1.0e-9, 90.0));
+    let reach = c.max_reach_at_mta(0.0, 1.0e6).unwrap().unwrap();
+    assert_close(reach, 1.0e21, 1.0e6);
+    let c = built(&mho(8.0, 5.0e-324, 90.0));
+    assert_eq!(c.max_reach_at_mta(0.0, 1.0e6).unwrap(), None);
 
     // "It is not reported for other shapes" (architecture 12.2), nor for a
     // circle that does not contain the origin.
@@ -2029,7 +2040,7 @@ fn reach_bound_in_the_units_of_architecture_17_4() {
         (3, 7.793),
         (4, 7.7932),
         (5, 7.79321),
-        (8, 7.793_211_43),
+        (6, 7.793_211),
     ] {
         assert_eq!(
             reach_bound(&s, 1.0, decimals, &limit).unwrap(),
@@ -2037,20 +2048,25 @@ fn reach_bound_in_the_units_of_architecture_17_4() {
             "{decimals} decimals"
         );
     }
-    // Reach in primary ohms, 4 decimals; relay ohms = primary ohms x 20/3
-    // (current transformer 4000/5, voltage transformer 13800/115).
-    // Z_max / (20/3) = 1.16898...: 1.1689.
+    // The limit is in primary ohms (architecture 12.2) and the reach in
+    // the unit of the setting; `factor` is what a length in that unit is
+    // multiplied by. With the limit above as 6.9865445856 primary ohm:
+    // a reach in relay ohms at 20/3 primary ohm per relay ohm (voltage
+    // transformer 13800/115, current transformer 90/5), 3 decimals:
+    // Z_max / (20/3) = 7.79321143227 x 0.15 = 1.16898...: 1.168.
     let factor = 20.0 / 3.0;
-    let primary = DistanceSettings {
-        unit: ImpedanceUnit::PrimaryOhms,
-        ..mho(1.05, 0.0, 85.0)
-    };
     assert_eq!(
-        reach_bound(&primary, factor, 4, &limit).unwrap(),
+        reach_bound(&mho(1.05, 0.0, 85.0), factor, 3, &limit).unwrap(),
+        Some(1.168)
+    );
+    // The same reach at 4 decimals: 1.1689.
+    assert_eq!(
+        reach_bound(&mho(1.05, 0.0, 85.0), factor, 4, &limit).unwrap(),
         Some(1.1689)
     );
-    // Reach in per unit of 2.5 ohm primary, 5 decimals: 0.46759. In
-    // percent of the same base, 2 decimals: 46.75.
+    // Reach in per unit of a base of 50/3 primary ohm, 5 decimals:
+    // 7.79321143227 x 0.06 = 0.467592...: 0.46759. In percent of the same
+    // base, 2 decimals: 46.75.
     let per_unit = DistanceSettings {
         unit: ImpedanceUnit::PerUnit,
         ..mho(0.45, 0.0, 85.0)
@@ -2168,10 +2184,14 @@ fn reach_bound_is_empty_where_architecture_10_2_has_none() {
 
     // What cannot be used is an error that names it.
     let argument = |argument, problem| Err(DistanceError::Argument { argument, problem });
-    assert_eq!(
-        reach_bound(&s, 1.0, 16, &limit),
-        argument(Argument::Decimals, ArgumentProblem::NotRepresentable)
-    );
+    // More than 6 decimals: a step below the smallest reach of
+    // architecture 19.3.
+    for decimals in [7, 16, u32::MAX] {
+        assert_eq!(
+            reach_bound(&s, 1.0, decimals, &limit),
+            argument(Argument::Decimals, ArgumentProblem::NotRepresentable)
+        );
+    }
     assert_eq!(
         reach_bound(&s, 0.0, 3, &limit),
         argument(Argument::Factor, ArgumentProblem::NotPositive)
@@ -2658,11 +2678,13 @@ fn question_for_elements_toward_generation() {
     let reversed_operates = |s: &DistanceSettings| built(s).operates_for_export_when_reversed();
     // Architecture 12.1: a mho through the origin, turned by 180 degrees,
     // has no point with R > 0 and X >= 0; with a reverse offset it has
-    // (fixture v07).
+    // (fixture v07). The region is taken with its boundary: of the circle
+    // through the origin only the origin itself lies behind the element,
+    // and the origin has R = 0.
     assert!(!reversed_operates(&mho(20.0, 0.0, 85.0)));
     assert!(reversed_operates(&mho(20.0, 8.0, 85.0)));
     assert!(reversed_operates(&mho(6.0, 7.5, 85.0)));
-    for mta in [90.0, 60.0, 30.0, 5.0, 1.0e-3] {
+    for mta in [90.0, 60.0, 30.0, 5.0, 1.0] {
         // The circle through the origin lies within 90 degrees of its MTA.
         assert!(!reversed_operates(&mho(20.0, 0.0, mta)), "MTA {mta}");
         assert!(
@@ -2687,17 +2709,30 @@ fn question_for_elements_toward_generation() {
     assert!(reversed_operates(&lens(10.0, 0.0, 75.0, 105.001)));
     assert!(reversed_operates(&lens(10.0, 0.5, 75.0, 20.0)));
 
-    // A quadrilateral without reverse reactive reach is `0 < X < reach`:
-    // turned, it has no point with X >= 0. Its edge on the R axis is not a
-    // point of the region. With the smallest reverse reach it has.
+    // A quadrilateral without reverse reactive reach is `0 <= X <= reach`
+    // between its sides: its lower edge lies on the R axis from
+    // -resistiveReach to +resistiveReach and is part of the region, a
+    // boundary counts (architecture 12.1). Turned, the edge has the
+    // points with 0 < R <= resistiveReach and X = 0: the element is
+    // evaluated, and an option whose load ray lies on the R axis sees it
+    // reach its resistive reach.
     for mta in [70.0, 90.0, 20.0] {
-        assert!(!reversed_operates(&quad(8.0, 0.0, 3.0, mta)), "MTA {mta}");
+        assert!(reversed_operates(&quad(8.0, 0.0, 3.0, mta)), "MTA {mta}");
         assert!(reversed_operates(&quad(8.0, 0.001, 3.0, mta)), "MTA {mta}");
         assert!(reversed_operates(&quad(8.0, 1.0e-9, 3.0, mta)), "MTA {mta}");
+        // The reversed element along the +R axis, the ray at 180 degrees
+        // in the plane as entered: from 0 to the resistive reach, 3 ohm.
+        let t = ray(&quad(8.0, 0.0, 3.0, mta), 180.0);
+        assert_intervals(&t.intervals, &[(0.0, 3.0)], 1.0e-15);
+        // Any angle above the axis in the reversed plane: nothing.
+        assert!(ray(&quad(8.0, 0.0, 3.0, mta), 180.001)
+            .intervals
+            .is_empty());
     }
     // The same for a polygon with an edge on the R axis behind the origin:
-    // above the axis it has no such point, below it has, across it has.
-    assert!(!reversed_operates(&polygon(&[
+    // the edge is part of it, whichever side of the axis the polygon is
+    // on.
+    assert!(reversed_operates(&polygon(&[
         (-3.0, 0.0),
         (-1.0, 0.0),
         (-1.0, 2.0),
@@ -2716,17 +2751,29 @@ fn question_for_elements_toward_generation() {
         (-3.0, 2.0)
     ])));
     // A diamond with two corners on the axis: the axis between them is
-    // inside. Cut off at the axis it is not.
+    // inside. Cut off at the axis, the axis between them is its edge.
     assert!(reversed_operates(&polygon(&[
         (-1.0, 0.0),
         (-2.0, 1.0),
         (-3.0, 0.0),
         (-2.0, -1.0)
     ])));
-    assert!(!reversed_operates(&polygon(&[
+    assert!(reversed_operates(&polygon(&[
         (-1.0, 0.0),
         (-2.0, 1.0),
         (-3.0, 0.0)
+    ])));
+    // A corner alone on the axis behind the origin is a point of the
+    // region too; a polygon that stays above the axis has none.
+    assert!(reversed_operates(&polygon(&[
+        (-2.0, 0.0),
+        (-1.0, 2.0),
+        (-3.0, 2.0)
+    ])));
+    assert!(!reversed_operates(&polygon(&[
+        (-2.0, 1.0e-9),
+        (-1.0, 2.0),
+        (-3.0, 2.0)
     ])));
     // The negative X axis has R = 0, not R < 0: a polygon right of it has
     // no such point, one across it has.
@@ -2772,57 +2819,35 @@ fn question_for_elements_toward_generation() {
         BlinderMeasure::RAxisIntercept,
     );
     assert!(reversed_operates(&s));
-    // Load encroachment toward +R does not reach behind the origin.
+    // Load encroachment lies toward +R, within 90 degrees of the R axis
+    // (architecture 19.3 item 10): it takes nothing from behind the
+    // origin.
     assert!(reversed_operates(&with_arc(
         mho(10.0, 3.0, 85.0),
         0.5,
         40.0,
         -20.0
     )));
-    // A square about (-5, 0) and a load region that takes everything below
-    // the R axis beyond 2 ohm: the points on the axis stay (arg(Z) = 180
-    // degrees is above the upper limit).
+    // A square about (-5, 0) and the widest load regions.
     let square = [(-6.0, -1.0), (-4.0, -1.0), (-4.0, 1.0), (-6.0, 1.0)];
     assert!(reversed_operates(&with_arc(
         polygon(&square),
         2.0,
-        30.0,
-        -180.0
+        89.999,
+        -90.0
     )));
-    assert!(reversed_operates(&with_arc(
+    assert!(reversed_operates(&with_resistive(
         polygon(&square),
         2.0,
-        30.0,
-        -500.0
+        89.999
     )));
-    // With its lower edge on the axis nothing stays.
+    // A square with its lower edge on the axis keeps the edge.
     let upper = [(-6.0, 0.0), (-4.0, 0.0), (-4.0, 1.0), (-6.0, 1.0)];
-    assert!(!reversed_operates(&with_arc(
+    assert!(reversed_operates(&with_arc(
         polygon(&upper),
         2.0,
         30.0,
-        -180.0
-    )));
-    // A lower limit of -179 degrees leaves the degree below the axis.
-    let lower = [(-6.0, 0.0), (-4.0, 0.0), (-4.0, -1.0), (-6.0, -1.0)];
-    assert!(!reversed_operates(&with_arc(
-        polygon(&lower),
-        2.0,
-        30.0,
-        -180.0
-    )));
-    assert!(reversed_operates(&with_arc(
-        polygon(&lower),
-        2.0,
-        30.0,
-        -179.0
-    )));
-    // Nearer than the reach of the load region nothing is removed.
-    assert!(reversed_operates(&with_arc(
-        polygon(&lower),
-        7.0,
-        30.0,
-        -180.0
+        -90.0
     )));
 }
 
@@ -3273,23 +3298,44 @@ fn limit_arc_load_ray_and_clip_radius() {
         assert_close(math::hypot(p.r, p.x), 6.9865, 1.0e-12);
         assert_close(atan2_deg(p.x, p.r), -30.0 + 5.0 * k as f64, 1.0e-12);
     }
-    // Three times the largest of the limits and the forward reach.
+    // Three times the largest of the limits and the largest distance of a
+    // point of the shape as set from the origin (architecture 17.5). For
+    // a mho and a lens that is the larger of |Z_F| and |Z_R|.
     let clip = |s: &DistanceSettings, limits: &[f64]| built(s).plot_clip_radius(limits).unwrap();
     assert_eq!(clip(&mho(7.0, 0.0, 85.0), &[6.9865, 7.7353]), 3.0 * 7.7353);
     assert_eq!(clip(&mho(20.0, 0.0, 85.0), &[6.9865, 7.7353]), 60.0);
     assert_eq!(clip(&mho(20.0, 0.0, 85.0), &[]), 60.0);
     assert_eq!(clip(&mho(20.0, 8.0, 85.0), &[6.9865]), 60.0);
+    assert_eq!(clip(&mho(8.0, 20.0, 85.0), &[6.9865]), 60.0);
     assert_eq!(clip(&mho_diameter(28.0, -8.0, 85.0), &[6.9865]), 60.0);
-    assert_eq!(clip(&lens(20.0, 8.0, 85.0, 120.0), &[6.9865]), 60.0);
-    assert_eq!(clip(&quad(8.0, 1.5, 3.0, 70.0), &[2.0]), 24.0);
-    assert_eq!(clip(&quad(8.0, 1.5, 3.0, 70.0), &[2.0, 9.0, 4.0]), 27.0);
-    // A polygon has no forward reach: the largest distance of a corner
-    // from the origin is used, here |(-1, 7)|.
+    assert_eq!(clip(&lens(20.0, 8.0, 85.0, 60.0), &[6.9865]), 60.0);
+    // A tomato reaches beyond Z_F: its two circles of radius
+    // 28 / (2 sin 120) = 28 / sqrt 3 have their centres at
+    // |(6, 14 / sqrt 3)| from the origin; 3 x 26.232253451003853.
+    assert_close(
+        clip(&lens(20.0, 8.0, 85.0, 120.0), &[6.9865]),
+        78.696_760_353_011_57,
+        1.0e-12,
+    );
+    // A quadrilateral: its far corner (3 + 8 cot 70, 8), 9.947307598361103
+    // ohm from the origin.
+    assert_close(
+        clip(&quad(8.0, 1.5, 3.0, 70.0), &[2.0]),
+        29.841_922_795_083_31,
+        1.0e-12,
+    );
+    assert_close(
+        clip(&quad(8.0, 1.5, 3.0, 70.0), &[2.0, 9.0, 4.0]),
+        29.841_922_795_083_31,
+        1.0e-12,
+    );
+    assert_eq!(clip(&quad(8.0, 1.5, 3.0, 70.0), &[2.0, 11.0, 4.0]), 33.0);
+    // A polygon: the largest distance of a corner from the origin, here
+    // |(-1, 7)|.
     assert_close(clip(&polygon(&P1), &[2.0]), 3.0 * 50.0_f64.sqrt(), 1.0e-12);
     assert_eq!(clip(&polygon(&P1), &[2.0, 8.0]), 24.0);
-    // A circle behind the origin, from -8 to -2 ohm along 80 degrees, has
-    // the forward reach -2: the largest distance of the circle from the
-    // origin, 8 ohm, is used. The same for a forward reach of 0.
+    // A circle behind the origin, from -8 to -2 ohm along 80 degrees: the
+    // largest distance of the circle from the origin is 8 ohm.
     assert_eq!(clip(&mho_diameter(6.0, -8.0, 80.0), &[]), 24.0);
     assert_eq!(clip(&mho_diameter(6.0, -8.0, 80.0), &[2.0]), 24.0);
     assert_eq!(clip(&mho_diameter(6.0, -8.0, 80.0), &[10.0]), 30.0);
@@ -3455,20 +3501,22 @@ fn outline_of_a_strip_far_thinner_than_the_shape() {
             "corner {corner:?} in {outline:?}"
         );
     }
-    // Ten times thinner, 8e-8 of the size of the circle.
+    // Ten times thinner, 8e-8 of the size of the circle: the same
+    // blinders about a mho of 100 ohm. The figure is the one above with
+    // the circle ten times larger, its area ten times the one above.
     let s = with_blinders(
-        mho(10.0, 0.0, 85.0),
-        4.0e-7,
+        mho(100.0, 0.0, 85.0),
+        4.0e-6,
         85.0,
         BlinderMeasure::RAxisIntercept,
     );
-    let plot = built(&s).plot(30.0).unwrap();
+    let plot = built(&s).plot(300.0).unwrap();
     assert_eq!(plot.operating_region.len(), 1);
     assert_closed_loop(&plot.operating_region[0]);
     assert_close(
         0.5 * twice_loop_area(&plot.operating_region[0]),
-        7.969_557_584_733e-6,
-        1.0e-13,
+        7.969_557_584_733e-4,
+        1.0e-11,
     );
 
     // A polygon 640 ohm across between blinders that cross the R axis at
@@ -3507,15 +3555,18 @@ fn no_line_of_an_outline_is_open_however_thin_the_region() {
     // whatever its proportions; the outline of a cut region is made of
     // closed loops, and what is too thin for it is left out.
     for width in [1.0e-8, 1.0e-9, 1.0e-12] {
-        // A strip between blinders through a mho of 10 ohm.
+        // A strip between blinders through a mho of 1000000 ohm, the
+        // largest reach: with the smallest reach of the blinders the strip
+        // is 1e-12 of the circle wide (architecture 19.3 item 10).
+        let size = 1.0e6;
         for (angle, measure) in [
             (85.0, BlinderMeasure::RAxisIntercept),
             (90.0, BlinderMeasure::Perpendicular),
             (40.0, BlinderMeasure::RAxisIntercept),
         ] {
-            let s = with_blinders(mho(10.0, 0.0, 85.0), 5.0 * width, angle, measure);
+            let s = with_blinders(mho(size, 0.0, 85.0), size * width, angle, measure);
             let c = built(&s);
-            let plot = c.plot(30.0).unwrap();
+            let plot = c.plot(3.0 * size).unwrap();
             assert_eq!(plot.characteristic.len(), 1);
             assert_closed_loop(&plot.characteristic[0]);
             assert_eq!(plot.characteristic[0].points.len(), 73);
@@ -3526,24 +3577,26 @@ fn no_line_of_an_outline_is_open_however_thin_the_region() {
             // strip the element reaches the circle.
             assert_close(
                 c.ray_test(angle).unwrap().reach,
-                10.0 * sin_cos_deg(85.0 - angle).1,
-                1.0e-12,
+                size * sin_cos_deg(85.0 - angle).1,
+                1.0e-12 * size,
             );
         }
 
         // A quadrilateral that thin: its four corners, 2 x resistiveReach
-        // wide and 8 + 1 ohm high.
-        let half = 4.0 * width;
-        let plot = built(&quad(8.0, 1.0, half, 70.0)).plot(30.0).unwrap();
+        // wide and 800000 + 100000 ohm high.
+        let half = size * width;
+        let plot = built(&quad(8.0e5, 1.0e5, half, 70.0))
+            .plot(3.0 * size)
+            .unwrap();
         assert_eq!(plot.characteristic.len(), 1, "width {width}");
         assert_eq!(plot.operating_region, plot.characteristic);
         let outline = &plot.characteristic[0];
         assert_closed_loop(outline);
         assert_eq!(outline.points.len(), 5);
-        assert_close(0.5 * twice_loop_area(outline), 18.0 * half, 0.018 * half);
+        assert_close(0.5 * twice_loop_area(outline), 1.8e6 * half, 1.8e3 * half);
         // Cut by a load region it runs through.
-        let cut = with_arc(quad(8.0, 1.0, half, 70.0), 2.0, 80.0, -20.0);
-        let plot = built(&cut).plot(30.0).unwrap();
+        let cut = with_arc(quad(8.0e5, 1.0e5, half, 70.0), 2.0e5, 80.0, -20.0);
+        let plot = built(&cut).plot(3.0 * size).unwrap();
         assert_closed_loop(&plot.characteristic[0]);
         for line in &plot.operating_region {
             assert_closed_line(line);
@@ -3582,37 +3635,40 @@ fn no_line_of_an_outline_is_open_however_thin_the_region() {
         for line in &plot.operating_region {
             assert_closed_line(line);
         }
-
-        // A lens that thin: 12 ohm long between Z_R and Z_F, the comparator
-        // angle so small that its two arcs lie 6 x angle (radians) apart.
-        // The outline runs from Z_R along one arc to Z_F and along the
-        // other back.
-        let comparator = 100.0 * width;
-        let plot = built(&lens(10.0, 2.0, 75.0, comparator))
-            .plot(30.0)
-            .unwrap();
-        assert_eq!(plot.characteristic.len(), 1, "width {width}");
-        assert_eq!(plot.operating_region, plot.characteristic);
-        let outline = &plot.characteristic[0];
-        assert_closed_line(outline);
-        let (sin, cos) = sin_cos_deg(75.0);
-        let tip = |z: f64| Point {
-            r: cos * z,
-            x: sin * z,
-        };
-        assert_eq!(outline.points[0], tip(-2.0));
-        assert!(outline.points.contains(&tip(10.0)), "{outline:?}");
-        // A point of an arc is right to the rounding of its circle, whose
-        // radius is 6 / sin(angle).
-        let radius = 6.0 / sin_cos_deg(comparator).0;
-        for p in &outline.points {
-            let off_the_chord = (p.x * cos - p.r * sin).abs();
-            assert!(
-                off_the_chord <= 3.0 * comparator.to_radians() + 4.0 * f64::EPSILON * radius,
-                "{p:?} is {off_the_chord} ohm off the chord"
-            );
-        }
     }
+
+    // The thinnest lens: 12 ohm long between Z_R and Z_F with a comparator
+    // angle of 1 degree, the lower end of its range. Its two arcs lie
+    // 6 tan 0.5 deg = 0.0524 ohm either side of the chord. The outline
+    // runs from Z_R along one arc to Z_F and along the other back.
+    let comparator = 1.0;
+    let plot = built(&lens(10.0, 2.0, 75.0, comparator))
+        .plot(30.0)
+        .unwrap();
+    assert_eq!(plot.characteristic.len(), 1);
+    assert_eq!(plot.operating_region, plot.characteristic);
+    let outline = &plot.characteristic[0];
+    assert_closed_line(outline);
+    let (sin, cos) = sin_cos_deg(75.0);
+    let tip = |z: f64| Point {
+        r: cos * z,
+        x: sin * z,
+    };
+    assert_eq!(outline.points[0], tip(-2.0));
+    assert!(outline.points.contains(&tip(10.0)), "{outline:?}");
+    let farthest = 6.0 * tan((0.5 * comparator).to_radians());
+    for p in &outline.points {
+        let off_the_chord = (p.x * cos - p.r * sin).abs();
+        assert!(
+            off_the_chord <= farthest * (1.0 + 1.0e-12),
+            "{p:?} is {off_the_chord} ohm off the chord"
+        );
+    }
+    // The middle of each arc is drawn: the outline is not the chord.
+    assert!(outline
+        .points
+        .iter()
+        .any(|p| (p.x * cos - p.r * sin).abs() > 0.99 * farthest));
 }
 
 #[test]
@@ -3684,9 +3740,10 @@ fn corner_of_load_region_and_blinder_next_to_the_origin() {
     // A lens 172 ohm long, a load region R > 0.00186 ohm within 43.857
     // degrees and blinders at 0.00375 ohm: the corner where the angle limit
     // meets the blinder lies 0.0029 ohm from the origin, 1.7e-5 of the
-    // size of the lens. On the limit the ray is blocked at
-    // resistiveReach / cos(theta) = 0.0025794753609264197; at the next
-    // angle above it reaches the blinder at 0.0028990834211394018
+    // size of the lens. On the limit the ray is not blocked (architecture
+    // 12.1) and reaches the blinder at 0.0028990834211394018, as at the
+    // next angle above; at the next angle below it is blocked at
+    // resistiveReach / cos(theta) = 0.0025794753609264197
     // (expected_plot.py).
     let theta = 43.857_252_247_377_32;
     let s = with_blinders(
@@ -3706,8 +3763,15 @@ fn corner_of_load_region_and_blinder_next_to_the_origin() {
     );
     let c = built(&s);
     assert_close(
-        c.ray_test(theta).unwrap().reach,
+        c.ray_test(f64::from_bits(theta.to_bits() - 1))
+            .unwrap()
+            .reach,
         0.002_579_475_360_926_419_7,
+        1.0e-17,
+    );
+    assert_close(
+        c.ray_test(theta).unwrap().reach,
+        0.002_899_083_421_139_401_8,
         1.0e-17,
     );
     assert_close(
@@ -4196,9 +4260,22 @@ fn every_value_the_catalogue_admits_is_evaluated() {
             for theta in [0.0, 1.0, 45.0, 90.0, 181.0, 270.0] {
                 assert_finite_ray(&c.ray_test(theta).unwrap());
             }
-            let cmp = c.compare_with_limit(30.0, c.extent * 2.0).unwrap();
+            // The largest and the smallest limit give a margin that is a
+            // finite number.
+            for limit in [1.0e-100, 1.0e100] {
+                let cmp = c.compare_with_limit(30.0, limit).unwrap();
+                assert!(cmp.margin_percent.is_finite(), "{cmp:?}");
+            }
             // Nothing operates beyond the largest distance of the shape.
-            assert!(cmp.met, "factor {factor}, {s:?}: {cmp:?}");
+            let beyond = 2.0 * c.extent;
+            if (1.0e-100..=1.0e100).contains(&beyond) {
+                let cmp = c.compare_with_limit(30.0, beyond).unwrap();
+                assert!(cmp.met, "factor {factor}, {s:?}: {cmp:?}");
+            }
+            // The plot at the clip radius of the kernel.
+            let clip = c.plot_clip_radius(&[]).unwrap();
+            assert_eq!(clip, 3.0 * c.extent);
+            assert_finite_plot(&c.plot(clip).unwrap());
         }
     }
 }
@@ -4547,15 +4624,33 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
             argument(c.plot_clip_radius(&[5.0, limit]).unwrap_err()),
             (A::Limit, problem)
         );
+    }
+    // The clip radius: a finite number greater than zero, from 1e-150 to
+    // 1e150, which holds three times the largest limit and three times the
+    // largest shape.
+    for (clip, problem) in [
+        (f64::NAN, P::NotFinite),
+        (f64::INFINITY, P::NotFinite),
+        (0.0, P::NotPositive),
+        (-3.0, P::NotPositive),
+        (1.0e-200, P::NotRepresentable),
+        (9.9e-151, P::NotRepresentable),
+        (1.1e150, P::NotRepresentable),
+        (1.0e200, P::NotRepresentable),
+    ] {
         assert_eq!(
-            argument(c.plot(limit).unwrap_err()),
-            (A::ClipRadius, problem)
+            argument(c.plot(clip).unwrap_err()),
+            (A::ClipRadius, problem),
+            "{clip}"
         );
         assert_eq!(
-            argument(load_ray(58.7, 5.0, limit).unwrap_err()),
-            (A::ClipRadius, problem)
+            argument(load_ray(58.7, 5.0, clip).unwrap_err()),
+            (A::ClipRadius, problem),
+            "{clip}"
         );
     }
+    assert!(c.plot(3.0e100).is_ok());
+    assert!(load_ray(58.7, 1.0e100, 3.0e100).is_ok());
     // The load ray starts at the limit: the clip radius must lie beyond it.
     assert_eq!(
         argument(load_ray(58.7, 7.0, 7.0).unwrap_err()),
@@ -5156,14 +5251,16 @@ fn results_are_the_same_bits_on_every_platform() {
 
 #[test]
 fn accuracy_of_the_crossings() {
-    // Lens 8 / 1 at 85 degrees, comparator angles next to 0 and to 180
-    // degrees, where the circles are millions of times larger than the
-    // lens. Reference: the rule as written, bisected in 60-digit
-    // arithmetic (expected.py, section "lens").
+    // Lens 8 / 1 at 85 degrees, comparator angles at the ends of their
+    // range, 1 and 179 degrees, where the circles are 29 times larger than
+    // the lens. Reference: the rule as written,
+    // |arg((Z_F - Z) / (Z - Z_R))| < comparator angle, bisected in
+    // 60-digit arithmetic on the ray at the double nearest to the angle
+    // (own calculation; it gives the two older rows too).
     for (comparator, theta, expected) in [
-        (179.999_999, 58.7, 228_474_990.174_798_07),
-        (1.0e-6, 85.0, 8.0),
-        (179.999, 58.7, 228_481.258_738_285_6),
+        (179.0, 58.7, 234.761_265_882_638_2),
+        (1.0, 85.0, 8.0),
+        (1.0, 85.3, 5.702_968_710_688_624),
         (60.0, 30.0, 2.710_299_491_874_91),
         (120.0, 30.0, 9.146_158_132_909_674),
     ] {
@@ -5176,9 +5273,11 @@ fn accuracy_of_the_crossings() {
     // the origin touches at 80 - asin(3/5) = 43.13010235415598 degrees.
     // Reference: rho = 5 cos p -+ sqrt(9 - 25 sin^2 p) with p = 80 - theta
     // in 60-digit arithmetic (expected.log, last section). The crossings
-    // depend on the last place of the angle itself; the module
-    // documentation states an error of at most 5e-16 r^2 / h for the half
-    // chord h, and of at most 3e-8 r.
+    // depend on the last place of the angle itself, and the chord is taken
+    // with the rounding of the kernel on its long side (architecture
+    // 12.2): with the half chord h the far crossing lies up to
+    // 6e-14 ohm^2 / h beyond the exact one, at most 1e-7 of the distance
+    // of the centre (5 ohm), and is never nearer.
     let c = built(&mho_diameter(6.0, 2.0, 80.0));
     for (theta, from, to) in [
         (43.131, 3.980_656_195_777_277_3, 4.019_437_804_493_885),
@@ -5202,15 +5301,16 @@ fn accuracy_of_the_crossings() {
         let t = c.ray_test(theta).unwrap();
         assert_eq!(t.intervals.len(), 1, "{theta}: {t:?}");
         let half_chord: f64 = 0.5 * (to - from);
-        let tolerance = (5.0e-16 * 9.0 / half_chord).min(3.0e-8 * 3.0);
+        let tolerance = (6.0e-14 / half_chord).min(1.0e-7 * 5.0);
         assert_close(t.intervals[0][0], from, tolerance);
         assert_close(t.reach, to, tolerance);
+        assert!(t.intervals[0][0] <= from && to <= t.reach, "{theta}: {t:?}");
     }
     // A ray that passes the circle does not touch it: from 3e-13 degree
     // outside the tangent, where the ray passes the circle by more than the
     // rounding of its distance from the centre. (Nearer than that it cannot
     // be told from the tangent:
-    // `ray_that_cannot_be_told_from_a_tangent_touches_the_circle`.)
+    // `ray_that_cannot_be_told_from_a_tangent_meets_the_circle`.)
     for theta in [
         43.130_102_354_155_7,
         43.130_102_354_154,
@@ -5257,10 +5357,18 @@ fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
             }
         }
         assert!(answer || !found, "{s:?}");
-        if answer {
+        // A quadrilateral without reverse reactive reach has, behind the
+        // origin, its edge on the R axis and nothing else: the answer is
+        // yes by a boundary (architecture 12.1), on which no sample point
+        // lies. It is left out of the count below.
+        let by_its_edge = s.shape == DistanceShape::Quadrilateral && s.offset == Some(0.0);
+        if answer && by_its_edge {
+            assert!(!found, "{s:?}");
+        } else if answer {
             yes += 1;
             found_for_yes += usize::from(found);
         } else {
+            assert!(!by_its_edge, "{s:?}");
             no += 1;
         }
     }

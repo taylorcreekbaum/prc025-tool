@@ -38,11 +38,11 @@ const CORNER_ROUNDING: f64 = 4.0 * f64::EPSILON;
 /// a sine or cosine and a product), the two products, their difference and
 /// the chord `g` (half a unit each); 9.3 units together, taken as 10.
 ///
-/// A ray that passes the circle within the bound cannot be told from a
-/// tangent and touches the circle, for the same reason as a ray aimed at a
-/// corner. A ray that cuts the circle has its chord taken with the same
-/// bound on the long side, so that the far crossing is never nearer than
-/// the one of exact arithmetic.
+/// Next to a tangent `k - g` is all rounding, and the chord, the root of
+/// it, is held to half the digits of a double only. The chord is therefore
+/// taken at the upper end of the bound (architecture 12.2): a ray that
+/// passes the circle within the bound meets it, for the same reason as a
+/// ray aimed at a corner, and the loss of digits never shortens the reach.
 const TANGENT_ROUNDING: f64 = 10.0 * f64::EPSILON;
 
 impl Point {
@@ -311,26 +311,22 @@ impl Disc {
             // the ray), b^2 - 4ac = g^2 - k^2, which is formed without
             // cancellation as (g - k)(g + k).
             let k = (self.along * sin_d - self.across * cos_d).abs();
+            // `g - k` is known to within `rounding`. It is taken at the
+            // upper end of what it can be: a ray that passes the circle by
+            // more than that does not meet it; every other ray meets it,
+            // and next to a tangent, where `g - k` is all rounding, the
+            // far crossing is not nearer than the one of exact arithmetic.
+            // Away from a tangent this moves a crossing by a few units in
+            // the last place of its distance from the origin; next to one,
+            // where double precision does not hold it better, by up to
+            // `1e-7` of the larger of the radius and the distance of the
+            // centre.
             let rounding = TANGENT_ROUNDING * (self.along.abs() + self.across.abs());
-            if k > self.g {
-                // The ray passes the circle. When it does so by less than
-                // the rounding of k it touches: at -b / 2a, the foot of the
-                // centre on the line of the ray.
-                let foot = -0.5 * b / a;
-                return (k - self.g <= rounding)
-                    .then(|| forward_part(foot, foot))
-                    .flatten();
+            let most = self.g - k + rounding;
+            if most < 0.0 {
+                return None;
             }
-            // The ray cuts the circle. `g - k` is known to within the same
-            // rounding, and next to a tangent that is all of it: the chord
-            // is taken at the upper end of what `g - k` can be, so that
-            // the far crossing is never nearer than the exact one. Away
-            // from a tangent this moves the crossing by a few units in the
-            // last place of its distance from the origin; next to a
-            // tangent, where double precision does not hold it better, by
-            // up to `1e-7` of the larger of the radius and the distance of
-            // the centre.
-            (self.g - k + rounding) * (self.g + k)
+            most * (self.g + k)
         };
         // Roots without cancellation: q carries the larger magnitude.
         let q = -0.5 * (b + discriminant.sqrt().copysign(b));

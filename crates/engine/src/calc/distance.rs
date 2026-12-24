@@ -74,12 +74,13 @@
 //!   some `1e-15` of the size of that number. Within the bound the answer
 //!   is the one that cannot make a setting pass: the polygon is refused
 //!   ([`InvalidReason::PolygonHasNoArea`]), the ray meets the corner, the
-//!   ray touches the circle. Beyond the bound a ray that passes a corner or
-//!   a circle does not touch it. A ray that cuts such a circle has its
-//!   chord taken with the same bound on the long side. The bounds on a ray
-//!   only add points of contact or move a crossing outward, so the reach is
-//!   never smaller with them than without. They are bounds on the
-//!   arithmetic of the kernel and not tolerances on a result.
+//!   ray meets the circle. Beyond the bound a ray that passes a corner or
+//!   a circle does not meet it. The part of a ray in such a circle is
+//!   taken as long as the bound allows, because next to a tangent its
+//!   length is held to half the digits of a double only. The bounds on a
+//!   ray only add points of contact or move a crossing outward, so the
+//!   reach is never smaller with them than without. They are bounds on
+//!   the arithmetic of the kernel and not tolerances on a result.
 //! - **Same result on every platform.** Sines and cosines are those of
 //!   `calc::math`, which the whole engine shares, taken at an angle that
 //!   the module `trig` has reduced in degrees. No function of the
@@ -91,7 +92,7 @@
 //!   also for a lens or tomato whose comparator angle is at an end of its
 //!   range. Two cases are worse by their nature, because the crossing
 //!   depends on the last place of the angle itself. A ray that is nearly
-//!   tangent to a circle it does not start in: the far crossing is never
+//!   tangent to a circle it does not start in: the far crossing is not
 //!   nearer than the exact one and at most `1e-7` of the larger of the
 //!   radius and the distance of the centre farther. A ray that meets an
 //!   edge of a polygon or a side of a quadrilateral at a small angle `phi`:

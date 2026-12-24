@@ -1075,21 +1075,27 @@ pub fn field_specs() -> Vec<FieldSpec> {
         n("relay", "component.baseMva", "Base power", "MVA").positive(),
         n("relay", "component.baseKv", "Base voltage", "kV").positive(),
         n("relay", "component.baseCurrentA", "Base current", "A").positive(),
-        e("distance", "function.reach", "Reach or diameter", "").positive(),
+        // Hard ranges of the distance fields (architecture 19.3, item 10):
+        // every reach from 0.000001 to 1000000 in the unit of the setting,
+        // every signed length within the same magnitude, every angle of a
+        // line at least 1 degree from the R axis. `calc::distance` refuses
+        // exactly what lies outside them and holds no path for a value
+        // beyond them.
+        e("distance", "function.reach", "Reach or diameter", "").at_least(0.000_001).at_most(1_000_000.0),
         // The sign rule depends on the shape and on the offset form: a rule
         // between fields (architecture 19.3, item 4).
-        e("distance", "function.offset", "Offset", ""),
-        e("distance", "function.polygon[].r", "Polygon point, R", ""),
-        e("distance", "function.polygon[].x", "Polygon point, X", ""),
-        e("distance", "function.resistiveReach", "Resistive reach", "").positive(),
-        e("distance", "function.mtaDeg", "Maximum torque angle", "deg").positive().at_most(90.0).usual(60.0, 90.0),
-        e("distance", "function.comparatorAngleDeg", "Comparator limit angle", "deg").positive().below(180.0).usual(60.0, 120.0),
-        e("distance", "function.blinders.resistiveReach", "Blinder reach", "").positive(),
-        e("distance", "function.blinders.angleDeg", "Blinder angle", "deg").positive().at_most(90.0),
-        e("distance", "function.loadEncroachment.reach", "Load impedance reach", "").positive(),
+        e("distance", "function.offset", "Offset", "").at_least(-1_000_000.0).at_most(1_000_000.0),
+        e("distance", "function.polygon[].r", "Polygon point, R", "").at_least(-1_000_000.0).at_most(1_000_000.0),
+        e("distance", "function.polygon[].x", "Polygon point, X", "").at_least(-1_000_000.0).at_most(1_000_000.0),
+        e("distance", "function.resistiveReach", "Resistive reach", "").at_least(0.000_001).at_most(1_000_000.0),
+        e("distance", "function.mtaDeg", "Maximum torque angle", "deg").at_least(1.0).at_most(90.0).usual(60.0, 90.0),
+        e("distance", "function.comparatorAngleDeg", "Comparator limit angle", "deg").at_least(1.0).at_most(179.0).usual(60.0, 120.0),
+        e("distance", "function.blinders.resistiveReach", "Blinder reach", "").at_least(0.000_001).at_most(1_000_000.0),
+        e("distance", "function.blinders.angleDeg", "Blinder angle", "deg").at_least(1.0).at_most(90.0),
+        e("distance", "function.loadEncroachment.reach", "Load impedance reach", "").at_least(0.000_001).at_most(1_000_000.0),
         e("distance", "function.loadEncroachment.positiveAngleDeg", "Positive load angle", "deg").positive().below(90.0),
-        e("distance", "function.loadEncroachment.negativeAngleDeg", "Negative load angle", "deg").at_most(0.0),
-        e("distance", "function.loadEncroachment.resistiveReach", "Load resistive reach", "").positive(),
+        e("distance", "function.loadEncroachment.negativeAngleDeg", "Negative load angle", "deg").at_least(-90.0).at_most(0.0),
+        e("distance", "function.loadEncroachment.resistiveReach", "Load resistive reach", "").at_least(0.000_001).at_most(1_000_000.0),
         e("distance", "function.loadEncroachment.angleDeg", "Load angle", "deg").positive().below(90.0),
         e("overcurrent", "function.pickup", "Pickup", "").positive().at_most(1_000_000.0),
         e("voltageRestrained", "function.pickup", "Pickup at full voltage", "").positive().at_most(1_000_000.0),
