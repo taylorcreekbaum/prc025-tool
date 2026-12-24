@@ -228,11 +228,13 @@ pub enum AsyncTechnology {
 ///
 /// Each point states the current the resource can deliver, as a multiple of
 /// its current at the aggregate MVA basis and the Option 5 bus voltage, from
-/// `time_s` onward. Requirements: at least one point; the first point at
-/// `time_s = 0`; times strictly increasing; multiples not increasing and
-/// never below 1.0 (the basis is what the resource delivers continuously; a
-/// curve that falls below it is `capability-curve-invalid`). The last
-/// multiple holds for all longer times (continuous capability).
+/// `time_s` onward. Requirements: the first point at `time_s = 0`; times
+/// strictly increasing; multiples not increasing and never below 1.0 (the
+/// basis is what the resource delivers continuously; a curve that falls
+/// below it is `capability-curve-invalid`). The last multiple holds for
+/// all longer times (continuous capability). A curve without a point is a
+/// curve that is not entered: a missing input of Option 5b (architecture
+/// 14.3).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]

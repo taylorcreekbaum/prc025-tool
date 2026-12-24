@@ -1388,11 +1388,16 @@ pub struct CharacteristicOutcome {
     /// `operating_intervals` and `reach_at_load_angle` (architecture 12.1).
     pub orientation: Option<CharacteristicOrientation>,
     /// Option 5b: smallest ratio of relay current to capability current
-    /// over the tested time range, minus one, in percent with sign.
+    /// over the tested time range, minus one, in percent with sign,
+    /// limited to 999. It is 999 where the element cannot operate within
+    /// any test time at any current (architecture 14.4).
     pub clearance_percent: Option<Quantity>,
-    /// Option 5b: time at which the clearance is smallest.
+    /// Option 5b: test time at which the clearance is smallest; the
+    /// earliest of several test times with the same ratio. 900 s, the end
+    /// of the test, where the element cannot operate within any test time
+    /// at any current.
     pub limiting_time_s: Option<Quantity>,
-    /// Option 5b: capability current at that time.
+    /// Option 5b: capability current just before that time.
     pub limiting_current: Option<Quantity>,
     /// Option 5b: the capability current at that time by the arithmetic sum
     /// and by the vector sum of the standard's example (architecture 14.3).

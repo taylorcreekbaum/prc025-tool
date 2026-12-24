@@ -3287,12 +3287,17 @@ that selects `application = asyncGenerator` with its reason (section
 16.4).
 
 The option is `available` when: the element is of the family `current`;
-every in-service asynchronous resource behind has a valid capability
-curve; the low side of `pickupTolerance` is entered (section 14.2); for a
-time-delayed element `curve` and both terms of `timeTolerance` are
-entered. A missing curve never counts as a flat capability, and a
-tolerance that is not entered never counts as zero: the option is then
-`missingInputs`. A 51V-R is tested with its pickup setting; the choice
+at least one asynchronous resource behind it is in service, and every one
+of them has a valid capability curve; the low side of `pickupTolerance` is
+entered (section 14.2); for a time-delayed element `curve` and both terms
+of `timeTolerance` are entered, also beside `pointsLower`. A missing curve
+never counts as a flat capability, and a tolerance that is not entered
+never counts as zero: the option is then `missingInputs`. [Tool] With no
+asynchronous resource in service behind the element in a configuration
+there is no capability to test against. The option is `missingInputs`
+there as well, and is never met against the reactive devices alone or
+against nothing: that would be a test which almost every setting passes.
+A 51V-R is tested with its pickup setting; the choice
 `restrained-overcurrent-voltage` does not act on Option 5b (section 13.1).
 
 Because the capability does not increase with time, the resources can
@@ -3300,10 +3305,16 @@ deliver the current `I_cap` just before a time `tau` continuously for the
 whole time `tau`. The element does not infringe when it cannot operate
 within `tau` at that current, for every `tau` up to 900 s.
 
-Test times: every breakpoint time of the summed capability greater than 0;
-900 s; and, in every interval read as `logLog`, 16 further times equally
-spaced in `log(t)`. "Just before `tau`" is the limit of `I_cap(t)` as `t`
-rises to `tau`. With `step` interpolation these test times are exact; with
+Test times: every breakpoint time of the summed capability greater than 0
+and not greater than 900 s; 900 s; and, between every two consecutive
+points `t_a < t_b` of a curve entered as `logLog`, 16 further times equally
+spaced in `log(t)` inside the interval, `t_a x (t_b / t_a)^(k/17)` for
+`k` = 1 to 16, those above 900 s left out. The first interval of a curve
+starts at time 0, is read as a step (section 14.3) and has no further
+times. The 16 times are taken in each interval of each curve, not of the
+sum: a curve is a straight line on log-log axes between its own points
+only. "Just before `tau`" is the limit of `I_cap(t)` as `t` rises to
+`tau`. With `step` interpolation these test times are exact; with
 `logLog` they are a sampling.
 
 For each test time, `I_op(tau)` is the least upper bound of the currents `I`
@@ -3315,9 +3326,21 @@ clearancePercent = 100 x ( min over tau of I_op(tau) / I_cap(just before tau) - 
 ```
 
 limited to 999. The option is met when the clearance is greater than 0, that
-is when `I_op(tau) > I_cap(just before tau)` at every test time. The
-limiting time and current are reported
-(`CharacteristicOutcome.limitingTimeS`, `limitingCurrent`).
+is when `I_op(tau) > I_cap(just before tau)` at every test time. With the
+base `I_b` of section 14.2, `I_op(tau)` is `I_low` or, where it is larger,
+`I_b` times the multiple at which the fastest time passes `tau`. A fastest
+time equal to `tau`, and currents that are equal, are equality by the
+rule of section 10.2: the element can then operate within `tau`, and a
+clearance of 0 does not meet the option. The limiting time and current are
+reported (`CharacteristicOutcome.limitingTimeS`, `limitingCurrent`): the
+test time at which the ratio is smallest and `I_cap` just before it. Of
+several test times with the same ratio the earliest is the limiting time.
+
+Where the element cannot operate within any test time at any current
+(`I_op` has no bound at every `tau`: a definite time of 1000 s), no ratio
+exists. The clearance is then the limit, 999, the option is met, and the
+limiting time is the end of the test, 900 s, with `I_cap` just before
+900 s as the limiting current.
 
 The test ends at 900 s [Tool: Figure A assigns longer times to Exclusion 7].
 For each configuration the test is made with the resources in service.
@@ -3344,7 +3367,7 @@ unit stated non-adjustable, is an entry of the basis record (key
 | --- | --- | --- | --- |
 | 1, 2, 4, 5 | any element | Not checkable. `justification` and `evidenceReference` are required. | Both entered: `Excluded`, check `notCheckable`, `exclusion-not-verified` (Info). Either empty: `Incomplete`, the empty field is a missing input. |
 | 3 | an instantaneous overcurrent element (50) | `supervisedElement` names the supervised element: another element, of type distance, fed from the same current transformers as the claiming element (the same set of cut devices, section 5.2). A missing name is a missing input; a name that is no element, the claiming element itself, not a distance element or an element on other CTs raises `supervised-element-invalid`. | The named element is enabled and its status is `Compliant`, by the tool or by an override (rule 9): `Excluded`, check `verified`, `exclusion-3-supervision-not-verified` (Info). Any other status of the named element: check `failed`, the element is evaluated as a 50. Rules 8 and 9. |
-| 6 | a 51 element, application `syncGenerator`, curve family extremely inverse (`ieeeExtremelyInverse`, `iecExtremelyInverse`, `selU4`, `geIacExtremelyInverse`, `geAnsiExtremelyInverse`, or `parametric` with `p = 2`) | With `I_r = sum of 1000 x nameplateMva / (sqrt(3) x ratedKv)` of the synchronous units behind: (a) `I_low >= 1.15 x I_r`; (b) `t_low(2.18 x I_r) >= 7 s`. Needs the curve, the low side of `pickupTolerance` and both terms of `timeTolerance` (section 14.2; zero is a valid entry, not entered is a missing input). | Both hold: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
+| 6 | a 51 element, application `syncGenerator`, curve family extremely inverse (`ieeeExtremelyInverse`, `iecExtremelyInverse`, `selU4`, `geIacExtremelyInverse`, `geAnsiExtremelyInverse`, or `parametric` with `p = 2`) | With `I_r = sum of 1000 x nameplateMva / (sqrt(3) x ratedKv)` of the synchronous units behind: (a) `I_low >= 1.15 x I_r`; (b) `t_low(2.18 x I_r) >= 7 s`. Needs the curve, the low side of `pickupTolerance` and both terms of `timeTolerance` (section 14.2; zero is a valid entry, not entered is a missing input). | Both hold: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. A curve of another family is no failed check: rule 2. |
 | 7 | a time-delayed overcurrent element (51, 67 time, long-time, short-time, and a 50 or 67 instantaneous with a definite time delay greater than 0), wherever it is applied | `t_low(I) >= 900 s` at `I` = the largest `I_lim` among the available options of the element. Needs the curve, the low side of `pickupTolerance`, both terms of `timeTolerance` (section 14.2; zero is a valid entry, not entered is a missing input) and at least one available option. | Holds: `Excluded`, check `verified`. Otherwise `failed`: the element is evaluated. |
 | 8 | every element of a trip unit with `nonAdjustable = true` | Statement on the trip unit. | `Excluded`, check `notCheckable`. A claim of Exclusion 8 on an element raises `exclusion-8-not-claimable`. |
 
@@ -3361,7 +3384,12 @@ Rules:
    diagram. `evidenceReference` is required for Exclusions 1, 2, 4 and 5.
    An empty required field makes the element `Incomplete`.
 2. A claim on an element of the wrong type or location (column "Applies
-   to") raises `exclusion-not-applicable-to-element` (`Incomplete`).
+   to") raises `exclusion-not-applicable-to-element` (`Incomplete`). For
+   Exclusion 6 the column includes the curve: a claim on a 51 whose curve
+   is not of an extremely inverse family (a definite time, a very inverse
+   curve, a `custom` curve) is a claim on the wrong element. The checks
+   (a) and (b) are not made for it, and it is never evaluated as a failed
+   check, which would set the claim aside without saying why.
 3. A failed check raises `exclusion-check-failed` (Warning); the claim is
    set aside, the element is evaluated under its options and the exclusion
    result stays in the output with `effective = false`.
@@ -3369,7 +3397,16 @@ Rules:
    `Incomplete`; they are listed as missing inputs.
 5. Exclusion 3 is evaluated after all distance elements. The comparisons of
    Exclusions 6 and 7 are not strict: the text reads "no faster than" and
-   "15 minutes or greater".
+   "15 minutes or greater". A lowest pickup equal to `1.15 x I_r`, and a
+   fastest time equal to 7 s or to 900 s, hold the condition (equal by the
+   rule of section 10.2). [Tool] The time checks read `t_low` at one
+   current: `2.18 x I_r`, or the largest `I_lim`. Below `I_low` the
+   element does not operate at that current and the check holds. At a
+   current equal to `I_low` the check does not hold: the element is at its
+   lowest pickup there, and a boundary counts against the claim, as a
+   pickup equal to its limit does not meet an option. Example: a definite
+   time of 10 s on a pickup whose `I_low` is 4750 A, largest `I_lim`
+   4750 A: Exclusion 7 fails; with `I_lim` = 4749 A it holds.
 6. An excluded element has no verdict and no governing option. Its options
    are still calculated and listed for information where the inputs allow
    (Exclusion 7 needs their limits). An option that lacks an input is
@@ -3390,7 +3427,9 @@ Rules:
    section 14.1 (the time of the first point below it, 0 s above the last
    point). The check can fail for that reason and never hold for it; the
    element is then evaluated and `custom-curve-too-short` or
-   `custom-curve-starts-above-pickup` says why.
+   `custom-curve-starts-above-pickup` says why. The time tolerance is
+   applied in both checks to the time of every curve, a time read from
+   `pointsLower` included (section 14.2).
 8. Exclusion 3, what is checked. [Std] The exclusion covers "phase fault
    detector relay elements employed to supervise other load-responsive
    phase distance elements ... provided the distance element is set in
@@ -4315,10 +4354,21 @@ capability curve by its breakpoints, as steps, from 0.01 s to 1000 s.
 Markers carry the pickup, the limit of each option, rated current and the
 points checked by an exclusion.
 
+The range of the times is applied like this. The part of a curve that is
+slower than 1000 s is not drawn: the series begins at the current where
+the curve passes 1000 s, and no line is drawn at 1000 s in its place. The
+part that is faster than 0.01 s is drawn at 0.01 s. A definite time above
+1000 s gives no series. The points of a `custom` curve outside the range
+are left out in the same way, so a series need not hold every point of the
+list. A capability curve is drawn as steps whatever its interpolation: a
+curve entered as `logLog` is drawn at its value at the beginning of each
+step, which is never below the line that the test of section 14.4 reads.
+This is drawing only; no test reads a series.
+
 | Series | Drawn with |
 | --- | --- |
 | `nominal` | the pickup and time as set |
-| `lowerTolerance` | lowest pickup and fastest time (section 14.2); when a tolerance is entered |
+| `lowerTolerance` | lowest pickup and fastest time (section 14.2); when a tolerance is entered. The series covers 1.03 to 40 times `I_low`, the times being `t_low` of section 14.2 at those currents: with a pickup band above the setting they are read in multiples of the setting |
 | `upperTolerance` | highest pickup (`I_pickup x (1 + plusPercent/100)` or `I_pickup x mustTripMultiple`) and the time as set; when a pickup tolerance is entered |
 | `atOptionVoltage` | a 51V-R element with the effective pickup `I_eff` of section 13.1, one series per option |
 | `capability` | `I_cap(t)` of section 14.3 in the governing configuration of Option 5b |
@@ -4586,7 +4636,12 @@ of the only allowed values where there is one.
    options that need it are `invalidInputs`. Where the value is a setting
    of the element that every one of its options reads, or a value of its
    override, the Error is on the element's own record and the element is
-   `Incomplete` (section 18, scope rule 1).
+   `Incomplete` (section 18, scope rule 1). The Error is raised for every
+   field that is entered, also where nothing reads the value (the high
+   side of a pickup tolerance while no plot is drawn, the time tolerance
+   of an instantaneous element): it then changes no option and is a
+   defect of the input all the same. A calculation examines the values it
+   reads; the validation of the fields examines all of them.
 2. A value outside the usual range raises `value-unusual` (Warning) and is
    used as entered.
 3. A field that is not entered raises neither; it is a missing input where
@@ -4599,15 +4654,21 @@ of the only allowed values where there is one.
    elements and `nominalVoltageBasis` of a voltage input (a line-to-neutral
    value read as line-to-line is `sqrt(3)` too low); `offset` of a distance
    element of shape `mho`, `lens` or `quadrilateral` (section 12.1). The
-   test `defaults_cannot_produce_a_pass` holds the list.
+   test `defaults_cannot_produce_a_pass` holds the list. A list without a
+   point is a list that is not entered: the points of a `custom` curve, of
+   a restraint characteristic and of a capability curve are missing
+   inputs then (sections 13.1, 14.1 and 14.3), and `pointsLower` without a
+   point says that no fastest points are entered.
 4. Rules between fields, raised as `value-out-of-range` at the first field
    named:
 
 | Rule | At |
 | --- | --- |
 | `ltc.minKv` not greater than `ltc.maxKv` | `component.ltc.minKv` |
-| restraint characteristic: voltages do not decrease from point to point (two points at one voltage are a step), multiples do not decrease | `function.restraint.points` |
-| custom curve: at least one point; multiples greater than 1 and strictly increasing, times positive and not increasing; the same for `pointsLower`. A first multiple above 1.1 is allowed and raises `custom-curve-starts-above-pickup` (section 14.1) | `function.curve.points`, `function.curve.pointsLower` |
+| restraint characteristic: at least two points; voltages do not decrease from point to point (points at one voltage are a step), multiples do not decrease (section 13.1) | `function.restraint.points` |
+| custom curve: multiples greater than 1 and strictly increasing, times positive and not increasing; the same for `pointsLower`. A first multiple above 1.1 is allowed and raises `custom-curve-starts-above-pickup` (section 14.1) | `function.curve.points`, `function.curve.pointsLower` |
+| custom curve: `pointsLower` nowhere slower than `points` over the multiples that both lists cover (section 14.1, rule 3) | `function.curve.pointsLower` |
+| `i2t` curve: `definiteTimeS` greater than 0 (section 14.1) | `function.curve.definiteTimeS` |
 | polygon: at least three points, no edge crossing another | `function.polygon` |
 | distance `offset`: not negative for a `quadrilateral` and for a `mho` or `lens` with `offsetForm = forwardReachAndReverseOffset`; signed with `offsetForm = diameterAndOffset` (section 12.1) | `function.offset` |
 | pickup band: `noTripMultiple` not greater than `mustTripMultiple` | `pickupTolerance.noTripMultiple` |
@@ -4668,6 +4729,56 @@ of the only allowed values where there is one.
    cannot be represented: a value outside its range is refused at its own
    field by item 1, and nothing else can go wrong there. The test
    `impedance_field_rules_are_those_of_the_rules` holds this table against
+   the catalogue.
+9. The pickup of an overcurrent element, the fields of a time curve
+   (section 14.1) and the fields of the tolerances (section 14.2) have
+   these rules, scope `element`. `function.pickup` is a field of the
+   element types `overcurrent`, `voltageRestrained` and
+   `voltageControlled`, in the unit of the setting (section 11); the
+   other fields are the same for every element type.
+
+| Path | Unit | Hard range | Usual range |
+| --- | --- | --- | --- |
+| `function.pickup` | none | above 0, at most 1000000 | none |
+| `function.curve.timeDial` | none | above 0, at most 10000 | none |
+| `function.curve.definiteTimeS` | s | 0 to 1000000 | none |
+| `function.curve.referenceMultiple` | x | above 0, at most 1000 | none |
+| `function.curve.equation.a` | s | above 0, at most 100000 | none |
+| `function.curve.equation.b` | s | 0 to 100000 | none |
+| `function.curve.equation.p` | none | 0.001 to 100 | none |
+| `function.curve.points[].timeS` | s | above 0, at most 1000000 | none |
+| `function.curve.points[].multiple` | x | above 1, at most 1000 | none |
+| `function.curve.pointsLower[].timeS` | s | above 0, at most 1000000 | none |
+| `function.curve.pointsLower[].multiple` | x | above 1, at most 1000 | none |
+| `pickupTolerance.minusPercent` | % | 0 to below 50 | none |
+| `pickupTolerance.plusPercent` | % | 0 to below 50 | none |
+| `pickupTolerance.noTripMultiple` | x | above 0, at most 10 | 0.8 to 1.2 |
+| `pickupTolerance.mustTripMultiple` | x | above 0, at most 10 | 1 to 1.5 |
+| `timeTolerance.minusPercent` | % | 0 to below 50 | none |
+| `timeTolerance.minusSeconds` | s | 0 to 1000000 | none |
+
+   [Tool] Every one of these ranges has an upper bound, and the exponent
+   `p` has a lower one. The bounds lie far outside any relay. The largest
+   constant of the families of section 14.1 is 120 and their exponents
+   lie between 0.02 and 2; the time dial ranges of relays end at a few
+   hundred; 1 000 000 s is more than eleven days, where the test of
+   Option 5b ends at 900 s; a pickup band lies within a few tenths of the
+   setting. Their purpose is the arithmetic. With them the operating time
+   of every curve of section 14.1 is a finite number in double precision
+   at every multiple above pickup. The largest is that of a `parametric`
+   curve at the first multiple above 1:
+   `10^4 x 10^5 / (0.001 x 2.2 x 10^-16)`, about `4.5 x 10^27` s. The
+   engine therefore holds no path of its own for an operating time that
+   is entered but cannot be represented: a value outside its range is
+   refused at its own field by item 1. No lower bound above 0 is needed
+   for the same purpose: a time too short to be represented is read as
+   0 s, the faster side. The pickup in primary amperes, the capability
+   and the full-load current are formed with ratios and ratings of the
+   plant, which this item does not bound; a value formed from them that
+   is no finite number is refused by name and never used. That
+   `definiteTimeS` of an `i2t` curve is greater than 0 is the rule
+   between fields of item 4. The test
+   `curve_field_rules_are_those_of_the_rules` holds this table against
    the catalogue.
 
 The user interface may use the same table to mark a field while it is
@@ -5557,14 +5668,14 @@ its own (table at the end of section 23).
 | `distance-tested-along-load-ray` | `distanceElements` | Test of a distance characteristic | A distance element is tested along the ray at the load angle of the option. It must not operate at any impedance on that ray from the limit outward. For a mho characteristic through the origin this is the formula of the standard's examples. An offset, a lens angle, blinders and load encroachment are part of the characteristic and are tested as entered. No other load level and no other power factor is tested. A warning says when the governing option is met only by such a shape, or by a quadrilateral or polygon characteristic. | `engineeringJudgement` | Application Guidelines, example calculations for Options 1a and 1b, pages 60 and 64 (Eq. 8 and Eq. 23), and page 34 (reshaped characteristics); design rules, sections 12.1, 12.2 and 12.3 | `neutral` | false | Fixed. | of type 21 with at least one calculated option | 32 |
 | `distance-orientation-tested` | `distanceElements` | Orientation of a distance element | A distance element directional toward the generating units is tested with its characteristic turned by 180 degrees. It leaves the study only when that characteristic cannot operate for exported load. A distance element without a stated direction is tested as entered and reversed. The larger reach along the load ray decides. | `engineeringJudgement` | Table 1, relay type of Options 1, 4, 7, 10, 14 and 17 (directional toward the Transmission system); Application Guidelines, page 27 (a relay directional toward the generator); design rules, sections 9.1 and 12.1 | `conservative` | false | The direction entered for the element. | of type 21 and class `generatorSide` or `interconnection` whose direction is `towardGeneration` or `nonDirectional` (sections 9.1 and 12.1) | 46 |
 | `restraint-multiplier-from-points` | `voltageDependentOvercurrent` | Restraint characteristic of a 51V-R | The multiplier of a voltage-restrained overcurrent element (51V-R) at the voltage of the option is read from the entered points of its restraint characteristic by straight lines. Outside the points the first and the last multiplier are held. At a step the lower multiplier is taken. | `engineeringJudgement` | Design rules, section 13.1, comparison 2 | `conservative` | false | The restraint characteristic entered for the element. | of type 51V-R for which the comparison at the option's voltage was calculated (section 13.1) | 33 |
-| `option-5b-test-at-tolerance-limits` | `timeCharacteristicsAndCapability` | Test of Option 5b | Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s. Longer times belong to Exclusion 7. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s. Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling. | `engineeringJudgement` | Table 1, Option 5b, and Figure A; design rules, sections 14.2 and 14.4 | `conservative` | false | The tolerances and the time curve of the element, and the capability curves of the resources. | with a calculated Option 5b | 34 |
+| `option-5b-test-at-tolerance-limits` | `timeCharacteristicsAndCapability` | Test of Option 5b | Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s. Longer times belong to Exclusion 7. Where the pickup tolerance is a band that lies above the setting, the time curve is read in multiples of the setting, which gives the shorter times. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s. Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling. | `engineeringJudgement` | Table 1, Option 5b, and Figure A; design rules, sections 14.2 and 14.4 | `conservative` | false | The tolerances and the time curve of the element, and the capability curves of the resources. | with a calculated Option 5b | 34 |
 | `capability-in-multiples-of-basis-current` | `timeCharacteristicsAndCapability` | Base of a capability curve | The capability curve of an asynchronous resource is read in multiples of the current of the resource at its MVA basis and at the voltage of Option 5b. A multiple below 1.0 is not accepted, because the resource delivers that current continuously. A curve whose multiples rise with time is not accepted either. A manufacturer curve on another base is converted before it is entered. | `engineeringJudgement` | Table 1, Option 5b, and Figure A; design rules, section 14.3, items 2 and 4 | `conservative` | false | The points of the capability curve of the resource. | with a calculated Option 5b | 34 |
-| `custom-curve-not-slower-than-points` | `timeCharacteristicsAndCapability` | Time curve entered by points | A time curve entered by points is never read as slower than its points. Below the first point the time of the first point is held. Above the last point the element is taken to operate without delay. | `engineeringJudgement` | Design rules, section 14.1 (custom curves) | `conservative` | false | The points of the curve. Entered up to the multiple that the test needs, they remove the assumption. | whose test of Option 5b or check of Exclusion 7 read a curve of family `custom` | 40 |
+| `custom-curve-not-slower-than-points` | `timeCharacteristicsAndCapability` | Time curve entered by points | A time curve entered by points is never read as slower than its points. Below the first point the time of the first point is held. Above the last point the element is taken to operate without delay. Fastest points entered beside the curve are read in the same way, and the time tolerance of the element is applied to them as to every other time. | `engineeringJudgement` | Design rules, section 14.1 (custom curves) | `conservative` | false | The points of the curve. Entered up to the multiple that the test needs, they remove the assumption. | whose test of Option 5b or check of Exclusion 7 read a curve of family `custom` | 40 |
 | `manufacturer-curve-constants` | `timeCharacteristicsAndCapability` | Manufacturer curve constants and relay presets | The operating time of a curve of an SEL or GE family is calculated with the constants of the design rules, section 14.1. They are manufacturer data and are to be verified against the instruction manual of the relay. The relay presets of the tool are manufacturer data of the same kind and are not verified either. A preset fills in the setting units, the form of the offset and the restraint characteristic of a relay family. These values are then inputs of the study like any other and are to be checked against the instruction manual. | `engineeringJudgement` | Design rules, section 14.1 (design decision D9) | `neutral` | false | A time curve entered from the instruction manual, by the constants of its equation or by points. | whose test of Option 5b or check of Exclusion 6 or 7 read a curve of a family `selU1` to `selU5`, `geIac...` or `geAnsi...`, and every element of a relay whose `preset` is entered | 36 |
 | `exclusions-claimed-not-verified` | `exclusions` | Exclusions that the tool cannot check | Exclusions 1, 2, 4 and 5 cannot be checked from the drawing and the settings. The tool accepts such a claim when the user has entered a justification and an evidence reference. It reports the claim as "claimed, not verified by the tool". The element is then excluded and receives no verdict. Exclusion 8 rests on the statement of the user that the trip unit is non-adjustable. | `engineeringJudgement` | Attachment 1, Exclusions 1, 2, 4, 5 and 8; design rules, section 15 | `neutral` | false | The exclusion claim of the element, or the statement on the trip unit. | that is `Excluded` under Exclusion 1, 2, 4, 5 or 8 (section 15) | 70 |
 | `exclusion-3-check` | `exclusions` | What is checked for Exclusion 3 | Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the user. That the fault detector is employed to supervise that element rests on the justification of the user. | `engineeringJudgement` | Attachment 1, Exclusion 3; design rules, section 15, rules 8 and 9 | `neutral` | false | The exclusion claim of the element, or the supervised element named in it. | that claims Exclusion 3 and whose check was made (`verified` or `failed`) | 63 |
-| `exclusion-6-check` | `exclusions` | What is checked for Exclusion 6 | Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %. A claim on any other element is an error, and that element is incomplete. | `engineeringJudgement` | Attachment 1, Exclusion 6; design rules, sections 14.2 and 15 | `conservative` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 6 and whose check was made | 35 |
-| `exclusion-7-check` | `exclusions` | What is checked for Exclusion 7 | Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. | `engineeringJudgement` | Attachment 1, Exclusion 7; design rules, sections 14.2 and 15 | `neutral` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 7 and whose check was made | 35 |
+| `exclusion-6-check` | `exclusions` | What is checked for Exclusion 6 | Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %. A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals the current of the time test, the test does not pass. A claim on any other element is an error, and that element is incomplete. | `engineeringJudgement` | Attachment 1, Exclusion 6; design rules, sections 14.2 and 15 | `conservative` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 6 and whose check was made | 35 |
+| `exclusion-7-check` | `exclusions` | What is checked for Exclusion 7 | Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals that limit, the test does not pass. | `engineeringJudgement` | Attachment 1, Exclusion 7; design rules, sections 14.2 and 15 | `neutral` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 7 and whose check was made | 35 |
 
 ### 22.2 Compliance choices
 
@@ -5967,13 +6078,13 @@ by a point that stays or in the table of the points that left.
 
 | # | Point | Basis record |
 | --- | --- | --- |
-| 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). A setting within `1e-10` % of its limit is equal to it, so that the last binary place of the arithmetic never decides an option (10.2). | `strict-comparison` |
+| 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). A setting within `1e-10` % of its limit is equal to it, so that the last binary place of the arithmetic never decides an option (10.2). The same rule decides the other comparisons of calculated values in sections 13 to 15, and the table of 10.2 says what each gives at equality. | `strict-comparison` |
 | 29 | Largest margin governs among met options; ties go to the more precise option. Where an option is elected, that option alone decides, also when another option is met (10.3, D1). | `verdict-by-any-met-option` |
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the user enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
 | 32 | Distance elements are tested along the ray of the load angle; for a mho through the origin this is the standard's formula. Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
-| 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
-| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; the test ends at 900 s (14). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
-| 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). | `exclusion-6-check`, `exclusion-7-check` |
+| 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used, and a characteristic has at least two points: a single point is refused, never read as a constant multiplier (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
+| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; a pickup band above the setting leaves the time curve in multiples of the setting, the faster of the two readings (14.2); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option has a missing input (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
+| 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). A time check at a current equal to the lowest pickup does not hold (15, rule 5). A claim of Exclusion 6 on a curve that is not extremely inverse is a claim on the wrong element, not a failed check (15, rule 2). | `exclusion-6-check`, `exclusion-7-check` |
 | 36 | SEL and GE curve constants and all relay presets are to be verified against the instruction manuals (14.1, D9). | `manufacturer-curve-constants` |
 | 37 | Settings in multiples of the CT rating refer to the rated current of the relay input when it is entered, otherwise to the programmed CT secondary (11.1). | `ct-rating-multiple-of-programmed-secondary` |
 
@@ -5982,7 +6093,7 @@ by a point that stays or in the table of the points that left.
 | # | Point | Basis record |
 | --- | --- | --- |
 | 39 | For all topology every transformer of role `uat` is open: it is a load on each of its nodes, and the sides, the classes, the zones and the paths are found on that one network. Paralleled UATs (closed tie between their low-voltage buses) are each evaluated under Option 13 with their own rating and measurement; the path through their low-voltage sides is not treated as a parallel path of the unit (5.4). | `uat-is-a-load` |
-| 40 | A custom time curve is never read as slower than its points: between pickup and the first point the time of the first point is used, and above the last point the element is taken to operate without delay (14.1). The alternative, to refuse a curve that does not start at pickup, was not chosen because relay curves are published from 1.5 or 2 times pickup. | `custom-curve-not-slower-than-points` |
+| 40 | A custom time curve is never read as slower than its points: between pickup and the first point the time of the first point is used, and above the last point the element is taken to operate without delay (14.1). The alternative, to refuse a curve that does not start at pickup, was not chosen because relay curves are published from 1.5 or 2 times pickup. Fastest points entered beside the curve are read by the same rules, are refused where they are slower than the points, and have the time tolerance applied like every other time (14.1, 14.2). | `custom-curve-not-slower-than-points` |
 | 42 | Migration from file format 1: what version 1 assumed without an entry (rated tap, no de-energised tap changer beside an on-load one, rating plug equal to the sensor, flat capability of 1.0 per unit, pure reactance, a distance offset of 0) is left open and reported; file-format defaults of version 1 (role `gsu`, CT secondary 5 A, CT connection wye, VT secondary 1, one unit per asynchronous symbol, voltage settings in secondary volts line-to-line, relay nominal voltage line-to-line, IEEE very inverse, restraint minimum 0.25) are written out, each with a note that the conversion wrote the value, so that it is laid before the user when the plant information is confirmed (20.3, item 1; 21.3). A statement or a selection that version 1 held on an element or on a line, and that version 2 holds only as an override with its reason, is not carried over: a chosen application, a statement that the element does not trip the generator, a role in a communication-assisted scheme, a line stated not to be used exclusively for export. The element is then evaluated, and a note says so. The option that version 1 elected becomes the elected option of the override. The setting that selected the iteration of the calculated voltage is not carried over. An absent setting of the 51V-R comparison is written as `atCalculatedVoltage`, what version 1 did, and the basis record then shows that choice as selected; the note says that the conversion entered it and no user selected it. An overcurrent kind and a curve that disagree (point 62) are carried over unchanged with a note and are not converted, because either of the two may be the wrong one: such an element is `Incomplete` until one of them is corrected, where version 1 gave a verdict. The single tolerance of version 1 becomes the pickup tolerance; the time tolerance is left open (point 34). A study can lose a result by migration and never gains a pass. | none: contract |
 
 *Added by the resolution of the verification findings on protection*
@@ -6016,7 +6127,7 @@ the result contract*
 | 64 | Distance offset: in the form "forward reach and reverse offset" and for a quadrilateral a negative offset is an error and the element is `Incomplete`; it is not read as an offset on the forward side, which would shorten the tested reach. In the form "diameter and offset" the offset is signed (12.1). | none: check |
 | 65 | A transformer without a role makes `Incomplete` every element whose cut is connected to that transformer through any equipment, other transformers included, until the role is entered: no part of the connected network is taken to be independent of the role (4.2). This is wider than "behind the element, on its path to the grid or at the voltage level of its cut". An entered role `other` is listed as a selection made through an input. | none: check; input `transformer-role-other` |
 | 67 | The study fingerprint does not change when the two ends of a connection are swapped or when a connection is moved to another port of the same bus: neither has a meaning in the model (3.1), so an evaluation stays valid for the report after such a redrawing. The ids and the order of the connections, and every port of any other component, remain part of the fingerprint (21.2). | none: contract |
-| 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constants `a` and `p` above 0 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; simulated Reactive Power, coincident voltage and initial Real Power above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; no range for polygon points, and for the distance offset only the rule of point 64. The numeric fields of an override: `criterionMw` not below 0, `criterionMvar` of either sign, the two not both 0, `voltageKv` above 0 (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
+| 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constant `a` above 0, exponent `p` from 0.001 to 100 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; the time of an `i2t` curve above 0; upper bounds far outside any relay for the pickup and for every field of a time curve and of the tolerances, so that every operating time is a finite number (19.3, item 9); simulated Reactive Power, coincident voltage and initial Real Power above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; no range for polygon points, and for the distance offset only the rule of point 64. The numeric fields of an override: `criterionMw` not below 0, `criterionMvar` of either sign, the two not both 0, `voltageKv` above 0 (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
 
 *Further points put to the owner, and choices of the contract*
 

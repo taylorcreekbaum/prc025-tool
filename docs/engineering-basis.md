@@ -701,9 +701,11 @@ The multiplier of a voltage-restrained overcurrent element (51V-R) at the voltag
 
 #### 44. Test of Option 5b
 
-Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s. Longer times belong to Exclusion 7.
+Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s.
 
-The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s. Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling.
+Longer times belong to Exclusion 7. Where the pickup tolerance is a band that lies above the setting, the time curve is read in multiples of the setting, which gives the shorter times. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s.
+
+Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling.
 
 - Basis: engineering judgement
 - Reference: Table 1, Option 5b, and Figure A; design rules, sections 14.2 and 14.4
@@ -721,7 +723,7 @@ The capability curve of an asynchronous resource is read in multiples of the cur
 
 #### 46. Time curve entered by points
 
-A time curve entered by points is never read as slower than its points. Below the first point the time of the first point is held. Above the last point the element is taken to operate without delay.
+A time curve entered by points is never read as slower than its points. Below the first point the time of the first point is held. Above the last point the element is taken to operate without delay. Fastest points entered beside the curve are read in the same way, and the time tolerance of the element is applied to them as to every other time.
 
 - Basis: engineering judgement
 - Reference: Design rules, section 14.1 (custom curves)
@@ -763,7 +765,9 @@ Exclusion 3 holds when the named distance element is fed from the same current t
 
 #### 50. What is checked for Exclusion 6
 
-Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %. A claim on any other element is an error, and that element is incomplete.
+Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %.
+
+A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals the current of the time test, the test does not pass. A claim on any other element is an error, and that element is incomplete.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Exclusion 6; design rules, sections 14.2 and 15
@@ -772,7 +776,7 @@ Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous gen
 
 #### 51. What is checked for Exclusion 7
 
-Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band.
+Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals that limit, the test does not pass.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Exclusion 7; design rules, sections 14.2 and 15

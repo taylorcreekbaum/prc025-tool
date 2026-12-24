@@ -456,7 +456,12 @@ difference of less than one part in 10^12 of the limit, is 0: the setting
 equals its limit and the option is not met. This holds for every
 comparison of the block above, the clearance of Option 5b included, and
 for the search of the bound (section 2.7). No other tolerance is applied,
-and nothing is rounded for it.
+and nothing is rounded for it. The same rule decides the other
+comparisons of calculated values in the time characteristics: a current
+with the pickup, a fastest time with a test time, a multiple with the last
+point of a curve entered by points, a voltage with a step of a restraint
+characteristic, and the conditions of Exclusions 6 and 7. The table of
+Rules 10.2 says what each gives at equality.
 
 Worked number (calculated). A 51V-C on a 13.8 kV generator bus, VT
 14 400/120 V, control voltage set to 86.25 V at the relay, which is 75 %
@@ -1294,6 +1299,11 @@ I2t                       t = delay x (reference multiple / M)^2
 parametric                t = TD x (a / (M^p - 1) + b)
 ```
 
+The delay of an I2t curve is greater than 0: a delay of 0 s is refused and
+is never read as an instantaneous element. Every value of a curve has a
+range with an upper bound far outside any relay (Rules 19.3, item 9), and
+inside the ranges every operating time is a finite number.
+
 Curves of two manufacturer families are calculated from constants listed in
 Rules 14.1; those constants are manufacturer data [Tool: register entry
 "Manufacturer curve constants and relay presets"].
@@ -1312,25 +1322,58 @@ Tolerances (the lower tolerance of Figure A, p. 22):
 
 ```
 I_low    = I_pickup x (1 - e_I / 100)
-t_low(I) = max(0, t(I / I_low) x (1 - e_t / 100) - d_t)
+I_b      = the smaller of I_low and I_pickup
+t_low(I) = max(0, t(I / I_b) x (1 - e_t / 100) - d_t)      for I > I_low
 ```
 
 - `I_low`: the lowest current at which the element can pick up, primary A.
 - `e_I`: minus tolerance of the pickup, percent. A relay that states a
   no-trip multiple `n` instead has `I_low = I_pickup x n`.
-- `t(I / I_low)`: the curve read at the multiple `I / I_low`.
+- `I_b`: the current that the multiples of the curve refer to, primary A.
+  With a tolerance in percent, and with a no-trip multiple of 1 or less,
+  it is `I_low`: the curve moves down with the pickup. [Tool] With a
+  no-trip multiple above 1, as trip units state it, it is the pickup
+  setting: the curve stays in multiples of the setting, and the element
+  operates only above `I_low`. Read in multiples of `I_low` every time
+  would be longer, which would favour the element; the faster reading is
+  taken (Rules 14.2).
 - `e_t`: minus tolerance of the time, percent; `d_t`: minus tolerance of
   the time, seconds. Both are applied together, which gives the earlier
   time for either wording of a manufacturer.
 - `t_low(I)`: the fastest operating time at the current `I`, seconds. It
   is infinite for `I <= I_low`.
 - A curve entered by points can have a second set of points for its lower
-  tolerance limit, the lower curve. For `I > I_low` the fastest operating
-  time is then read from the lower curve at the multiple of the pickup
-  setting, `I / I_pickup`, in place of the second line of the block. The
-  lower curve is read like the curve itself: the time of its first point
-  below that point, 0 s above its last point. `I_low` is still formed with
-  the minus tolerance of the pickup (Rules 14.2).
+  tolerance limit, the lower curve. For `I > I_low` the time is then read
+  from the lower curve at the multiple of the pickup setting,
+  `I / I_pickup`, and the time tolerance is applied to it like to every
+  other time: `t_low(I) = max(0, t_lower(I / I_pickup) x (1 - e_t / 100) - d_t)`.
+  A lower curve that already states the fastest times of the relay has
+  both time tolerances entered as 0. The lower curve is read like the
+  curve itself: the time of its first point below that point, 0 s above
+  its last point. It is nowhere slower than the curve itself over the
+  multiples that both cover; one that is slower is refused. `I_low` is
+  still formed with the minus tolerance of the pickup (Rules 14.1 and
+  14.2).
+
+Worked numbers (calculated). A trip unit with an I2t curve of 5 s at 6
+times a setting of 1000 A primary, no trip below 1.05 times the setting,
+no time tolerance:
+
+```
+I_low = 1000 x 1.05 = 1050 A          I_b = 1000 A
+at 6000 A:   M = 6000 / 1000 = 6      t_low = 5 x (6 / 6)^2 = 5.00 s
+             (in multiples of I_low: M = 5.714, 5.51 s)
+t_low = 2 s at M = 6 x sqrt(5 / 2) = 9.4868: 9486.8 A
+             (in multiples of I_low: 9961.2 A)
+```
+
+A lower curve with the points (2, 8 s) and (4, 2 s), time tolerance minus
+5 % and minus 0.05 s, at 3 times pickup:
+
+```
+on the line between the points:  t = 32 / M^2 = 32 / 9 = 3.556 s
+t_low = 3.556 x 0.95 - 0.05 = 3.328 s
+```
 
 [Tool] None of the three tolerances has a default. One that is not entered
 is a missing input and is never read as zero, because zero would favour
@@ -1631,7 +1674,10 @@ which of them decides (Rules 13.1; section 11.4):
   from the points the user entered: straight lines between the points, the
   first and the last multiplier held outside them, the lower multiplier at
   a step (register entry "Restraint characteristic of a 51V-R"). It is
-  never above 1.
+  never above 1. A voltage equal to the voltage of a step is at the step
+  (section 2.6). The characteristic has at least two points: a single
+  point would be the same multiplier at every voltage and is refused
+  (Rules 13.1).
 - `I_eff`: the effective pickup, primary A.
 
 The choice, in the words of the tool: "A voltage-restrained overcurrent
@@ -1836,8 +1882,11 @@ Capability:
 A capability curve is valid when it has a reference, starts at time 0, has
 increasing times, multiples that do not rise with time, and no multiple
 below 1.0. A missing curve never counts as a flat capability: Option 5b
-then has no result. A multiple below 1.0 would let an element pass that
-operates at the rated output of the resource.
+then has no result. A curve without a point is a missing curve. With no
+asynchronous resource in service behind the element there is nothing to
+test against, and Option 5b has no result either: it is never met against
+the reactive devices alone. A multiple below 1.0 would let an element pass
+that operates at the rated output of the resource.
 
 Which sum is used is a choice of the user (section 11.4). The vector sum is
 the method of the standard's example. The arithmetic sum is the literal
@@ -1850,19 +1899,32 @@ Test:
 5. I_op(tau) = least upper bound of the currents I with t_low(I) > tau
 6. clearance = 100 x ( min over tau of
                        I_op(tau) / I_cap(just before tau)  - 1 )
-   met when clearance > 0
+   limited to 999; met when clearance > 0
 ```
 
-- `tau`: a test time, seconds. The test times are every time above 0 at
-  which the summed capability changes, and 900 s. In an interval read on
-  log-log axes 16 further times are tested, equally spaced in log(t).
+- `tau`: a test time, seconds. The test times are every time above 0 and
+  up to 900 s at which the summed capability changes, and 900 s. Between
+  every two consecutive points `t_a < t_b` of a curve read on log-log axes
+  16 further times are tested, equally spaced in log(t) inside the
+  interval: `t_a x (t_b / t_a)^(k/17)` for `k` = 1 to 16, those above
+  900 s left out. The first interval of a curve starts at time 0, is a
+  step and has none.
 - `t_low(I)`: fastest operating time of the element at current `I`
   (section 3.10).
 - `I_op(tau)`: below this current the element cannot operate within
-  `tau`, primary A.
+  `tau`, primary A. It is `I_low` or, where that is larger, `I_b` times
+  the multiple at which the fastest time passes `tau`.
 - "just before tau": the value `I_cap(t)` approaches as `t` rises to
   `tau`.
 - The clearance is in percent and is the margin of the option.
+- A fastest time equal to `tau`, and a clearance of less than 1e-10 %,
+  are equality (section 2.6): the element can then operate within `tau`,
+  and a clearance of 0 does not meet the option.
+- The limiting time is the test time with the smallest ratio, the
+  earliest of several with the same ratio. Where the element cannot
+  operate within any test time at any current, there is no ratio: the
+  clearance is 999, the option is met, and the limiting time is 900 s
+  with `I_cap` just before 900 s.
 
 Reason: the capability does not increase with time, so the resources can
 deliver the current `I_cap` just before `tau` for the whole time `tau`.
@@ -3493,7 +3555,17 @@ I_r = sum( 1000 x nameplate MVA / (sqrt(3) x rated kV) )
   summed over the synchronous units behind the element.
 - `I_low`, `t_low`: lowest pickup current and fastest operating time,
   with the tolerances of the element (section 3.10).
-- The comparisons are not strict: the text reads "no faster than".
+- The comparisons are not strict: the text reads "no faster than". A
+  lowest pickup equal to `1.15 x I_r` and a fastest time equal to 7 s hold
+  the conditions.
+- [Tool] Condition (b) reads the time at one current. Where `I_low` is
+  above that current the element does not operate there and (b) holds.
+  Where `I_low` equals that current, (b) does not hold: the element is at
+  its lowest pickup there, and a boundary counts against the claim
+  (Rules 15, rule 5).
+- A claim on a 51 whose curve is not of an extremely inverse family is a
+  claim on the wrong element: the element is "Incomplete", and (a) and (b)
+  are not made (Rules 15, rule 2).
 - The curve, the minus tolerance of the pickup and both minus tolerances
   of the time are required. Zero is a valid entry; a tolerance that is not
   entered is a missing input, and the element is "Incomplete" until it is
@@ -3531,7 +3603,12 @@ t_low(I) >= 900 s   at I = the largest I_lim among the options of the
 Reason: at every loading the options of the element require it to carry,
 the element then leaves the operator 15 minutes. In Figure A the area
 above 900 s is the "Overload Area Exclusion 7" (p. 22). The comparison is
-not strict; curve and tolerances are required as for Exclusion 6.
+not strict: a fastest time equal to 900 s holds. Curve and tolerances are
+required as for Exclusion 6. [Tool] Where the largest `I_lim` is below
+`I_low` the element does not operate at it and the check holds; where it
+equals `I_low` the check does not hold, as for condition (b) of
+Exclusion 6. Example: a definite time of 10 s with `I_low` = 4750 A fails
+the check at `I_lim` = 4750 A and holds it at 4749 A.
 
 Worked number (calculated). A 51 at the unit of the examples with the IEC
 long-time inverse curve, pickup 40000 A primary, pickup tolerance minus

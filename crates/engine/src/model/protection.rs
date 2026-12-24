@@ -604,7 +604,12 @@ pub enum PickupTolerance {
     },
     /// Band stated as multiples of the setting, as on trip units: no trip
     /// below `no_trip_multiple`, certain trip above `must_trip_multiple`
-    /// (for example 1.05 and 1.20).
+    /// (for example 1.05 and 1.20). The lowest current at which the
+    /// element can pick up is `setting * no_trip_multiple`. With a
+    /// `no_trip_multiple` above 1 the time curve is read in multiples of
+    /// the setting and the element operates only above that current; with
+    /// 1 or less the curve moves down with the pickup, as with a
+    /// percentage (architecture 14.2).
     #[serde(rename_all = "camelCase")]
     Band {
         #[serde(default)]
@@ -620,7 +625,8 @@ pub enum PickupTolerance {
 /// wherever the tolerance is read (Option 5b, Exclusions 6 and 7): a term
 /// that is not entered is a missing input and is never read as zero; 0 is
 /// a valid entry for a term the manufacturer does not state (architecture
-/// 14.2).
+/// 14.2). The tolerance is applied to the time of every curve, a time read
+/// from `points_lower` of a `custom` curve included.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -922,7 +928,10 @@ pub struct TimeCurve {
     /// Time dial or time multiplier of an equation family.
     pub time_dial: Option<f64>,
     /// `definiteTime`: operating time in seconds (0 for instantaneous).
-    /// `i2t`: operating time in seconds at `reference_multiple`.
+    /// `i2t`: operating time in seconds at `reference_multiple`, greater
+    /// than 0: an `i2t` curve is a time curve, and a time of 0 s is
+    /// refused, never read as an instantaneous element (architecture
+    /// 14.1).
     pub definite_time_s: Option<f64>,
     /// `i2t`: multiple of the pickup at which `definite_time_s` is stated
     /// (for example 6).
@@ -940,8 +949,15 @@ pub struct TimeCurve {
     /// and `custom-curve-too-short` say when this matters.
     pub points: Vec<CurvePoint>,
     /// `custom`: fastest operating time versus multiple of pickup (lower
-    /// edge of the tolerance band), read by the same rules. When empty,
-    /// `time_tolerance` of the element is applied to `points`.
+    /// edge of the tolerance band), read by the same rules. The list is
+    /// nowhere slower than `points` over the multiples both cover; a
+    /// slower list is refused (architecture 14.1, rule 3).
+    /// `time_tolerance` of the element is required beside this list and
+    /// is applied to the time read from it as to every other time; a list
+    /// that already states the fastest times of the relay has both terms
+    /// of the tolerance entered as 0 (architecture 14.2). When empty, no
+    /// fastest points are entered and the tolerance is applied to
+    /// `points`.
     pub points_lower: Vec<CurvePoint>,
 }
 
@@ -1080,7 +1096,9 @@ impl Default for VoltageRestrainedSettings {
 /// Restraint characteristic of a 51V-R element: the factor applied to the
 /// pickup as a function of voltage, piecewise linear through `points` and
 /// held flat outside them. Two points with the same voltage form a step; at
-/// the step voltage the lower multiple applies.
+/// the step voltage the lower multiple applies. A single point is no
+/// characteristic and is refused; a list without a point is not entered
+/// (architecture 13.1).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]

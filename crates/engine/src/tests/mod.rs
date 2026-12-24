@@ -2788,6 +2788,120 @@ fn impedance_field_rules_are_those_of_the_rules() {
     assert!(section.contains("at most `10^8`"));
 }
 
+/// The pickup of an overcurrent element, the fields of a time curve and
+/// the fields of the tolerances carry in the catalogue the ranges of the
+/// table of architecture 19.3, item 9, and the table lists every one of
+/// them.
+#[test]
+fn curve_field_rules_are_those_of_the_rules() {
+    let fields = catalog().fields;
+    let section = rules_between("### 19.3 Field rules", "## 20. File format and migration");
+    let starts = [
+        "| `function.pickup`",
+        "| `function.curve.",
+        "| `pickupTolerance.",
+        "| `timeTolerance.",
+    ];
+    let rows: Vec<Vec<&str>> = section
+        .lines()
+        .filter(|line| starts.iter().any(|start| line.starts_with(start)))
+        .map(cells)
+        .collect();
+    assert_eq!(rows.len(), 17);
+    let number = |text: &str| -> f64 {
+        text.parse()
+            .unwrap_or_else(|_| panic!("\"{text}\" is not a number"))
+    };
+    // "A to B": both bounds allowed. "A to below B": B not allowed.
+    // "above A, at most B": A not allowed.
+    let hard = |text: &str| -> (f64, bool, f64, bool) {
+        if let Some(rest) = text.strip_prefix("above ") {
+            let (min, max) = rest
+                .split_once(", at most ")
+                .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
+            (number(min), false, number(max), true)
+        } else if let Some((min, max)) = text.split_once(" to below ") {
+            (number(min), true, number(max), false)
+        } else {
+            let (min, max) = text
+                .split_once(" to ")
+                .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
+            (number(min), true, number(max), true)
+        }
+    };
+    // The table holds the fields of the catalogue below these paths, all
+    // of them and no other.
+    let of_item = |path: &str| {
+        path == "function.pickup"
+            || ["function.curve.", "pickupTolerance.", "timeTolerance."]
+                .iter()
+                .any(|prefix| path.starts_with(prefix))
+    };
+    let listed: BTreeSet<&str> = rows.iter().map(|row| code_names(row[0])[0]).collect();
+    let in_catalogue: BTreeSet<&str> = fields
+        .iter()
+        .filter(|f| f.scope == FieldScope::Element && of_item(&f.path))
+        .map(|f| f.path.as_str())
+        .collect();
+    assert_eq!(listed, in_catalogue);
+    for row in &rows {
+        let path = code_names(row[0])[0];
+        let rules: Vec<_> = fields
+            .iter()
+            .filter(|f| f.scope == FieldScope::Element && f.path == path)
+            .collect();
+        // The pickup is a field of three element types; the others are
+        // the same for every type.
+        let kinds: Vec<&str> = rules.iter().map(|f| f.kind.as_str()).collect();
+        if path == "function.pickup" {
+            assert_eq!(
+                kinds,
+                ["overcurrent", "voltageRestrained", "voltageControlled"]
+            );
+        } else {
+            assert_eq!(kinds, [""], "{path}");
+        }
+        for rule in rules {
+            assert_eq!(
+                rule.unit,
+                if row[1] == "none" { "" } else { row[1] },
+                "{path}"
+            );
+            let (min, min_inclusive, max, max_inclusive) = hard(row[2]);
+            assert_eq!(
+                (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive),
+                (Some(min), min_inclusive, Some(max), max_inclusive),
+                "{path}"
+            );
+            let usual = match row[3] {
+                "none" => (None, None),
+                text => {
+                    let (low, high) = text.split_once(" to ").expect("usual range");
+                    (Some(number(low)), Some(number(high)))
+                }
+            };
+            assert_eq!((rule.usual_min, rule.usual_max), usual, "{path}");
+            assert!(rule.allowed.is_empty(), "{path}");
+        }
+    }
+    // The bound that keeps the arithmetic finite, as the text of item 9
+    // states it: the largest operating time is that of a parametric curve
+    // at the first multiple above 1, where `M^p - 1` is `p` times the
+    // distance of that multiple from 1, 2.2 x 10^-16.
+    let bound = |path: &str, upper: bool| -> f64 {
+        let rule = fields
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("no field rule for {path}"));
+        if upper { rule.max } else { rule.min }.expect("a bound")
+    };
+    let largest = bound("function.curve.timeDial", true) * bound("function.curve.equation.a", true)
+        / (bound("function.curve.equation.p", false) * f64::EPSILON);
+    assert!(largest > 4.4e27 && largest < 4.6e27, "{largest}");
+    let text = flat(section);
+    assert!(text.contains("`10^4 x 10^5 / (0.001 x 2.2 x 10^-16)`, about `4.5 x 10^27` s"));
+}
+
 #[test]
 fn field_specs_name_existing_fields() {
     let components: Vec<Value> = default_components()
