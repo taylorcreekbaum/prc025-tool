@@ -5,14 +5,22 @@
 //!   [`ImpedanceData`](crate::model::ImpedanceData), for every
 //!   entry mode of section 8.4, with the typical X/R of IEEE C37.010
 //!   ([`typical_x_over_r`]).
-//! - [`low_side_voltage_exact`] and [`low_side_voltage_standard_iteration`]:
-//!   the two methods of section 8.5 for a two-winding GSU.
-//! - [`parallel_group`], [`parallel_group_impedance`] and
-//!   [`in_service_ratios_agree`]: section 8.5 for two-winding GSUs in
-//!   parallel.
+//! - [`low_side_voltage_exact`]: the closed form of section 8.5 for a
+//!   two-winding GSU. It is the only method of that section.
 //! - [`three_winding_impedance`], [`star_equivalent`] and
 //!   [`three_winding_voltages`]: section 8.6 for a three-winding GSU.
-//! - [`change_base`] and [`per_unit_power`]: helpers for the layers above.
+//! - [`change_base`] and [`per_unit_power`]: the per-unit system of sections
+//!   8.5 and 8.6.
+//!
+//! Not in this module, because the rules do not call for it
+//! - A flow is not divided between transformers (section 8.5, "Several
+//!   transformers in `G`"): with several GSU transformers the "b" options
+//!   are not available or the element is not supported, and the layer that
+//!   knows the diagram decides which.
+//! - Ratios are not compared here. Section 11.3, item 1, holds the one
+//!   comparison of ratios; it belongs with the code that forms the ratios
+//!   (sections 8.2 and 8.3).
+//! - No setting is compared with a limit here (section 10.2).
 //!
 //! Conventions of every function of this module
 //! - Per unit. Powers and impedances are on one three-phase MVA base, named
@@ -32,48 +40,39 @@
 //!   system. The current `I = conj(S / V)` flows the same way, so that the
 //!   voltage of the generator-side terminal is the voltage of the grid-side
 //!   terminal plus `Z x I`.
-//! - The grid-side voltage is the angle reference: angle 0.
+//! - The grid-side voltage is 0.85 per unit ([`HIGH_SIDE_VOLTAGE_PU`]) and
+//!   the angle reference: angle 0.
 //! - Angles are in degrees in results; no function takes an angle.
 //! - Every function is total: it never panics, and it returns a typed error
 //!   for an input that is not finite or out of range. No result holds a NaN
 //!   or an infinite value.
-//! - No intermediate value is rounded.
+//! - No intermediate value is rounded (section 9.4).
 //!
-//! Numerical note. The voltages of the exact method and of the three-winding
-//! iteration, and the equivalent of a parallel group, are computed with `+`,
-//! `-`, `x`, `/` and `sqrt` only, which
-//! IEEE 754 rounds identically on every platform. The standard's iteration
-//! (`asin`, `cos`), the typical X/R interpolation (`log10`) and the reported
-//! angles (`atan2`) call the platform mathematics library, whose last bit can
-//! differ between platforms.
+//! The same result on every platform (section 2: the same project gives the
+//! same evaluation, byte for byte). Every value is computed with `+`, `-`,
+//! `x`, `/` and `sqrt` only, which IEEE 754 rounds identically everywhere.
+//! No function of the platform mathematics library is called: the position
+//! on the typical X/R curve (section 8.4, interpolation in `log10(MVA)`) and
+//! the angle of a voltage (section 9.4, `atan2`) are computed by series
+//! written out in this kernel.
 
 mod impedance;
-mod parallel;
 mod three_winding;
 mod two_winding;
 
 pub use impedance::{
-    transformer_impedance, typical_x_over_r, CurveRange, FieldProblem, FieldRange, ImpedanceError,
+    transformer_impedance, typical_x_over_r, FieldProblem, FieldRange, ImpedanceError,
     ImpedanceField, InvalidImpedanceField, TransformerImpedance, TypicalXOverR, TYPICAL_XR_CURVE,
     TYPICAL_XR_MULTIPLIER_OFAF, TYPICAL_XR_MULTIPLIER_ONAF_BELOW_BOUNDARY,
     TYPICAL_XR_MULTIPLIER_ONAF_FROM_BOUNDARY, TYPICAL_XR_MULTIPLIER_ONAN,
     TYPICAL_XR_ONAF_BOUNDARY_MVA,
-};
-pub use parallel::{
-    in_service_ratios_agree, parallel_group, parallel_group_impedance, ParallelGroup,
-    ParallelGroupError, ParallelGroupImpedance, ParallelMember, PARALLEL_RATIO_TOLERANCE,
 };
 pub use three_winding::{
     star_equivalent, three_winding_impedance, three_winding_voltages, PairErrors, PairImpedance,
     StarBranch, StarEquivalent, StarVoltageError, StarVoltages, ThreeWindingImpedance,
     ThreeWindingImpedanceError, WindingPair, STAR_MAX_PASSES, STAR_START_PU, STAR_TOLERANCE_PU,
 };
-pub use two_winding::{
-    low_side_voltage_exact, low_side_voltage_standard_iteration, ExactVoltage, ExactVoltageError,
-    IterationFailure, IterationPass, StandardIteration, StandardIterationError,
-    HIGH_SIDE_VOLTAGE_PU, STANDARD_ITERATION_MAX_PASSES, STANDARD_ITERATION_START_PU,
-    STANDARD_ITERATION_TOLERANCE,
-};
+pub use two_winding::{low_side_voltage_exact, ExactVoltage, ExactVoltageError, HIGH_SIDE_VOLTAGE_PU};
 
 use super::complex::Complex;
 
@@ -95,8 +94,7 @@ pub enum ArgumentError {
         /// Name of the parameter in the signature of the function that
         /// returned the error.
         argument: &'static str,
-        /// The value received, in the unit of the argument (MVA for a base,
-        /// per unit for a voltage).
+        /// The value received, in the unit of the argument (MVA for a base).
         value: f64,
     },
     /// Every argument is finite and in range, but a result or an
@@ -148,7 +146,8 @@ fn representable(value: Complex) -> Result<Complex, ArgumentError> {
     }
 }
 
-/// Change of the MVA base of a per-unit impedance (section 8.6, step 1):
+/// Change of the MVA base of a per-unit impedance (section 8.6, step 1:
+/// `Z_ij = (R_ij + jX_ij) x S_c / baseMva_ij`):
 /// `Z_to = Z_from x to_base_mva / from_base_mva`.
 ///
 /// `z_pu` is in per unit on `from_base_mva`; the result is in per unit on
@@ -171,8 +170,9 @@ pub fn change_base(
     representable(z_pu.scale(factor))
 }
 
-/// Complex power in per unit from megawatts and megavars (sections 8.5 and
-/// 8.6): `S = (P + jQ) / base_mva`.
+/// Complex power in per unit from megawatts and megavars (the per-unit
+/// system of section 8.5, used again by section 8.6, step 3):
+/// `S = (P + jQ) / base_mva`.
 ///
 /// `p_mw` is three-phase Real Power in MW, `q_mvar` three-phase Reactive
 /// Power in Mvar, both finite and of either sign; `base_mva` is the
@@ -367,10 +367,10 @@ mod tests {
     fn argument_errors_read_as_plain_sentences() {
         assert_eq!(
             ArgumentError::NotFinite {
-                argument: "v_hs_pu"
+                argument: "s_pu.re"
             }
             .to_string(),
-            "the argument `v_hs_pu` is not a finite number"
+            "the argument `s_pu.re` is not a finite number"
         );
         assert_eq!(
             ArgumentError::NotPositive {

@@ -83,55 +83,23 @@ pub const TYPICAL_XR_MULTIPLIER_OFAF: f64 = 1.0;
 /// voltage.
 pub const TYPICAL_XR_ONAF_BOUNDARY_MVA: f64 = 16.0;
 
-/// Where the lookup MVA lies with respect to the curve of section 8.4
-/// (2.5 MVA to 500 MVA, both ends included).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CurveRange {
-    /// Within the curve, ends included: the value is a curve point or an
-    /// interpolation between two points.
-    Within,
-    /// Below the first point (2.5 MVA): the X/R of the first point is held.
-    /// Section 8.4, step 3: diagnostic `typical-xr-out-of-range`.
-    HeldBelow,
-    /// Above the last point (500 MVA): the X/R of the last point is held.
-    /// Section 8.4, step 3: diagnostic `typical-xr-out-of-range`.
-    HeldAbove,
-}
-
-/// A reading of the typical X/R curve (section 8.4, steps 1 to 3), with the
-/// values the report prints.
+/// A reading of the typical X/R curve (section 8.4, steps 1 to 3).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TypicalXOverR {
-    /// MVA base of the impedance as entered, three-phase MVA.
-    pub base_mva: f64,
-    /// Cooling class to which `base_mva` belongs.
-    pub cooling_class: CoolingClass,
-    /// Multiplier of step 1 for that class and base, dimensionless.
+    /// Multiplier of step 1 for the cooling class and the MVA base,
+    /// dimensionless.
     pub multiplier: f64,
-    /// MVA at which the curve is read: `base_mva x multiplier`, three-phase
-    /// MVA on an OFAF basis.
+    /// MVA at which the curve is read: `base_mva x multiplier` as computed
+    /// in double precision, three-phase MVA on an OFAF basis
+    /// (`ImpedanceUsed.lookupMva`).
     pub lookup_mva: f64,
     /// Typical ratio of reactance to resistance at 60 Hz, dimensionless.
     pub x_over_r: f64,
-    /// Whether the value was read within the curve or held at an end.
-    pub range: CurveRange,
-    /// Curve point `(MVA, X/R)` at or next below `lookup_mva`; the first
-    /// point when the value is held below the curve, the last point when it
-    /// is held above.
-    pub lower_point: (f64, f64),
-    /// Curve point `(MVA, X/R)` next above `lookup_mva`; equal to
-    /// `lower_point` when `lookup_mva` is a curve point or the value is held
-    /// at an end.
-    pub upper_point: (f64, f64),
-}
-
-impl TypicalXOverR {
-    /// True when the lookup MVA is outside 2.5 MVA to 500 MVA and the end
-    /// value was held: the condition of the diagnostic
-    /// `typical-xr-out-of-range` (section 8.4, step 3).
-    pub fn out_of_range(&self) -> bool {
-        self.range != CurveRange::Within
-    }
+    /// True when `lookup_mva` is below 2.5 MVA or above 500 MVA and the end
+    /// value of the curve was held: the condition of the diagnostic
+    /// `typical-xr-out-of-range` (section 8.4, step 3;
+    /// `ImpedanceUsed.outOfRange`).
+    pub out_of_range: bool,
 }
 
 /// Multiplier of section 8.4, step 1, by the cooling class of the MVA base.
@@ -150,32 +118,60 @@ fn cooling_multiplier(cooling_class: CoolingClass, base_mva: f64) -> f64 {
     }
 }
 
-/// X/R of the curve at `lookup_mva` (section 8.4, steps 2 and 3), with the
-/// range and the two curve points used. `lookup_mva` is finite.
-fn read_curve(lookup_mva: f64) -> (f64, CurveRange, (f64, f64), (f64, f64)) {
+/// Number of terms of the series of [`half_log_ratio`]. Neighbouring curve
+/// points are at most a factor 4/3 apart (a test holds the curve to a factor
+/// below 2), so the argument of the series is at most 1/7 and the first term
+/// left out is below `49^-12 / 25 = 2e-22` of the result.
+const LOG_SERIES_TERMS: u32 = 12;
+
+/// Half the natural logarithm of `upper / lower`, for
+/// `0 < lower <= upper < 2 x lower`:
+/// `atanh(s) = s (1 + s^2/3 + s^4/5 + ...)` with
+/// `s = (upper - lower) / (upper + lower)`.
+///
+/// Written out, and not taken from the platform, because `log10` of the
+/// platform differs in its last bit between platforms and section 2 of
+/// `docs/architecture.md` requires the same evaluation on every one. Only
+/// `+`, `-`, `x` and `/` are used.
+fn half_log_ratio(lower: f64, upper: f64) -> f64 {
+    let s = (upper - lower) / (upper + lower);
+    let square = s * s;
+    let mut sum = 0.0;
+    let mut k = LOG_SERIES_TERMS;
+    while k > 0 {
+        k -= 1;
+        sum = 1.0 / f64::from(2 * k + 1) + square * sum;
+    }
+    s * sum
+}
+
+/// X/R of the curve at `lookup_mva` (section 8.4, steps 2 and 3), and
+/// whether the end value was held. `lookup_mva` is finite.
+fn read_curve(lookup_mva: f64) -> (f64, bool) {
     let [first, .., last] = TYPICAL_XR_CURVE;
     if lookup_mva < first.0 {
-        return (first.1, CurveRange::HeldBelow, first, first);
+        return (first.1, true);
     }
     if lookup_mva > last.0 {
-        return (last.1, CurveRange::HeldAbove, last, last);
+        return (last.1, true);
     }
     for segment in TYPICAL_XR_CURVE.windows(2) {
         let [lower, upper] = segment else { continue };
         if lookup_mva == lower.0 {
             // A curve point is returned as tabulated, without interpolation.
-            return (lower.1, CurveRange::Within, *lower, *lower);
+            return (lower.1, false);
         }
         if lookup_mva < upper.0 {
-            // Step 2: linear interpolation in log10(MVA).
-            let position =
-                (lookup_mva.log10() - lower.0.log10()) / (upper.0.log10() - lower.0.log10());
-            let x_over_r = lower.1 + (upper.1 - lower.1) * position;
-            return (x_over_r, CurveRange::Within, *lower, *upper);
+            // Step 2: linear interpolation in log10(MVA). The position
+            // between the two points,
+            // (log10 m - log10 m0) / (log10 m1 - log10 m0), is the quotient
+            // of two logarithms of ratios and does not depend on their base.
+            let position = half_log_ratio(lower.0, lookup_mva) / half_log_ratio(lower.0, upper.0);
+            return (lower.1 + (upper.1 - lower.1) * position, false);
         }
     }
     // Only the last point is left.
-    (last.1, CurveRange::Within, last, last)
+    (last.1, false)
 }
 
 /// Typical X/R of a three-phase power transformer at 60 Hz by its size
@@ -191,10 +187,14 @@ fn read_curve(lookup_mva: f64) -> (f64, CurveRange, (f64, f64), (f64, f64)) {
 /// 2. X/R by linear interpolation in `log10(MVA)` between the 24 points of
 ///    [`TYPICAL_XR_CURVE`]; at a curve point the tabulated value.
 /// 3. Below 2.5 MVA or above 500 MVA the end value is held and the result
-///    says so ([`TypicalXOverR::out_of_range`]).
+///    says so ([`TypicalXOverR::out_of_range`]). The number tested is the
+///    lookup MVA as computed in double precision (section 9.4).
+///
+/// The result is the same on every platform, bit for bit, and within one
+/// unit in the last place of the value of the definition.
 ///
 /// Errors: `base_mva` not finite or not greater than zero; a lookup MVA too
-/// large for `f64`.
+/// large for `f64`, which could not be reported.
 pub fn typical_x_over_r(
     base_mva: f64,
     cooling_class: CoolingClass,
@@ -205,16 +205,12 @@ pub fn typical_x_over_r(
     if !lookup_mva.is_finite() {
         return Err(ArgumentError::NotRepresentable);
     }
-    let (x_over_r, range, lower_point, upper_point) = read_curve(lookup_mva);
+    let (x_over_r, out_of_range) = read_curve(lookup_mva);
     Ok(TypicalXOverR {
-        base_mva,
-        cooling_class,
         multiplier,
         lookup_mva,
         x_over_r,
-        range,
-        lower_point,
-        upper_point,
+        out_of_range,
     })
 }
 
@@ -370,8 +366,10 @@ pub enum FieldProblem {
         /// The hard range of the field, in the unit of the field.
         range: FieldRange,
     },
-    /// The value is within the hard range, but a quantity derived from it
-    /// is too large for `f64` (an MVA base times the cooling multiplier).
+    /// The value is within the hard range, but the lookup MVA of the typical
+    /// X/R curve, the MVA base times the cooling multiplier, is too large for
+    /// `f64` and could not be reported (a base above 1e308 MVA; the field
+    /// rule of section 19.3 has no upper bound).
     NotRepresentable {
         /// The value entered, in the unit of the field.
         value: f64,
@@ -456,8 +454,8 @@ pub struct TransformerImpedance {
     /// The rule of the table of section 8.4 that produced `r_pu` and `x_pu`.
     pub source: ImpedanceSource,
     /// The reading of the typical X/R curve, when `source` is
-    /// [`ImpedanceSource::TypicalXOverR`]; it tells whether the lookup was
-    /// held at an end of the curve.
+    /// [`ImpedanceSource::TypicalXOverR`]: the lookup MVA and whether the
+    /// end value was held.
     pub typical: Option<TypicalXOverR>,
 }
 
@@ -479,7 +477,7 @@ impl TransformerImpedance {
     /// condition of the diagnostic `typical-xr-out-of-range` (section 8.4,
     /// step 3).
     pub fn out_of_range(&self) -> bool {
-        self.typical.is_some_and(|typical| typical.out_of_range())
+        self.typical.is_some_and(|typical| typical.out_of_range)
     }
 }
 
@@ -940,14 +938,10 @@ mod tests {
         // OFAF: multiplier 1.00, the lookup MVA is the base.
         for &(mva, x_over_r) in TYPICAL_XR_CURVE.iter() {
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
-            assert_eq!(t.base_mva, mva);
             assert_eq!(t.multiplier, 1.0);
             assert_eq!(t.lookup_mva, mva);
             assert_eq!(t.x_over_r, x_over_r, "at {mva} MVA");
-            assert_eq!(t.range, CurveRange::Within);
-            assert!(!t.out_of_range());
-            assert_eq!(t.lower_point, (mva, x_over_r));
-            assert_eq!(t.upper_point, (mva, x_over_r));
+            assert!(!t.out_of_range);
         }
     }
 
@@ -965,9 +959,7 @@ mod tests {
                 "{mva}: {} vs {mean}",
                 t.x_over_r
             );
-            assert_eq!(t.range, CurveRange::Within);
-            assert_eq!(t.lower_point, lower);
-            assert_eq!(t.upper_point, upper);
+            assert!(!t.out_of_range);
         }
         // Values computed independently (scratch script expected_xr.py):
         // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0).
@@ -991,9 +983,73 @@ mod tests {
                 "{mva}: {}",
                 t.x_over_r
             );
-            assert!(t.lower_point.0 < mva && mva < t.upper_point.0);
-            assert!(t.lower_point.1 < t.x_over_r && t.x_over_r < t.upper_point.1);
         }
+    }
+
+    #[test]
+    fn typical_ratio_has_the_same_bits_on_every_platform() {
+        use CoolingClass::{Ofaf, Onaf, Onan};
+        // Review finding XFMR-04. With log10 of the platform the first line
+        // gave ...1e7e on x86-64 Linux and ...1e7f on wasm32, and the last
+        // one ...8963 and ...8964.
+        //
+        // (class, base MVA, bits of X/R, X/R by the definition of section
+        // 8.4 with 60-digit decimals): scratch script deterministic.py of
+        // the fix stage. Its first column carries out the operations of
+        // `read_curve` one by one in IEEE doubles; its second column is
+        // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0).
+        let expected: [(CoolingClass, f64, u64, f64); 10] = [
+            (Onan, 12.0, 0x403203e590451e7f, 18.015_221_611_857_209),
+            (Onan, 10.0, 0x4030cf1df2edff71, 16.809_050_734_620_033),
+            (Onan, 60.0, 0x40401c3c6c22b5c2, 32.220_593_945_453_873),
+            (Onan, 299.0, 0x404831e47532fd4a, 48.389_784_479_043_173),
+            (Onaf, 10.0, 0x402e95351938877b, 15.291_420_734_549_083),
+            (Onaf, 14.9, 0x4031f075582e657a, 17.939_290_534_331_554),
+            (Onaf, 15.999, 0x403278ddd92e18f5, 18.472_135_137_323_638),
+            (Ofaf, 45.0, 0x4038cef6d859a698, 24.808_454_057_586_088),
+            (Ofaf, 350.0, 0x4046ad4d7bc9b8a5, 45.353_927_110_192_027),
+            (Onan, 199.0, 0x40466a7557f18964, 44.831_706_040_323_097),
+        ];
+        for (class, base, bits, exact) in expected {
+            let t = typical_x_over_r(base, class).unwrap();
+            assert_eq!(
+                t.x_over_r.to_bits(),
+                bits,
+                "{class:?} {base}: {}",
+                t.x_over_r
+            );
+            // within one unit in the last place of the definition
+            assert!(
+                (t.x_over_r - exact).abs() <= f64::EPSILON * exact,
+                "{class:?} {base}"
+            );
+        }
+    }
+
+    #[test]
+    fn interpolation_position_is_that_of_the_logarithm() {
+        // The series against log10 of the platform, which is the reference
+        // of this test only (it differs between platforms in its last bit,
+        // hence the tolerance): every segment, 200 positions each.
+        for segment in TYPICAL_XR_CURVE.windows(2) {
+            let (lower, upper) = (segment[0].0, segment[1].0);
+            // The series is written for neighbours less than a factor 2 apart.
+            assert!(upper / lower < 2.0, "{lower} {upper}");
+            for step in 1..200 {
+                let mva = lower + (upper - lower) * f64::from(step) / 200.0;
+                let ours = half_log_ratio(lower, mva) / half_log_ratio(lower, upper);
+                let reference =
+                    (mva.log10() - lower.log10()) / (upper.log10() - lower.log10());
+                assert!(
+                    (ours - reference).abs() < 2e-14,
+                    "{lower} {mva} {upper}: {ours} {reference}"
+                );
+            }
+        }
+        // Half the natural logarithm itself: ln(4/3) / 2 and ln(2) / 2.
+        assert!((half_log_ratio(3.0, 4.0) - 0.143_841_036_225_890_46).abs() < 1e-16);
+        assert!((half_log_ratio(1.0, 2.0) - std::f64::consts::LN_2 / 2.0).abs() < 1e-15);
+        assert_eq!(half_log_ratio(7.5, 7.5), 0.0);
     }
 
     #[test]
@@ -1003,82 +1059,67 @@ mod tests {
 
         // At the ends: within the curve, not flagged.
         let t = typical_x_over_r(2.5, CoolingClass::Ofaf).unwrap();
-        assert_eq!(
-            (t.x_over_r, t.range, t.out_of_range()),
-            (9.5, CurveRange::Within, false)
-        );
+        assert_eq!((t.x_over_r, t.out_of_range), (9.5, false));
         let t = typical_x_over_r(500.0, CoolingClass::Ofaf).unwrap();
-        assert_eq!(
-            (t.x_over_r, t.range, t.out_of_range()),
-            (48.4, CurveRange::Within, false)
-        );
-        assert_eq!((t.lower_point, t.upper_point), (last, last));
+        assert_eq!((t.x_over_r, t.out_of_range), (48.4, false));
 
         // Below 2.5 MVA: the first value is held and flagged.
         for mva in [2.4999, 2.0, 1.0, 0.075, 1e-9, f64::MIN_POSITIVE] {
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
-            assert_eq!(t.x_over_r, 9.5, "{mva}");
-            assert_eq!(t.range, CurveRange::HeldBelow);
-            assert!(t.out_of_range());
-            assert_eq!((t.lower_point, t.upper_point), (first, first));
+            assert_eq!((t.x_over_r, t.out_of_range), (9.5, true), "{mva}");
             assert_eq!(t.lookup_mva, mva);
         }
         // Above 500 MVA: the last value is held and flagged.
         for mva in [500.0001, 501.0, 903.0, 1508.01, 1e9, f64::MAX] {
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
-            assert_eq!(t.x_over_r, 48.4, "{mva}");
-            assert_eq!(t.range, CurveRange::HeldAbove);
-            assert!(t.out_of_range());
-            assert_eq!((t.lower_point, t.upper_point), (last, last));
+            assert_eq!((t.x_over_r, t.out_of_range), (48.4, true), "{mva}");
+            assert_eq!(t.lookup_mva, mva);
         }
         // Just inside the ends: interpolated, not flagged.
         let t = typical_x_over_r(2.500_000_1, CoolingClass::Ofaf).unwrap();
-        assert!(t.x_over_r > 9.5 && t.x_over_r < 9.500_001 && !t.out_of_range());
+        assert!(t.x_over_r > 9.5 && t.x_over_r < 9.500_001 && !t.out_of_range);
         let t = typical_x_over_r(499.999_9, CoolingClass::Ofaf).unwrap();
-        assert!(t.x_over_r < 48.4 && t.x_over_r > 48.399_99 && !t.out_of_range());
+        assert!(t.x_over_r < 48.4 && t.x_over_r > 48.399_99 && !t.out_of_range);
     }
 
     #[test]
     fn typical_ratio_for_each_cooling_class() {
         use CoolingClass::{Ofaf, Onaf, Onan};
-        use CurveRange::{HeldAbove, HeldBelow, Within};
-        // (class, base MVA, multiplier, lookup MVA, range, X/R), computed
-        // independently (scratch script expected_xr.py).
+        // (class, base MVA, multiplier, lookup MVA, held at an end, X/R),
+        // computed independently (scratch script expected_xr.py).
         let expected = [
-            (Onan, 1.0, 1.67, 1.67, HeldBelow, 9.5),
-            (Onan, 1.4, 1.67, 2.338, HeldBelow, 9.5),
-            (Onan, 10.0, 1.67, 16.7, Within, 16.809_050_734_620_033),
-            (Onan, 60.0, 1.67, 100.2, Within, 32.220_593_945_453_87),
-            (Onan, 299.0, 1.67, 499.33, Within, 48.389_784_479_043_17),
-            (Onan, 300.0, 1.67, 501.0, HeldAbove, 48.4),
-            (Onan, 903.0, 1.67, 1508.01, HeldAbove, 48.4),
-            (Onaf, 1.5, 1.33, 1.995, HeldBelow, 9.5),
-            (Onaf, 10.0, 1.33, 13.3, Within, 15.291_420_734_549_082),
-            (Onaf, 14.9, 1.33, 19.817, Within, 17.939_290_534_331_55),
-            (Onaf, 15.0, 1.33, 19.95, Within, 17.983_468_043_823_89),
+            (Onan, 1.0, 1.67, 1.67, true, 9.5),
+            (Onan, 1.4, 1.67, 2.338, true, 9.5),
+            (Onan, 10.0, 1.67, 16.7, false, 16.809_050_734_620_033),
+            (Onan, 60.0, 1.67, 100.2, false, 32.220_593_945_453_87),
+            (Onan, 299.0, 1.67, 499.33, false, 48.389_784_479_043_17),
+            (Onan, 300.0, 1.67, 501.0, true, 48.4),
+            (Onan, 903.0, 1.67, 1508.01, true, 48.4),
+            (Onaf, 1.5, 1.33, 1.995, true, 9.5),
+            (Onaf, 10.0, 1.33, 13.3, false, 15.291_420_734_549_082),
+            (Onaf, 14.9, 1.33, 19.817, false, 17.939_290_534_331_55),
+            (Onaf, 15.0, 1.33, 19.95, false, 17.983_468_043_823_89),
             (
                 Onaf,
                 15.999,
                 1.33,
                 21.278_67,
-                Within,
+                false,
                 18.472_135_137_323_637,
             ),
-            (Onaf, 16.0, 1.25, 20.0, Within, 18.0),
-            (Onaf, 80.0, 1.25, 100.0, Within, 32.2),
-            (Onaf, 400.0, 1.25, 500.0, Within, 48.4),
-            (Onaf, 401.0, 1.25, 501.25, HeldAbove, 48.4),
-            (Ofaf, 2.0, 1.0, 2.0, HeldBelow, 9.5),
-            (Ofaf, 2.5, 1.0, 2.5, Within, 9.5),
-            (Ofaf, 45.0, 1.0, 45.0, Within, 24.808_454_057_586_09),
-            (Ofaf, 100.0, 1.0, 100.0, Within, 32.2),
-            (Ofaf, 500.0, 1.0, 500.0, Within, 48.4),
-            (Ofaf, 903.0, 1.0, 903.0, HeldAbove, 48.4),
+            (Onaf, 16.0, 1.25, 20.0, false, 18.0),
+            (Onaf, 80.0, 1.25, 100.0, false, 32.2),
+            (Onaf, 400.0, 1.25, 500.0, false, 48.4),
+            (Onaf, 401.0, 1.25, 501.25, true, 48.4),
+            (Ofaf, 2.0, 1.0, 2.0, true, 9.5),
+            (Ofaf, 2.5, 1.0, 2.5, false, 9.5),
+            (Ofaf, 45.0, 1.0, 45.0, false, 24.808_454_057_586_09),
+            (Ofaf, 100.0, 1.0, 100.0, false, 32.2),
+            (Ofaf, 500.0, 1.0, 500.0, false, 48.4),
+            (Ofaf, 903.0, 1.0, 903.0, true, 48.4),
         ];
-        for (class, base, multiplier, lookup, range, x_over_r) in expected {
+        for (class, base, multiplier, lookup, held, x_over_r) in expected {
             let t = typical_x_over_r(base, class).unwrap();
-            assert_eq!(t.cooling_class, class);
-            assert_eq!(t.base_mva, base);
             assert_eq!(t.multiplier, multiplier, "{class:?} {base}");
             assert!(
                 rel(t.lookup_mva, lookup) < 1e-15,
@@ -1086,8 +1127,7 @@ mod tests {
                 t.lookup_mva
             );
             assert_eq!(t.lookup_mva, base * multiplier);
-            assert_eq!(t.range, range, "{class:?} {base}");
-            assert_eq!(t.out_of_range(), range != Within);
+            assert_eq!(t.out_of_range, held, "{class:?} {base}");
             assert!(
                 (t.x_over_r - x_over_r).abs() < 1e-12,
                 "{class:?} {base}: {}",
@@ -1173,7 +1213,8 @@ mod tests {
                 );
             }
         }
-        // The lookup MVA of the largest bases exceeds f64 for the multipliers above 1.
+        // The lookup MVA of the largest bases exceeds f64 for the multipliers
+        // above 1: it could not be reported, so there is no reading.
         assert_eq!(
             typical_x_over_r(f64::MAX, CoolingClass::Onan),
             Err(ArgumentError::NotRepresentable)
@@ -1253,6 +1294,11 @@ mod tests {
             assert!(rel(z.z_pu().abs(), z_percent / 100.0) < 1e-15);
             assert!(rel(z.x_pu / z.r_pu, x_over_r) < 1e-15);
         }
+        // docs/calculation-basis.md, effect of the resistance on the
+        // standard's example: 12.14 % with X/R = 40 is R = 0.003034 and
+        // X = 0.121362 per unit.
+        let z = transformer_impedance(&z_and_ratio(903.0, 12.14, 40.0)).unwrap();
+        assert_eq!(format!("{:.6} {:.6}", z.r_pu, z.x_pu), "0.003034 0.121362");
     }
 
     #[test]
@@ -1364,7 +1410,6 @@ mod tests {
         // Held below the curve.
         let small = transformer_impedance(&z_only(1.0, 5.0, typical(Onan))).unwrap();
         assert!(small.out_of_range());
-        assert_eq!(small.typical.unwrap().range, CurveRange::HeldBelow);
         assert_eq!(small.x_over_r, Some(9.5));
     }
 

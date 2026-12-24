@@ -4,7 +4,7 @@
 //! The transformer is represented by its star equivalent: three series
 //! impedances `Z_1`, `Z_2`, `Z_3` from the terminals of the windings to a
 //! common star point. The winding on the path to the grid, `g`, is held at
-//! `V_g` (0.85 per unit, angle 0). The other two windings, `a` and `b`, each
+//! `V_g` = 0.85 per unit, angle 0. The other two windings, `a` and `b`, each
 //! carry a complex power toward the transformer:
 //!
 //! ```text
@@ -21,15 +21,16 @@ use crate::model::{ImpedanceData, WindingPort};
 
 use super::super::complex::Complex;
 use super::impedance::{transformer_impedance, ImpedanceError, TransformerImpedance};
-use super::{change_base, finite_complex, positive, representable, ArgumentError};
+use super::two_winding::HIGH_SIDE_VOLTAGE_PU;
+use super::{change_base, finite_complex, representable, ArgumentError};
 
 /// Starting value of both winding voltages in the iteration of section 8.6,
 /// step 4: 0.95 per unit at angle 0.
 pub const STAR_START_PU: f64 = 0.95;
 
-/// Convergence tolerance of the iteration of section 8.6, step 4: both
-/// winding voltages change by less than this value, in per unit, between two
-/// passes (strictly less).
+/// Convergence tolerance of the iteration of section 8.6, step 4: for both
+/// windings the magnitude of the complex difference between the new and the
+/// previous voltage is less than this value, in per unit (strictly less).
 pub const STAR_TOLERANCE_PU: f64 = 1e-9;
 
 /// Largest number of passes of the iteration of section 8.6, step 4.
@@ -291,51 +292,37 @@ pub struct StarBranch {
 }
 
 /// Result of the iteration of section 8.6, step 4. Voltages are in per unit
-/// of the voltage base of their own winding, currents in per unit of the
-/// base current of the common MVA base; the grid-side voltage is the angle
-/// reference.
+/// of the voltage base of their own winding; the grid-side voltage, 0.85 per
+/// unit, is the angle reference.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StarVoltages {
-    /// `V_g`: voltage held at the terminal of the grid-side winding, per
-    /// unit, angle 0, as given.
-    pub v_g_pu: f64,
     /// `V_a`: voltage at the terminal of winding `a`.
     pub v_a_pu: Complex,
     /// `V_b`: voltage at the terminal of winding `b`.
     pub v_b_pu: Complex,
     /// `V_0`: voltage of the star point of the last pass.
     pub v_star_pu: Complex,
-    /// `I_a = conj(S_a / V_a)` of the last pass: current from winding `a`
-    /// into the star point. It is computed from the voltage of the pass
-    /// before, which differs from `v_a_pu` by less than the tolerance.
-    pub i_a_pu: Complex,
-    /// `I_b = conj(S_b / V_b)` of the last pass, as `i_a_pu`.
-    pub i_b_pu: Complex,
-    /// Number of passes carried out, 1 to [`STAR_MAX_PASSES`].
+    /// Number of passes made, 1 to [`STAR_MAX_PASSES`]
+    /// (`VoltageBasis.iterations`).
     pub passes: u32,
-    /// Larger of the two changes `|V_k(new) - V_k(old)|` of the last pass,
-    /// per unit; less than [`STAR_TOLERANCE_PU`].
-    pub last_change_pu: f64,
 }
 
 /// The iteration of section 8.6 could not give the voltages.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum StarVoltageError {
-    /// An argument is not finite or out of range.
+    /// An argument is not finite.
     #[error(transparent)]
     Argument(#[from] ArgumentError),
-    /// No convergence within [`STAR_MAX_PASSES`] passes (section 8.6, step
-    /// 4: diagnostic `voltage-solution-not-converged`, the option is
-    /// `NotAvailable`). The equations have no solution for the load, or the
-    /// iteration approaches one too slowly.
+    /// No convergence (section 8.6, step 4: diagnostic
+    /// `voltage-solution-not-converged`, the option is `notAvailable`). The
+    /// equations have no solution for the load, or the iteration approaches
+    /// one too slowly.
     #[error("the three-winding voltage iteration did not converge in {passes} passes")]
     NotConverged {
-        /// Number of passes carried out.
+        /// Number of passes made: [`STAR_MAX_PASSES`], or fewer when the
+        /// iteration could not go on because a winding voltage became zero
+        /// or a value was too large for `f64`.
         passes: u32,
-        /// Larger of the two voltage changes of the last pass, per unit;
-        /// `None` when the iteration stopped early because a winding voltage
-        /// became zero or a value was not representable.
-        last_change_pu: Option<f64>,
     },
 }
 
@@ -352,11 +339,10 @@ fn branch_current(s_pu: Complex, v_pu: Complex) -> Option<Complex> {
 /// the star point (section 8.6, steps 3 and 4).
 ///
 /// Arguments, in per unit on the common MVA base `S_c = z12.baseMva`:
-/// - `v_g_pu`: magnitude of the voltage held at the terminal of the winding
-///   `g` on the path to the grid, per unit of the system nominal voltage at
-///   its node; finite and greater than zero. The standard prescribes 0.85
-///   ([`HIGH_SIDE_VOLTAGE_PU`](super::HIGH_SIDE_VOLTAGE_PU)). Its angle is 0.
-/// - `z_g_pu`: leg of winding `g` in the star equivalent. Finite.
+/// - `z_g_pu`: leg of the star equivalent of the winding `g` on the path to
+///   the grid. Finite. The terminal of that winding is held at
+///   `V_g = 0.85` per unit of the system nominal voltage at its node, angle
+///   0 ([`HIGH_SIDE_VOLTAGE_PU`]).
 /// - `a`, `b`: the other two windings, each with its leg and the complex
 ///   power it carries toward the transformer. Finite; either power, or
 ///   both, may be zero.
@@ -369,48 +355,42 @@ fn branch_current(s_pu: Complex, v_pu: Complex) -> Option<Complex> {
 /// V_k = V_0 + Z_k I_k
 /// ```
 ///
-/// until both voltages change by less than `1e-9` per unit between passes;
-/// the change is the magnitude of the complex difference. Both currents of a
-/// pass are computed from the voltages of the pass before. At most 200
-/// passes; otherwise [`StarVoltageError::NotConverged`].
+/// Both currents of a pass are computed from the voltages of the pass
+/// before. The iteration has converged after the first pass in which, for
+/// both windings, `|V_k(new) - V_k(old)|` is less than `1e-9` per unit: the
+/// magnitude of the difference of the two phasors, not the difference of
+/// their magnitudes. No convergence in 200 passes is
+/// [`StarVoltageError::NotConverged`]; so is a pass that cannot be carried
+/// out (a winding voltage of zero, a value too large for `f64`).
 ///
 /// With one winding unloaded the result is the two-winding voltage of
 /// [`low_side_voltage_exact`](super::low_side_voltage_exact) through
 /// `Z_g + Z_k`, and the unloaded winding is at the star-point voltage.
 pub fn three_winding_voltages(
-    v_g_pu: f64,
     z_g_pu: Complex,
     a: StarBranch,
     b: StarBranch,
 ) -> Result<StarVoltages, StarVoltageError> {
-    let v_g_pu = positive("v_g_pu", v_g_pu)?;
     let z_g = finite_complex("z_g_pu.re", "z_g_pu.im", z_g_pu)?;
     let z_a = finite_complex("a.z_pu.re", "a.z_pu.im", a.z_pu)?;
     let s_a = finite_complex("a.s_pu.re", "a.s_pu.im", a.s_pu)?;
     let z_b = finite_complex("b.z_pu.re", "b.z_pu.im", b.z_pu)?;
     let s_b = finite_complex("b.s_pu.re", "b.s_pu.im", b.s_pu)?;
 
-    let v_g = Complex::from_real(v_g_pu);
+    let v_g = Complex::from_real(HIGH_SIDE_VOLTAGE_PU);
     let mut v_a = Complex::from_real(STAR_START_PU);
     let mut v_b = Complex::from_real(STAR_START_PU);
-    let mut last_change_pu = None;
     for pass in 1..=STAR_MAX_PASSES {
-        let stopped = StarVoltageError::NotConverged {
-            passes: pass,
-            last_change_pu: None,
-        };
+        let stopped = StarVoltageError::NotConverged { passes: pass };
         let (Some(i_a), Some(i_b)) = (branch_current(s_a, v_a), branch_current(s_b, v_b)) else {
             return Err(stopped);
         };
         let v_star = v_g + z_g * (i_a + i_b);
         let new_a = v_star + z_a * i_a;
         let new_b = v_star + z_b * i_b;
-        // RULE-GAP: section 8.6 says "both voltages change by less than 1e-9
-        // per unit" without saying whether the change is that of the
-        // magnitude or of the complex voltage. The magnitude of the complex
-        // difference is used: it is never smaller than the change of the
-        // magnitude, so the iteration is not stopped earlier than under the
-        // other reading.
+        // Section 8.6, step 4: the change is the magnitude of the complex
+        // difference, so that a voltage that still turns in angle has not
+        // converged.
         let change_a = (new_a - v_a).abs();
         let change_b = (new_b - v_b).abs();
         if !(v_star.is_finite()
@@ -423,24 +403,17 @@ pub fn three_winding_voltages(
         }
         v_a = new_a;
         v_b = new_b;
-        let change = change_a.max(change_b);
         if change_a < STAR_TOLERANCE_PU && change_b < STAR_TOLERANCE_PU {
             return Ok(StarVoltages {
-                v_g_pu,
                 v_a_pu: v_a,
                 v_b_pu: v_b,
                 v_star_pu: v_star,
-                i_a_pu: i_a,
-                i_b_pu: i_b,
                 passes: pass,
-                last_change_pu: change,
             });
         }
-        last_change_pu = Some(change);
     }
     Err(StarVoltageError::NotConverged {
         passes: STAR_MAX_PASSES,
-        last_change_pu,
     })
 }
 
