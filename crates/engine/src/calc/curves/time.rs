@@ -587,9 +587,15 @@ pub(super) mod tests {
         }
     }
 
-    fn time(curve: &TimeCurve, multiple: f64) -> f64 {
-        operating_time(curve, multiple)
+    fn reading(curve: &TimeCurve, multiple: f64) -> TimeReading {
+        resolve_curve(curve)
             .expect("usable curve")
+            .time_at(multiple)
+            .expect("usable multiple")
+    }
+
+    fn time(curve: &TimeCurve, multiple: f64) -> f64 {
+        reading(curve, multiple)
             .operation
             .time_s()
             .expect("operates above pickup")
@@ -863,20 +869,26 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn custom_points_through_the_public_function() {
+    fn custom_points_are_read_by_the_rules_of_section_14_1() {
         // Line through (2, 10 s) and (4, 2.5 s) on log-log axes: t = 40/M^2.
         let curve = custom(&[(2.0, 10.0), (4.0, 2.5), (10.0, 1.0)]);
-        let reading = operating_time(&curve, 1.5).unwrap();
-        assert_eq!(reading.operation, Operation::Operates { time_s: 10.0 });
-        assert!(reading.custom.is_some_and(|c| c.is_outside_points()));
+        let held = reading(&curve, 1.5);
+        assert_eq!(held.operation, Operation::Operates { time_s: 10.0 });
+        assert!(matches!(
+            held.custom,
+            Some(CustomReading::BelowFirstPoint { .. })
+        ));
         assert_close(time(&curve, 3.0), 40.0 / 9.0, "custom at 3");
         assert_close(time(&curve, 5.0), 2.0, "custom at 5");
         assert_eq!(time(&curve, 10.0), 1.0);
-        let above = operating_time(&curve, 12.0).unwrap();
+        let above = reading(&curve, 12.0);
         assert_eq!(above.operation, Operation::Operates { time_s: 0.0 });
         assert!(above.custom.is_some_and(|c| c.is_above_last_point()));
-        let within = operating_time(&curve, 3.0).unwrap();
-        assert!(within.custom.is_some_and(|c| !c.is_outside_points()));
+        let within = reading(&curve, 3.0);
+        assert!(matches!(
+            within.custom,
+            Some(CustomReading::Between { .. })
+        ));
     }
 
     #[test]
@@ -890,12 +902,15 @@ pub(super) mod tests {
             custom(&[(1.5, 10.0), (3.0, 1.0)]),
         ];
         for curve in &curves {
-            for multiple in [0.0, 0.5, 0.999999, 1.0] {
-                let reading = operating_time(curve, multiple).unwrap();
-                assert_eq!(reading.operation, Operation::DoesNotOperate);
-                assert_eq!(reading.custom, None);
+            // The last two are 1 by the rule of architecture 10.2: a
+            // quotient of two currents that are equal can come out a
+            // binary place above 1.
+            for multiple in [0.0, 0.5, 0.999999, 1.0, FIRST_MULTIPLE_ABOVE_PICKUP, 1.0 + 5e-13] {
+                let below = reading(curve, multiple);
+                assert_eq!(below.operation, Operation::DoesNotOperate);
+                assert_eq!(below.custom, None);
             }
-            let just_above = operating_time(curve, FIRST_MULTIPLE_ABOVE_PICKUP).unwrap();
+            let just_above = reading(curve, 1.0 + 1e-9);
             assert!(just_above.operation.time_s().is_some());
         }
     }
@@ -932,8 +947,8 @@ pub(super) mod tests {
                 );
                 previous = t;
             }
-            // Slower than the limit time at every multiple.
-            assert!(previous > resolved.limit_time_s());
+            // Slower than the time the law approaches, at every multiple.
+            assert!(previous > limit_time_of(resolved.law()));
         }
     }
 
@@ -964,7 +979,7 @@ pub(super) mod tests {
             error
                 .issues()
                 .iter()
-                .map(|issue| issue.element_path().unwrap_or_default())
+                .map(|issue| issue.path().unwrap_or_default())
                 .collect()
         };
         for family in ALL_FAMILIES {
@@ -999,10 +1014,6 @@ pub(super) mod tests {
             p: Some(2.0),
         });
         assert_eq!(missing(&curve), vec!["function.curve.equation.b"]);
-        // The public one-call function reports the same.
-        let error = operating_time(&dial_curve(F::SelU3, 1.0), f64::NAN).unwrap_err();
-        assert_eq!(error.issues()[0].input, CurveInput::Multiple);
-        assert!(!error.is_missing_only());
     }
 
     #[test]
@@ -1038,46 +1049,34 @@ pub(super) mod tests {
         assert!(error.concerns(CurveInput::PointsLower));
     }
 
+    /// CURVES-04. No rule compares `pointsLower` with `points`
+    /// (architecture 19.3, item 4, checks each list by itself): the two
+    /// lists are read as entered, also where they do not cover the same
+    /// multiples and where the lower list is the slower one.
     #[test]
-    fn lower_points_above_nominal_points_are_refused() {
-        let mut curve = custom(&[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)]);
-        curve.points_lower = vec![
-            CurvePoint {
-                time_s: 120.0,
-                multiple: 1.5,
-            },
-            CurvePoint {
-                time_s: 24.0,
-                multiple: 3.0,
-            },
-        ];
-        let error = resolve_curve(&curve).unwrap_err();
-        assert!(matches!(
-            error.issues()[0],
-            CurveIssue {
-                input: CurveInput::PointsLower,
-                defect: Defect::SlowerThanNominal { .. },
-                ..
-            }
-        ));
-        // Below the nominal points: accepted, and available to the
-        // tolerance rules.
-        curve.points_lower = vec![
-            CurvePoint {
-                time_s: 80.0,
-                multiple: 1.5,
-            },
-            CurvePoint {
-                time_s: 16.0,
-                multiple: 3.0,
-            },
-        ];
+    fn lower_points_are_read_as_entered() {
+        let lower = |points: &[(f64, f64)]| -> Vec<CurvePoint> {
+            points
+                .iter()
+                .map(|&(multiple, time_s)| CurvePoint { time_s, multiple })
+                .collect()
+        };
+        let mut curve = custom(&[(1.05, 60.0), (1.5, 4.0)]);
+        curve.points_lower = lower(&[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)]);
         let resolved = resolve_curve(&curve).unwrap();
         assert_eq!(
             resolved.custom_points_lower().map(|c| c.points().len()),
-            Some(2)
+            Some(3)
         );
-        assert_eq!(resolved.custom_points().map(|c| c.points().len()), Some(3));
+        let mut curve = custom(&[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)]);
+        curve.points_lower = lower(&[(1.5, 120.0), (3.0, 24.0)]);
+        assert!(resolve_curve(&curve).is_ok());
+        // Without `pointsLower` there is none.
+        curve.points_lower.clear();
+        assert!(resolve_curve(&curve)
+            .unwrap()
+            .custom_points_lower()
+            .is_none());
     }
 
     #[test]
@@ -1105,7 +1104,7 @@ pub(super) mod tests {
                 .operation
                 .time_s()
                 .unwrap();
-            let limit = resolved.limit_time_s();
+            let limit = limit_time_of(resolved.law());
             assert!(t.is_finite() && t >= limit, "{family:?}");
             if reaches_limit {
                 assert!((t - limit).abs() <= 1e-12 * (1.0 + t), "{family:?}");
@@ -1117,11 +1116,13 @@ pub(super) mod tests {
     fn overflow_is_a_typed_error_not_infinity() {
         // A time dial so large that the product is not representable.
         let resolved = resolve_curve(&dial_curve(F::IecLongTimeInverse, 1e300)).unwrap();
+        // The product is at fault, not one of its factors: the issue
+        // names the curve (CURVES-08).
         let error = resolved.time_at(1.0000001).unwrap_err();
         assert_eq!(
             error.issues()[0],
             CurveIssue {
-                input: CurveInput::TimeDial,
+                input: CurveInput::Curve,
                 index: None,
                 coordinate: None,
                 defect: Defect::NotRepresentable
@@ -1135,13 +1136,13 @@ pub(super) mod tests {
         assert!(resolved.time_at(2.0).is_err());
         let resolved = resolve_curve(&i2t(0.0, 1e200)).unwrap();
         assert_eq!(resolved.time_at(2.0).unwrap().operation.time_s(), Some(0.0));
-        // A parametric curve whose limit time TD x b is not representable
-        // is refused when it is resolved.
+        // A parametric curve whose time TD x b is not representable is
+        // refused when it is resolved.
         let error = resolve_curve(&parametric(1.5, 1.0, f64::MAX, 2.0)).unwrap_err();
         assert_eq!(
             error.issues(),
             [CurveIssue {
-                input: CurveInput::TimeDial,
+                input: CurveInput::Curve,
                 index: None,
                 coordinate: None,
                 defect: Defect::NotRepresentable
@@ -1151,7 +1152,7 @@ pub(super) mod tests {
         // The same constants with a time dial that keeps the product
         // finite are accepted: 0.5 x MAX is representable.
         let resolved = resolve_curve(&parametric(0.5, 1.0, f64::MAX, 2.0)).unwrap();
-        assert_eq!(resolved.limit_time_s(), 0.5 * f64::MAX);
+        assert_eq!(limit_time_of(resolved.law()), 0.5 * f64::MAX);
     }
 
     #[test]
@@ -1180,7 +1181,7 @@ pub(super) mod tests {
             let error = resolve_element_curve(None, kind).unwrap_err();
             assert!(error.is_missing_only());
             assert_eq!(
-                error.issues()[0].element_path().as_deref(),
+                error.issues()[0].path().as_deref(),
                 Some("function.curve")
             );
         }
@@ -1190,74 +1191,51 @@ pub(super) mod tests {
         let error = resolve_element_curve(Some(&entered), Some(OvercurrentKind::Instantaneous50))
             .unwrap_err();
         assert_eq!(
-            error.issues()[0].element_path().as_deref(),
+            error.issues()[0].path().as_deref(),
             Some("function.curve.definiteTimeS")
         );
     }
 
+    /// CURVES-06. A delay entered as -0.0 is 0, bit for bit.
     #[test]
-    fn time_at_current_compares_the_currents() {
-        let resolved = resolve_curve(&dial_curve(F::IeeeVeryInverse, 1.0)).unwrap();
-        // 2000 A on a 1000 A pickup: M = 2.
-        let reading = resolved.time_at_current(2000.0, 1000.0).unwrap();
-        assert_eq!(reading.multiple, 2.0);
-        assert_close(
-            reading.operation.time_s().unwrap(),
-            19.61 / 3.0 + 0.491,
-            "at current",
-        );
-        assert_eq!(
-            resolved.time_at_current(1000.0, 1000.0).unwrap().operation,
-            Operation::DoesNotOperate
-        );
-        assert_eq!(
-            resolved.time_at_current(0.0, 1000.0).unwrap().operation,
-            Operation::DoesNotOperate
-        );
-        // The smallest current above the pickup operates, with a finite
-        // time.
-        for pickup in [1.0_f64, 1.9999, 3.0, 4999.999, 1e-3] {
-            let current = f64::from_bits(pickup.to_bits() + 1);
-            let reading = resolved.time_at_current(current, pickup).unwrap();
-            assert!(reading.multiple > 1.0);
-            assert!(reading.operation.time_s().is_some_and(f64::is_finite));
+    fn negative_zero_is_read_as_zero() {
+        let resolved = resolve_curve(&definite(-0.0)).unwrap();
+        assert!(resolved.is_instantaneous());
+        let time_s = resolved.time_at(2.0).unwrap().operation.time_s().unwrap();
+        assert_eq!(time_s.to_bits(), 0.0_f64.to_bits());
+        let reading = resolved.time_at(-0.0).unwrap();
+        assert_eq!(reading.multiple.to_bits(), 0.0_f64.to_bits());
+        let time_s = time(&i2t(-0.0, 6.0), 3.0);
+        assert_eq!(time_s.to_bits(), 0.0_f64.to_bits());
+    }
+
+    /// A definite time of 0.001 s is a delay: only an entered 0 is
+    /// instantaneous (architecture 14.1).
+    #[test]
+    fn only_a_delay_of_zero_is_instantaneous() {
+        for delay_s in [5e-324, 0.001, 0.01, 0.1] {
+            assert!(!resolve_curve(&definite(delay_s)).unwrap().is_instantaneous());
         }
-        for (current, pickup) in [
-            (f64::NAN, 1.0),
-            (-1.0, 1.0),
-            (1.0, 0.0),
-            (1.0, -1.0),
-            (1.0, f64::NAN),
-            (f64::MAX, 1e-300),
-        ] {
-            assert!(resolved.time_at_current(current, pickup).is_err());
-        }
+        assert!(resolve_curve(&definite(0.0)).unwrap().is_instantaneous());
+        // An i2t curve is a time curve whatever its time.
+        assert!(!resolve_curve(&i2t(0.0, 6.0)).unwrap().is_instantaneous());
     }
 
     #[test]
-    fn operation_comparison_is_not_strict() {
-        assert!(Operation::DoesNotOperate.is_no_faster_than(900.0));
-        assert!(Operation::Operates { time_s: 7.0 }.is_no_faster_than(7.0));
-        assert!(!Operation::Operates { time_s: 6.999 }.is_no_faster_than(7.0));
-        assert_eq!(Operation::DoesNotOperate.time_s(), None);
-    }
-
-    #[test]
-    fn formulas_are_those_of_section_14_1() {
-        let formula = |curve: &TimeCurve| resolve_curve(curve).unwrap().law().formula();
-        assert_eq!(
-            formula(&dial_curve(F::IeeeVeryInverse, 1.0)),
-            "t = TD x (a / (M^p - 1) + b)"
-        );
-        assert_eq!(
-            formula(&dial_curve(F::GeIacInverse, 1.0)),
-            "t = TD x (A + B/(M - C) + D/(M - C)^2 + E/(M - C)^3)"
-        );
-        assert_eq!(
-            formula(&i2t(1.0, 6.0)),
-            "t = definiteTimeS x (referenceMultiple / M)^2"
-        );
-        assert_eq!(formula(&definite(1.0)), "t = definiteTimeS");
-        assert!(formula(&custom(&[(2.0, 1.0)])).contains("log-log"));
+    fn a_custom_curve_that_starts_above_pickup() {
+        // Architecture 14.1, rule 1: `points` or `pointsLower` start above
+        // 1.1 times pickup.
+        let starts = |curve: &TimeCurve| resolve_curve(curve).unwrap().starts_above_pickup();
+        assert!(!starts(&custom(&[(1.05, 60.0), (1.5, 4.0)])));
+        assert!(!starts(&custom(&[(1.1, 60.0), (1.5, 4.0)])));
+        assert!(starts(&custom(&[(2.0, 100.0), (10.0, 1.0)])));
+        let mut curve = custom(&[(1.05, 60.0), (1.5, 4.0)]);
+        curve.points_lower = vec![CurvePoint {
+            time_s: 30.0,
+            multiple: 1.2,
+        }];
+        assert!(starts(&curve));
+        assert!(!starts(&dial_curve(F::IeeeVeryInverse, 1.0)));
+        assert!(!starts(&definite(0.5)));
     }
 }

@@ -4,7 +4,7 @@
 
 use crate::model::{RestraintCharacteristic, RestraintPoint};
 
-use super::compare::{compare_with_limit, Standing};
+use super::compare::{standing, Standing};
 use super::error::{
     check_argument, check_value, Coordinate, CurveError, CurveInput, CurveIssue, Defect, Issues,
     ValueRange,
@@ -141,7 +141,7 @@ impl RestraintCurve {
         // above it.
         let mut below: Option<RestraintPoint> = None;
         for point in &self.points {
-            match compare_with_limit(voltage_pu, point.voltage_pu) {
+            match standing(voltage_pu, point.voltage_pu) {
                 Standing::Above => below = Some(*point),
                 Standing::Equal => return Ok(point.multiple),
                 Standing::Below => {

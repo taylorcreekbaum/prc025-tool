@@ -563,7 +563,7 @@ fn clearance_test(
         let FastestBoundary::At { current } = fastest.current_for_time(time_s)? else {
             continue;
         };
-        let margin = margin_percent(current, capability_current);
+        let margin = margin_percent(current, capability_current)?;
         if margin < smallest {
             smallest = margin;
             test.limiting_time_s = time_s;
@@ -571,9 +571,721 @@ fn clearance_test(
             test.operating_bound = Some(current);
         }
     }
-    // The margins are those of finite currents against a capability
-    // greater than 0: the smallest is a number, or still unbounded.
+    // Every margin is a finite number; the smallest is one of them, or
+    // still unbounded.
     test.clearance_percent = smallest.min(CLEARANCE_LIMIT_PERCENT);
     test.met = test.clearance_percent > 0.0;
     Ok(test)
+}
+
+#[cfg(test)]
+// Reference values are quoted with the digits of the decimal calculation
+// they come from; the compiler rounds them to the nearest `f64`.
+#[allow(clippy::excessive_precision)]
+pub(crate) mod tests {
+    use super::super::time::tests::{custom, definite, dial_curve};
+    use super::*;
+    use crate::catalog::{field_specs, FieldScope};
+    use crate::model::{
+        CurveFamily as F, OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance,
+    };
+
+    const VECTOR: CapabilitySum = CapabilitySum::VectorAtRatedPowerFactor;
+    const ARITHMETIC: CapabilitySum = CapabilitySum::Arithmetic;
+
+    fn entered(points: &[(f64, f64)], interpolation: CurveInterpolation) -> CapabilityCurve {
+        CapabilityCurve {
+            points: points
+                .iter()
+                .map(|&(time_s, multiple)| CurvePoint { time_s, multiple })
+                .collect(),
+            interpolation,
+            reference: "Capability sheet 12".to_string(),
+        }
+    }
+
+    /// A valid capability curve from (time in seconds, multiple) pairs.
+    pub(crate) fn curve(
+        points: &[(f64, f64)],
+        interpolation: CurveInterpolation,
+    ) -> ResolvedCapability {
+        resolve_capability(Some(&entered(points, interpolation))).expect("a valid curve")
+    }
+
+    /// The summed capability of (MVA basis, power factor, curve) triples
+    /// and reactive devices in Mvar.
+    pub(crate) fn summed(
+        voltage_kv: f64,
+        resources: &[(f64, f64, &ResolvedCapability)],
+        reactive_mvar: &[f64],
+    ) -> SummedCapability {
+        let resources: Vec<ResourceBehind<'_>> = resources
+            .iter()
+            .map(|&(mva_basis, rated_pf, capability)| ResourceBehind {
+                mva_basis,
+                rated_pf,
+                capability,
+            })
+            .collect();
+        summed_capability(voltage_kv, &resources, reactive_mvar).expect("usable inputs")
+    }
+
+    /// The fastest characteristic of an element with a pickup tolerance
+    /// in percent and a time tolerance (percent, seconds).
+    fn element(
+        curve: Option<&TimeCurve>,
+        kind: Option<OvercurrentKind>,
+        pickup: f64,
+        pickup_minus_percent: f64,
+        time_tolerance: (f64, f64),
+    ) -> FastestCharacteristic {
+        FastestCharacteristic::new(
+            curve,
+            kind,
+            pickup,
+            Some(&PickupTolerance::Percent {
+                minus_percent: Some(pickup_minus_percent),
+                plus_percent: None,
+            }),
+            Some(&TimeTolerance {
+                minus_percent: Some(time_tolerance.0),
+                minus_seconds: Some(time_tolerance.1),
+            }),
+        )
+        .expect("usable inputs")
+    }
+
+    fn close(actual: f64, expected: f64) {
+        assert!(
+            ((actual - expected) / expected).abs() < 1e-11,
+            "actual {actual}, expected {expected}"
+        );
+    }
+
+    fn paths(error: &CurveError) -> Vec<String> {
+        error
+            .issues()
+            .iter()
+            .map(|issue| issue.path().unwrap_or_default())
+            .collect()
+    }
+
+    /// The Option 5 voltage of the standard's example and of the
+    /// fixtures: 345 kV x 22 / 346.5 = 21.905 kV.
+    fn example_voltage() -> f64 {
+        345.0 * 22.0 / 346.5
+    }
+
+    #[test]
+    fn a_curve_that_is_not_entered_is_a_missing_input() {
+        let error = resolve_capability(None).unwrap_err();
+        assert!(error.is_missing_only());
+        assert_eq!(paths(&error), vec!["component.capabilityCurve"]);
+        let error =
+            resolve_capability(Some(&entered(&[], CurveInterpolation::Step))).unwrap_err();
+        assert!(error.is_missing_only());
+        assert_eq!(paths(&error), vec!["component.capabilityCurve.points"]);
+    }
+
+    /// Architecture 14.3, item 4, and fixture `v10-capability-below-rated`
+    /// (1.1 up to 10 s and 0.9 afterwards: `capability-curve-invalid`,
+    /// Option 5b `invalidInputs`).
+    #[test]
+    fn a_curve_that_is_not_valid_is_an_invalid_input() {
+        let invalid = |curve: &CapabilityCurve| -> Vec<(String, Defect)> {
+            let error = resolve_capability(Some(curve)).unwrap_err();
+            assert!(!error.is_missing_only());
+            error
+                .issues()
+                .iter()
+                .map(|issue| (issue.path().unwrap_or_default(), issue.defect))
+                .collect()
+        };
+        let step = CurveInterpolation::Step;
+        // No multiple below 1.0.
+        assert_eq!(
+            invalid(&entered(&[(0.0, 1.1), (10.0, 0.9)], step)),
+            vec![(
+                "component.capabilityCurve.points[1].multiple".to_string(),
+                Defect::OutOfRange {
+                    value: 0.9,
+                    allowed: MULTIPLE_RANGE
+                }
+            )]
+        );
+        // It has a reference.
+        let mut no_reference = entered(&[(0.0, 1.1), (10.0, 1.0)], step);
+        no_reference.reference = "  ".to_string();
+        assert_eq!(
+            invalid(&no_reference),
+            vec![(
+                "component.capabilityCurve.reference".to_string(),
+                Defect::NoReference
+            )]
+        );
+        // It starts at time 0.
+        assert_eq!(
+            invalid(&entered(&[(0.5, 1.1), (10.0, 1.0)], step)),
+            vec![(
+                "component.capabilityCurve.points[0].timeS".to_string(),
+                Defect::NotStartingAtZero { value: 0.5 }
+            )]
+        );
+        // Strictly increasing times.
+        assert_eq!(
+            invalid(&entered(&[(0.0, 1.2), (10.0, 1.1), (10.0, 1.0)], step)),
+            vec![(
+                "component.capabilityCurve.points[2].timeS".to_string(),
+                Defect::TimeNotIncreasing {
+                    previous: 10.0,
+                    value: 10.0
+                }
+            )]
+        );
+        // Multiples that do not increase.
+        assert_eq!(
+            invalid(&entered(&[(0.0, 1.1), (10.0, 1.2)], step)),
+            vec![(
+                "component.capabilityCurve.points[1].multiple".to_string(),
+                Defect::MultipleIncreasing {
+                    previous: 1.1,
+                    value: 1.2
+                }
+            )]
+        );
+        // Values that are not numbers, each named once.
+        assert_eq!(
+            invalid(&entered(
+                &[(0.0, f64::NAN), (-1.0, 1.0), (f64::INFINITY, 1.0)],
+                step
+            ))
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect::<Vec<_>>(),
+            vec![
+                "component.capabilityCurve.points[0].multiple",
+                "component.capabilityCurve.points[1].timeS",
+                "component.capabilityCurve.points[2].timeS",
+            ]
+        );
+        // A first time entered as -0.0 is 0 (CURVES-06).
+        let curve = resolve_capability(Some(&entered(&[(-0.0, 1.0)], step))).unwrap();
+        assert_eq!(curve.points()[0].time_s.to_bits(), 0.0_f64.to_bits());
+    }
+
+    #[test]
+    fn ranges_are_those_of_the_catalogue() {
+        let specs = field_specs();
+        let range_of = |kind: &str, path: &str| -> ValueRange {
+            let spec = specs
+                .iter()
+                .find(|spec| spec.scope == FieldScope::Node && spec.kind == kind && spec.path == path)
+                .unwrap_or_else(|| panic!("no field rule for {path}"));
+            ValueRange {
+                min: spec.min,
+                min_inclusive: spec.min_inclusive,
+                max: spec.max,
+                max_inclusive: spec.max_inclusive,
+            }
+        };
+        assert_eq!(
+            range_of("asyncResource", "component.capabilityCurve.points[].timeS"),
+            TIME_RANGE
+        );
+        assert_eq!(
+            range_of("asyncResource", "component.capabilityCurve.points[].multiple"),
+            MULTIPLE_RANGE
+        );
+        assert_eq!(
+            range_of("asyncResource", "component.ratedPf"),
+            POWER_FACTOR_RANGE
+        );
+        assert_eq!(
+            range_of("reactiveDevice", "component.ratedMvar"),
+            ValueRange::NON_NEGATIVE
+        );
+    }
+
+    /// Architecture 14.3, item 2. `step`: the multiple of the last point
+    /// at or before `t`; just before a breakpoint the multiple before it.
+    #[test]
+    fn step_curve_at_and_just_before_a_time() {
+        let curve = curve(
+            &[(0.0, 1.2), (1.0, 1.1), (10.0, 1.0)],
+            CurveInterpolation::Step,
+        );
+        for (time_s, at, before) in [
+            (0.5, 1.2, 1.2),
+            (1.0, 1.1, 1.2),
+            (1.000001, 1.1, 1.1),
+            (10.0, 1.0, 1.1),
+            (900.0, 1.0, 1.0),
+            (1e9, 1.0, 1.0),
+        ] {
+            assert_eq!(curve.multiple(time_s, Side::At), at);
+            assert_eq!(curve.multiple(time_s, Side::JustBefore), before);
+        }
+        assert_eq!(curve.multiple(0.0, Side::At), 1.2);
+    }
+
+    /// `logLog`: straight lines on log-log axes, the first interval as a
+    /// step. Points (0, 3.0), (1, 2.0), (100, 1.0): 3.0 before 1 s, then
+    /// 2 x t^(-log10(2)/2); at 10 s that is 2/sqrt(2) = sqrt(2).
+    #[test]
+    fn log_log_curve_at_and_just_before_a_time() {
+        let curve = curve(
+            &[(0.0, 3.0), (1.0, 2.0), (100.0, 1.0)],
+            CurveInterpolation::LogLog,
+        );
+        assert_eq!(curve.multiple(0.5, Side::At), 3.0);
+        assert_eq!(curve.multiple(1.0, Side::JustBefore), 3.0);
+        assert_eq!(curve.multiple(1.0, Side::At), 2.0);
+        close(curve.multiple(10.0, Side::At), 2.0_f64.sqrt());
+        close(curve.multiple(10.0, Side::JustBefore), 2.0_f64.sqrt());
+        assert_eq!(curve.multiple(100.0, Side::JustBefore), 1.0);
+        assert_eq!(curve.multiple(100.0, Side::At), 1.0);
+        assert_eq!(curve.multiple(5000.0, Side::At), 1.0);
+        // Never outside the two multiples of the interval.
+        for step in 0..=2000 {
+            let time_s = 100.0_f64.powf(f64::from(step) / 2000.0);
+            let multiple = curve.multiple(time_s, Side::At);
+            assert!((1.0..=2.0).contains(&multiple));
+        }
+    }
+
+    /// The standard's Option 5b example and fixtures `v09-option-5b-*`:
+    /// three resources of 40 MVA at 0.85, 15 + 5 Mvar, V = 21.905 kV.
+    /// Vector sum 3469.62 A, arithmetic sum 3 x 1054.29 A + 527.15 A =
+    /// 3690.02 A (calculation-basis 4.6; digits from
+    /// scripts/option5b_ref.py, 50-digit decimal arithmetic).
+    #[test]
+    fn the_two_sums_of_the_standard_example() {
+        let flat = curve(&[(0.0, 1.0)], CurveInterpolation::Step);
+        let one = (40.0, 0.85, &flat);
+        let capability = summed(example_voltage(), &[one, one, one], &[15.0, 5.0]);
+        close(capability.voltage_kv(), 21.9047619047619);
+        for currents in [
+            capability.just_before(900.0).unwrap(),
+            capability.at(0.0).unwrap(),
+            capability.at(900.0).unwrap(),
+        ] {
+            close(currents.vector, 3469.62097073043);
+            close(currents.arithmetic, 3690.02128569022);
+            assert_eq!(currents.by(VECTOR), currents.vector);
+            assert_eq!(currents.by(ARITHMETIC), currents.arithmetic);
+        }
+        // One resource alone: both sums are its basis current, 1054.29 A.
+        let single = summed(example_voltage(), &[one], &[]).at(0.0).unwrap();
+        close(single.arithmetic, 1054.29179591149);
+        close(single.vector, 1054.29179591149);
+    }
+
+    /// Two resources with different power factors and curves, and one
+    /// device, at 34.5 kV: 40 MVA at 0.85 with 1.2 up to 5 s, 25 MVA at
+    /// 0.9 with 1.5 up to 2 s and 1.1 afterwards, 10 Mvar. Numbers from
+    /// scripts/option5b_ref.py.
+    #[test]
+    fn sums_of_resources_with_different_curves() {
+        let first = curve(&[(0.0, 1.2), (5.0, 1.0)], CurveInterpolation::Step);
+        let second = curve(&[(0.0, 1.5), (2.0, 1.1)], CurveInterpolation::Step);
+        let capability = summed(34.5, &[(40.0, 0.85, &first), (25.0, 0.9, &second)], &[10.0]);
+        assert_eq!(capability.test_times(), vec![2.0, 5.0, 900.0]);
+        for (time_s, arithmetic, vector) in [
+            (2.0, 1598.17248427853, 1517.57037467371),
+            (5.0, 1430.82458016559, 1352.46675427432),
+            (900.0, 1296.94625687525, 1218.95206394159),
+        ] {
+            let currents = capability.just_before(time_s).unwrap();
+            close(currents.arithmetic, arithmetic);
+            close(currents.vector, vector);
+            // The arithmetic sum is never below the vector sum.
+            assert!(currents.arithmetic >= currents.vector);
+        }
+        // At a breakpoint the capability has already fallen.
+        close(capability.at(2.0).unwrap().arithmetic, 1430.82458016559);
+    }
+
+    /// Architecture 14.4: every breakpoint time above 0, 900 s, and 16
+    /// further times in an interval read as `logLog`.
+    #[test]
+    fn test_times_of_option_5b() {
+        let flat = curve(&[(0.0, 1.0)], CurveInterpolation::Step);
+        assert_eq!(
+            summed(13.8, &[(10.0, 1.0, &flat)], &[]).test_times(),
+            vec![900.0]
+        );
+        // A breakpoint at 900 s is one time; one above 900 s is not
+        // tested.
+        let late = curve(
+            &[(0.0, 1.3), (900.0, 1.2), (1800.0, 1.0)],
+            CurveInterpolation::Step,
+        );
+        assert_eq!(
+            summed(13.8, &[(10.0, 1.0, &late), (5.0, 1.0, &flat)], &[]).test_times(),
+            vec![900.0]
+        );
+        // logLog (0, 2.0), (1, 2.0), (100, 1.0): 1 s, 16 times between 1 s
+        // and 100 s with the ratio 100^(1/17), 100 s and 900 s. The first
+        // interval, a step, has none.
+        let log_log = curve(
+            &[(0.0, 2.0), (1.0, 2.0), (100.0, 1.0)],
+            CurveInterpolation::LogLog,
+        );
+        let times = summed(13.8, &[(10.0, 1.0, &log_log)], &[]).test_times();
+        assert_eq!(times.len(), 19);
+        assert_eq!((times[0], times[17], times[18]), (1.0, 100.0, 900.0));
+        for (index, time_s) in times.iter().enumerate().take(17).skip(1) {
+            close(*time_s, 100.0_f64.powf(index as f64 / 17.0));
+        }
+        close(times[1], 1.31113393742156);
+        // The same points as steps: the breakpoints and 900 s only.
+        let stepped = curve(
+            &[(0.0, 2.0), (1.0, 2.0), (100.0, 1.0)],
+            CurveInterpolation::Step,
+        );
+        assert_eq!(
+            summed(13.8, &[(10.0, 1.0, &stepped)], &[]).test_times(),
+            vec![1.0, 100.0, 900.0]
+        );
+        // An interval that reaches beyond 900 s: its times up to 900 s.
+        let long = curve(
+            &[(0.0, 2.0), (10.0, 2.0), (100_000.0, 1.0)],
+            CurveInterpolation::LogLog,
+        );
+        let times = summed(13.8, &[(10.0, 1.0, &long)], &[]).test_times();
+        assert_eq!(times.first(), Some(&10.0));
+        assert_eq!(times.last(), Some(&900.0));
+        assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
+        // 10 x 10000^(k/17) is below 900 s for k = 1 to 8.
+        assert_eq!(times.len(), 1 + 8 + 1);
+    }
+
+    /// calculation-basis 4.6, worked number of the test: one 40 MVA
+    /// resource, I_k = 1054.29 A; capability as steps 1.20 from 0 s, 1.10
+    /// from 1 s, 1.00 from 10 s; definite time 0.50 s, pickup 1400 A,
+    /// pickup tolerance -5 %, time tolerance -5 % and -0.02 s.
+    /// I_low = 1330 A; I_op = 1330 A at every test time; ratio 1.0513 at
+    /// 1 s: clearance +5.1 %, found at 1 s, met. With a pickup of 1300 A
+    /// I_low is 1235 A and the clearance is -2.4 %: not met.
+    #[test]
+    fn worked_number_of_the_calculation_basis() {
+        let steps = curve(
+            &[(0.0, 1.2), (1.0, 1.1), (10.0, 1.0)],
+            CurveInterpolation::Step,
+        );
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &steps)], &[]);
+        assert_eq!(capability.test_times(), vec![1.0, 10.0, 900.0]);
+        let delayed = definite(0.5);
+        let test = |pickup: f64| {
+            option_5b_test(
+                &element(Some(&delayed), None, pickup, 5.0, (5.0, 0.02)),
+                &capability,
+                VECTOR,
+            )
+            .unwrap()
+        };
+        let met = test(1400.0);
+        assert_eq!(met.in_effect.sum, VECTOR);
+        assert_eq!(met.other.sum, ARITHMETIC);
+        close(met.in_effect.clearance_percent, 5.12586151494436);
+        assert!(met.in_effect.met);
+        assert_eq!(met.in_effect.limiting_time_s, 1.0);
+        close(met.in_effect.limiting_capability, 1265.15015509379);
+        assert_eq!(met.in_effect.operating_bound, Some(1330.0));
+        assert_eq!(met.in_effect.curve_too_short_multiple, None);
+        // One resource: the two sums are the same current.
+        close(met.other.clearance_percent, 5.12586151494436);
+        close(met.capability_at_limiting_time.arithmetic, 1265.15015509379);
+        close(met.capability_at_limiting_time.vector, 1265.15015509379);
+        let not_met = test(1300.0);
+        close(not_met.in_effect.clearance_percent, -2.38312859326595);
+        assert!(!not_met.in_effect.met);
+        assert_eq!(not_met.in_effect.limiting_time_s, 1.0);
+        assert_eq!(not_met.in_effect.operating_bound, Some(1235.0));
+    }
+
+    /// Fixtures `v09-option-5b-vector-sum` and `-arithmetic-sum`: an
+    /// instantaneous element set at 3600 A, tolerance entered as 0,
+    /// against the capability of the standard's example, flat at 1.0.
+    /// Vector sum: 3600 / 3469.6 - 1 = +3.8 %, met. Arithmetic sum:
+    /// 3600 / 3690.0 - 1 = -2.4 %, not met. Limiting time 900 s; both
+    /// sums are reported.
+    #[test]
+    fn option_5b_of_the_standard_example_with_either_sum() {
+        let flat = curve(&[(0.0, 1.0)], CurveInterpolation::Step);
+        let one = (40.0, 0.85, &flat);
+        let capability = summed(example_voltage(), &[one, one, one], &[15.0, 5.0]);
+        let instantaneous = FastestCharacteristic::new(
+            None,
+            Some(OvercurrentKind::Instantaneous50),
+            3600.0,
+            Some(&PickupTolerance::Percent {
+                minus_percent: Some(0.0),
+                plus_percent: None,
+            }),
+            None,
+        )
+        .unwrap();
+        let by_vector = option_5b_test(&instantaneous, &capability, VECTOR).unwrap();
+        close(by_vector.in_effect.clearance_percent, 3.75773118647384);
+        assert!(by_vector.in_effect.met);
+        close(by_vector.other.clearance_percent, -2.43958716550814);
+        assert!(!by_vector.other.met);
+        assert_eq!(by_vector.in_effect.limiting_time_s, 900.0);
+        close(by_vector.in_effect.limiting_capability, 3469.62097073043);
+        close(by_vector.capability_at_limiting_time.vector, 3469.62097073043);
+        close(
+            by_vector.capability_at_limiting_time.arithmetic,
+            3690.02128569022,
+        );
+        let by_arithmetic = option_5b_test(&instantaneous, &capability, ARITHMETIC).unwrap();
+        assert_eq!(by_arithmetic.in_effect, by_vector.other);
+        assert_eq!(by_arithmetic.other, by_vector.in_effect);
+        close(by_arithmetic.in_effect.limiting_capability, 3690.02128569022);
+        assert_eq!(
+            by_arithmetic.capability_at_limiting_time,
+            by_vector.capability_at_limiting_time
+        );
+    }
+
+    /// Fixture `v16-option-5b-on-the-gsu`: the same resources with 1.1 up
+    /// to 10 s and 1.0 from there on; IEEE very inverse, time dial 3,
+    /// pickup 4000 A, tolerances entered as 0. Vector sum 3783.5 A just
+    /// before 10 s and 3469.6 A just before 900 s, arithmetic 4006.3 A
+    /// and 3690.0 A; I_op 11 242 A at 10 s and 4128.9 A at 900 s. The
+    /// limiting time is 900 s; +19.0 % by the vector sum, +11.9 % by the
+    /// arithmetic sum.
+    #[test]
+    fn option_5b_of_an_inverse_time_element() {
+        let overload = curve(&[(0.0, 1.1), (10.0, 1.0)], CurveInterpolation::Step);
+        let one = (40.0, 0.85, &overload);
+        let capability = summed(example_voltage(), &[one, one, one], &[15.0, 5.0]);
+        let before_ten = capability.just_before(10.0).unwrap();
+        close(before_ten.vector, 3783.48044105285);
+        close(before_ten.arithmetic, 4006.30882446366);
+        let very_inverse = dial_curve(F::IeeeVeryInverse, 3.0);
+        let fastest = element(
+            Some(&very_inverse),
+            Some(OvercurrentKind::Time51),
+            4000.0,
+            0.0,
+            (0.0, 0.0),
+        );
+        let test = option_5b_test(&fastest, &capability, VECTOR).unwrap();
+        assert_eq!(test.in_effect.limiting_time_s, 900.0);
+        assert!((test.in_effect.clearance_percent - 19.0006544702006).abs() < 1e-8);
+        assert!((test.other.clearance_percent - 11.8928955455126).abs() < 1e-8);
+        assert!(test.in_effect.met && test.other.met);
+        let bound = test.in_effect.operating_bound.unwrap();
+        assert!((bound - 4128.87166280453).abs() < 1e-6);
+        close(test.capability_at_limiting_time.vector, 3469.62097073043);
+        close(test.capability_at_limiting_time.arithmetic, 3690.02128569022);
+    }
+
+    /// Fixtures `v01-custom-curve-above-last-point` and
+    /// `-below-first-point`. Above: points (1.05, 60 s), (1.5, 4 s),
+    /// pickup 1200 A at -5 % (I_low 1140 A); capability 2.2 for 2 s =
+    /// 2319.4 A, 2.03 times the lowest pickup and above the last point;
+    /// I_op(2 s) = 1710 A, clearance -26.3 %, `custom-curve-too-short`.
+    /// Below: points (2, 100 s), (10, 1 s), pickup 900 A at -5 % (I_low
+    /// 855 A); capability 1.1 for 10 s, then 1.0; I_op(900 s) = 855 A
+    /// against 1054.3 A, clearance -18.9 %.
+    #[test]
+    fn option_5b_reads_a_custom_curve_outside_its_points() {
+        let surge = curve(&[(0.0, 2.2), (2.0, 1.0)], CurveInterpolation::Step);
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &surge)], &[]);
+        let short = custom(&[(1.05, 60.0), (1.5, 4.0)]);
+        let test = option_5b_test(
+            &element(Some(&short), None, 1200.0, 5.0, (0.0, 0.0)),
+            &capability,
+            VECTOR,
+        )
+        .unwrap();
+        close(test.in_effect.clearance_percent, -26.2753698466624);
+        assert!(!test.in_effect.met);
+        assert_eq!(test.in_effect.limiting_time_s, 2.0);
+        close(test.in_effect.limiting_capability, 2319.44195100528);
+        close(test.in_effect.operating_bound.unwrap(), 1710.0);
+        close(
+            test.in_effect.curve_too_short_multiple.unwrap(),
+            2.03459820263621,
+        );
+
+        let overload = curve(&[(0.0, 1.1), (10.0, 1.0)], CurveInterpolation::Step);
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &overload)], &[]);
+        let late = custom(&[(2.0, 100.0), (10.0, 1.0)]);
+        let test = option_5b_test(
+            &element(Some(&late), None, 900.0, 5.0, (0.0, 0.0)),
+            &capability,
+            VECTOR,
+        )
+        .unwrap();
+        close(test.in_effect.clearance_percent, -18.9029068313286);
+        assert!(!test.in_effect.met);
+        assert_eq!(test.in_effect.limiting_time_s, 900.0);
+        assert_eq!(test.in_effect.operating_bound, Some(855.0));
+        assert_eq!(test.in_effect.curve_too_short_multiple, None);
+    }
+
+    /// A capability read as `logLog`: 10 MVA at power factor 1 and
+    /// 13.8 kV (I_k = 418.37 A), points (0, 2.0), (1, 2.0), (100, 1.0).
+    /// A definite time of 30 s on 700 A (tolerances 0) bounds the test
+    /// from 30 s on; the first test time at or after 30 s is
+    /// 100^(13/17) = 33.84 s, where the capability is 492.48 A: clearance
+    /// 700 / 492.48 - 1 = +42.1 % (scripts/option5b_ref.py).
+    #[test]
+    fn option_5b_against_a_log_log_capability() {
+        let log_log = curve(
+            &[(0.0, 2.0), (1.0, 2.0), (100.0, 1.0)],
+            CurveInterpolation::LogLog,
+        );
+        let capability = summed(13.8, &[(10.0, 1.0, &log_log)], &[]);
+        close(
+            capability.just_before(1.0).unwrap().arithmetic,
+            836.739520564675,
+        );
+        close(
+            capability.just_before(8.73326162382843).unwrap().arithmetic,
+            603.850051217794,
+        );
+        close(
+            capability.just_before(100.0).unwrap().arithmetic,
+            418.369760282338,
+        );
+        let delayed = definite(30.0);
+        let test = option_5b_test(
+            &element(Some(&delayed), None, 700.0, 0.0, (0.0, 0.0)),
+            &capability,
+            ARITHMETIC,
+        )
+        .unwrap();
+        close(test.in_effect.limiting_time_s, 33.8385515342823);
+        close(test.in_effect.limiting_capability, 492.482580147820);
+        close(test.in_effect.clearance_percent, 42.1370071180778);
+        assert!(test.in_effect.met);
+    }
+
+    /// Architecture 10.2: an operating bound equal to the capability is
+    /// a clearance of 0 and the option is not met, whatever the last
+    /// binary place of the two currents.
+    #[test]
+    fn a_bound_equal_to_the_capability_is_not_met() {
+        let flat = curve(&[(0.0, 1.0)], CurveInterpolation::Step);
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &flat)], &[]);
+        // The basis current, formed in another order than the kernel
+        // forms it, and its two neighbours.
+        let basis = 40_000.0 / 3.0_f64.sqrt() / example_voltage();
+        let instantaneous = |pickup: f64| {
+            FastestCharacteristic::new(
+                None,
+                Some(OvercurrentKind::Instantaneous50),
+                pickup,
+                Some(&PickupTolerance::Percent {
+                    minus_percent: Some(0.0),
+                    plus_percent: None,
+                }),
+                None,
+            )
+            .unwrap()
+        };
+        for pickup in [
+            basis,
+            f64::from_bits(basis.to_bits() - 1),
+            f64::from_bits(basis.to_bits() + 1),
+            basis * (1.0 + 5e-13),
+        ] {
+            let test = option_5b_test(&instantaneous(pickup), &capability, VECTOR).unwrap();
+            assert_eq!(test.in_effect.clearance_percent, 0.0);
+            assert!(!test.in_effect.met && !test.other.met);
+        }
+        // One part in 10^9 above it is a clearance of 1e-7 %, met.
+        let test =
+            option_5b_test(&instantaneous(basis * (1.0 + 1e-9)), &capability, VECTOR).unwrap();
+        assert!(test.in_effect.met);
+        assert!((test.in_effect.clearance_percent - 1e-7).abs() < 1e-9);
+    }
+
+    /// An element that cannot operate within 900 s at any current: the
+    /// clearance is the limit, 999, at the end of the test. A very large
+    /// clearance is limited to 999 as well, at its own limiting time.
+    #[test]
+    fn the_clearance_is_limited_to_999() {
+        let overload = curve(&[(0.0, 1.1), (10.0, 1.0)], CurveInterpolation::Step);
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &overload)], &[]);
+        let slow = definite(1200.0);
+        let test = option_5b_test(
+            &element(Some(&slow), None, 500.0, 5.0, (5.0, 0.0)),
+            &capability,
+            VECTOR,
+        )
+        .unwrap();
+        assert_eq!(test.in_effect.clearance_percent, 999.0);
+        assert!(test.in_effect.met);
+        assert_eq!(test.in_effect.limiting_time_s, 900.0);
+        assert_eq!(test.in_effect.operating_bound, None);
+        close(test.in_effect.limiting_capability, 1054.29179591149);
+        // Pickup 20 000 A: 20000 / 1159.72 - 1 is +1625 % at 10 s.
+        let test = option_5b_test(
+            &element(None, Some(OvercurrentKind::Instantaneous50), 20_000.0, 0.0, (0.0, 0.0)),
+            &capability,
+            VECTOR,
+        )
+        .unwrap();
+        assert_eq!(test.in_effect.clearance_percent, 999.0);
+        assert_eq!(test.in_effect.limiting_time_s, 10.0);
+        assert_eq!(test.in_effect.operating_bound, Some(20_000.0));
+    }
+
+    #[test]
+    fn unusable_arguments_are_typed_errors() {
+        let flat = curve(&[(0.0, 1.0)], CurveInterpolation::Step);
+        let resource = |mva_basis: f64, rated_pf: f64| ResourceBehind {
+            mva_basis,
+            rated_pf,
+            capability: &flat,
+        };
+        // No resource behind the element.
+        let error = summed_capability(21.9, &[], &[20.0]).unwrap_err();
+        assert!(error.is_missing_only());
+        assert_eq!(error.issues()[0].input, CurveInput::Resources);
+        // Every unusable number is named, with its place in the list.
+        let error = summed_capability(
+            0.0,
+            &[resource(40.0, 0.85), resource(-1.0, 1.2), resource(f64::NAN, 0.0)],
+            &[5.0, -3.0],
+        )
+        .unwrap_err();
+        let found: Vec<_> = error
+            .issues()
+            .iter()
+            .map(|issue| (issue.input, issue.index))
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                (CurveInput::VoltageKv, None),
+                (CurveInput::MvaBasis, Some(1)),
+                (CurveInput::PowerFactor, Some(1)),
+                (CurveInput::MvaBasis, Some(2)),
+                (CurveInput::PowerFactor, Some(2)),
+                (CurveInput::ReactiveMvar, Some(1)),
+            ]
+        );
+        assert_eq!(
+            error.issues()[1].to_string(),
+            "MVA basis of the resource (entry 2) = -1 is not usable: it must be greater than 0"
+        );
+        // Currents that are not representable.
+        assert!(summed_capability(1e-300, &[resource(1e300, 1.0)], &[]).is_err());
+        assert!(summed_capability(1e300, &[resource(1e-300, 1.0)], &[]).is_err());
+        assert!(summed_capability(1e-300, &[resource(1.0, 1.0)], &[1e300]).is_err());
+        // Times.
+        let capability = summed(21.9, &[(40.0, 0.85, &flat)], &[]);
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let error = capability.just_before(bad).unwrap_err();
+            assert_eq!(error.issues()[0].input, CurveInput::Time);
+        }
+        assert!(capability.at(0.0).is_ok());
+        assert!(capability.at(-1.0).is_err());
+    }
 }

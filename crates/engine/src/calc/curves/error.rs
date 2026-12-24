@@ -84,6 +84,10 @@ pub enum CurveInput {
     NameplateMva,
     /// Argument: the rated voltage of a synchronous unit, kV.
     RatedKv,
+    /// Argument: a value compared with its limit (architecture 10.2).
+    Compared,
+    /// Argument: the limit a value is compared with (architecture 10.2).
+    Limit,
 }
 
 impl CurveInput {
@@ -128,7 +132,9 @@ impl CurveInput {
             | Self::VoltageKv
             | Self::Units
             | Self::NameplateMva
-            | Self::RatedKv => None,
+            | Self::RatedKv
+            | Self::Compared
+            | Self::Limit => None,
         }
     }
 
@@ -151,6 +157,8 @@ impl CurveInput {
                 Self::Units => "synchronous units behind the element",
                 Self::NameplateMva => "nameplate rating of the unit",
                 Self::RatedKv => "rated voltage of the unit",
+                Self::Compared => "value compared with its limit",
+                Self::Limit => "limit",
                 _ => "input",
             },
         }
