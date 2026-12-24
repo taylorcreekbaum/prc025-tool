@@ -347,8 +347,9 @@ pub(super) fn twice_area(pts: &[Point]) -> f64 {
     edges(pts).map(|(a, b)| a.cross(b)).sum()
 }
 
-/// Inside the polygon by the even-odd rule: a line from the point toward
-/// +R crosses the edges an odd number of times.
+/// Inside the polygon: a line from the point toward +R crosses the edges an
+/// odd number of times. The edges of an accepted polygon do not touch, so
+/// every convention for "inside" gives the same.
 pub(super) fn polygon_inside(pts: &[Point], p: Point) -> bool {
     let mut inside = false;
     for (a, b) in edges(pts) {
