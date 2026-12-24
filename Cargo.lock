@@ -3398,6 +3398,7 @@ dependencies = [
 name = "prc025-engine"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "serde",
  "serde_json",
  "serde_path_to_error",
