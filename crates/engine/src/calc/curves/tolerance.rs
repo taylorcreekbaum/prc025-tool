@@ -756,6 +756,57 @@ mod tests {
         assert_eq!(error.issues().len(), 2);
     }
 
+    /// CURVES-C02. Architecture 19.3, item 1: a value outside its hard
+    /// range makes the options that need it `invalidInputs`. A function
+    /// refuses the values it reads and does not examine the others, whose
+    /// `value-out-of-range` comes from the validation of the fields.
+    #[test]
+    fn only_the_values_read_are_examined() {
+        // A lowest side of 250 % beside a usable highest side.
+        let tolerance = percent(250.0, 5.0);
+        close(
+            highest_pickup(100.0, Some(&tolerance)).unwrap().current,
+            105.0,
+        );
+        let error = lowest_pickup(100.0, Some(&tolerance)).unwrap_err();
+        assert!(!error.is_missing_only());
+        assert_eq!(paths(&error), vec!["pickupTolerance.minusPercent"]);
+        // The other way round.
+        let tolerance = percent(5.0, 250.0);
+        close(
+            lowest_pickup(100.0, Some(&tolerance)).unwrap().current,
+            95.0,
+        );
+        let error = highest_pickup(100.0, Some(&tolerance)).unwrap_err();
+        assert!(!error.is_missing_only());
+        assert_eq!(paths(&error), vec!["pickupTolerance.plusPercent"]);
+        // An instantaneous element reads no time tolerance; a time-delayed
+        // element reads both terms and refuses each.
+        let unusable = time_tolerance(150.0, -4.0);
+        let fastest = FastestCharacteristic::new(
+            None,
+            Some(OvercurrentKind::Instantaneous50),
+            100.0,
+            Some(&percent(5.0, 5.0)),
+            Some(&unusable),
+        )
+        .unwrap();
+        assert_eq!(fastest.basis(), &FastestBasis::Instantaneous);
+        let error = FastestCharacteristic::new(
+            Some(&definite(0.5)),
+            None,
+            100.0,
+            Some(&percent(5.0, 5.0)),
+            Some(&unusable),
+        )
+        .unwrap_err();
+        assert!(!error.is_missing_only());
+        assert_eq!(
+            paths(&error),
+            vec!["timeTolerance.minusPercent", "timeTolerance.minusSeconds"]
+        );
+    }
+
     #[test]
     fn both_terms_of_the_time_tolerance_are_applied() {
         let margin = time_margin(Some(&time_tolerance(10.0, 0.05))).unwrap();
