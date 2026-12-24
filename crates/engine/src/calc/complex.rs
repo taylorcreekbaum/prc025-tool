@@ -365,9 +365,9 @@ mod tests {
         assert_eq!(a.checked_div(Complex::new(f64::NAN, 1.0)), None);
         assert_eq!(a.checked_div(Complex::new(f64::INFINITY, 1.0)), None);
         assert_eq!(a.checked_div(Complex::new(1.0, f64::NEG_INFINITY)), None);
-        // Review finding XFMR-08: 1 / (1e308 + j1e308) is 5e-309 - j5e-309.
-        // The scaled denominator, 2e308, is not a finite f64, and the
-        // quotient came out as 0 - j0. No value is returned instead.
+        // 1 / (1e308 + j1e308) is 5e-309 - j5e-309. The scaled denominator,
+        // 2e308, is not a finite f64, and dividing by it would give 0 - j0,
+        // a quotient that looks valid and is wrong. No value is returned.
         let one = Complex::from_real(1.0);
         assert_eq!(one.checked_div(Complex::new(1e308, 1e308)), None);
         assert_eq!(one.checked_div(Complex::new(1e308, -1e308)), None);
@@ -468,12 +468,13 @@ mod tests {
 
     #[test]
     fn angle_has_the_same_bits_on_every_platform() {
-        // Review finding XFMR-04. Bit patterns from the scratch script
-        // deterministic.py of the fix stage, which carries out the
-        // operations of `arg_deg` one by one in IEEE doubles; its second
-        // column is the angle with 60-digit decimals. The platform `atan2`
+        // (re, im, bits of the angle, the angle). The bits were found
+        // outside this code, by carrying out the operations documented at
+        // `arg_deg` one by one in IEEE doubles; the angle in the last
+        // column is atan2 in degrees computed with 70-digit decimals,
+        // written to the digits an f64 holds. The platform `atan2`
         // returned ...3dfd for the fourth line on x86-64 Linux.
-        let expected: [(f64, f64, u64, f64); 12] = [
+        let expected: [(f64, f64, u64, f64); 17] = [
             // angle of the Option 1b load, atan(1151.325 / 700)
             (700.0, 1151.325, 0x404d59ad54acb206, 58.700_602_135_013_505),
             (3.0, 4.0, 0x404a90a731a61dc4, 53.130_102_354_155_979),
@@ -499,6 +500,15 @@ mod tests {
                 0x400e8deae7063e56,
                 3.819_295_697_095_905_6,
             ),
+            // Five phasors on which the last place depends on the order in
+            // which the series is summed: the same value summed as
+            // (1 - (2k + 1) u^2 sum) / (2k + 1) gives ...9aec, ...d09b,
+            // ...5422, ...3a13 and ...abde.
+            (18.0, 7.0, 0x4035402121009aed, 21.250_505_507_133_239),
+            (24.0, 5.0, 0x4027895d2ab9d09c, 11.768_288_932_020_645),
+            (26.0, 21.0, 0x404376b9bf9a5421, 38.927_543_592_792_3),
+            (-5.0, 24.0, 0x4059712ba5573a14, 101.768_288_932_020_64),
+            (21.0, -26.0, 0xc04989464065abdf, -51.072_456_407_207_7),
         ];
         for (re, im, bits, exact) in expected {
             let angle = Complex::new(re, im).arg_deg();

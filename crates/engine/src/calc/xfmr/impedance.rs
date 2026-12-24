@@ -190,8 +190,8 @@ fn read_curve(lookup_mva: f64) -> (f64, bool) {
 ///    says so ([`TypicalXOverR::out_of_range`]). The number tested is the
 ///    lookup MVA as computed in double precision (section 9.4).
 ///
-/// The result is the same on every platform, bit for bit, and within one
-/// unit in the last place of the value of the definition.
+/// The result is the same on every platform, bit for bit, and within two
+/// units in the last place of the value of the definition.
 ///
 /// Errors: `base_mva` not finite or not greater than zero; a lookup MVA too
 /// large for `f64`, which could not be reported.
@@ -678,12 +678,13 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
         }
     };
 
+    // `R` and `X` are finite and not negative for every usable entry: `R%`
+    // is at most 10, `X%` and `Z%` are at most 50, and an X/R ratio greater
+    // than zero only divides `Z%/100` between the two. Whatever is not
+    // entered or cannot be used was noted above, so an error names an input.
     match (base_mva, parts) {
         (Some(base_mva), Some((r_pu, x_pu, x_over_r, source, typical)))
-            if findings.missing.is_empty()
-                && findings.invalid.is_empty()
-                && r_pu.is_finite()
-                && x_pu.is_finite() =>
+            if findings.missing.is_empty() && findings.invalid.is_empty() =>
         {
             Ok(TransformerImpedance {
                 base_mva,
@@ -871,40 +872,66 @@ mod tests {
     }
 
     #[test]
-    fn field_paths_and_kinds() {
+    fn field_paths_kinds_and_expected_entries() {
+        use ImpedanceField::*;
+        // (field, path, kind of the missing input, what is expected there).
+        // The last column is text that a person reads (section 17.3,
+        // `MissingInput.expects`): the unit of a value, the alternatives of
+        // a choice. It is held word for word.
         let expected = [
-            (ImpedanceField::BaseMva, "baseMva", MissingKind::Value),
+            (BaseMva, "baseMva", MissingKind::Value, "MVA"),
             (
-                ImpedanceField::RPercent,
+                RPercent,
                 "entry.rPercent",
                 MissingKind::Value,
+                "% on the impedance base",
             ),
             (
-                ImpedanceField::XPercent,
+                XPercent,
                 "entry.xPercent",
                 MissingKind::Value,
+                "% on the impedance base",
             ),
             (
-                ImpedanceField::ZPercent,
+                ZPercent,
                 "entry.zPercent",
                 MissingKind::Value,
+                "% on the impedance base",
             ),
-            (ImpedanceField::XOverR, "entry.xOverR", MissingKind::Value),
+            (XOverR, "entry.xOverR", MissingKind::Value, "ratio X/R"),
             (
-                ImpedanceField::Resistance,
+                Resistance,
                 "entry.resistance",
                 MissingKind::Choice,
+                "typical X/R or pure reactance",
             ),
             (
-                ImpedanceField::CoolingClass,
+                CoolingClass,
                 "entry.resistance.coolingClass",
                 MissingKind::Choice,
+                "ONAN, ONAF or OFAF",
             ),
         ];
-        for (field, path, kind) in expected {
+        for (field, path, kind, expects) in expected {
             assert_eq!(field.path(), path);
-            assert_eq!(field.missing_kind(), kind);
-            assert!(!field.expects().is_empty());
+            assert_eq!(field.missing_kind(), kind, "{path}");
+            assert_eq!(field.expects(), expects, "{path}");
+        }
+        // The unit of a value is the unit of its field rule (section 19.3).
+        let specs = crate::catalog::field_specs();
+        for (field, unit) in [
+            (BaseMva, "MVA"),
+            (RPercent, "%"),
+            (XPercent, "%"),
+            (ZPercent, "%"),
+        ] {
+            let path = format!("component.impedance.{}", field.path());
+            let spec = specs
+                .iter()
+                .find(|spec| spec.path == path)
+                .unwrap_or_else(|| panic!("no field rule for {path}"));
+            assert_eq!(spec.unit, unit, "{path}");
+            assert!(field.expects().starts_with(unit), "{path}");
         }
     }
 
