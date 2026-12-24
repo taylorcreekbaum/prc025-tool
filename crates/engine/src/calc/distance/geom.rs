@@ -357,16 +357,12 @@ pub(super) fn polygon_inside(pts: &[Point], p: Point) -> bool {
     inside
 }
 
-/// The part of the ray along the unit vector `u` in the closed polygon:
-/// inside it or on one of its edges.
-///
-/// The ray is cut where it meets an edge. A piece between two cuts lies
-/// wholly inside or wholly outside, which its middle decides; the cuts
-/// themselves and the edges that lie along the ray belong to the closed
-/// polygon.
-pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
+/// Where the ray along the unit vector `u` meets the edges of a polygon:
+/// the distances of the single meeting points, and the parts of the ray
+/// along which an edge lies.
+fn polygon_meets(pts: &[Point], u: Point) -> (Vec<f64>, Vec<Span>) {
     let mut cuts: Vec<f64> = Vec::new();
-    let mut spans: Vec<Span> = Vec::new();
+    let mut along: Vec<Span> = Vec::new();
     for (a, b) in edges(pts) {
         // Signed distances of the two ends from the line of the ray, and
         // their positions along it.
@@ -374,7 +370,7 @@ pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
         let (ta, tb) = (u.dot(a), u.dot(b));
         if sa == 0.0 && sb == 0.0 {
             if let Some(span) = forward_part(ta.min(tb), ta.max(tb)) {
-                spans.push(span);
+                along.push(span);
             }
         } else if sa == 0.0 {
             cuts.push(ta);
@@ -385,15 +381,47 @@ pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
         }
     }
     cuts.retain(|t| *t >= 0.0);
-    spans.extend(cuts.iter().map(|t| (*t + 0.0, *t + 0.0)));
-    cuts.push(0.0);
-    cuts.sort_by(f64::total_cmp);
-    for pair in cuts.windows(2) {
+    for t in &mut cuts {
+        // Adding zero turns a negative zero into a positive one.
+        *t += 0.0;
+    }
+    (cuts, along)
+}
+
+/// The pieces of the ray inside the polygon and on none of its edges. The
+/// ray is cut where it meets an edge; a piece between two cuts lies wholly
+/// inside or wholly outside, which its middle decides.
+fn polygon_pieces(pts: &[Point], u: Point, cuts: &[f64], along: &[Span]) -> Vec<Span> {
+    let mut at = vec![0.0];
+    at.extend_from_slice(cuts);
+    at.sort_by(f64::total_cmp);
+    let mut pieces = Vec::new();
+    for pair in at.windows(2) {
         if let [lo, hi] = *pair {
-            if lo < hi && polygon_inside(pts, u.scaled(0.5 * (lo + hi))) {
-                spans.push((lo + 0.0, hi));
+            let middle = 0.5 * (lo + hi);
+            let on_an_edge = along.iter().any(|s| s.0 <= middle && middle <= s.1);
+            if lo < hi && !on_an_edge && polygon_inside(pts, u.scaled(middle)) {
+                pieces.push((lo, hi));
             }
         }
     }
+    pieces
+}
+
+/// The part of the ray along the unit vector `u` in the closed polygon:
+/// inside it or on one of its edges, the points where the ray only meets
+/// an edge included.
+pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
+    let (cuts, along) = polygon_meets(pts, u);
+    let mut spans = polygon_pieces(pts, u, &cuts, &along);
+    spans.extend(cuts.iter().map(|t| (*t, *t)));
+    spans.extend(along);
     normalise(spans)
+}
+
+/// The part of the ray along the unit vector `u` inside the polygon as
+/// architecture 12.1 writes it: without the edges.
+pub(super) fn polygon_inside_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
+    let (cuts, along) = polygon_meets(pts, u);
+    polygon_pieces(pts, u, &cuts, &along)
 }

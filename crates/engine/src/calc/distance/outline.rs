@@ -10,7 +10,9 @@
 //! joined into closed loops and the arcs sampled.
 
 use super::build::{Front, Round, Shape};
-use super::geom::{edges, norm_deg, polygon_inside, unit, Ray};
+use super::geom::{
+    edges, intersect, norm_deg, polygon_inside, polygon_inside_on_ray, unit, Ray,
+};
 use super::ray::{checked_angle, checked_magnitude};
 use super::{
     Argument, ArgumentProblem, Characteristic, CharacteristicPlot, DistanceError, Point, Polyline,
@@ -768,15 +770,41 @@ impl Characteristic {
     /// through the origin) has no point there.
     ///
     /// Method: as entered, the question is for a point with `R < 0` and
-    /// `X <= 0`. Such a point exists exactly when a ray from the origin
-    /// into that quarter runs through the region over a length greater
-    /// than zero. Whether a ray does can change only at the directions of
-    /// the points where two boundaries meet, of the tangents from the
-    /// origin to the circles and of the angle limits of the load region.
-    /// The ray half way between each neighbouring pair of these directions
-    /// is tested. Directions are compared as vectors; no angle is
-    /// computed.
+    /// `X <= 0`: a point on the negative R axis, or a point below it. One
+    /// below it exists exactly when a ray from the origin into that
+    /// quarter runs through the region over a length greater than zero.
+    /// Whether a ray does can change only at the directions of the points
+    /// where two boundaries meet, of the tangents from the origin to the
+    /// circles and of the angle limits of the load region. The ray half
+    /// way between each neighbouring pair of these directions is tested.
+    /// Directions are compared as vectors; no angle is computed.
     pub fn operates_for_export_when_reversed(&self) -> bool {
+        self.operates_on_negative_r_axis() || self.operates_below_negative_r_axis()
+    }
+
+    /// Whether a point of the negative R axis lies in the region as
+    /// architecture 12.1 writes it. The load region does not reach that
+    /// axis: its upper angle limit is below 90 degrees.
+    fn operates_on_negative_r_axis(&self) -> bool {
+        let ray = Ray::along(Point::new(-1.0, 0.0));
+        let in_shape = match &self.shape {
+            // The axis is the lower side of a quadrilateral without
+            // reverse reactive reach.
+            Shape::Quadrilateral { offset, .. } if *offset == 0.0 => Vec::new(),
+            Shape::Polygon(pts) => polygon_inside_on_ray(pts, ray.u),
+            Shape::Round { .. } | Shape::Quadrilateral { .. } => self.shape_spans(&ray),
+        };
+        let between_blinders = self
+            .blinders
+            .as_ref()
+            .map_or((0.0, f64::INFINITY), |strip| strip.on_ray(ray.u));
+        intersect(&in_shape, &[between_blinders])
+            .iter()
+            .any(|span| span.0 < span.1)
+    }
+
+    /// Whether a point with `R < 0` and `X < 0` lies in the region.
+    fn operates_below_negative_r_axis(&self) -> bool {
         let mut directions = vec![Point::new(-1.0, 0.0), Point::new(0.0, -1.0)];
         directions.extend(self.all_boundaries().meeting_points());
         if let Shape::Round { discs, .. } = &self.shape {

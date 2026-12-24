@@ -72,7 +72,7 @@ pub(super) fn margin_percent(limit: f64, reach: f64) -> Result<f64, DistanceErro
 
 impl Characteristic {
     /// The part of the ray in the shape as set, its boundary included.
-    fn shape_spans(&self, ray: &Ray) -> Vec<Span> {
+    pub(super) fn shape_spans(&self, ray: &Ray) -> Vec<Span> {
         match &self.shape {
             Shape::Round {
                 kind, discs, axis, ..
