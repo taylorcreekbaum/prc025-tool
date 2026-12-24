@@ -3171,6 +3171,18 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "scope-h-hybrid-shared-bus",
     "scope-h-hybrid-separate-gsu",
     "scope-three-winding-gsu-two-units",
+    "m01-two-export-lines-all-generation",
+    "m02-two-export-lines-override",
+    "m03-self-contained-override-without-gsu",
+    "m04-override-21-at-uat",
+    "m05-override-across-families",
+    "m06-own-evaluation",
+    "m07-not-subject-on-only-path",
+    "m08-unit-behind-open-breaker",
+    "m09-basis-record",
+    "m10-reactive-devices-choice-exclude",
+    "m10-reactive-devices-choice-add-at-130-percent",
+    "m11-lower-real-power-in-the-1x1-states",
 );
 
 /// The scope fixtures: one plant for each supported arrangement of
@@ -5928,7 +5940,7 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 59);
+    assert_eq!(CASES.len(), 71);
     // The list and the directory are in step: a case file that the list
     // does not name would be read by no test.
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cases");
