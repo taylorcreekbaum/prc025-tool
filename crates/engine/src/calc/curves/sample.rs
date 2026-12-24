@@ -767,6 +767,28 @@ mod tests {
         assert_eq!(found.len(), 2);
         close(found[0].0, 1.2 * basis);
         close(found[1].0, 1.2 * basis);
+        // CURVES-C07. Breakpoints at the two ends of the range of times
+        // themselves, 0.01 s and 1000 s: the step at 0.01 s lies before
+        // the range and the step at 1000 s after it. One line at the
+        // capability from 0.01 s on, 1.2 x 1054.2918 A = 1265.1502 A.
+        let ends = capability_curve(
+            &[(0.0, 1.3), (0.01, 1.2), (1000.0, 1.0)],
+            CurveInterpolation::Step,
+        );
+        for sum in [
+            CapabilitySum::VectorAtRatedPowerFactor,
+            CapabilitySum::Arithmetic,
+        ] {
+            let points =
+                capability_series(&summed(voltage, &[(40.0, 0.85, &ends)], &[]), sum).unwrap();
+            let found = pairs(&points);
+            assert_eq!(found.len(), 2, "{found:?}");
+            close(found[0].0, 1265.150_155_093_79);
+            assert_eq!(found[0].1, 1000.0);
+            close(found[1].0, 1265.150_155_093_79);
+            assert_eq!(found[1].1, 0.01);
+            assert_well_formed(&points);
+        }
     }
 
     /// A curve entered as `logLog` is drawn as steps at its points, each

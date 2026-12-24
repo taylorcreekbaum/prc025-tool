@@ -194,6 +194,28 @@ pub struct TimeReading {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCurve {
     law: CurveLaw,
+    /// [`is_extremely_inverse`] of the curve as entered: the law does not
+    /// keep the family.
+    extremely_inverse: bool,
+}
+
+/// True when the curve is of an extremely inverse family, the families
+/// Exclusion 6 applies to (architecture 15): `ieeeExtremelyInverse`,
+/// `iecExtremelyInverse`, `selU4`, `geIacExtremelyInverse`,
+/// `geAnsiExtremelyInverse`, or `parametric` with `p = 2`.
+pub fn is_extremely_inverse(curve: &TimeCurve) -> bool {
+    match curve.family {
+        CurveFamily::IeeeExtremelyInverse
+        | CurveFamily::IecExtremelyInverse
+        | CurveFamily::SelU4
+        | CurveFamily::GeIacExtremelyInverse
+        | CurveFamily::GeAnsiExtremelyInverse => true,
+        CurveFamily::Parametric => curve
+            .equation
+            .as_ref()
+            .is_some_and(|equation| equation.p == Some(2.0)),
+        _ => false,
+    }
 }
 
 /// Checks the inputs of `curve` for its family and returns the curve ready
@@ -310,7 +332,11 @@ pub(super) fn resolve_curve(curve: &TimeCurve) -> Result<ResolvedCurve, CurveErr
             issues.push(CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable));
         }
     }
-    issues.finish(law.map(|law| ResolvedCurve { law }), CurveInput::Curve)
+    let resolved = law.map(|law| ResolvedCurve {
+        law,
+        extremely_inverse: is_extremely_inverse(curve),
+    });
+    issues.finish(resolved, CurveInput::Curve)
 }
 
 /// Time in seconds that `law` approaches as the multiple grows without
@@ -362,6 +388,7 @@ impl ResolvedCurve {
     fn instantaneous() -> Self {
         Self {
             law: CurveLaw::DefiniteTime { delay_s: 0.0 },
+            extremely_inverse: false,
         }
     }
 
@@ -388,6 +415,13 @@ impl ResolvedCurve {
             }
             _ => false,
         }
+    }
+
+    /// True when the curve was entered with an extremely inverse family
+    /// ([`is_extremely_inverse`]): the families of Exclusion 6
+    /// (architecture 15).
+    pub(super) fn is_extremely_inverse(&self) -> bool {
+        self.extremely_inverse
     }
 
     /// The fastest points (`pointsLower`) of a `custom` curve when they

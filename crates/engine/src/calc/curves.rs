@@ -76,12 +76,13 @@ pub use compare::{compare_with_limit, margin_percent, Standing};
 pub use custom::{CustomCurve, CustomReading};
 pub use error::{Coordinate, CurveError, CurveInput, CurveIssue, Defect, ValueRange};
 pub use exclusion::{
-    exclusion_6_check, exclusion_7_check, is_extremely_inverse, Exclusion6Check, Exclusion7Check,
-    UnitBehind,
+    exclusion_6_check, exclusion_7_check, Exclusion6Check, Exclusion7Check, UnitBehind,
 };
 pub use restraint::{resolve_restraint, RestraintCurve};
 pub use sample::{capability_series, fastest_series, nominal_series};
-pub use time::{resolve_element_curve, CurveLaw, Operation, ResolvedCurve, TimeReading};
+pub use time::{
+    is_extremely_inverse, resolve_element_curve, CurveLaw, Operation, ResolvedCurve, TimeReading,
+};
 pub use tolerance::{
     highest_pickup, lowest_pickup, FastestBasis, FastestBoundary, FastestCharacteristic,
     FastestDetail, FastestReading, PickupBound, PickupBoundRule, TimeMargin,

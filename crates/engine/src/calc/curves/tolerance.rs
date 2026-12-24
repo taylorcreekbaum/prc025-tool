@@ -199,13 +199,7 @@ impl TimeMargin {
     /// `max(0, t x (1 - minusPercent/100) - minusSeconds)`. Both terms of
     /// the tolerance are applied together.
     pub(super) fn fastest(&self, nominal_time_s: f64) -> f64 {
-        self.before_limit_at_zero(nominal_time_s).max(0.0)
-    }
-
-    /// `t x (1 - minusPercent/100) - minusSeconds`, before the limit at
-    /// 0 s is applied; negative when the tolerance exceeds the time.
-    fn before_limit_at_zero(&self, nominal_time_s: f64) -> f64 {
-        nominal_time_s * (1.0 - self.minus_percent / 100.0) - self.minus_seconds
+        (nominal_time_s * (1.0 - self.minus_percent / 100.0) - self.minus_seconds).max(0.0)
     }
 }
 
@@ -293,9 +287,6 @@ pub enum FastestDetail {
         custom: Option<CustomReading>,
         /// The time tolerance applied.
         margin: TimeMargin,
-        /// True when the tolerance exceeded the nominal time and the
-        /// result was limited to 0 s.
-        limited_at_zero: bool,
     },
     /// From `pointsLower`.
     LowerPoints {
@@ -510,7 +501,6 @@ impl FastestCharacteristic {
                         nominal_time_s,
                         custom,
                         margin,
-                        limited_at_zero: margin.before_limit_at_zero(nominal_time_s) < 0.0,
                     },
                 )
             }
@@ -573,7 +563,7 @@ impl FastestCharacteristic {
 // they come from; the compiler rounds them to the nearest `f64`.
 #[allow(clippy::excessive_precision)]
 mod tests {
-    use super::super::time::tests::{custom, definite, dial_curve, i2t};
+    use super::super::time::tests::{custom, definite, dial_curve, i2t, parametric};
     use super::*;
     use crate::catalog::{field_specs, FieldScope};
     use crate::model::{CurveFamily as F, CurvePoint};
@@ -790,6 +780,43 @@ mod tests {
         }
     }
 
+    /// CURVES-C06. `max(0, ...)` of architecture 14.2 where the tolerance
+    /// takes the whole time and where it takes more. Definite time 0.5 s,
+    /// pickup 100 A at -5 %, read at 200 A: with 0.4 s the fastest time
+    /// is 0.1 s; with 0.5 s it is 0 s; with 0.6 s it is 0 s, not -0.1 s.
+    /// The reading carries the nominal time and the tolerance applied and
+    /// nothing else: the two cases of 0 s are one result.
+    #[test]
+    fn the_fastest_time_is_never_below_zero() {
+        let reading = |minus_seconds: f64| {
+            fastest_of(
+                &definite(0.5),
+                100.0,
+                &percent(5.0, 5.0),
+                Some(&time_tolerance(0.0, minus_seconds)),
+            )
+            .time_at(200.0)
+            .unwrap()
+        };
+        close(reading(0.4).operation.time_s().unwrap(), 0.1);
+        for minus_seconds in [0.5, 0.6, 1e6] {
+            let reading = reading(minus_seconds);
+            assert_eq!(reading.operation, Operation::Operates { time_s: 0.0 });
+            assert_eq!(
+                reading.detail,
+                FastestDetail::TimeTolerance {
+                    multiple: 200.0 / 95.0,
+                    nominal_time_s: 0.5,
+                    custom: None,
+                    margin: TimeMargin {
+                        minus_percent: 0.0,
+                        minus_seconds,
+                    },
+                }
+            );
+        }
+    }
+
     /// CURVES-11. Architecture 14.2: a term of the time tolerance that is
     /// not entered is a missing input at its own path and is never read as
     /// zero. Fixture `v20-tolerance-not-entered`, element
@@ -969,14 +996,12 @@ mod tests {
                 nominal_time_s,
                 custom,
                 margin,
-                limited_at_zero,
             } => {
                 close(multiple, 2.29473684210526315789);
                 close(nominal_time_s, 1.34647823735681446271E+1);
                 assert_eq!(custom, None);
                 assert_eq!(margin.minus_percent, 10.0);
                 assert_eq!(margin.minus_seconds, 0.05);
-                assert!(!limited_at_zero);
             }
             other => panic!("unexpected detail {other:?}"),
         }
@@ -1028,13 +1053,8 @@ mod tests {
         let reading = fastest.time_at(12_000.0).unwrap();
         assert_eq!(reading.operation, Operation::Operates { time_s: 0.0 });
         match reading.detail {
-            FastestDetail::TimeTolerance {
-                nominal_time_s,
-                limited_at_zero,
-                ..
-            } => {
+            FastestDetail::TimeTolerance { nominal_time_s, .. } => {
                 close(nominal_time_s, 4.18615416939776261650E-3);
-                assert!(limited_at_zero);
             }
             other => panic!("unexpected detail {other:?}"),
         }
@@ -1590,6 +1610,96 @@ mod tests {
             Some(&time_tolerance(0.0, 0.0)),
         );
         assert!(far.current_for_time(1e-3).is_err());
+    }
+
+    /// CURVES-C01. Where the equation overflows the operating time is not
+    /// known; it is never the reason for which the element counts as
+    /// slower than a test time. An `i2t` curve with 1.1 s at a reference
+    /// multiple of 1.797e308, on a lowest pickup of 196 300 A, with a time
+    /// tolerance of 0.2113 % and 1.797e308 s: below 1.4e154 times the
+    /// lowest pickup the nominal time is not representable, and from
+    /// every time that is representable the tolerance leaves 0 s. No
+    /// current has a known fastest time above 1 s. `I_op` is refused, as
+    /// `t_low` is at those currents; before, the overflow counted as
+    /// "slower" and the bound was 2.7604e159 A, above the exact
+    /// 2.7575e159 A (196 300 A x sqrt(1.1 x 0.997887 x 1.797e308)).
+    #[test]
+    fn a_bound_decided_by_an_overflow_is_refused() {
+        let not_representable = [CurveIssue::new(
+            CurveInput::Curve,
+            Defect::NotRepresentable,
+        )];
+        let fastest = fastest_of(
+            &i2t(1.1, f64::MAX),
+            1963.0,
+            &band(100.0, 64_530.0),
+            Some(&time_tolerance(0.2113, f64::MAX)),
+        );
+        assert_eq!(fastest.lowest_pickup().current, 196_300.0);
+        // The forward function: refused where the time overflows, 0 s
+        // where it does not.
+        for current in [1e150, 2.7e159, 2.76e159] {
+            assert_eq!(
+                fastest.time_at(current).unwrap_err().issues(),
+                not_representable
+            );
+        }
+        assert_eq!(fastest_time(&fastest, 2.77e159), 0.0);
+        assert_eq!(fastest_time(&fastest, 1e160), 0.0);
+        // The bound: refused for every test time, at the curve.
+        for time_s in [1e-300, 1.0, 337.6, 900.0, f64::MAX] {
+            let error = fastest.current_for_time(time_s).unwrap_err();
+            assert_eq!(error.issues(), not_representable, "{time_s} s");
+            assert_eq!(error.issues()[0].path().as_deref(), Some("function.curve"));
+        }
+        // The same curve without the tolerance: every bound rests on a
+        // finite time and is given. I_op(1e300 s) = 196 300 A x 1.797e308
+        // x sqrt(1.1e-300) = 3.7011e163 A; at the largest number the time
+        // is still 1.1 s, so the element cannot operate within 1 s.
+        let plain = fastest_of(
+            &i2t(1.1, f64::MAX),
+            1963.0,
+            &band(100.0, 64_530.0),
+            Some(&NO_TOLERANCE),
+        );
+        let current = plain.current_for_time(1e300).unwrap().current().unwrap();
+        assert!(((current - 3.701_111_783_029_55e163) / current).abs() < 1e-11);
+        assert_eq!(
+            plain.current_for_time(1.0).unwrap(),
+            FastestBoundary::NeverWithin
+        );
+    }
+
+    /// CURVES-C01, the other side: an overflow below the bound does not
+    /// refuse a bound that a finite time decides. IEC long-time inverse
+    /// with a time dial of 1e300 overflows just above pickup
+    /// (1e300 x 120 / 1e-7); 1e300 s is passed at M = 121, where the
+    /// time is finite: I_op(1e300 s) = 121 x 950 A.
+    #[test]
+    fn an_overflow_below_the_bound_does_not_refuse_it() {
+        let fastest = fastest_of(
+            &dial_curve(F::IecLongTimeInverse, 1e300),
+            1000.0,
+            &percent(5.0, 5.0),
+            Some(&NO_TOLERANCE),
+        );
+        assert!(fastest.time_at(950.0 * 1.000_000_1).is_err());
+        let current = fastest.current_for_time(1e300).unwrap().current().unwrap();
+        close(current, 121.0 * 950.0);
+        // An exponent so small that M^p - 1 is zero in double precision:
+        // the time is not representable at any multiple, and "cannot
+        // operate within the time at any current" is not concluded from
+        // that.
+        let flat = fastest_of(
+            &parametric(1.0, 1.0, 0.0, 1e-320),
+            1000.0,
+            &percent(5.0, 5.0),
+            Some(&NO_TOLERANCE),
+        );
+        assert_eq!(
+            flat.current_for_time(900.0).unwrap_err().issues(),
+            [CurveIssue::new(CurveInput::Curve, Defect::NotRepresentable)]
+        );
     }
 
     /// The ranges applied by the kernel are the hard ranges of the

@@ -1,8 +1,6 @@
 //! The checks on the curve of an element that claims Exclusion 6 or
 //! Exclusion 7: architecture 15.
 
-use crate::model::{CurveFamily, TimeCurve};
-
 use super::capability::amperes;
 use super::compare::is_at_least;
 use super::error::{
@@ -24,25 +22,6 @@ const EXCLUSION_6_TIME_S: f64 = 7.0;
 /// Exclusion 7: the element is no faster than 15 minutes, seconds.
 const EXCLUSION_7_TIME_S: f64 = 900.0;
 
-/// True when the curve is of an extremely inverse family, the families
-/// Exclusion 6 applies to (architecture 15): `ieeeExtremelyInverse`,
-/// `iecExtremelyInverse`, `selU4`, `geIacExtremelyInverse`,
-/// `geAnsiExtremelyInverse`, or `parametric` with `p = 2`.
-pub fn is_extremely_inverse(curve: &TimeCurve) -> bool {
-    match curve.family {
-        CurveFamily::IeeeExtremelyInverse
-        | CurveFamily::IecExtremelyInverse
-        | CurveFamily::SelU4
-        | CurveFamily::GeIacExtremelyInverse
-        | CurveFamily::GeAnsiExtremelyInverse => true,
-        CurveFamily::Parametric => curve
-            .equation
-            .as_ref()
-            .is_some_and(|equation| equation.p == Some(2.0)),
-        _ => false,
-    }
-}
-
 /// A synchronous unit behind the element (architecture 15, Exclusion 6).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UnitBehind {
@@ -56,6 +35,14 @@ pub struct UnitBehind {
 /// `ExclusionResult.checkDetail`. Currents in primary amperes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Exclusion6Check {
+    /// The curve of the element is of an extremely inverse family
+    /// ([`is_extremely_inverse`]), the families the exclusion is open to.
+    /// When false the exclusion does not apply to the element
+    /// (architecture 15, rule 2, `exclusion-not-applicable-to-element`)
+    /// and `holds` is false whatever the two conditions give.
+    ///
+    /// [`is_extremely_inverse`]: super::is_extremely_inverse
+    pub family_holds: bool,
     /// `I_r = sum of 1000 x nameplateMva / (sqrt(3) x ratedKv)`: the
     /// full-load current of the synchronous units behind the element.
     pub rated_current: f64,
@@ -74,8 +61,8 @@ pub struct Exclusion6Check {
     /// Condition (b): `t_low(2.18 x I_r) >= 7 s`. It holds also when the
     /// element does not operate at that current.
     pub time_holds: bool,
-    /// Both conditions hold: the check is `verified`. Otherwise it is
-    /// `failed` and the element is evaluated.
+    /// The family is extremely inverse and both conditions hold: the
+    /// check is `verified`. Otherwise the element is not excluded.
     pub holds: bool,
 }
 
@@ -87,8 +74,11 @@ pub struct Exclusion6Check {
 /// 10.2: a value equal to its threshold holds.
 ///
 /// Whether the exclusion applies to the element (a 51 of the application
-/// `syncGenerator` with a curve for which [`is_extremely_inverse`] is
-/// true) is decided before this check.
+/// `syncGenerator` with an extremely inverse curve) is decided before
+/// this check: the type of the element and its application are not known
+/// here. The family of the curve is, and it is part of the result
+/// (CURVES-C10): the check holds for no curve of another family, also
+/// when the order is not kept.
 ///
 /// Errors: no unit (missing); a nameplate rating or a rated voltage that
 /// is not finite or not greater than 0, with the position of the unit; a
@@ -131,7 +121,9 @@ pub fn exclusion_6_check(
     let reading = fastest.time_at(check_current)?;
     let pickup_holds = is_at_least(lowest_pickup, pickup_threshold);
     let time_holds = is_no_faster_than(&reading.operation, EXCLUSION_6_TIME_S);
+    let family_holds = fastest.curve().is_extremely_inverse();
     Ok(Exclusion6Check {
+        family_holds,
         rated_current,
         pickup_threshold,
         lowest_pickup,
@@ -139,7 +131,7 @@ pub fn exclusion_6_check(
         fastest: reading,
         time_threshold_s: EXCLUSION_6_TIME_S,
         time_holds,
-        holds: pickup_holds && time_holds,
+        holds: family_holds && pickup_holds && time_holds,
     })
 }
 
@@ -203,9 +195,12 @@ fn is_no_faster_than(operation: &Operation, time_s: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::time::tests::{custom, definite, dial_curve, parametric};
+    use super::super::time::is_extremely_inverse;
+    use super::super::time::tests::{custom, definite, dial_curve, i2t, parametric};
     use super::*;
-    use crate::model::{CurveFamily as F, OvercurrentKind, PickupTolerance, TimeTolerance};
+    use crate::model::{
+        CurveFamily as F, OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance,
+    };
 
     fn fastest(
         curve: &TimeCurve,
@@ -309,7 +304,7 @@ mod tests {
         close(holds.pickup_threshold, 27_252.2, 0.05);
         close(holds.fastest.current, 51_660.8, 0.05);
         close(holds.lowest_pickup, 28_140.9, 0.05);
-        assert!(holds.pickup_holds);
+        assert!(holds.family_holds && holds.pickup_holds);
         close(time_s(&holds.fastest), 7.943, 0.0005);
         assert_eq!(holds.time_threshold_s, 7.0);
         assert!(holds.time_holds && holds.holds);
@@ -474,8 +469,10 @@ mod tests {
         )
         .unwrap();
         assert!(!shorter.holds);
-        // Exclusion 6 (b) at 7 s: a definite time stands in for the curve,
-        // the check itself does not look at the family.
+        // Exclusion 6 (b) at 7 s, with the numbers as typed: a definite
+        // time stands in for the curve. Condition (b) holds at equality.
+        // The check does not hold: a definite time is not an extremely
+        // inverse curve (CURVES-C10).
         let unit = [UnitBehind {
             nameplate_mva: 100.0,
             rated_kv: 13.8,
@@ -483,7 +480,91 @@ mod tests {
         let seven =
             exclusion_6_check(&fastest(&definite(10.0), 6000.0, 5.0, (29.6, 0.04)), &unit).unwrap();
         assert!(time_s(&seven.fastest) < 7.0);
-        assert!(seven.time_holds && seven.holds);
+        assert!(seven.pickup_holds && seven.time_holds);
+        assert!(!seven.family_holds && !seven.holds);
+        // With an extremely inverse curve the check holds at equality.
+        // IEEE extremely inverse, time dial 0.5, I_low = 5700 A: at
+        // 2.18 x I_r = 9120.46 A, M = 1.60008 and t = 9.0978 s. The fixed
+        // term of the tolerance is chosen so that the fastest time is 7 s
+        // less three parts in 10^14, which is 7 s by the rule of 10.2.
+        let curve = dial_curve(F::IeeeExtremelyInverse, 0.5);
+        let check = |minus_seconds: f64| {
+            exclusion_6_check(&fastest(&curve, 6000.0, 5.0, (0.0, minus_seconds)), &unit).unwrap()
+        };
+        let nominal = time_s(&check(0.0).fastest);
+        close(nominal, 9.097_813, 1e-6);
+        let equal = check((nominal - 7.0) * (1.0 + 1e-13));
+        assert!(time_s(&equal.fastest) < 7.0);
+        assert!(equal.family_holds && equal.pickup_holds && equal.time_holds && equal.holds);
+        // Shorter by a real amount: condition (b) fails.
+        let shorter = check((nominal - 7.0) * (1.0 + 1e-9));
+        assert!(shorter.family_holds && shorter.pickup_holds);
+        assert!(!shorter.time_holds && !shorter.holds);
+    }
+
+    /// CURVES-C10. The check holds for no curve outside the extremely
+    /// inverse families, also where both conditions hold. Whether the
+    /// exclusion applies is decided before the check (architecture 15,
+    /// rule 2); a caller that does not decide it gets no exclusion from
+    /// the check. 100 MVA at 13.8 kV: I_r = 4183.7 A. Every element has
+    /// I_low = 5700 A, above 1.15 x I_r = 4811.3 A, and is slower than
+    /// 7 s at 2.18 x I_r = 9120.5 A (M = 1.6).
+    #[test]
+    fn exclusion_6_holds_for_no_other_family() {
+        let unit = [UnitBehind {
+            nameplate_mva: 100.0,
+            rated_kv: 13.8,
+        }];
+        let check = |curve: &TimeCurve| {
+            exclusion_6_check(&fastest(curve, 6000.0, 5.0, (0.0, 0.0)), &unit).unwrap()
+        };
+        for curve in [
+            definite(10.0),
+            dial_curve(F::IeeeModeratelyInverse, 5.0),
+            dial_curve(F::IeeeVeryInverse, 1.0),
+            dial_curve(F::IecStandardInverse, 1.0),
+            dial_curve(F::IecVeryInverse, 1.0),
+            dial_curve(F::IecLongTimeInverse, 1.0),
+            dial_curve(F::SelU3, 5.0),
+            dial_curve(F::GeIacVeryInverse, 10.0),
+            dial_curve(F::GeAnsiVeryInverse, 10.0),
+            i2t(10.0, 2.0),
+            custom(&[(1.2, 100.0), (3.0, 20.0)]),
+            parametric(1.0, 19.61, 0.491, 2.1),
+            parametric(1.0, 28.2, 0.1217, 1.999_999),
+        ] {
+            let check = check(&curve);
+            assert!(check.pickup_holds && check.time_holds, "{curve:?}");
+            assert!(!check.family_holds && !check.holds, "{curve:?}");
+        }
+        // The same element with a curve of each extremely inverse family:
+        // the check holds.
+        for curve in [
+            dial_curve(F::IeeeExtremelyInverse, 1.0),
+            dial_curve(F::IecExtremelyInverse, 1.0),
+            dial_curve(F::SelU4, 5.0),
+            dial_curve(F::GeIacExtremelyInverse, 10.0),
+            dial_curve(F::GeAnsiExtremelyInverse, 10.0),
+            parametric(1.0, 28.2, 0.1217, 2.0),
+        ] {
+            let check = check(&curve);
+            assert!(check.pickup_holds && check.time_holds, "{curve:?}");
+            assert!(check.family_holds && check.holds, "{curve:?}");
+        }
+        // An instantaneous element without a curve has no family.
+        let instantaneous = FastestCharacteristic::new(
+            None,
+            Some(OvercurrentKind::Instantaneous50),
+            6000.0,
+            Some(&PickupTolerance::Percent {
+                minus_percent: Some(5.0),
+                plus_percent: None,
+            }),
+            None,
+        )
+        .unwrap();
+        let check = exclusion_6_check(&instantaneous, &unit).unwrap();
+        assert!(check.pickup_holds && !check.family_holds && !check.time_holds && !check.holds);
     }
 
     /// CURVES-02, condition (a): 1.15 x I_r against I_low of typed values.

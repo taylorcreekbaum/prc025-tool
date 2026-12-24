@@ -513,6 +513,9 @@ pub struct Option5bTest {
 /// throughout). Read here: the clearance is the limit, 999, and the
 /// limiting time is the end of the test, 900 s.
 ///
+/// RULE-GAP: the rules do not say which test time is the limiting one
+/// when several have the same margin. Read here: the earliest.
+///
 /// Errors: a current that is not representable.
 pub fn option_5b_test(
     fastest: &FastestCharacteristic,
@@ -1248,6 +1251,84 @@ pub(crate) mod tests {
         assert_eq!(test.in_effect.clearance_percent, 999.0);
         assert_eq!(test.in_effect.limiting_time_s, 10.0);
         assert_eq!(test.in_effect.operating_bound, Some(20_000.0));
+        // CURVES-C05. No test time bounds the element and the capability
+        // has a breakpoint at 900 s itself: 1.2 from 0 s, 1.0 from 900 s.
+        // The capability reported is the one just before 900 s,
+        // 1.2 x 1054.2918 A = 1265.1502 A, not the 1054.2918 A that
+        // begins there. Definite time 1000 s, tolerances 0 % and 0 s,
+        // pickup 1400 A at -5 %.
+        let late_step = curve(&[(0.0, 1.2), (900.0, 1.0)], CurveInterpolation::Step);
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &late_step)], &[]);
+        assert_eq!(capability.test_times(), vec![900.0]);
+        let slow = definite(1000.0);
+        for sum in [VECTOR, ARITHMETIC] {
+            let test = option_5b_test(
+                &element(Some(&slow), None, 1400.0, 5.0, (0.0, 0.0)),
+                &capability,
+                sum,
+            )
+            .unwrap();
+            for test in [test.in_effect, test.other] {
+                assert_eq!(test.clearance_percent, 999.0);
+                assert!(test.met);
+                assert_eq!(test.limiting_time_s, 900.0);
+                assert_eq!(test.operating_bound, None);
+                close(test.limiting_capability, 1265.150_155_093_79);
+            }
+            close(test.capability_at_limiting_time.arithmetic, 1265.150_155_093_79);
+            close(test.capability_at_limiting_time.vector, 1265.150_155_093_79);
+        }
+    }
+
+    /// CURVES-C04. Several test times with the same margin: the limiting
+    /// time reported is the earliest of them. An instantaneous element,
+    /// pickup 1200 A at -0 %, against one 40 MVA resource whose capability
+    /// is 1.0 throughout with a point at 10 s: the test times are 10 s
+    /// and 900 s, I_op is 1200 A and I_cap 1054.2918 A at both, the
+    /// margin +13.8205 % at both. The limiting time is 10 s.
+    #[test]
+    fn the_earliest_of_equal_margins_is_the_limiting_time() {
+        let flat = curve(&[(0.0, 1.0), (10.0, 1.0)], CurveInterpolation::Step);
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &flat)], &[]);
+        assert_eq!(capability.test_times(), vec![10.0, 900.0]);
+        let instantaneous = element(
+            None,
+            Some(OvercurrentKind::Instantaneous50),
+            1200.0,
+            0.0,
+            (0.0, 0.0),
+        );
+        for sum in [VECTOR, ARITHMETIC] {
+            let test = option_5b_test(&instantaneous, &capability, sum).unwrap();
+            for test in [test.in_effect, test.other] {
+                close(test.clearance_percent, 13.820_481_640_240_5);
+                assert!(test.met);
+                assert_eq!(test.limiting_time_s, 10.0);
+                assert_eq!(test.operating_bound, Some(1200.0));
+                close(test.limiting_capability, 1054.291_795_911_49);
+            }
+        }
+        // Three equal margins, the first of them at 1 s: a definite time
+        // of 0.5 s (-5 % and -0.02 s) on a pickup of 1400 A at -5 %
+        // against a capability of 1.2 throughout with points at 1 s and
+        // 10 s. I_op is I_low = 1330 A at 1 s, 10 s and 900 s;
+        // 1330 / 1265.1502 - 1 = +5.1259 %.
+        let flat = curve(
+            &[(0.0, 1.2), (1.0, 1.2), (10.0, 1.2)],
+            CurveInterpolation::Step,
+        );
+        let capability = summed(example_voltage(), &[(40.0, 0.85, &flat)], &[]);
+        assert_eq!(capability.test_times(), vec![1.0, 10.0, 900.0]);
+        let delayed = definite(0.5);
+        let test = option_5b_test(
+            &element(Some(&delayed), None, 1400.0, 5.0, (5.0, 0.02)),
+            &capability,
+            VECTOR,
+        )
+        .unwrap();
+        close(test.in_effect.clearance_percent, 5.125_861_514_944_36);
+        assert_eq!(test.in_effect.limiting_time_s, 1.0);
+        assert_eq!(test.other.limiting_time_s, 1.0);
     }
 
     #[test]

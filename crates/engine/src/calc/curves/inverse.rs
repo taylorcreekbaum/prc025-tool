@@ -70,21 +70,23 @@ pub(super) fn boundary_multiple(
             // The boundary, and the largest multiple at which the element
             // was found slower than `time_s`: the largest number when it
             // is slower there, otherwise the number just below the
-            // boundary.
-            let (slower, boundary) = if is_slower(f64::MAX) {
-                (f64::MAX, TimeBoundary::NeverWithin)
+            // boundary, on which the bisection ended.
+            let (boundary, slower) = if is_slower(f64::MAX) {
+                (TimeBoundary::NeverWithin, f64::MAX)
             } else {
-                let (slower, multiple) =
-                    bracket(FIRST_MULTIPLE_ABOVE_PICKUP, f64::MAX, is_slower);
-                (slower, TimeBoundary::At { multiple })
+                let multiple = bisect(FIRST_MULTIPLE_ABOVE_PICKUP, f64::MAX, is_slower);
+                (
+                    TimeBoundary::At { multiple },
+                    f64::from_bits(multiple.to_bits() - 1),
+                )
             };
             // An overflow of the equation reads as an infinite time, which
             // counts as slower. That is sound while a finite time decides:
             // the time falls as the multiple rises, so every multiple
-            // below a finite slower time is slower too. A result that the
-            // overflow itself decides is refused: the time there is not
-            // known, and with a large `minusSeconds` the fastest time can
-            // be 0 s.
+            // below a finite slower time is slower too. A boundary that
+            // the overflow itself decides is refused: the time there is
+            // not known, and with a large `minusSeconds` the fastest time
+            // can be 0 s (CURVES-C01).
             if !nominal(slower).is_finite() {
                 return Err(CurveError::of(CurveInput::Curve, Defect::NotRepresentable));
             }
@@ -130,12 +132,13 @@ pub(super) fn boundary_of_points(
 
 /// Bisection on the representable numbers between `slow` and `fast`,
 /// positive and finite with `slow < fast`, where `is_slower(slow)` is true
-/// and `is_slower(fast)` is false. Returns two adjacent numbers: the
-/// largest number found at which `is_slower` is true and, just above it,
-/// the smallest found at which it is false. For positive numbers the order
-/// of the bit patterns is the order of the values, so halving the distance
-/// between the patterns ends in at most 64 steps on two adjacent numbers.
-fn bracket(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> (f64, f64) {
+/// and `is_slower(fast)` is false. Returns the smallest number found at
+/// which `is_slower` is false; when `is_slower` changes once over the
+/// interval, the number below it is the largest at which it is true. For
+/// positive numbers the order of the bit patterns is the order of the
+/// values, so halving the distance between the patterns ends in at most 64
+/// steps on two adjacent numbers.
+pub(super) fn bisect(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> f64 {
     let mut slow_bits = slow.to_bits();
     let mut fast_bits = fast.to_bits();
     for _ in 0..64 {
@@ -149,14 +152,7 @@ fn bracket(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> (f64, f64) 
             fast_bits = middle_bits;
         }
     }
-    (f64::from_bits(slow_bits), f64::from_bits(fast_bits))
-}
-
-/// The upper number of [`bracket`]: the smallest number found at which
-/// `is_slower` is false. When `is_slower` changes once over the interval,
-/// the number below it is the largest at which it is true.
-pub(super) fn bisect(slow: f64, fast: f64, is_slower: impl Fn(f64) -> bool) -> f64 {
-    bracket(slow, fast, is_slower).1
+    f64::from_bits(fast_bits)
 }
 
 #[cfg(test)]
@@ -170,7 +166,7 @@ mod tests {
     use crate::model::CurveFamily as F;
 
     fn boundary(curve: &ResolvedCurve, time_s: f64) -> TimeBoundary {
-        boundary_multiple(curve, &TimeMargin::NONE, time_s)
+        boundary_multiple(curve, &TimeMargin::NONE, time_s).expect("a representable time")
     }
 
     fn at(curve: &ResolvedCurve, time_s: f64) -> f64 {
