@@ -222,6 +222,15 @@ pub enum InvalidReason {
     /// Polygon: the points enclose no area, so that no point of the plane
     /// lies inside.
     PolygonHasNoArea,
+    /// Polygon: the edges that start at the points `first_edge` and
+    /// `second_edge` touch or lie on each other without crossing (a corner
+    /// on another edge, an edge that runs back along the one before it, a
+    /// loop entered twice). Architecture 12.1 does not say what is inside
+    /// such a polygon.
+    PolygonEdgesTouch {
+        first_edge: usize,
+        second_edge: usize,
+    },
 }
 
 /// An entered setting that cannot be used.

@@ -308,12 +308,17 @@ impl Problems {
 ///   cannot be formed with it in double precision.
 /// - `arg(Z)` is measured in (-180, 180]. A `negativeAngleDeg` of -180 or
 ///   below therefore sets no lower limit.
-/// - Polygon: edges cross when each has its ends strictly on either side
-///   of the other. Edges that only touch or lie on each other do not
-///   cross; such a polygon is evaluated, inside by the even-odd rule. A
-///   polygon whose points enclose no area is refused
+/// - Polygon: a point entered again right after itself, the first point
+///   entered again at the end included, is read once. Edges cross when
+///   each has its ends strictly on either side of the other. A polygon
+///   whose points enclose no area is refused
 ///   ([`InvalidReason::PolygonHasNoArea`]): nothing would lie inside it,
-///   and an element that cannot operate would pass every option.
+///   and an element that cannot operate would pass every option. A
+///   polygon with two edges that touch or lie on each other without
+///   crossing is refused too ([`InvalidReason::PolygonEdgesTouch`]): what
+///   is inside it depends on a convention the rules do not give (a loop
+///   entered twice is empty by one and full by the other), and the kernel
+///   does not choose one. Neighbouring edges meet in their corner.
 ///
 /// Errors: [`DistanceError::Settings`] with every setting that is not
 /// entered and every setting that cannot be used.
@@ -501,15 +506,36 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
     if pts.len() < entered.len() {
         return None;
     }
+    // A point entered again right after itself, the first point entered
+    // again at the end included, adds no edge. Each corner keeps the index
+    // under which it was entered, for the error.
+    let mut ring: Vec<(usize, Point)> = Vec::with_capacity(pts.len());
+    for (index, p) in pts.iter().copied().enumerate() {
+        if ring.last().is_none_or(|last| last.1 != p) {
+            ring.push((index, p));
+        }
+    }
+    if ring.len() > 1 && ring.first().map(|c| c.1) == ring.last().map(|c| c.1) {
+        ring.pop();
+    }
+    let corners: Vec<Point> = ring.iter().map(|corner| corner.1).collect();
+    let entered_index = |pair: (usize, usize)| (ring[pair.0].0, ring[pair.1].0);
     let reason = if pts.len() < 3 {
         Some(InvalidReason::PolygonTooFewPoints { entered: pts.len() })
-    } else if let Some((first_edge, second_edge)) = crossing_edges(&pts) {
+    } else if let Some(pair) = edges_that(&corners, Meeting::Cross) {
+        let (first_edge, second_edge) = entered_index(pair);
         Some(InvalidReason::PolygonEdgesCross {
             first_edge,
             second_edge,
         })
-    } else if twice_area(&pts) == 0.0 {
+    } else if corners.len() < 3 || twice_area(&corners) == 0.0 {
         Some(InvalidReason::PolygonHasNoArea)
+    } else if let Some(pair) = edges_that(&corners, Meeting::Touch) {
+        let (first_edge, second_edge) = entered_index(pair);
+        Some(InvalidReason::PolygonEdgesTouch {
+            first_edge,
+            second_edge,
+        })
     } else {
         None
     };
@@ -517,30 +543,80 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
         problems.invalid(DistanceField::Polygon, reason);
         return None;
     }
-    // Greater than zero, because the points enclose an area.
-    let extent = pts.iter().map(|p| p.norm()).fold(0.0, f64::max);
-    Some((Shape::Polygon(pts), extent))
+    // Greater than zero, because the corners enclose an area.
+    let extent = corners.iter().map(|p| p.norm()).fold(0.0, f64::max);
+    Some((Shape::Polygon(corners), extent))
 }
 
-/// The first pair of edges that cross, by the index of the point each edge
-/// starts at. Two edges cross when each has its two ends strictly on either
-/// side of the line of the other; edges that share a point or lie on one
-/// line do not.
-fn crossing_edges(pts: &[Point]) -> Option<(usize, usize)> {
-    let all: Vec<(Point, Point)> = edges(pts).collect();
-    let apart = |s: f64, t: f64| (s > 0.0 && t < 0.0) || (s < 0.0 && t > 0.0);
-    for (i, (a, b)) in all.iter().copied().enumerate() {
-        for (j, (c, d)) in all.iter().copied().enumerate().skip(i + 1) {
-            let ab = b.minus(a);
-            let cd = d.minus(c);
-            if apart(ab.cross(c.minus(a)), ab.cross(d.minus(a)))
-                && apart(cd.cross(a.minus(c)), cd.cross(b.minus(c)))
-            {
+/// How two edges of a polygon meet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Meeting {
+    /// Not at all, or two neighbouring edges in their common corner only.
+    Apart,
+    /// In a point or along a piece, without crossing.
+    Touch,
+    /// Each has its two ends strictly on either side of the line of the
+    /// other.
+    Cross,
+}
+
+/// The first pair of edges that meet in the way `wanted`, each edge by the
+/// position of the corner it starts at. No edge has the length zero.
+fn edges_that(corners: &[Point], wanted: Meeting) -> Option<(usize, usize)> {
+    let all: Vec<(Point, Point)> = edges(corners).collect();
+    for (i, first) in all.iter().copied().enumerate() {
+        for (j, second) in all.iter().copied().enumerate().skip(i + 1) {
+            let meeting = if j == i + 1 {
+                neighbours(first, second)
+            } else if i == 0 && j + 1 == all.len() {
+                neighbours(second, first)
+            } else {
+                apart_edges(first, second)
+            };
+            if meeting == wanted {
                 return Some((i, j));
             }
         }
     }
     None
+}
+
+/// Two edges of which the second starts where the first ends. They touch
+/// beyond that corner only when the second runs back along the first.
+fn neighbours(first: (Point, Point), second: (Point, Point)) -> Meeting {
+    let along = first.1.minus(first.0);
+    let next = second.1.minus(second.0);
+    if along.cross(next) == 0.0 && along.dot(next) < 0.0 {
+        Meeting::Touch
+    } else {
+        Meeting::Apart
+    }
+}
+
+/// Two edges that are not neighbours.
+fn apart_edges((a, b): (Point, Point), (c, d): (Point, Point)) -> Meeting {
+    let ab = b.minus(a);
+    let cd = d.minus(c);
+    // Sides of the ends of each edge from the line of the other.
+    let (sc, sd) = (ab.cross(c.minus(a)), ab.cross(d.minus(a)));
+    let (sa, sb) = (cd.cross(a.minus(c)), cd.cross(b.minus(c)));
+    let either_side = |s: f64, t: f64| (s > 0.0 && t < 0.0) || (s < 0.0 && t > 0.0);
+    let same_side = |s: f64, t: f64| (s > 0.0 && t > 0.0) || (s < 0.0 && t < 0.0);
+    if either_side(sc, sd) && either_side(sa, sb) {
+        Meeting::Cross
+    } else if [sc, sd, sa, sb] == [0.0; 4] {
+        // On one line: they touch when their parts of the line overlap.
+        let (tc, td) = (ab.dot(c.minus(a)), ab.dot(d.minus(a)));
+        if tc.max(td) >= 0.0 && tc.min(td) <= ab.dot(ab) {
+            Meeting::Touch
+        } else {
+            Meeting::Apart
+        }
+    } else if same_side(sc, sd) || same_side(sa, sb) {
+        Meeting::Apart
+    } else {
+        Meeting::Touch
+    }
 }
 
 /// Blinders (architecture 12.1 step 1). Outer `None`: a problem was

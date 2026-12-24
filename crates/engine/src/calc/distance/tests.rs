@@ -1281,6 +1281,7 @@ fn point_on_an_angle_limit_is_in_the_load_region() {
         (-10.0, [0.0, 29.0, -9.0], [31.0, -11.0, 180.0, -90.0]),
         // Wider than a half plane.
         (-170.0, [0.0, -90.0, -169.0], [31.0, 100.0, 180.0, -171.0]),
+        (-179.5, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, -179.75]),
         // No lower limit: everything but the angles above the upper one,
         // the negative R axis (arg = 180 degrees) among them.
         (-180.0, [0.0, -90.0, -179.0], [31.0, 100.0, 180.0, 179.0]),
@@ -3666,28 +3667,48 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
         Some(InvalidReason::PolygonHasNoArea)
     );
 
-    // Edges that touch without crossing are not refused as crossing. A
-    // corner on another edge: the two triangles (0,0) (2,0) (0,4) and
-    // (2,0) (4,0) (4,4) that meet in the point (2, 0).
-    let touching = polygon(&[(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (2.0, 0.0), (0.0, 4.0)]);
-    assert_eq!(ray(&touching, 90.0).intervals, vec![[0.0, 4.0]]);
-    assert_eq!(ray(&touching, 0.0).intervals, vec![[0.0, 4.0]]);
-    // At atan(2) (X = 2 R) the ray leaves the first triangle at R = 1,
-    // rho = sqrt(5), and does not meet the second.
-    assert_intervals(
-        &ray(&touching, 63.434_948_822_922_01).intervals,
-        &[(0.0, 5.0_f64.sqrt())],
-        1.0e-14,
+    // Edges that touch without crossing are not reported as crossing: what
+    // is inside such a polygon depends on a convention the rules do not
+    // give, and it is refused with a reason of its own. A corner on
+    // another edge: the triangles (0,0) (2,0) (0,4) and (2,0) (4,0) (4,4)
+    // joined in the point (2, 0).
+    let touch = |first_edge, second_edge| {
+        Some(InvalidReason::PolygonEdgesTouch {
+            first_edge,
+            second_edge,
+        })
+    };
+    assert_eq!(
+        reason(&[(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (2.0, 0.0), (0.0, 4.0)]),
+        touch(0, 2)
     );
-    // Through the second triangle at atan(1/2) (R = 2 X): in at the edge
-    // from (2, 0) to (4, 4), X = 2 R - 4 = 4/3, and out at R = 4.
-    assert_intervals(
-        &ray(&touching, 26.565_051_177_077_99).intervals,
-        &[
-            (0.0, 0.8 * 5.0_f64.sqrt()),
-            (4.0 / 3.0 * 5.0_f64.sqrt(), 2.0 * 5.0_f64.sqrt()),
-        ],
-        1.0e-14,
+    // The same corner entered twice, not one after the other.
+    assert_eq!(
+        reason(&[
+            (0.0, 0.0),
+            (2.0, 0.0),
+            (1.0, 1.0),
+            (2.0, 2.0),
+            (0.0, 2.0),
+            (1.0, 1.0)
+        ]),
+        touch(1, 4)
+    );
+    // An edge that runs back along the one before it.
+    assert_eq!(
+        reason(&[(0.0, 0.0), (4.0, 0.0), (2.0, 0.0), (2.0, 3.0)]),
+        touch(0, 1)
+    );
+    // A square entered twice round: by the even-odd convention nothing is
+    // inside it and the element would meet every option.
+    let square = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+    assert_eq!(reason(&[square, square].concat()), touch(0, 3));
+    // Entered there and back, it encloses no area.
+    let mut back = square.to_vec();
+    back.reverse();
+    assert_eq!(
+        reason(&[square.to_vec(), back].concat()),
+        Some(InvalidReason::PolygonHasNoArea)
     );
     // An L-shaped polygon whose arms are 0.001 ohm wide and 1e9 ohm long:
     // neighbouring edges share their corner and nothing else.
@@ -3706,6 +3727,12 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
         1.0e-17,
     );
     assert_close(ray(&polygon(&l_shape), 90.0).reach, 1.0e9, 0.0);
+    // The ray at 30 degrees leaves through the edge at X = 0.001 ohm, one
+    // end of which is 1e9 ohm away: rho = 0.001 / sin 30 deg = 0.002. The
+    // far end does not blur the crossing next to the origin.
+    assert_close(ray(&polygon(&l_shape), 30.0).reach, 0.002, 1.0e-17);
+    // At 60 degrees through the edge at R = 0.001 ohm: 0.001 / cos 60 deg.
+    assert_close(ray(&polygon(&l_shape), 60.0).reach, 0.002, 1.0e-17);
     // Collinear corners along an edge, a corner entered twice and the
     // first corner entered again at the end are harmless.
     assert!(characteristic(&polygon(&[
