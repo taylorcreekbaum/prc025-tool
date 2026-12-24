@@ -572,7 +572,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "strict-comparison",
         topic: T::OptionsAndCriteria,
         title: "Strict comparison",
-        statement: "A setting equal to its limit does not pass. Table 1 says \"shall be set less than\" for impedance and voltage settings and \"greater than\" for overcurrent settings. The comparison is made on primary values that are not rounded. The examples of the standard round intermediate values, so a hand calculation can differ in the last digits. Where a setting and its limit would print alike, both are printed with more decimals.",
+        statement: "A setting equal to its limit does not pass. Table 1 says \"shall be set less than\" for impedance and voltage settings and \"greater than\" for overcurrent settings. The comparison is made on primary values that are not rounded. A setting that differs from its limit by less than 0.0000000001 % of the limit counts as equal to it and does not pass: a difference that small is rounding of the computer arithmetic. The examples of the standard round intermediate values, so a hand calculation can differ in the last digits. Where a setting and its limit would print alike, both are printed with more decimals.",
         origin: O::StandardText,
         reference: "Table 1, column Setting Criteria; design rules, sections 9.4, 10.2 and 17.4",
         effect: E::Neutral,

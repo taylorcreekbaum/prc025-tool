@@ -2323,6 +2323,9 @@ value is not accepted. For an asynchronous resource the basis is
 
 Numerical policy: IEEE 754 double precision from inputs to limits; exact
 `sqrt(3)`; angles by `atan2`; nothing is rounded before the comparison.
+Double precision leaves an error in the last binary place of a value.
+Section 10.2 says when a setting and its limit are equal, so that this
+error never decides an option.
 
 ## 10. Option availability and verdict
 
@@ -2376,6 +2379,23 @@ option. Example: pickup 45 000 A, `I_lim` = 42 991 A, `v = m = 0.90`:
 give +4.7 %. The margin of an option is the smallest of its margins over
 the configurations; `marginPercent` is a `Quantity` printed with its sign
 (section 17.4).
+
+*A setting equal to its limit.* [Tool] The values are calculated in double
+precision (section 9.4), in which a setting that equals its limit can come
+out one binary place above or below it, depending on the order of the
+operations. That difference decides nothing. A margin whose magnitude is
+smaller than `1e-10` %, that is a difference of less than one part in
+`10^12` of the limit, is 0: the setting equals its limit and the option is
+not met. This holds for every row of the table above, the clearance of
+Option 5b included, and for the search of `Limit.inSettingUnit` below. No
+other tolerance is applied, and nothing is rounded for it. Example: a
+51V-C with a control voltage of 86.25 V at the relay, through a VT of
+14 400/120 V, on a generator bus of 13.8 kV. `V_set` = 86.25 V x 120 =
+10.35 kV and `V_lim` = 0.75 x 13.8 kV = 10.35 kV. Option 3 is not met, the
+margin is 0.0 %, and the bound on the setting is 86.24 V. In double
+precision `0.75 x 13.8` is 10.350000000000001, and without this rule the
+setting would pass by floating-point noise (fixture
+`m12-setting-equal-to-its-limit`).
 
 *The limit in the unit of the setting* (`Limit.inSettingUnit`, a text;
 read by the document "Recommendations", section 21.4). It is the limit of
@@ -4004,11 +4024,12 @@ printed `1.01 MW`.
 | `second` | 3 below 10, otherwise 1 | `s` |
 | `dimensionless` | 4 | none |
 
-Pass and fail are decided on the raw values. When a setting and its limit
-would print the same text although their values differ, both are printed
-with more decimals, one at a time up to nine, until the texts differ. The
-message of `value-out-of-range` prints an entered value and the bound it
-is held against in the same way.
+Pass and fail are decided on the raw values; section 10.2 says when a
+setting and its limit are equal. When a setting and its limit would print
+the same text although their values differ, both are printed with more
+decimals, one at a time up to nine, until the texts differ. The message of
+`value-out-of-range` prints an entered value and the bound it is held
+against in the same way.
 
 `Limit.inSettingUnit` (section 10.2) is written in the unit of the entered
 setting, with the unit text of `SettingInterpretation.entered` and these
@@ -5280,7 +5301,7 @@ its own (table at the end of section 23).
 | `trip-units-in-overcurrent-column` | `optionsAndCriteria` | Trip unit elements | The long-time, short-time and instantaneous elements of a low-voltage trip unit are evaluated under the rows of the phase overcurrent relays (50 and 51). Attachment 1 states that the relay type column also covers trip unit designations. No row names them. | `engineeringJudgement` | Attachment 1, Table 1 (the second column, with the trip unit designations L, S and I); design rules, section 9.2, note 4 | `neutral` | false | An override of the element with the option (design rules, section 16.4), or the statement that the trip unit is non-adjustable (Exclusion 8). | of a trip unit whose evaluated cell holds at least one option | 14 |
 | `uat-limits-summed` | `optionsAndCriteria` | Several UATs behind one set of CTs | Where the current transformers of an element carry several unit auxiliary transformers, the limit of Option 13a is 150 % of the sum of their rated currents. The limit of Option 13b is 150 % of the sum of their measured currents. | `engineeringJudgement` | Table 1, Options 13a and 13b; design rules, section 9.4 | `neutral` | false | An override of the element with Option 13a and the criterion (design rules, section 16.4). | under the application `uat` with two or more UATs of the element (section 9.4) | 16 |
 | `uat-measurement-at-real-power-basis` | `optionsAndCriteria` | UAT measurement and the Real Power basis | A measured UAT current is accepted for Option 13b only when it was taken at or above the Real Power basis of the generating units entered as associated with the UAT. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability. For an asynchronous resource it is the MVA basis times the rated power factor. | `engineeringJudgement` | Table 1, Option 13b; design rules, section 9.4 | `conservative` | false | The measurement and the associated generating units entered on the unit auxiliary transformer. | with a UAT whose measurement was compared with the Real Power basis of its associated units (section 9.4) | 17 |
-| `strict-comparison` | `optionsAndCriteria` | Strict comparison | A setting equal to its limit does not pass. Table 1 says "shall be set less than" for impedance and voltage settings and "greater than" for overcurrent settings. The comparison is made on primary values that are not rounded. The examples of the standard round intermediate values, so a hand calculation can differ in the last digits. Where a setting and its limit would print alike, both are printed with more decimals. | `standardText` | Table 1, column Setting Criteria; design rules, sections 9.4, 10.2 and 17.4 | `neutral` | false | Fixed. | with at least one calculated option | 28 |
+| `strict-comparison` | `optionsAndCriteria` | Strict comparison | A setting equal to its limit does not pass. Table 1 says "shall be set less than" for impedance and voltage settings and "greater than" for overcurrent settings. The comparison is made on primary values that are not rounded. A setting that differs from its limit by less than 0.0000000001 % of the limit counts as equal to it and does not pass: a difference that small is rounding of the computer arithmetic. The examples of the standard round intermediate values, so a hand calculation can differ in the last digits. Where a setting and its limit would print alike, both are printed with more decimals. | `standardText` | Table 1, column Setting Criteria; design rules, sections 9.4, 10.2 and 17.4 | `neutral` | false | Fixed. | with at least one calculated option | 28 |
 | `time-delay-not-credited` | `optionsAndCriteria` | Time delay gives no relief | The comparison of an option is made on the reach, the pickup or the voltage control setting of the element, whatever its time delay. A time dial, a definite time delay or a zone timer changes the outcome of no option other than Option 5b. The operating time decides in three places only: the test of Option 5b and the checks of Exclusions 6 and 7. | `standardText` | Table 1, column Setting Criteria; Application Guidelines, page 30 (field-forcing may last longer than the time delay of the relay); design rules, sections 9.1 and 10.2 | `neutral` | false | Fixed. For a time-delayed overcurrent element that allows an operator 15 minutes or more to respond, Exclusion 7 is claimed. | with at least one calculated option | 81 |
 | `verdict-by-any-met-option` | `optionsAndCriteria` | Verdict over the options | Where no option is elected, the element is compliant when its setting meets at least one option that could be calculated, Option 5b included. The met option with the largest margin is reported as governing. Among equal margins it is the more precise one: a "c" option before a "b" option, and a "b" option before the others. Where an option is elected, that option alone decides. An elected option that is not met makes the element non-compliant, also when another option is met. | `engineeringJudgement` | Attachment 1, Introduction (one of the Options of Table 1 is used for each element); design rules, section 10.3 (design decision D1) | `neutral` | false | An option elected for the element (design rules, section 16.4). | whose verdict was formed by section 10.3, with or without an elected option; with an override that needs a reason, in the run whose basis the element lists (section 22, rule 9) | 29, 69 |
 | `setting-compared-as-set` | `settingsAndRatios` | Setting compared as set | Under every option except Option 5b the setting is compared with the limit as it is set. The pickup tolerance and the time tolerance of the relay are not applied. No allowance is made for the measuring accuracy of the relay or for the accuracy of the current and voltage transformers. A setting is converted to primary quantities through the installed ratios alone. | `standardWorkedExample` | Table 1, column Setting Criteria; Application Guidelines, example calculations for Options 1a and 2a, pages 59, 60, 67 and 68; design rules, sections 10.2, 11.2 and 14.2 | `neutral` | false | Fixed. The user allows for tolerance in the setting itself. | with at least one calculated option other than Option 5b | 82 |
@@ -5699,7 +5720,7 @@ by a point that stays or in the table of the points that left.
 
 | # | Point | Basis record |
 | --- | --- | --- |
-| 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). | `strict-comparison` |
+| 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). A setting within `1e-10` % of its limit is equal to it, so that the last binary place of the arithmetic never decides an option (10.2). | `strict-comparison` |
 | 29 | Largest margin governs among met options; ties go to the more precise option. Where an option is elected, that option alone decides, also when another option is met (10.3, D1). | `verdict-by-any-met-option` |
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the user enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
 | 32 | Distance elements are tested along the ray of the load angle; for a mho through the origin this is the standard's formula. Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
