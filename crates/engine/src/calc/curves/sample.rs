@@ -646,7 +646,12 @@ mod tests {
             &[(1.2, 70.0), (2.0, 11.0), (10.0, 0.7)],
             &[(1.2, 50.0), (2.0, 8.0), (10.0, 0.5)],
         );
-        let fastest = fastest_of(&curve, 1000.0, &percent(10.0), None);
+        // The time tolerance is entered and is not applied to pointsLower.
+        let entered = TimeTolerance {
+            minus_percent: Some(20.0),
+            minus_seconds: Some(1.5),
+        };
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0), Some(&entered));
         let found = pairs(&fastest_series(&fastest).unwrap());
         assert_eq!(found.len(), 5);
         close(found[0].0, 927.0);
@@ -667,7 +672,7 @@ mod tests {
             no_trip_multiple: Some(12.0),
             must_trip_multiple: Some(13.0),
         };
-        let fastest = fastest_of(&curve, 1000.0, &band, None);
+        let fastest = fastest_of(&curve, 1000.0, &band, Some(&entered));
         let found = pairs(&fastest_series(&fastest).unwrap());
         assert_eq!(found.len(), 2);
         close(found[0].0, 12_360.0);

@@ -1,7 +1,7 @@
 //! Pickup and time tolerances, lowest pickup and fastest operating time:
 //! architecture 14.2.
 
-use crate::model::{CurveFamily, OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance};
+use crate::model::{OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance};
 
 use super::compare::is_above;
 use super::custom::{CustomCurve, CustomReading};
@@ -254,7 +254,7 @@ pub enum FastestBasis {
     /// A `custom` curve with `pointsLower`: the time read from
     /// `pointsLower` at `I / I_pickup`, the time of its first point at
     /// every lower multiple, 0 s above its last point. The time tolerance
-    /// is not applied and not read.
+    /// is entered and is not applied.
     LowerPoints {
         /// The points of `pointsLower` (multiples of the pickup setting,
         /// seconds).
@@ -613,6 +613,12 @@ mod tests {
         .expect("usable inputs")
     }
 
+    /// A time tolerance entered as zero in both terms.
+    const NO_TOLERANCE: TimeTolerance = TimeTolerance {
+        minus_percent: Some(0.0),
+        minus_seconds: Some(0.0),
+    };
+
     fn with_lower(points: &[(f64, f64)], lower: &[(f64, f64)]) -> TimeCurve {
         let mut curve = custom(points);
         curve.points_lower = lower
@@ -885,15 +891,35 @@ mod tests {
             paths(&error),
             vec!["function.curve", "pickupTolerance", "timeTolerance"]
         );
-        // An unusable curve with `pointsLower`: the time tolerance will
-        // not be read and is not asked for.
+        // A curve with `pointsLower` is time-delayed like any other: the
+        // time tolerance is asked for (architecture 14.4), whether the
+        // curve can be used or not.
         let unusable = with_lower(&[(0.5, 10.0)], &[(1.2, 5.0)]);
         let error =
             FastestCharacteristic::new(Some(&unusable), None, 500.0, None, None).unwrap_err();
         assert_eq!(
             paths(&error),
-            vec!["function.curve.points[0].multiple", "pickupTolerance"]
+            vec![
+                "function.curve.points[0].multiple",
+                "pickupTolerance",
+                "timeTolerance"
+            ]
         );
+        let usable = with_lower(&[(1.5, 10.0)], &[(1.2, 5.0)]);
+        let one_term = TimeTolerance {
+            minus_percent: Some(0.0),
+            minus_seconds: None,
+        };
+        let error = FastestCharacteristic::new(
+            Some(&usable),
+            None,
+            500.0,
+            Some(&percent(5.0, 5.0)),
+            Some(&one_term),
+        )
+        .unwrap_err();
+        assert!(error.is_missing_only());
+        assert_eq!(paths(&error), vec!["timeTolerance.minusSeconds"]);
         // A definite time that is not entered: not known to be 0 s.
         let no_delay = TimeCurve {
             family: F::DefiniteTime,
@@ -1049,7 +1075,7 @@ mod tests {
             &[(1.05, 60.0), (1.5, 4.0)],
             &[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)],
         );
-        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), None);
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&NO_TOLERANCE));
         assert_eq!(fastest_time(&fastest, 1000.0), 50.0);
         // Above the last nominal point (1.5) the lower list still reads.
         assert_eq!(fastest_time(&fastest, 2000.0), 9.0);
@@ -1063,7 +1089,7 @@ mod tests {
             &[(1.5, 100.0), (3.0, 20.0), (10.0, 2.0)],
             &[(1.5, 120.0), (3.0, 24.0)],
         );
-        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), None);
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&NO_TOLERANCE));
         assert_eq!(fastest_time(&fastest, 3000.0), 24.0);
     }
 
@@ -1078,8 +1104,10 @@ mod tests {
             &[(1.2, 70.0), (2.0, 11.0), (10.0, 0.7)],
             &[(1.2, 50.0), (2.0, 8.0), (10.0, 0.5)],
         );
-        // The time tolerance is not read with pointsLower.
-        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), None);
+        // The time tolerance is entered and is not applied: the times are
+        // those of pointsLower whatever its two terms are.
+        let entered = time_tolerance(20.0, 1.5);
+        let fastest = fastest_of(&curve, 1000.0, &percent(10.0, 10.0), Some(&entered));
         assert!(matches!(fastest.basis(), FastestBasis::LowerPoints { .. }));
         close(fastest.lowest_pickup().current, 900.0);
         assert_eq!(
@@ -1123,7 +1151,7 @@ mod tests {
             &[(1.02, 900.0), (1.5, 100.0), (8.0, 2.0)],
             &[(1.02, 600.0), (1.5, 60.0), (8.0, 1.0)],
         );
-        let fastest = fastest_of(&curve, 1000.0, &band(1.2, 1.3), None);
+        let fastest = fastest_of(&curve, 1000.0, &band(1.2, 1.3), Some(&NO_TOLERANCE));
         close(fastest.lowest_pickup().current, 1200.0);
         // 400 s is passed between 1.02 and 1.5 times 1000 A, below 1200 A.
         assert_eq!(
