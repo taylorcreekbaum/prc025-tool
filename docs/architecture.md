@@ -291,7 +291,10 @@ types are generated from the Rust types with ts-rs):
 | `engineering_basis_markdown()` | The document `docs/engineering-basis.md` as Markdown, rendered from `catalog()` (section 22.6). |
 
 `evaluate` is deterministic: the same project gives the same evaluation,
-byte for byte, on every platform.
+byte for byte, on every platform. The arithmetic that makes this hold is
+that of section 9.4: the four operations and the square root of IEEE 754,
+every other function from the crate `libm` at the version pinned in
+`Cargo.lock`, and nothing from the mathematics library of the platform.
 
 ## 3. Electrical nodes
 
@@ -2332,6 +2335,17 @@ value is not accepted. For an asynchronous resource the basis is
 
 Numerical policy: IEEE 754 double precision from inputs to limits; exact
 `sqrt(3)`; angles by `atan2`; nothing is rounded before the comparison.
+The four operations and the square root are those of IEEE 754, which every
+platform rounds in the same way. Every other function (logarithm,
+exponential, sine, cosine, arctangent, hypotenuse) is taken from the crate
+`libm` at the version pinned in `Cargo.lock`, through the one module
+`calc/math.rs` of the engine. Nothing is taken from the mathematics library
+of the platform, whose last binary place differs from one platform to
+another: the test `no_function_of_the_platform_library_is_called` reads the
+source files of the engine and fails when such a call is found. A decimal
+number of a project file is read as the double nearest to it (`serde_json`
+with its feature `float_roundtrip`), so that a number the tool has written
+is read back unchanged.
 Double precision leaves an error in the last binary place of a value.
 Section 10.2 says when a setting and its limit are equal, so that this
 error never decides an option.

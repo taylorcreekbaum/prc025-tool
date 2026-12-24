@@ -375,6 +375,68 @@ mod tests {
         assert!(hypot(f64::NAN, 1.0).is_nan());
     }
 
+    /// Rules, section 9.4: a decimal of a project file is read as the
+    /// double nearest to it. `serde_json` does so with its feature
+    /// `float_roundtrip`, which the manifest of the engine switches on;
+    /// without it each of these numbers arrives one unit in the last place
+    /// away, on every platform alike. The first two
+    /// are typed numbers, the third is the shortest decimal of a double,
+    /// as the tool writes it. Bit patterns: the nearest double by exact
+    /// fractions.
+    #[test]
+    fn a_decimal_of_a_project_file_is_read_as_the_nearest_double() {
+        for (text, bits) in [
+            ("0.9999999999999999", 0x3fef_ffff_ffff_ffff_u64),
+            ("95.00000000000001", 0x4057_c000_0000_0001),
+            ("9473.172854988217", 0x40c2_8096_201c_bcac),
+            ("0.0009467701926850975", 0x3f4f_0615_81d8_30c8),
+            ("5.8877042033843395e15", 0x4334_ead5_f595_d614),
+            ("0.011952363187073455", 0x3f88_7a7b_07fc_b66c),
+        ] {
+            // As a project file is read: first into a `Value`.
+            let value: serde_json::Value = serde_json::from_str(text).unwrap();
+            assert_eq!(value.as_f64().map(f64::to_bits), Some(bits), "{text}");
+            let direct: f64 = serde_json::from_str(text).unwrap();
+            assert_eq!(direct.to_bits(), bits, "{text}");
+            // What is written is read back as the same double.
+            let written = serde_json::to_string(&direct).unwrap();
+            let back: f64 = serde_json::from_str(&written).unwrap();
+            assert_eq!(back.to_bits(), bits, "{text} written as {written}");
+        }
+    }
+
+    /// The rules say what is used (sections 2 and 9.4), and what they say
+    /// is what is here: the crate, the version of `Cargo.lock` for which
+    /// the bit patterns above were taken, this module, the test that reads
+    /// the sources and the feature of `serde_json`.
+    #[test]
+    fn the_rules_name_what_is_used() {
+        let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let rules = flat(include_str!("../../../../docs/architecture.md"));
+        for sentence in [
+            "The four operations and the square root are those of IEEE 754",
+            "is taken from the crate `libm` at the version pinned in `Cargo.lock`, through the one module `calc/math.rs` of the engine",
+            "Nothing is taken from the mathematics library of the platform",
+            "the test `no_function_of_the_platform_library_is_called` reads the source files of the engine",
+            "is read as the double nearest to it (`serde_json` with its feature `float_roundtrip`)",
+            "every other function from the crate `libm` at the version pinned in `Cargo.lock`, and nothing from the mathematics library of the platform",
+        ] {
+            assert!(rules.contains(sentence), "the rules no longer say: {sentence}");
+        }
+        // The version the tables of this file were taken with. When it
+        // moves, the tables and the pinned results of the kernels are
+        // taken again and compared with the true values before they are
+        // changed.
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let lock = flat(&std::fs::read_to_string(root.join("Cargo.lock")).unwrap());
+        assert!(
+            lock.contains("name = \"libm\" version = \"0.2.16\""),
+            "Cargo.lock pins another version of libm"
+        );
+        let manifest = std::fs::read_to_string(root.join("crates/engine/Cargo.toml")).unwrap();
+        assert!(manifest.contains("features = [\"float_roundtrip\"]"));
+    }
+
     /// The source files of the engine below `directory`, tests included.
     fn sources(directory: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(directory).unwrap() {

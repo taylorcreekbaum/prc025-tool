@@ -6,9 +6,14 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Every elementary function of the engine other than the four operations and
+# the square root, through `calc::math` (docs/architecture.md, section 9.4).
 libm = "0.2"
 serde.workspace = true
-serde_json.workspace = true
+# `float_roundtrip`: a decimal of a project file is read as the double
+# nearest to it (section 9.4). Without it about one number in ten of those
+# the tool itself writes comes back one unit in the last place away.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 serde_path_to_error = "0.1"
 thiserror.workspace = true
 ts-rs = "12"
