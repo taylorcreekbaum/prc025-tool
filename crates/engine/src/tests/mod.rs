@@ -6465,13 +6465,18 @@ struct StatedElement<'a> {
     claimed: Option<ExclusionId>,
 }
 
-/// The connectivity pass of architecture 5.4, item 2, read from the
-/// project (the branches of architecture 3.1): the generating units that
-/// reach no grid symbol also with the UATs joined, and those that reach one
-/// only with the UATs joined; each in file order.
-fn unplaced_units(project: &Project) -> (Vec<String>, Vec<String>) {
+/// A terminal of the diagram: a node and one of its ports. Every port of a
+/// bus is one terminal.
+type Terminal = (String, String);
+
+/// The branches of architecture 3.1 as pairs of terminals that conduct: the
+/// power edges, and inside a symbol the line, the CT, the breaker that is
+/// not drawn open and the transformer. A transformer of role `uat` joins
+/// its windings only with `uats_joined` (architecture 5.4, item 1). The
+/// devices of `cut` join nothing: they are the CTs of a cut, removed
+/// (architecture 5.2).
+fn branches(project: &Project, uats_joined: bool, cut: &[String]) -> Vec<[Terminal; 2]> {
     let kind = |id: &str| project.nodes.iter().find(|n| n.id == id).map(|n| &n.component);
-    // Every port of a bus is one terminal.
     let terminal = |end: &PortRef| {
         let port = match kind(&end.node) {
             Some(Component::Bus(_)) => String::new(),
@@ -6479,50 +6484,88 @@ fn unplaced_units(project: &Project) -> (Vec<String>, Vec<String>) {
         };
         (end.node.clone(), port)
     };
+    let mut joined: Vec<[Terminal; 2]> = (project.edges.iter())
+        .filter(|edge| edge.kind == EdgeKind::Power)
+        .map(|edge| [terminal(&edge.from), terminal(&edge.to)])
+        .collect();
+    for node in (project.nodes.iter()).filter(|node| !cut.contains(&node.id)) {
+        let conducts =
+            |role: Option<TransformerRole>| role != Some(TransformerRole::Uat) || uats_joined;
+        let ports: &[&str] = match &node.component {
+            Component::Line(_) | Component::Ct(_) => &["a", "b"],
+            Component::Breaker(breaker) if !breaker.normally_open => &["a", "b"],
+            Component::Transformer2W(transformer) if conducts(transformer.role) => &["hv", "lv"],
+            Component::Transformer3W(transformer) if conducts(transformer.role) => {
+                &["w1", "w2", "w3"]
+            }
+            _ => &[],
+        };
+        for pair in ports.windows(2) {
+            joined.push([
+                (node.id.clone(), pair[0].to_string()),
+                (node.id.clone(), pair[1].to_string()),
+            ]);
+        }
+    }
+    joined
+}
+
+/// The terminals of the grid symbols.
+fn grid_terminals(project: &Project) -> BTreeSet<Terminal> {
+    (project.nodes.iter())
+        .filter(|n| matches!(n.component, Component::Grid(_)))
+        .map(|n| (n.id.clone(), "t".to_string()))
+        .collect()
+}
+
+/// Every terminal that the branches connect to one of `start`.
+fn reached_from(joined: &[[Terminal; 2]], start: BTreeSet<Terminal>) -> BTreeSet<Terminal> {
+    let mut reached = start;
+    loop {
+        let before = reached.len();
+        for [a, b] in joined {
+            if reached.contains(a) || reached.contains(b) {
+                reached.insert(a.clone());
+                reached.insert(b.clone());
+            }
+        }
+        if reached.len() == before {
+            return reached;
+        }
+    }
+}
+
+/// The part behind a cut (architecture 5.3), read from the project: with
+/// the devices of the cut removed from the study network, the terminals
+/// that are connected to a terminal of a cut device and reach no grid
+/// symbol. `None` where the cut does not split: every terminal of the cut
+/// devices reaches a grid symbol, or none does (the CTs on the neutral lead
+/// of a unit, which measure that unit alone by architecture 5.2, are of
+/// the second kind).
+fn part_behind(project: &Project, cut: &[String]) -> Option<BTreeSet<Terminal>> {
+    let joined = branches(project, false, cut);
+    let toward_grid = reached_from(&joined, grid_terminals(project));
+    let ends: Vec<Terminal> = (cut.iter())
+        .flat_map(|id| ["a", "b"].map(|port| (id.clone(), port.to_string())))
+        .collect();
+    let away: BTreeSet<Terminal> = (ends.iter())
+        .filter(|end| !toward_grid.contains(*end))
+        .cloned()
+        .collect();
+    if away.is_empty() || away.len() == ends.len() {
+        return None;
+    }
+    Some(reached_from(&joined, away))
+}
+
+/// The connectivity pass of architecture 5.4, item 2, read from the
+/// project (the branches of architecture 3.1): the generating units that
+/// reach no grid symbol also with the UATs joined, and those that reach one
+/// only with the UATs joined; each in file order.
+fn unplaced_units(project: &Project) -> (Vec<String>, Vec<String>) {
     let connected = |uats_joined: bool| -> BTreeSet<String> {
-        let mut joined: Vec<[(String, String); 2]> = (project.edges.iter())
-            .filter(|edge| edge.kind == EdgeKind::Power)
-            .map(|edge| [terminal(&edge.from), terminal(&edge.to)])
-            .collect();
-        for node in &project.nodes {
-            let conducts = |role: Option<TransformerRole>| {
-                role != Some(TransformerRole::Uat) || uats_joined
-            };
-            let ports: &[&str] = match &node.component {
-                Component::Line(_) | Component::Ct(_) => &["a", "b"],
-                Component::Breaker(breaker) if !breaker.normally_open => &["a", "b"],
-                Component::Transformer2W(transformer) if conducts(transformer.role) => {
-                    &["hv", "lv"]
-                }
-                Component::Transformer3W(transformer) if conducts(transformer.role) => {
-                    &["w1", "w2", "w3"]
-                }
-                _ => &[],
-            };
-            for pair in ports.windows(2) {
-                joined.push([
-                    (node.id.clone(), pair[0].to_string()),
-                    (node.id.clone(), pair[1].to_string()),
-                ]);
-            }
-        }
-        let mut reached: BTreeSet<(String, String)> = (project.nodes.iter())
-            .filter(|n| matches!(n.component, Component::Grid(_)))
-            .map(|n| (n.id.clone(), "t".to_string()))
-            .collect();
-        loop {
-            let before = reached.len();
-            for [a, b] in &joined {
-                if reached.contains(a) || reached.contains(b) {
-                    reached.insert(a.clone());
-                    reached.insert(b.clone());
-                }
-            }
-            if reached.len() == before {
-                break;
-            }
-        }
-        (reached.into_iter())
+        let joined = branches(project, uats_joined, &[]);
+        (reached_from(&joined, grid_terminals(project)).into_iter())
             .filter(|(_, port)| port == "t")
             .map(|(node, _)| node)
             .collect()
@@ -7408,12 +7451,141 @@ fn check_basis_keys(
         rule == Some(6) && split == Some(SplitOutcome::BothSidesReachGrid),
         "that row 6 decides although its cut does not split: it is on one of several export paths",
     );
-    let devices = "choice:reactive-devices-with-synchronous";
-    if listed(devices) {
-        let synchronous = |id: &String| {
-            (project.nodes.iter())
-                .any(|n| n.id == *id && matches!(n.component, Component::SyncGenerator(_)))
+    // The outcome of the cut is what makes the element one on several
+    // export paths: it is stated with the choice.
+    assert!(
+        !listed(paths) || split.is_some(),
+        "{at}: {paths} is listed, and the outcome of the cut is not stated (split; architecture 5.3)"
+    );
+
+    // What the drawing shows of the part behind the element (architecture
+    // 5.3 and 5.4): the cut is that of the devices the expectation states,
+    // otherwise of the CTs wired to the current inputs of the element.
+    let cut_devices: Vec<String> = match expectation.get("cutDeviceIds") {
+        Some(stated) => strings(stated),
+        None => (project.edges.iter())
+            .filter(|edge| {
+                edge.kind == EdgeKind::Signal
+                    && edge.to.node == owner.id
+                    && current_inputs.iter().any(|input| input.id == edge.to.port)
+            })
+            .map(|edge| edge.from.node.clone())
+            .collect(),
+    };
+    let part = Some(&cut_devices)
+        .filter(|cut| !cut.is_empty())
+        .and_then(|cut| part_behind(project, cut));
+    let raised = expectation.get("diagnostics").map(strings);
+    let raises = |code: &str| raised.iter().flatten().any(|raised| raised == code);
+    let every_diagnostic = expectation.get("diagnosticsComplete") == Some(&json!(true));
+
+    // `open-device-bounds-element` (architecture 5.4, item 3): a breaker
+    // drawn open that is no device of the cut, with one terminal in the
+    // part behind and the other outside it.
+    if let Some(part) = &part {
+        let on_boundary: Vec<&str> = (project.nodes.iter())
+            .filter(|n| {
+                matches!(&n.component, Component::Breaker(breaker) if breaker.normally_open)
+                    && !cut_devices.contains(&n.id)
+                    && (["a", "b"].iter())
+                        .filter(|port| part.contains(&(n.id.clone(), port.to_string())))
+                        .count()
+                        == 1
+            })
+            .map(|n| n.id.as_str())
+            .collect();
+        let code = "open-device-bounds-element";
+        assert!(
+            on_boundary.is_empty() || !every_diagnostic || raises(code),
+            "{at}: {code} is raised: {} is drawn open with one terminal in the part behind the element and the other outside it (architecture 5.4, item 3)",
+            on_boundary.join(", ")
+        );
+        assert!(
+            !on_boundary.is_empty() || !raises(code),
+            "{at}: {code} is stated, and no breaker drawn open has one terminal in the part behind the element and the other outside it"
+        );
+    }
+
+    // `ct-ratio-mismatch` (architecture 11.3, item 1): the ratio
+    // programmed for a current input of the element differs from that of a
+    // CT wired to it, by more than one part in a million of the larger.
+    // The Warning stays on an element that is evaluated on the installed
+    // ratio, and is stated on no element whose ratios are equal.
+    let ratio = |primary: Option<f64>, secondary: Option<f64>| match (primary, secondary) {
+        (Some(primary), Some(secondary)) if secondary > 0.0 => Some(primary / secondary),
+        _ => None,
+    };
+    let mut ratios_known = true;
+    let mut ct_mismatch = false;
+    for input in &current_inputs {
+        let InputConfig::Current(config) = &input.config else {
+            continue;
         };
+        let programmed = ratio(config.ct_primary_a, config.ct_secondary_a);
+        let wired = (project.edges.iter())
+            .filter(|edge| {
+                edge.kind == EdgeKind::Signal
+                    && edge.to.node == owner.id
+                    && edge.to.port == input.id
+            })
+            .filter_map(|edge| project.nodes.iter().find(|n| n.id == edge.from.node));
+        for node in wired {
+            let Component::Ct(ct) = &node.component else {
+                continue;
+            };
+            match (programmed, ratio(ct.primary_a, ct.secondary_a)) {
+                (Some(programmed), Some(installed)) => {
+                    ct_mismatch |=
+                        (programmed - installed).abs() > 1e-6 * programmed.max(installed);
+                }
+                _ => ratios_known = false,
+            }
+        }
+    }
+    let verdict = matches!(status, Some(Status::Compliant | Status::NonCompliant));
+    assert!(
+        !(ct_mismatch && every_diagnostic && verdict) || raises("ct-ratio-mismatch"),
+        "{at}: ct-ratio-mismatch is raised: the CT ratio programmed for an input of the element is not that of the CT wired to it (architecture 11.3)"
+    );
+    assert!(
+        ct_mismatch || !ratios_known || !raises("ct-ratio-mismatch"),
+        "{at}: ct-ratio-mismatch is stated, and the CT ratio programmed for every input of the element is that of the CT wired to it"
+    );
+
+    // `reactive-devices-with-synchronous` (architecture 22.2, table of the
+    // elements a choice affected): an element with a reactive device in its
+    // part behind and an evaluated configuration in which only synchronous
+    // units are in service behind it. The resources of a plant are in
+    // service in every configuration (architecture 7, item 5), so that
+    // configuration exists exactly where every unit behind is synchronous.
+    // The key is held in both directions where the drawing gives the part
+    // behind and no applied override replaces the generation.
+    let devices = "choice:reactive-devices-with-synchronous";
+    let synchronous = |id: &String| {
+        (project.nodes.iter())
+            .any(|n| n.id == *id && matches!(n.component, Component::SyncGenerator(_)))
+    };
+    let device_behind = part.as_ref().map(|part| {
+        project.nodes.iter().any(|n| {
+            matches!(n.component, Component::ReactiveDevice(_))
+                && part.iter().any(|(node, _)| *node == n.id)
+        })
+    });
+    let synchronous_alone = (behind.as_ref())
+        .is_some_and(|behind| !behind.is_empty() && behind.iter().all(synchronous));
+    if applied.is_none() {
+        required(
+            devices,
+            device_behind == Some(true) && synchronous_alone && listed("configurations"),
+            "with a reactive device in its part behind and an evaluated configuration in which only synchronous units are in service behind it",
+        );
+        refused(
+            devices,
+            device_behind == Some(false),
+            "no reactive device is in the part behind the element",
+        );
+    }
+    if listed(devices) {
         assert!(
             reactive_device && listed("configurations"),
             "{at}: {devices} is listed on an element with a reactive device in its part behind and an evaluated configuration"
@@ -7431,8 +7603,6 @@ fn check_basis_keys(
             .find(|choice| choice.id.to_string() == "reactive-devices-with-synchronous")
             .is_some_and(|choice| any(&|option| choice.affects.iter().any(|o| o == option)));
         let info = "reactive-device-not-in-synchronous-criterion";
-        let raised = expectation.get("diagnostics").map(strings);
-        let raises = |code: &str| raised.iter().flatten().any(|raised| raised == code);
         match state.as_str() {
             // Left out: no criterion of an element with synchronous units
             // alone behind it includes the device, and the Info names it.
