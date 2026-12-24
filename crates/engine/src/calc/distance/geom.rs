@@ -1,10 +1,11 @@
-//! Plane geometry of the distance kernel: points, sets of intervals on a ray
-//! and the crossings of a ray with the primitive regions of architecture
-//! 12.1 (disc, strip, polygon).
+//! Plane geometry of the distance kernel: points, rays, sets of intervals on
+//! a ray and the crossings of a ray with the regions of architecture 12.1
+//! (disc, strip, polygon).
 //!
-//! Everything here is private to the kernel. Lengths are in relay ohms,
-//! angles in radians unless a name ends in `_deg`.
+//! Everything here is private to the kernel. Angles are in degrees. No
+//! function compares with a tolerance.
 
+use super::trig::sin_cos_deg;
 use super::Point;
 
 /// A closed interval `[lo, hi]` of distances along a ray, `lo <= hi`. `hi`
@@ -47,7 +48,7 @@ impl Point {
     }
 
     pub(super) fn norm(self) -> f64 {
-        self.r.hypot(self.x)
+        self.dot(self).sqrt()
     }
 
     /// The vector turned by +90 degrees (counter-clockwise).
@@ -59,19 +60,25 @@ impl Point {
         self.r.is_finite() && self.x.is_finite()
     }
 
-    /// Angle from the +R axis in degrees, in (-180, 180]. 0 for the origin.
-    pub(super) fn arg_deg(self) -> f64 {
-        if self.r == 0.0 && self.x == 0.0 {
-            0.0
+    /// A measure of the direction of the vector that grows with its angle:
+    /// 0 on the +R axis, 1 on +X, 2 on -R, 3 on -X, below 4. It orders
+    /// directions without an inverse tangent. The vector must not be zero.
+    pub(super) fn turn(self) -> f64 {
+        let t = self.x / (self.r.abs() + self.x.abs());
+        if self.r < 0.0 {
+            2.0 - t
+        } else if self.x < 0.0 {
+            4.0 + t
         } else {
-            norm_deg(self.x.atan2(self.r).to_degrees())
+            t
         }
     }
 }
 
-/// An angle in degrees brought into (-180, 180]. Exact: the remainder and
-/// the one addition or subtraction of 360 are exact in binary floating
-/// point. The argument must be finite.
+/// An angle in degrees brought into (-180, 180], the range in which
+/// `arg(Z)` of architecture 12.1 is measured. Exact: the remainder and the
+/// one addition or subtraction of 360 are exact in binary floating point.
+/// The argument must be finite.
 pub(super) fn norm_deg(deg: f64) -> f64 {
     let m = deg % 360.0;
     if m > 180.0 {
@@ -83,22 +90,61 @@ pub(super) fn norm_deg(deg: f64) -> f64 {
     }
 }
 
-/// Unit vector at `deg` degrees from the +R axis. The four axis directions
-/// are exact, so that a characteristic at 90 degrees has no spurious
-/// resistive component of the order of 1e-16.
+/// Unit vector at `deg` degrees from the +R axis.
 pub(super) fn unit(deg: f64) -> Point {
-    let d = norm_deg(deg);
-    if d == 0.0 {
-        Point::new(1.0, 0.0)
-    } else if d == 90.0 {
-        Point::new(0.0, 1.0)
-    } else if d == 180.0 {
-        Point::new(-1.0, 0.0)
-    } else if d == -90.0 {
-        Point::new(0.0, -1.0)
-    } else {
-        let a = d.to_radians();
-        Point::new(a.cos(), a.sin())
+    let (sin, cos) = sin_cos_deg(deg);
+    Point::new(cos, sin)
+}
+
+/// A direction of the plane, as an angle and as a unit vector.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Axis {
+    pub deg: f64,
+    pub e: Point,
+}
+
+impl Axis {
+    pub(super) fn at(deg: f64) -> Self {
+        Self { deg, e: unit(deg) }
+    }
+}
+
+/// A ray from the origin.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Ray {
+    /// Unit vector along the ray.
+    pub u: Point,
+    /// Angle of the ray in (-180, 180], when the ray was given by its angle.
+    pub theta: Option<f64>,
+}
+
+impl Ray {
+    /// The ray at `theta_deg` degrees, which must be finite.
+    pub(super) fn at(theta_deg: f64) -> Self {
+        let theta = norm_deg(theta_deg);
+        Self {
+            u: unit(theta),
+            theta: Some(theta),
+        }
+    }
+
+    /// The ray along the vector `v`, which must not be zero.
+    pub(super) fn along(v: Point) -> Self {
+        Self {
+            u: v.scaled(1.0 / v.norm()),
+            theta: None,
+        }
+    }
+
+    /// `(sin, cos)` of the angle from the ray to `axis`. For a ray given by
+    /// its angle they are taken of the difference of the two angles, so
+    /// that the reach of a mho through the origin is
+    /// `reach x cos(MTA - theta)` as architecture 12.2 writes it.
+    pub(super) fn angle_to(&self, axis: &Axis) -> (f64, f64) {
+        match self.theta {
+            Some(theta) => sin_cos_deg(axis.deg - theta),
+            None => (self.u.cross(axis.e), self.u.dot(axis.e)),
+        }
     }
 }
 
@@ -106,7 +152,7 @@ pub(super) fn unit(deg: f64) -> Point {
 // Sets of intervals
 // ---------------------------------------------------------------------------
 
-/// Sorts spans and merges those that overlap or touch.
+/// Sorts spans and merges those that overlap or share an end point.
 pub(super) fn normalise(mut spans: Vec<Span>) -> Vec<Span> {
     spans.retain(|s| s.0 <= s.1);
     spans.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -148,13 +194,13 @@ pub(super) fn intersect(a: &[Span], b: &[Span]) -> Vec<Span> {
     normalise(out)
 }
 
-/// The part of a span at `rho >= 0`; a span that ends within `tol` behind
-/// the origin touches it.
-fn forward_part(lo: f64, hi: f64, tol: f64) -> Option<Span> {
-    if hi < -tol {
+/// The part of the span `[lo, hi]` at `rho >= 0`.
+fn forward_part(lo: f64, hi: f64) -> Option<Span> {
+    if hi < 0.0 {
         None
     } else {
-        Some((lo.max(0.0), hi.max(0.0)))
+        // Adding zero turns a negative zero into a positive one.
+        Some((lo.max(0.0) + 0.0, hi + 0.0))
     }
 }
 
@@ -162,7 +208,9 @@ fn forward_part(lo: f64, hi: f64, tol: f64) -> Option<Span> {
 // Disc
 // ---------------------------------------------------------------------------
 
-/// A disc written as `F(P) = a |P|^2 + b . P + c < 0` with `a > 0`.
+/// A disc written as `F(P) = a |P|^2 + b . P + c <= 0` with `a > 0`, where
+/// `b = along e + across w` for the unit vector `e` of an axis and `w`, the
+/// same vector turned by -90 degrees.
 ///
 /// Centre `-b / (2a)`, radius `g / (2a)` with `g = sqrt(|b|^2 - 4 a c)`.
 /// The form stays well conditioned when the circle is very large (lens with
@@ -171,26 +219,36 @@ fn forward_part(lo: f64, hi: f64, tol: f64) -> Option<Span> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Disc {
     pub a: f64,
-    pub b: Point,
+    pub along: f64,
+    pub across: f64,
     pub c: f64,
-    /// `sqrt(|b|^2 - 4 a c)`: the length of the gradient of `F` on the
-    /// circle, so that `F(P) / g` is the distance of a nearby point `P` from
-    /// the circle. Given by the caller, who knows it without cancellation
-    /// (it is the length of the chord `Z_R Z_F` for every shape of
-    /// architecture 12.1).
+    /// `sqrt(|b|^2 - 4 a c)`, given by the caller, who knows it without
+    /// cancellation (it is the length of the chord `Z_R Z_F` for every
+    /// shape of architecture 12.1).
     pub g: f64,
+    /// `b` as a vector.
+    pub b: Point,
 }
 
 impl Disc {
-    /// Builds the disc; `None` when a coefficient is not finite or `a` or
-    /// `g` is not greater than zero.
-    pub(super) fn new(a: f64, b: Point, c: f64, g: f64) -> Option<Self> {
-        let ok = a > 0.0 && a.is_finite() && b.is_finite() && c.is_finite() && g > 0.0 && g.is_finite();
-        ok.then_some(Self { a, b, c, g })
-    }
-
-    pub(super) fn value(&self, p: Point) -> f64 {
-        self.a * p.dot(p) + self.b.dot(p) + self.c
+    /// Builds the disc on the axis with unit vector `e`; `None` when a
+    /// coefficient, the centre or the radius is not finite, or `a` or `g`
+    /// is not greater than zero.
+    pub(super) fn new(a: f64, along: f64, across: f64, c: f64, g: f64, e: Point) -> Option<Self> {
+        let w = Point::new(e.x, -e.r);
+        let disc = Self {
+            a,
+            along,
+            across,
+            c,
+            g,
+            b: e.scaled(along).plus(w.scaled(across)),
+        };
+        let ok = a > 0.0
+            && g > 0.0
+            && [a, along, across, c, g, disc.radius()].iter().all(|v| v.is_finite())
+            && disc.center().is_finite();
+        ok.then_some(disc)
     }
 
     pub(super) fn center(&self) -> Point {
@@ -201,22 +259,17 @@ impl Disc {
         0.5 * self.g / self.a
     }
 
-    /// Strictly inside, as the rule is written.
-    pub(super) fn inside(&self, p: Point) -> bool {
-        self.value(p) < 0.0
+    /// In the disc or on its circle.
+    pub(super) fn holds(&self, p: Point) -> bool {
+        self.a * p.dot(p) + self.b.dot(p) + self.c <= 0.0
     }
 
-    /// Inside or within `tol` of the circle.
-    pub(super) fn inside_or_on(&self, p: Point, tol: f64) -> bool {
-        self.value(p) <= tol * self.g
-    }
-
-    /// The part of the ray `rho u`, `rho >= 0`, in the closed disc. A ray
-    /// that passes the circle within `tol` touches it at one point.
-    pub(super) fn on_ray(&self, u: Point, tol: f64) -> Option<Span> {
-        // F(rho u) = a rho^2 + b rho + c with u a unit vector.
+    /// The part of a ray in the closed disc; `sin_d` and `cos_d` are the
+    /// sine and cosine of the angle from the ray to the axis of the disc.
+    pub(super) fn on_ray(&self, sin_d: f64, cos_d: f64) -> Option<Span> {
+        // F(rho u) = a rho^2 + b rho + c along the unit vector u.
         let a = self.a;
-        let b = self.b.dot(u);
+        let b = self.along * cos_d + self.across * sin_d;
         let c = self.c;
         let discriminant = if c <= 0.0 {
             // The origin is inside the circle or on it: b^2 - 4ac is a sum
@@ -229,26 +282,16 @@ impl Disc {
             // k = |u x b| = 2a x (distance of the centre from the line of
             // the ray), b^2 - 4ac = g^2 - k^2, which is formed without
             // cancellation as (g - k)(g + k).
-            let k = u.cross(self.b).abs();
+            let k = (self.along * sin_d - self.across * cos_d).abs();
             if k > self.g {
-                // The line misses the circle by (k - g) / (2a).
-                return if k - self.g <= 2.0 * a * tol {
-                    let rho = -b / (2.0 * a);
-                    forward_part(rho, rho, tol)
-                } else {
-                    None
-                };
+                return None;
             }
             (self.g - k) * (self.g + k)
         };
         // Roots without cancellation: q carries the larger magnitude.
         let q = -0.5 * (b + discriminant.sqrt().copysign(b));
-        let (r1, r2) = if q == 0.0 {
-            (0.0, 0.0)
-        } else {
-            (q / a, c / q)
-        };
-        forward_part(r1.min(r2), r1.max(r2), tol)
+        let (r1, r2) = if q == 0.0 { (0.0, 0.0) } else { (q / a, c / q) };
+        forward_part(r1.min(r2), r1.max(r2))
     }
 }
 
@@ -256,44 +299,34 @@ impl Disc {
 // Strip
 // ---------------------------------------------------------------------------
 
-/// The strip `lo < n . P < hi` between two parallel lines, `n` a unit
-/// normal and `lo < hi`.
+/// The strip `|n . P| <= half` between two parallel lines at the same
+/// distance on either side of the origin; `n` is a unit normal, `half > 0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Strip {
     pub n: Point,
-    pub lo: f64,
-    pub hi: f64,
+    pub half: f64,
 }
 
-/// A ray whose direction makes less than this sine with the lines of a
-/// strip is treated as parallel to them. Its crossing would lie more than
-/// 1e14 strip widths away, beyond every characteristic.
-const PARALLEL_SINE: f64 = 1.0e-14;
-
 impl Strip {
-    pub(super) fn inside(&self, p: Point) -> bool {
-        let s = self.n.dot(p);
-        self.lo < s && s < self.hi
-    }
-
-    pub(super) fn inside_or_on(&self, p: Point, tol: f64) -> bool {
-        let s = self.n.dot(p);
-        self.lo - tol <= s && s <= self.hi + tol
-    }
-
-    /// The part of the ray `rho u`, `rho >= 0`, in the closed strip.
-    pub(super) fn on_ray(&self, u: Point, tol: f64) -> Option<Span> {
-        let a = self.n.dot(u);
-        if a.abs() < PARALLEL_SINE {
-            // The ray runs along the strip: all of it or none of it.
-            return if self.lo <= tol && self.hi >= -tol {
-                Some((0.0, f64::INFINITY))
-            } else {
-                None
-            };
+    /// Between the lines inclined at `deg` degrees at the distance `half`
+    /// from the origin.
+    pub(super) fn inclined(deg: f64, half: f64) -> Self {
+        let e = unit(deg);
+        Self {
+            n: Point::new(e.x, -e.r),
+            half,
         }
-        let (t1, t2) = (self.lo / a, self.hi / a);
-        forward_part(t1.min(t2), t1.max(t2), tol)
+    }
+
+    /// The part of a ray in the strip: from the origin to the line the ray
+    /// runs into, without end for a ray parallel to the lines.
+    pub(super) fn on_ray(&self, u: Point) -> Span {
+        let p = self.n.dot(u).abs();
+        if p == 0.0 {
+            (0.0, f64::INFINITY)
+        } else {
+            (0.0, self.half / p)
+        }
     }
 }
 
@@ -301,97 +334,66 @@ impl Strip {
 // Polygon
 // ---------------------------------------------------------------------------
 
-/// Edges of a closed polygon as pairs of consecutive corners.
+/// The edges of a closed polygon: each corner with the next, the last with
+/// the first.
 pub(super) fn edges(pts: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
-    pts.iter()
-        .copied()
-        .zip(pts.iter().copied().cycle().skip(1))
-}
-
-/// Distance of `p` from the segment `a`-`b`.
-pub(super) fn distance_to_segment(p: Point, a: Point, b: Point) -> f64 {
-    let d = b.minus(a);
-    let len2 = d.dot(d);
-    if len2 == 0.0 {
-        return p.minus(a).norm();
-    }
-    let t = (p.minus(a).dot(d) / len2).clamp(0.0, 1.0);
-    p.minus(a.plus(d.scaled(t))).norm()
-}
-
-/// Strictly inside a simple polygon by the even-odd rule. Points on the
-/// boundary may fall on either side.
-pub(super) fn polygon_inside(pts: &[Point], p: Point) -> bool {
-    let mut inside = false;
-    for (a, b) in edges(pts) {
-        if (a.x > p.x) != (b.x > p.x) {
-            let r_cross = a.r + (p.x - a.x) * (b.r - a.r) / (b.x - a.x);
-            if r_cross > p.r {
-                inside = !inside;
-            }
-        }
-    }
-    inside
-}
-
-/// Inside the polygon or within `tol` of its boundary.
-pub(super) fn polygon_inside_or_on(pts: &[Point], p: Point, tol: f64) -> bool {
-    edges(pts).any(|(a, b)| distance_to_segment(p, a, b) <= tol) || polygon_inside(pts, p)
-}
-
-/// The part of the ray `rho u`, `rho >= 0`, in the closed polygon.
-///
-/// The crossings of the ray's line with the edges are counted twice: once
-/// with every corner that lies on the line (within `tol`) taken as left of
-/// it, once as right of it. Each count is the exact even-odd answer for the
-/// line moved an infinitesimal distance to one side; the union of the two
-/// is the set of points of the line that are inside the polygon or on its
-/// boundary. A ray along an edge therefore operates along that edge, and a
-/// ray through a corner that only touches the polygon gives a span of zero
-/// length there.
-pub(super) fn polygon_on_ray(pts: &[Point], u: Point, tol: f64) -> Vec<Span> {
-    // Signed distance from the line (positive to the left of `u`) and
-    // position along it, for every corner.
-    let located: Vec<(f64, f64)> = pts
-        .iter()
-        .map(|p| {
-            let s = u.cross(*p);
-            (if s.abs() <= tol { 0.0 } else { s }, u.dot(*p))
-        })
-        .collect();
-    let mut all: Vec<Span> = Vec::new();
-    for on_line_is_left in [true, false] {
-        let left = |s: f64| s > 0.0 || (s == 0.0 && on_line_is_left);
-        let mut crossings: Vec<f64> = Vec::new();
-        let pairs = located
-            .iter()
-            .copied()
-            .zip(located.iter().copied().cycle().skip(1));
-        for ((s1, t1), (s2, t2)) in pairs {
-            if left(s1) != left(s2) {
-                let t = if s1 == 0.0 {
-                    t1
-                } else if s2 == 0.0 {
-                    t2
-                } else {
-                    t1 + (t2 - t1) * s1 / (s1 - s2)
-                };
-                crossings.push(t);
-            }
-        }
-        crossings.sort_by(|a, b| a.total_cmp(b));
-        for pair in crossings.chunks_exact(2) {
-            if let [lo, hi] = pair {
-                if let Some(span) = forward_part(*lo, *hi, tol) {
-                    all.push(span);
-                }
-            }
-        }
-    }
-    normalise(all)
+    pts.iter().copied().zip(pts.iter().copied().cycle().skip(1))
 }
 
 /// Twice the signed area of a polygon (positive counter-clockwise).
 pub(super) fn twice_area(pts: &[Point]) -> f64 {
     edges(pts).map(|(a, b)| a.cross(b)).sum()
+}
+
+/// Inside the polygon by the even-odd rule: a line from the point toward
+/// +R crosses the edges an odd number of times.
+pub(super) fn polygon_inside(pts: &[Point], p: Point) -> bool {
+    let mut inside = false;
+    for (a, b) in edges(pts) {
+        if (a.x > p.x) != (b.x > p.x) && p.r < a.r + (p.x - a.x) * (b.r - a.r) / (b.x - a.x) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// The part of the ray along the unit vector `u` in the closed polygon:
+/// inside it or on one of its edges.
+///
+/// The ray is cut where it meets an edge. A piece between two cuts lies
+/// wholly inside or wholly outside, which its middle decides; the cuts
+/// themselves and the edges that lie along the ray belong to the closed
+/// polygon.
+pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
+    let mut cuts: Vec<f64> = Vec::new();
+    let mut spans: Vec<Span> = Vec::new();
+    for (a, b) in edges(pts) {
+        // Signed distances of the two ends from the line of the ray, and
+        // their positions along it.
+        let (sa, sb) = (u.cross(a), u.cross(b));
+        let (ta, tb) = (u.dot(a), u.dot(b));
+        if sa == 0.0 && sb == 0.0 {
+            if let Some(span) = forward_part(ta.min(tb), ta.max(tb)) {
+                spans.push(span);
+            }
+        } else if sa == 0.0 {
+            cuts.push(ta);
+        } else if sb == 0.0 {
+            cuts.push(tb);
+        } else if (sa > 0.0) != (sb > 0.0) {
+            cuts.push(ta + (tb - ta) * (sa / (sa - sb)));
+        }
+    }
+    cuts.retain(|t| *t >= 0.0);
+    spans.extend(cuts.iter().map(|t| (*t + 0.0, *t + 0.0)));
+    cuts.push(0.0);
+    cuts.sort_by(f64::total_cmp);
+    for pair in cuts.windows(2) {
+        if let [lo, hi] = *pair {
+            if lo < hi && polygon_inside(pts, u.scaled(0.5 * (lo + hi))) {
+                spans.push((lo + 0.0, hi));
+            }
+        }
+    }
+    normalise(spans)
 }
