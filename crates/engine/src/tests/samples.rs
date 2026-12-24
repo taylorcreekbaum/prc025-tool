@@ -2130,14 +2130,30 @@ pub fn sample_study() -> Project {
             ),
         ],
         // The generating units of the station, in their file order. The
-        // operating configurations are formed from them (architecture 7);
-        // the rest of the diagram is not drawn in this study.
+        // operating configurations are formed from them (architecture 7).
+        // Then relay 11G1, whose entry forms were taken from a relay
+        // preset: every element of such a relay lists the register entry
+        // `manufacturer-curve-constants` (architecture 22.1). The elements
+        // of the relay and the rest of the diagram are not drawn in this
+        // study.
         nodes: vec![
             sample_synchronous("g1", 903.0, 0.85, 22.0, 700.0, Some(710.0)),
             sample_synchronous("g2", 250.0, 0.9, 18.0, 225.0, None),
             sample_synchronous("g3", 40.0, 0.8, 13.8, 32.0, None),
             sample_resource("pv1", 2.5, 20, None),
             sample_resource("bess1", 2.0, 10, Some(20.0)),
+            node(
+                "rg1",
+                "11G1",
+                0.0,
+                0.0,
+                Component::Relay(Relay {
+                    manufacturer: s("SEL"),
+                    model: s("SEL-700G"),
+                    preset: s("sel"),
+                    ..Relay::default()
+                }),
+            ),
         ],
         ..crate::new_project()
     }
@@ -5221,6 +5237,17 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
             "option-5b-test-at-tolerance-limits",
             "capability-in-multiples-of-basis-current",
         ],
+    );
+    // Every element of a relay whose preset is entered. The other half of
+    // the rule, a test of Option 5b or a check of Exclusion 6 or 7 that
+    // read a curve of an SEL or GE family, has no element in the sample:
+    // the study draws no element and so no time curve.
+    add(
+        study.nodes.iter().any(|node| {
+            node.id == element.device_id
+                && matches!(&node.component, Component::Relay(relay) if !relay.preset.trim().is_empty())
+        }),
+        &["manufacturer-curve-constants"],
     );
     if let Some(exclusion) = &element.exclusion {
         add(

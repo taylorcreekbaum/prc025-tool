@@ -651,6 +651,83 @@ mod contract_tests {
             .contains("\"recommendation\""));
     }
 
+    /// Words used (architecture, before statement 1; owner's addition of
+    /// 2026-12-20): the tool does not assume that the user is an engineer,
+    /// and the types this crate exports to TypeScript say "the user". The
+    /// engine holds the same check over its own types.
+    ///
+    /// Fails when a declaration or a doc comment of a TypeScript binding of
+    /// this crate calls the person at the tool an engineer, and when a type
+    /// that this crate marks for export is not read here.
+    #[test]
+    fn the_report_says_the_user_and_not_the_engineer() {
+        // Every place where the word stands outside "engineering", with
+        // its line. `EngineError`, the error type of the engine, holds the
+        // letters without the word.
+        fn found(text: &str) -> Vec<String> {
+            let lower = text.to_ascii_lowercase();
+            (lower.match_indices("engineer"))
+                .filter(|(at, word)| {
+                    !lower[at + word.len()..].starts_with("ing")
+                        && !text[*at..].starts_with("EngineError")
+                })
+                .map(|(at, _)| {
+                    let from = text[..at].rfind('\n').map_or(0, |start| start + 1);
+                    let to = text[at..].find('\n').map_or(text.len(), |end| at + end);
+                    text[from..to].trim().to_string()
+                })
+                .collect()
+        }
+        let none = Vec::<String>::new();
+        assert_eq!(found("/** The engineer's document. */").len(), 1);
+        assert_eq!(found("Engineering basis, EngineError"), none);
+
+        let cfg = ts_rs::Config::default();
+        let declarations = [
+            ("ReportError", ReportError::export_to_string(&cfg)),
+            ("ReportAssets", ReportAssets::export_to_string(&cfg)),
+            ("ReportModel", ReportModel::export_to_string(&cfg)),
+            ("ReportSectionKind", ReportSectionKind::export_to_string(&cfg)),
+            ("ReportSection", ReportSection::export_to_string(&cfg)),
+            ("ReportField", ReportField::export_to_string(&cfg)),
+            ("ReportBlock", ReportBlock::export_to_string(&cfg)),
+        ];
+        for (name, declaration) in &declarations {
+            let declaration = declaration.as_ref().unwrap();
+            // The declaration carries the doc comments of the type.
+            assert!(declaration.contains("/**"), "{name}: {declaration}");
+            assert_eq!(found(declaration), none, "the binding of {name}");
+        }
+        // No exported type is left out: every type that the sources of
+        // this crate mark for export is read above.
+        let mark = concat!("#[ts(", "export");
+        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut marked = 0;
+        for entry in std::fs::read_dir(&sources).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for (at, _) in source.match_indices(mark) {
+                let name = (source[at..].lines())
+                    .find_map(|line| {
+                        let line = line.trim_start();
+                        (line.strip_prefix("pub struct "))
+                            .or_else(|| line.strip_prefix("pub enum "))
+                    })
+                    .and_then(|rest| rest.split([' ', '{', '(', '<', ';']).next())
+                    .unwrap_or_else(|| panic!("{}: a mark without a type", path.display()));
+                assert!(
+                    declarations.iter().any(|(read, _)| *read == name),
+                    "{name} is exported and not read here"
+                );
+                marked += 1;
+            }
+        }
+        assert_eq!(marked, declarations.len());
+    }
+
     #[cfg(feature = "pdf")]
     #[test]
     fn render_pdf_has_its_signature() {

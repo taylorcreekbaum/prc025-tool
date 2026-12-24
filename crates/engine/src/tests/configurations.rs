@@ -363,7 +363,9 @@ const TWO_ON_ONE_RELAYS: [(&[&str], &[&str]); 5] = [
 ///
 /// Fails when the six states are not generated in the order and under the
 /// names and ids of the rules, when the STG alone is a state, when a relay
-/// is evaluated in a state without a unit behind it, when states that are
+/// is evaluated in a state without a unit behind it, when a unit behind a
+/// relay counts as relevant only where the list of the relevant units
+/// names it, when states that are
 /// equal for the relevant units of a relay are not one configuration under
 /// the first of them with the others listed, when the tie line relay does
 /// not have all six in the order of the rules, when 95 MW in the two 1x1
@@ -434,6 +436,16 @@ fn two_on_one_worked_example() {
             "Simple cycle CTG1",
             "Simple cycle CTG2"
         ]
+    );
+    // Item 7: the units behind an element are relevant to it, whether the
+    // list of the relevant units names them or not.
+    assert_eq!(
+        element_configurations(&generated, &["ctg1"], &["ctg2"]),
+        element_configurations(&generated, CTG1_RELAY.0, CTG1_RELAY.1)
+    );
+    assert_eq!(
+        element_configurations(&generated, &["stg"], &[]),
+        element_configurations(&generated, STG_RELAY.0, STG_RELAY.1)
     );
     // A configuration carries the id of the first combination it stands
     // for, the relevant units in service and the ids of the others.
@@ -571,6 +583,65 @@ fn two_on_one_worked_example() {
     );
     assert_eq!(record.statement, SELECTED);
     assert_eq!(record.reference.matches(reason).count(), 5);
+}
+
+/// The order of the configurations of an element (item 8) where the unit
+/// with the dependence stands first in the file: the 2x1 plant with the
+/// file order STG, CTG1, CTG2.
+///
+/// Fails when the configurations with equally many relevant units in
+/// service are not ordered by the positions of those units in the file
+/// (the second key of the order): by the order of the states alone, the
+/// third key, "Simple cycle CTG1 + CTG2" would come before the two 1x1
+/// states. Fails also when the states of the group are not in the order of
+/// item 4, which does not follow the file order of the dependent unit.
+#[test]
+fn configurations_are_ordered_by_the_positions_of_their_units() {
+    let project = plant(
+        vec![sync("stg", 100.0), sync("ctg1", 50.0), sync("ctg2", 50.0)],
+        &[("stg", &["ctg1", "ctg2"])],
+    );
+    let generated = generate(&project);
+    assert!(!generated.invalid && generated.diagnostics.is_empty());
+    // Item 4: the states without the STG first, whatever its place in the
+    // file.
+    assert_eq!(
+        names(&generated),
+        [[
+            "Simple cycle CTG1",
+            "Simple cycle CTG2",
+            "Simple cycle CTG1 + CTG2",
+            "1x1 with CTG1",
+            "1x1 with CTG2",
+            "2x1"
+        ]]
+    );
+    assert_eq!(
+        state_ids(&generated),
+        [[
+            "ctg1",
+            "ctg2",
+            "ctg1+ctg2",
+            "stg+ctg1",
+            "stg+ctg2",
+            "stg+ctg1+ctg2"
+        ]]
+    );
+    // Item 8, the tie line relay: three units; then two units, by their
+    // positions in the file, (STG, CTG1), (STG, CTG2), (CTG1, CTG2); then
+    // one unit.
+    let all = ["stg", "ctg1", "ctg2"];
+    assert_eq!(
+        configurations(&generated, &all, &all),
+        [
+            "2x1",
+            "1x1 with CTG1",
+            "1x1 with CTG2",
+            "Simple cycle CTG1 + CTG2",
+            "Simple cycle CTG1",
+            "Simple cycle CTG2"
+        ]
+    );
 }
 
 /// Row "3x1" of the worked plants.
@@ -1815,6 +1886,77 @@ fn real_power_of_a_unit_in_a_state() {
     );
 }
 
+/// How a Real Power is printed (architecture 17.4): two decimals, rounded
+/// half away from zero, and what is rounded is the number as the user
+/// entered it.
+///
+/// Fails when a value whose third decimal is 5 or more is not rounded up
+/// (1.005 printed "1.00 MW" by the binary number behind it, or 95.555 cut
+/// to "95.55 MW"), when a value below the half is rounded up, when a carry
+/// is lost, when the text of the result and the `mw:` item of the state of
+/// the record entry differ, when the raw value is not kept beside the
+/// text, and when the message of `value-out-of-range` prints the entered
+/// value and the Real Power basis with the same text although they differ.
+#[test]
+fn real_power_is_printed_half_away_from_zero() {
+    let entered = |basis: f64, mw: f64| {
+        with_changes(
+            plant(vec![sync("g1", basis)], &[]),
+            vec![at_mw(&["g1"], &[], vec![item("g1", mw, "TP report")])],
+        )
+    };
+    for (mw, text) in [
+        (1.005, "1.01 MW"),
+        (0.285, "0.29 MW"),
+        (2.675, "2.68 MW"),
+        (0.125, "0.13 MW"),
+        (8.345, "8.35 MW"),
+        (95.555, "95.56 MW"),
+        (95.554999, "95.55 MW"),
+        (9.995, "10.00 MW"),
+        (99.996, "100.00 MW"),
+        (0.004, "0.00 MW"),
+        (0.0000001, "0.00 MW"),
+        (20.0, "20.00 MW"),
+        (20.1, "20.10 MW"),
+    ] {
+        let project = entered(100.0, mw);
+        let generated = generate(&project);
+        assert!(generated.diagnostics.is_empty(), "{mw}");
+        let power = &state(&generated, "g1").summary.real_power[0];
+        let quantity = power.mw.as_ref().expect("a value that can be used");
+        assert_eq!(quantity.text, text, "{mw}");
+        assert_eq!(quantity.value, mw);
+        // The record holds the same text, which a note of the user is
+        // compared with character for character.
+        assert_eq!(entry(&project).state, format!("mw:g1:g1={text}"), "{mw}");
+    }
+
+    // The range Error: the entered value and the basis are told apart.
+    let message = |mw: f64| -> String {
+        let generated = generate(&entered(20.0, mw));
+        assert_eq!(
+            places(&generated.diagnostics, OUT_OF_RANGE),
+            ["operatingConfigurations.changes[0].realPower[0].mw"]
+        );
+        generated.diagnostics[0].message.clone()
+    };
+    let sentence = |value: &str, basis: &str| {
+        format!(
+            "The Real Power of G1 in \"G1\", {value}, is outside its range: above 0 and not above the Real Power basis of the unit, {basis}. It is not used, and the Real Power basis is not put in its place."
+        )
+    };
+    assert_eq!(message(25.0), sentence("25.00 MW", "20.00 MW"));
+    assert_eq!(message(0.0), sentence("0.00 MW", "20.00 MW"));
+    assert_eq!(message(20.004), sentence("20.004 MW", "20.000 MW"));
+    assert_eq!(message(20.000001), sentence("20.000001 MW", "20.000000 MW"));
+    // Up to nine decimals, and no further.
+    assert_eq!(
+        message(20.0000000004),
+        sentence("20.000000000 MW", "20.000000000 MW")
+    );
+}
+
 /// What an entered Real Power does to the configurations of an element
 /// (items 8 and 14): what is merged, and what the Warning is formed from.
 ///
@@ -2479,6 +2621,18 @@ impl Model {
             .filter(|in_service| self.allowed(in_service))
             .collect()
     }
+
+    /// The same states in the order of item 4: those without a unit that
+    /// has a dependence first; among these and among the others fewer units
+    /// first; among equal numbers by the positions of the units in the file.
+    fn states_in_order(&self, group: &[usize]) -> Vec<Vec<usize>> {
+        let mut states = self.states_of(group);
+        states.sort_by_key(|in_service| {
+            let dependent = in_service.iter().any(|unit| !self.needs[*unit].is_empty());
+            (dependent, in_service.len(), in_service.clone())
+        });
+        states
+    }
 }
 
 /// A plant with up to ten synchronous units and up to three resource
@@ -2630,21 +2784,21 @@ fn generated_plant(numbers: &mut Numbers) -> Model {
 
 /// What the rules give for the configurations of an element of a generated
 /// plant, formed here without the code under test: `None` above the bound,
-/// otherwise the classes of combinations that are one configuration, each
-/// class the ids of its combinations.
+/// otherwise the configurations in the order of item 8, each the ids of the
+/// combinations that are one configuration, the first of them first.
 fn expected_classes(
     model: &Model,
     behind: &[usize],
     relevant: &[usize],
-) -> Option<Vec<BTreeSet<String>>> {
-    // The evaluated states of every relevant group; `None` stands for the
-    // state out of service.
+) -> Option<Vec<Vec<String>>> {
+    // The evaluated states of every relevant group in the order of item 4;
+    // `None` stands for the state out of service, the last.
     let mut groups: Vec<Vec<Option<Vec<usize>>>> = Vec::new();
     for group in &model.groups {
         if !group.iter().any(|unit| relevant.contains(unit)) {
             continue;
         }
-        let mut states: Vec<Option<Vec<usize>>> = (model.states_of(group).into_iter())
+        let mut states: Vec<Option<Vec<usize>>> = (model.states_in_order(group).into_iter())
             .filter(|in_service| !model.deselected.contains(&(in_service.clone(), true)))
             .map(Some)
             .collect();
@@ -2662,14 +2816,15 @@ fn expected_classes(
     if product > MAX_COMBINATIONS {
         return None;
     }
-    // One state of every relevant group.
-    let mut combinations: Vec<Vec<Option<Vec<usize>>>> = vec![Vec::new()];
+    // One state of every relevant group, each by its place in the list of
+    // its group.
+    let mut combinations: Vec<Vec<usize>> = vec![Vec::new()];
     for states in &groups {
         combinations = (combinations.iter())
             .flat_map(|chosen| {
-                states.iter().map(move |state| {
+                (0..states.len()).map(move |state| {
                     let mut longer = chosen.clone();
-                    longer.push(state.clone());
+                    longer.push(state);
                     longer
                 })
             })
@@ -2679,13 +2834,20 @@ fn expected_classes(
     // and the Real Power of each synchronous one; `None` where a value
     // cannot be used.
     type Key = (Vec<usize>, Vec<(usize, u64)>);
-    let mut classes: Vec<(Option<Key>, BTreeSet<String>)> = Vec::new();
-    for combination in &combinations {
+    struct Read {
+        id: String,
+        in_service: Vec<usize>,
+        key: Option<Key>,
+        chosen: Vec<usize>,
+    }
+    let mut read: Vec<Read> = Vec::new();
+    for chosen in combinations {
         let mut in_service: Vec<usize> = Vec::new();
         let mut powers: Vec<(usize, u64)> = Vec::new();
         let mut usable = true;
         let mut id: Vec<String> = Vec::new();
-        for state in combination.iter().flatten() {
+        let states = (groups.iter().zip(&chosen)).filter_map(|(states, state)| states[*state].as_ref());
+        for state in states {
             id.push(model.ids(state).join("+"));
             for unit in state.iter().filter(|unit| relevant.contains(unit)) {
                 in_service.push(*unit);
@@ -2704,15 +2866,31 @@ fn expected_classes(
         }
         let id = id.join("+");
         // The same id never names two combinations.
-        assert!(classes.iter().all(|(_, ids)| !ids.contains(&id)), "{id}");
+        assert!(read.iter().all(|other| other.id != id), "{id}");
         in_service.sort();
         powers.sort();
-        let key = usable.then_some((in_service, powers));
+        read.push(Read {
+            id,
+            key: usable.then_some((in_service.clone(), powers)),
+            in_service,
+            chosen,
+        });
+    }
+    // The order of item 8: more relevant units in service first; among
+    // equal numbers by the positions of those units in the file; among
+    // combinations equal in both by the order of their states, the first
+    // relevant group deciding first.
+    read.sort_by(|one, other| {
+        (other.in_service.len().cmp(&one.in_service.len()))
+            .then_with(|| one.in_service.cmp(&other.in_service))
+            .then_with(|| one.chosen.cmp(&other.chosen))
+    });
+    let mut classes: Vec<(Option<Key>, Vec<String>)> = Vec::new();
+    for combination in read {
+        let key = combination.key;
         match (classes.iter_mut()).find(|(other, _)| key.is_some() && *other == key) {
-            Some((_, ids)) => {
-                ids.insert(id);
-            }
-            None => classes.push((key, BTreeSet::from([id]))),
+            Some((_, ids)) => ids.push(combination.id),
+            None => classes.push((key, vec![combination.id])),
         }
     }
     Some(classes.into_iter().map(|(_, ids)| ids).collect())
@@ -2731,8 +2909,11 @@ fn expected_classes(
 /// when a combination with a unit behind the element in service is
 /// accounted for by no configuration or by two, when a combination
 /// without such a unit, or with a de-selected state, is accounted for, when
-/// combinations that differ for the element are merged, and when anything
-/// is formed above 256 combinations.
+/// combinations that differ for the element are merged, when the
+/// configurations of an element or the combinations one of them stands for
+/// are not in the order of item 8 by each of its three keys (more relevant
+/// units in service, the positions of those units in the file, the order
+/// of the states), and when anything is formed above 256 combinations.
 #[test]
 fn generated_plants_keep_the_rules() {
     let mut numbers = Numbers(0x2545_F491_4F6C_DD1D);
@@ -2867,29 +3048,18 @@ fn generated_plants_keep_the_rules() {
             };
             // Together with what each also stands for, the configurations
             // account for every combination with a unit behind the element
-            // in service, each once, merged as the rules merge them.
-            let mut classes: Vec<BTreeSet<String>> = Vec::new();
-            let mut accounted = 0;
+            // in service, each once, merged as the rules merge them and in
+            // the order of the rules.
+            let mut classes: Vec<Vec<String>> = Vec::new();
             for configuration in &configurations {
                 let summary = &configuration.summary;
-                let mut class = BTreeSet::from([summary.id.clone()]);
+                let mut class = vec![summary.id.clone()];
                 class.extend(summary.also_stands_for.iter().map(|other| other.id.clone()));
-                accounted += 1 + summary.also_stands_for.len();
                 merged += usize::from(!summary.also_stands_for.is_empty());
                 classes.push(class);
             }
             assert_eq!(
-                accounted,
-                classes.iter().map(BTreeSet::len).sum::<usize>(),
-                "plant {round}: a combination is accounted for twice"
-            );
-            let sorted = |mut classes: Vec<BTreeSet<String>>| {
-                classes.sort();
-                classes
-            };
-            assert_eq!(
-                sorted(classes),
-                sorted(expected),
+                classes, expected,
                 "plant {round}: {behind_ids:?} in {relevant_ids:?}"
             );
             // The configurations are distinct in the relevant units in

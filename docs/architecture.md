@@ -3950,7 +3950,9 @@ a `Quantity {value, unit, text}`, or stands in a text that the engine wrote
 and `.determined`, `BasisEntry.state`, `Limit.inSettingUnit`). `text` is
 produced by the engine with these rules: decimal point, no thousands
 separator, a space between number and unit, rounding half away from
-zero.
+zero. What is rounded is the value in its shortest decimal form, which
+for an entered value is the number as the user entered it: 1.005 MW is
+printed `1.01 MW`.
 
 | Unit | Decimals | Unit text |
 | --- | --- | --- |
@@ -3969,7 +3971,9 @@ zero.
 
 Pass and fail are decided on the raw values. When a setting and its limit
 would print the same text although their values differ, both are printed
-with more decimals, one at a time up to nine, until the texts differ.
+with more decimals, one at a time up to nine, until the texts differ. The
+message of `value-out-of-range` prints an entered value and the bound it
+is held against in the same way.
 
 `Limit.inSettingUnit` (section 10.2) is written in the unit of the entered
 setting, with the unit text of `SettingInterpretation.entered` and these

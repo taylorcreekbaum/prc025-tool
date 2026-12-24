@@ -225,22 +225,74 @@ pub(crate) fn unit_never_in_service(unit: &NodeRef) -> Diagnostic {
     }
 }
 
+/// `value` with `decimals` decimals, rounded half away from zero
+/// (architecture 17.4). What is rounded is the shortest decimal number
+/// that reads back as `value`, for an entered value the number as the user
+/// entered it: 1.005 is "1.01", although the binary number that stands for
+/// it lies below the half. A rounded zero has no sign.
+fn rounded(value: f64, decimals: usize) -> String {
+    if !value.is_finite() {
+        return format!("{value:.decimals$}");
+    }
+    // `to_string` writes the shortest decimal form, without an exponent.
+    let shortest = value.abs().to_string();
+    let (whole, fraction) = shortest.split_once('.').unwrap_or((&shortest, ""));
+    let kept = (fraction.bytes().chain(std::iter::repeat(b'0'))).take(decimals);
+    let mut digits: Vec<u8> = whole.bytes().chain(kept).map(|digit| digit - b'0').collect();
+    if (fraction.as_bytes().get(decimals)).is_some_and(|next| *next >= b'5') {
+        // One more at the last place, carried as far as it goes.
+        let mut place = digits.len();
+        loop {
+            if place == 0 {
+                digits.insert(0, 1);
+                break;
+            }
+            place -= 1;
+            if digits[place] < 9 {
+                digits[place] += 1;
+                break;
+            }
+            digits[place] = 0;
+        }
+    }
+    let negative = value < 0.0 && digits.iter().any(|digit| *digit != 0);
+    let sign = if negative { "-" } else { "" };
+    let text: String = (digits.iter())
+        .map(|digit| char::from(b'0' + digit))
+        .collect();
+    let (whole, fraction) = text.split_at(text.len() - decimals);
+    if decimals == 0 {
+        format!("{sign}{whole}")
+    } else {
+        format!("{sign}{whole}.{fraction}")
+    }
+}
+
 /// A Real Power as it is printed (architecture 17.4): two decimals,
 /// rounded half away from zero, the unit after a space.
 pub(crate) fn mw_quantity(value: f64) -> Quantity {
-    let scaled = (value * 100.0).round() / 100.0;
-    // Adding zero gives a rounded zero no sign; a value too large to scale
-    // is printed as it is.
-    let rounded = if scaled.is_finite() {
-        scaled + 0.0
-    } else {
-        value
-    };
     Quantity {
         value,
         unit: Unit::Mw,
-        text: format!("{rounded:.2} MW"),
+        text: format!("{} MW", rounded(value, 2)),
     }
+}
+
+/// The texts of an entered Real Power and of the bound it is held against,
+/// for one message (architecture 17.4): with two decimals, and where the
+/// two texts would be the same although the values differ, with more
+/// decimals, one at a time up to nine, until the texts differ.
+fn mw_told_apart(entered: f64, bound: f64) -> (String, String) {
+    let texts = |decimals: usize| {
+        (
+            format!("{} MW", rounded(entered, decimals)),
+            format!("{} MW", rounded(bound, decimals)),
+        )
+    };
+    (2..9)
+        .map(texts)
+        .find(|(one, other)| one != other || entered == bound)
+        .unwrap_or_else(|| texts(9))
 }
 
 /// A generating unit of the project (architecture 4.1, item 1).
@@ -739,13 +791,12 @@ pub(crate) fn generate(project: &Project) -> Generated {
             if let (RealPower::OutOfRange { .. }, Some(basis)) =
                 (power.real_power(), power.basis_mw)
             {
+                let (value, bound) = mw_told_apart(item.mw, basis);
                 diagnostics.push(Diagnostic {
                     severity: Severity::Error,
                     code: DiagnosticCode::ValueOutOfRange,
                     message: format!(
-                        "The Real Power of {name} in \"{state_name}\", {}, is outside its range: above 0 and not above the Real Power basis of the unit, {}. It is not used, and the Real Power basis is not put in its place.",
-                        mw_quantity(item.mw).text,
-                        mw_quantity(basis).text
+                        "The Real Power of {name} in \"{state_name}\", {value}, is outside its range: above 0 and not above the Real Power basis of the unit, {bound}. It is not used, and the Real Power basis is not put in its place."
                     ),
                     at: at_project(format!("{at}.mw")),
                     related: vec![InputRef {

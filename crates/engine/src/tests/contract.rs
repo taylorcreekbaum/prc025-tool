@@ -1171,7 +1171,9 @@ fn part_of_record(kind: BasisKind) -> u8 {
 /// the register entry `verdict-by-any-met-option` is listed without a
 /// verdict or left out where one was formed: by the element, or, where the
 /// result holds the parts of the run without the override (rule 9), by that
-/// run.
+/// run; and when an element of a relay whose preset is entered does not
+/// list the register entry `manufacturer-curve-constants`, or an element
+/// of another relay does.
 #[test]
 fn sample_basis_record_follows_the_rules() {
     let sample = samples::full_evaluation();
@@ -1406,6 +1408,8 @@ fn sample_basis_record_follows_the_rules() {
 
     let mut extended = Vec::new();
     let mut verdict_of_run_without = Vec::new();
+    let study = samples::sample_study();
+    let mut with_preset = 0;
     for element in &sample.elements {
         let id = &element.element_id;
         // Rule 8: the entries that hold the element, the entry of the
@@ -1471,6 +1475,22 @@ fn sample_basis_record_follows_the_rules() {
         if extends {
             extended.push(id.as_str());
         }
+        // Architecture 22.1, column "Listed on every element", and 21.3,
+        // item 6: every enabled element of a relay whose preset is entered
+        // lists the entry of the manufacturer data, read from the project.
+        // No other element of the sample does: the study draws no element,
+        // so no test of Option 5b and no check of Exclusion 6 or 7 read a
+        // curve of an SEL or GE family.
+        let preset = study.nodes.iter().any(|node| {
+            node.id == element.device_id
+                && matches!(&node.component, Component::Relay(relay) if !relay.preset.trim().is_empty())
+        });
+        assert_eq!(
+            names("assumption:manufacturer-curve-constants".to_string()),
+            element.enabled && preset,
+            "{id}: manufacturer-curve-constants is listed on every element of a relay whose preset is entered"
+        );
+        with_preset += usize::from(element.enabled && preset);
         for option in &element.options {
             let of_steps: Vec<&String> = record
                 .iter()
@@ -1500,6 +1520,15 @@ fn sample_basis_record_follows_the_rules() {
         .elements
         .iter()
         .any(|element| verdict(element.status) && !element.extends_table1));
+    // The sample shows a relay with a preset, and the entry is in the
+    // record with its elements: the confirmation lays a preset out through
+    // it (architecture 21.3, item 6).
+    let of_presets: Vec<usize> = (record.iter())
+        .filter(|entry| entry.key == "assumption:manufacturer-curve-constants")
+        .map(|entry| entry.applies_to.len())
+        .collect();
+    assert!(with_preset > 0, "no relay of the sample has a preset");
+    assert_eq!(of_presets, [with_preset]);
     // The sample shows the verdict of the run without the override in the
     // basis of a statement and of an override that is not applied.
     for shown in [
