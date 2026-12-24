@@ -533,70 +533,88 @@ impl Corners {
     fn at(&self, index: usize) -> Point {
         self.points.get(index).copied().unwrap_or(Point::ORIGIN)
     }
+
+    /// The closed line through the pieces of a loop: their corners, and
+    /// between the two corners of an arc its points at the whole multiples
+    /// of [`ARC_STEP_DEG`] degrees.
+    fn closed_line(&self, chain: &[Piece]) -> Polyline {
+        let mut points: Vec<Point> = chain
+            .first()
+            .map(|piece| self.at(piece.from))
+            .into_iter()
+            .collect();
+        for piece in chain {
+            let (from, to) = (self.at(piece.from), self.at(piece.to));
+            if let Path::Arc { c, r, ccw, full } = piece.path {
+                if ccw {
+                    points.extend(arc_samples(c, r, from, to, full, self.snap));
+                } else {
+                    points.extend(arc_samples(c, r, to, from, full, self.snap).into_iter().rev());
+                }
+            }
+            points.push(to);
+        }
+        Polyline {
+            points,
+            closed: true,
+            open_ended: false,
+        }
+    }
 }
 
 impl Characteristic {
     /// The outline of the shape as set: one closed loop with the shape on
     /// its left. It is put together from the shape itself (the circle, the
     /// two arcs between `Z_R` and `Z_F`, the corners in their order), so
-    /// that it is given whatever the size and the proportions of the shape.
+    /// that it is a closed loop whatever the size and the proportions of
+    /// the shape.
     fn shape_outline(&self) -> Vec<Polyline> {
         let snap = SNAP * self.extent;
         let mut points = match &self.shape {
             Shape::Round {
-                kind,
-                discs,
-                axis,
-                zf,
-                zr,
+                discs, axis, zf, zr, ..
             } => match discs.as_slice() {
+                // One circle, from its point at 0 degrees.
+                [circle] => {
+                    let (c, r) = (circle.center(), circle.radius());
+                    let start = c.plus(Point::new(r, 0.0));
+                    let mut points = vec![start];
+                    points.extend(arc_samples(c, r, start, start, true, snap));
+                    points
+                }
+                // Lens and tomato: from Z_R along the first circle to Z_F
+                // and along the second one back, each counter-clockwise
+                // about its own centre. The centre of the first circle is on
+                // the left of the axis for a lens and on its right for a
+                // tomato (`across` is `cos(comparator angle) x chord`), so
+                // that the arc on the right of the axis is the shorter one
+                // of its circle for a lens and the longer one for a tomato;
+                // the second circle is the mirror image.
                 [first, second] => {
-                    // The chord from Z_R to Z_F cuts each circle into a
-                    // shorter and a longer arc, the shorter one on the side
-                    // away from the centre. A lens is bounded by the two
-                    // shorter arcs, a tomato by the two longer ones. The
-                    // centre of a disc lies -across / 2a to the left of the
-                    // axis, so that counter-clockwise about it the shorter
-                    // arc runs from Z_F to Z_R when `across` is negative.
-                    let (tip_f, tip_r) = (axis.e.scaled(*zf), axis.e.scaled(*zr));
-                    let leaves_tip_f = (first.across < 0.0) == (*kind != Round::Tomato);
-                    let (start, turn) = if leaves_tip_f {
-                        (tip_f, tip_r)
-                    } else {
-                        (tip_r, tip_f)
-                    };
+                    let (tip_r, tip_f) = (axis.e.scaled(*zr), axis.e.scaled(*zf));
                     let arc = |disc: &Disc, from: Point, to: Point| {
                         arc_samples(disc.center(), disc.radius(), from, to, false, snap)
                     };
-                    let mut points = vec![start];
-                    points.extend(arc(first, start, turn));
-                    points.push(turn);
-                    points.extend(arc(second, turn, start));
+                    let mut points = vec![tip_r];
+                    points.extend(arc(first, tip_r, tip_f));
+                    points.push(tip_f);
+                    points.extend(arc(second, tip_f, tip_r));
                     points
                 }
-                // One circle, from its point at 0 degrees.
-                circles => circles
-                    .iter()
-                    .flat_map(|disc| {
-                        let (c, r) = (disc.center(), disc.radius());
-                        let start = c.plus(Point::new(r, 0.0));
-                        let mut points = vec![start];
-                        points.extend(arc_samples(c, r, start, start, true, snap));
-                        points
-                    })
-                    .collect(),
+                _ => Vec::new(),
             },
             Shape::Quadrilateral { corners, .. } => corners.to_vec(),
-            Shape::Polygon(pts) => {
-                // With the edge entered first, in the direction that has
-                // the inside on its left.
-                let mut points = pts.clone();
-                if twice_area(pts) < 0.0 {
-                    points.reverse();
-                    points.rotate_right(2);
-                }
-                points
-            }
+            // From the second corner entered, in the direction that has the
+            // inside on the left.
+            Shape::Polygon(pts) if twice_area(pts) < 0.0 => pts
+                .iter()
+                .rev()
+                .cycle()
+                .skip(pts.len().saturating_sub(2))
+                .take(pts.len())
+                .copied()
+                .collect(),
+            Shape::Polygon(pts) => pts.clone(),
         };
         points.extend(points.first().copied());
         vec![Polyline {
@@ -810,7 +828,7 @@ impl Characteristic {
                     let chain = walk.split_off(start);
                     // Two straight pieces, there and back, enclose nothing.
                     if chain.iter().any(|piece| piece.path != Path::Line) || chain.len() > 2 {
-                        loops.push(self.sampled(&chain, &corners));
+                        loops.push(corners.closed_line(&chain));
                     }
                 } else if let Some(next) = unused.iter_mut().find_map(|slot| {
                     if slot.as_ref().is_some_and(|piece| piece.from == at) {
@@ -826,34 +844,6 @@ impl Characteristic {
             }
         }
         loops
-    }
-
-    /// The closed line through the pieces of a loop: their corners, and
-    /// between the two corners of an arc its points at the whole multiples
-    /// of [`ARC_STEP_DEG`] degrees.
-    fn sampled(&self, chain: &[Piece], corners: &Corners) -> Polyline {
-        let snap = corners.snap;
-        let mut points: Vec<Point> = chain
-            .first()
-            .map(|piece| corners.at(piece.from))
-            .into_iter()
-            .collect();
-        for piece in chain {
-            let (from, to) = (corners.at(piece.from), corners.at(piece.to));
-            if let Path::Arc { c, r, ccw, full } = piece.path {
-                if ccw {
-                    points.extend(arc_samples(c, r, from, to, full, snap));
-                } else {
-                    points.extend(arc_samples(c, r, to, from, full, snap).into_iter().rev());
-                }
-            }
-            points.push(to);
-        }
-        Polyline {
-            points,
-            closed: true,
-            open_ended: false,
-        }
     }
 }
 
@@ -975,13 +965,16 @@ impl Characteristic {
     /// that lies entirely beyond the clip radius is left out.
     ///
     /// Every line of `characteristic` and of `operating_region` is a
-    /// closed loop. The outline of the shape as set is given whatever its
-    /// size. The outline of the operating region follows the shape and,
-    /// where blinders or load encroachment cut it, the cut edges; it is
-    /// put together at a resolution of a billionth of the largest distance
-    /// of the shape from the origin, and a part of the region narrower
-    /// than two billionths of that distance is left out of it. The test
-    /// along a ray does not read the outline and has no such limit.
+    /// closed loop with the region on its left. `characteristic` is the
+    /// shape as set, one loop whatever the size and the proportions of the
+    /// shape. `operating_region` is the same loop when nothing cuts the
+    /// shape. Where blinders or load encroachment cut it, the outline
+    /// follows the cut edges; it is then put together at a resolution of a
+    /// billionth of the largest distance of the shape from the origin, and
+    /// a part of the region that is narrower than a few billionths of that
+    /// distance is left out of it, so that `operating_region` can be empty
+    /// for an element that operates. The test along a ray does not read
+    /// the outline and has no such limit.
     ///
     /// Errors: [`Argument::ClipRadius`] when `clip_radius` is not finite,
     /// not greater than zero or outside `1e-150` to `1e150` ohms, or when

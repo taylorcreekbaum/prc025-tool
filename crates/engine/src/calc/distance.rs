@@ -54,13 +54,28 @@
 //!   of the region as it is written, so that an element whose
 //!   characteristic only touches the tested quarter of the plane is not
 //!   kept in the study by its boundary.
-//! - **No tolerance.** Every decision is taken on the numbers as they are
-//!   computed in double precision. The one rule about nearly equal numbers
-//!   is that of architecture 10.2 (a margin smaller than `1e-10` % is 0 and
-//!   the option is not met); it is applied in one function,
-//!   which every comparison of the kernel calls. The outline of the plot
-//!   joins corners that lie within a billionth of the size of the shape,
-//!   which changes no result of a test.
+//! - **No tolerance.** The one rule about nearly equal numbers is that of
+//!   architecture 10.2 (a margin smaller than `1e-10` % is 0 and the option
+//!   is not met); it is applied in one function, which every comparison of
+//!   the kernel calls. Every other decision is taken on the numbers as they
+//!   are computed in double precision, with the three exceptions of the
+//!   next point. The outline of a region that blinders or load encroachment
+//!   cut is put together at a resolution of a billionth of the size of the
+//!   shape ([`Characteristic::plot`]); no test reads an outline.
+//! - **What double precision cannot tell.** Three questions are answered by
+//!   the last binary place of a computed number, and one of the two answers
+//!   lets an element pass: whether the points of a polygon enclose an area,
+//!   whether a ray meets a corner of a polygon, and whether a ray touches a
+//!   circle it does not start in. Each is answered with the bound on the
+//!   rounding error of the number it reads, some `1e-15` of the size of
+//!   that number. Within the bound the answer is the one that cannot make a
+//!   setting pass: the polygon is refused
+//!   ([`InvalidReason::PolygonHasNoArea`]), the ray meets the corner, the
+//!   ray touches the circle. Beyond the bound a ray that passes a corner or
+//!   a circle does not touch it. The two bounds on a ray only add points of
+//!   contact; no distance that is found without them is moved, so the reach
+//!   is never smaller with them than without. They are bounds on the
+//!   arithmetic of the kernel and not tolerances on a result.
 //! - **Same result on every platform.** Sines and cosines are computed
 //!   inside the kernel (module `trig`) and no function of the platform's
 //!   mathematical library is called; additions, multiplications, divisions
@@ -68,14 +83,15 @@
 //! - **Accuracy.** A distance along the ray is right to a few units in the
 //!   last place of double precision (a relative error of some `1e-15`),
 //!   also for a lens or tomato whose comparator angle is next to 0 or 180
-//!   degrees. One case is worse by its nature: a ray that is nearly tangent
-//!   to a circle it does not start in. There the two crossings depend on the
-//!   last place of the angle itself. With the radius `r` and half the
-//!   distance between the two crossings `h`, their error is at most
-//!   `5e-16 r^2 / h`, and never more than `3e-8 r`; whether such a ray
-//!   touches the circle at all is decided by one comparison of computed
-//!   numbers. A ray from inside a circle, as for every mho that contains the
-//!   origin, is never in this case.
+//!   degrees. Two cases are worse by their nature, because the crossing
+//!   depends on the last place of the angle itself. A ray that is nearly
+//!   tangent to a circle it does not start in: with the radius `r` and half
+//!   the distance between the two crossings `h`, their error is at most
+//!   `5e-16 r^2 / h`, and never more than `3e-8 r`. A ray that meets an
+//!   edge of a polygon or a side of a quadrilateral at a small angle `phi`:
+//!   the error of the crossing is some `1e-15 d / sin(phi)`, with `d` the
+//!   distance of the edge from the origin. A ray from inside a circle, as
+//!   for every mho that contains the origin, is in neither case.
 //! - **Totality.** No function panics. An argument that cannot be used
 //!   gives [`DistanceError::Argument`]; no result holds a NaN or an
 //!   infinity. Nothing is rounded.

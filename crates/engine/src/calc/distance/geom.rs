@@ -18,10 +18,9 @@ pub(super) type Span = (f64, f64);
 
 /// Bound on the rounding error of the distance of a point `p` from the line
 /// of a ray along the unit vector `u`, `u.r p.x - u.x p.r`, as a multiple
-/// of `|u.r p.x| + |u.x p.r|`. The sine and cosine of the angle of the ray
-/// are right to 1.54 units in the last place, each product and the
-/// coordinates after a conversion to other ohms to half a unit, the
-/// difference to half a unit: 3.04 units together, taken as 4.
+/// of `|u.r p.x| + |u.x p.r|`: the sine and cosine of the angle of the ray
+/// are right to 2 units in the last place, each product and the difference
+/// to half a unit; 3 units together, taken as 4.
 ///
 /// A distance within the bound cannot be told from zero: the point is then
 /// taken to lie on the ray, because the ray of the same angle in exact
@@ -30,18 +29,19 @@ pub(super) type Span = (f64, f64);
 /// place of the sine decided whether a ray aimed at a corner reaches it.
 const CORNER_ROUNDING: f64 = 4.0 * f64::EPSILON;
 
-/// Bound on the rounding error of `k` in [`Disc::on_ray`], twice `a` times
-/// the distance of the centre of a circle from the line of the ray, as a
-/// multiple of `|along| + |across|`: the sine and cosine (1.54 units in the
-/// last place), the difference of the two angles they are taken of (up to
-/// 2.36 units for an angle of 270 degrees), the coefficients of the circle
-/// (2.54), the two products, their difference and the chord `g` (half a
-/// unit each); 7.94 units together, taken as 8.
+/// Bound on the rounding error of `k - g` in [`Disc::on_ray`], where `k` is
+/// `2a` times the distance of the centre of a circle from the line of the
+/// ray and `g` is `2a` times its radius, as a multiple of
+/// `|along| + |across|`: the difference of the two angles (half a unit in
+/// the last place of up to 270 degrees, 2.3 units of a radian), its sine
+/// and cosine (2 units), the coefficients of the circle (up to 3.5: a sum,
+/// a sine or cosine and a product), the two products, their difference and
+/// the chord `g` (half a unit each); 9.3 units together, taken as 10.
 ///
 /// A ray that passes the circle within the bound cannot be told from a
 /// tangent and touches the circle, for the same reason as a ray aimed at a
 /// corner.
-const TANGENT_ROUNDING: f64 = 8.0 * f64::EPSILON;
+const TANGENT_ROUNDING: f64 = 10.0 * f64::EPSILON;
 
 impl Point {
     pub(super) const ORIGIN: Point = Point { r: 0.0, x: 0.0 };
@@ -398,17 +398,11 @@ pub(super) fn polygon_inside(pts: &[Point], p: Point) -> bool {
     inside
 }
 
-/// The distance of `p` from the line of the ray along the unit vector `u`,
-/// positive on its left; exactly 0 when double precision cannot tell it
-/// from 0 ([`CORNER_ROUNDING`]).
-fn off_ray(u: Point, p: Point) -> f64 {
+/// Whether double precision cannot tell the point `p` from a point of the
+/// line of the ray along the unit vector `u` ([`CORNER_ROUNDING`]).
+fn on_line_within_rounding(u: Point, p: Point) -> bool {
     let (first, second) = (u.r * p.x, u.x * p.r);
-    let off = first - second;
-    if off.abs() <= CORNER_ROUNDING * (first.abs() + second.abs()) {
-        0.0
-    } else {
-        off
-    }
+    (first - second).abs() <= CORNER_ROUNDING * (first.abs() + second.abs())
 }
 
 /// Where the ray along the unit vector `u` meets the edges of a polygon:
@@ -420,17 +414,23 @@ fn polygon_meets(pts: &[Point], u: Point) -> (Vec<f64>, Vec<Span>) {
     for (a, b) in edges(pts) {
         // Signed distances of the two ends from the line of the ray, and
         // their positions along it.
-        let (sa, sb) = (off_ray(u, a), off_ray(u, b));
+        let (sa, sb) = (u.cross(a), u.cross(b));
         let (ta, tb) = (u.dot(a), u.dot(b));
-        if sa == 0.0 && sb == 0.0 {
-            if let Some(span) = forward_part(ta.min(tb), ta.max(tb)) {
-                along.push(span);
+        // A corner that cannot be told from a point of the line is met, and
+        // an edge between two such corners lies on the ray. This only adds
+        // to what the ray meets: the crossings below are found as if the
+        // bound did not exist.
+        match (on_line_within_rounding(u, a), on_line_within_rounding(u, b)) {
+            (true, true) => {
+                if let Some(span) = forward_part(ta.min(tb), ta.max(tb)) {
+                    along.push(span);
+                }
             }
-        } else if sa == 0.0 {
-            cuts.push(ta);
-        } else if sb == 0.0 {
-            cuts.push(tb);
-        } else if (sa > 0.0) != (sb > 0.0) {
+            (true, false) => cuts.push(ta),
+            (false, true) => cuts.push(tb),
+            (false, false) => {}
+        }
+        if sa != 0.0 && sb != 0.0 && (sa > 0.0) != (sb > 0.0) {
             // Each end weighted by the distance of the other from the
             // line. Written so, an end far out does not blur a crossing
             // next to the origin.
