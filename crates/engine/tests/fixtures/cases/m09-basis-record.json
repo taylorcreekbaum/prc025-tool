@@ -688,7 +688,8 @@
     "source": "softwareDefault"
    },
    "input:installed-ratio-source": {
-    "source": "userSelected"
+    "source": "userSelected",
+    "state": "ct-l2=drawing"
    },
    "user:ua-line-outage": {
     "source": "userSelected",
@@ -715,6 +716,7 @@
     "statusCode": "meets-option",
     "extendsTable1": true,
     "notSupported": [],
+    "split": "bothSidesReachGrid",
     "locationClass": "interconnection",
     "applicationRule": 6,
     "application": "interconnectionSync",
@@ -812,6 +814,7 @@
     "statusCode": "meets-no-option",
     "extendsTable1": true,
     "notSupported": [],
+    "split": "bothSidesReachGrid",
     "locationClass": "interconnection",
     "applicationRule": 6,
     "application": "interconnectionSync",

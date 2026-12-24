@@ -4455,11 +4455,13 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
     // Every protective element of the project, by id; as the project
     // writes it; and the elements of a trip unit stated non-adjustable.
     let mut elements = std::collections::BTreeMap::new();
+    let mut owners = std::collections::BTreeMap::new();
     let mut written_elements = std::collections::BTreeMap::new();
     let mut non_adjustable = BTreeSet::new();
     for node in &project.nodes {
         for element in protective_elements(&node.component) {
             elements.insert(element.id.as_str(), element);
+            owners.insert(element.id.as_str(), node);
             written_elements.insert(element.id.as_str(), serde_json::to_value(element).unwrap());
         }
         match &node.component {
@@ -4506,10 +4508,62 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 "summary",
                 "configurations",
                 "diagnostics",
+                "notes",
+                "orphanNotes",
             ]
             .contains(&key.as_str()),
             "{name}: {key}"
         );
+    }
+    // The notes of the user on entries the software made (architecture
+    // 22.4, rules 6 to 12). `expected.notes` holds, by the key of the
+    // entry, whether the note is current; `expected.orphanNotes` the keys
+    // that the notes without an entry were written for, in file order. The
+    // placeholder engine attaches the notes without a calculation, so both
+    // are held against it, and a case whose project holds a note states
+    // them. The placeholder forms every choice and the whole register; the
+    // record of the calculation holds an entry only where it applies. A
+    // note is therefore stated as attached only on an entry that the
+    // expectation itself puts into the record: `configurations`, a choice
+    // the user selected, or an entry that an element lists.
+    {
+        let evaluation = evaluate(project);
+        let mut attached = serde_json::Map::new();
+        for entry in &evaluation.basis {
+            if let Some(note) = &entry.note {
+                attached.insert(entry.key.clone(), json!({ "current": note.current }));
+            }
+        }
+        let orphans: Vec<&str> = (evaluation.orphan_notes.iter())
+            .map(|note| note.entry.as_str())
+            .collect();
+        let stated = |key: &str, empty: Value| {
+            case["expected"].get(key).cloned().unwrap_or(empty)
+        };
+        assert_eq!(
+            stated("notes", json!({})),
+            Value::Object(attached.clone()),
+            "{name}: expected.notes is not the notes of the user that the record attaches to its entries, each with its state (architecture 22.4, rules 8 and 9)"
+        );
+        assert_eq!(
+            stated("orphanNotes", json!([])),
+            json!(orphans),
+            "{name}: expected.orphanNotes is not the notes of the user whose entry is not in the record (architecture 22.4, rule 10)"
+        );
+        for key in attached.keys() {
+            let in_record = key == "configurations"
+                || case["expected"]["basis"].get(key).is_some_and(|entry| {
+                    key.starts_with("choice:") && entry["source"] == json!("userSelected")
+                })
+                || (case["expected"]["elements"].as_object().unwrap().values()).any(|element| {
+                    (element["basis"].as_array())
+                        .is_some_and(|keys| keys.iter().any(|listed| listed.as_str() == Some(key)))
+                });
+            assert!(
+                in_record,
+                "{name}: expected.notes: the note on {key} is attached to an entry that no element lists and the user did not select; the record of the calculation does not hold that entry"
+            );
+        }
     }
     // `Evaluation.configurations` (architecture 7, item 16): the placeholder
     // engine forms it without a calculation, so the stated list is held
@@ -4594,7 +4648,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             match kind {
                 // Formed without a calculation: source and state are those
                 // of the record of this project.
-                "choice" | "configurations" | "assumption" => {
+                "choice" | "configurations" | "assumption" | "user" => {
                     let formed = (record.iter())
                         .find(|formed| formed.key == *key)
                         .unwrap_or_else(|| panic!("{at}: the record has no such entry"));
@@ -4611,6 +4665,29 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         "{at}: no input of the list of architecture 22.3"
                     );
                     assert_eq!(source, BasisSource::UserSelected, "{at}: source");
+                    // The stated source of an installed ratio: one item for
+                    // each CT or VT, its id, `=` and the source as the
+                    // project holds it (architecture 22.3, rule 2).
+                    if let (Some(state), "installed-ratio-source") = (state, id) {
+                        for item in state.split("; ") {
+                            let (node, value) = item
+                                .split_once('=')
+                                .unwrap_or_else(|| panic!("{at}: state item {item}"));
+                            let stored = (project.nodes.iter())
+                                .find(|n| n.id == node)
+                                .and_then(|n| match &n.component {
+                                    Component::Ct(ct) => Some(&ct.basis),
+                                    Component::Vt(vt) => Some(&vt.basis),
+                                    _ => None,
+                                })
+                                .unwrap_or_else(|| panic!("{at}: {node} is no CT or VT"));
+                            assert_eq!(
+                                json!(value),
+                                serde_json::to_value(stored.source).unwrap(),
+                                "{at}: the stated source of the installed ratio of {node}"
+                            );
+                        }
+                    }
                 }
                 "elected" | "override" | "exclusion" => {
                     let element = elements
@@ -4652,6 +4729,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             .unwrap_or_else(|| panic!("{at}: unknown"));
         let mut status = None;
         let mut reasons: Option<Vec<String>> = None;
+        let mut lifted: Option<Vec<String>> = None;
         let mut extends = None;
         let mut basis: Option<Vec<String>> = None;
         for (key, value) in expectation.as_object().unwrap() {
@@ -4773,6 +4851,7 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                                     "limitInSettingUnit",
                                     "governingConfigurationId",
                                     "outcomes",
+                                    "enteredCriterion",
                                 ]
                                 .contains(&key.as_str()),
                                 "{at}: option key {key}"
@@ -4800,7 +4879,9 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                                 }
                                 // Held against each other and against the
                                 // element below (`check_determination`).
-                                "governing" | "leastRestrictive" => {
+                                // `enteredCriterion` is held against the
+                                // override below.
+                                "governing" | "leastRestrictive" | "enteredCriterion" => {
                                     assert!(expected.is_boolean(), "{at}: {what}")
                                 }
                                 "governingConfigurationId" => {
@@ -4933,6 +5014,10 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         );
                     }
                 }
+                // The codes of the reasons that are lifted
+                // (`NotSupportedReason.lifted`, architecture 16.3, rule 4).
+                // Held against the override below.
+                "notSupportedLifted" => lifted = Some(strings(value)),
                 // The mark "extends Table 1" beside the status of an
                 // element with a verdict (architecture 17.1).
                 "extendsTable1" => {
@@ -5111,19 +5196,31 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
             "{at}: status without code, or code without status"
         );
         // Architecture 16.1. `NotSupported` (rules 7 and 12) has at least
-        // one reason, and its reasons are asserted. A verdict (rule 14)
-        // is reached only when no reason is left: no fixture of this set
-        // lifts a reason by an override, so an element with a verdict
-        // lists none. The rules before rule 12 decide whatever reasons
-        // are listed (section 16.3): the other statuses are not bound.
+        // one reason that is not lifted, and its reasons are asserted. A
+        // verdict (rule 14) is reached only when no reason is left that is
+        // not lifted. A lifted reason stays in the list (section 16.3,
+        // rule 4): `notSupportedLifted` names it, and which reasons the
+        // override of the element lifts is held below. The rules before
+        // rule 12 decide whatever reasons are listed (section 16.3): the
+        // other statuses are not bound.
+        let lifted = lifted.unwrap_or_default();
+        for code in &lifted {
+            assert!(
+                reasons.iter().flatten().any(|reason| reason == code),
+                "{at}: notSupportedLifted names {code}, which is no reason of the element"
+            );
+        }
+        let left: Vec<&String> = (reasons.iter().flatten())
+            .filter(|reason| !lifted.contains(reason))
+            .collect();
         if let Some(status) = status {
             match status {
                 Status::NotSupported => assert!(
-                    reasons.as_ref().is_some_and(|r| !r.is_empty()),
-                    "{at}: not supported without a reason"
+                    !left.is_empty(),
+                    "{at}: not supported without a reason that is not lifted"
                 ),
                 Status::Compliant | Status::NonCompliant => assert!(
-                    reasons.as_ref().is_none_or(|r| r.is_empty()),
+                    left.is_empty(),
                     "{at}: a reason that is not lifted beside a verdict"
                 ),
                 _ => {}
@@ -5236,6 +5333,23 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         ),
                         "{at}: an own evaluation beside a status of the tool that it cannot replace"
                     );
+                }
+                // Recorded where the tool has a status of its own that is
+                // neither of the two, it raises `override-invalid` and rule
+                // 2 of architecture 16.1 decides: the element is
+                // `Incomplete`, `model-error`, never "Evaluated by the
+                // user" and never the verdict of the run without it.
+                if let Some((OverrideKind::OwnEvaluation, tool)) = without {
+                    if !matches!(tool, Status::NotSupported | Status::Incomplete) {
+                        assert!(
+                            status == Status::Incomplete
+                                && expectation["statusCode"] == json!("model-error")
+                                && (expectation.get("diagnostics").map_or(Vec::new(), strings))
+                                    .iter()
+                                    .any(|code| code == "override-invalid"),
+                            "{at}: an own evaluation where the tool determines {tool:?} raises override-invalid, and the element is Incomplete, model-error (architecture 16.4 and 16.1, rule 2)"
+                        );
+                    }
                 }
             }
             None => assert!(
@@ -5386,6 +5500,107 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     met,
                     status == Some(Status::Compliant),
                     "{at}: the elected option {option} decides the verdict"
+                );
+            }
+        }
+
+        // What the override lifts (architecture 16.3, last column but one
+        // of the table of the reasons, and 16.4, rule 7). An override is
+        // applied when it is of kind `calculation`, needs a reason, lacks
+        // no required field and is not invalid. A reason of the element is
+        // lifted exactly where the applied override supplies what the
+        // reason left open: the rule is written here from the table, and
+        // `notSupportedLifted` is held against it in both directions.
+        let applied = entered.filter(|entered| {
+            overridden
+                && entered.kind == OverrideKind::Calculation
+                && empty.is_empty()
+                && !raises("override-invalid")
+        });
+        let self_contained = applied.is_some()
+            && override_result.is_some_and(|result| result["selfContained"] == json!(true));
+        let supplies = |code: &str| -> bool {
+            use Application as A;
+            let Some(entered) = applied else {
+                return false;
+            };
+            let generator_side = matches!(
+                entered.application,
+                Some(
+                    A::SyncGenerator
+                        | A::AsyncGenerator
+                        | A::GsuSync
+                        | A::GsuAsync
+                        | A::GsuHybrid
+                )
+            );
+            let with_voltage = entered.option.is_some() && entered.voltage_kv.is_some();
+            match code {
+                "summed-inputs-different-ratio" => false,
+                _ if self_contained => true,
+                "parallel-paths" => {
+                    entered.application.is_some()
+                        && entered.units_behind.is_some()
+                        && (!generator_side || with_voltage)
+                }
+                "parallel-gsu" => with_voltage,
+                "no-table1-criterion" => entered.application.is_some() && entered.option.is_some(),
+                "shared-uat-feeder" => match entered.option.as_deref() {
+                    Some("13a") => entered.load.is_some(),
+                    Some("13b") => true,
+                    _ => false,
+                },
+                // `generation-behind-uat`: a self-contained override alone.
+                _ => false,
+            }
+        };
+        for code in reasons.iter().flatten() {
+            assert_eq!(
+                lifted.contains(code),
+                supplies(code),
+                "{at}: the reason {code} is lifted where the override of the element supplies what the reason left open, and only there (architecture 16.3)"
+            );
+        }
+        // Every reason that the run without the override found is a reason
+        // of the element: a reason stays in the list, lifted or not
+        // (architecture 16.3, rules 2 and 4).
+        if let (Some(result), Some(reasons)) = (override_result, &reasons) {
+            for code in strings(&result["withoutOverride"]["notSupported"]) {
+                assert!(
+                    reasons.contains(&code),
+                    "{at}: the reason {code} of the run without the override is not listed on the element"
+                );
+            }
+        }
+        // `OptionResult.enteredCriterion` (architecture 9.4, item 2, and
+        // 16.4, rule 10): true on the option that an applied override
+        // names when it enters `load`, and on no other option. The report
+        // labels that option "criterion entered by the user".
+        let with_load = applied
+            .filter(|entered| entered.load.is_some())
+            .and_then(|entered| entered.option.as_deref());
+        for (option, outcome) in options.into_iter().flatten() {
+            let named = with_load.is_some_and(|named| option.split('+').next() == Some(named));
+            let stated = outcome.get("enteredCriterion").and_then(Value::as_bool);
+            assert!(
+                named || stated != Some(true),
+                "{at}: option {option}: enteredCriterion without a criterion that an applied override enters for this option"
+            );
+            if named && outcome["availability"] == json!("available") {
+                assert_eq!(
+                    stated,
+                    Some(true),
+                    "{at}: option {option} is calculated from the criterion that the override enters: enteredCriterion is stated"
+                );
+            }
+            // With the criterion and the voltage entered the limit does not
+            // depend on the configuration: the option is evaluated once
+            // (architecture 9.4, item 5).
+            if named && applied.is_some_and(|entered| entered.voltage_kv.is_some()) {
+                assert!(
+                    outcome.get("outcomes").is_none()
+                        && outcome.get("governingConfigurationId").is_none(),
+                    "{at}: option {option} is evaluated once, from the entered criterion and the entered voltage, and has no outcome per configuration"
                 );
             }
         }
@@ -5677,14 +5892,32 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
         });
         if let Some(rule) = rule {
             use Application as A;
+            // Row 3 gives no class. Where an override lifts the reason
+            // `parallel-paths` the element is evaluated without a split,
+            // and the class is that of the selected application
+            // (architecture 8.1 and 16.4, rule 8): it is then stated.
+            let without_split = rule == 3 && lifted.iter().any(|code| code == "parallel-paths");
             let class = match rule {
                 1 => Some(LocationClass::UatLowSide),
+                3 if without_split => application.map(|application| match application {
+                    A::InterconnectionSync | A::InterconnectionAsync | A::InterconnectionHybrid => {
+                        LocationClass::Interconnection
+                    }
+                    A::Uat => LocationClass::Uat,
+                    _ => LocationClass::GeneratorSide,
+                }),
                 2 | 3 => None,
                 4 => Some(LocationClass::Uat),
                 5 => Some(LocationClass::NoGeneration),
                 6 => Some(LocationClass::Interconnection),
                 _ => Some(LocationClass::GeneratorSide),
             };
+            if without_split {
+                assert!(
+                    class.is_some() && expectation.get("locationClass").is_some(),
+                    "{at}: an element evaluated without a split states its application and the class that the application gives"
+                );
+            }
             if let Some(stated) = expectation.get("locationClass") {
                 assert_eq!(
                     Some(parse::<LocationClass>(stated, &at)),
@@ -5902,6 +6135,816 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                     "{at}: option {option} is not in the cell of {application:?} for {relay_type:?}"
                 );
             }
+        }
+
+        if element.enabled {
+            let stated = StatedElement {
+                at: &at,
+                element,
+                owner: owners[element_id.as_str()],
+                expectation,
+                basis: &basis,
+                status,
+                tool_status: without.map(|(_, status)| status),
+                rule,
+                application,
+                applied,
+                claimed,
+            };
+            check_basis_keys(&catalog, project, &record, &stated);
+        }
+    }
+}
+
+/// What `check_basis_keys` reads of one element of a case: the element and
+/// its node in the project, its expectation with the keys of the basis, and
+/// what `check_case` has read of both.
+struct StatedElement<'a> {
+    at: &'a str,
+    element: &'a ProtectionElement,
+    owner: &'a Node,
+    expectation: &'a Value,
+    basis: &'a [String],
+    status: Option<crate::result::Status>,
+    /// The status of the run without the override, where the element has
+    /// an override that needs a reason.
+    tool_status: Option<crate::result::Status>,
+    /// `Derivation.applicationRule`, where it is stated.
+    rule: Option<u64>,
+    /// The application in effect, where it is stated.
+    application: Option<Application>,
+    /// The override of kind `calculation` that is applied.
+    applied: Option<&'a ElementOverride>,
+    /// The exclusion claimed, or Exclusion 8 of a non-adjustable trip unit.
+    claimed: Option<ExclusionId>,
+}
+
+/// The keys of `ElementResult.basis` of an enabled element against the
+/// rules that say on which elements an entry is listed: the column "Listed
+/// on every element" of the register (architecture 22.1), the table of the
+/// elements a choice affected (22.2), the table of the elements that use an
+/// input (22.3) and rules 8 and 9 of section 22. The conditions are written
+/// here from those tables. Nothing is taken from the expected blocks but
+/// what the conditions read: the options that are calculated, the status,
+/// the row of section 6, the units and the UATs.
+///
+/// A condition is held in both directions where the expectation states all
+/// that it reads. Three limits follow from the fixtures and the missing
+/// derivation:
+///
+/// - A fixture of the older form states the options its case is about, not
+///   every option of the cell. An entry that rests on a calculated option is
+///   then required for the options that are stated (forward), and refused
+///   only where the stated options are the whole cell, where an applied
+///   override names the one option that decides, or where nothing is
+///   calculated (`NotSupported`).
+/// - What needs the part behind the CTs (a load, a reactive device, a
+///   transformer of the ratio chain) is held against the project as a whole:
+///   the entry is refused where the project holds no such equipment.
+/// - An entry that an applied override replaced is not listed (section 22,
+///   rule 9): the generation, the voltage and what belongs to them where the
+///   override enters the criterion and the voltage.
+fn check_basis_keys(
+    catalog: &Catalog,
+    project: &Project,
+    record: &[crate::result::BasisEntry],
+    stated: &StatedElement,
+) {
+    use crate::result::{FunctionCode as F, LocationClass, SplitOutcome, Status, VoltageKind};
+    use Application as A;
+    let StatedElement {
+        at,
+        element,
+        owner,
+        expectation,
+        basis,
+        status,
+        tool_status,
+        rule,
+        application,
+        applied,
+        claimed,
+    } = *stated;
+    let listed = |key: &str| basis.iter().any(|listed| listed == key);
+    // The key of a register entry; the id must be one of the register.
+    let entry = |id: &str| {
+        assert!(
+            catalog.assumptions.iter().any(|entry| entry.id == id),
+            "{at}: {id} is no entry of the register"
+        );
+        format!("assumption:{id}")
+    };
+    let input = |id: &str| {
+        assert!(
+            catalog.basis_inputs.iter().any(|input| input.id == id),
+            "{at}: {id} is no input of the list of architecture 22.3"
+        );
+        format!("input:{id}")
+    };
+    let choice_state = |id: &str| {
+        let key = format!("choice:{id}");
+        (record.iter())
+            .find(|entry| entry.key == key)
+            .map(|entry| entry.state.clone())
+            .unwrap_or_else(|| panic!("{at}: the record has no entry {key}"))
+    };
+    // Both directions of a condition that the expectation states in full.
+    let exactly = |key: &str, condition: bool, when: &str| {
+        assert_eq!(
+            listed(key),
+            condition,
+            "{at}: {key} is listed on an element {when}, and on no other (architecture 22.1 to 22.3)"
+        );
+    };
+    let required = |key: &str, condition: bool, when: &str| {
+        assert!(
+            !condition || listed(key),
+            "{at}: {key} is not listed, and it is listed on an element {when} (architecture 22.1 to 22.3)"
+        );
+    };
+    let refused = |key: &str, condition: bool, why: &str| {
+        assert!(
+            !(condition && listed(key)),
+            "{at}: {key} is listed, and {why} (architecture 22.1 to 22.3)"
+        );
+    };
+
+    let relay_type = relay_type(element);
+    let distance = relay_type == F::Distance;
+    let options = expectation.get("options").and_then(Value::as_object);
+    // The calculated options that are stated, each option of a pair by
+    // itself.
+    let available: Vec<&str> = (options.into_iter().flatten())
+        .filter(|(_, outcome)| outcome["availability"] == json!("available"))
+        .flat_map(|(option, _)| option.split('+'))
+        .collect();
+    let named = applied.and_then(|entered| entered.option.as_deref());
+    // Whether the stated options are all the options that are evaluated.
+    let complete = match (options, application) {
+        (Some(options), Some(application)) => {
+            let stated: BTreeSet<&str> = (options.keys())
+                .flat_map(|option| option.split('+'))
+                .collect();
+            match named {
+                Some(named) => stated.contains(named),
+                None => {
+                    let cell = cell_options(catalog, application, relay_type);
+                    !cell.is_empty() && cell.iter().all(|option| stated.contains(option))
+                }
+            }
+        }
+        _ => false,
+    };
+    // Nothing is calculated for an arrangement that is not supported
+    // (architecture 16.3, rule 3), by the element or by the run without
+    // its override whose parts the result holds.
+    let nothing_calculated = status == Some(Status::NotSupported)
+        || (applied.is_none() && tool_status == Some(Status::NotSupported));
+    let decided = complete || nothing_calculated;
+    let voltage_entered = applied.is_some_and(|entered| entered.voltage_kv.is_some());
+    let load_entered = applied.is_some_and(|entered| entered.load.is_some());
+    let calculated_voltage = |option: &str| {
+        catalog.options.iter().any(|info| {
+            info.id == option
+                && matches!(
+                    info.voltage_kind,
+                    VoltageKind::CalculatedTwoWinding | VoltageKind::CalculatedThreeWinding
+                )
+        })
+    };
+    let any = |test: &dyn Fn(&str) -> bool| available.iter().any(|option| test(option));
+
+    // 1. The entries that rest on a calculated option.
+    let by_option: [(&str, bool, &str); 11] = [
+        (
+            "strict-comparison",
+            any(&|_| true),
+            "with at least one calculated option",
+        ),
+        (
+            "time-delay-not-credited",
+            any(&|_| true),
+            "with at least one calculated option",
+        ),
+        (
+            "setting-compared-as-set",
+            any(&|option| option != "5b"),
+            "with a calculated option other than Option 5b",
+        ),
+        (
+            "limit-from-criterion-and-voltage",
+            any(&|option| !["3", "5b", "6", "13a", "13b"].contains(&option)),
+            "with a calculated option other than Options 3, 5b, 6, 13a and 13b",
+        ),
+        (
+            "nominal-voltage-is-system-nominal",
+            !voltage_entered && any(&|option| !["13a", "13b"].contains(&option)),
+            "with a calculated option other than Options 13a and 13b whose voltage no override enters",
+        ),
+        (
+            "in-service-units-at-full-criterion",
+            any(&|option| {
+                !["3", "6", "13a", "13b"].contains(&option)
+                    && (!load_entered || (calculated_voltage(option) && !voltage_entered))
+            }),
+            "with a calculated option whose criterion or calculated voltage is formed from the units in service",
+        ),
+        (
+            "calculated-voltage-per-unit-convention",
+            !voltage_entered && any(&calculated_voltage),
+            "with an option whose voltage is calculated",
+        ),
+        (
+            "calculated-voltage-flow-of-the-zone",
+            !voltage_entered && any(&calculated_voltage),
+            "with an option whose voltage is calculated",
+        ),
+        (
+            "distance-tested-along-load-ray",
+            distance && any(&|_| true),
+            "of type 21 with at least one calculated option",
+        ),
+        (
+            "option-5b-test-at-tolerance-limits",
+            any(&|option| option == "5b"),
+            "with a calculated Option 5b",
+        ),
+        (
+            "capability-in-multiples-of-basis-current",
+            any(&|option| option == "5b"),
+            "with a calculated Option 5b",
+        ),
+    ];
+    for (id, follows, when) in by_option {
+        let key = entry(id);
+        required(&key, follows, when);
+        refused(
+            &key,
+            decided && !follows,
+            &format!("it is listed on an element {when}; the expectation states no such option"),
+        );
+    }
+
+    // 2. The cut and the configurations.
+    let cut = entry("switching-state-as-drawn");
+    let derived = ["split", "applicationRule", "locationClass", "unitsBehind", "application"]
+        .iter()
+        .any(|key| expectation.get(key).is_some())
+        || !available.is_empty();
+    required(&cut, derived, "whose cut is made");
+    let role_of = |node: &Node| match &node.component {
+        Component::Transformer2W(transformer) => transformer.role,
+        Component::Transformer3W(transformer) => transformer.role,
+        _ => None,
+    };
+    let holds_role = |role: TransformerRole| project.nodes.iter().any(|n| role_of(n) == Some(role));
+    exactly(
+        &entry("uat-is-a-load"),
+        listed(&cut) && holds_role(TransformerRole::Uat),
+        "whose cut is made, when the project holds a transformer of role uat",
+    );
+    exactly(
+        &entry("most-restrictive-configuration-governs"),
+        listed("configurations"),
+        "that lists the entry configurations: at least one configuration is evaluated for it",
+    );
+    let per_configuration = (options.into_iter().flatten()).any(|(_, outcome)| {
+        outcome["availability"] == json!("available")
+            && (outcome.get("outcomes").is_some()
+                || outcome.get("governingConfigurationId").is_some())
+    });
+    required(
+        "configurations",
+        per_configuration,
+        "with an option evaluated per configuration",
+    );
+    // An option evaluated once is evaluated for no configuration: Options
+    // 13a and 13b, and the option of an override that enters the criterion
+    // and the voltage (architecture 7, items 12 and 17, and 9.4, item 5).
+    let once = |option: &str| {
+        ["13a", "13b"].contains(&option) || (load_entered && voltage_entered && Some(option) == named)
+    };
+    refused(
+        "configurations",
+        decided && available.iter().all(|option| once(option)),
+        "no option of the element is evaluated for a configuration",
+    );
+
+    // 3. What the place of the element gives.
+    let code = expectation.get("statusCode").and_then(Value::as_str);
+    if element.element_override.is_none() {
+        exactly(
+            &entry("outside-table-1-by-direction"),
+            (code == Some("directional-toward-generation") && !distance)
+                || code == Some("directional-away-from-uat"),
+            "of a type other than 21 with the code directional-toward-generation, or with the code directional-away-from-uat",
+        );
+    }
+    let class = (expectation.get("locationClass"))
+        .map(|class| parse::<LocationClass>(class, at))
+        .or(match rule {
+            Some(1) => Some(LocationClass::UatLowSide),
+            Some(4) => Some(LocationClass::Uat),
+            Some(5) => Some(LocationClass::NoGeneration),
+            Some(6) => Some(LocationClass::Interconnection),
+            Some(7..) => Some(LocationClass::GeneratorSide),
+            _ => None,
+        });
+    let oriented = distance
+        && matches!(
+            element.direction,
+            Direction::TowardGeneration | Direction::NonDirectional
+        );
+    let orientation = entry("distance-orientation-tested");
+    refused(
+        &orientation,
+        !oriented,
+        "the element is no 21 directed toward the generation or without a direction",
+    );
+    if let Some(class) = class {
+        exactly(
+            &orientation,
+            oriented
+                && matches!(
+                    class,
+                    LocationClass::GeneratorSide | LocationClass::Interconnection
+                ),
+            "of type 21 and class generatorSide or interconnection whose direction is towardGeneration or nonDirectional",
+        );
+    }
+    let units_of = |key: &str| expectation.get(key).map(strings);
+    let resource = |id: &str| {
+        (project.nodes.iter())
+            .any(|n| n.id == id && matches!(n.component, Component::AsyncResource(_)))
+    };
+    if let Some(relevant) = units_of("relevantUnits") {
+        let resources = relevant.iter().filter(|unit| resource(unit)).count();
+        exactly(
+            &entry("larger-of-nameplate-and-reported-mva"),
+            resources > 0,
+            "with an asynchronous resource among its relevant units",
+        );
+        exactly(
+            &entry("asynchronous-resources-in-service-together"),
+            resources >= 2,
+            "whose relevant units hold two or more resource symbols",
+        );
+    }
+    let behind = units_of("unitsBehind");
+    let zone = units_of("zoneUnitIds");
+    let away = entry("hybrid-sum-away-from-gsu");
+    match (rule, &behind, &zone) {
+        (Some(7), Some(behind), Some(zone)) => exactly(
+            &away,
+            behind.len() < zone.len(),
+            "that row 7 decides with B smaller than Z",
+        ),
+        (Some(7), _, _) => {}
+        _ => refused(&away, true, "row 7 of section 6 does not decide the element"),
+    }
+    let uats = units_of("uats");
+    if let Some(uats) = &uats {
+        exactly(
+            &entry("uat-limits-summed"),
+            application == Some(A::Uat) && uats.len() >= 2,
+            "under the application uat with two or more UATs of the element",
+        );
+    }
+    let trip_unit = matches!(owner.component, Component::Breaker(_));
+    let in_column = entry("trip-units-in-overcurrent-column");
+    required(
+        &in_column,
+        trip_unit && options.is_some_and(|options| !options.is_empty()),
+        "of a trip unit whose evaluated cell holds at least one option",
+    );
+    refused(&in_column, !trip_unit, "the element is no element of a trip unit");
+    // The table of the rows written for another relay type (architecture
+    // 9.2).
+    let interconnection = matches!(
+        application,
+        Some(A::InterconnectionSync | A::InterconnectionAsync | A::InterconnectionHybrid)
+    );
+    let at_gsu = matches!(
+        application,
+        Some(A::GsuSync | A::GsuAsync | A::GsuHybrid)
+    );
+    let at_unit = matches!(application, Some(A::SyncGenerator | A::AsyncGenerator));
+    let other_type = match relay_type {
+        F::DirectionalTimeOvercurrent => at_unit || application == Some(A::Uat),
+        F::DirectionalInstantaneous => at_unit || application == Some(A::Uat) || interconnection,
+        F::VoltageRestrained => at_gsu || application == Some(A::Uat) || interconnection,
+        F::VoltageControlled => at_gsu,
+        F::TripUnitLongTime | F::TripUnitShortTime | F::TripUnitInstantaneous => interconnection,
+        F::Instantaneous => interconnection,
+        _ => false,
+    };
+    let nearest = entry("row-of-nearest-relay-type");
+    required(
+        &nearest,
+        other_type && !available.is_empty(),
+        "whose evaluated cell is a row written for another relay type",
+    );
+    refused(
+        &nearest,
+        !other_type,
+        "the cell of its application and relay type is no row written for another relay type",
+    );
+
+    // 4. The settings, the ratios and the curve.
+    let relay = match &owner.component {
+        Component::Relay(relay) => Some(relay),
+        _ => None,
+    };
+    // The current inputs of the element: those it names, or the one
+    // current input of its relay.
+    let current_inputs: Vec<&RelayInput> = relay.map_or(Vec::new(), |relay| {
+        let current: Vec<&RelayInput> = (relay.inputs.iter())
+            .filter(|input| matches!(input.config, InputConfig::Current(_)))
+            .collect();
+        if element.current_inputs.is_empty() && current.len() == 1 {
+            current
+        } else {
+            (current.into_iter())
+                .filter(|input| element.current_inputs.contains(&input.id))
+                .collect()
+        }
+    });
+    let written = serde_json::to_value(&element.function).unwrap();
+    let not_rated = current_inputs.iter().any(|input| {
+        matches!(&input.config, InputConfig::Current(config) if config.rated_current_a.is_none())
+    });
+    exactly(
+        &entry("ct-rating-multiple-of-programmed-secondary"),
+        written["unit"] == json!("multipleOfCtRating") && not_rated,
+        "with a setting in the unit multipleOfCtRating on an input whose ratedCurrentA is not entered",
+    );
+    // The installed CTs of the element: those wired to its inputs.
+    let delta = project.edges.iter().any(|edge| {
+        edge.kind == EdgeKind::Signal
+            && edge.to.node == owner.id
+            && current_inputs.iter().any(|input| input.id == edge.to.port)
+            && project.nodes.iter().any(|n| {
+                n.id == edge.from.node
+                    && matches!(&n.component, Component::Ct(ct) if ct.connection == Some(CtConnection::Delta))
+            })
+    });
+    let phase_overcurrent = matches!(
+        relay_type,
+        F::Instantaneous
+            | F::TimeOvercurrent
+            | F::DirectionalInstantaneous
+            | F::DirectionalTimeOvercurrent
+    );
+    exactly(
+        &entry("delta-ct-overcurrent-by-sqrt3"),
+        phase_overcurrent && delta,
+        "of type 50, 51 or 67 whose installed CTs are delta-connected",
+    );
+    refused(
+        &input("delta-ct-conversion"),
+        element.delta_ct_conversion.is_none() || !delta,
+        "the element enters no conversion, or its installed CTs are not delta-connected",
+    );
+    exactly(
+        &input("installed-ratio-source"),
+        listed(&entry("installed-ratios-used")),
+        "that uses a mismatched ratio: the entry installed-ratios-used is listed with the stated source of that ratio",
+    );
+    let curve = match &element.function {
+        ElementFunction::Overcurrent(settings) => settings.curve.as_ref(),
+        ElementFunction::VoltageRestrained(settings) => settings.curve.as_ref(),
+        ElementFunction::VoltageControlled(settings) => settings.curve.as_ref(),
+        ElementFunction::Distance(_) => None,
+    };
+    let family = curve.map(|curve| serde_json::to_value(curve.family).unwrap());
+    let family = family.as_ref().and_then(Value::as_str).unwrap_or_default();
+    let manufacturer = ["selU", "geIac", "geAnsi"]
+        .iter()
+        .any(|prefix| family.starts_with(prefix));
+    let check_made = |exclusions: &[ExclusionId]| {
+        claimed.is_some_and(|claimed| exclusions.contains(&claimed))
+            && expectation.get("exclusion").is_some_and(|exclusion| {
+                ["verified", "failed"].contains(&exclusion["check"].as_str().unwrap_or_default())
+            })
+    };
+    let option_5b = available.contains(&"5b");
+    let preset = relay.is_some_and(|relay| !relay.preset.trim().is_empty());
+    let constants = entry("manufacturer-curve-constants");
+    required(
+        &constants,
+        preset,
+        "of a relay whose preset is entered",
+    );
+    required(
+        &constants,
+        manufacturer && (option_5b || check_made(&[ExclusionId::E6, ExclusionId::E7])),
+        "whose test of Option 5b or check of Exclusion 6 or 7 read a curve of a manufacturer's family",
+    );
+    refused(
+        &constants,
+        !preset && !manufacturer,
+        "its relay has no preset and its curve is of no manufacturer's family",
+    );
+    let custom = entry("custom-curve-not-slower-than-points");
+    required(
+        &custom,
+        family == "custom" && (option_5b || check_made(&[ExclusionId::E7])),
+        "whose test of Option 5b or check of Exclusion 7 read a curve of family custom",
+    );
+    refused(&custom, family != "custom", "its curve is not of family custom");
+
+    // 5. The exclusions.
+    exactly(
+        &entry("exclusions-claimed-not-verified"),
+        status == Some(Status::Excluded)
+            && claimed.is_some_and(|claimed| {
+                [
+                    ExclusionId::E1,
+                    ExclusionId::E2,
+                    ExclusionId::E4,
+                    ExclusionId::E5,
+                    ExclusionId::E8,
+                ]
+                .contains(&claimed)
+            }),
+        "that is Excluded under Exclusion 1, 2, 4, 5 or 8",
+    );
+    for (exclusion, id) in [
+        (ExclusionId::E3, "exclusion-3-check"),
+        (ExclusionId::E6, "exclusion-6-check"),
+        (ExclusionId::E7, "exclusion-7-check"),
+    ] {
+        let key = entry(id);
+        if claimed != Some(exclusion) {
+            refused(&key, true, "the element does not claim that exclusion");
+        } else if expectation.get("exclusion").is_some() {
+            exactly(
+                &key,
+                check_made(&[exclusion]),
+                "that claims the exclusion and whose check was made",
+            );
+        }
+    }
+
+    // 6. The equipment the entry speaks of is in the project.
+    let holds = |test: &dyn Fn(&Component) -> bool| project.nodes.iter().any(|n| test(&n.component));
+    let transformer_ltc = |component: &Component| match component {
+        Component::Transformer2W(transformer) => Some(transformer.ltc.is_some()),
+        Component::Transformer3W(transformer) => Some(transformer.ltc.is_some()),
+        _ => None,
+    };
+    let z_only = |component: &Component, typical: bool| {
+        let entries: Vec<&ImpedanceEntry> = match component {
+            Component::Transformer2W(transformer) => vec![&transformer.impedance.entry],
+            Component::Transformer3W(transformer) => vec![
+                &transformer.z12.entry,
+                &transformer.z13.entry,
+                &transformer.z23.entry,
+            ],
+            _ => Vec::new(),
+        };
+        entries.iter().any(|entry| match entry {
+            ImpedanceEntry::ZOnly { resistance, .. } => {
+                !typical || matches!(resistance, Some(ResistanceAssumption::TypicalXOverR { .. }))
+            }
+            _ => false,
+        })
+    };
+    let reactive_device = holds(&|c| matches!(c, Component::ReactiveDevice(_)));
+    for (key, in_project, what) in [
+        (
+            entry("loads-not-subtracted"),
+            holds(&|c| matches!(c, Component::Load(_))) || holds_role(TransformerRole::Uat),
+            "a load or a transformer of role uat",
+        ),
+        (
+            entry("reactive-devices-in-every-configuration"),
+            reactive_device,
+            "a reactive device",
+        ),
+        (
+            entry("synchronous-condenser-as-static-device"),
+            holds(&|c| {
+                matches!(c, Component::ReactiveDevice(device) if device.kind == ReactiveKind::SynchronousCondenser)
+            }),
+            "a synchronous condenser",
+        ),
+        (
+            entry("ltc-at-lowest-voltage-end"),
+            holds(&|c| transformer_ltc(c) == Some(true)),
+            "a transformer with a load tap changer",
+        ),
+        (
+            entry("no-ltc-unless-entered"),
+            holds(&|c| transformer_ltc(c) == Some(false)),
+            "a transformer without a load tap changer",
+        ),
+        (
+            entry("three-winding-star-equivalent"),
+            (project.nodes.iter()).any(|n| {
+                matches!(n.component, Component::Transformer3W(_))
+                    && matches!(
+                        role_of(n),
+                        Some(TransformerRole::Gsu | TransformerRole::Collector)
+                    )
+            }),
+            "a three-winding transformer of role gsu or collector",
+        ),
+        (
+            entry("typical-x-over-r-curve"),
+            holds(&|c| z_only(c, true)),
+            "an impedance entered as Z only with the typical X/R",
+        ),
+        (
+            input("impedance-resistance"),
+            holds(&|c| z_only(c, false)),
+            "an impedance entered as Z only",
+        ),
+        (
+            input("transformer-role-other"),
+            holds_role(TransformerRole::Other),
+            "a transformer of role other",
+        ),
+        (
+            input("simulation-bounds-every-configuration"),
+            (element.simulations.iter()).any(|simulation| simulation.configuration_id.is_none()),
+            "a simulation result of the element without a configuration",
+        ),
+    ] {
+        refused(
+            &key,
+            !in_project,
+            &format!("the project holds no such equipment or entry: {what}"),
+        );
+    }
+    // The entries of the generation and of the voltage, and those of the
+    // ratio chain, are replaced where an applied override enters the
+    // criterion and the voltage (architecture 22, rule 9).
+    if load_entered && voltage_entered {
+        for id in [
+            "loads-not-subtracted",
+            "reactive-devices-in-every-configuration",
+            "synchronous-condenser-as-static-device",
+            "larger-of-nameplate-and-reported-mva",
+            "asynchronous-criterion-at-rated-power-factor",
+            "ratio-chain-through-every-transformer",
+            "ltc-at-lowest-voltage-end",
+            "no-ltc-unless-entered",
+            "closed-form-calculated-voltage",
+            "three-winding-star-equivalent",
+            "typical-x-over-r-curve",
+        ] {
+            refused(
+                &entry(id),
+                true,
+                "the override enters the criterion and the voltage, which take the place of the entry",
+            );
+        }
+    }
+    // A calculated voltage uses an impedance, and the closed form is the
+    // method of a two-winding transformer.
+    refused(
+        &entry("closed-form-calculated-voltage"),
+        decided && !listed(&entry("calculated-voltage-per-unit-convention")),
+        "no option of the element has a calculated voltage",
+    );
+    refused(
+        &input("impedance-resistance"),
+        decided && !listed(&entry("calculated-voltage-per-unit-convention")),
+        "no option of the element has a calculated voltage that could use the impedance",
+    );
+    // A unit of the relevant units, or of the UATs of the element, whose
+    // elected Real Power or reported capability is entered (architecture
+    // 22.3, table of the elements that use an input).
+    let mut units = units_of("relevantUnits").unwrap_or_default();
+    for uat in uats.iter().flatten() {
+        if let Some(node) = project.nodes.iter().find(|n| n.id == *uat) {
+            match &node.component {
+                Component::Transformer2W(transformer) => {
+                    units.extend(transformer.associated_units.iter().cloned())
+                }
+                Component::Transformer3W(transformer) => {
+                    units.extend(transformer.associated_units.iter().cloned())
+                }
+                _ => {}
+            }
+        }
+    }
+    let entered_for = |test: &dyn Fn(&Component) -> bool| {
+        (project.nodes.iter()).any(|n| units.contains(&n.id) && test(&n.component))
+    };
+    if expectation.get("relevantUnits").is_some() || uats.is_some() {
+        exactly(
+            &input("elected-mw"),
+            entered_for(&|c| matches!(c, Component::SyncGenerator(unit) if unit.elected_mw.is_some())),
+            "with a unit whose elected Real Power is entered among its relevant units or the associated units of its UATs",
+        );
+        exactly(
+            &input("reported-mva"),
+            entered_for(&|c| matches!(c, Component::AsyncResource(unit) if unit.reported_mva.is_some())),
+            "with a resource whose reported capability is entered among its relevant units or the associated units of its UATs",
+        );
+    }
+    required(
+        &entry("simulation-place-of-the-relay"),
+        !load_entered && any(&|option| ["14b", "15b", "16b"].contains(&option)),
+        "with Option 14b, 15b or 16b calculated from a simulation result",
+    );
+    required(
+        &entry("loads-not-subtracted"),
+        !load_entered
+            && !available.is_empty()
+            && uats.as_ref().is_some_and(|uats| !uats.is_empty()),
+        "with a transformer of role uat in its part behind and a calculated option",
+    );
+    refused(
+        &entry("loads-not-subtracted"),
+        decided && available.is_empty(),
+        "no option of the element is calculated",
+    );
+
+    // 7. The choices (architecture 22.2, table of the elements a choice
+    // affected).
+    let split = (expectation.get("split")).map(|split| parse::<SplitOutcome>(split, at));
+    let paths = "choice:parallel-export-paths";
+    if listed(paths) {
+        assert!(
+            matches!(rule, None | Some(3 | 6))
+                && split.is_none_or(|split| split == SplitOutcome::BothSidesReachGrid),
+            "{at}: {paths} is listed on an element on one of several export paths: its cut does not split, and row 3 or row 6 of section 6 decides"
+        );
+        let state = choice_state("parallel-export-paths");
+        match rule {
+            Some(6) => assert_eq!(
+                state, "allConnectedGeneration",
+                "{at}: row 6 decides an element on one of several export paths under the option allConnectedGeneration"
+            ),
+            Some(3) => assert!(
+                state == "notEvaluated"
+                    && strings(&expectation["notSupported"])
+                        .iter()
+                        .any(|code| code == "parallel-paths"),
+                "{at}: row 3 decides an element on one of several export paths under the option notEvaluated, with the reason parallel-paths"
+            ),
+            _ => {}
+        }
+    }
+    required(
+        paths,
+        rule == Some(6) && split == Some(SplitOutcome::BothSidesReachGrid),
+        "that row 6 decides although its cut does not split: it is on one of several export paths",
+    );
+    let devices = "choice:reactive-devices-with-synchronous";
+    if listed(devices) {
+        let synchronous = |id: &String| {
+            (project.nodes.iter())
+                .any(|n| n.id == *id && matches!(n.component, Component::SyncGenerator(_)))
+        };
+        assert!(
+            reactive_device && listed("configurations"),
+            "{at}: {devices} is listed on an element with a reactive device in its part behind and an evaluated configuration"
+        );
+        assert!(
+            behind.as_ref().is_none_or(|behind| behind.iter().any(synchronous)),
+            "{at}: {devices} is listed on an element with a configuration in which only synchronous units are in service behind it"
+        );
+        let state = choice_state("reactive-devices-with-synchronous");
+        let only_synchronous = behind
+            .as_ref()
+            .is_some_and(|behind| behind.iter().all(synchronous));
+        let in_criterion = entry("reactive-devices-in-every-configuration");
+        let acted_on = (catalog.choices.iter())
+            .find(|choice| choice.id.to_string() == "reactive-devices-with-synchronous")
+            .is_some_and(|choice| any(&|option| choice.affects.iter().any(|o| o == option)));
+        let info = "reactive-device-not-in-synchronous-criterion";
+        let raised = expectation.get("diagnostics").map(strings);
+        let raises = |code: &str| raised.iter().flatten().any(|raised| raised == code);
+        match state.as_str() {
+            // Left out: no criterion of an element with synchronous units
+            // alone behind it includes the device, and the Info names it.
+            "exclude" if only_synchronous => {
+                refused(
+                    &in_criterion,
+                    true,
+                    "under the option exclude the device is in no criterion of an element with only synchronous units behind it",
+                );
+                assert!(
+                    raised.is_none() || raises(info),
+                    "{at}: under the option exclude {info} names the devices that were left out (architecture 22.2, rule 5)"
+                );
+            }
+            "addAt130Percent" => {
+                required(
+                    &in_criterion,
+                    acted_on,
+                    "with a calculated option whose criterion includes the device under the option addAt130Percent",
+                );
+                assert!(
+                    !raises(info),
+                    "{at}: {info} is raised under the option exclude alone"
+                );
+            }
+            _ => {}
         }
     }
 }
