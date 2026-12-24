@@ -317,7 +317,11 @@ mod tests {
         assert!(!met(Requirement::Below, 10.0, 8.0));
         // The two strict directions are the same number with the other
         // sign.
-        for (value, limit) in [(5.0, 8.0), (6.986_355, 6.986_544_585_6), (45_000.0, 42_991.0)] {
+        for (value, limit) in [
+            (5.0, 8.0),
+            (6.986_355, 6.986_544_585_6),
+            (45_000.0, 42_991.0),
+        ] {
             assert_eq!(
                 margin(Requirement::Below, value, limit),
                 -margin(Requirement::Above, value, limit)

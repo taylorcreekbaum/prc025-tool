@@ -4338,12 +4338,10 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
                     1000.0 * (s - ds) / (3f64.sqrt() * (v + dv)),
                     1000.0 * (s + ds) / (3f64.sqrt() * (v - dv)),
                 )),
-                (Unit::OhmPrimary, Some((s, ds))) => {
-                    Some((
-                        (v - dv) * (v - dv) / (s + ds),
-                        (v + dv) * (v + dv) / (s - ds),
-                    ))
-                }
+                (Unit::OhmPrimary, Some((s, ds))) => Some((
+                    (v - dv) * (v - dv) / (s + ds),
+                    (v + dv) * (v + dv) / (s - ds),
+                )),
                 (Unit::Kv, None) => Some((0.75 * (v - dv), 0.75 * (v + dv))),
                 _ => None,
             };
@@ -8622,11 +8620,16 @@ fn example_projects_are_the_scope_fixtures() {
     assert_eq!(titles.len(), EXAMPLE_PLANTS.len());
 }
 
+/// What [`EXAMPLE_PLANTS`] counts in a plant, in this order: synchronous
+/// units, resource symbols, two-winding and three-winding transformers of
+/// role `gsu`, grid symbols.
+type PlantCounts = (usize, usize, usize, usize, usize);
+
 /// The plant behind each name of the list of examples, written from the
 /// names and from architecture 1.3: the synchronous units, the resource
 /// symbols, the two-winding and the three-winding transformers of role
 /// `gsu`, and the grid symbols. No two plants are alike in all five.
-const EXAMPLE_PLANTS: [(&str, (usize, usize, usize, usize, usize)); 11] = [
+const EXAMPLE_PLANTS: [(&str, PlantCounts); 11] = [
     ("One synchronous unit", (1, 0, 1, 0, 1)),
     ("1x1 combined cycle on one generator bus", (2, 0, 1, 0, 1)),
     ("1x1 combined cycle with two GSUs", (2, 0, 2, 0, 1)),

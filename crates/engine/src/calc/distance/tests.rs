@@ -191,7 +191,10 @@ fn ends(s: &DistanceSettings) -> ((f64, f64), (f64, f64)) {
         OffsetForm::ForwardReachAndReverseOffset => (reach, -offset),
         OffsetForm::DiameterAndOffset => (offset + reach, offset),
     };
-    ((zf * math::cos(m), zf * math::sin(m)), (zr * math::cos(m), zr * math::sin(m)))
+    (
+        (zf * math::cos(m), zf * math::sin(m)),
+        (zr * math::cos(m), zr * math::sin(m)),
+    )
 }
 
 /// R of the line inclined at `angle_deg` through `(intercept, 0)` at the
@@ -1122,7 +1125,10 @@ fn ray_next_to_a_tangent_of_a_circle() {
     let t = ray(&s, 80.0 + half_angle - 1.0);
     assert_intervals(
         &t.intervals,
-        &[(5.0 * math::cos(d) - half_chord, 5.0 * math::cos(d) + half_chord)],
+        &[(
+            5.0 * math::cos(d) - half_chord,
+            5.0 * math::cos(d) + half_chord,
+        )],
         1.0e-11,
     );
 }
@@ -1132,8 +1138,8 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
     // Circles the origin is outside of (`diameterAndOffset`: diameter,
     // offset, MTA) and a ray next to a tangent. In 80-digit arithmetic on
     // the same doubles each of these rays cuts the circle, over less than a
-    // millionth of an ohm, and reaches the distance in the last column
-    // (fix2/scripts/d12/check.py). In double precision the distance of the
+    // millionth of an ohm, and reaches the distance in the last column.
+    // In double precision the distance of the
     // centre from the ray comes out a last place larger than the radius.
     // That difference is within the rounding of the distance, so the ray is
     // taken to touch: decided on the computed numbers alone, the element
@@ -1154,7 +1160,6 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
             10.844_353_456_519_622,
         ),
         (6.3, 2.6, 85.0, 51.781_999_094_089_41, 4.810_405_397_946_461),
-        (3.97, 0.8, 85.0, 39.541_150_976_016_4, 1.953_458_490_666_386),
         (12.3, 4.7, 13.3, 47.828_790_273_154_64, 8.938_680_059_837_19),
     ] {
         let c = built(&mho_diameter(diameter, offset, mta));
@@ -1168,6 +1173,27 @@ fn ray_that_cannot_be_told_from_a_tangent_touches_the_circle() {
         let cmp = c.compare_with_limit(theta, 0.9 * exact).unwrap();
         assert!(!cmp.met && cmp.margin_percent < -10.0, "{cmp:?}");
     }
+    // A ray of the same kind on which double precision sees the chord: the
+    // circle of 3.97 ohm from 0.8 ohm at 85 degrees and the ray at
+    // 39.5411509760164 degrees, which cuts it from 1.953458452397544 to
+    // 1.953458490666386 ohm in 60-digit arithmetic on the same doubles.
+    // (With the sine the kernel summed itself until it took the functions
+    // of `calc::math`, this ray was one of the rows above.) Both ends are
+    // right to the accuracy next to a tangent.
+    let c = built(&mho_diameter(3.97, 0.8, 85.0));
+    let t = c.ray_test(39.541_150_976_016_4).unwrap();
+    assert_eq!(t.intervals.len(), 1, "{t:?}");
+    assert!(t.intervals[0][0] < t.intervals[0][1], "{t:?}");
+    assert_close(
+        t.intervals[0][0],
+        1.953_458_452_397_544,
+        3.0e-8 * 0.5 * 3.97,
+    );
+    assert_close(t.reach, 1.953_458_490_666_386, 3.0e-8 * 0.5 * 3.97);
+    let cmp = c
+        .compare_with_limit(39.541_150_976_016_4, 0.9 * 1.953_458_490_666_386)
+        .unwrap();
+    assert!(!cmp.met && cmp.margin_percent < -10.0, "{cmp:?}");
 
     // The circle from 2 to 8 ohm at 80 degrees, which the ray from the
     // origin touches at 43.13010235415598 degrees, 4 ohm out. The ray
@@ -2863,16 +2889,8 @@ fn outline_of_a_mho_is_a_circle_of_73_points() {
     assert!(!mta.closed && !mta.open_ended);
     assert_close(math::hypot(mta.points[0].r, mta.points[0].x), 2.0, 1.0e-13);
     assert_close(math::hypot(mta.points[1].r, mta.points[1].x), 10.0, 1.0e-13);
-    assert_close(
-        atan2_deg(mta.points[1].x, mta.points[1].r),
-        75.0,
-        1.0e-12,
-    );
-    assert_close(
-        atan2_deg(mta.points[0].x, mta.points[0].r),
-        -105.0,
-        1.0e-12,
-    );
+    assert_close(atan2_deg(mta.points[1].x, mta.points[1].r), 75.0, 1.0e-12);
+    assert_close(atan2_deg(mta.points[0].x, mta.points[0].r), -105.0, 1.0e-12);
     assert!(plot.blinders.is_empty() && plot.load_encroachment.is_empty());
 }
 
@@ -2927,9 +2945,9 @@ fn outline_of_lens_and_tomato() {
         }
         for p in &outline.points {
             // Every point lies on one of the two circles ...
-            let on = centres
-                .iter()
-                .find(|c| (math::hypot(p.r - c.0, p.x - c.1) - 6.928_203_230_275_509).abs() < 1.0e-12);
+            let on = centres.iter().find(|c| {
+                (math::hypot(p.r - c.0, p.x - c.1) - 6.928_203_230_275_509).abs() < 1.0e-12
+            });
             let centre = on.unwrap_or_else(|| panic!("{p:?} is on no arc"));
             // ... and, unless it is a tip, at a whole multiple of 5 degrees
             // about the centre of its circle.
@@ -2944,7 +2962,9 @@ fn outline_of_lens_and_tomato() {
         // Neighbouring points are at most 5 degrees apart on their arc.
         for pair in outline.points.windows(2) {
             let chord = math::hypot(pair[1].r - pair[0].r, pair[1].x - pair[0].x);
-            assert!(chord <= 2.0 * 6.928_203_230_275_509 * math::sin(2.5_f64.to_radians()) + 1.0e-12);
+            assert!(
+                chord <= 2.0 * 6.928_203_230_275_509 * math::sin(2.5_f64.to_radians()) + 1.0e-12
+            );
         }
     }
 }
@@ -3141,7 +3161,10 @@ fn blinders_and_load_region_lines_are_clipped() {
     let plot = built(&s).plot(30.0).unwrap();
     assert_eq!(plot.blinders.len(), 2);
     let d = 2.0 * math::sin(85.0_f64.to_radians());
-    let (nr, nx) = (math::sin(85.0_f64.to_radians()), -(math::cos(85.0_f64.to_radians())));
+    let (nr, nx) = (
+        math::sin(85.0_f64.to_radians()),
+        -(math::cos(85.0_f64.to_radians())),
+    );
     for (line, side) in plot.blinders.iter().zip([1.0, -1.0]) {
         assert!(line.open_ended && !line.closed);
         assert_eq!(line.points.len(), 2);

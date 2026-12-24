@@ -955,7 +955,8 @@ pub(super) mod tests {
             let steps = 20_000;
             let mut previous = f64::INFINITY;
             for step in 0..=steps {
-                let multiple = 1.01 * math::exp(math::ln(100.0 / 1.01) * (step as f64 / steps as f64));
+                let multiple =
+                    1.01 * math::exp(math::ln(100.0 / 1.01) * (step as f64 / steps as f64));
                 let t = resolved
                     .time_at(multiple)
                     .unwrap()

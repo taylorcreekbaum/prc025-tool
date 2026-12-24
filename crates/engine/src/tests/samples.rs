@@ -1638,8 +1638,7 @@ fn max_impedance(
     mta: f64,
 ) -> Limit {
     let secondary = primary * secondary_per_primary;
-    let at_mta =
-        secondary / crate::calc::math::cos((mta - criterion.angle_deg.value).to_radians());
+    let at_mta = secondary / crate::calc::math::cos((mta - criterion.angle_deg.value).to_radians());
     Limit {
         load_angle_deg: Some(criterion.angle_deg.clone()),
         max_reach_at_mta: Some(ohm_sec(at_mta)),

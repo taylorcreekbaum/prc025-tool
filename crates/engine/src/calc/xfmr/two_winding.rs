@@ -456,12 +456,22 @@ mod tests {
         // Section 2 of the rules: the same result on every platform, byte
         // for byte. The closed form uses +, -, x, / and the square root
         // only, which IEEE 754 fixes to the last bit, so its results are
-        // fixed by the order of the operations. The bit patterns below were
-        // found outside this code, by carrying out the operations written
-        // at `low_side_voltage_exact` (and at `Complex::arg_deg` for the
-        // angle) one by one in IEEE doubles. Each voltage and angle is
-        // within two units in the last place of the rectangular form of the
-        // equation evaluated with 70-digit decimals.
+        // fixed by the order of the operations. The bit patterns of the
+        // voltages below were found outside this code, by carrying out the
+        // operations written at `low_side_voltage_exact` one by one in
+        // IEEE doubles. Each voltage is within two units in the last place
+        // of the rectangular form of the equation evaluated with 70-digit
+        // decimals.
+        //
+        // The angle is that of `Complex::arg_deg`, which takes its
+        // arctangent from `calc::math` (section 9.4). Until it did, it
+        // summed a series of its own: three of the eight angles below (the
+        // pure reactance, X/R 48.4 and X/R 5) differ from that series by
+        // one unit in the last place, and each of the three is now the
+        // correctly rounded angle of the voltage beside it (a calculation
+        // with 60-digit decimals; they were 0.9, 1.1 and 0.8 units away).
+        // The other five are unchanged; seven of the eight are correctly
+        // rounded and X/R 10 is half a unit away.
         //
         // The Option 1b example, as a pure reactance and with |Z| = 12.14 %
         // at a given X/R: (X/R, bits of |V_ls|, of Re V_ls, of Im V_ls, of
@@ -473,7 +483,7 @@ mod tests {
                 0x3feffcd855b077b3,
                 0x3fefca763eb2e861,
                 0x3fbc57e0cef2ab3b,
-                0x40196fa9a9a63e00,
+                0x40196fa9a9a63dff,
             ),
             (
                 Some(100.0),
@@ -487,7 +497,7 @@ mod tests {
                 0x3ff006828304c094,
                 0x3fefde20247e3062,
                 0x3fbb5fcf6497cb12,
-                0x401883b926260dde,
+                0x401883b926260ddd,
             ),
             (
                 Some(40.0),
@@ -522,7 +532,7 @@ mod tests {
                 0x3ff03f4cde4a97ae,
                 0x3ff03494fb7e078b,
                 0x3fb2a680d457806a,
-                0x401074ecfb52ea50,
+                0x401074ecfb52ea4f,
             ),
         ];
         for (x_over_r, magnitude, re, im, angle) in example {

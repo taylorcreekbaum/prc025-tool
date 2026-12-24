@@ -509,10 +509,7 @@ mod tests {
         // are each a few of these steps from the true value.
         for step in -1799..=1800 {
             let angle = f64::from(step) / 10.0;
-            let (sin, cos) = (
-                math::sin(angle.to_radians()),
-                math::cos(angle.to_radians()),
-            );
+            let (sin, cos) = (math::sin(angle.to_radians()), math::cos(angle.to_radians()));
             for magnitude in [0.85, 1e-150, 1e150] {
                 let ours = Complex::new(magnitude * cos, magnitude * sin).arg_deg();
                 assert!((-180.0..=180.0).contains(&ours), "{angle}");
