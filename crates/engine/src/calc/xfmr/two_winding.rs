@@ -639,7 +639,7 @@ mod tests {
                             sum,
                             discriminant,
                         }) => {
-                            assert!(discriminant < 0.0 || sum < 0.0, "{case} x {factor}");
+                            assert!(discriminant < 0.0, "{case} x {factor}");
                             assert_eq!(a, s * z.conj());
                             assert!(
                                 (sum - (2.0 * a.re + 0.7225)).abs() < 1e-12 * sum.abs().max(1.0)
