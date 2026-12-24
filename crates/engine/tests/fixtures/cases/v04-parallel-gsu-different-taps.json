@@ -1,8 +1,8 @@
 {
   "id": "v04-parallel-gsu-different-taps",
   "title": "Two GSU transformers in parallel on different taps",
-  "source": "Verification finding V-04",
-  "notes": "T1 and T2 join BUS-G and BUS-H; T2 is on a tap of 337.8375 kV, 2.5 percent below T1. Two transformers of role gsu serve the generator zone and their in-service ratios differ (architecture 6, rule 5): no voltage is referred through a ratio the tool had to pick. RG (CT-G, at the unit: row 8, syncGenerator) is NotSupported with the reason parallel-gsu; every option is notAvailable and parallel-flow-not-determined is not raised. RT (CT-T1) is on one of the two transformers: its cut does not split and a node of the cut reaches the grid only through a GSU (architecture 5.3, case 2): NotSupported with the reason parallel-paths, without a class.",
+  "source": "architecture 6, rule 5 (in-service ratios different), and 5.3, case 2",
+  "notes": "T1 and T2 join BUS-G and BUS-H; T2 is on a lower tap than T1: 337.838 kV in service against 346.500 kV, a difference of 2.5 %. Two transformers of role gsu serve the generator zone and their in-service ratios differ (architecture 6, rule 5): no voltage is referred through a ratio the tool had to pick. RG (CT-G, at the unit: row 8, syncGenerator) is NotSupported with the reason parallel-gsu; every option is notAvailable and parallel-flow-not-determined is not raised. RT (CT-T1) is on one of the two transformers: its cut does not split and a node of the cut reaches the grid only through a GSU (architecture 5.3, case 2): NotSupported with the reason parallel-paths, without a class.",
   "project": {
     "schemaVersion": 2,
     "info": {

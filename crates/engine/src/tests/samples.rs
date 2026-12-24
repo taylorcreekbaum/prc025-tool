@@ -2138,8 +2138,11 @@ pub fn sample_study() -> Project {
         // Then relay 11G1, whose entry forms were taken from a relay
         // preset: every element of such a relay lists the register entry
         // `manufacturer-curve-constants` (architecture 22.1). The elements
-        // of the relay and the rest of the diagram are not drawn in this
-        // study.
+        // of that relay and the rest of the diagram are not drawn in this
+        // study. Last relay 51PV, which has no preset, with its element
+        // 51F: the time curve of the element is of an SEL family and the
+        // test of Option 5b reads it, which is the other half of the same
+        // rule. Its CTs are not drawn.
         nodes: vec![
             sample_synchronous("g1", 903.0, 0.85, 22.0, 700.0, Some(710.0)),
             sample_synchronous("g2", 250.0, 0.9, 18.0, 225.0, None),
@@ -2158,9 +2161,101 @@ pub fn sample_study() -> Project {
                     ..Relay::default()
                 }),
             ),
+            node(
+                "rpv",
+                "51PV",
+                0.0,
+                0.0,
+                Component::Relay(Relay {
+                    manufacturer: s("SEL"),
+                    model: s("SEL-751"),
+                    elements: vec![sample_feeder_element()],
+                    ..Relay::default()
+                }),
+            ),
         ],
         ..crate::new_project()
     }
+}
+
+/// Element 51F of relay 51PV as the study enters it: the pickup, the
+/// tolerances and the time curve that the result of `pv-51` shows. The curve
+/// is of the family `selU3`, whose constants are manufacturer data
+/// (architecture 14.1): with the time dial 3.75 the element operates in
+/// 12.0 s at 1.5 times pickup.
+fn sample_feeder_element() -> ProtectionElement {
+    ProtectionElement {
+        pickup_tolerance: Some(PickupTolerance::Percent {
+            minus_percent: Some(3.0),
+            plus_percent: Some(3.0),
+        }),
+        time_tolerance: Some(TimeTolerance {
+            minus_percent: Some(5.0),
+            minus_seconds: Some(0.0),
+        }),
+        ..element(
+            "pv-51",
+            "51F",
+            ElementFunction::Overcurrent(OvercurrentSettings {
+                kind: OvercurrentKind::Time51,
+                pickup: Some(4.792),
+                unit: CurrentUnit::SecondaryAmps,
+                curve: Some(TimeCurve {
+                    family: CurveFamily::SelU3,
+                    time_dial: Some(3.75),
+                    ..TimeCurve::default()
+                }),
+            }),
+        )
+    }
+}
+
+/// Whether the time curve the study enters for an element is of a family
+/// whose constants are manufacturer data: `selU1` to `selU5`, `geIac...`
+/// and `geAnsi...` (architecture 14.1 and 22.1). Read from the study, by
+/// the name of the family as the file writes it.
+pub fn curve_of_a_manufacturer(study: &Project, element_id: &str) -> bool {
+    study
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.component {
+            Component::Relay(relay) => Some(&relay.elements),
+            Component::Breaker(breaker) => breaker.trip_unit.as_ref().map(|unit| &unit.elements),
+            _ => None,
+        })
+        .flatten()
+        .filter(|element| element.id == element_id)
+        .filter_map(|element| match &element.function {
+            ElementFunction::Overcurrent(settings) => settings.curve.as_ref(),
+            ElementFunction::VoltageRestrained(settings) => settings.curve.as_ref(),
+            ElementFunction::VoltageControlled(settings) => settings.curve.as_ref(),
+            ElementFunction::Distance(_) => None,
+        })
+        .any(|curve| {
+            let family = serde_json::to_value(curve.family).unwrap_or_default();
+            let family = family.as_str().unwrap_or_default();
+            ["selU", "geIac", "geAnsi"]
+                .iter()
+                .any(|prefix| family.starts_with(prefix))
+        })
+}
+
+/// Whether the result of an element holds a test of Option 5b or a check
+/// of Exclusion 6 or 7 that was made: the two places where the engine reads
+/// the operating time of a curve (architecture 10.2, 14.4 and 15).
+pub fn reads_the_operating_time(element: &ElementResult) -> bool {
+    let option_5b = element
+        .options
+        .iter()
+        .any(|option| option.option == "5b" && option.availability == Availability::Available);
+    let check_made = element.exclusion.as_ref().is_some_and(|exclusion| {
+        matches!(exclusion.number, 6 | 7)
+            && matches!(
+                exclusion.check,
+                ExclusionCheck::Verified | ExclusionCheck::Failed
+            )
+    });
+    option_5b || check_made
 }
 
 /// A synchronous unit of the sample station, with the data its summary in
@@ -5242,15 +5337,15 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
             "capability-in-multiples-of-basis-current",
         ],
     );
-    // Every element of a relay whose preset is entered. The other half of
-    // the rule, a test of Option 5b or a check of Exclusion 6 or 7 that
-    // read a curve of an SEL or GE family, has no element in the sample:
-    // the study draws no element and so no time curve.
+    // Every element of a relay whose preset is entered, and every element
+    // whose test of Option 5b or check of Exclusion 6 or 7 read a curve of
+    // an SEL or GE family (architecture 22.1). The sample shows both: the
+    // elements of 11G1, and 51F of relay 51PV, which has no preset.
     add(
         study.nodes.iter().any(|node| {
             node.id == element.device_id
                 && matches!(&node.component, Component::Relay(relay) if !relay.preset.trim().is_empty())
-        }),
+        }) || (curve_of_a_manufacturer(study, id) && reads_the_operating_time(element)),
         &["manufacturer-curve-constants"],
     );
     if let Some(exclusion) = &element.exclusion {

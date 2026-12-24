@@ -1171,9 +1171,12 @@ fn part_of_record(kind: BasisKind) -> u8 {
 /// the register entry `verdict-by-any-met-option` is listed without a
 /// verdict or left out where one was formed: by the element, or, where the
 /// result holds the parts of the run without the override (rule 9), by that
-/// run; and when an element of a relay whose preset is entered does not
-/// list the register entry `manufacturer-curve-constants`, or an element
-/// of another relay does.
+/// run; and when the register entry `manufacturer-curve-constants` is
+/// not listed on an element of a relay whose preset is entered, or on an
+/// element whose test of Option 5b or check of Exclusion 6 or 7 read a
+/// curve of an SEL or GE family, or is listed on any other element; and
+/// when the sample no longer shows each of the two halves of that rule
+/// without the other.
 #[test]
 fn sample_basis_record_follows_the_rules() {
     let sample = samples::full_evaluation();
@@ -1410,6 +1413,7 @@ fn sample_basis_record_follows_the_rules() {
     let mut verdict_of_run_without = Vec::new();
     let study = samples::sample_study();
     let mut with_preset = 0;
+    let mut with_curve_alone = Vec::new();
     for element in &sample.elements {
         let id = &element.element_id;
         // Rule 8: the entries that hold the element, the entry of the
@@ -1476,21 +1480,27 @@ fn sample_basis_record_follows_the_rules() {
             extended.push(id.as_str());
         }
         // Architecture 22.1, column "Listed on every element", and 21.3,
-        // item 6: every enabled element of a relay whose preset is entered
-        // lists the entry of the manufacturer data, read from the project.
-        // No other element of the sample does: the study draws no element,
-        // so no test of Option 5b and no check of Exclusion 6 or 7 read a
-        // curve of an SEL or GE family.
+        // item 6: the entry of the manufacturer data is listed on every
+        // enabled element of a relay whose preset is entered, and on every
+        // element whose test of Option 5b or check of Exclusion 6 or 7
+        // read a curve of an SEL or GE family; on no other element. Both
+        // halves are read from the project: the preset of the relay and
+        // the family of the curve the study enters for the element.
         let preset = study.nodes.iter().any(|node| {
             node.id == element.device_id
                 && matches!(&node.component, Component::Relay(relay) if !relay.preset.trim().is_empty())
         });
+        let curve = samples::curve_of_a_manufacturer(&study, id)
+            && samples::reads_the_operating_time(element);
         assert_eq!(
             names("assumption:manufacturer-curve-constants".to_string()),
-            element.enabled && preset,
-            "{id}: manufacturer-curve-constants is listed on every element of a relay whose preset is entered"
+            element.enabled && (preset || curve),
+            "{id}: manufacturer-curve-constants is listed on every element of a relay whose preset is entered and on every element whose test of Option 5b or check of Exclusion 6 or 7 read a curve of a manufacturer's family, and on no other"
         );
         with_preset += usize::from(element.enabled && preset);
+        if element.enabled && curve && !preset {
+            with_curve_alone.push(id.as_str());
+        }
         for option in &element.options {
             let of_steps: Vec<&String> = record
                 .iter()
@@ -1528,7 +1538,20 @@ fn sample_basis_record_follows_the_rules() {
         .map(|entry| entry.applies_to.len())
         .collect();
     assert!(with_preset > 0, "no relay of the sample has a preset");
-    assert_eq!(of_presets, [with_preset]);
+    // The other half of the rule: an element of a relay without a preset
+    // whose test of Option 5b read a curve of an SEL family. Its curve is
+    // in the study, and the study gives every element of the sample that
+    // has one the same id.
+    assert_eq!(with_curve_alone, ["pv-51"]);
+    assert_eq!(of_presets, [with_preset + with_curve_alone.len()]);
+    assert!(
+        (sample.elements.iter()).any(|element| element.enabled
+            && samples::reads_the_operating_time(element)
+            && !element
+                .basis
+                .contains(&"assumption:manufacturer-curve-constants".to_string())),
+        "the sample shows no test of Option 5b or check of Exclusion 6 or 7 without the entry"
+    );
     // The sample shows the verdict of the run without the override in the
     // basis of a statement and of an override that is not applied.
     for shown in [

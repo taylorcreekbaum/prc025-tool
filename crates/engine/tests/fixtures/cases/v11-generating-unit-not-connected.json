@@ -1,8 +1,8 @@
 {
   "id": "v11-generating-unit-not-connected",
   "title": "A generating unit that is drawn and not connected",
-  "source": "Verification finding V-11",
-  "notes": "G2 has nothing connected to its port t. It could belong behind any relay, so no element is evaluated with less generation than was drawn and none is declared NotApplicable: generating-unit-not-connected (Error) concerns every element until G2 is connected or removed.",
+  "source": "architecture 4.1, item 5, and 5.4, item 2",
+  "notes": "G2 has nothing connected to its port t. It could belong behind any relay, so no element is evaluated with less generation than was drawn and none is declared NotApplicable: generating-unit-not-connected (Error) concerns every element until G2 is connected or removed. A unit that a breaker drawn open cuts off from every grid symbol raises the same Error (architecture 4.1, item 5, and 5.4, item 2; fixture m08-unit-behind-open-breaker).",
   "project": {
     "schemaVersion": 2,
     "info": {

@@ -1,8 +1,8 @@
 {
   "id": "t10c-paralleled-uats",
   "title": "Two unit auxiliary transformers with a closed tie between their low-voltage buses",
-  "source": "Finding VB-02; review scenario topology T10(c)",
-  "notes": "On the study network every transformer of role uat is open (architecture 5.4, item 1): the closed tie between the two low-voltage buses is no parallel path. The cuts of CT-A and CT-B split; no generating unit is behind them and the high-voltage terminal of their own UAT is (architecture 6, row 4): each is of class uat with its own 30 MVA transformer, 13a = 1.5 x 30000 / (sqrt(3) x 22) = 1180.9 A; no parallel-paths reason; the generator output never enters. CT-LA on the low-voltage side reaches a grid symbol only with the UATs joined (row 1): uatLowSide, NotApplicable (low-side-uat).",
+  "source": "architecture 5.4, item 1 (two UATs with a closed tie between their low-voltage buses); architecture 6, rows 1 and 4",
+  "notes": "On the study network every transformer of role uat is open (architecture 5.4, item 1): the closed tie between the two low-voltage buses is no parallel path. The cuts of CT-A and CT-B split; no generating unit is behind them and the high-voltage terminal of their own UAT is (architecture 6, row 4): each is of class uat with its own 30 MVA transformer. Option 13a is 150 % of that rating at 22 kV, 1180.9 A for each: the pickup of 1400 A on CT-A meets it and the pickup of 1100 A on CT-B does not. There is no parallel-paths reason, and the generator output never enters. CT-LA on the low-voltage side reaches a grid symbol only with the UATs joined (row 1): uatLowSide, NotApplicable (low-side-uat).",
   "project": {
     "schemaVersion": 2,
     "info": {
