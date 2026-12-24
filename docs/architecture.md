@@ -1031,7 +1031,9 @@ for the element are one configuration.
    evaluation, so the list is complete from the first evaluation and
    follows every change of the units. A unit is taken out of service by a
    configuration and by nothing else: not by a breaker drawn open (section
-   4.1, item 5).
+   4.1, item 5). A unit is named by its node id. Of two nodes with one id
+   (`duplicate-id`, section 18) the first generating unit in file order is
+   the unit of the list; the Error stands and decides as section 18 says.
 2. *Dependences.* A `UnitDependence` has `unit`, the id of a synchronous
    generating unit, and `runsOnlyWith`, a list of ids of synchronous
    generating units: the unit runs only when at least one unit of the list
@@ -1050,9 +1052,15 @@ for the element are one configuration.
    | Invalid | `at` |
    | --- | --- |
    | `unit` of an entry is not the id of a synchronous generating unit | `operatingConfigurations.dependences[n].unit` |
-   | an id of `runsOnlyWith` is not the id of a synchronous generating unit, or is the unit of the entry itself | `operatingConfigurations.dependences[n].runsOnlyWith[m]` |
-   | an entry is the second for one unit | `operatingConfigurations.dependences[n]`, the later entry |
-   | the dependences join more than `MAX_GROUP_UNITS = 8` units into one group (item 3) | `operatingConfigurations.dependences[n]`, the first entry of that group in file order; `related` lists the units of the group |
+   | an id of `runsOnlyWith` is not the id of a synchronous generating unit, or is the unit of the entry itself | `operatingConfigurations.dependences[n].runsOnlyWith[m]`; for an id listed twice, once, at its first position |
+   | an entry is the second for one `unit`, whatever that id names and whatever the two lists hold | `operatingConfigurations.dependences[n]`, the later entry |
+   | the dependences join more than `MAX_GROUP_UNITS = 8` units into one group (item 3) | `operatingConfigurations.dependences[n]`, the first entry in file order whose unit is in that group and whose list names a unit (an entry with an empty list joins nothing); `related` lists the units of the group |
+
+   For the last row the groups are formed from every entry that names a
+   unit, a second entry of one unit included. The Errors stand in the
+   order of the entries in the file and, for one entry, in the order of
+   the first three rows; those of the last row follow, in the order of
+   the groups.
 
    While one such Error stands nothing is generated: no state and no
    configuration is formed, `Evaluation.configurations` holds no
@@ -1104,10 +1112,12 @@ for the element are one configuration.
    (section 8.7) and by the list of the confirmation record (section
    21.3). No consumer splits it or forms it, and the engine matches a
    stored change with a state by the sets of units of item 5, never by
-   the text of an id.
+   the text of an id. Two states can carry one id only where a node id
+   itself holds `+` or begins with `out:`. The interface writes no such
+   node id, and a file is not checked for one.
 
    Name of a state, from the names of the nodes (the id where a name is
-   empty):
+   empty; otherwise the name as entered):
 
    | State | Name |
    | --- | --- |
@@ -1122,9 +1132,13 @@ for the element are one configuration.
    where two states of the project would still carry the same name, each
    is named by the names of its units in service joined by " + ". A plant
    with two 2x1 blocks therefore has "2x1 with CTG1 + CTG2" and "2x1 with
-   CTG3 + CTG4", and no state named "2x1" alone. Two states then carry
-   one name only where two units do (`duplicate-name`, section 18); their
-   ids differ.
+   CTG3 + CTG4", and no state named "2x1" alone. This is done once and
+   not repeated, and a state out of service keeps its name. Two states
+   then still carry one name only where two units do (`duplicate-name`,
+   section 18) or where a unit is named like a name of the table (a unit
+   named "2x1", "A + B" or "G1 out of service"); they are told apart by
+   their units in service, which the list shows for every state (item
+   16).
 5. *Changes by the user.* Every state is evaluated unless the user
    de-selects it. `changes` holds one `ConfigurationChange` for every state
    the user changed:
@@ -1138,7 +1152,10 @@ for the element are one configuration.
    | `realPower` | A list of `UnitRealPower`: `unit`, `mw` and `reference` (item 6). |
 
    Both lists are read as sets: the order plays no part and an id listed
-   twice counts once. An entry *names* the generated state whose units in
+   twice counts once. A list that is absent from the file is an empty
+   list (section 20.2, step 4): an entry without `outOfService` is read
+   as made while its units in service were the whole group, and is
+   matched so; the interface writes both lists. An entry *names* the generated state whose units in
    service are exactly those of `inService`, when every unit of
    `outOfService` that is still a generating unit of the project is in the
    group of that state. An entry with `inService` empty names the state
@@ -1173,7 +1190,10 @@ for the element are one configuration.
    second for one state: the entry is not applied. It is raised at an item
    of `realPower` whose unit is not a synchronous unit in service in the
    state, and at each of two items that name one unit: the item is not
-   applied, and the rest of its entry is. What is not applied stays in the
+   applied, and the rest of its entry is. One Warning is raised for an
+   entry or an item, also where two of these causes hold, and the items
+   of an entry that is not applied are not read: no Warning and no check
+   of the range is made for them. What is not applied stays in the
    file until the user removes it. [Tool] An entry or an item that is not
    applied removes no configuration and lowers no load: the states are
    evaluated, at the full Real Power basis. An applied entry that neither
@@ -1229,9 +1249,15 @@ for the element are one configuration.
      place. [Tool] A unit that delivers more than its Real Power basis in
      some configuration has the wrong basis: the capability is entered on
      the unit (`grossMwReported`, `electedMw`), where the checks of a
-     simulation result and of a UAT measurement read it.
+     simulation result and of a UAT measurement read it. Where a value is
+     outside its range and its reference is empty as well, the range
+     decides: the Error is raised and no missing input is formed at the
+     reference.
    - A value on a de-selected state is read by no option; it stays in the
-     file and in the result (item 16).
+     file and in the result (item 16). Its range is checked all the same:
+     `value-out-of-range` stands at it in `Evaluation.diagnostics` and
+     concerns no element, because the value would be read as soon as the
+     state is selected again.
 
    The entered value is an input of every result that uses it
    (`ElementResult.inputs`, at
@@ -1262,7 +1288,9 @@ for the element are one configuration.
      the others are listed with it, each with its id and its name
      (`ConfigurationSummary.alsoStandsFor`). A combination with an
      entered Real Power that cannot be used (item 6: out of range, or
-     without its reference) is merged with no other.
+     without its reference) is merged with no other. A unit whose `MW_b`
+     is not entered has no `MW_c` in any combination and keeps none
+     apart.
    - Id of a combination: the ids of its states with units in service,
      joined by `+` in the order of the groups. Name: the names of those
      states joined by "; ", so that the states of different groups are
@@ -1332,8 +1360,13 @@ for the element are one configuration.
     where no evaluated configuration has all units of `B` in service, it
     gives the largest number of them in service together; where one has,
     it names the units for which a Real Power entered by the user is used
-    there. A de-selection or an entered Real Power brings it about, and
-    nothing else does. [Tool] Both are the user's statement of how the
+    there: the units of `B` that are not at their basis in a configuration
+    with all units of `B` in service, of all such configurations, in file
+    order. A unit whose `MW_b` is not entered counts as at its basis: a
+    value entered for it is not read (item 6), and the missing input at
+    the unit stands. A unit with an entered value that cannot be used is
+    not at its basis. A de-selection or an entered Real Power brings it
+    about, and nothing else does. [Tool] Both are the user's statement of how the
     plant runs (D2) and are not overruled: no configuration is added, only
     the states left selected are evaluated, and an entered Real Power is
     used as entered. The Warning states that the element was never tested
@@ -1384,7 +1417,7 @@ for the element are one configuration.
     | `inService` | The units in service. Empty for the state out of service. |
     | `evaluated` | `false` when the user de-selected the state. |
     | `reason` | The reason of the entry that applies to the state, as entered. Empty without one. It is printed beside a state that is not evaluated. |
-    | `realPower` | One `StateRealPower` for every synchronous unit in service, also in a state that is not evaluated: `unit`; `mw`, a `Quantity`, `MW_c`, or `null` where no value can be used (`MW_b` of the unit is not entered, or the entered value is outside its range); `entered`, true when an applied item gives the value; `reference`, as entered. |
+    | `realPower` | One `StateRealPower` for every synchronous unit in service, also in a state that is not evaluated: `unit`; `mw`, a `Quantity`, `MW_c`, or `null` where no value can be used (`MW_b` of the unit is not entered, or the entered value is outside its range); a value without its reference is shown as entered, although no option uses it (item 6); `entered`, true when an applied item names the unit, also where `mw` is `null`; `reference`, as entered. |
 
     A unit stands in these records with its id and its name (`NodeRef`).
     The two bounds are data of the catalogue (`catalog().maxGroupUnits`,

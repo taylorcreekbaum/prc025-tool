@@ -7230,7 +7230,10 @@ fn v1_configurations_confirmation_and_notes_are_not_read() {
     assert_eq!(project.migration_notes, migration_notes_of(&loaded));
     assert_eq!(
         migration_notes(&loaded),
-        [("study.restraintEvaluation", restraint_default_note().as_str())]
+        [(
+            "study.restraintEvaluation",
+            restraint_default_note().as_str()
+        )]
     );
     // Every unit is independent and every state is evaluated, each unit at
     // its Real Power basis (item 8): the dependence of the STG, the
@@ -7264,35 +7267,32 @@ fn v1_configurations_confirmation_and_notes_are_not_read() {
 /// without its digest here.
 #[test]
 fn v1_files_stay_as_they_are() {
-    // SHA-256 of each file as it was stored.
-    let stored = [
-        ("project-v1", "7d92686ab28742a1accbd761641c17edff3be653f85c4c9e559f5231cdce0a98"),
-        ("a-lens-angle", "200813a85e57bb5dd7c698653800601b571ee28a2620457953810674867bb389"),
-        ("b-blinder", "71676a2cf0b9967b066fc53ee0fefe556624be6c6d5c385022ecd7297494dad2"),
-        ("c-unnamed-ct", "1423b2b15eb5a9dc4d4454271e7c46ae652012479064908bee58027c4d45c7bd"),
-        ("d-unwired-reference", "2a63c653d6968d6496188f7f09839ed2c3b7f9511b2b5752da8b375f8a2ad9f5"),
-        ("e-defaults", "d65f4c980000291d832af26eaa74274b3b8c5538a8f10be152ec81dcc08abc47"),
-        ("f-tap-changers", "a87157b18740c6b6999f16242d2577837a8df662c052caaca3f3418284e60d39"),
-        ("g-unknown-keys", "a3b7cafd4db8536e248e854c0f007bcc016c73eb1ab0a4294f366a393b24ec98"),
-        ("h-supervisor", "015ff403c44c3f4f2584763a14c47137fedbf6df65196789779ed1d8e2c3a082"),
-        ("i-no-silent-defaults", "a177f5a6776b5aa4c8bf83ded517f32674ee9238a5cb74116c0d0a75713a2d1c"),
-        ("j-kind-and-curve", "60592f1c196503d25d5f4528212a9f57b14bbbf3fc78ae2401e21c4f35e2be3b"),
-        ("k-statements-not-carried-over", "5a6d2f3622681b543e4203ebee7a9fa2232811aa809adc20c5092c8cdfc5b9a1"),
-        ("l-line-not-export-only", "6c4c20b630eee8e952d9388540a069d793b98c4047dfea23c99712986e7a76e9"),
-        ("m-study-choices", "03224994f39c7c761f6a75ef2930ef0eac47de18754bbf030bd7a98a200d7033"),
-        ("n-keys-of-version-2", "15362f6c990d82e3bb9b766de79cb98917f46efc6afc19d5d28362b55c0f2d97"),
-        ("o-configurations-and-confirmation", "1c0dc04a2e6dcbb29fe32865b78aca200d3810f71f6dc6de2f0ebebef1460e1b"),
-    ];
-    let files: Vec<(&str, String)> = ([("project-v1", V1_FIXTURE)].iter())
+    // SHA-256 of each file as it was stored, and its name.
+    const STORED: &str = "\
+7d92686ab28742a1accbd761641c17edff3be653f85c4c9e559f5231cdce0a98 project-v1
+200813a85e57bb5dd7c698653800601b571ee28a2620457953810674867bb389 a-lens-angle
+71676a2cf0b9967b066fc53ee0fefe556624be6c6d5c385022ecd7297494dad2 b-blinder
+1423b2b15eb5a9dc4d4454271e7c46ae652012479064908bee58027c4d45c7bd c-unnamed-ct
+2a63c653d6968d6496188f7f09839ed2c3b7f9511b2b5752da8b375f8a2ad9f5 d-unwired-reference
+d65f4c980000291d832af26eaa74274b3b8c5538a8f10be152ec81dcc08abc47 e-defaults
+a87157b18740c6b6999f16242d2577837a8df662c052caaca3f3418284e60d39 f-tap-changers
+a3b7cafd4db8536e248e854c0f007bcc016c73eb1ab0a4294f366a393b24ec98 g-unknown-keys
+015ff403c44c3f4f2584763a14c47137fedbf6df65196789779ed1d8e2c3a082 h-supervisor
+a177f5a6776b5aa4c8bf83ded517f32674ee9238a5cb74116c0d0a75713a2d1c i-no-silent-defaults
+60592f1c196503d25d5f4528212a9f57b14bbbf3fc78ae2401e21c4f35e2be3b j-kind-and-curve
+5a6d2f3622681b543e4203ebee7a9fa2232811aa809adc20c5092c8cdfc5b9a1 k-statements-not-carried-over
+6c4c20b630eee8e952d9388540a069d793b98c4047dfea23c99712986e7a76e9 l-line-not-export-only
+03224994f39c7c761f6a75ef2930ef0eac47de18754bbf030bd7a98a200d7033 m-study-choices
+15362f6c990d82e3bb9b766de79cb98917f46efc6afc19d5d28362b55c0f2d97 n-keys-of-version-2
+1c0dc04a2e6dcbb29fe32865b78aca200d3810f71f6dc6de2f0ebebef1460e1b o-configurations-and-confirmation";
+    let files: Vec<String> = ([("project-v1", V1_FIXTURE)].iter())
         .chain(V1_CASES)
         .map(|(name, text)| {
             let digest = crate::fingerprint::sha256(text.as_bytes());
-            (*name, crate::fingerprint::hex(&digest))
+            format!("{} {name}", crate::fingerprint::hex(&digest))
         })
         .collect();
-    let stored: Vec<(&str, String)> = (stored.iter())
-        .map(|(name, digest)| (*name, digest.to_string()))
-        .collect();
+    let stored: Vec<&str> = STORED.lines().collect();
     assert_eq!(files, stored);
 }
 

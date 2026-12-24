@@ -1027,8 +1027,11 @@ fn hybrid_plant_and_the_resources() {
 /// still de-selects a state or lowers a Real Power, when an entry no
 /// longer applies after its group has grown or after a unit it lists as out
 /// of service was deleted, when the states that came with a new unit are
-/// not evaluated, and when the unit that is left in no evaluated state is
-/// not named by `unit-never-in-service`.
+/// not evaluated, when the unit that is left in no evaluated state is
+/// not named by `unit-never-in-service`, and when an entry of a file that
+/// does not hold `outOfService` is read otherwise than with an empty list
+/// (item 5: it is matched as an entry made while its units in service
+/// were the whole group, and its de-selection is applied and recorded).
 #[test]
 fn entries_are_kept_when_the_plant_changes() {
     let reason = "Not operated.";
@@ -1054,6 +1057,19 @@ fn entries_are_kept_when_the_plant_changes() {
     assert_eq!(after.diagnostics[0].severity, Severity::Warning);
     assert!(not_evaluated(&after).is_empty(), "\"CTG1\" is evaluated");
     assert!(state(&after, "ctg1").summary.reason.is_empty());
+    // The same entry in a file that does not hold `outOfService`: the
+    // absent list is an empty list, the entry says that CTG1 was the whole
+    // group, and it is matched so. The de-selection is applied and shown.
+    let file = serde_json::json!({ "inService": ["ctg1"], "evaluated": false, "reason": reason });
+    let without_list: ConfigurationChange = serde_json::from_value(file).unwrap();
+    assert_eq!(without_list, off(&["ctg1"], &[], reason));
+    let mut changed = with_changes(two_on_one(), vec![without_list]);
+    assert_eq!(not_evaluated(&generate(&changed)), ["ctg1"]);
+    changed.operating_configurations.dependences.clear();
+    let after = generate(&changed);
+    assert!(after.diagnostics.is_empty());
+    assert_eq!(not_evaluated(&after), ["ctg1"]);
+    assert_eq!(entry(&changed).state, "off:ctg1");
 
     // 2. 3x1, "2x1 with CTG1 + CTG2" de-selected; the STG then names CTG1
     // and CTG2 only.
@@ -1198,7 +1214,8 @@ fn two_on_one_with(dependences: &[(&str, &[&str])]) -> Project {
 /// Fails when one of the four cases is accepted, is raised at another
 /// place than its row of the table of item 2 names, or is raised twice;
 /// when the bound of a group is raised at another entry than the first of
-/// that group in file order or without the units of the group; when eight
+/// that group in file order whose list names a unit (an entry with an
+/// empty list joins nothing) or without the units of the group; when eight
 /// units in one group are refused; when a state, a dependence or a group is
 /// generated while an Error stands; when the Warnings of items 5 and 13 are
 /// raised then; and when the record says anything but that no
@@ -1298,6 +1315,20 @@ fn invalid_dependences_generate_nothing() {
     assert_eq!(
         related,
         ["u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8", "u9"]
+    );
+    // An entry with an empty list joins nothing: it is not that place,
+    // although its unit is in the group and it stands first in the file.
+    let mut led = chain(9);
+    led.operating_configurations.dependences.insert(
+        0,
+        UnitDependence {
+            unit: s("u1"),
+            runs_only_with: Vec::new(),
+        },
+    );
+    assert_eq!(
+        places(&generate(&led).diagnostics, INVALID),
+        [format!("{DEPENDENCES}[2]")]
     );
 
     // While an Error stands: no state, no dependence and no group in the
@@ -3033,7 +3064,8 @@ fn expected_classes(
         let mut powers: Vec<(usize, u64)> = Vec::new();
         let mut usable = true;
         let mut id: Vec<String> = Vec::new();
-        let states = (groups.iter().zip(&chosen)).filter_map(|(states, state)| states[*state].as_ref());
+        let states =
+            (groups.iter().zip(&chosen)).filter_map(|(states, state)| states[*state].as_ref());
         for state in states {
             id.push(model.ids(state).join("+"));
             for unit in state.iter().filter(|unit| relevant.contains(unit)) {

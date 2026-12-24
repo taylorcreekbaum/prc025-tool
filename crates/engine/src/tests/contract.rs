@@ -2143,8 +2143,8 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
             continue;
         };
         for (m, item) in change.real_power.iter().enumerate() {
-            let Some(power) = (state.real_power.iter())
-                .find(|power| power.entered && power.unit.id == item.unit)
+            let Some(power) =
+                (state.real_power.iter()).find(|power| power.entered && power.unit.id == item.unit)
             else {
                 continue;
             };
@@ -2184,7 +2184,9 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
             assert!(!configuration.in_service.is_empty(), "{id}");
             for unit in &configuration.in_service {
                 assert!(
-                    of_states.iter().any(|state| state.in_service.contains(unit)),
+                    of_states
+                        .iter()
+                        .any(|state| state.in_service.contains(unit)),
                     "{id}: {unit:?}"
                 );
             }
@@ -2206,7 +2208,11 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
                     continue;
                 }
                 in_state = true;
-                if configuration.in_service.iter().any(|in_service| in_service.id == *unit) {
+                if configuration
+                    .in_service
+                    .iter()
+                    .any(|in_service| in_service.id == *unit)
+                {
                     uses.insert(shown);
                 }
             }
@@ -2214,17 +2220,17 @@ fn check_sample_configurations(sample: &Evaluation, entry: &BasisEntry) {
         let shown: Vec<[String; 5]> = (element.inputs.iter())
             .filter_map(|input| {
                 let at = input.at.as_ref()?;
-                (at.target == RefTarget::Project
-                    && at.path.starts_with("operatingConfigurations"))
-                .then(|| {
-                    [
-                        at.path.clone(),
-                        input.name.clone(),
-                        input.value.text.clone(),
-                        json!({ "value": input.value.value, "unit": input.value.unit }).to_string(),
-                        input.reference.clone(),
-                    ]
-                })
+                (at.target == RefTarget::Project && at.path.starts_with("operatingConfigurations"))
+                    .then(|| {
+                        [
+                            at.path.clone(),
+                            input.name.clone(),
+                            input.value.text.clone(),
+                            json!({ "value": input.value.value, "unit": input.value.unit })
+                                .to_string(),
+                            input.reference.clone(),
+                        ]
+                    })
             })
             .collect();
         let expected: Vec<[String; 5]> = uses.into_iter().cloned().collect();

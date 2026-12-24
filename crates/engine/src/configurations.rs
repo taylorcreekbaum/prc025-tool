@@ -238,7 +238,11 @@ fn rounded(value: f64, decimals: usize) -> String {
     let shortest = value.abs().to_string();
     let (whole, fraction) = shortest.split_once('.').unwrap_or((&shortest, ""));
     let kept = (fraction.bytes().chain(std::iter::repeat(b'0'))).take(decimals);
-    let mut digits: Vec<u8> = whole.bytes().chain(kept).map(|digit| digit - b'0').collect();
+    let mut digits: Vec<u8> = whole
+        .bytes()
+        .chain(kept)
+        .map(|digit| digit - b'0')
+        .collect();
     if (fraction.as_bytes().get(decimals)).is_some_and(|next| *next >= b'5') {
         // One more at the last place, carried as far as it goes.
         let mut place = digits.len();

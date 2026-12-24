@@ -271,7 +271,10 @@ fn sample_record_is_the_one_the_interface_writes() {
     }
     let mut found = Vec::new();
     dates(&serde_json::to_value(&project).unwrap(), &mut found);
-    assert!(found.len() > 10 && found.contains(&stored.date), "{found:?}");
+    assert!(
+        found.len() > 10 && found.contains(&stored.date),
+        "{found:?}"
+    );
     let latest = found.iter().max().unwrap();
     assert_eq!(&stored.date, latest, "the confirmation is the last entry");
     // The file holds the version it was confirmed with as a text; another

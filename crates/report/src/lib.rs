@@ -687,7 +687,10 @@ mod contract_tests {
             ("ReportError", ReportError::export_to_string(&cfg)),
             ("ReportAssets", ReportAssets::export_to_string(&cfg)),
             ("ReportModel", ReportModel::export_to_string(&cfg)),
-            ("ReportSectionKind", ReportSectionKind::export_to_string(&cfg)),
+            (
+                "ReportSectionKind",
+                ReportSectionKind::export_to_string(&cfg),
+            ),
             ("ReportSection", ReportSection::export_to_string(&cfg)),
             ("ReportField", ReportField::export_to_string(&cfg)),
             ("ReportBlock", ReportBlock::export_to_string(&cfg)),
