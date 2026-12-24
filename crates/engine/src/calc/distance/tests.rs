@@ -21,9 +21,9 @@
 //! values that are compared within a tolerance; the kernel may not.
 
 use super::build::Shape;
-use super::ray::margin_percent;
 use super::trig::sin_cos_deg;
 use super::*;
+use crate::calc::compare::{compare, Requirement};
 use crate::model::{
     BlinderMeasure, Blinders, DistanceSettings, DistanceShape, ImpedancePoint, ImpedanceUnit,
     LoadEncroachment, OffsetForm,
@@ -1636,7 +1636,11 @@ fn limit_comparison_is_strict_and_the_margin_follows_section_10_2() {
 fn margin_smaller_than_1e_10_percent_is_zero() {
     // Architecture 10.2: "A margin whose magnitude is smaller than 1e-10 %
     // ... is 0: the setting equals its limit and the option is not met."
-    // The one function every comparison of the kernel goes through.
+    // The one function every comparison of the engine goes through,
+    // `calc::compare::compare`, for a reach that must be below its limit.
+    let margin_percent = |limit: f64, reach: f64| {
+        compare(Requirement::Below, reach, limit).map(|outcome| outcome.margin_percent)
+    };
     assert_eq!(margin_percent(1.0, 1.0).unwrap(), 0.0);
     // 100 x 0.9e-12 = 0.9e-10: equal. 100 x 1.1e-12 = 1.1e-10: not equal.
     assert_eq!(margin_percent(1.0, 1.0 - 0.9e-12).unwrap(), 0.0);
@@ -1673,9 +1677,10 @@ fn margin_smaller_than_1e_10_percent_is_zero() {
         // Equal or beyond: the element operates at the limit point.
         assert_eq!(cmp.operates_at_limit, !met, "limit {limit:e}");
     }
-    // A margin that is not a number is refused.
+    // A margin that is not a number is refused, as an error about the
+    // limit.
     assert_eq!(
-        margin_percent(1.0e-300, 1.0e300),
+        margin_percent(1.0e-300, 1.0e300).map_err(DistanceError::from),
         Err(DistanceError::Argument {
             argument: Argument::Limit,
             problem: ArgumentProblem::NotRepresentable

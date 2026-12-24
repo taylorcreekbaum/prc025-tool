@@ -1,8 +1,9 @@
 //! The checks on the curve of an element that claims Exclusion 6 or
 //! Exclusion 7: architecture 15.
 
+use crate::calc::compare::is_at_least;
+
 use super::capability::amperes;
-use super::compare::is_at_least;
 use super::error::{
     check_value, finite_result, positive_result, CurveError, CurveInput, CurveIssue, Defect,
     Issues, ValueRange,

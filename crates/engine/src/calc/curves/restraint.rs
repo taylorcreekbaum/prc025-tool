@@ -2,9 +2,9 @@
 //! (51V-R): the pickup multiplier as a function of voltage, architecture
 //! 13.1.
 
+use crate::calc::compare::{standing, Standing};
 use crate::model::{RestraintCharacteristic, RestraintPoint};
 
-use super::compare::{standing, Standing};
 use super::error::{
     check_argument, check_value, Coordinate, CurveError, CurveInput, CurveIssue, Defect, Issues,
     ValueRange,

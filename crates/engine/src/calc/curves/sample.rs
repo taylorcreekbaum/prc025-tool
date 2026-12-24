@@ -1,6 +1,7 @@
 //! Series of the time-current plot: architecture 17.5, with the reading
 //! rules of 14.1 to 14.3. The series are drawings; no verdict reads them.
 
+use crate::calc::math;
 use crate::model::CapabilitySum;
 use crate::result::TccPoint;
 
@@ -8,7 +9,6 @@ use super::capability::SummedCapability;
 use super::custom::CustomCurve;
 use super::error::{check_argument, finite_result, CurveError, CurveInput, ValueRange};
 use super::inverse::bisect;
-use super::math;
 use super::time::{CurveLaw, ResolvedCurve, FIRST_MULTIPLE_ABOVE_PICKUP};
 use super::tolerance::{FastestBasis, FastestCharacteristic};
 
@@ -428,7 +428,7 @@ mod tests {
         assert_eq!(points[59].current_a, 40_000.0);
         close(points[0].time_s, 19.61 / (1.03 * 1.03 - 1.0) + 0.491);
         close(points[59].time_s, 19.61 / 1599.0 + 0.491);
-        let ratio = (40.0_f64 / 1.03).powf(1.0 / 59.0);
+        let ratio = math::exp(math::ln(40.0 / 1.03) / 59.0);
         for (index, pair) in points.windows(2).enumerate() {
             close(pair[1].current_a / pair[0].current_a, ratio);
             let multiple = pair[1].current_a / 1000.0;
@@ -448,8 +448,15 @@ mod tests {
         close(points[0].current_a, 560.0);
         assert_eq!(points[0].time_s, 1000.0);
         // Grid points above 1.12: index k with 1.03 x r^k > 1.12.
-        let ratio = (40.0_f64 / 1.03).powf(1.0 / 59.0);
-        let dropped = (0..60).filter(|k| 1.03 * ratio.powi(*k) <= 1.12).count();
+        let ratio = math::exp(math::ln(40.0 / 1.03) / 59.0);
+        let mut grid_multiple = 1.03;
+        let mut dropped = 0;
+        for _ in 0..60 {
+            if grid_multiple <= 1.12 {
+                dropped += 1;
+            }
+            grid_multiple *= ratio;
+        }
         assert_eq!(dropped, 2);
         assert_eq!(points.len(), 1 + 60 - dropped);
         close(points[1].current_a, 500.0 * 1.03 * ratio * ratio);
@@ -535,13 +542,13 @@ mod tests {
         assert_eq!(found.len(), 4);
         close(
             found[0].0,
-            1000.0 * 1.5 * 2.0_f64.powf(0.2_f64.ln() / 0.02_f64.ln()),
+            1000.0 * 1.5 * math::exp(math::ln(2.0) * (math::ln(0.2) / math::ln(0.02))),
         );
         assert_eq!(found[0].1, 1000.0);
         assert_eq!(found[1], (3000.0, 100.0));
         close(
             found[2].0,
-            1000.0 * 3.0 * 2.0_f64.powf(1e-4_f64.ln() / 4e-5_f64.ln()),
+            1000.0 * 3.0 * math::exp(math::ln(2.0) * (math::ln(1e-4) / math::ln(4e-5))),
         );
         assert_eq!(found[2].1, 0.01);
         assert_eq!(found[3], (6000.0, 0.01));

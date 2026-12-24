@@ -1,13 +1,13 @@
 //! Operating time of every curve family: architecture 14.1.
 
+use crate::calc::compare::is_above;
+use crate::calc::math;
 use crate::model::{CurveFamily, OvercurrentKind, TimeCurve};
 
-use super::compare::is_above;
 use super::custom::{CustomCurve, CustomReading};
 use super::error::{
     check_argument, finite_result, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange,
 };
-use super::math;
 
 /// The equation of a curve family as written in the table of architecture
 /// 14.1, with its constants. `M` is the multiple of pickup, `TD` the time
@@ -955,7 +955,7 @@ pub(super) mod tests {
             let steps = 20_000;
             let mut previous = f64::INFINITY;
             for step in 0..=steps {
-                let multiple = 1.01 * (100.0_f64 / 1.01).powf(step as f64 / steps as f64);
+                let multiple = 1.01 * math::exp(math::ln(100.0 / 1.01) * (step as f64 / steps as f64));
                 let t = resolved
                     .time_at(multiple)
                     .unwrap()

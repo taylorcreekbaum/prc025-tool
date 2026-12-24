@@ -8,11 +8,8 @@ use super::geom::{intersect, polygon_on_ray, union, Axis, Ray, Span};
 use super::{
     Argument, ArgumentProblem, Characteristic, DistanceError, LimitComparison, LimitOnRay, RayTest,
 };
+use crate::calc::compare::{compare, is_above, is_at_least, is_below, Requirement};
 use crate::model::DistanceSettings;
-
-/// A margin whose magnitude is smaller than this, in percent, is 0: the
-/// setting equals its limit (architecture 10.2).
-const EQUAL_BELOW_PERCENT: f64 = 1.0e-10;
 
 /// Most decimals of a bound: with more, a power of ten or a count of steps
 /// would no longer be an exact double.
@@ -47,26 +44,23 @@ pub(super) fn checked_magnitude(value: f64, argument: Argument) -> Result<f64, D
     Err(DistanceError::Argument { argument, problem })
 }
 
-/// The margin of architecture 10.2 for a reach that must be less than a
-/// limit, percent: `100 x (limit - reach) / limit`, and exactly 0 when its
-/// magnitude is smaller than `1e-10`. The reach meets the limit when the
-/// margin is greater than 0.
-///
-/// This is the one place of the kernel where a reach and a limit are
-/// compared; no other tolerance is applied anywhere.
-///
-/// Errors: [`Argument::Limit`] when the margin is not a finite number.
-pub(super) fn margin_percent(limit: f64, reach: f64) -> Result<f64, DistanceError> {
-    let margin = 100.0 * (limit - reach) / limit;
-    if !margin.is_finite() {
-        Err(DistanceError::Argument {
+/// What the comparison of architecture 10.2 (`calc::compare`) refuses is an
+/// error about the limit here: every reach the kernel compares is a finite
+/// number of its own making.
+impl From<crate::calc::compare::CompareError> for DistanceError {
+    fn from(error: crate::calc::compare::CompareError) -> Self {
+        use crate::calc::compare::CompareError;
+        let problem = match error {
+            CompareError::LimitNotFinite => ArgumentProblem::NotFinite,
+            CompareError::LimitNotPositive { .. } => ArgumentProblem::NotPositive,
+            CompareError::ValueNotFinite | CompareError::MarginNotRepresentable => {
+                ArgumentProblem::NotRepresentable
+            }
+        };
+        DistanceError::Argument {
             argument: Argument::Limit,
-            problem: ArgumentProblem::NotRepresentable,
-        })
-    } else if margin.abs() < EQUAL_BELOW_PERCENT {
-        Ok(0.0)
-    } else {
-        Ok(margin)
+            problem,
+        }
     }
 }
 
@@ -168,7 +162,10 @@ impl Characteristic {
     /// ```
     ///
     /// A reach equal to the limit, or within one part in `10^12` of it, is
-    /// not met.
+    /// not met. The comparison is that of `calc::compare`, which the whole
+    /// engine shares, for a value that must be below its limit; this is
+    /// the one place of the kernel where a reach and a limit are compared,
+    /// and no other tolerance is applied anywhere.
     ///
     /// Errors: [`Argument::ThetaDeg`] as for [`Characteristic::ray_test`];
     /// [`Argument::Limit`] when the limit is not finite, not greater than
@@ -181,18 +178,14 @@ impl Characteristic {
     ) -> Result<LimitComparison, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
         let ray = self.ray_test(theta_deg)?;
-        let margin = margin_percent(limit, ray.reach)?;
+        let outcome = compare(Requirement::Below, ray.reach, limit)?;
         // from <= limit <= to, with "equal" as architecture 10.2 has it.
-        let mut operates_at_limit = false;
-        for [from, to] in &ray.intervals {
-            if margin_percent(limit, *from)? >= 0.0 && margin_percent(limit, *to)? <= 0.0 {
-                operates_at_limit = true;
-            }
-        }
+        let operates_at_limit = (ray.intervals.iter())
+            .any(|[from, to]| !is_above(*from, limit) && is_at_least(*to, limit));
         Ok(LimitComparison {
             ray,
-            margin_percent: margin,
-            met: margin > 0.0,
+            margin_percent: outcome.margin_percent,
+            met: outcome.met,
             operates_at_limit,
         })
     }
@@ -273,8 +266,7 @@ impl Characteristic {
     /// maximum torque angle; the rule does not define "the same forward
     /// reach" for that case.
     ///
-    /// Errors: as [`Characteristic::max_reach_at_mta`], and
-    /// [`Argument::Limit`] when the margin is not a finite number.
+    /// Errors: as [`Characteristic::max_reach_at_mta`].
     pub fn is_reshaped(&self, theta_deg: f64, limit: f64) -> Result<bool, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
         let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
@@ -283,7 +275,7 @@ impl Characteristic {
             Shape::Round { axis, zf, .. } => {
                 let (_, cos_d) = Ray::at(theta).angle_to(axis);
                 let plain_reach = (zf * cos_d).max(0.0) + 0.0;
-                Ok(margin_percent(limit, plain_reach)? <= 0.0)
+                Ok(!is_below(plain_reach, limit))
             }
         }
     }

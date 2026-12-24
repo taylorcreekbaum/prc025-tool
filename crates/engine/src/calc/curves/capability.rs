@@ -1,14 +1,14 @@
 //! Capability of the asynchronous resources behind an element and the
 //! test of Option 5b: architecture 14.3 and 14.4.
 
+use crate::calc::compare::{compare, Requirement};
+use crate::calc::math;
 use crate::model::{CapabilityCurve, CapabilitySum, CurveInterpolation, CurvePoint};
 
-use super::compare::margin_percent;
 use super::error::{
     check_argument, check_value, finite_result, positive_result, Coordinate, CurveError,
     CurveInput, CurveIssue, Defect, Issues, ValueRange,
 };
-use super::math;
 use super::tolerance::{FastestBoundary, FastestCharacteristic};
 
 /// Range of the time of a capability point, seconds (catalogue): 0 or
@@ -561,7 +561,8 @@ fn clearance_test(
         let FastestBoundary::At { current } = fastest.current_for_time(time_s)? else {
             continue;
         };
-        let margin = margin_percent(current, capability_current)?;
+        // Section 10.2: the operating bound must be above the capability.
+        let margin = compare(Requirement::Above, current, capability_current)?.margin_percent;
         if margin < smallest {
             smallest = margin;
             test.limiting_time_s = time_s;
@@ -849,7 +850,7 @@ pub(crate) mod tests {
         assert_eq!(curve.multiple(5000.0, Side::At), 1.0);
         // Never outside the two multiples of the interval.
         for step in 0..=2000 {
-            let time_s = 100.0_f64.powf(f64::from(step) / 2000.0);
+            let time_s = math::exp(math::ln(100.0) * (f64::from(step) / 2000.0));
             let multiple = curve.multiple(time_s, Side::At);
             assert!((1.0..=2.0).contains(&multiple));
         }
@@ -937,7 +938,7 @@ pub(crate) mod tests {
         assert_eq!(times.len(), 19);
         assert_eq!((times[0], times[17], times[18]), (1.0, 100.0, 900.0));
         for (index, time_s) in times.iter().enumerate().take(17).skip(1) {
-            close(*time_s, 100.0_f64.powf(index as f64 / 17.0));
+            close(*time_s, math::exp(math::ln(100.0) * (index as f64 / 17.0)));
         }
         close(times[1], 1.31113393742156);
         // The same points as steps: the breakpoints and 900 s only.

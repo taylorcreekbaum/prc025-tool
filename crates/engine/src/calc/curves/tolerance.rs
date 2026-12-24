@@ -1,9 +1,9 @@
 //! Pickup and time tolerances, lowest pickup and fastest operating time:
 //! architecture 14.2.
 
+use crate::calc::compare::is_above;
 use crate::model::{OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance};
 
-use super::compare::is_above;
 use super::custom::{CustomCurve, CustomReading};
 use super::error::{
     check_argument, finite_result, positive_result, CurveError, CurveInput, CurveIssue, Defect,
@@ -565,6 +565,7 @@ impl FastestCharacteristic {
 mod tests {
     use super::super::time::tests::{custom, definite, dial_curve, i2t, parametric};
     use super::*;
+    use crate::calc::math;
     use crate::catalog::{field_specs, FieldScope};
     use crate::model::{CurveFamily as F, CurvePoint};
 
@@ -1553,7 +1554,7 @@ mod tests {
             let lowest = fastest.lowest_pickup().current;
             let mut previous = f64::INFINITY;
             for step in 1..=4000 {
-                let current = lowest * 30.0_f64.powf(f64::from(step) / 4000.0);
+                let current = lowest * math::exp(math::ln(30.0) * (f64::from(step) / 4000.0));
                 let t = fastest_time(&fastest, current);
                 assert!(t.is_finite() && t >= 0.0);
                 assert!(t <= previous, "{:?} at {current} A", curve.family);
@@ -1579,7 +1580,7 @@ mod tests {
             let fastest = fastest_of(curve, 750.0, &pickup_tolerance, Some(&time_tol));
             let lowest = fastest.lowest_pickup().current;
             for step in 0..=120 {
-                let time_s = 0.05 * 10.0_f64.powf(f64::from(step) / 30.0);
+                let time_s = 0.05 * math::exp(math::ln(10.0) * (f64::from(step) / 30.0));
                 match fastest.current_for_time(time_s).unwrap() {
                     FastestBoundary::NeverWithin => {
                         assert!(fastest_time(&fastest, 1e9) > time_s);

@@ -22,10 +22,10 @@
 //!   [`resolve_restraint`], [`RestraintCurve::multiplier_at`].
 //! - The series of the time-current plot, architecture 17.5:
 //!   [`nominal_series`], [`fastest_series`], [`capability_series`].
-//! - The comparison of a value with its limit by the equality rule of
-//!   architecture 10.2: [`compare_with_limit`], [`margin_percent`]. Every
-//!   comparison of this kernel that decides something is made by that
-//!   rule, in the module `compare`.
+//! - Every comparison of this kernel that decides something is made by
+//!   the equality rule of architecture 10.2, with the functions of
+//!   `calc::compare`, which the whole engine shares. The margin of the
+//!   test of Option 5b is that of [`crate::calc::compare::compare`].
 //!
 //! Conventions
 //! - Times are in seconds. A multiple `M` is a current divided by the
@@ -49,9 +49,11 @@
 //!   long time.
 //! - Nothing is rounded here: rounding for display is the business of
 //!   architecture 17.4.
-//! - Logarithms and powers are calculated by the functions of the module
-//!   `math`, from the four operations and the square root, so that the
-//!   same input gives the same bits on every platform (architecture 2).
+//! - Logarithms and exponentials are those of `calc::math`, which the
+//!   whole engine shares; a power `M^p` is `exp(p x ln M)`. Nothing is
+//!   taken from the mathematics library of the platform, so that the same
+//!   input gives the same bits on every platform (architecture 2 and
+//!   9.4).
 //! - A function validates the values it reads. The range of a value that
 //!   it does not read (the high side of a pickup tolerance when the low
 //!   side is asked, a time tolerance beside `pointsLower`) is the
@@ -61,12 +63,10 @@
 //!   `RULE-GAP:` in the code, with the reading implemented.
 
 mod capability;
-mod compare;
 mod custom;
 mod error;
 mod exclusion;
 mod inverse;
-mod math;
 mod restraint;
 mod sample;
 mod time;
@@ -76,7 +76,6 @@ pub use capability::{
     option_5b_test, resolve_capability, summed_capability, CapabilityCurrents, ClearanceTest,
     Option5bTest, ResolvedCapability, ResourceBehind, SummedCapability,
 };
-pub use compare::{compare_with_limit, margin_percent, Standing};
 pub use custom::{CustomCurve, CustomReading};
 pub use error::{Coordinate, CurveError, CurveInput, CurveIssue, Defect, ValueRange};
 pub use exclusion::{
@@ -98,6 +97,7 @@ mod tests {
     //! result contains a number that is not finite.
 
     use super::*;
+    use crate::calc::compare::{compare, is_above, Requirement};
     use crate::model::{
         CapabilityCurve, CapabilitySum, CurveEquation, CurveFamily, CurveInterpolation, CurvePoint,
         OvercurrentKind, PickupTolerance, RestraintCharacteristic, RestraintPoint, TimeCurve,
@@ -710,16 +710,16 @@ mod tests {
                 }
             }
         }
-        // The comparison of 10.2.
+        // The comparison of 10.2 is that of `calc::compare`, which holds
+        // the same test over its own functions. Here: what it refuses
+        // arrives as an error of this kernel that names the argument.
         for value in HOSTILE {
             for limit in HOSTILE {
-                seen(compare_with_limit(value, limit));
-                if let Some(margin) = seen(margin_percent(value, limit)) {
-                    finite(margin);
-                    assert_eq!(
-                        margin > 0.0,
-                        compare_with_limit(value, limit) == Ok(Standing::Above)
-                    );
+                let outcome: Result<_, CurveError> =
+                    compare(Requirement::Above, value, limit).map_err(CurveError::from);
+                if let Some(outcome) = seen(outcome) {
+                    finite(outcome.margin_percent);
+                    assert_eq!(outcome.met, is_above(value, limit));
                 }
             }
         }

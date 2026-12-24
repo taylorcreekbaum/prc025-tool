@@ -2,7 +2,8 @@
 //! architecture 14.4. Private to the kernel; the entrance is
 //! `FastestCharacteristic::current_for_time`.
 
-use super::compare::is_above;
+use crate::calc::compare::is_above;
+
 use super::custom::CustomCurve;
 use super::error::{CurveError, CurveInput, Defect};
 use super::time::{CurveLaw, ResolvedCurve, FIRST_MULTIPLE_ABOVE_PICKUP};
@@ -163,6 +164,7 @@ mod tests {
     use super::super::time::resolve_curve;
     use super::super::time::tests::{custom, definite, dial_curve, i2t, parametric};
     use super::*;
+    use crate::calc::math;
     use crate::model::CurveFamily as F;
 
     fn boundary(curve: &ResolvedCurve, time_s: f64) -> TimeBoundary {
@@ -235,7 +237,8 @@ mod tests {
             let steps = 400;
             for step in 0..=steps {
                 // Forward: a multiple between 1.01 and 100.
-                let asked = 1.01 * (100.0_f64 / 1.01).powf(f64::from(step) / f64::from(steps));
+                let asked =
+                    1.01 * math::exp(math::ln(100.0 / 1.01) * (f64::from(step) / f64::from(steps)));
                 let time_s = time(&resolved, asked);
                 let multiple = at(&resolved, time_s);
                 // The time at the boundary equals the time asked for by
@@ -322,7 +325,7 @@ mod tests {
         // Round trip over a grid of times between the last and the first
         // point.
         for step in 1..200 {
-            let time_s = 1.0 * 10.0_f64.powf(f64::from(step) / 200.0);
+            let time_s = math::exp(math::ln(10.0) * (f64::from(step) / 200.0));
             let multiple = at(&curve, time_s);
             assert!(!is_above(time(&curve, multiple), time_s));
             assert!(time(&curve, multiple * (1.0 - 1e-9)) > time_s);

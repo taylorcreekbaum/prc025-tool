@@ -1,11 +1,11 @@
 //! Custom time curves: points entered by the user, read by the rules of
 //! architecture 14.1.
 
+use crate::calc::compare::{standing, Standing};
+use crate::calc::math;
 use crate::model::CurvePoint;
 
-use super::compare::{standing, Standing};
 use super::error::{Coordinate, CurveError, CurveInput, CurveIssue, Defect, Issues, ValueRange};
-use super::math;
 
 /// Multiple of pickup above which the first point of a custom curve raises
 /// `custom-curve-starts-above-pickup` (architecture 14.1, rule 1): the
@@ -452,7 +452,7 @@ mod tests {
         let mut previous = f64::INFINITY;
         let steps = 20_000;
         for step in 0..=steps {
-            let m = 1.01 * (30.0_f64 / 1.01).powf(step as f64 / steps as f64);
+            let m = 1.01 * math::exp(math::ln(30.0 / 1.01) * (step as f64 / steps as f64));
             let (t, _) = c.read(m);
             assert!(t.is_finite() && t >= 0.0);
             assert!(

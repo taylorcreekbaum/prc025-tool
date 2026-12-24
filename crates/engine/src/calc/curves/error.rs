@@ -644,6 +644,28 @@ impl Issues {
     }
 }
 
+/// The comparison of section 10.2 (`calc::compare`) refuses a value or a
+/// limit that cannot be compared; here the refusal names the argument.
+impl From<crate::calc::compare::CompareError> for CurveError {
+    fn from(error: crate::calc::compare::CompareError) -> Self {
+        use crate::calc::compare::CompareError;
+        match error {
+            CompareError::ValueNotFinite => Self::of(CurveInput::Compared, Defect::NotFinite),
+            CompareError::LimitNotFinite => Self::of(CurveInput::Limit, Defect::NotFinite),
+            CompareError::LimitNotPositive { limit } => Self::of(
+                CurveInput::Limit,
+                Defect::OutOfRange {
+                    value: limit,
+                    allowed: ValueRange::POSITIVE,
+                },
+            ),
+            CompareError::MarginNotRepresentable => {
+                Self::of(CurveInput::Compared, Defect::NotRepresentable)
+            }
+        }
+    }
+}
+
 /// `value` when it is finite and inside `allowed`, the defect otherwise. A
 /// negative zero is returned as zero, so that two projects with equal
 /// values give the same result byte for byte (architecture 2).
