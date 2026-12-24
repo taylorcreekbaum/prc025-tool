@@ -17,17 +17,44 @@
 //!   function (`as_written`) that is also written from the sentences of
 //!   architecture 12.1 and uses nothing of the kernel.
 //!
-//! The tests may use the sine and cosine of the platform for expected
-//! values that are compared within a tolerance; the kernel may not.
+//! Where an expected value needs a sine, a cosine or a hypotenuse, the test
+//! takes it from `calc::math` with the angle in radians, and an angle from
+//! `calc::complex`, and compares within a tolerance: no test calls the
+//! mathematics library of the platform (architecture 9.4), and none of
+//! these values goes through the reduction in degrees of the kernel
+//! (module `trig`).
 
 use super::build::Shape;
 use super::trig::sin_cos_deg;
 use super::*;
 use crate::calc::compare::{compare, Requirement};
+use crate::calc::math;
 use crate::model::{
     BlinderMeasure, Blinders, DistanceSettings, DistanceShape, ImpedancePoint, ImpedanceUnit,
     LoadEncroachment, OffsetForm,
 };
+
+/// Tangent of an angle in radians, for expected values.
+fn tan(x: f64) -> f64 {
+    math::sin(x) / math::cos(x)
+}
+
+/// `(sin, cos)` of an angle in radians, for expected values.
+fn sin_cos(x: f64) -> (f64, f64) {
+    (math::sin(x), math::cos(x))
+}
+
+/// The angle of the point `(x, y)` in degrees, -180 to 180, for expected
+/// values: the angle of a complex number (`calc::complex`).
+fn atan2_deg(y: f64, x: f64) -> f64 {
+    crate::calc::complex::Complex::new(x, y).arg_deg()
+}
+
+/// `base^exponent` for a base greater than 0, for the spread of the
+/// numbers a test is run with.
+fn power(base: f64, exponent: f64) -> f64 {
+    math::exp(exponent * math::ln(base))
+}
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -164,7 +191,7 @@ fn ends(s: &DistanceSettings) -> ((f64, f64), (f64, f64)) {
         OffsetForm::ForwardReachAndReverseOffset => (reach, -offset),
         OffsetForm::DiameterAndOffset => (offset + reach, offset),
     };
-    ((zf * m.cos(), zf * m.sin()), (zr * m.cos(), zr * m.sin()))
+    ((zf * math::cos(m), zf * math::sin(m)), (zr * math::cos(m), zr * math::sin(m)))
 }
 
 /// R of the line inclined at `angle_deg` through `(intercept, 0)` at the
@@ -173,7 +200,7 @@ fn line_r(intercept: f64, angle_deg: f64, x: f64) -> f64 {
     if angle_deg == 90.0 {
         intercept
     } else {
-        intercept + x / angle_deg.to_radians().tan()
+        intercept + x / tan(angle_deg.to_radians())
     }
 }
 
@@ -183,8 +210,8 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
             // Inside the circle whose diameter runs from Z_R to Z_F.
             let (f, b) = ends(s);
             let (cr, cx) = ((f.0 + b.0) / 2.0, (f.1 + b.1) / 2.0);
-            let radius = (f.0 - b.0).hypot(f.1 - b.1) / 2.0;
-            (r - cr).hypot(x - cx) < radius
+            let radius = math::hypot(f.0 - b.0, f.1 - b.1) / 2.0;
+            math::hypot(r - cr, x - cx) < radius
         }
         DistanceShape::Lens => {
             // |arg((Z_F - Z) / (Z - Z_R))| < comparator angle.
@@ -198,7 +225,7 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
                 // (a / b) = a conj(b) / |b|^2
                 let re = (ar * br + ax * bx) / den;
                 let im = (ax * br - ar * bx) / den;
-                im.atan2(re).to_degrees().abs() < s.comparator_angle_deg.unwrap()
+                atan2_deg(im, re).abs() < s.comparator_angle_deg.unwrap()
             }
         }
         DistanceShape::Quadrilateral => {
@@ -225,13 +252,13 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
             let intercept = match b.measure {
                 BlinderMeasure::RAxisIntercept => b.resistive_reach.unwrap(),
                 BlinderMeasure::Perpendicular => {
-                    b.resistive_reach.unwrap() / angle.to_radians().sin()
+                    b.resistive_reach.unwrap() / math::sin(angle.to_radians())
                 }
             };
             line_r(-intercept, angle, x) < r && r < line_r(intercept, angle, x)
         }
     };
-    let arg = x.atan2(r).to_degrees();
+    let arg = atan2_deg(x, r);
     let in_load_region = match &s.load_encroachment {
         None => false,
         Some(LoadEncroachment::ImpedanceArc {
@@ -239,7 +266,7 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
             positive_angle_deg,
             negative_angle_deg,
         }) => {
-            r.hypot(x) > reach.unwrap()
+            math::hypot(r, x) > reach.unwrap()
                 && negative_angle_deg.unwrap() <= arg
                 && arg <= positive_angle_deg.unwrap()
         }
@@ -255,7 +282,7 @@ fn as_written(s: &DistanceSettings, r: f64, x: f64) -> bool {
 /// steps of `step` ohm from 0 to `to`. An interval that starts at the first
 /// sample is reported from 0.
 fn scan(s: &DistanceSettings, theta: f64, to: f64, step: f64) -> Vec<(f64, f64)> {
-    let (sin, cos) = theta.to_radians().sin_cos();
+    let (sin, cos) = sin_cos(theta.to_radians());
     let n = (to / step).ceil() as u64;
     let mut out = Vec::new();
     let mut start: Option<f64> = None;
@@ -353,7 +380,7 @@ fn option_1a_example_printed_values() {
     // (the standard prints 7.793 from unrounded operands).
     let c = built(&mho(7.0, 0.0, 85.0));
     let reach = c.max_reach_at_mta(58.7, 6.9873).unwrap().expect("a reach");
-    assert_close(reach, 6.9873 / (26.3_f64).to_radians().cos(), 1.0e-12);
+    assert_close(reach, 6.9873 / math::cos((26.3_f64).to_radians()), 1.0e-12);
     assert_close(reach, 7.794, 5.0e-4);
     // A relay set to 7.0 ohm at 85 deg reaches 7.0 x cos(26.3 deg) =
     // 7.0 x 0.896486430383 = 6.275405012684 ohm along the load ray; the
@@ -377,7 +404,7 @@ fn mho_through_origin_matches_closed_form_at_many_angles() {
             let t = c.ray_test(theta).unwrap();
             // rho_max = reach x cos(MTA - theta), 0 when the cosine is not
             // positive (architecture 12.2).
-            let expected = (reach * (mta - theta).to_radians().cos()).max(0.0);
+            let expected = (reach * math::cos((mta - theta).to_radians())).max(0.0);
             assert_close(t.reach, expected, 1.0e-12 * reach);
             if expected > 1.0e-9 * reach {
                 assert_intervals(&t.intervals, &[(0.0, expected)], 1.0e-12 * reach);
@@ -404,7 +431,7 @@ fn offset_mho_matches_closed_form() {
         let c = built(&mho(f, o, mta));
         let mut theta = -180.0;
         while theta < 180.0 {
-            let b = (f - o) * (mta - theta).to_radians().cos();
+            let b = (f - o) * math::cos((mta - theta).to_radians());
             let expected = 0.5 * (b + (b * b + 4.0 * f * o).sqrt());
             let t = c.ray_test(theta).unwrap();
             assert_intervals(&t.intervals, &[(0.0, expected)], 1.0e-12 * (f + o));
@@ -588,9 +615,9 @@ fn lens_and_tomato_agree_with_a_brute_force_scan() {
 /// eighth digit on.
 fn sin_deg(deg: f64) -> f64 {
     if deg > 90.0 {
-        (180.0 - deg).to_radians().sin()
+        math::sin((180.0 - deg).to_radians())
     } else {
-        deg.to_radians().sin()
+        math::sin(deg.to_radians())
     }
 }
 
@@ -664,7 +691,7 @@ fn quadrilateral_matches_the_reference() {
     // down at X = -1.5.
     assert_close(
         ray(&q, 70.0).reach,
-        8.0 / 70.0_f64.to_radians().sin(),
+        8.0 / math::sin(70.0_f64.to_radians()),
         1.0e-12,
     );
     assert_close(ray(&q, 90.0).reach, 8.0, 1.0e-12);
@@ -677,7 +704,7 @@ fn quadrilateral_corners_and_extent() {
     let Shape::Quadrilateral { corners, .. } = c.shape.clone() else {
         panic!("quadrilateral expected");
     };
-    let cot = 1.0 / 70.0_f64.to_radians().tan();
+    let cot = 1.0 / tan(70.0_f64.to_radians());
     let expected = [
         (3.0 - 1.5 * cot, -1.5),
         (3.0 + 8.0 * cot, 8.0),
@@ -689,7 +716,7 @@ fn quadrilateral_corners_and_extent() {
         assert_close(a.x, e.1, 1.0e-13);
     }
     // The farthest corner is the upper right one.
-    assert_close(c.extent, (3.0 + 8.0 * cot).hypot(8.0), 1.0e-13);
+    assert_close(c.extent, math::hypot(3.0 + 8.0 * cot, 8.0), 1.0e-13);
 }
 
 #[test]
@@ -845,7 +872,7 @@ fn blinders_in_both_measures() {
     // The same lines by their perpendicular distance, 2 sin 85.
     let by_distance = with_blinders(
         mho(10.0, 0.0, 85.0),
-        2.0 * 85.0_f64.to_radians().sin(),
+        2.0 * math::sin(85.0_f64.to_radians()),
         85.0,
         BlinderMeasure::Perpendicular,
     );
@@ -860,7 +887,7 @@ fn blinders_in_both_measures() {
     // rho = 2 sin 85 / sin(85 - 58.7) = 4.4967703553, the circle at
     // 10 cos(26.3) = 8.9649; the blinder decides.
     let t = ray(&by_intercept, 58.7);
-    let exit = 2.0 * 85.0_f64.to_radians().sin() / 26.3_f64.to_radians().sin();
+    let exit = 2.0 * math::sin(85.0_f64.to_radians()) / math::sin(26.3_f64.to_radians());
     assert_close(t.reach, exit, 1.0e-12);
     // Along the blinders the ray never leaves them.
     let t = ray(&by_intercept, 85.0);
@@ -957,7 +984,7 @@ fn load_encroachment_impedance_arc() {
     // 2.588 < 4, the load region does not matter.
     assert_close(
         ray(&s, 10.0).reach,
-        10.0 * 75.0_f64.to_radians().cos(),
+        10.0 * math::cos(75.0_f64.to_radians()),
         1.0e-12,
     );
 }
@@ -1091,11 +1118,11 @@ fn ray_next_to_a_tangent_of_a_circle() {
     assert_intervals(&t.intervals, &[(4.0 - 2.047e-5, 4.0 + 2.047e-5)], 2.0e-8);
     // One degree inside: the chord, 5 cos(35.87) -+ sqrt(9 - 25 sin^2(35.87)).
     let d = (half_angle - 1.0).to_radians();
-    let half_chord = (9.0 - 25.0 * d.sin().powi(2)).sqrt();
+    let half_chord = (9.0 - 25.0 * math::sin(d) * math::sin(d)).sqrt();
     let t = ray(&s, 80.0 + half_angle - 1.0);
     assert_intervals(
         &t.intervals,
-        &[(5.0 * d.cos() - half_chord, 5.0 * d.cos() + half_chord)],
+        &[(5.0 * math::cos(d) - half_chord, 5.0 * math::cos(d) + half_chord)],
         1.0e-11,
     );
 }
@@ -1267,7 +1294,7 @@ fn ray_that_cannot_be_told_from_one_through_a_corner_meets_it() {
     // degrees, 7.9158 ohm out, and the triangle above that ray. At the
     // doubles next to that angle the corner is met.
     let c = built(&polygon(&[(1.2, 8.1), (7.9, 0.5), (1.2, 2.1)]));
-    let corner = 7.9_f64.hypot(0.5);
+    let corner = math::hypot(7.9_f64, 0.5);
     for theta in [
         3.621_484_704_117_339,
         3.621_484_704_117_339_7,
@@ -1402,7 +1429,7 @@ fn ray_on_an_angle_limit_of_the_load_region_is_blocked() {
     assert_close(ray(&s, theta).reach, 3.849_780_545_691_989, 1.0e-14);
     // Below the R axis the circle ends before the load region begins: the
     // positive root of rho^2 - 7 cos(85 + theta) rho - 8 = 0, 1.1738 ohm.
-    let b = 7.0 * (85.0 + theta).to_radians().cos();
+    let b = 7.0 * math::cos((85.0 + theta).to_radians());
     assert_close(
         ray(&s, -theta).reach,
         0.5 * (b + (b * b + 32.0).sqrt()),
@@ -1706,7 +1733,7 @@ fn reach_equal_to_the_limit_is_not_met_where_the_arithmetic_is_not_exact() {
     // when not met.
     let mut theta = -180.0;
     while theta <= 180.0 {
-        let limit = 10.0 * (90.0_f64 - theta).to_radians().cos().abs().max(0.01);
+        let limit = 10.0 * math::cos((90.0_f64 - theta).to_radians()).abs().max(0.01);
         for limit in [limit, limit * 1.000_001, limit * 0.999_999] {
             let cmp = c.compare_with_limit(theta, limit).unwrap();
             assert_eq!(
@@ -2243,7 +2270,7 @@ impl Lcg {
         if self.next() < 0.45 {
             self.pick(&AWKWARD)
         } else {
-            let magnitude = 10.0_f64.powf(8.0 * self.next() - 4.0);
+            let magnitude = power(10.0_f64, 8.0 * self.next() - 4.0);
             if self.next() < 0.2 {
                 -magnitude
             } else {
@@ -2317,7 +2344,7 @@ fn random_settings(rng: &mut Lcg) -> DistanceSettings {
 /// Settings that are valid more often than `random_settings`: lengths
 /// between 1e-3 and 1e3, angles inside their ranges.
 fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
-    let length = |rng: &mut Lcg| 10.0_f64.powf(6.0 * rng.next() - 3.0);
+    let length = |rng: &mut Lcg| power(10.0_f64, 6.0 * rng.next() - 3.0);
     let mut s = random_settings(rng);
     s.reach = Some(length(rng));
     s.offset = Some(if rng.next() < 0.3 { 0.0 } else { length(rng) });
@@ -2336,8 +2363,8 @@ fn random_valid_settings(rng: &mut Lcg) -> DistanceSettings {
             let angle = (k as f64 + 0.8 * rng.next()) * std::f64::consts::TAU / corners as f64;
             let radius = size * (0.2 + rng.next());
             ImpedancePoint {
-                r: centre.0 + radius * angle.cos(),
-                x: centre.1 + radius * angle.sin(),
+                r: centre.0 + radius * math::cos(angle),
+                x: centre.1 + radius * math::sin(angle),
             }
         })
         .collect();
@@ -2564,7 +2591,7 @@ fn random_valid_characteristics_agree_with_the_rule_as_written() {
         for _ in 0..8 {
             let theta = 360.0 * rng.next() - 180.0;
             let t = c.ray_test(theta).unwrap();
-            let (sin, cos) = theta.to_radians().sin_cos();
+            let (sin, cos) = sin_cos(theta.to_radians());
             let margin = 1.0e-7 * c.extent;
             for _ in 0..40 {
                 let rho = 1.1 * c.extent * rng.next();
@@ -2689,9 +2716,9 @@ fn question_for_elements_toward_generation() {
     let sliver = |at: f64, width: f64| {
         let (a, b) = ((at).to_radians(), (at + width).to_radians());
         polygon(&[
-            (5.0 * a.cos(), 5.0 * a.sin()),
-            (9.0 * a.cos(), 9.0 * a.sin()),
-            (9.0 * b.cos(), 9.0 * b.sin()),
+            (5.0 * math::cos(a), 5.0 * math::sin(a)),
+            (9.0 * math::cos(a), 9.0 * math::sin(a)),
+            (9.0 * math::cos(b), 9.0 * math::sin(b)),
         ])
     };
     assert!(reversed_operates(&sliver(211.0, 0.01)));
@@ -2817,32 +2844,32 @@ fn outline_of_a_mho_is_a_circle_of_73_points() {
     assert_eq!(circle.points.len(), 73);
     // Centre at 4 ohm along 75 degrees, radius 6; points 5 degrees apart.
     let (cr, cx) = (
-        4.0 * 75.0_f64.to_radians().cos(),
-        4.0 * 75.0_f64.to_radians().sin(),
+        4.0 * math::cos(75.0_f64.to_radians()),
+        4.0 * math::sin(75.0_f64.to_radians()),
     );
     for pair in circle.points.windows(2) {
-        assert_close((pair[0].r - cr).hypot(pair[0].x - cx), 6.0, 1.0e-12);
-        let chord = (pair[1].r - pair[0].r).hypot(pair[1].x - pair[0].x);
-        assert_close(chord, 12.0 * 2.5_f64.to_radians().sin(), 1.0e-12);
+        assert_close(math::hypot(pair[0].r - cr, pair[0].x - cx), 6.0, 1.0e-12);
+        let chord = math::hypot(pair[1].r - pair[0].r, pair[1].x - pair[0].x);
+        assert_close(chord, 12.0 * math::sin(2.5_f64.to_radians()), 1.0e-12);
     }
     // Area of the regular 72-gon: 36 r^2 sin(5 deg).
     assert_close(
         0.5 * twice_loop_area(circle),
-        36.0 * 36.0 * 5.0_f64.to_radians().sin(),
+        36.0 * 36.0 * math::sin(5.0_f64.to_radians()),
         1.0e-10,
     );
     // The MTA line is the diameter from Z_R to Z_F.
     let mta = plot.mta_line.unwrap();
     assert!(!mta.closed && !mta.open_ended);
-    assert_close(mta.points[0].r.hypot(mta.points[0].x), 2.0, 1.0e-13);
-    assert_close(mta.points[1].r.hypot(mta.points[1].x), 10.0, 1.0e-13);
+    assert_close(math::hypot(mta.points[0].r, mta.points[0].x), 2.0, 1.0e-13);
+    assert_close(math::hypot(mta.points[1].r, mta.points[1].x), 10.0, 1.0e-13);
     assert_close(
-        mta.points[1].x.atan2(mta.points[1].r).to_degrees(),
+        atan2_deg(mta.points[1].x, mta.points[1].r),
         75.0,
         1.0e-12,
     );
     assert_close(
-        mta.points[0].x.atan2(mta.points[0].r).to_degrees(),
+        atan2_deg(mta.points[0].x, mta.points[0].r),
         -105.0,
         1.0e-12,
     );
@@ -2857,7 +2884,7 @@ fn outline_of_lens_and_tomato() {
     // the middle of the chord (4 ohm along 75 degrees), perpendicular to
     // it. Exact areas R^2 (2a - sin 2a): 58.9617 and 242.6311
     // (expected_plot.py); the chords of 5 degrees take up to 0.2 % off.
-    let (sin, cos) = 75.0_f64.to_radians().sin_cos();
+    let (sin, cos) = sin_cos(75.0_f64.to_radians());
     let middle = (4.0 * cos, 4.0 * sin);
     let centres = [
         (
@@ -2894,7 +2921,7 @@ fn outline_of_lens_and_tomato() {
                 outline
                     .points
                     .iter()
-                    .any(|p| (p.r - tip.0).hypot(p.x - tip.1) < 1.0e-9),
+                    .any(|p| math::hypot(p.r - tip.0, p.x - tip.1) < 1.0e-9),
                 "tip {tip:?}"
             );
         }
@@ -2902,22 +2929,22 @@ fn outline_of_lens_and_tomato() {
             // Every point lies on one of the two circles ...
             let on = centres
                 .iter()
-                .find(|c| ((p.r - c.0).hypot(p.x - c.1) - 6.928_203_230_275_509).abs() < 1.0e-12);
+                .find(|c| (math::hypot(p.r - c.0, p.x - c.1) - 6.928_203_230_275_509).abs() < 1.0e-12);
             let centre = on.unwrap_or_else(|| panic!("{p:?} is on no arc"));
             // ... and, unless it is a tip, at a whole multiple of 5 degrees
             // about the centre of its circle.
             if tips
                 .iter()
-                .all(|tip| (p.r - tip.0).hypot(p.x - tip.1) > 1.0e-9)
+                .all(|tip| math::hypot(p.r - tip.0, p.x - tip.1) > 1.0e-9)
             {
-                let steps = (p.x - centre.1).atan2(p.r - centre.0).to_degrees() / 5.0;
+                let steps = atan2_deg(p.x - centre.1, p.r - centre.0) / 5.0;
                 assert_close(steps, steps.round(), 1.0e-9);
             }
         }
         // Neighbouring points are at most 5 degrees apart on their arc.
         for pair in outline.points.windows(2) {
-            let chord = (pair[1].r - pair[0].r).hypot(pair[1].x - pair[0].x);
-            assert!(chord <= 2.0 * 6.928_203_230_275_509 * 2.5_f64.to_radians().sin() + 1.0e-12);
+            let chord = math::hypot(pair[1].r - pair[0].r, pair[1].x - pair[0].x);
+            assert!(chord <= 2.0 * 6.928_203_230_275_509 * math::sin(2.5_f64.to_radians()) + 1.0e-12);
         }
     }
 }
@@ -2933,7 +2960,7 @@ fn outline_of_quadrilateral_and_polygon() {
     // Parallelogram: width 2 x 3 along R, height 8 + 1.5.
     assert_close(0.5 * twice_loop_area(outline), 57.0, 1.0e-12);
     let mta = plot.mta_line.unwrap();
-    let cot = 1.0 / 70.0_f64.to_radians().tan();
+    let cot = 1.0 / tan(70.0_f64.to_radians());
     assert_close(mta.points[0].r, -1.5 * cot, 1.0e-13);
     assert_eq!(mta.points[0].x, -1.5);
     assert_close(mta.points[1].r, 8.0 * cot, 1.0e-13);
@@ -2993,7 +3020,7 @@ fn outline_of_cut_regions_has_the_area_of_the_region() {
         let reach = 1.0e-4 * c.extent;
         for pair in outline.points.windows(2) {
             let (dr, dx) = (pair[1].r - pair[0].r, pair[1].x - pair[0].x);
-            let len = dr.hypot(dx);
+            let len = math::hypot(dr, dx);
             if len < 100.0 * reach {
                 continue;
             }
@@ -3054,7 +3081,7 @@ fn outline_of_a_polygon_cut_by_blinders_and_split_by_load_encroachment() {
             plot.operating_region[0]
                 .points
                 .iter()
-                .any(|p| (p.r - corner.0).hypot(p.x - corner.1) < 1.0e-9),
+                .any(|p| math::hypot(p.r - corner.0, p.x - corner.1) < 1.0e-9),
             "corner {corner:?}"
         );
     }
@@ -3079,7 +3106,7 @@ fn outline_of_a_polygon_cut_by_blinders_and_split_by_load_encroachment() {
     let c = built(&split);
     let plot = c.plot(30.0).unwrap();
     assert_eq!(plot.operating_region.len(), 2);
-    let piece = (12.0 - 24.0 * 20.0_f64.to_radians().tan()) / 2.0;
+    let piece = (12.0 - 24.0 * tan(20.0_f64.to_radians())) / 2.0;
     for outline in &plot.operating_region {
         assert_closed_loop(outline);
         assert_eq!(outline.points.len(), 5);
@@ -3113,15 +3140,15 @@ fn blinders_and_load_region_lines_are_clipped() {
     );
     let plot = built(&s).plot(30.0).unwrap();
     assert_eq!(plot.blinders.len(), 2);
-    let d = 2.0 * 85.0_f64.to_radians().sin();
-    let (nr, nx) = (85.0_f64.to_radians().sin(), -(85.0_f64.to_radians().cos()));
+    let d = 2.0 * math::sin(85.0_f64.to_radians());
+    let (nr, nx) = (math::sin(85.0_f64.to_radians()), -(math::cos(85.0_f64.to_radians())));
     for (line, side) in plot.blinders.iter().zip([1.0, -1.0]) {
         assert!(line.open_ended && !line.closed);
         assert_eq!(line.points.len(), 2);
         for p in &line.points {
             // On the blinder and on the clip circle.
             assert_close(nr * p.r + nx * p.x, side * d, 1.0e-12);
-            assert_close(p.r.hypot(p.x), 30.0, 1.0e-12);
+            assert_close(math::hypot(p.r, p.x), 30.0, 1.0e-12);
         }
     }
     assert_eq!(plot.load_encroachment.len(), 1);
@@ -3131,7 +3158,7 @@ fn blinders_and_load_region_lines_are_clipped() {
     // -20 degrees in 12 steps of 5 degrees, ray at -20 out to the clip
     // radius: 1 + 13 + 1 points.
     assert_eq!(boundary.points.len(), 15);
-    let polar = |p: &Point| (p.r.hypot(p.x), p.x.atan2(p.r).to_degrees());
+    let polar = |p: &Point| (math::hypot(p.r, p.x), atan2_deg(p.x, p.r));
     let (mag, deg) = polar(&boundary.points[0]);
     assert_close(mag, 30.0, 1.0e-12);
     assert_close(deg, 40.0, 1.0e-12);
@@ -3165,11 +3192,11 @@ fn blinders_and_load_region_lines_are_clipped() {
         assert_eq!(line.points.len(), 2);
         for p in &line.points {
             assert_close(nr * p.r + nx * p.x, side * 20.0, 1.0e-12);
-            assert_close(p.r.hypot(p.x), 30.0, 1.0e-12);
+            assert_close(math::hypot(p.r, p.x), 30.0, 1.0e-12);
         }
         let (a, b) = (line.points[0], line.points[1]);
         assert_close(
-            (b.r - a.r).hypot(b.x - a.x),
+            math::hypot(b.r - a.r, b.x - a.x),
             2.0 * 500.0_f64.sqrt(),
             1.0e-12,
         );
@@ -3185,7 +3212,7 @@ fn blinders_and_load_region_lines_are_clipped() {
     let plot = built(&s).plot(30.0).unwrap();
     let boundary = &plot.load_encroachment[0];
     assert_eq!(boundary.points.len(), 4);
-    let height = 3.0 * 35.0_f64.to_radians().tan();
+    let height = 3.0 * tan(35.0_f64.to_radians());
     assert_close(boundary.points[1].r, 3.0, 1.0e-13);
     assert_close(boundary.points[1].x, height, 1.0e-13);
     assert_close(boundary.points[2].r, 3.0, 1.0e-13);
@@ -3200,7 +3227,7 @@ fn blinders_and_load_region_lines_are_clipped() {
     assert_eq!(boundary.points.len(), 2);
     for p in &boundary.points {
         assert_eq!(p.r, 3.0);
-        assert_close(p.r.hypot(p.x), 3.5, 1.0e-12);
+        assert_close(math::hypot(p.r, p.x), 3.5, 1.0e-12);
     }
 }
 
@@ -3211,8 +3238,8 @@ fn limit_arc_load_ray_and_clip_radius() {
     assert_eq!(arc.points.len(), 31);
     assert!(!arc.closed && !arc.open_ended);
     for (k, p) in arc.points.iter().enumerate() {
-        assert_close(p.r.hypot(p.x), 6.9865, 1.0e-12);
-        assert_close(p.x.atan2(p.r).to_degrees(), -30.0 + 5.0 * k as f64, 1.0e-12);
+        assert_close(math::hypot(p.r, p.x), 6.9865, 1.0e-12);
+        assert_close(atan2_deg(p.x, p.r), -30.0 + 5.0 * k as f64, 1.0e-12);
     }
     // Three times the largest of the limits and the forward reach.
     let clip = |s: &DistanceSettings, limits: &[f64]| built(s).plot_clip_radius(limits).unwrap();
@@ -3237,8 +3264,8 @@ fn limit_arc_load_ray_and_clip_radius() {
     assert_eq!(clip(&mho_diameter(6.0, -6.0, 80.0), &[1.0]), 18.0);
     // The limit point (`RxLoadPoint`).
     let p = limit_point(58.7, 6.9865).unwrap();
-    assert_close(p.r, 6.9865 * 58.7_f64.to_radians().cos(), 1.0e-13);
-    assert_close(p.x, 6.9865 * 58.7_f64.to_radians().sin(), 1.0e-13);
+    assert_close(p.r, 6.9865 * math::cos(58.7_f64.to_radians()), 1.0e-13);
+    assert_close(p.x, 6.9865 * math::sin(58.7_f64.to_radians()), 1.0e-13);
     assert_eq!(
         limit_point(58.75 + 720.0, 6.9865).unwrap(),
         limit_point(58.75, 6.9865).unwrap()
@@ -3251,22 +3278,22 @@ fn limit_arc_load_ray_and_clip_radius() {
     assert_eq!(line.points[0], limit_point(58.7, 6.9865).unwrap());
     assert_close(
         line.points[0].r,
-        6.9865 * 58.7_f64.to_radians().cos(),
+        6.9865 * math::cos(58.7_f64.to_radians()),
         1.0e-13,
     );
     assert_close(
         line.points[0].x,
-        6.9865 * 58.7_f64.to_radians().sin(),
+        6.9865 * math::sin(58.7_f64.to_radians()),
         1.0e-13,
     );
     assert_close(
         line.points[1].r,
-        23.0 * 58.7_f64.to_radians().cos(),
+        23.0 * math::cos(58.7_f64.to_radians()),
         1.0e-13,
     );
     assert_close(
         line.points[1].x,
-        23.0 * 58.7_f64.to_radians().sin(),
+        23.0 * math::sin(58.7_f64.to_radians()),
         1.0e-13,
     );
 }
@@ -3330,7 +3357,7 @@ fn plot_geometry_is_turned_and_scaled() {
     assert_eq!(plot.transformed(1.0, 360.0).unwrap(), plot);
     // 30 degrees.
     let turned = plot.transformed(2.0, 30.0).unwrap();
-    let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+    let (sin, cos) = sin_cos(30.0_f64.to_radians());
     for (p, q) in plot.operating_region[0]
         .points
         .iter()
@@ -3378,7 +3405,7 @@ fn outline_of_a_strip_far_thinner_than_the_shape() {
             outline
                 .points
                 .iter()
-                .any(|p| (p.r - corner.0).hypot(p.x - corner.1) < 1.0e-12),
+                .any(|p| math::hypot(p.r - corner.0, p.x - corner.1) < 1.0e-12),
             "corner {corner:?} in {outline:?}"
         );
     }
@@ -3645,8 +3672,8 @@ fn corner_of_load_region_and_blinder_next_to_the_origin() {
     // The outline has that corner, and every loop is closed.
     let plot = c.plot(3.0 * c.extent).unwrap();
     let corner = (
-        0.002_899_083_421_139_401_8 * theta.to_radians().cos(),
-        0.002_899_083_421_139_401_8 * theta.to_radians().sin(),
+        0.002_899_083_421_139_401_8 * math::cos(theta.to_radians()),
+        0.002_899_083_421_139_401_8 * math::sin(theta.to_radians()),
     );
     let mut found = false;
     for outline in &plot.operating_region {
@@ -3654,7 +3681,7 @@ fn corner_of_load_region_and_blinder_next_to_the_origin() {
         found |= outline
             .points
             .iter()
-            .any(|p| (p.r - corner.0).hypot(p.x - corner.1) < 1.0e-12);
+            .any(|p| math::hypot(p.r - corner.0, p.x - corner.1) < 1.0e-12);
     }
     assert!(found, "corner {corner:?}");
 }
@@ -4832,7 +4859,7 @@ fn distance_to_segment(p: Point, a: Point, b: Point) -> f64 {
     } else {
         (((p.r - a.r) * dr + (p.x - a.x) * dx) / len2).clamp(0.0, 1.0)
     };
-    (p.r - (a.r + t * dr)).hypot(p.x - (a.x + t * dx))
+    math::hypot(p.r - (a.r + t * dr), p.x - (a.x + t * dx))
 }
 
 fn distance_to_loops(loops: &[Polyline], p: Point) -> f64 {
@@ -5008,13 +5035,16 @@ fn sine_and_cosine_agree_with_the_reference() {
 
 #[test]
 fn results_are_the_same_bits_on_every_platform() {
-    // The bits below were not produced by this code: they come from a port
-    // of its sine and cosine to Python floats (trig_ref.py; additions,
-    // multiplications and one remainder, which IEEE 754 defines exactly)
-    // and agree with the 60-digit reference to the last place or the one
-    // before. This test runs in the native build and, with the engine, in
-    // the WebAssembly build; where the sine of the platform's library is
-    // used instead, the last places differ between the two.
+    // The bits below are those of the sine and cosine of `calc::math` (the
+    // crate `libm` at the version pinned in `Cargo.lock`) at the angle
+    // reduced in degrees. Each is the correctly rounded value of a
+    // calculation with 60-digit decimals or the double next to it. Until
+    // the kernel took its functions from `calc::math` it summed a series
+    // of its own: of these sixteen patterns one differs from that series,
+    // the sine of 44.99999999999999 degrees, which is now the correctly
+    // rounded value (it was the double below it). Where the sine of the
+    // platform's library is used instead, the last places differ between
+    // the native build and the WebAssembly build.
     for (deg, sin_bits, cos_bits) in [
         (
             26.299_397_865_f64,
@@ -5027,7 +5057,7 @@ fn results_are_the_same_bits_on_every_platform() {
         (45.0, 0x3fe6_a09e_667f_3bcd, 0x3fe6_a09e_667f_3bcd),
         (
             44.999_999_999_999_99,
-            0x3fe6_a09e_667f_3bcb,
+            0x3fe6_a09e_667f_3bcc,
             0x3fe6_a09e_667f_3bce,
         ),
         (1.0e-3, 0x3ef2_4d15_2115_36db, 0x3fef_ffff_ffeb_111d),
@@ -5160,15 +5190,14 @@ fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
         for i in 0..48 {
             // Distances from a billionth of the size of the shape to all
             // of it: the part behind the origin is often small.
-            let rho = 1.05 * c.extent * 10.0_f64.powf(-(f64::from(i) + rng.next()) / 5.0);
+            let rho = 1.05 * c.extent * power(10.0_f64, -(f64::from(i) + rng.next()) / 5.0);
             for j in 0..40 {
                 // The first direction is the negative R axis itself.
                 let (r, x) = if j == 0 {
                     (-rho, 0.0)
                 } else {
-                    let (sin, cos) = (90.0 * (f64::from(j) - rng.next()) / 39.0)
-                        .to_radians()
-                        .sin_cos();
+                    let (sin, cos) =
+                        sin_cos((90.0 * (f64::from(j) - rng.next()) / 39.0).to_radians());
                     (-rho * cos, -rho * sin)
                 };
                 found |= r < 0.0 && as_written(&s, r, x);

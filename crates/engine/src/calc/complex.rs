@@ -2,8 +2,8 @@
 //!
 //! A small complex number type over `f64`, written for the calculated
 //! voltages of sections 8.5 and 8.6 of `docs/architecture.md` (complex power,
-//! complex impedance, voltage phasors). It has no dependency outside the
-//! standard library.
+//! complex impedance, voltage phasors). Beyond the standard library it
+//! uses the arctangent of `calc::math`.
 //!
 //! Conventions
 //! - A [`Complex`] carries no unit and no base: the function that uses it
@@ -16,54 +16,29 @@
 //!   [`Complex::checked_div`], which returns no value instead of a
 //!   non-finite one. A caller that must return a finite result tests
 //!   [`Complex::is_finite`]; every kernel function does.
-//! - Every function uses `+`, `-`, `*`, `/` and `sqrt` only, which IEEE 754
-//!   rounds identically on every platform. No function of the platform
-//!   mathematics library is called: its last bit differs between platforms,
-//!   and section 2 of `docs/architecture.md` requires the same evaluation,
-//!   byte for byte, on every platform. The angle is therefore computed by
-//!   the series written out in this file.
+//! - Every function but the angle uses `+`, `-`, `*`, `/` and `sqrt` only,
+//!   which IEEE 754 rounds identically on every platform. The angle takes
+//!   its arctangent from `calc::math`, which the whole engine shares. No
+//!   function of the platform mathematics library is called: its last bit
+//!   differs between platforms, and sections 2 and 9.4 of
+//!   `docs/architecture.md` require the same evaluation, byte for byte, on
+//!   every platform.
 
 use std::ops::{Add, Mul, Sub};
+
+use crate::calc::math;
 
 /// Sum of two squares below which [`Complex::abs`] rescales its operands:
 /// under this value a square may have lost bits to underflow.
 const ABS_DIRECT_MIN: f64 = f64::MIN_POSITIVE / f64::EPSILON;
 
-/// `tan(22.5 degrees) = sqrt(2) - 1`: above this value the angle is taken
-/// from 45 degrees downward, which keeps the argument of the series small.
-const TAN_22_5_DEG: f64 = 0.414_213_562_373_095_03;
-
-/// Number of terms of the arctangent series. The argument is at most
-/// `tan(22.5 degrees)`, its square at most 0.1716: the first term left out
-/// is below `0.1716^24 / 49 = 1e-20` of the result, far below the last bit.
-const ATAN_TERMS: u32 = 24;
-
-/// Degrees in one radian, `180 / pi`.
-const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
-
-/// `atan(u)` in radians for `0 <= u <= tan(22.5 degrees)`, by the series
-/// `u (1 - u^2/3 + u^4/5 - ...)`. Written out, and not taken from the
-/// platform, so that every platform returns the same bits.
-fn atan_series(u: f64) -> f64 {
-    let square = u * u;
-    let mut sum = 0.0;
-    let mut k = ATAN_TERMS;
-    while k > 0 {
-        k -= 1;
-        sum = 1.0 / f64::from(2 * k + 1) - square * sum;
-    }
-    u * sum
-}
+/// Radians in one degree, `pi / 180`: the double nearest to it.
+const RADIANS_PER_DEGREE: f64 = std::f64::consts::PI / 180.0;
 
 /// `atan(t)` in degrees for `0 <= t <= 1`: 0 to 45 degrees. For `t = 1` the
-/// result is exactly 45.
+/// result is exactly 45 (the test of the axes and the diagonals holds it).
 fn first_octant_deg(t: f64) -> f64 {
-    if t > TAN_22_5_DEG {
-        // atan(t) = 45 degrees - atan((1 - t) / (1 + t))
-        45.0 - atan_series((1.0 - t) / (1.0 + t)) * DEGREES_PER_RADIAN
-    } else {
-        atan_series(t) * DEGREES_PER_RADIAN
-    }
+    math::atan(t) / RADIANS_PER_DEGREE
 }
 
 /// A complex number `re + j im` over `f64`.
@@ -133,11 +108,13 @@ impl Complex {
     /// 17.4: an angle is reported in degrees). A number on the negative real
     /// axis has the angle 180; the angle of zero is 0, without a sign.
     ///
-    /// The same bits on every platform (section 2): the quadrant is found
-    /// from the signs and the larger part, the angle within the first 45
-    /// degrees from a series, and the quadrant is added in degrees, so that
-    /// 0, 45, 90, 135 and 180 degrees are returned exactly. The result is
-    /// within three units in the last place of the true angle. A non-finite
+    /// The same bits on every platform (sections 2 and 9.4): the quadrant
+    /// is found from the signs and the larger part, the angle within the
+    /// first 45 degrees from the arctangent of `calc::math`, and the
+    /// quadrant is added in degrees, so that 0, 45, 90, 135 and 180 degrees
+    /// are returned exactly. The result is within three units in the last
+    /// place of the true angle (largest error found in 30 000 numbers
+    /// against a calculation with 60-digit decimals: 2.2). A non-finite
     /// operand gives NaN.
     pub fn arg_deg(self) -> f64 {
         if !self.is_finite() {
@@ -406,17 +383,18 @@ mod tests {
     }
 
     #[test]
-    fn magnitude_agrees_with_the_library_hypotenuse() {
-        // The direct and the rescaled branch against f64::hypot on a spread
-        // of exponents. The library function is the reference of this test
-        // only; the comparison allows for its last bits.
+    fn magnitude_agrees_with_the_hypotenuse_of_the_library() {
+        // The direct and the rescaled branch against `calc::math::hypot`
+        // on a spread of exponents. The two are written differently and
+        // each is within a unit or two in the last place.
         let mut worst: f64 = 0.0;
         for i in -30..=30 {
             for j in -30..=30 {
-                let re = 1.37 * 10f64.powi(i * 10);
-                let im = -0.83 * 10f64.powi(j * 10);
+                let power_of_ten = |k: i32| format!("1e{}", k * 10).parse::<f64>().unwrap();
+                let re = 1.37 * power_of_ten(i);
+                let im = -0.83 * power_of_ten(j);
                 let ours = Complex::new(re, im).abs();
-                let reference = re.hypot(im);
+                let reference = math::hypot(re, im);
                 assert!(ours.is_finite());
                 worst = worst.max((ours / reference - 1.0).abs());
             }
@@ -468,91 +446,84 @@ mod tests {
 
     #[test]
     fn angle_has_the_same_bits_on_every_platform() {
-        // (re, im, bits of the angle, the angle). The bits were found
-        // outside this code, by carrying out the operations documented at
-        // `arg_deg` one by one in IEEE doubles; the angle in the last
-        // column is atan2 in degrees computed with 70-digit decimals,
-        // written to the digits an f64 holds. The platform `atan2`
-        // returned ...3dfd for the fourth line on x86-64 Linux.
-        let expected: [(f64, f64, u64, f64); 18] = [
-            // angle of the Option 1b load, atan(1151.325 / 700)
-            (700.0, 1151.325, 0x404d59ad54acb206, 58.700_602_135_013_505),
-            (3.0, 4.0, 0x404a90a731a61dc4, 53.130_102_354_155_979),
-            (-3.0, 4.0, 0x405fb7ac672cf11e, 126.869_897_645_844_02),
-            // V_ls of the Option 1b example (section 8.5)
-            (
-                0.993_464_586_695_392_4,
-                0.110_715_914_272_685_82,
-                0x40196fa9a9a63dfe,
-                6.359_045_649_310_699,
-            ),
-            (-3.0, -4.0, 0xc05fb7ac672cf11e, -126.869_897_645_844_02),
-            (4.0, -3.0, 0xc0426f58ce59e23c, -36.869_897_645_844_02),
-            (1.0, 1.732_050_807_568_877_2, 0x404e000000000000, 60.0),
-            (1.732_050_807_568_877_2, 1.0, 0x403e000000000000, 30.0),
-            (1.0, 0.414_213_562_373_095_03, 0x4036800000000000, 22.5),
-            (0.85, 1e-12, 0x3dd28754f2771446, 6.740_679_942_715_567e-11),
-            (-0.85, 1e-12, 0x40667ffffffff6bc, 179.999_999_999_932_59),
-            // winding voltage of a three-winding case
-            (
-                0.939_562_068_351_005_3,
-                0.062_723_466_319_126_88,
-                0x400e8deae7063e56,
-                3.819_295_697_095_905_6,
-            ),
-            // Five phasors on which the last place depends on the order in
-            // which the series is summed: the same value summed as
-            // (1 - (2k + 1) u^2 sum) / (2k + 1) gives ...9aec, ...d09b,
-            // ...5422, ...3a13 and ...abde. On the first of them the
-            // conversion to degrees shows too: dividing by pi / 180 in
-            // place of multiplying by 180 / pi also gives ...9aec.
-            (18.0, 7.0, 0x4035402121009aed, 21.250_505_507_133_239),
-            (24.0, 5.0, 0x4027895d2ab9d09c, 11.768_288_932_020_645),
-            (26.0, 21.0, 0x404376b9bf9a5421, 38.927_543_592_792_3),
-            (-5.0, 24.0, 0x4059712ba5573a14, 101.768_288_932_020_64),
-            (21.0, -26.0, 0xc04989464065abdf, -51.072_456_407_207_7),
-            // Just below 22.5 degrees, where the series has its largest
-            // argument: the last of its 24 terms decides the last place
-            // (23 terms give ...9358).
-            (213.0, 88.0, 0x4036729fa79d9357, 22.447_748_638_125_03),
+        // (re, im, bits of the angle, bits of the correctly rounded angle).
+        // The last column is atan2 in degrees computed with 60-digit
+        // decimals and rounded to the nearest double; no mathematics
+        // library of a machine enters it. The angle is that column or the
+        // double next to it.
+        //
+        // Until the angle took its arctangent from `calc::math` it summed
+        // a series of its own. Of these 24 rows seven differ from that
+        // series by one unit in the last place. Four moved towards the
+        // true angle: the first and the fourth to the correctly rounded
+        // value, (18, 7) from 1.5 units away to 0.5 and (100, 1) from 1.0
+        // to 0.04. Three moved from 0.4 units on one side of the true
+        // angle to 0.6 on the other: (sqrt(3), 1), which was 30 exactly,
+        // (26, 21) and (21, -26).
+        #[rustfmt::skip]
+        let expected: [(f64, f64, u64, u64); 24] = [
+            // angle of the Option 1b load, atan(1151.325 / 700): 58.700602135013505
+            (700.0, 1151.325, 0x404d59ad54acb205, 0x404d59ad54acb205),
+            (3.0, 4.0, 0x404a90a731a61dc4, 0x404a90a731a61dc4),
+            (-3.0, 4.0, 0x405fb7ac672cf11e, 0x405fb7ac672cf11e),
+            // V_ls of the Option 1b example (section 8.5): 6.359045649310699
+            (0.993_464_586_695_392_4, 0.110_715_914_272_685_82, 0x40196fa9a9a63dfd, 0x40196fa9a9a63dfd),
+            (-3.0, -4.0, 0xc05fb7ac672cf11e, 0xc05fb7ac672cf11e),
+            (4.0, -3.0, 0xc0426f58ce59e23c, 0xc0426f58ce59e23c),
+            // sqrt(3) as a double: the true angles are 59.9999999999999986
+            // and 30.0000000000000014
+            (1.0, 1.732_050_807_568_877_2, 0x404e000000000000, 0x404e000000000000),
+            (1.732_050_807_568_877_2, 1.0, 0x403e000000000001, 0x403e000000000000),
+            (1.0, 0.414_213_562_373_095_03, 0x4036800000000000, 0x4036800000000000),
+            (0.85, 1e-12, 0x3dd28754f2771446, 0x3dd28754f2771446),
+            (-0.85, 1e-12, 0x40667ffffffff6bc, 0x40667ffffffff6bc),
+            // winding voltage of a three-winding case: 3.8192956970959056
+            (0.939_562_068_351_005_3, 0.062_723_466_319_126_88, 0x400e8deae7063e56, 0x400e8deae7063e56),
+            (18.0, 7.0, 0x4035402121009aec, 0x4035402121009aeb),
+            (24.0, 5.0, 0x4027895d2ab9d09c, 0x4027895d2ab9d09b),
+            (26.0, 21.0, 0x404376b9bf9a5422, 0x404376b9bf9a5421),
+            (-5.0, 24.0, 0x4059712ba5573a14, 0x4059712ba5573a13),
+            (21.0, -26.0, 0xc04989464065abde, 0xc04989464065abdf),
+            (213.0, 88.0, 0x4036729fa79d9357, 0x4036729fa79d9356),
+            // 0.85 pu at power factor 0.85: 31.78833061705162
+            (0.85, 0.526_782_687_642_636_9, 0x403fc9d0090aac16, 0x403fc9d0090aac16),
+            (1.0, 2.0, 0x404fb7ac672cf11e, 0x404fb7ac672cf11e),
+            (-12.0, 5.0, 0x4063ac2a10fc0759, 0x4063ac2a10fc0759),
+            (0.9, -0.435_889_894_354_067_4, 0xc039d788e7d33bd7, 0xc039d788e7d33bd6),
+            (100.0, 1.0, 0x3fe2558389253a99, 0x3fe2558389253a99),
+            (1.0, 100.0, 0x40565b54f8edb58b, 0x40565b54f8edb58b),
         ];
-        for (re, im, bits, exact) in expected {
+        for (re, im, bits, rounded) in expected {
             let angle = Complex::new(re, im).arg_deg();
             assert_eq!(angle.to_bits(), bits, "{re} {im}: {angle}");
-            assert!(
-                (angle - exact).abs() <= 3.0 * f64::EPSILON * exact.abs(),
-                "{re} {im}"
-            );
+            assert!(bits.abs_diff(rounded) <= 1, "{re} {im}");
         }
     }
 
     #[test]
-    fn angle_agrees_with_the_library_arctangent() {
+    fn angle_of_a_phasor_built_from_its_angle_comes_back() {
         // Around the circle in steps of a tenth of a degree, at three
-        // magnitudes, against atan2 of the platform. The library function
-        // is the reference of this test only; the comparison allows for its
-        // last bits and for those of sin and cos.
-        let mut worst: f64 = 0.0;
+        // magnitudes: the phasor is built with the sine and cosine of
+        // `calc::math` and its angle is the angle it was built from. 180
+        // degrees is held to 2.8e-14; the sine, the cosine and the angle
+        // are each a few of these steps from the true value.
         for step in -1799..=1800 {
             let angle = f64::from(step) / 10.0;
-            let (sin, cos) = angle.to_radians().sin_cos();
+            let (sin, cos) = (
+                math::sin(angle.to_radians()),
+                math::cos(angle.to_radians()),
+            );
             for magnitude in [0.85, 1e-150, 1e150] {
-                let z = Complex::new(magnitude * cos, magnitude * sin);
-                let ours = z.arg_deg();
-                let reference = z.im.atan2(z.re).to_degrees();
+                let ours = Complex::new(magnitude * cos, magnitude * sin).arg_deg();
                 assert!((-180.0..=180.0).contains(&ours), "{angle}");
-                worst = worst.max((ours - reference).abs());
                 assert!((ours - angle).abs() < 1e-12, "{angle}: {ours}");
             }
         }
-        // 180 degrees is held to 2.8e-14; both sides are a few of these steps
-        // from the true angle.
-        assert!(worst < 2e-13, "{worst:e}");
         // The result never decreases as the phasor turns from -180 to 180.
         let mut previous = -180.0;
         for step in -179_999..=180_000 {
             let angle = (f64::from(step) / 1000.0).to_radians();
-            let ours = Complex::new(angle.cos(), angle.sin()).arg_deg();
+            let ours = Complex::new(math::cos(angle), math::sin(angle)).arg_deg();
             assert!(ours >= previous, "{step}");
             previous = ours;
         }

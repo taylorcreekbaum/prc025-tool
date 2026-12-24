@@ -2118,7 +2118,7 @@ fn v2_async_resource(resource: &mut Map<String, Value>, path: &str, notes: &mut 
     let (mw, mvar) = (elected("electedMw"), elected("electedMvar"));
     match (mw, mvar) {
         (Some(mw), Some(mvar)) => {
-            resource.insert("reportedMva".to_string(), json!(mw.hypot(mvar)));
+            resource.insert("reportedMva".to_string(), json!(crate::calc::math::hypot(mw, mvar)));
         }
         (None, None) => {}
         _ => note(

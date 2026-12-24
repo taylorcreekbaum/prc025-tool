@@ -465,7 +465,7 @@ mod tests {
             Standing::Equal => 1,
             Standing::Above => 2,
         };
-        for limit in [6.986_544_585_6, 0.75 * 13.8, 42_991.0, 1.0e-3] {
+        for limit in [6.986_544_585_6_f64, 0.75 * 13.8, 42_991.0, 1.0e-3] {
             // Doubles next to the limit and next to both ends of the band.
             for centre in [limit, limit * (1.0 - 1.0e-12), limit * (1.0 + 1.0e-12)] {
                 let mut previous = 0;

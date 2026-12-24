@@ -21,8 +21,7 @@
 //!
 //! Accuracy, measured against a calculation with 60-digit decimals over the
 //! ranges the kernels use: every function is within one unit in the last
-//! place of the true value, `atan2` within two. None is correctly rounded
-//! in every case. The tests below hold, for each function, the bit pattern
+//! place of the true value. None is correctly rounded in every case. The tests below hold, for each function, the bit pattern
 //! that `libm` returns at a list of arguments beside the correctly rounded
 //! one: a change of the implementation shows there before it shows in a
 //! result.
@@ -59,10 +58,9 @@ pub fn cos(x: f64) -> f64 {
     libm::cos(x)
 }
 
-/// The angle of the point `(x, y)` in radians, from -pi to pi: the
-/// arctangent of `y / x` in the quadrant the two signs give.
-pub fn atan2(y: f64, x: f64) -> f64 {
-    libm::atan2(y, x)
+/// Arctangent of `x` in radians, from -pi/2 to pi/2.
+pub fn atan(x: f64) -> f64 {
+    libm::atan(x)
 }
 
 /// `sqrt(x^2 + y^2)` without overflow or underflow of the squares.
@@ -228,34 +226,33 @@ mod tests {
         (0x3fe6c7861b3c30cb, 0x3fe83a94542cdfe3, 0x3fe83a94542cdfe2), // 0.7118559390960625 -> 0.7571508068131119
         (0x3fe1aa3a87f558e4, 0x3feb3f2cc7fb16d4, 0x3feb3f2cc7fb16d3), // 0.552029862922407 -> 0.8514617830157597
     ];
-    // 23 rows; libm differs from the correctly rounded value in 5; largest error 0.670 ulp.
+    // 22 rows; libm differs from the correctly rounded value in 4; largest error 0.588 ulp.
     #[rustfmt::skip]
-    const ATAN2: &[(u64, u64, u64, u64)] = &[
-        (0x3ff0000000000000, 0x3ff0000000000000, 0x3fe921fb54442d18, 0x3fe921fb54442d18), // 1.0, 1.0 -> 0.7853981633974483
-        (0x4085e00000000000, 0x4091fd4ccccccccd, 0x3fe17b1b0caadcac, 0x3fe17b1b0caadcac), // 700.0, 1151.325 -> 0.5462775466356979
-        (0x4008000000000000, 0x4010000000000000, 0x3fe4978fa3269ee1, 0x3fe4978fa3269ee1), // 3.0, 4.0 -> 0.6435011087932844
-        (0x3fbc57e0cef2ab3a, 0x3fefca763eb2e862, 0x3fbc6998db815122, 0x3fbc6998db815122), // 0.11071591427268582, 0.9934645866953924 -> 0.11098628386509238
-        (0x3ff0000000000000, 0x3ffbb67ae8584caa, 0x3fe0c152382d7366, 0x3fe0c152382d7366), // 1.0, 1.7320508075688772 -> 0.5235987755982989
-        (0x3fda827999fcef32, 0x3ff0000000000000, 0x3fd921fb54442d18, 0x3fd921fb54442d18), // 0.41421356237309503, 1.0 -> 0.39269908169872414
-        (0x3d719799812dea11, 0x3feb333333333333, 0x3d74b25a3d9f6dba, 0x3d74b25a3d9f6dba), // 1e-12, 0.85 -> 1.1764705882352942e-12
-        (0x3fb00ea524884bdb, 0x3fee10e478842660, 0x3fb11095392474f8, 0x3fb11095392474f8), // 0.06272346631912688, 0.9395620683510053 -> 0.06665928502157559
-        (0x401c000000000000, 0x4032000000000000, 0x3fd7bcaed0f49655, 0x3fd7bcaed0f49655), // 7.0, 18.0 -> 0.37089128881266237
-        (0x4014000000000000, 0x4038000000000000, 0x3fca4a6567a8dcf4, 0x3fca4a6567a8dcf3), // 5.0, 24.0 -> 0.20539538918976738
-        (0x4035000000000000, 0x403a000000000000, 0x3fe5bdc20555af0a, 0x3fe5bdc20555af0a), // 21.0, 26.0 -> 0.6794138054078485
-        (0x4056000000000000, 0x406aa00000000000, 0x3fd9130a4c7e869b, 0x3fd9130a4c7e869b), // 88.0, 213.0 -> 0.3917871233953549
-        (0x4010000000000000, 0xc008000000000000, 0x4001b6e192ebbe44, 0x4001b6e192ebbe44), // 4.0, -3.0 -> 2.214297435588181
-        (0xc010000000000000, 0xc008000000000000, 0xc001b6e192ebbe44, 0xc001b6e192ebbe44), // -4.0, -3.0 -> -2.214297435588181
-        (0xc008000000000000, 0x4010000000000000, 0xbfe4978fa3269ee1, 0xbfe4978fa3269ee1), // -3.0, 4.0 -> -0.6435011087932844
-        (0x4091fd4ccccccccd, 0x4085e00000000000, 0x3ff0646dcdeebec2, 0x3ff0646dcdeebec2), // 1151.325, 700.0 -> 1.0245187801591986
-        (0x01a56e1fc2f8f359, 0x7e37e43c8800759c, 0x0000000000000000, 0x0000000000000000), // 1e-300, 1e+300 -> 0.0
-        (0x3ff0000000000000, 0x0000000000000000, 0x3ff921fb54442d18, 0x3ff921fb54442d18), // 1.0, 0.0 -> 1.5707963267948966
-        (0x0000000000000000, 0xbff0000000000000, 0x400921fb54442d18, 0x400921fb54442d18), // 0.0, -1.0 -> 3.141592653589793
-        (0x3fe106a0f4875108, 0x3ffe3ba6b7bb4fc1, 0x3fd190efd5fd8d73, 0x3fd190efd5fd8d72), // 0.5320591712902862, 1.8895632912653897 -> 0.27447124383453236
-        (0x3fd91dfc4c6b528e, 0x3ffcdcb27872d7e7, 0x3fcb6baac5851dcc, 0x3fcb6baac5851dcd), // 0.39245517218413617, 1.803881140234347 -> 0.21422323841600957
-        (0x3fe754c4549027ba, 0x3ffabdae165359c4, 0x3fda53a54833a1b3, 0x3fda53a54833a1b2), // 0.7290975238440673, 1.6713086006253528 -> 0.4113553242773619
-        (0x3f705b3ce9e69b80, 0x3ff2705e42fdcac0, 0x3f6c62beee078de4, 0x3f6c62beee078de5), // 0.003993261283915639, 1.1524336449480614 -> 0.0034650544259748777
+    const ATAN: &[(u64, u64, u64)] = &[
+        (0x3ff0000000000000, 0x3fe921fb54442d18, 0x3fe921fb54442d18), // 1.0 -> 0.7853981633974483
+        (0x3fe374b2372d4119, 0x3fe17b1b0caadcac, 0x3fe17b1b0caadcac), // 0.6079951360389116 -> 0.5462775466356979
+        (0x3fe8000000000000, 0x3fe4978fa3269ee1, 0x3fe4978fa3269ee1), // 0.75 -> 0.6435011087932844
+        (0x3fbc879c3a9f3f95, 0x3fbc6998db815122, 0x3fbc6998db815122), // 0.11144424849703534 -> 0.11098628386509238
+        (0x3fe279a74590331d, 0x3fe0c152382d7366, 0x3fe0c152382d7366), // 0.5773502691896258 -> 0.5235987755982989
+        (0x3fda827999fcef32, 0x3fd921fb54442d18, 0x3fd921fb54442d18), // 0.41421356237309503 -> 0.39269908169872414
+        (0x3d74b25a3d9f6dba, 0x3d74b25a3d9f6dba, 0x3d74b25a3d9f6dba), // 1.1764705882352942e-12 -> 1.1764705882352942e-12
+        (0x3fb11710a19dc7f1, 0x3fb11095392474f8, 0x3fb11095392474f8), // 0.06675819345198854 -> 0.06665928502157559
+        (0x3fd8e38e38e38e39, 0x3fd7bcaed0f49655, 0x3fd7bcaed0f49655), // 0.3888888888888889 -> 0.37089128881266237
+        (0x3fcaaaaaaaaaaaab, 0x3fca4a6567a8dcf4, 0x3fca4a6567a8dcf4), // 0.20833333333333334 -> 0.2053953891897674
+        (0x3fe9d89d89d89d8a, 0x3fe5bdc20555af0a, 0x3fe5bdc20555af0a), // 0.8076923076923077 -> 0.6794138054078485
+        (0x3fda70f9fd98a375, 0x3fd9130a4c7e869b, 0x3fd9130a4c7e869b), // 0.4131455399061033 -> 0.3917871233953549
+        (0x3fe0000000000000, 0x3fddac670561bb4f, 0x3fddac670561bb4f), // 0.5 -> 0.4636476090008061
+        (0x3fd0000000000000, 0x3fcf5b75f92c80dd, 0x3fcf5b75f92c80dd), // 0.25 -> 0.24497866312686414
+        (0x01a56e1fc2f8f359, 0x01a56e1fc2f8f359, 0x01a56e1fc2f8f359), // 1e-300 -> 1e-300
+        (0x3fdc000000000000, 0x3fda64eec3cc23fd, 0x3fda64eec3cc23fd), // 0.4375 -> 0.4124104415973873
+        (0x3fe6000000000000, 0x3fe345f01cce37bb, 0x3fe345f01cce37bb), // 0.6875 -> 0.6022873461349642
+        (0x3fefffffffffffff, 0x3fe921fb54442d18, 0x3fe921fb54442d18), // 0.9999999999999999 -> 0.7853981633974483
+        (0x3fe3af9c48cfebb3, 0x3fe1a5fb771c859c, 0x3fe1a5fb771c859d), // 0.6151868269074526 -> 0.5515115095515061
+        (0x3fe4621cfd380961, 0x3fe226382f792336, 0x3fe226382f792337), // 0.6369767137223726 -> 0.5671654631815731
+        (0x3fe8978e3d90a8d1, 0x3fe4f7b2d19a9248, 0x3fe4f7b2d19a9249), // 0.7685004427378549 -> 0.6552366346191515
+        (0x3fdd722ac764401e, 0x3fdb990998bdffc0, 0x3fdb990998bdffc1), // 0.46009320709072365 -> 0.43121566692570573
     ];
-    // 16 rows; libm differs from the correctly rounded value in 6; largest error 0.619 ulp.
+    // 16 rows; libm differs from the correctly rounded value in 6; largest error 0.889 ulp.
     #[rustfmt::skip]
     const HYPOT: &[(u64, u64, u64, u64)] = &[
         (0x4008000000000000, 0x4010000000000000, 0x4014000000000000, 0x4014000000000000), // 3.0, 4.0 -> 5.0
@@ -270,10 +267,10 @@ mod tests {
         (0x7fe1ccf385ebc8a0, 0x7fe1ccf385ebc8a0, 0x7fe92c80954c51f5, 0x7fe92c80954c51f5), // 1e+308, 1e+308 -> 1.4142135623730951e+308
         (0x0000000000000000, 0x4004000000000000, 0x4004000000000000, 0x4004000000000000), // 0.0, 2.5 -> 2.5
         (0x3ff0000000000000, 0x3bc79ca10c924223, 0x3ff0000000000000, 0x3ff0000000000000), // 1.0, 1e-20 -> 1.0
-        (0x4083ecdf4c04a19a, 0x407e3929b5efb6af, 0x408901f054bc96a7, 0x408901f054bc96a8), // 637.6090317117516, 483.57268327367905 -> 800.242349122379
-        (0x4059a46955d902b7, 0x4052888b5cc263c3, 0x405fa384b9e6f05e, 0x405fa384b9e6f05f), // 102.56892915909235, 74.13350600226754 -> 126.55497596314079
-        (0x407df3f914fa797c, 0x408bb06b7991dc14, 0x408f7adaf1dce5eb, 0x408f7adaf1dce5ec), // 479.24831102220173, 886.0524779696739 -> 1007.3569066293398
-        (0x40828446b942f1e6, 0x4077f9b9ddb3238a, 0x40860ef55a6c06a1, 0x40860ef55a6c06a2), // 592.5345330457756, 383.60787744499305 -> 705.8698013724827
+        (0x407e57658bdb9872, 0x4079021b27a23d3a, 0x4083a8e0929b70aa, 0x4083a8e0929b70ab), // 485.4622915819119, 400.13162959456133 -> 629.1096546310195
+        (0x4079c48c8a959982, 0x4074f81af9acce99, 0x40809c61d0d9136c, 0x40809c61d0d9136b), // 412.28431185185775, 335.5065857649111 -> 531.5477616271068
+        (0x408bd96c8cc8e263, 0x4077a4a8ea11a262, 0x408e41269566807d, 0x408e41269566807e), // 891.1780029005134, 378.29123885048296 -> 968.1438396461451
+        (0x405260232f84177d, 0x405434d232d98bd3, 0x405b4fec49181e22, 0x405b4fec49181e21), // 73.502147559162, 80.82532950634713 -> 109.24879672389262
     ];
 
     /// Distance of two doubles of the same sign in units of the last place.
@@ -325,16 +322,14 @@ mod tests {
         check_one("exp_m1", EXP_M1, exp_m1, 1);
         check_one("sin", SIN, sin, 1);
         check_one("cos", COS, cos, 1);
-        check_two("atan2", ATAN2, atan2, 1);
+        check_one("atan", ATAN, atan, 1);
         check_two("hypot", HYPOT, hypot, 1);
         // The tables tell this implementation from a correctly rounded one.
         let differ = |table: &[(u64, u64, u64)]| table.iter().filter(|row| row.1 != row.2).count();
-        for table in [LN, LN_1P, EXP, EXP_M1, SIN, COS] {
+        for table in [LN, LN_1P, EXP, EXP_M1, SIN, COS, ATAN] {
             assert!(differ(table) >= 4);
         }
-        for table in [ATAN2, HYPOT] {
-            assert!(table.iter().filter(|row| row.2 != row.3).count() >= 4);
-        }
+        assert!(HYPOT.iter().filter(|row| row.2 != row.3).count() >= 4);
     }
 
     #[test]
@@ -367,12 +362,11 @@ mod tests {
         assert_eq!(cos(0.0), 1.0);
         assert!(sin(f64::INFINITY).is_nan());
         assert!(cos(f64::NAN).is_nan());
-        assert_eq!(atan2(0.0, 1.0).to_bits(), 0.0_f64.to_bits());
-        assert_eq!(atan2(1.0, 1.0), std::f64::consts::FRAC_PI_4);
-        assert_eq!(atan2(1.0, 0.0), std::f64::consts::FRAC_PI_2);
-        assert_eq!(atan2(0.0, -1.0), std::f64::consts::PI);
-        assert_eq!(atan2(-1.0, 0.0), -std::f64::consts::FRAC_PI_2);
-        assert!(atan2(f64::NAN, 1.0).is_nan());
+        assert_eq!(atan(0.0).to_bits(), 0.0_f64.to_bits());
+        assert_eq!(atan(1.0), std::f64::consts::FRAC_PI_4);
+        assert_eq!(atan(-1.0), -std::f64::consts::FRAC_PI_4);
+        assert_eq!(atan(f64::INFINITY), std::f64::consts::FRAC_PI_2);
+        assert!(atan(f64::NAN).is_nan());
         assert_eq!(hypot(3.0, 4.0), 5.0);
         assert_eq!(hypot(-3.0, 4.0), 5.0);
         assert_eq!(hypot(0.0, 0.0), 0.0);

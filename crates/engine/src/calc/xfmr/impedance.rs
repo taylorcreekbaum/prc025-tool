@@ -8,6 +8,7 @@
 
 use std::fmt;
 
+use crate::calc::math;
 use crate::model::{CoolingClass, ImpedanceData, ImpedanceEntry, ResistanceAssumption};
 use crate::result::{ImpedanceSource, MissingKind};
 
@@ -118,31 +119,22 @@ fn cooling_multiplier(cooling_class: CoolingClass, base_mva: f64) -> f64 {
     }
 }
 
-/// Number of terms of the series of [`half_log_ratio`]. Neighbouring curve
-/// points are at most a factor 4/3 apart (a test holds the curve to that),
-/// so the argument of the series is at most 1/7 and the first term left out
-/// is below `49^-12 / 25 = 2e-22` of the result.
-const LOG_SERIES_TERMS: u32 = 12;
-
-/// Half the natural logarithm of `upper / lower`, for two MVA values within
-/// one segment of the curve, `0 < lower <= upper <= 4/3 x lower`:
-/// `atanh(s) = s (1 + s^2/3 + s^4/5 + ...)` with
-/// `s = (upper - lower) / (upper + lower)`.
+/// The natural logarithm of `upper / lower` for two MVA values of one
+/// segment of the curve, `0 < lower <= upper`, as `ln(1 + d)` with
+/// `d = (upper - lower) / lower`. The difference is formed before the
+/// logarithm: a reading next to a curve point keeps its digits, and the
+/// position of the reading in its segment, a quotient of two of these
+/// logarithms, is closer to the definition than with the logarithms of the
+/// two MVA values (largest error in 30 000 readings against a calculation
+/// with 60-digit decimals: 0.72 units in the last place of X/R, against
+/// 1.94 with the difference of two `log10`).
 ///
-/// Written out, and not taken from the platform, because `log10` of the
-/// platform differs in its last bit between platforms and section 2 of
-/// `docs/architecture.md` requires the same evaluation on every one. Only
-/// `+`, `-`, `x` and `/` are used.
-fn half_log_ratio(lower: f64, upper: f64) -> f64 {
-    let s = (upper - lower) / (upper + lower);
-    let square = s * s;
-    let mut sum = 0.0;
-    let mut k = LOG_SERIES_TERMS;
-    while k > 0 {
-        k -= 1;
-        sum = 1.0 / f64::from(2 * k + 1) + square * sum;
-    }
-    s * sum
+/// The logarithm is that of `calc::math`, which the whole engine shares:
+/// `log10` of the platform differs in its last bit between platforms, and
+/// section 2 of `docs/architecture.md` requires the same evaluation on
+/// every one.
+fn log_ratio(lower: f64, upper: f64) -> f64 {
+    math::ln_1p((upper - lower) / lower)
 }
 
 /// X/R of the curve at `lookup_mva` (section 8.4, steps 2 and 3), and
@@ -166,7 +158,7 @@ fn read_curve(lookup_mva: f64) -> (f64, bool) {
             // between the two points,
             // (log10 m - log10 m0) / (log10 m1 - log10 m0), is the quotient
             // of two logarithms of ratios and does not depend on their base.
-            let position = half_log_ratio(lower.0, lookup_mva) / half_log_ratio(lower.0, upper.0);
+            let position = log_ratio(lower.0, lookup_mva) / log_ratio(lower.0, upper.0);
             return (lower.1 + (upper.1 - lower.1) * position, false);
         }
     }
@@ -190,8 +182,8 @@ fn read_curve(lookup_mva: f64) -> (f64, bool) {
 ///    says so ([`TypicalXOverR::out_of_range`]). The number tested is the
 ///    lookup MVA as computed in double precision (section 9.4).
 ///
-/// The result is the same on every platform, bit for bit, and within two
-/// units in the last place of the value of the definition.
+/// The result is the same on every platform, bit for bit, and within one
+/// unit in the last place of the value of the definition.
 ///
 /// Errors: `base_mva` not finite or not greater than zero; a lookup MVA too
 /// large for `f64`, which could not be reported.
@@ -1021,12 +1013,18 @@ mod tests {
         // Linux and ...1e7f on wasm32, and the last one ...8963 and ...8964.
         //
         // (class, base MVA, bits of X/R, X/R by the definition of section
-        // 8.4). The bits were found outside this code, by carrying out the
-        // operations documented at `half_log_ratio` and `read_curve` one by
-        // one in IEEE doubles. The last column is
+        // 8.4). The bits are those the kernel returns with the logarithm
+        // of `calc::math` (the crate `libm` at the version pinned in
+        // `Cargo.lock`). The last column is
         // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0) with
         // decimals of 60 digits or more, written here to the digits an f64
-        // holds.
+        // holds. Each pattern is the double nearest to that value or the
+        // one next to it.
+        //
+        // Until the kernel took its logarithm from `calc::math` it summed
+        // a series of its own. Of these 31 patterns one differs from that
+        // series: 45 MVA, which is now the correctly rounded value (it was
+        // the double above it, 0.51 units in the last place away).
         let by_class: [(CoolingClass, f64, u64, f64); 8] = [
             (Onan, 12.0, 0x403203e590451e7f, 18.015_221_611_857_21),
             (Onan, 10.0, 0x4030cf1df2edff71, 16.809_050_734_620_033),
@@ -1039,10 +1037,7 @@ mod tests {
         ];
         // One reading inside every segment of the curve, on an OFAF base
         // (the lookup MVA is the base): (MVA, bits of X/R, X/R by the
-        // definition), found in the same way. In five of them (5.5, 17.5,
-        // 35, 137.5 and 275 MVA) the last place depends on how the argument
-        // of the series is formed: taken from the quotient of the two MVA
-        // values it gives the next number up.
+        // definition).
         let by_segment: [(f64, u64, f64); 23] = [
             (2.75, 0x40236b0f9c7c40ef, 9.709_103_479_545_29),
             (3.5, 0x40243a8a1664b38f, 10.114_334_773_819_59),
@@ -1056,7 +1051,7 @@ mod tests {
             (22.5, 0x4032e5b6c2a538d7, 18.897_319_951_379_213),
             (27.5, 0x403489526c2bb511, 20.536_413_918_181_157),
             (35.0, 0x40369604a9948111, 22.586_008_642_917_538),
-            (45.0, 0x4038cef6d859a698, 24.808_454_057_586_086),
+            (45.0, 0x4038cef6d859a697, 24.808_454_057_586_086),
             (55.0, 0x403ab04df954d6c8, 26.688_689_788_067_478),
             (67.5, 0x403c8e406c8624c1, 28.555_670_531_034_37),
             (87.5, 0x403ef25ed860aace, 30.946_759_723_282_23),
@@ -1093,27 +1088,28 @@ mod tests {
 
     #[test]
     fn interpolation_position_is_that_of_the_logarithm() {
-        // The series against log10 of the platform, which is the reference
-        // of this test only (it differs between platforms in its last bit,
-        // hence the tolerance): every segment, 200 positions each.
+        // The position as the kernel forms it against the definition as
+        // section 8.4 writes it, with the logarithms of the MVA values:
+        // every segment, 200 positions each. Both logarithms are those of
+        // `calc::math`; the two forms round differently, hence the
+        // tolerance.
         for segment in TYPICAL_XR_CURVE.windows(2) {
             let (lower, upper) = (segment[0].0, segment[1].0);
-            // The series is written for neighbours at most a factor 4/3 apart.
-            assert!(3.0 * upper <= 4.0 * lower, "{lower} {upper}");
             for step in 1..200 {
                 let mva = lower + (upper - lower) * f64::from(step) / 200.0;
-                let ours = half_log_ratio(lower, mva) / half_log_ratio(lower, upper);
-                let reference = (mva.log10() - lower.log10()) / (upper.log10() - lower.log10());
+                let ours = log_ratio(lower, mva) / log_ratio(lower, upper);
+                let reference =
+                    (math::ln(mva) - math::ln(lower)) / (math::ln(upper) - math::ln(lower));
                 assert!(
                     (ours - reference).abs() < 2e-14,
                     "{lower} {mva} {upper}: {ours} {reference}"
                 );
             }
         }
-        // Half the natural logarithm itself, at the widest segment:
-        // ln(4/3) / 2 = 0.14384103622589046.
-        assert!((half_log_ratio(3.0, 4.0) - 0.143_841_036_225_890_46).abs() < 1e-16);
-        assert_eq!(half_log_ratio(7.5, 7.5), 0.0);
+        // The logarithm itself, at the widest segment:
+        // ln(4/3) = 0.28768207245178093.
+        assert!((log_ratio(3.0, 4.0) - 0.287_682_072_451_780_93).abs() < 2e-16);
+        assert_eq!(log_ratio(7.5, 7.5), 0.0);
     }
 
     #[test]

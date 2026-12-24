@@ -1492,7 +1492,7 @@ fn v1_file_is_migrated() {
         notes_at(&loaded, "nodes[7].component.capabilityCurve.reference").len(),
         1
     );
-    assert!((pv1.reported_mva.unwrap() - 47.5f64.hypot(15.6)).abs() < 1e-12);
+    assert!((pv1.reported_mva.unwrap() - crate::calc::math::hypot(47.5, 15.6)).abs() < 1e-12);
     let Component::AsyncResource(pv2) = component("pv2") else {
         panic!()
     };
@@ -3735,7 +3735,7 @@ fn check_override_result(
                 };
                 let mw = part(load.and_then(|load| load.criterion_mw));
                 let mvar = part(load.and_then(|load| load.criterion_mvar));
-                (mw.hypot(mvar), Unit::Mva)
+                (crate::calc::math::hypot(mw, mvar), Unit::Mva)
             }
             "voltageKv" => (
                 (entered.voltage_kv)
@@ -4307,7 +4307,7 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
                     // The apparent power is that of the two parts, within
                     // the rounding of the three numbers.
                     assert!(
-                        (point[0].hypot(point[1]) - point[2]).abs() < 0.02,
+                        (crate::calc::math::hypot(point[0], point[1]) - point[2]).abs() < 0.02,
                         "{of}: load: {} MVA is not the apparent power of {} MW and {} Mvar",
                         point[2],
                         point[0],
@@ -4324,8 +4324,9 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
         // limit is held within the range that their last decimals leave.
         let half = |value: &Value, unit: Unit| {
             let number = value.as_f64().unwrap_or_default();
-            let decimals = i32::try_from(decimals_of(unit, number)).unwrap_or_default();
-            (number, 0.5 * 10f64.powi(-decimals))
+            // Half a unit of the last decimal stated: 0.5 / 10^decimals.
+            let scale = (0..decimals_of(unit, number)).fold(1.0, |scale, _| scale * 10.0);
+            (number, 0.5 / scale)
         };
         if let (Some(unit), Some(limit), Some(voltage)) =
             (unit, stated.get("limit"), stated.get("voltageKv"))
@@ -4338,7 +4339,10 @@ fn check_outcomes(at: &str, option: &str, outcome: &Value, expectation: &Value) 
                     1000.0 * (s + ds) / (3f64.sqrt() * (v - dv)),
                 )),
                 (Unit::OhmPrimary, Some((s, ds))) => {
-                    Some(((v - dv).powi(2) / (s + ds), (v + dv).powi(2) / (s - ds)))
+                    Some((
+                        (v - dv) * (v - dv) / (s + ds),
+                        (v + dv) * (v + dv) / (s - ds),
+                    ))
                 }
                 (Unit::Kv, None) => Some((0.75 * (v - dv), 0.75 * (v + dv))),
                 _ => None,

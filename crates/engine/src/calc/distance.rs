@@ -76,10 +76,12 @@
 //!   contact; no distance that is found without them is moved, so the reach
 //!   is never smaller with them than without. They are bounds on the
 //!   arithmetic of the kernel and not tolerances on a result.
-//! - **Same result on every platform.** Sines and cosines are computed
-//!   inside the kernel (module `trig`) and no function of the platform's
-//!   mathematical library is called; additions, multiplications, divisions
-//!   and square roots are the same everywhere.
+//! - **Same result on every platform.** Sines and cosines are those of
+//!   `calc::math`, which the whole engine shares, taken at an angle that
+//!   the module `trig` has reduced in degrees. No function of the
+//!   platform's mathematical library is called; additions,
+//!   multiplications, divisions and square roots are the same everywhere
+//!   (architecture 2 and 9.4).
 //! - **Accuracy.** A distance along the ray is right to a few units in the
 //!   last place of double precision (a relative error of some `1e-15`),
 //!   also for a lens or tomato whose comparator angle is next to 0 or 180

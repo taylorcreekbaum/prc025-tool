@@ -20,7 +20,9 @@
 //! - Ratios are not compared here. Section 11.3, item 1, holds the one
 //!   comparison of ratios; it belongs with the code that forms the ratios
 //!   (sections 8.2 and 8.3).
-//! - No setting is compared with a limit here (section 10.2).
+//! - No setting is compared with a limit here (section 10.2): the kernel
+//!   has nothing to ask of `calc::compare`, where that comparison is made
+//!   for the whole engine.
 //!
 //! Conventions of every function of this module
 //! - Per unit. Powers and impedances are on one three-phase MVA base, named
@@ -48,13 +50,14 @@
 //!   or an infinite value.
 //! - No intermediate value is rounded (section 9.4).
 //!
-//! The same result on every platform (section 2: the same project gives the
-//! same evaluation, byte for byte). Every value is computed with `+`, `-`,
-//! `x`, `/` and `sqrt` only, which IEEE 754 rounds identically everywhere.
-//! No function of the platform mathematics library is called: the position
-//! on the typical X/R curve (section 8.4, interpolation in `log10(MVA)`) and
-//! the angle of a voltage (section 9.4, `atan2`) are computed by series
-//! written out in this kernel.
+//! The same result on every platform (sections 2 and 9.4: the same project
+//! gives the same evaluation, byte for byte). Every value is computed with
+//! `+`, `-`, `x`, `/` and `sqrt`, which IEEE 754 rounds identically
+//! everywhere, and with two functions of `calc::math`, which the whole
+//! engine shares: the logarithm for the position on the typical X/R curve
+//! (section 8.4, interpolation in `log10(MVA)`) and the arctangent for the
+//! angle of a voltage. No function of the platform mathematics library is
+//! called.
 
 mod impedance;
 mod three_winding;

@@ -1243,8 +1243,8 @@ fn load(p: f64, reactive: f64) -> LoadPoint {
     LoadPoint {
         p_mw: mw(p),
         q_mvar: mvar(reactive),
-        s_mva: mva(p.hypot(reactive)),
-        angle_deg: deg(reactive.atan2(p).to_degrees()),
+        s_mva: mva(crate::calc::math::hypot(p, reactive)),
+        angle_deg: deg(crate::calc::complex::Complex::new(p, reactive).arg_deg()),
     }
 }
 
@@ -1638,7 +1638,8 @@ fn max_impedance(
     mta: f64,
 ) -> Limit {
     let secondary = primary * secondary_per_primary;
-    let at_mta = secondary / (mta - criterion.angle_deg.value).to_radians().cos();
+    let at_mta =
+        secondary / crate::calc::math::cos((mta - criterion.angle_deg.value).to_radians());
     Limit {
         load_angle_deg: Some(criterion.angle_deg.clone()),
         max_reach_at_mta: Some(ohm_sec(at_mta)),
