@@ -13,7 +13,6 @@ use crate::model::{CoolingClass, ImpedanceData, ImpedanceEntry, ResistanceAssump
 use crate::result::{ImpedanceSource, MissingKind};
 
 use super::super::complex::Complex;
-use super::{positive, ArgumentError};
 
 // ---------------------------------------------------------------------------
 // Typical X/R (IEEE C37.010-2016)
@@ -23,11 +22,14 @@ use super::{positive, ArgumentError};
 /// C37.010-2016, Figure 30, medium curve, as digitised in
 /// `spec/typical-xr.json` (a test keeps the two equal).
 ///
-/// Each point is `(MVA, X/R)`: three-phase transformer MVA on a
-/// forced-oil-and-air (OFAF) basis, and the ratio of reactance to resistance
-/// at 60 Hz. The points are in increasing order of MVA. The curve is a
-/// digitisation of a published figure, read to about 0.2 in X/R; it is not a
-/// table of the IEEE standard.
+/// Each point is `(MVA, X/R)`: three-phase transformer MVA at the maximum
+/// rating of the transformer, with all its cooling in service (the basis
+/// of class OFAF, multiplier 1.00), and the ratio of reactance to
+/// resistance at 60 Hz. The points are in increasing order of MVA. The
+/// curve is a digitisation of a published figure, read to about 0.2 in
+/// X/R; it is not a table of the IEEE standard. The figure was read twice,
+/// independently; the two readings differ by at most 0.12, and the second
+/// moved two points by 0.1 (25 MVA and 100 MVA).
 pub const TYPICAL_XR_CURVE: [(f64, f64); 24] = [
     (2.5, 9.5),
     (3.0, 9.9),
@@ -39,13 +41,13 @@ pub const TYPICAL_XR_CURVE: [(f64, f64); 24] = [
     (12.0, 14.6),
     (15.0, 16.1),
     (20.0, 18.0),
-    (25.0, 19.7),
+    (25.0, 19.8),
     (30.0, 21.3),
     (40.0, 23.7),
     (50.0, 25.8),
     (60.0, 27.5),
     (75.0, 29.5),
-    (100.0, 32.2),
+    (100.0, 32.3),
     (125.0, 34.5),
     (150.0, 36.4),
     (200.0, 39.5),
@@ -166,13 +168,28 @@ fn read_curve(lookup_mva: f64) -> (f64, bool) {
     (last.1, false)
 }
 
+/// The reading of the curve for an MVA base that is finite and within the
+/// hard range of its field (section 8.4, steps 1 to 3).
+fn read_typical(base_mva: f64, cooling_class: CoolingClass) -> TypicalXOverR {
+    let multiplier = cooling_multiplier(cooling_class, base_mva);
+    // At most 100 000 MVA x 1.67: a finite number.
+    let lookup_mva = base_mva * multiplier;
+    let (x_over_r, out_of_range) = read_curve(lookup_mva);
+    TypicalXOverR {
+        multiplier,
+        lookup_mva,
+        x_over_r,
+        out_of_range,
+    }
+}
+
 /// Typical X/R of a three-phase power transformer at 60 Hz by its size
 /// (section 8.4, steps 1 to 3): IEEE Std C37.010-2016, Figure 30, medium
 /// curve, with the cooling-class multiplier of Table 25.
 ///
-/// `base_mva` is the MVA base of the impedance, three-phase MVA, finite and
-/// greater than zero; `cooling_class` is the cooling class to which that MVA
-/// belongs.
+/// `base_mva` is the MVA base of the impedance, three-phase MVA, within the
+/// hard range of the field `baseMva` (section 19.3: 0.001 to 100 000 MVA);
+/// `cooling_class` is the cooling class to which that MVA belongs.
 ///
 /// 1. `lookup MVA = base_mva x multiplier`: ONAN 1.67; ONAF 1.33 when
 ///    `base_mva < 16`, otherwise 1.25; OFAF 1.00.
@@ -180,30 +197,23 @@ fn read_curve(lookup_mva: f64) -> (f64, bool) {
 ///    [`TYPICAL_XR_CURVE`]; at a curve point the tabulated value.
 /// 3. Below 2.5 MVA or above 500 MVA the end value is held and the result
 ///    says so ([`TypicalXOverR::out_of_range`]). The number tested is the
-///    lookup MVA as computed in double precision (section 9.4).
+///    lookup MVA as computed in double precision (section 9.4): a lookup
+///    MVA of exactly 2.5 or 500 is on the curve.
 ///
 /// The result is the same on every platform, bit for bit, and within one
 /// unit in the last place of the value of the definition.
 ///
-/// Errors: `base_mva` not finite or not greater than zero; a lookup MVA too
-/// large for `f64`, which could not be reported.
+/// Errors: `base_mva` not finite, or outside the hard range of the field
+/// (the same [`FieldProblem`] that [`transformer_impedance`] names for the
+/// field `baseMva`).
 pub fn typical_x_over_r(
     base_mva: f64,
     cooling_class: CoolingClass,
-) -> Result<TypicalXOverR, ArgumentError> {
-    let base_mva = positive("base_mva", base_mva)?;
-    let multiplier = cooling_multiplier(cooling_class, base_mva);
-    let lookup_mva = base_mva * multiplier;
-    if !lookup_mva.is_finite() {
-        return Err(ArgumentError::NotRepresentable);
+) -> Result<TypicalXOverR, FieldProblem> {
+    match problem_of(ImpedanceField::BaseMva, base_mva) {
+        Some(problem) => Err(problem),
+        None => Ok(read_typical(base_mva, cooling_class)),
     }
-    let (x_over_r, out_of_range) = read_curve(lookup_mva);
-    Ok(TypicalXOverR {
-        multiplier,
-        lookup_mva,
-        x_over_r,
-        out_of_range,
-    })
 }
 
 // ---------------------------------------------------------------------------
@@ -282,28 +292,38 @@ impl ImpedanceField {
     }
 
     /// Hard range of a numeric field, `None` for the two choices. The ranges
-    /// are those of the field rules of section 19.3 (`catalog().fields`); a
-    /// test keeps the two equal. Units: MVA for the base, percent on the
-    /// base for `R`, `X` and `Z`, dimensionless for X/R.
+    /// are those of the field rules of section 19.3, item 8
+    /// (`catalog().fields`); a test keeps the two equal. Units: MVA for the
+    /// base, percent on the base for `R`, `X` and `Z`, dimensionless for
+    /// X/R.
+    ///
+    /// | Field | Hard range |
+    /// | --- | --- |
+    /// | `baseMva` | 0.001 to 100 000 MVA |
+    /// | `zPercent`, `xPercent` | above 0, at most 50 % |
+    /// | `rPercent` | 0 to 10 % |
+    /// | `xOverR` | above 0, at most 10 000 |
     pub const fn range(self) -> Option<FieldRange> {
         match self {
-            ImpedanceField::BaseMva | ImpedanceField::XOverR => Some(FieldRange {
-                min: 0.0,
-                min_inclusive: false,
-                max: None,
-                max_inclusive: false,
+            ImpedanceField::BaseMva => Some(FieldRange {
+                min: 0.001,
+                min_inclusive: true,
+                max: 100_000.0,
             }),
             ImpedanceField::XPercent | ImpedanceField::ZPercent => Some(FieldRange {
                 min: 0.0,
                 min_inclusive: false,
-                max: Some(50.0),
-                max_inclusive: true,
+                max: 50.0,
             }),
             ImpedanceField::RPercent => Some(FieldRange {
                 min: 0.0,
                 min_inclusive: true,
-                max: Some(10.0),
-                max_inclusive: true,
+                max: 10.0,
+            }),
+            ImpedanceField::XOverR => Some(FieldRange {
+                min: 0.0,
+                min_inclusive: false,
+                max: 10_000.0,
             }),
             ImpedanceField::Resistance | ImpedanceField::CoolingClass => None,
         }
@@ -311,37 +331,28 @@ impl ImpedanceField {
 }
 
 /// Hard range of a numeric field of the impedance entry (sections 8.4 and
-/// 19.3), in the unit of the field.
+/// 19.3), in the unit of the field. Every field has a lower and an upper
+/// bound.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FieldRange {
     /// Lower bound.
     pub min: f64,
     /// True when the lower bound itself is allowed.
     pub min_inclusive: bool,
-    /// Upper bound; `None` when there is none.
-    pub max: Option<f64>,
-    /// True when the upper bound itself is allowed.
-    pub max_inclusive: bool,
+    /// Upper bound. The bound itself is allowed.
+    pub max: f64,
 }
 
 impl FieldRange {
     /// True when `value` is finite and within the range (sections 8.4 and
     /// 19.3), `value` in the unit of the field.
     pub fn contains(&self, value: f64) -> bool {
-        if !value.is_finite() {
-            return false;
-        }
         let above_min = if self.min_inclusive {
             value >= self.min
         } else {
             value > self.min
         };
-        let below_max = match self.max {
-            None => true,
-            Some(max) if self.max_inclusive => value <= max,
-            Some(max) => value < max,
-        };
-        above_min && below_max
+        value.is_finite() && above_min && value <= self.max
     }
 }
 
@@ -358,14 +369,19 @@ pub enum FieldProblem {
         /// The hard range of the field, in the unit of the field.
         range: FieldRange,
     },
-    /// The value is within the hard range, but the lookup MVA of the typical
-    /// X/R curve, the MVA base times the cooling multiplier, is too large for
-    /// `f64` and could not be reported (a base above 1e308 MVA; the field
-    /// rule of section 19.3 has no upper bound).
-    NotRepresentable {
-        /// The value entered, in the unit of the field.
-        value: f64,
-    },
+}
+
+/// What is wrong with the entered `value` of the numeric field `field`
+/// (section 19.3, item 1); `None` when it is finite and within the hard
+/// range of the field.
+fn problem_of(field: ImpedanceField, value: f64) -> Option<FieldProblem> {
+    if !value.is_finite() {
+        return Some(FieldProblem::NotFinite);
+    }
+    match field.range() {
+        Some(range) if !range.contains(value) => Some(FieldProblem::OutOfRange { value, range }),
+        _ => None,
+    }
 }
 
 /// An entered value of the impedance entry that cannot be used (sections 8.4
@@ -437,11 +453,13 @@ pub struct TransformerImpedance {
     pub r_pu: f64,
     /// Reactance in per unit on `base_mva`; zero or greater.
     pub x_pu: f64,
-    /// Ratio of reactance to resistance: as entered (`zAndXOverR`), as read
-    /// from the typical curve (`zOnly` with `typicalXOverR`), or
-    /// `X% / R%` of the entered values (`rAndX`). `None` when the resistance
-    /// is zero (`pureReactance`, or `rAndX` with `R% = 0`). Greater than zero
-    /// when present.
+    /// Ratio of reactance to resistance (`ImpedanceUsed.xOverR`, section
+    /// 8.4): as entered (`zAndXOverR`), as read from the typical curve
+    /// (`zOnly` with `typicalXOverR`), or the quotient `X% / R%` of the
+    /// entered values (`rAndX`). `None` when the resistance is zero
+    /// (`pureReactance`, or `rAndX` with `R% = 0`), and for an `rAndX`
+    /// entry whose `R%` is so small that the quotient is no finite number.
+    /// Greater than zero when present.
     pub x_over_r: Option<f64>,
     /// The rule of the table of section 8.4 that produced `r_pu` and `x_pu`.
     pub source: ImpedanceSource,
@@ -489,22 +507,12 @@ impl Findings {
             self.missing.push(field);
             return None;
         };
-        if !value.is_finite() {
-            self.invalid.push(InvalidImpedanceField {
-                field,
-                problem: FieldProblem::NotFinite,
-            });
-            return None;
-        }
-        match field.range() {
-            Some(range) if !range.contains(value) => {
-                self.invalid.push(InvalidImpedanceField {
-                    field,
-                    problem: FieldProblem::OutOfRange { value, range },
-                });
+        match problem_of(field, value) {
+            Some(problem) => {
+                self.invalid.push(InvalidImpedanceField { field, problem });
                 None
             }
-            _ => Some(value),
+            None => Some(value),
         }
     }
 }
@@ -512,17 +520,11 @@ impl Findings {
 /// `R` and `X` in per unit from an impedance magnitude in percent and an X/R
 /// ratio (section 8.4, entry `zAndXOverR`):
 /// `R = (Z%/100) / sqrt(1 + (X/R)^2)`, `X = R x (X/R)`.
-/// `z_percent` and `x_over_r` are finite and greater than zero.
+/// `z_percent` and `x_over_r` are within the hard ranges of their fields:
+/// greater than zero, `Z%` at most 50 and X/R at most 10 000, so that the
+/// square of the ratio is at most 1e8 and both results are finite.
 fn r_and_x_from_ratio(z_percent: f64, x_over_r: f64) -> (f64, f64) {
-    let square = x_over_r * x_over_r;
-    // For a ratio whose square is too large for f64, sqrt(1 + (X/R)^2) equals
-    // X/R to the last bit.
-    let root = if square.is_finite() {
-        (1.0 + square).sqrt()
-    } else {
-        x_over_r
-    };
-    let r_pu = (z_percent / 100.0) / root;
+    let r_pu = (z_percent / 100.0) / (1.0 + x_over_r * x_over_r).sqrt();
     let x_pu = r_pu * x_over_r;
     (r_pu, x_pu)
 }
@@ -548,9 +550,9 @@ fn r_and_x_from_ratio(z_percent: f64, x_over_r: f64) -> (f64, f64) {
 ///   percentages or the ratio of the entry, the resistance assumption of
 ///   `zOnly` (no default), the cooling class of `typicalXOverR`.
 /// - `invalid`: every entered value that is not finite or outside the hard
-///   range of its field ([`ImpedanceField::range`]): base greater than 0;
-///   `Z%` and `X%` greater than 0 and at most 50; `R%` from 0 to 10; X/R
-///   greater than 0.
+///   range of its field ([`ImpedanceField::range`]): base from 0.001 to
+///   100 000 MVA; `Z%` and `X%` greater than 0 and at most 50; `R%` from 0
+///   to 10; X/R greater than 0 and at most 10 000.
 pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedance, ImpedanceError> {
     let mut findings = Findings::default();
     let base_mva = findings.usable(ImpedanceField::BaseMva, data.base_mva);
@@ -572,7 +574,10 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
             let x_percent = findings.usable(ImpedanceField::XPercent, *x_percent);
             match (r_percent, x_percent) {
                 (Some(r_percent), Some(x_percent)) => {
-                    // No ratio for R% = 0, nor for a ratio that f64 cannot hold.
+                    // The quotient X% / R% is reported as the X/R of the
+                    // entry (section 8.4). None for R% = 0, nor for an R%
+                    // so small that the quotient is no finite number
+                    // (50 / 1e-320): 0 is within the hard range of R%.
                     let ratio = x_percent / r_percent;
                     let x_over_r = if ratio.is_finite() && ratio > 0.0 {
                         Some(ratio)
@@ -640,16 +645,7 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
                         // The base is already noted as missing or not usable.
                         (Some(_), None) => None,
                         (Some(cooling_class), Some(base_mva)) => {
-                            match typical_x_over_r(base_mva, *cooling_class) {
-                                Ok(typical) => Some(typical),
-                                Err(_) => {
-                                    findings.invalid.push(InvalidImpedanceField {
-                                        field: ImpedanceField::BaseMva,
-                                        problem: FieldProblem::NotRepresentable { value: base_mva },
-                                    });
-                                    None
-                                }
-                            }
+                            Some(read_typical(base_mva, *cooling_class))
                         }
                     };
                     match (z_percent, typical) {
@@ -671,9 +667,10 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
     };
 
     // `R` and `X` are finite and not negative for every usable entry: `R%`
-    // is at most 10, `X%` and `Z%` are at most 50, and an X/R ratio greater
-    // than zero only divides `Z%/100` between the two. Whatever is not
-    // entered or cannot be used was noted above, so an error names an input.
+    // is at most 10, `X%` and `Z%` are at most 50, and an X/R ratio between
+    // zero and 10 000 only divides `Z%/100` between the two. Whatever is
+    // not entered or cannot be used was noted above, so an error names an
+    // input.
     match (base_mva, parts) {
         (Some(base_mva), Some((r_pu, x_pu, x_over_r, source, typical)))
             if findings.missing.is_empty() && findings.invalid.is_empty() =>
@@ -846,13 +843,9 @@ mod tests {
                     spec.min_inclusive, range.min_inclusive,
                     "{path} min inclusive"
                 );
-                assert_eq!(spec.max, range.max, "{path} max");
-                if range.max.is_some() {
-                    assert_eq!(
-                        spec.max_inclusive, range.max_inclusive,
-                        "{path} max inclusive"
-                    );
-                }
+                // Every field has an upper bound, and the bound is allowed.
+                assert_eq!(spec.max, Some(range.max), "{path} max");
+                assert!(spec.max_inclusive, "{path} max inclusive");
                 assert!(
                     spec.allowed.is_empty(),
                     "{path} has a list of allowed values"
@@ -861,6 +854,17 @@ mod tests {
         }
         assert_eq!(ImpedanceField::Resistance.range(), None);
         assert_eq!(ImpedanceField::CoolingClass.range(), None);
+        // The ranges as section 19.3, item 8, has them: (min, min allowed,
+        // max).
+        let range = |field: ImpedanceField| {
+            let range = field.range().expect("numeric field has a range");
+            (range.min, range.min_inclusive, range.max)
+        };
+        assert_eq!(range(ImpedanceField::BaseMva), (0.001, true, 100_000.0));
+        assert_eq!(range(ImpedanceField::ZPercent), (0.0, false, 50.0));
+        assert_eq!(range(ImpedanceField::XPercent), (0.0, false, 50.0));
+        assert_eq!(range(ImpedanceField::RPercent), (0.0, true, 10.0));
+        assert_eq!(range(ImpedanceField::XOverR), (0.0, false, 10_000.0));
     }
 
     #[test]
@@ -982,16 +986,20 @@ mod tests {
         }
         // The definition of section 8.4, step 2,
         // x0 + (x1 - x0) (log10 m - log10 m0) / (log10 m1 - log10 m0),
-        // evaluated outside this code with 60-digit decimals.
+        // evaluated outside this code with 60-digit decimals. 22, 27, 90
+        // and 110 MVA lie in the four segments that end at 25 MVA (19.8)
+        // and at 100 MVA (32.3).
         let expected = [
             (2.75, 9.709_103_479_545_29),
             (3.5, 10.114_334_773_819_591),
             (8.0, 12.514_075_635_031_945),
             (11.0, 14.122_758_698_863_22),
             (17.5, 17.118_090_175_643_05),
+            (22.0, 18.768_824_922_958_28),
+            (27.0, 20.433_175_603_226_42),
             (33.0, 22.095_129_253_557_225),
-            (90.0, 31.211_153_563_196_703),
-            (110.0, 33.182_387_401_557_804),
+            (90.0, 31.274_529_621_092_88),
+            (110.0, 33.239_674_905_837_9),
             (180.0, 38.364_657_794_781_4),
             (350.0, 45.353_927_110_192_025),
             (450.0, 47.597_319_951_379_21),
@@ -1022,17 +1030,24 @@ mod tests {
         // one next to it.
         //
         // Until the kernel took its logarithm from `calc::math` it summed
-        // a series of its own. Of these 31 patterns one differs from that
-        // series: 45 MVA, which is now the correctly rounded value (it was
-        // the double above it, 0.51 units in the last place away).
+        // a series of its own. Of the 24 patterns here that lie outside
+        // the four segments named next, one differs from that series:
+        // 45 MVA, which is now the correctly rounded value (it was the
+        // double above it, 0.51 units in the last place away).
+        //
+        // Seven readings lie in the four segments that end at 25 MVA and
+        // at 100 MVA, the two points that the second reading of the figure
+        // moved (19.7 to 19.8, 32.2 to 32.3): ONAN 12 and 60, ONAF 15.999,
+        // and 22.5, 27.5, 87.5 and 112.5 MVA. Their patterns and values
+        // are those of the curve as it is now.
         let by_class: [(CoolingClass, f64, u64, f64); 8] = [
-            (Onan, 12.0, 0x403203e590451e7f, 18.015_221_611_857_21),
+            (Onan, 12.0, 0x403204203e674d77, 18.016_117_000_789_986),
             (Onan, 10.0, 0x4030cf1df2edff71, 16.809_050_734_620_033),
-            (Onan, 60.0, 0x40401c3c6c22b5c2, 32.220_593_945_453_87),
+            (Onan, 60.0, 0x404028ebe1de6b12, 32.319_698_556_521_09),
             (Onan, 299.0, 0x404831e47532fd4a, 48.389_784_479_043_17),
             (Onaf, 10.0, 0x402e95351938877b, 15.291_420_734_549_083),
             (Onaf, 14.9, 0x4031f075582e657a, 17.939_290_534_331_554),
-            (Onaf, 15.999, 0x403278ddd92e18f5, 18.472_135_137_323_638),
+            (Onaf, 15.999, 0x40327ff9f503a1f5, 18.499_907_792_460_323),
             (Onan, 199.0, 0x40466a7557f18964, 44.831_706_040_323_1),
         ];
         // One reading inside every segment of the curve, on an OFAF base
@@ -1048,14 +1063,14 @@ mod tests {
             (11.0, 0x402c3eda3a69d588, 14.122_758_698_863_223),
             (13.5, 0x402ec893d5fc6a55, 15.391_752_898_275_778),
             (17.5, 0x40311e3b28625da5, 17.118_090_175_643_05),
-            (22.5, 0x4032e5b6c2a538d7, 18.897_319_951_379_213),
-            (27.5, 0x403489526c2bb511, 20.536_413_918_181_157),
+            (22.5, 0x4032f339fb45877b, 18.950_103_477_930_933),
+            (27.5, 0x4034958a1235c68d, 20.584_138_048_294_834),
             (35.0, 0x40369604a9948111, 22.586_008_642_917_538),
             (45.0, 0x4038cef6d859a697, 24.808_454_057_586_086),
             (55.0, 0x403ab04df954d6c8, 26.688_689_788_067_478),
             (67.5, 0x403c8e406c8624c1, 28.555_670_531_034_37),
-            (87.5, 0x403ef25ed860aace, 30.946_759_723_282_23),
-            (112.5, 0x4040b4fea4cd21ef, 33.414_021_110_689_525),
+            (87.5, 0x403f00168193a7a5, 31.000_343_416_737_13),
+            (112.5, 0x4040bb09d549c76a, 33.461_237_584_137_805),
             (137.5, 0x4041bf2289d38d1b, 35.493_241_527_840_13),
             (175.0, 0x404307d1f1c9824a, 38.061_094_497_101_82),
             (225.0, 0x40446226a783afa7, 40.766_804_637_241_24),
@@ -1123,23 +1138,58 @@ mod tests {
         let t = typical_x_over_r(500.0, CoolingClass::Ofaf).unwrap();
         assert_eq!((t.x_over_r, t.out_of_range), (48.4, false));
 
-        // Below 2.5 MVA: the first value is held and flagged.
-        for mva in [2.4999, 2.0, 1.0, 0.075, 1e-9, f64::MIN_POSITIVE] {
+        // Below 2.5 MVA: the first value is held and flagged, down to the
+        // smallest base of the field rule.
+        for mva in [2.4999, 2.0, 1.0, 0.075, 0.001] {
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
             assert_eq!((t.x_over_r, t.out_of_range), (9.5, true), "{mva}");
             assert_eq!(t.lookup_mva, mva);
         }
-        // Above 500 MVA: the last value is held and flagged.
-        for mva in [500.0001, 501.0, 903.0, 1508.01, 1e9, f64::MAX] {
+        // Above 500 MVA: the last value is held and flagged, up to the
+        // largest base of the field rule.
+        for mva in [500.0001, 501.0, 903.0, 1508.01, 100_000.0] {
             let t = typical_x_over_r(mva, CoolingClass::Ofaf).unwrap();
             assert_eq!((t.x_over_r, t.out_of_range), (48.4, true), "{mva}");
             assert_eq!(t.lookup_mva, mva);
         }
+        // The largest lookup MVA there is: 100 000 MVA x 1.67.
+        let t = typical_x_over_r(100_000.0, CoolingClass::Onan).unwrap();
+        assert_eq!((t.x_over_r, t.out_of_range), (48.4, true));
+        assert!(rel(t.lookup_mva, 167_000.0) < 1e-15);
         // Just inside the ends: interpolated, not flagged.
         let t = typical_x_over_r(2.500_000_1, CoolingClass::Ofaf).unwrap();
         assert!(t.x_over_r > 9.5 && t.x_over_r < 9.500_001 && !t.out_of_range);
         let t = typical_x_over_r(499.999_9, CoolingClass::Ofaf).unwrap();
         assert!(t.x_over_r < 48.4 && t.x_over_r > 48.399_99 && !t.out_of_range);
+    }
+
+    #[test]
+    fn the_lookup_mva_as_computed_decides_at_the_ends() {
+        // Section 8.4, step 3: the number compared with 2.5 and 500 is the
+        // product of base and multiplier as computed in double precision.
+        //
+        // ONAN base 1.4970059880239521 MVA: the product with 1.67 is
+        // exactly 2.5 in double precision (the product of the two doubles
+        // without rounding is below 2.5 by about one part in 10^16). The
+        // lookup MVA is 2.5, a point of the curve: not flagged.
+        let t = typical_x_over_r(1.497_005_988_023_952_1, CoolingClass::Onan).unwrap();
+        assert_eq!(t.lookup_mva, 2.5);
+        assert_eq!((t.x_over_r, t.out_of_range), (9.5, false));
+        // The next smaller base, 1.497005988023952 MVA: the product is
+        // 2.4999999999999996, below the curve: the end value is held and
+        // flagged. X/R is 9.5 on both sides.
+        let base = f64::from_bits(1.497_005_988_023_952_1_f64.to_bits() - 1);
+        let t = typical_x_over_r(base, CoolingClass::Onan).unwrap();
+        assert_eq!(t.lookup_mva, 2.499_999_999_999_999_6);
+        assert_eq!((t.x_over_r, t.out_of_range), (9.5, true));
+        // ONAF base 400 MVA: 400 x 1.25 = 500 exactly, the last point of
+        // the curve; the next larger base is above it.
+        let t = typical_x_over_r(400.0, CoolingClass::Onaf).unwrap();
+        assert_eq!((t.lookup_mva, t.x_over_r, t.out_of_range), (500.0, 48.4, false));
+        let base = f64::from_bits(400.0_f64.to_bits() + 1);
+        let t = typical_x_over_r(base, CoolingClass::Onaf).unwrap();
+        assert!(t.lookup_mva > 500.0);
+        assert_eq!((t.x_over_r, t.out_of_range), (48.4, true));
     }
 
     #[test]
@@ -1153,7 +1203,8 @@ mod tests {
             (Onan, 1.0, 1.67, 1.67, true, 9.5),
             (Onan, 1.4, 1.67, 2.338, true, 9.5),
             (Onan, 10.0, 1.67, 16.7, false, 16.809_050_734_620_033),
-            (Onan, 60.0, 1.67, 100.2, false, 32.220_593_945_453_87),
+            (Onan, 12.0, 1.67, 20.04, false, 18.016_117_000_789_986),
+            (Onan, 60.0, 1.67, 100.2, false, 32.319_698_556_521_09),
             (Onan, 299.0, 1.67, 499.33, false, 48.389_784_479_043_17),
             (Onan, 300.0, 1.67, 501.0, true, 48.4),
             (Onan, 903.0, 1.67, 1508.01, true, 48.4),
@@ -1161,15 +1212,18 @@ mod tests {
             (Onaf, 10.0, 1.33, 13.3, false, 15.291_420_734_549_082),
             (Onaf, 14.9, 1.33, 19.817, false, 17.939_290_534_331_55),
             (Onaf, 15.0, 1.33, 19.95, false, 17.983_468_043_823_89),
-            (Onaf, 15.999, 1.33, 21.278_67, false, 18.472_135_137_323_637),
+            (Onaf, 15.999, 1.33, 21.278_67, false, 18.499_907_792_460_323),
             (Onaf, 16.0, 1.25, 20.0, false, 18.0),
-            (Onaf, 80.0, 1.25, 100.0, false, 32.2),
+            (Onaf, 20.0, 1.25, 25.0, false, 19.8),
+            (Onaf, 80.0, 1.25, 100.0, false, 32.3),
             (Onaf, 400.0, 1.25, 500.0, false, 48.4),
             (Onaf, 401.0, 1.25, 501.25, true, 48.4),
             (Ofaf, 2.0, 1.0, 2.0, true, 9.5),
             (Ofaf, 2.5, 1.0, 2.5, false, 9.5),
+            (Ofaf, 20.0, 1.0, 20.0, false, 18.0),
+            (Ofaf, 25.0, 1.0, 25.0, false, 19.8),
             (Ofaf, 45.0, 1.0, 45.0, false, 24.808_454_057_586_09),
-            (Ofaf, 100.0, 1.0, 100.0, false, 32.2),
+            (Ofaf, 100.0, 1.0, 100.0, false, 32.3),
             (Ofaf, 500.0, 1.0, 500.0, false, 48.4),
             (Ofaf, 903.0, 1.0, 903.0, true, 48.4),
         ];
@@ -1244,40 +1298,38 @@ mod tests {
 
     #[test]
     fn typical_ratio_rejects_an_unusable_base() {
+        // The base is the field `baseMva`: 0.001 to 100 000 MVA (section
+        // 19.3, item 8). A base outside it has no reading.
+        let range = ImpedanceField::BaseMva.range().unwrap();
         for class in [CoolingClass::Onan, CoolingClass::Onaf, CoolingClass::Ofaf] {
-            assert_eq!(
-                typical_x_over_r(0.0, class),
-                Err(ArgumentError::NotPositive {
-                    argument: "base_mva",
-                    value: 0.0
-                })
-            );
-            assert_eq!(
-                typical_x_over_r(-25.0, class),
-                Err(ArgumentError::NotPositive {
-                    argument: "base_mva",
-                    value: -25.0
-                })
-            );
+            for base in [
+                0.0,
+                -25.0,
+                0.000_999,
+                f64::MIN_POSITIVE,
+                100_000.01,
+                1e9,
+                f64::MAX,
+            ] {
+                assert_eq!(
+                    typical_x_over_r(base, class),
+                    Err(FieldProblem::OutOfRange { value: base, range }),
+                    "{class:?} {base}"
+                );
+            }
             for base in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
                 assert_eq!(
                     typical_x_over_r(base, class),
-                    Err(ArgumentError::NotFinite {
-                        argument: "base_mva"
-                    })
+                    Err(FieldProblem::NotFinite),
+                    "{class:?} {base}"
                 );
             }
+            // The two ends of the range are read.
+            for base in [0.001, 100_000.0] {
+                let t = typical_x_over_r(base, class).unwrap();
+                assert!(t.out_of_range && t.lookup_mva.is_finite(), "{class:?} {base}");
+            }
         }
-        // The lookup MVA of the largest bases exceeds f64 for the multipliers
-        // above 1: it could not be reported, so there is no reading.
-        assert_eq!(
-            typical_x_over_r(f64::MAX, CoolingClass::Onan),
-            Err(ArgumentError::NotRepresentable)
-        );
-        assert_eq!(
-            typical_x_over_r(f64::MAX, CoolingClass::Onaf),
-            Err(ArgumentError::NotRepresentable)
-        );
     }
 
     // -- R and X --------------------------------------------------------------
@@ -1302,6 +1354,31 @@ mod tests {
         // Limits of the ranges are accepted.
         let z = transformer_impedance(&r_and_x(1.0, 10.0, 50.0)).unwrap();
         assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (0.1, 0.5, Some(5.0)));
+        for base in [0.001, 100_000.0] {
+            let z = transformer_impedance(&r_and_x(base, 0.25, 12.0)).unwrap();
+            assert_eq!((z.base_mva, z.r_pu, z.x_pu), (base, 0.0025, 0.12));
+        }
+    }
+
+    #[test]
+    fn entry_r_and_x_reports_the_quotient_as_the_ratio() {
+        // Section 8.4, `ImpedanceUsed.xOverR`: for an `rAndX` entry the
+        // quotient X% / R% of the entered values.
+        let z = transformer_impedance(&r_and_x(100.0, 0.4, 10.0)).unwrap();
+        assert_eq!(z.x_over_r, Some(25.0));
+        let z = transformer_impedance(&r_and_x(100.0, 2.0, 1.0)).unwrap();
+        assert_eq!(z.x_over_r, Some(0.5));
+        // R% = 0: there is no quotient, and none is reported.
+        let z = transformer_impedance(&r_and_x(100.0, 0.0, 10.0)).unwrap();
+        assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (0.0, 0.1, None));
+        // 0 is within the hard range of R%, and so is every number down to
+        // it: 50 / 1e-320 is no finite number, and no ratio is reported. R
+        // and X are those entered.
+        let z = transformer_impedance(&r_and_x(100.0, 1e-320, 50.0)).unwrap();
+        assert_eq!((z.r_pu, z.x_pu, z.x_over_r), (1e-322, 0.5, None));
+        // A very small R% whose quotient is finite is reported as it is.
+        let z = transformer_impedance(&r_and_x(100.0, 1e-300, 50.0)).unwrap();
+        assert_eq!(z.x_over_r, Some(5e301));
     }
 
     #[test]
@@ -1381,12 +1458,14 @@ mod tests {
 
     #[test]
     fn entry_z_and_x_over_r_at_extreme_ratios() {
-        // Very large ratio: all of Z is reactance.
-        for x_over_r in [1e8, 1e100, 1e154, 1e155, 1e200, 1e300, f64::MAX] {
-            let z = transformer_impedance(&z_and_ratio(100.0, 10.0, x_over_r)).unwrap();
-            assert!(z.r_pu >= 0.0 && z.r_pu < 1e-8, "{x_over_r}: {}", z.r_pu);
-            assert!(rel(z.x_pu, 0.1) < 1e-14, "{x_over_r}: {}", z.x_pu);
-        }
+        // The largest ratio of the field rule, 10 000: nearly all of Z is
+        // reactance. R = 0.1 / sqrt(1 + 1e8) = 9.99999995e-6 and
+        // X = 0.1 x (1 - 5e-9) per unit (own calculation, from
+        // sqrt(1 + 1e8) = 1e4 x (1 + 5e-9)).
+        let z = transformer_impedance(&z_and_ratio(100.0, 10.0, 10_000.0)).unwrap();
+        assert!(rel(z.r_pu, 9.999_999_95e-6) < 1e-9, "{}", z.r_pu);
+        assert!(rel(z.x_pu, 0.1 * (1.0 - 5e-9)) < 1e-12, "{}", z.x_pu);
+        assert!(z.x_pu < 0.1);
         // Very small ratio: all of Z is resistance.
         for x_over_r in [1e-8, 1e-100, 1e-200, 1e-300, f64::MIN_POSITIVE] {
             let z = transformer_impedance(&z_and_ratio(100.0, 10.0, x_over_r)).unwrap();
@@ -1394,8 +1473,8 @@ mod tests {
             assert!(z.x_pu >= 0.0 && z.x_pu < 1e-8, "{x_over_r}: {}", z.x_pu);
         }
         // From end to end of both hard ranges (Z % from the smallest number
-        // above 0 to 50, X/R from the smallest number above 0 to the largest
-        // f64), R and X are finite, not negative and not above Z%/100:
+        // above 0 to 50, X/R from the smallest number above 0 to 10 000), R
+        // and X are finite, not negative and not above Z%/100:
         // `transformer_impedance` returns them without a further check. The
         // allowance of 1e-15 is for a resistance below the smallest normal
         // number, which f64 holds with few digits.
@@ -1405,11 +1484,10 @@ mod tests {
             f64::MIN_POSITIVE,
             1e-200,
             1.0,
-            1e154,
-            1.4e154,
-            1e200,
-            1e308,
-            f64::MAX,
+            48.4,
+            100.0,
+            9_999.999,
+            10_000.0,
         ];
         for z_percent in ends {
             for x_over_r in ratios {
@@ -1492,6 +1570,17 @@ mod tests {
                 0.004_232_171_864_213_182,
                 0.069_871_945_166_223_64,
             ),
+            // In the segment from 100 MVA (32.3) to 125 MVA.
+            (
+                9.0,
+                60.0,
+                Onan,
+                100.2,
+                false,
+                32.319_698_556_521_09,
+                0.002_783_347_453_873_899_4,
+                0.089_956_950_687_264_93,
+            ),
         ];
         for (z_percent, base, class, lookup, held, x_over_r, r_pu, x_pu) in expected {
             let z = transformer_impedance(&z_only(base, z_percent, typical(class))).unwrap();
@@ -1514,7 +1603,9 @@ mod tests {
         }
         // The typical ratio gives the same R and X as the same ratio entered.
         let by_curve = transformer_impedance(&z_only(80.0, 9.0, typical(Onaf))).unwrap();
-        let entered = transformer_impedance(&z_and_ratio(80.0, 9.0, 32.2)).unwrap();
+        // ONAF 80 MVA: lookup 100 MVA, the curve point 32.3.
+        assert_eq!(by_curve.x_over_r, Some(32.3));
+        let entered = transformer_impedance(&z_and_ratio(80.0, 9.0, 32.3)).unwrap();
         assert_eq!((by_curve.r_pu, by_curve.x_pu), (entered.r_pu, entered.x_pu));
         // Held below the curve.
         let small = transformer_impedance(&z_only(1.0, 5.0, typical(Onan))).unwrap();
@@ -1651,12 +1742,32 @@ mod tests {
     #[test]
     fn values_that_cannot_be_used_are_named() {
         use ImpedanceField::*;
-        // Base: greater than zero, finite.
-        for base in [0.0, -100.0] {
+        // Base: 0.001 to 100 000 MVA, finite.
+        for base in [
+            0.0,
+            -100.0,
+            5e-324,
+            0.000_999_9,
+            100_000.1,
+            1e200,
+            f64::MAX,
+        ] {
             assert_eq!(
                 invalid_of(&z_and_ratio(base, 8.0, 30.0)),
                 [out_of_range(BaseMva, base)]
             );
+            // Also where the base is used to read the typical curve.
+            assert_eq!(
+                invalid_of(&z_only(
+                    base,
+                    8.0,
+                    typical(crate::model::CoolingClass::Onan)
+                )),
+                [out_of_range(BaseMva, base)]
+            );
+        }
+        for base in [0.001, 100_000.0] {
+            assert!(transformer_impedance(&z_and_ratio(base, 8.0, 30.0)).is_ok());
         }
         for base in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert_eq!(
@@ -1677,13 +1788,14 @@ mod tests {
             );
         }
         assert!(transformer_impedance(&z_and_ratio(100.0, 50.0, 30.0)).is_ok());
-        // X/R: greater than 0.
-        for x_over_r in [0.0, -30.0] {
+        // X/R: greater than 0, at most 10 000.
+        for x_over_r in [0.0, -30.0, 10_000.01, 1e155, f64::MAX] {
             assert_eq!(
                 invalid_of(&z_and_ratio(100.0, 8.0, x_over_r)),
                 [out_of_range(XOverR, x_over_r)]
             );
         }
+        assert!(transformer_impedance(&z_and_ratio(100.0, 8.0, 10_000.0)).is_ok());
         assert_eq!(
             invalid_of(&z_and_ratio(100.0, 8.0, f64::INFINITY)),
             [(XOverR, FieldProblem::NotFinite)]
@@ -1716,15 +1828,6 @@ mod tests {
                 out_of_range(RPercent, 11.0),
                 out_of_range(XPercent, 0.0)
             ]
-        );
-        // A base whose lookup MVA is too large for f64.
-        assert_eq!(
-            invalid_of(&z_only(
-                f64::MAX,
-                8.0,
-                typical(crate::model::CoolingClass::Onan)
-            )),
-            [(BaseMva, FieldProblem::NotRepresentable { value: f64::MAX })]
         );
     }
 
@@ -1773,6 +1876,8 @@ mod tests {
             Some(16.0),
             Some(50.0),
             Some(903.0),
+            Some(10_000.0),
+            Some(100_000.0),
             Some(1e200),
             Some(f64::MAX),
         ];
@@ -1836,9 +1941,9 @@ mod tests {
                                 for invalid in &error.invalid {
                                     match invalid.problem {
                                         FieldProblem::NotFinite => {}
-                                        FieldProblem::OutOfRange { value, .. }
-                                        | FieldProblem::NotRepresentable { value } => {
+                                        FieldProblem::OutOfRange { value, range } => {
                                             assert!(value.is_finite());
+                                            assert!(!range.contains(value));
                                         }
                                     }
                                 }

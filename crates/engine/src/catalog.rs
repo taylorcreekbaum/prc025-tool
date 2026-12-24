@@ -1134,7 +1134,15 @@ pub fn field_specs() -> Vec<FieldSpec> {
         ("transformer3W", "component.z13"),
         ("transformer3W", "component.z23"),
     ] {
-        specs.push(n(kind, &format!("{prefix}.baseMva"), "Impedance base", "MVA").positive());
+        // Hard ranges of architecture 19.3, item 8. The MVA base is bounded
+        // on both sides and the X/R ratio from above, far outside any
+        // transformer, so that every value that sections 8.4 and 8.6 form
+        // from the impedance entries alone is a finite number.
+        specs.push(
+            n(kind, &format!("{prefix}.baseMva"), "Impedance base", "MVA")
+                .at_least(0.001)
+                .at_most(100_000.0),
+        );
         specs.push(
             n(kind, &format!("{prefix}.entry.zPercent"), "Impedance", "%")
                 .positive()
@@ -1155,6 +1163,7 @@ pub fn field_specs() -> Vec<FieldSpec> {
         specs.push(
             n(kind, &format!("{prefix}.entry.xOverR"), "X/R ratio", "")
                 .positive()
+                .at_most(10_000.0)
                 .usual(3.0, 100.0),
         );
     }

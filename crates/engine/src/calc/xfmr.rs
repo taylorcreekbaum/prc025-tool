@@ -18,8 +18,9 @@
 //!   are not available or the element is not supported, and the layer that
 //!   knows the diagram decides which.
 //! - Ratios are not compared here. Section 11.3, item 1, holds the one
-//!   comparison of ratios; it belongs with the code that forms the ratios
-//!   (sections 8.2 and 8.3).
+//!   comparison of ratios; it is made in `calc::ratio` for the whole
+//!   engine, and the layer that forms the in-service ratios (sections 8.2
+//!   and 8.3) calls it there.
 //! - No setting is compared with a limit here (section 10.2): the kernel
 //!   has nothing to ask of `calc::compare`, where that comparison is made
 //!   for the whole engine.
@@ -72,8 +73,8 @@ pub use impedance::{
 };
 pub use three_winding::{
     star_equivalent, three_winding_impedance, three_winding_voltages, PairErrors, PairImpedance,
-    StarBranch, StarEquivalent, StarVoltageError, StarVoltages, ThreeWindingImpedance,
-    ThreeWindingImpedanceError, WindingPair, STAR_MAX_PASSES, STAR_START_PU, STAR_TOLERANCE_PU,
+    StarBranch, StarEquivalent, StarVoltageError, StarVoltages, ThreeWindingImpedance, WindingPair,
+    STAR_MAX_PASSES, STAR_START_PU, STAR_TOLERANCE_PU,
 };
 pub use two_winding::{
     low_side_voltage_exact, ExactVoltage, ExactVoltageError, HIGH_SIDE_VOLTAGE_PU,
@@ -172,7 +173,13 @@ pub fn change_base(
     if !factor.is_finite() || factor == 0.0 {
         return Err(ArgumentError::NotRepresentable);
     }
-    representable(z_pu.scale(factor))
+    representable(scale_to_base(z_pu, from_base_mva, to_base_mva))
+}
+
+/// The formula of [`change_base`], without a check: the factor `to / from`
+/// is formed first.
+fn scale_to_base(z_pu: Complex, from_base_mva: f64, to_base_mva: f64) -> Complex {
+    z_pu.scale(to_base_mva / from_base_mva)
 }
 
 /// Complex power in per unit from megawatts and megavars (the per-unit

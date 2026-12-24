@@ -22,7 +22,7 @@ use crate::model::{ImpedanceData, WindingPort};
 use super::super::complex::Complex;
 use super::impedance::{transformer_impedance, ImpedanceError, TransformerImpedance};
 use super::two_winding::HIGH_SIDE_VOLTAGE_PU;
-use super::{change_base, finite_complex, representable, ArgumentError};
+use super::{finite_complex, representable, scale_to_base, ArgumentError};
 
 /// Starting value of both winding voltages in the iteration of section 8.6,
 /// step 4: 0.95 per unit at angle 0.
@@ -128,11 +128,20 @@ pub fn star_equivalent(
     let z12 = finite_complex("z12_pu.re", "z12_pu.im", z12_pu)?;
     let z13 = finite_complex("z13_pu.re", "z13_pu.im", z13_pu)?;
     let z23 = finite_complex("z23_pu.re", "z23_pu.im", z23_pu)?;
-    Ok(StarEquivalent {
-        z1_pu: representable((z12 + z13 - z23).scale(0.5))?,
-        z2_pu: representable((z12 + z23 - z13).scale(0.5))?,
-        z3_pu: representable((z13 + z23 - z12).scale(0.5))?,
-    })
+    let star = star_legs(z12, z13, z23);
+    representable(star.z1_pu)?;
+    representable(star.z2_pu)?;
+    representable(star.z3_pu)?;
+    Ok(star)
+}
+
+/// The three formulas of [`star_equivalent`], without a check.
+fn star_legs(z12: Complex, z13: Complex, z23: Complex) -> StarEquivalent {
+    StarEquivalent {
+        z1_pu: (z12 + z13 - z23).scale(0.5),
+        z2_pu: (z12 + z23 - z13).scale(0.5),
+        z3_pu: (z13 + z23 - z12).scale(0.5),
+    }
 }
 
 /// The impedance of one winding pair: as determined from its entry, and
@@ -178,10 +187,12 @@ impl ThreeWindingImpedance {
     }
 }
 
-/// What is not entered or cannot be used in the impedance entries of a
-/// three-winding transformer (sections 8.4 and 8.6), pair by pair. At least
-/// one of the three is `Some`.
-#[derive(Debug, Clone, PartialEq)]
+/// The star equivalent of section 8.6 cannot be formed: what is not entered
+/// or cannot be used in the impedance entries of a three-winding
+/// transformer (sections 8.4 and 8.6), pair by pair. At least one of the
+/// three is `Some`.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[error("the impedance of at least one winding pair cannot be determined")]
 pub struct PairErrors {
     /// Error of the pair of windings 1 and 2 (`z12`); `None` when that pair
     /// is complete.
@@ -206,19 +217,6 @@ impl PairErrors {
     }
 }
 
-/// The star equivalent of section 8.6 cannot be formed.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum ThreeWindingImpedanceError {
-    /// The impedance of at least one pair cannot be determined (section
-    /// 8.4): inputs not entered or values that cannot be used.
-    #[error("the impedance of at least one winding pair cannot be determined")]
-    Pairs(Box<PairErrors>),
-    /// Every pair is complete, but a conversion to the common base or a leg
-    /// of the star is not representable (bases at the limits of `f64`).
-    #[error(transparent)]
-    Argument(#[from] ArgumentError),
-}
-
 /// Pair impedances on a common base and star equivalent of a three-winding
 /// transformer from its three entries (section 8.6, steps 1 and 2).
 ///
@@ -230,12 +228,17 @@ pub enum ThreeWindingImpedanceError {
 ///
 /// `z12`, `z13`, `z23` are the entries of the pairs of windings 1-2, 1-3 and
 /// 2-3, each measured with the third winding open. The error names, pair by
-/// pair, every input that is not entered or cannot be used.
+/// pair, every input that is not entered or cannot be used; there is no
+/// other error. With three usable entries every value of the result is
+/// finite: `R` and `X` of a pair are at most 0.5 per unit, and the bases lie
+/// between 0.001 and 100 000 MVA (the hard ranges of section 19.3, item 8),
+/// so that the factor of a conversion is at most `10^8` and a leg of the
+/// star at most `10^8` per unit in each part.
 pub fn three_winding_impedance(
     z12: &ImpedanceData,
     z13: &ImpedanceData,
     z23: &ImpedanceData,
-) -> Result<ThreeWindingImpedance, ThreeWindingImpedanceError> {
+) -> Result<ThreeWindingImpedance, Box<PairErrors>> {
     let (z12, z13, z23) = match (
         transformer_impedance(z12),
         transformer_impedance(z13),
@@ -243,27 +246,23 @@ pub fn three_winding_impedance(
     ) {
         (Ok(z12), Ok(z13), Ok(z23)) => (z12, z13, z23),
         (z12, z13, z23) => {
-            return Err(ThreeWindingImpedanceError::Pairs(Box::new(PairErrors {
+            return Err(Box::new(PairErrors {
                 z12: z12.err(),
                 z13: z13.err(),
                 z23: z23.err(),
-            })))
+            }))
         }
     };
     let common_base_mva = z12.base_mva;
-    let on_common_base = |pair: WindingPair,
-                          entered: TransformerImpedance|
-     -> Result<PairImpedance, ArgumentError> {
-        Ok(PairImpedance {
-            pair,
-            entered,
-            z_common_pu: change_base(entered.z_pu(), entered.base_mva, common_base_mva)?,
-        })
+    let on_common_base = |pair: WindingPair, entered: TransformerImpedance| PairImpedance {
+        pair,
+        entered,
+        z_common_pu: scale_to_base(entered.z_pu(), entered.base_mva, common_base_mva),
     };
-    let z12 = on_common_base(WindingPair::W1W2, z12)?;
-    let z13 = on_common_base(WindingPair::W1W3, z13)?;
-    let z23 = on_common_base(WindingPair::W2W3, z23)?;
-    let star = star_equivalent(z12.z_common_pu, z13.z_common_pu, z23.z_common_pu)?;
+    let z12 = on_common_base(WindingPair::W1W2, z12);
+    let z13 = on_common_base(WindingPair::W1W3, z13);
+    let z23 = on_common_base(WindingPair::W2W3, z23);
+    let star = star_legs(z12.z_common_pu, z13.z_common_pu, z23.z_common_pu);
     Ok(ThreeWindingImpedance {
         common_base_mva,
         z12,
@@ -421,7 +420,8 @@ pub fn three_winding_voltages(
 mod tests {
     use super::*;
     use crate::calc::xfmr::{
-        low_side_voltage_exact, per_unit_power, ExactVoltageError, FieldProblem, ImpedanceField,
+        change_base, low_side_voltage_exact, per_unit_power, ExactVoltageError, FieldProblem,
+        ImpedanceField,
     };
     use crate::model::{CoolingClass, ImpedanceEntry, ResistanceAssumption};
     use crate::result::ImpedanceSource;
@@ -700,10 +700,7 @@ mod tests {
         let invalid = z_and_ratio(100.0, -4.0, 30.0);
 
         let pair_errors = |z12: &ImpedanceData, z13: &ImpedanceData, z23: &ImpedanceData| {
-            match three_winding_impedance(z12, z13, z23) {
-                Err(ThreeWindingImpedanceError::Pairs(errors)) => *errors,
-                other => panic!("{other:?}"),
-            }
+            *three_winding_impedance(z12, z13, z23).expect_err("a pair is not usable")
         };
 
         let errors = pair_errors(&complete, &empty, &complete);
@@ -762,17 +759,94 @@ mod tests {
             ]
         );
         assert!(third.invalid.is_empty());
-        // Bases whose ratio is not representable.
         assert_eq!(
-            three_winding_impedance(
-                &pure_reactance(1e300, 10.0),
-                &pure_reactance(1e-300, 10.0),
-                &complete
-            ),
-            Err(ThreeWindingImpedanceError::Argument(
-                ArgumentError::NotRepresentable
-            ))
+            errors.to_string(),
+            "the impedance of at least one winding pair cannot be determined"
         );
+        // A base outside its hard range (section 19.3, item 8) is a value
+        // that cannot be used, named at its pair: a ratio of bases beyond
+        // 10^8 is never formed.
+        let errors = pair_errors(
+            &pure_reactance(1e300, 10.0),
+            &pure_reactance(1e-300, 10.0),
+            &complete,
+        );
+        assert_eq!(errors.z23, None);
+        for (error, base) in [(&errors.z12, 1e300), (&errors.z13, 1e-300)] {
+            let error = error.as_ref().expect("the base is out of range");
+            assert!(error.missing.is_empty());
+            assert_eq!(error.invalid.len(), 1);
+            assert_eq!(error.invalid[0].field, ImpedanceField::BaseMva);
+            assert!(matches!(
+                error.invalid[0].problem,
+                FieldProblem::OutOfRange { value, .. } if value == base
+            ));
+        }
+    }
+
+    #[test]
+    fn usable_entries_always_give_a_finite_star() {
+        // The ends of the hard ranges of section 19.3, item 8: bases 0.001
+        // and 100 000 MVA, Z% from the smallest number above 0 to 50, R%
+        // 0 and 10, X/R from the smallest number above 0 to 10 000. Every
+        // combination of three such entries gives pair impedances and star
+        // legs that are finite; the largest conversion factor is
+        // 100 000 / 0.001 = 10^8, and with it a pair impedance of
+        // 0.5 x 10^8 per unit.
+        let mut entries = Vec::new();
+        for base in [0.001, 100.0, 100_000.0] {
+            entries.push(pure_reactance(base, 50.0));
+            entries.push(pure_reactance(base, 5e-324));
+            entries.push(z_and_ratio(base, 50.0, 10_000.0));
+            entries.push(z_and_ratio(base, 50.0, 5e-324));
+            entries.push(ImpedanceData {
+                base_mva: Some(base),
+                entry: ImpedanceEntry::RAndX {
+                    r_percent: Some(10.0),
+                    x_percent: Some(50.0),
+                },
+            });
+            entries.push(ImpedanceData {
+                base_mva: Some(base),
+                entry: ImpedanceEntry::ZOnly {
+                    z_percent: Some(50.0),
+                    resistance: Some(ResistanceAssumption::TypicalXOverR {
+                        cooling_class: Some(CoolingClass::Onan),
+                    }),
+                },
+            });
+        }
+        let mut largest: f64 = 0.0;
+        for z12 in &entries {
+            for z13 in &entries {
+                for z23 in &entries {
+                    let t = three_winding_impedance(z12, z13, z23).expect("usable entries");
+                    for z in [
+                        t.z12.z_common_pu,
+                        t.z13.z_common_pu,
+                        t.z23.z_common_pu,
+                        t.star.z1_pu,
+                        t.star.z2_pu,
+                        t.star.z3_pu,
+                    ] {
+                        assert!(z.is_finite(), "{z12:?} {z13:?} {z23:?}");
+                        largest = largest.max(z.re.abs()).max(z.im.abs());
+                    }
+                    // The public functions agree with it and find nothing
+                    // to refuse.
+                    assert_eq!(
+                        Ok(t.z13.z_common_pu),
+                        change_base(t.z13.entered.z_pu(), t.z13.entered.base_mva, t.common_base_mva)
+                    );
+                    assert_eq!(
+                        Ok(t.star),
+                        star_equivalent(t.z12.z_common_pu, t.z13.z_common_pu, t.z23.z_common_pu)
+                    );
+                }
+            }
+        }
+        // 0.5 per unit on 0.001 MVA, seen from 100 000 MVA: 5 x 10^7.
+        assert!(largest >= 5e7 && largest <= 1e8, "{largest}");
     }
 
     // -- voltages -----------------------------------------------------------------
