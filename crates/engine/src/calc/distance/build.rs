@@ -2,10 +2,11 @@
 //! checking every setting on the way (architecture 10.1, 19.3).
 
 use super::geom::{edges, twice_area, unit, Axis, Disc, Ray, Strip};
+use super::ray::checked_magnitude;
 use super::trig::sin_cos_deg;
 use super::{
-    Argument, ArgumentProblem, Characteristic, Coordinate, DistanceError, DistanceField,
-    InvalidReason, InvalidSetting, Point, SettingsProblems,
+    Argument, Characteristic, Coordinate, DistanceError, DistanceField, InvalidReason,
+    InvalidSetting, Point, SettingsProblems,
 };
 use crate::model::{
     BlinderMeasure, DistanceSettings, DistanceShape, ImpedancePoint, LoadEncroachment, OffsetForm,
@@ -74,19 +75,19 @@ pub(super) enum Front {
     Line(f64),
 }
 
-/// The load region of architecture 12.1: beyond the front, between the two
-/// angle limits, the limits included.
+/// The load region of architecture 12.1: beyond the front and between the
+/// two angle limits. No point of its boundary belongs to it: the element
+/// operates on the near boundary and on both angle limits.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct LoadRegion {
     pub front: Front,
     /// Upper angle limit, degrees: above 0, below 90.
     pub positive_deg: f64,
-    /// Lower angle limit, degrees: not above 0.
+    /// Lower angle limit, degrees: from -90 to 0.
     pub negative_deg: f64,
     /// Unit vector at the upper limit.
     pub up: Point,
-    /// Unit vector at the lower limit. `arg(Z)` is never below -180
-    /// degrees, so a lower limit beyond that is drawn at -180.
+    /// Unit vector at the lower limit.
     pub down: Point,
 }
 
@@ -97,38 +98,18 @@ impl LoadRegion {
             positive_deg,
             negative_deg,
             up: unit(positive_deg),
-            down: unit(negative_deg.max(-180.0)),
+            down: unit(negative_deg),
         }
     }
 
-    /// `negativeAngleDeg <= arg(Z) <= positiveAngleDeg` for a point other
+    /// `negativeAngleDeg < arg(Z) < positiveAngleDeg` for a point other
     /// than the origin, decided by the side of the two limits on which the
-    /// point lies.
+    /// point lies. The two limits are less than 180 degrees apart (the
+    /// ranges of architecture 19.3), so the points between them are those
+    /// counter-clockwise of the lower limit and clockwise of the upper
+    /// one. A point on a limit is not between them.
     pub(super) fn between_limits(&self, p: Point) -> bool {
-        // Not wider than a half plane: `positive - negative <= 180`,
-        // written so that nothing is rounded. With the upper limit between
-        // 0 and 90 degrees the two sides can be close only for a lower
-        // limit from -180 to -90 degrees, and there the sum is exact. The
-        // difference of the two limits is not: it is 180 for regions a
-        // little wider than a half plane too, whose limits would then lie
-        // outside them.
-        if self.positive_deg <= 180.0 + self.negative_deg {
-            // Exactly a half plane wide, the two vectors are opposite to
-            // the last place and both branches give the same half plane.
-            self.down.cross(p) >= 0.0 && p.cross(self.up) >= 0.0
-        } else {
-            // Wider than a half plane: everything but the points strictly
-            // between the upper limit and the lower one, going round
-            // counter-clockwise. Without a lower limit (at or below -180
-            // degrees) the negative R axis, where arg(Z) is +180 degrees,
-            // is beyond the upper limit too.
-            let before_lower = if self.negative_deg <= -180.0 {
-                p.cross(self.down) >= 0.0
-            } else {
-                p.cross(self.down) > 0.0
-            };
-            !(self.up.cross(p) > 0.0 && before_lower)
-        }
+        self.down.cross(p) > 0.0 && p.cross(self.up) > 0.0
     }
 
     /// Beyond the near boundary.
@@ -141,10 +122,11 @@ impl LoadRegion {
 
     /// The distance from which the ray lies in the load region, when its
     /// angle is between the limits. The point at that distance itself is
-    /// not in the load region.
+    /// not in the load region, and a ray at the angle of a limit is not in
+    /// it anywhere (architecture 12.1: a boundary counts as operating).
     pub(super) fn blocks_from(&self, ray: &Ray) -> Option<f64> {
         let between = match ray.theta {
-            Some(theta) => self.negative_deg <= theta && theta <= self.positive_deg,
+            Some(theta) => self.negative_deg < theta && theta < self.positive_deg,
             None => self.between_limits(ray.u),
         };
         if !between {
@@ -193,36 +175,33 @@ impl Range {
     }
 }
 
-/// Greater than 0: every reach.
-const ABOVE_ZERO: Range = Range::new(Some(0.0), false, None, false);
-/// Not negative: `offset` where it is a reach behind the origin (rule
-/// between fields, architecture 19.3).
-const NOT_NEGATIVE: Range = Range::new(Some(0.0), true, None, false);
-/// No range: `offset` in the form `diameterAndOffset`, polygon coordinates.
-const ANY: Range = Range::new(None, false, None, false);
-/// `mtaDeg`, `blinders.angleDeg`: greater than 0, at most 90.
-const ANGLE_TO_90: Range = Range::new(Some(0.0), false, Some(90.0), true);
-/// Positive angle limits of the load region: greater than 0, less than 90.
-const ANGLE_BELOW_90: Range = Range::new(Some(0.0), false, Some(90.0), false);
-/// `comparatorAngleDeg`: greater than 0, less than 180.
-const COMPARATOR_ANGLE: Range = Range::new(Some(0.0), false, Some(180.0), false);
-/// `loadEncroachment.negativeAngleDeg`: not above 0.
-const NOT_POSITIVE: Range = Range::new(None, false, Some(0.0), true);
+// The hard ranges of architecture 19.3, item 10, as the catalogue has them
+// (the test `hard_ranges_agree_with_the_catalogue` holds the two together).
+// The lengths are in the unit in which the setting is entered.
 
-/// Smallest and largest magnitude of a length other than zero that the
-/// kernel works with, ohms. Inside this range the products of two lengths
-/// and the sums of such products stay normal numbers of double precision;
-/// outside it they overflow or lose digits, and a circle or an area formed
-/// from them would silently be another one.
-pub(super) const LENGTH_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
+/// Every reach: `reach`, `resistiveReach`, the reach of the blinders and
+/// the two reaches of the load region.
+const REACH: Range = Range::new(Some(1.0e-6), true, Some(1.0e6), true);
+/// `offset` in the form `diameterAndOffset`, and the coordinates of a
+/// polygon point: either sign.
+const SIGNED_LENGTH: Range = Range::new(Some(-1.0e6), true, Some(1.0e6), true);
+/// `offset` where it is a reach behind the origin: the same range without
+/// its negative part (rule between fields, architecture 19.3, item 4).
+const REVERSE_REACH: Range = Range::new(Some(0.0), true, Some(1.0e6), true);
+/// `mtaDeg`, `blinders.angleDeg`: from 1 to 90.
+const LINE_ANGLE: Range = Range::new(Some(1.0), true, Some(90.0), true);
+/// `comparatorAngleDeg`: from 1 to 179.
+const COMPARATOR_ANGLE: Range = Range::new(Some(1.0), true, Some(179.0), true);
+/// `loadEncroachment.positiveAngleDeg`, `loadEncroachment.angleDeg`:
+/// greater than 0, less than 90.
+const POSITIVE_LOAD_ANGLE: Range = Range::new(Some(0.0), false, Some(90.0), false);
+/// `loadEncroachment.negativeAngleDeg`: from -90 to 0.
+const NEGATIVE_LOAD_ANGLE: Range = Range::new(Some(-90.0), true, Some(0.0), true);
 
-/// True when a length can be used in the products the kernel forms.
-pub(super) fn representable(length: f64) -> bool {
-    length == 0.0 || (LENGTH_RANGE.0..=LENGTH_RANGE.1).contains(&length.abs())
-}
-
-#[derive(Default)]
+/// The problems found while the settings are read, and the factor by which
+/// every length is multiplied once it has passed its range.
 struct Problems {
+    factor: f64,
     missing: Vec<DistanceField>,
     invalid: Vec<InvalidSetting>,
 }
@@ -233,14 +212,9 @@ impl Problems {
     }
 
     /// The value when it is entered and usable; otherwise the problem is
-    /// recorded and `None` returned.
-    fn value(
-        &mut self,
-        value: Option<f64>,
-        field: DistanceField,
-        range: Range,
-        is_length: bool,
-    ) -> Option<f64> {
+    /// recorded and `None` returned. The value is held against its range
+    /// as it is entered.
+    fn value(&mut self, value: Option<f64>, field: DistanceField, range: Range) -> Option<f64> {
         let Some(v) = value else {
             self.missing.push(field);
             return None;
@@ -254,8 +228,6 @@ impl Problems {
                 max: range.max,
                 max_inclusive: range.max_inclusive,
             }
-        } else if is_length && !representable(v) {
-            InvalidReason::NotRepresentable
         } else {
             return Some(v);
         };
@@ -263,12 +235,14 @@ impl Problems {
         None
     }
 
+    /// A length: checked as entered, then converted to the ohms of the
+    /// test.
     fn length(&mut self, value: Option<f64>, field: DistanceField, range: Range) -> Option<f64> {
-        self.value(value, field, range, true)
+        self.value(value, field, range).map(|v| v * self.factor)
     }
 
     fn angle(&mut self, value: Option<f64>, field: DistanceField, range: Range) -> Option<f64> {
-        self.value(value, field, range, false)
+        self.value(value, field, range)
     }
 
     fn is_empty(&self) -> bool {
