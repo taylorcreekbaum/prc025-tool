@@ -1,0 +1,315 @@
+{
+  "id": "v15-configurations-without-aggregate",
+  "title": "A de-selected operating configuration that leaves no configuration with all units behind the relay in service",
+  "source": "Verification finding V-15",
+  "notes": "Three 903 MVA units on one GSU, none dependent on another: each unit is a group of its own with the states in service and out of service (architecture 7, items 3 and 4). The user has de-selected the state of G3 in service, so G3 is out of service in every configuration that is evaluated, and the configurations of the element are G1 with G2, G1 alone and G2 alone (item 8). G1 with G2 governs: its Option 8a limit is that of two units, 85,982 A (one unit: 42,991 A), and the pickup of 60,000 A does not meet it. With all three units the limit would be 128,973 A. The Warning aggregate-configuration-not-evaluated says that the element was never tested with all units behind it in service; unit-never-in-service names G3. The entry of the basis record lists the de-selection as off:g3 (item 15).",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-15 configurations"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 2709.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 2709.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 80000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-g",
+        "name": "BUS-G",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "g2",
+        "name": "G2",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "g3",
+        "name": "G3",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 80000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 60000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-g",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p1"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p2"
+        },
+        "to": {
+          "node": "g2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-g",
+          "port": "p3"
+        },
+        "to": {
+          "node": "g3",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      }
+    ],
+    "operatingConfigurations": {
+      "dependences": [],
+      "changes": [
+        {
+          "inService": [
+            "g3"
+          ],
+          "outOfService": [],
+          "evaluated": false,
+          "reason": "Fixture: G3 is taken as out of service",
+          "realPower": []
+        }
+      ]
+    }
+  },
+  "expected": {
+    "basis": {
+      "configurations": {
+        "source": "userSelected",
+        "state": "off:g3"
+      }
+    },
+    "elements": {
+      "rt-51": {
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 9,
+        "application": "gsuSync",
+        "zoneUnitIds": [
+          "g1",
+          "g2",
+          "g3"
+        ],
+        "options": {
+          "8a": {
+            "availability": "available",
+            "limit": 85982,
+            "unit": "aPrimary",
+            "met": false
+          }
+        },
+        "diagnostics": [
+          "aggregate-configuration-not-evaluated",
+          "unit-never-in-service"
+        ],
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:calculated-voltage-per-unit-convention",
+          "assumption:calculated-voltage-flow-of-the-zone",
+          "assumption:closed-form-calculated-voltage",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "input:impedance-resistance"
+        ]
+      }
+    }
+  }
+}

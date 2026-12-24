@@ -1,0 +1,617 @@
+{
+  "id": "v16-option-5b-on-the-gsu",
+  "title": "A relay that carries the whole asynchronous plant is evaluated under the GSU rows: Option 11 and no Option 5b. Option 5b is reached there only by the user's override with its reason",
+  "source": "Verification finding V-16",
+  "notes": "CT-T is between the collector bus and the GSU and carries every resource of the generator zone: application gsuAsync, Option 11 = 4,510.5 A; the pickup of 4,000 A does not meet it (rt-51-auto: NonCompliant). Option 5b is not in the derived cell (design rules, section 6, rule 1, and section 14.4), although the capability curve and the tolerances of the element are entered. rt-51-override: the user selects the rows of the generating unit by an override of kind calculation with application = asyncGenerator, its reason, author and date. The rules name this as the one way Option 5b is reached outside the derived cell. The application is asyncGenerator; Option 5a is the same 4,510.5 A and is not met. Option 5b is available, because everything its test reads is entered: the capability curve of the resource with its reference, the curve of the element, the low side of the pickup tolerance and both terms of the time tolerance (each entered as 0). V = 345 x 22 / 346.5 = 21.905 kV. The curve of the resource is 1.1 up to 10 s and 1.0 from there on. Capability by the vector sum (the default of the choice capability-sum): 3,783.5 A just before 10 s and 3,469.6 A just before 900 s; by the arithmetic sum 4,006.3 A and 3,690.0 A. The element (IEEE very inverse, time dial 3, pickup 4,000 A) cannot operate within tau below I_op(tau) = 4000 x sqrt(1 + 19.61 / (tau / 3 - 0.491)): 11,242 A at 10 s and 4,128.9 A at 900 s. The limiting time is 900 s and the clearance is 4128.9 / 3469.6 - 1 = +19.0 % (4128.9 / 3690.0 - 1 = +11.9 % by the arithmetic sum, so the choice does not change the outcome). Option 5b is met and governs: Compliant, shown as \"Compliant (override)\". The same setting without the override is the NonCompliant of rt-51-auto: the verdict of rt-51-override rests on the user's determination, and the record shows it with its reason. The result of rt-51-override carries what the tool determines without the override (overrideResult.withoutOverride): gsuAsync, NonCompliant under Option 11 with -11.3 %. rt-51-no-basis: the same override with an empty reason is Incomplete (inputs-missing), with elementOverride.reason as the missing input; an unfinished override is not applied, and the other parts of its result are those of the run without it. rf-51, the same kind of element set at 5,000 A without an override, meets Option 11 (+10.9 %): Compliant.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-16 override"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 150.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 150.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-c",
+        "name": "BUS-C",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-f",
+        "name": "CT-F",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-p",
+        "name": "BUS-P",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "res",
+        "name": "RES",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 40.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "unitCount": 3,
+          "capabilityCurve": {
+            "points": [
+              {
+                "timeS": 0.0,
+                "multiple": 1.1
+              },
+              {
+                "timeS": 10.0,
+                "multiple": 1.0
+              }
+            ],
+            "interpolation": "step",
+            "reference": "Fixture data sheet"
+          }
+        }
+      },
+      {
+        "id": "c1",
+        "name": "C1",
+        "component": {
+          "type": "reactiveDevice",
+          "kind": "capacitorBank",
+          "ratedMvar": 15.0
+        }
+      },
+      {
+        "id": "c2",
+        "name": "C2",
+        "component": {
+          "type": "reactiveDevice",
+          "kind": "statcom",
+          "ratedMvar": 5.0
+        }
+      },
+      {
+        "id": "rf",
+        "name": "RF",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rf-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 5000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-51-auto",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            },
+            {
+              "id": "rt-51-override",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "calculation",
+                "application": "asyncGenerator",
+                "reason": "Fixture: the entity evaluates this relay as a relay of the aggregation Element",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              },
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            },
+            {
+              "id": "rt-51-no-basis",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 4000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": [],
+              "elementOverride": {
+                "kind": "calculation",
+                "application": "asyncGenerator",
+                "reason": "",
+                "by": "A. Engineer",
+                "date": "2026-02-01"
+              },
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-c",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-f",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-f",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-p",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p1"
+        },
+        "to": {
+          "node": "res",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p2"
+        },
+        "to": {
+          "node": "c1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p3"
+        },
+        "to": {
+          "node": "c2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-f",
+          "port": "s"
+        },
+        "to": {
+          "node": "rf",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "rf-51": {
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res"
+        ],
+        "options": {
+          "11": {
+            "availability": "available",
+            "limit": 4510.5,
+            "unit": "aPrimary",
+            "met": true,
+            "marginPercent": 10.9
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
+      },
+      "rt-51-auto": {
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res"
+        ],
+        "options": {
+          "11": {
+            "availability": "available",
+            "limit": 4510.5,
+            "unit": "aPrimary",
+            "met": false
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
+      },
+      "rt-51-override": {
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "statusText": "Compliant (override)",
+        "byOverride": true,
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "asyncGenerator",
+        "zoneUnitIds": [
+          "res"
+        ],
+        "capabilityCurrent": {
+          "arithmetic": 3690.0,
+          "vector": 3469.6,
+          "limitingTimeS": 900.0
+        },
+        "options": {
+          "5a": {
+            "availability": "available",
+            "limit": 4510.5,
+            "unit": "aPrimary",
+            "met": false
+          },
+          "5b": {
+            "availability": "available",
+            "met": true,
+            "clearancePercent": 19.0
+          }
+        },
+        "overrideResult": {
+          "kind": "calculation",
+          "selfContained": false,
+          "fields": [
+            "application"
+          ],
+          "withoutOverride": {
+            "status": "nonCompliant",
+            "statusCode": "meets-no-option",
+            "application": "gsuAsync",
+            "governingOption": "11",
+            "marginPercent": -11.3,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "diagnosticsAbsent": [
+          "choice-changes-outcome"
+        ],
+        "basis": [
+          "choice:capability-sum",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:option-5b-test-at-tolerance-limits",
+          "assumption:capability-in-multiples-of-basis-current",
+          "input:capability-curve-interpolation",
+          "override:rt-51-override"
+        ]
+      },
+      "rt-51-no-basis": {
+        "status": "incomplete",
+        "statusCode": "inputs-missing",
+        "statusText": "Incomplete",
+        "byOverride": false,
+        "applicationRule": 11,
+        "zoneUnitIds": [
+          "res"
+        ],
+        "missing": [
+          {
+            "at": "rt-51-no-basis",
+            "path": "elementOverride.reason"
+          }
+        ],
+        "overrideResult": {
+          "kind": "calculation",
+          "selfContained": false,
+          "fields": [
+            "application"
+          ],
+          "withoutOverride": {
+            "status": "nonCompliant",
+            "statusCode": "meets-no-option",
+            "application": "gsuAsync",
+            "governingOption": "11",
+            "marginPercent": -11.3,
+            "notSupported": [],
+            "errors": []
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "override:rt-51-no-basis"
+        ]
+      }
+    }
+  }
+}
