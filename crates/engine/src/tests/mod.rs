@@ -2586,7 +2586,7 @@ fn catalog_is_complete_and_serialises() {
     assert_eq!(catalog.assumption_topics.len(), 9);
     assert_eq!(catalog.assumptions.len(), 51);
     assert_eq!(catalog.assumptions, assumptions_register());
-    assert_eq!(catalog.basis_inputs.len(), 8);
+    assert_eq!(catalog.basis_inputs.len(), 9);
 }
 
 #[test]
@@ -7615,6 +7615,15 @@ fn check_basis_keys(
             "row 7 of section 6 does not decide the element",
         ),
     }
+    // The role uat is on record on the elements it decides (architecture
+    // 4.2 and 22.3).
+    if let Some(class) = expectation.get("locationClass") {
+        exactly(
+            &input("transformer-role-uat"),
+            class == "uat",
+            "of the location class uat",
+        );
+    }
     let uats = units_of("uats");
     if let Some(uats) = &uats {
         exactly(
@@ -7888,6 +7897,11 @@ fn check_basis_keys(
             input("impedance-resistance"),
             holds(&|c| z_only(c, false)),
             "an impedance entered as Z only",
+        ),
+        (
+            input("transformer-role-uat"),
+            holds_role(TransformerRole::Uat),
+            "a transformer of role uat",
         ),
         (
             input("transformer-role-other"),
@@ -8391,8 +8405,6 @@ const SCOPE_ELEMENTS: [(&str, &[ScopeElement]); 11] = [
         ("r-mt-h-51", 6, &["wtg"], "interconnectionAsync", &["18"], &[]),
         ("r-line-21", 6, &["wtg"], "interconnectionAsync", &["17"], &[]),
         ("r-line-67", 6, &["wtg"], "interconnectionAsync", &["19"], &[]),
-        // The station service transformer on the collector bus (row 4).
-        ("r-sst-51", 4, &[], "uat", &["13a"], &["13b"]),
     ]),
     ("scope-g-asynchronous-by-feeder", &[
         // A feeder relay carries one symbol of three (row 10). Option 5b
@@ -8409,7 +8421,6 @@ const SCOPE_ELEMENTS: [(&str, &[ScopeElement]); 11] = [
         ("r-mt-h-51", 6, &["wtg1", "wtg2", "wtg3"], "interconnectionAsync", &["18"], &[]),
         ("r-line-21", 6, &["wtg1", "wtg2", "wtg3"], "interconnectionAsync", &["17"], &[]),
         ("r-line-67", 6, &["wtg1", "wtg2", "wtg3"], "interconnectionAsync", &["19"], &[]),
-        ("r-sst-51", 4, &[], "uat", &["13a"], &["13b"]),
     ]),
     ("scope-h-hybrid-shared-bus", &[
         ("r-g1-21", 8, &["g1"], "syncGenerator", &["1a", "1b"], &["1c"]),
@@ -8467,8 +8478,8 @@ const SCOPE_ROWS: [(&str, &[u64]); 11] = [
     ("scope-d-common-hv-bus", &[4, 6, 8, 9]),
     ("scope-e-separate-interconnections", &[4, 6, 8, 9]),
     ("scope-f-2x1", &[4, 6, 8, 9]),
-    ("scope-g-asynchronous-one-symbol", &[4, 6, 11]),
-    ("scope-g-asynchronous-by-feeder", &[4, 6, 10, 11]),
+    ("scope-g-asynchronous-one-symbol", &[6, 11]),
+    ("scope-g-asynchronous-by-feeder", &[6, 10, 11]),
     ("scope-h-hybrid-shared-bus", &[4, 6, 7, 8, 10]),
     ("scope-h-hybrid-separate-gsu", &[4, 6, 8, 9, 11]),
     ("scope-three-winding-gsu-two-units", &[4, 6, 8, 9]),
@@ -8481,9 +8492,12 @@ const SCOPE_ROWS: [(&str, &[u64]); 11] = [
 /// section 6, the units behind, the application and the options are those
 /// of `SCOPE_ELEMENTS`, the whole cell of the application and the relay
 /// type. Every fixture has relays at every location that section 1.3 names:
-/// the rows of `SCOPE_ROWS`, among them the feeder of a UAT (row 4), an
-/// Element toward the Transmission system (row 6) and a relay that carries
-/// what enters the GSU (row 7, 9 or 11).
+/// the rows of `SCOPE_ROWS`, among them an Element toward the Transmission
+/// system (row 6) and a relay that carries what enters the GSU (row 7, 9 or
+/// 11), and in every plant with a synchronous unit the feeder of a UAT (row
+/// 4). The two plants of arrangement (g) have no UAT: the loss of the
+/// station service of an asynchronous plant takes no generating unit out of
+/// service (architecture 1.3 and 4.2).
 #[test]
 fn scope_arrangements_need_no_flag_and_no_override() {
     let catalog = catalog();
@@ -8624,8 +8638,15 @@ fn scope_arrangements_need_no_flag_and_no_override() {
             "{name}: the rows of section 6 that the relay locations reach"
         );
         assert!(
-            reached.contains(&4) && reached.contains(&6) && [7, 9, 11].iter().any(|row| reached.contains(row)),
-            "{name}: a relay at a UAT, on an Element toward the Transmission system and one that carries what enters the GSU"
+            reached.contains(&6) && [7, 9, 11].iter().any(|row| reached.contains(row)),
+            "{name}: a relay on an Element toward the Transmission system and one that carries what enters the GSU"
+        );
+        let synchronous = (case["project"]["nodes"].as_array().unwrap().iter())
+            .any(|node| node["component"]["type"] == json!("syncGenerator"));
+        assert_eq!(
+            reached.contains(&4),
+            synchronous,
+            "{name}: a relay at a UAT in every plant with a synchronous unit, and in no plant of asynchronous resources alone (architecture 1.3)"
         );
         assert!(
             reached.contains(&8)
@@ -8696,9 +8717,8 @@ fn scope_arrangements_need_no_flag_and_no_override() {
         }
     }
     // The calculated options of the three elements at the main transformer,
-    // of the element on its high-voltage side, of the two on the line and of
-    // the 51 of the station service transformer.
-    assert_eq!(compared, 7);
+    // of the element on its high-voltage side and of the two on the line.
+    assert_eq!(compared, 6);
 }
 
 /// The configurations in the expected block of every element of

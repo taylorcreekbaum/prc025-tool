@@ -345,13 +345,15 @@ pub struct Transformer2W {
     /// Measured loading for Option 13b (unit auxiliary transformers only).
     pub uat_measurement: Option<UatMeasurement>,
     /// Role `uat` only: node ids of the generating units (`syncGenerator`,
-    /// `asyncResource`) whose auxiliaries this transformer supplies. The
-    /// diagram cannot state this (a unit auxiliary transformer may be fed
-    /// from the generator bus or from the high-voltage bus), so it is
-    /// entered; the engine never derives it. Used only to decide whether
-    /// `uatMeasurement` was taken at a high enough output (architecture
-    /// 9.4): while it is empty Option 13b is `missingInputs`. Option 13a
-    /// does not need it.
+    /// `asyncResource`) whose auxiliaries this transformer supplies: the
+    /// units that its loss takes out of service. The diagram cannot state
+    /// this (a unit auxiliary transformer may be fed from the generator
+    /// bus or from the high-voltage bus), so it is entered; the engine
+    /// never derives it. Used only to decide whether `uatMeasurement` was
+    /// taken at a high enough output (architecture 9.4): while it is empty
+    /// Option 13b is `missingInputs`. Option 13a does not need it. A
+    /// synchronous condenser is no generating unit and is not named here
+    /// (architecture 4.2).
     pub associated_units: Vec<String>,
 }
 
@@ -364,8 +366,11 @@ pub enum TransformerRole {
     /// the standard places 0.85 per unit, and its high-voltage node gives
     /// the system nominal voltage of the generator-side options.
     Gsu,
-    /// Unit auxiliary transformer supplying the auxiliary power needed to
-    /// keep the generating unit online (Options 13a, 13b).
+    /// Unit auxiliary transformer: the loss of this transformer takes one
+    /// or more generating units out of service, directly or by a transfer
+    /// trip (Applicability 4.2.3 and its footnote; Options 13a, 13b). The
+    /// role is listed in the basis record as a selection made through an
+    /// input (`transformer-role-uat`).
     Uat,
     /// Unit or pad-mount transformer between a generating resource and the
     /// collector system, on the generator side of the GSU. Its in-service
@@ -376,10 +381,10 @@ pub enum TransformerRole {
     /// relays at or beyond it are of the interconnection class and it is not
     /// part of the ratio chain of generator-side relays.
     Interconnection,
-    /// A transformer that supplies load only (station service not needed to
-    /// keep a unit online, excitation, lighting). The role is listed in the
-    /// basis record as a selection made through an input
-    /// (`transformer-role-other`).
+    /// A transformer that supplies load only: its loss takes no generating
+    /// unit out of service (station service of a wind or solar plant,
+    /// excitation, lighting). The role is listed in the basis record as a
+    /// selection made through an input (`transformer-role-other`).
     Other,
 }
 

@@ -1642,6 +1642,9 @@
    "configurations": {
     "source": "softwareDefault",
     "state": "generated"
+   },
+   "input:transformer-role-uat": {
+    "source": "userSelected"
    }
   },
   "diagnostics": [],
@@ -2862,7 +2865,8 @@
      "assumption:strict-comparison",
      "assumption:time-delay-not-credited",
      "assumption:verdict-by-any-met-option",
-     "assumption:setting-compared-as-set"
+     "assumption:setting-compared-as-set",
+     "input:transformer-role-uat"
     ]
    },
    "r-t-h-51": {

@@ -177,7 +177,10 @@ shows says "the user" (owner's addition of 2026-12-20).
 *Arrangements evaluated automatically.* Each arrangement may have UATs, a
 two-winding or three-winding GSU, and relays at the generator terminals, on
 either side of the GSU, on the high-voltage side of a UAT and on the
-Elements that connect the GSU to the Transmission system.
+Elements that connect the GSU to the Transmission system. An asynchronous
+plant has no UAT unless the user enters one: the loss of its station
+service transformer takes no generating unit out of service, and that
+transformer has the role `other` (section 4.2; owner, 2026-12-24).
 
 | | Arrangement | Drawn as |
 | --- | --- | --- |
@@ -208,7 +211,13 @@ served by one GSU, every unit reaches the grid, and every relay location
 named above falls in rows 4 and 6 to 11 of the table of section 6. No
 arrangement needs an override and none raises a "not supported" reason or
 an Error. This is a test, not only reasoning: one fixture per arrangement,
-each with relays at every location named above (`scope-a-single-unit`,
+each with relays at every location named above that the plant has. The
+plants of (a) to (f) and (h) and the plant with the three-winding GSU
+have a UAT with a relay on its high-voltage side (row 4, Options 13a and
+13b); the two plants of (g) have none, and the relay at the auxiliary
+transformer of a synchronous condenser in an asynchronous plant is the
+fixture `m15-auxiliary-transformer-of-a-synchronous-condenser`
+(`scope-a-single-unit`,
 `scope-b-1x1-shared-bus`, `scope-c-1x1-separate-gsu`,
 `scope-d-common-hv-bus`, `scope-e-separate-interconnections`,
 `scope-f-2x1`, `scope-g-asynchronous-one-symbol`,
@@ -464,10 +473,48 @@ without a role on the high-voltage bus beside its GSU (fixture
 | Role | Meaning | Effect |
 | --- | --- | --- |
 | `gsu` | Generator step-up transformer, two-winding or three-winding. Exactly one lies between a generating unit and the grid (section 1.3). | Separates the generator side from the interconnection (section 5.5) and bounds the generator zones (section 5.4). Its high-voltage node gives the system nominal voltage of the generator-side options and is where the standard places 0.85 per unit. Its ratio is part of the ratio chain. Its impedance is used by the "b" options. |
-| `uat` | Unit auxiliary transformer needed to keep a unit online. | For all topology it is a load: on the study network its windings are not joined [Tool: register entry `uat-is-a-load`, section 5.4]. Relays at its high-voltage terminals are of class `uat` (Options 13a, 13b); relays on its low-voltage side are of class `uatLowSide`. |
+| `uat` | Unit auxiliary transformer: the loss of this transformer takes one or more generating units out of service, directly or by a transfer trip (the test below). | For all topology it is a load: on the study network its windings are not joined [Tool: register entry `uat-is-a-load`, section 5.4]. Relays at its high-voltage terminals are of class `uat` (Options 13a, 13b); relays on its low-voltage side are of class `uatLowSide`. The role is listed in the basis record as a selection made through an input (section 22.3). |
 | `collector` | Unit or pad-mount transformer between a resource and the collector system, on the generator side of the GSU. | Its ratio is part of the ratio chain. Its impedance is not used. |
 | `interconnection` | A further step-up transformer on the system side of the GSU. | Part of the Elements that connect the GSU to the Transmission system. Not part of the ratio chain of generator-side relays. |
-| `other` | Supplies load only. | None. A relay at it has no generating unit behind it and is `NotApplicable` by row 5 of section 6. The role is listed in the basis record as a selection made through an input (section 22.3). |
+| `other` | Supplies load only. A station service transformer whose loss takes no generating unit out of service has this role. | None. A relay at it has no generating unit behind it and is `NotApplicable` by row 5 of section 6. The role is listed in the basis record as a selection made through an input (section 22.3). |
+
+*`uat` or `other`: the test.* [Std] The standard applies to "Unit
+auxiliary transformer(s) (UAT) that supply overall auxiliary power
+necessary to keep generating unit(s) online" (Applicability 4.2.3, page
+1). Its footnote names station power, unit auxiliary and station service
+transformers alike and adds: "Loss of these transformers will result in
+removing the generator from service" (page 1). The name of a transformer
+therefore decides nothing. The test is what the loss of the transformer
+does [owner, 2026-12-24]:
+
+- the loss takes one or more generating units out of service, directly or
+  by a transfer trip: role `uat`;
+- the loss takes no generating unit out of service: role `other`. The
+  station service transformer of a wind or solar plant is normally of
+  this kind: its load does not follow the output of the plant, and the
+  plant stays in service without it.
+
+The tool cannot read the consequence of a loss from the diagram. The
+user enters the role, and the selection is on record in both directions:
+`input:transformer-role-uat` on the elements at the high-voltage
+terminals of the transformer (location class `uat`), `input:transformer-role-other` on the elements that have it
+in their part behind (section 22.3). The reason for a selection is
+optional and is a note of the user on that entry (`BasisNote`, section
+22.4).
+
+*The auxiliary transformer of a synchronous condenser.* [Std] The
+standard does not mention synchronous condensers. [owner, 2026-12-24]
+Where the loss of the transformer trips the condenser and that trip is
+transferred to the generation, so that generating units go out of
+service, the role is `uat`. Where the loss removes only the reactive
+capability of the station, the standard does not decide, and the user
+selects `uat` or `other`. With the role `uat` the relay at the
+high-voltage terminals is evaluated under Option 13a. Option 13b needs
+generating units named in `associatedUnits` (section 9.4), and a
+condenser is no generating unit (section 4.1, item 6). The user names
+there the generating units that the loss takes out of service, with a
+measurement taken while they ran at their Real Power basis; with no
+unit named Option 13b is `missingInputs` and Option 13a decides.
 
 Checks: `two-gsu-in-series`, `no-gsu-on-path` (section 5.5, further rules 2
 and 3), `transformer-role-suspect`
@@ -5997,7 +6044,8 @@ an input like any other: it is reported with its provenance in
 
 | `id` | `title` | `statement` | `fields` | `reference` |
 | --- | --- | --- | --- | --- |
-| `transformer-role-other` | Transformer that supplies load only | The user gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit. | `component.role` of a transformer | Design rules, section 4.2 |
+| `transformer-role-uat` | Transformer entered as a unit auxiliary transformer | The user gave this transformer the role of a unit auxiliary transformer: its loss takes one or more generating units out of service, directly or by a transfer trip. A relay at its high-voltage terminals is evaluated under Options 13a and 13b. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
+| `transformer-role-other` | Transformer that supplies load only | The user gave this transformer the role of a transformer that supplies load only: its loss takes no generating unit out of service. It is no unit auxiliary transformer and is no part of the path of a generating unit. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
 | `impedance-resistance` | Resistance of an impedance entered as Z only | For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation. | `component.impedance.entry.resistance`; for a three-winding transformer `component.z12.entry.resistance`, `component.z13.entry.resistance`, `component.z23.entry.resistance` | Design rules, section 8.4 (design decision D3) |
 | `elected-mw` | Real Power elected for a synchronous unit | The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error. | `component.electedMw` of a synchronous unit | Attachment 1, Generators; design rules, section 4.1, item 2 |
 | `reported-mva` | Reported capability of an asynchronous resource | The user entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate. | `component.reportedMva` of an asynchronous resource | Attachment 1, Generators; design rules, section 4.1, item 3 |
@@ -6026,6 +6074,7 @@ an input like any other: it is reported with its provenance in
 
 | `id` | Value in `state` | Entered reference | Elements that use it |
 | --- | --- | --- | --- |
+| `transformer-role-uat` | `uat` | none | Every element of the location class `uat` (section 5.5) with the transformer among the UATs of the element (section 5.4, item 6), whatever application an override selects. |
 | `transformer-role-other` | `other` | none | Every element with a winding of the transformer in its part behind (section 5.4, item 6). |
 | `impedance-resistance` | `typicalXOverR` with the cooling class (`typicalXOverR/onaf`), or `pureReactance` | none | Every element with a calculated voltage that uses the impedance (sections 8.5 and 8.6). |
 | `elected-mw` | The elected MW | `capabilityReference` and `capabilityDate` of the unit; without them `info.capabilityReference` | Every element with the unit among its relevant units (section 7, item 7) or among the associated units of one of its UATs (section 9.4). |

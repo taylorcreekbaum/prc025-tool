@@ -5382,6 +5382,7 @@ fn applied_keys(element: &ElementResult, study: &Project) -> Vec<String> {
             && derivation.is_some_and(|d| d.split == Some(SplitOutcome::BothSidesReachGrid)),
         "choice:parallel-export-paths",
     );
+    name(!element.uats.is_empty(), "input:transformer-role-uat");
     name(
         behind.iter().any(|node| node == "sst"),
         "input:transformer-role-other",
@@ -5851,6 +5852,7 @@ pub fn full_evaluation() -> Evaluation {
         .cloned()
         .collect();
     record.extend([
+        input_entry("transformer-role-uat", "uat1=uat", ""),
         input_entry("transformer-role-other", "sst=other", ""),
         input_entry("impedance-resistance", "t1=typicalXOverR/ofaf", ""),
         input_entry(

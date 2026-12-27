@@ -157,10 +157,10 @@ TEXTS = {
                  " relays at the main transformer have both. The elements at the main"
                  " transformer and on the line carry the same settings as in"
                  " scope-g-asynchronous-by-feeder and get the same application and the same"
-                 " limits. The station service transformer on the collector bus is drawn with"
-                 " the role uat: the 51 on its high-voltage side has no generating unit behind"
-                 " it (row 4) and is held against Option 13a; no measurement is entered and"
-                 " Option 13b is missingInputs. Every element is Compliant." + COMMON,
+                 " limits. The plant has no unit auxiliary transformer: the loss of the"
+                 " station service of a wind plant takes no generating unit out of service"
+                 " (architecture 4.2), so no relay of this plant is held against Option 13a"
+                 " or 13b. Every element is Compliant." + COMMON,
     },
     "scope-g-asynchronous-by-feeder": {
         "title": "Arrangement (g): the same wind plant drawn by collector feeder",
@@ -177,8 +177,7 @@ TEXTS = {
                  " for one configuration. The relays at the main transformer and on the line"
                  " have the same application and the same limits as in the drawing with one"
                  " symbol: gsuAsync with Options 10 to 12, interconnectionAsync with Options 17"
-                 " to 19; so has the 51 of the station service transformer, row 4 with Option"
-                 " 13a. Every element is Compliant." + COMMON,
+                 " to 19. Every element is Compliant." + COMMON,
     },
     "scope-h-hybrid-shared-bus": {
         "title": "Arrangement (h): gas turbine and battery storage on one generator bus and one"

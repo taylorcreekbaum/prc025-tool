@@ -1591,6 +1591,9 @@
     "source": "softwareDefault",
     "state": "generated"
    },
+   "input:transformer-role-uat": {
+    "source": "userSelected"
+   },
    "input:capability-curve-interpolation": {
     "source": "userSelected"
    }
@@ -2816,7 +2819,8 @@
      "assumption:strict-comparison",
      "assumption:time-delay-not-credited",
      "assumption:verdict-by-any-met-option",
-     "assumption:setting-compared-as-set"
+     "assumption:setting-compared-as-set",
+     "input:transformer-role-uat"
     ]
    },
    "r-gsu-h-51": {

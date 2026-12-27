@@ -1043,11 +1043,18 @@ struct BasisInputRow {
 /// The closed list, in the order of the table of architecture 22.3.
 const BASIS_INPUTS: &[BasisInputRow] = &[
     BasisInputRow {
+        id: "transformer-role-uat",
+        title: "Transformer entered as a unit auxiliary transformer",
+        statement: "The user gave this transformer the role of a unit auxiliary transformer: its loss takes one or more generating units out of service, directly or by a transfer trip. A relay at its high-voltage terminals is evaluated under Options 13a and 13b.",
+        fields: &["component.role"],
+        reference: "PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2",
+    },
+    BasisInputRow {
         id: "transformer-role-other",
         title: "Transformer that supplies load only",
-        statement: "The user gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.",
+        statement: "The user gave this transformer the role of a transformer that supplies load only: its loss takes no generating unit out of service. It is no unit auxiliary transformer and is no part of the path of a generating unit.",
         fields: &["component.role"],
-        reference: "Design rules, section 4.2",
+        reference: "PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2",
     },
     BasisInputRow {
         id: "impedance-resistance",

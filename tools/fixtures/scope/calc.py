@@ -897,6 +897,8 @@ def evaluate_element(net, generated, relay_id, element, register_order, input_or
         basis.add("assumption:capability-in-multiples-of-basis-current")
         basis.add("input:capability-curve-interpolation")
     assert relay["preset"] == ""
+    if d["locationClass"] == "uat":
+        basis.add("input:transformer-role-uat")
     for unit in set(relevant) | {a for u in d["uats"] for a in net.comp(u)["associatedUnits"]}:
         c = net.comp(unit)
         if c["type"] == "syncGenerator" and c["electedMw"] is not None:

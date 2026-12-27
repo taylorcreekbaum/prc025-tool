@@ -486,10 +486,12 @@ CURVE_BESS = {"points": [{"timeS": 0.0, "multiple": 1.5}, {"timeS": 10.0, "multi
 LTC = {"winding": "hv", "minKv": 207.0, "maxKv": 253.0}
 
 
-def _wind_main(p, units):
+def _wind_main(p):
     """The main transformer, the collector bus with its reactive devices
     and the relays at the main transformer and on the line: the same in
-    both drawings of the wind plant."""
+    both drawings of the wind plant. The plant has no unit auxiliary
+    transformer: the loss of the station service of a wind plant takes
+    no generating unit out of service (architecture 1.3 and 4.2)."""
     p.grid("grid", "Transmission system", 230, 0, 0)
     p.line("line1", "Line 1", 230, "21 mi", 0, 60)
     p.breaker("brk-l1", "52-L1", 0, 120)
@@ -502,11 +504,6 @@ def _wind_main(p, units):
     p.bus("bus-coll", "34.5 kV collector bus", 34.5, 0, 440)
     p.reactive("cap", "Capacitor bank", "capacitorBank", 12, -320, 500)
     p.reactive("statcom", "STATCOM", "statcom", 8, -220, 500)
-    p.ct("ct-sst", "CT-SST", 50, 320, 500, DRAWING)
-    p.t2("sst", "Station service transformer", "uat", 1.5, 34.5, 0.48, 1.5, z_xr(5.75, 6),
-         320, 560, vector="Dyn1", associated=list(units))
-    p.bus("bus-ss", "480 V station service bus", 0.48, 320, 620)
-    p.load("ss", "Station service", 1.0, 320, 680)
     p.vt("vt-coll", "VT-COLL", 34500, 115, -120, 440, DRAWING)
     p.vt("vt-hv", "VT-HV", 230000, 115, -120, 220, DRAWING)
     p.chain("grid.t", "line1", "brk-l1", "ct-line", "bus-hv")
@@ -514,9 +511,6 @@ def _wind_main(p, units):
     p.chain("mt.lv", "ct-mt-l", "bus-coll")
     p.wire("bus-coll", "cap.t")
     p.wire("bus-coll", "statcom.t")
-    p.chain("bus-coll", "ct-sst", "sst.hv")
-    p.wire("sst.lv", "bus-ss")
-    p.wire("bus-ss", "ss.t")
     p.wire("vt-coll.p", "bus-coll")
     p.wire("vt-hv.p", "bus-hv")
 
@@ -534,14 +528,11 @@ def _wind_main_relays(p):
         e21("r-line-21", "21", 18.0, "secondaryOhms", 80),
         e67("r-line-67", "67", 3.9, "secondaryAmps"),
     ], SETTINGS, DATE, model="Line protection")
-    p.relay("r-sst", "R-SST", 620, 560, "ct-sst", None, [
-        e51("r-sst-51", "51", 4.5, "secondaryAmps"),
-    ], SETTINGS, DATE, model="Overcurrent protection")
 
 
 def scope_g_one():
     p = Project("Example plant (g): wind plant drawn with one symbol")
-    _wind_main(p, ["wtg"])
+    _wind_main(p)
     p.ct("ct-f", "CT-F", 3000, 0, 500, DRAWING)
     p.line("feeder", "Collector feeders", 34.5, "equivalent", 0, 560)
     p.t2("tc", "Turbine transformers", "collector", 132, 34.5, 0.69, 132, z_xr(6.0, 8), 0, 620,
@@ -560,7 +551,7 @@ def scope_g_one():
 
 def scope_g_feeders():
     p = Project("Example plant (g): wind plant drawn by collector feeder")
-    _wind_main(p, ["wtg1", "wtg2", "wtg3"])
+    _wind_main(p)
     for n, (count, x) in enumerate(((14, -160), (14, 0), (12, 160)), start=1):
         mva = 3.3 * count
         p.ct(f"ct-f{n}", f"CT-F{n}", 1200, x, 500, DRAWING)
