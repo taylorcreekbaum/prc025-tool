@@ -2984,7 +2984,7 @@ of section 19.3, item 4.
 ### 12.2 The test
 
 For an option with limit `Z_lim` (magnitude `|Z_lim|` in primary ohms,
-angle `theta`, section 9.3):
+angle `theta`, section 9.4):
 
 1. `O` = the set of `rho >= 0` for which the point `rho` at angle `theta`
    lies in the operating region, its boundary included (section 12.1). It
@@ -3008,7 +3008,9 @@ relay ohm to primary ohms, after the comparison. No comparison is made in
 relay ohms, so the rule for a setting equal to its limit cannot give one
 answer in one plane and another in the other. For the orientation
 *reversed* the ray at `theta - 180` degrees is tested on the
-characteristic as entered, which is the same test as turning the region.
+characteristic as entered, which is the same test as turning the region;
+a characteristic turned by the angle of a delta CT conversion (section
+11.2) is tested in the same way, along the ray turned back by that angle.
 
 Reason: [Std] the element must be set less than the impedance of the
 option's load. Every lighter load at the same power factor has a larger
