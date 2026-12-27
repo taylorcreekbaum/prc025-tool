@@ -14,9 +14,11 @@
 //!   the ray with every boundary (architecture 12.2, steps 1 and 2).
 //! - [`Characteristic::compare_with_limit`] makes the comparison of
 //!   architecture 12.2 step 3 by the rule of architecture 10.2.
-//! - [`Characteristic::max_reach_at_mta`] is the formula at the end of
-//!   architecture 12.2 and [`reach_bound`] the search of architecture 10.2
-//!   for `Limit.inSettingUnit`.
+//! - [`Characteristic::max_reach_at_mta`] is `Limit.maxReachAtMta` of
+//!   architecture 12.2, the formula for the circle alone over the rays of
+//!   the orientations that are tested, and [`reach_bound`] the search of
+//!   architecture 10.2 for `Limit.inSettingUnit`, with the whole
+//!   characteristic.
 //! - [`Characteristic::is_reshaped`] is the comparison of architecture 12.3.
 //! - [`Characteristic::operates_for_export_when_reversed`] answers the
 //!   question of architecture 12.1 for an element directional toward the
@@ -42,7 +44,7 @@
 //!   *reversed* orientation of architecture 12.1, the angle of delta CTs of
 //!   architecture 11.2) is the test of the characteristic as entered along
 //!   the ray at `theta - a`. Plot geometry is turned with
-//!   [`CharacteristicPlot::transformed`].
+//!   [`CharacteristicPlot::turned`].
 //! - **Boundaries.** The operating region holds its boundary (architecture
 //!   12.1): the element operates on the outline of its shape and on its
 //!   blinders, and the load region holds none of its own boundary, neither
@@ -401,7 +403,8 @@ pub struct Polyline {
 }
 
 /// Geometry of one characteristic for the R-X plot (architecture 17.5), in
-/// the plane and the ohms of the characteristic unless transformed.
+/// the plane and the ohms of the characteristic, as entered unless turned
+/// ([`CharacteristicPlot::turned`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CharacteristicPlot {
     /// Outline of the shape as set, before blinders and load encroachment

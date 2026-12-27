@@ -1330,14 +1330,20 @@ pub struct Limit {
     /// comparison is met in every configuration evaluated for the option,
     /// for a reach or a control voltage the largest. A setting equal to it
     /// meets the option. A bound, not a setting: the tool does not know
-    /// the setting steps of a relay. Empty for Option 5b and for a
-    /// distance characteristic without `max_reach_at_mta`, where the
-    /// requirement is no single number.
+    /// the setting steps of a relay. For a distance element: the bound on
+    /// `reach` of a mho that contains the origin, found with the whole
+    /// characteristic in every orientation that is tested. Empty for
+    /// Option 5b and for a distance characteristic for which architecture
+    /// 10.2 gives no bound, where the requirement is no single number.
     pub in_setting_unit: String,
     /// Distance: angle of the load, degrees.
     pub load_angle_deg: Option<Quantity>,
-    /// Distance, mho shapes only: largest forward reach along the maximum
-    /// torque angle that meets the limit, at the relay terminals.
+    /// Distance, a mho that contains the origin only: the largest forward
+    /// reach along the maximum torque angle for which the circle alone,
+    /// without blinders and load encroachment, meets the limit in every
+    /// orientation that is tested, at the relay terminals (architecture
+    /// 12.2). Every forward reach below it meets the limit; the value
+    /// itself does not.
     pub max_reach_at_mta: Option<Quantity>,
     /// The requirement as a sentence, e.g.
     /// `The reach must be less than 7.793 ohm sec at 85.00 deg.`
@@ -1379,10 +1385,12 @@ pub struct RestraintOutcome {
 #[ts(export)]
 pub struct CharacteristicOutcome {
     /// Distance: intervals of |Z| on the load-angle ray for which the
-    /// element operates, relay ohms.
+    /// element operates, their end points included, relay ohms. The test
+    /// is made in primary ohms (architecture 12.2); these are the same
+    /// lengths at the relay terminals.
     pub operating_intervals: Vec<ReachInterval>,
     /// Distance: largest |Z| on the load-angle ray for which the element
-    /// operates.
+    /// operates, relay ohms; 0 where it does not operate on the ray.
     pub reach_at_load_angle: Option<Quantity>,
     /// Distance: the orientation of the characteristic that gave
     /// `operating_intervals` and `reach_at_load_angle` (architecture 12.1).

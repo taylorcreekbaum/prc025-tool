@@ -649,7 +649,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "distance-tested-along-load-ray",
         topic: T::DistanceElements,
         title: "Test of a distance characteristic",
-        statement: "A distance element is tested along the ray at the load angle of the option. It must not operate at any impedance on that ray from the limit outward. For a mho characteristic through the origin this is the formula of the standard's examples. An offset, a lens angle, blinders and load encroachment are part of the characteristic and are tested as entered. No other load level and no other power factor is tested. A warning says when the governing option is met only by such a shape, or by a quadrilateral or polygon characteristic.",
+        statement: "A distance element is tested along the ray at the load angle of the option, in primary ohms. It must not operate at any impedance on that ray from the limit outward. For a mho characteristic through the origin this is the formula of the standard's examples. An offset, a lens angle, blinders and load encroachment are part of the characteristic and are tested as entered. A point on the boundary of the characteristic counts as a point where the element operates, and a load exactly on a limit of a load-encroachment region is not blocked. No other load level and no other power factor is tested. A warning says when the governing option is met only by such a shape, or by a quadrilateral or polygon characteristic.",
         origin: O::EngineeringJudgement,
         reference: "Application Guidelines, example calculations for Options 1a and 1b, pages 60 and 64 (Eq. 8 and Eq. 23), and page 34 (reshaped characteristics); design rules, sections 12.1, 12.2 and 12.3",
         effect: E::Neutral,

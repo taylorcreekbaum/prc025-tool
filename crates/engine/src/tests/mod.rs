@@ -2902,6 +2902,102 @@ fn curve_field_rules_are_those_of_the_rules() {
     assert!(text.contains("`10^4 x 10^5 / (0.001 x 2.2 x 10^-16)`, about `4.5 x 10^27` s"));
 }
 
+/// The settings of a distance element carry in the catalogue the ranges of
+/// the table of architecture 19.3, item 10, and the table lists every one
+/// of them, in the order of the catalogue. Every hard range has both
+/// bounds, so that every characteristic can be built (architecture 12.1).
+#[test]
+fn distance_field_rules_are_those_of_the_rules() {
+    let fields = catalog().fields;
+    let section = rules_between("### 19.3 Field rules", "## 20. File format and migration");
+    let starts = [
+        "| `function.reach`",
+        "| `function.offset`",
+        "| `function.polygon[]",
+        "| `function.resistiveReach`",
+        "| `function.mtaDeg`",
+        "| `function.comparatorAngleDeg`",
+        "| `function.blinders.",
+        "| `function.loadEncroachment.",
+    ];
+    let rows: Vec<Vec<&str>> = section
+        .lines()
+        .filter(|line| starts.iter().any(|start| line.starts_with(start)))
+        .map(cells)
+        .collect();
+    assert_eq!(rows.len(), 14);
+    let number = |text: &str| -> f64 {
+        text.parse()
+            .unwrap_or_else(|_| panic!("\"{text}\" is not a number"))
+    };
+    // "A to B": both bounds allowed. "above A, below B": neither allowed.
+    let hard = |text: &str| -> (f64, bool, f64, bool) {
+        if let Some(rest) = text.strip_prefix("above ") {
+            let (min, max) = rest
+                .split_once(", below ")
+                .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
+            (number(min), false, number(max), false)
+        } else {
+            let (min, max) = text
+                .split_once(" to ")
+                .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
+            (number(min), true, number(max), true)
+        }
+    };
+    // The table holds the fields of the element type `distance`, all of
+    // them and no other, in the order of the catalogue.
+    let listed: Vec<&str> = rows.iter().map(|row| code_names(row[0])[0]).collect();
+    let in_catalogue: Vec<&str> = fields
+        .iter()
+        .filter(|f| f.kind == "distance")
+        .map(|f| f.path.as_str())
+        .collect();
+    assert_eq!(listed, in_catalogue);
+    for row in &rows {
+        let path = code_names(row[0])[0];
+        let rule = fields
+            .iter()
+            .find(|f| f.kind == "distance" && f.path == path)
+            .unwrap_or_else(|| panic!("no field rule for {path}"));
+        assert_eq!(rule.scope, FieldScope::Element, "{path}");
+        assert_eq!(
+            rule.unit,
+            if row[1] == "none" { "" } else { row[1] },
+            "{path}"
+        );
+        let (min, min_inclusive, max, max_inclusive) = hard(row[2]);
+        assert_eq!(
+            (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive),
+            (Some(min), min_inclusive, Some(max), max_inclusive),
+            "{path}"
+        );
+        let usual = match row[3] {
+            "none" => (None, None),
+            text => {
+                let (low, high) = text.split_once(" to ").expect("usual range");
+                (Some(number(low)), Some(number(high)))
+            }
+        };
+        assert_eq!((rule.usual_min, rule.usual_max), usual, "{path}");
+        assert!(rule.allowed.is_empty(), "{path}");
+    }
+    // What the text of item 10 says of the ranges: every reach is greater
+    // than 0, and no line of a characteristic is parallel to the R axis.
+    for rule in fields.iter().filter(|f| f.kind == "distance") {
+        if rule.path.ends_with("each") {
+            assert!(rule.min.unwrap() > 0.0, "{}", rule.path);
+        }
+    }
+    for path in ["function.mtaDeg", "function.blinders.angleDeg"] {
+        let rule = fields
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("no field rule for {path}"));
+        assert_eq!((rule.min, rule.max), (Some(1.0), Some(90.0)), "{path}");
+    }
+    assert!(flat(section).contains("between `10^-100` and `10^100`"));
+}
+
 #[test]
 fn field_specs_name_existing_fields() {
     let components: Vec<Value> = default_components()

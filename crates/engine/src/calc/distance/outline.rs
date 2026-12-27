@@ -997,11 +997,7 @@ impl Characteristic {
             match load.front {
                 Front::Arc(reach) if reach < clip => {
                     let mut points = vec![upper];
-                    points.extend(arc_by_degrees(
-                        reach,
-                        load.positive_deg,
-                        load.negative_deg,
-                    ));
+                    points.extend(arc_by_degrees(reach, load.positive_deg, load.negative_deg));
                     points.push(lower);
                     load_encroachment.push(open(points));
                 }
@@ -1088,8 +1084,9 @@ impl CharacteristicPlot {
     /// Errors: [`Argument::RotationDeg`] when the angle is not finite.
     pub fn turned(&self, rotation_deg: f64) -> Result<CharacteristicPlot, DistanceError> {
         let turn = unit(checked_angle(rotation_deg, Argument::RotationDeg)?);
-        let all =
-            |lines: &[Polyline]| -> Vec<Polyline> { lines.iter().map(|l| l.turned_by(turn)).collect() };
+        let all = |lines: &[Polyline]| -> Vec<Polyline> {
+            lines.iter().map(|l| l.turned_by(turn)).collect()
+        };
         Ok(CharacteristicPlot {
             characteristic: all(&self.characteristic),
             operating_region: all(&self.operating_region),

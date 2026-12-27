@@ -227,53 +227,72 @@ impl Characteristic {
         }
     }
 
-    /// `Limit.maxReachAtMta` of architecture 12.2 for the limit `limit`
-    /// (`z = |Z_lim|`) at the angle `theta_deg` (degrees), for a `mho` that
-    /// contains the origin:
+    /// `Limit.maxReachAtMta` of architecture 12.2 for a `mho` that contains
+    /// the origin: the largest forward reach for which the circle alone,
+    /// without blinders and load encroachment, would meet every limit of
+    /// `limits`. Every forward reach below the value meets them; the value
+    /// itself does not. On one ray, with `z = |Z_lim|`, `o` the reverse
+    /// reach (0 through the origin) and `d` the angle between the line at
+    /// the maximum torque angle and the ray:
     ///
     /// ```text
     /// max forward reach at MTA = z x (z + o cos d) / (z cos d + o)
     /// ```
     ///
-    /// with `d = MTA - theta` and `o` the reverse reach (0 through the
-    /// origin). It is the forward reach at which the circle on the diameter
-    /// from `Z_R` (kept as set) to `Z_F` passes through the limit point.
-    /// Blinders and load encroachment are not part of the formula. For the
-    /// reversed orientation pass `theta_deg - 180`, as for
-    /// [`Characteristic::ray_test`].
+    /// It is the forward reach at which the circle on the diameter from
+    /// `Z_R` (kept as set) to `Z_F` passes through the limit point.
     ///
-    /// `None`, as architecture 12.2 has it: the shape is not `mho`, the
-    /// circle does not contain the origin, or the formula has no finite
-    /// value greater than zero (`z cos d + o <= 0`: no forward reach takes
-    /// the circle to the limit point; `z + o cos d <= 0`: the reverse reach
-    /// alone reaches it). The comparison of
-    /// [`Characteristic::compare_with_limit`] decides the option either
-    /// way.
+    /// - `limits`: the limit with the angle of its ray in the plane of the
+    ///   characteristic as entered, one entry for each orientation that is
+    ///   tested (architecture 12.1): `theta` as entered, `theta - 180`
+    ///   reversed, both for an element without a stated direction.
     ///
-    /// Errors: [`Argument::ThetaDeg`] when the angle is not finite;
-    /// [`Argument::Limit`] when the limit is not finite, not greater than
+    /// The three cases of architecture 12.2 on a ray:
+    /// 1. `z + o cos d > 0` and `z cos d + o > 0`: the value of the formula.
+    /// 2. `z + o cos d > 0` and `z cos d + o <= 0`: every forward reach
+    ///    meets the limit on this ray, which sets no bound.
+    /// 3. Otherwise the reverse reach alone reaches the limit: no forward
+    ///    reach meets it.
+    ///
+    /// The result is the smallest value of the rays. `None`, as
+    /// architecture 12.2 has it: the shape is not `mho`, the circle does
+    /// not contain the origin, `limits` is empty, case 3 holds on a ray, or
+    /// no ray sets a bound. A value beyond double precision (a reverse
+    /// reach next to the smallest double under a ray at 90 degrees from the
+    /// maximum torque angle) sets no bound either. The comparison of
+    /// [`Characteristic::compare_with_limit`] decides the option in every
+    /// case.
+    ///
+    /// Errors: [`Argument::ThetaDeg`] when an angle is not finite;
+    /// [`Argument::Limit`] when a limit is not finite, not greater than
     /// zero or outside `1e-100` to `1e100` ohms.
-    pub fn max_reach_at_mta(
-        &self,
-        theta_deg: f64,
-        limit: f64,
-    ) -> Result<Option<f64>, DistanceError> {
-        let z = checked_magnitude(limit, Argument::Limit)?;
-        let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
+    pub fn max_reach_at_mta(&self, limits: &[LimitOnRay]) -> Result<Option<f64>, DistanceError> {
+        let mut rays = Vec::with_capacity(limits.len());
+        for entry in limits {
+            let z = checked_magnitude(entry.limit, Argument::Limit)?;
+            let theta = checked_angle(entry.theta_deg, Argument::ThetaDeg)?;
+            rays.push((z, theta));
+        }
         let Some((axis, o)) = self.mho_around_origin() else {
             return Ok(None);
         };
-        let (_, cos_d) = Ray::at(theta).angle_to(axis);
-        let numerator = z + o * cos_d;
-        let denominator = z * cos_d + o;
-        if !(numerator > 0.0 && denominator > 0.0) {
-            return Ok(None);
+        let mut smallest: Option<f64> = None;
+        for (z, theta) in rays {
+            let (_, cos_d) = Ray::at(theta).angle_to(axis);
+            let numerator = z + o * cos_d;
+            let denominator = z * cos_d + o;
+            if numerator <= 0.0 {
+                return Ok(None);
+            }
+            if denominator <= 0.0 {
+                continue;
+            }
+            let reach = z * numerator / denominator;
+            if reach.is_finite() {
+                smallest = Some(smallest.map_or(reach, |least| least.min(reach)));
+            }
         }
-        // An offset next to the smallest double under a ray at 90 degrees
-        // from the MTA gives a quotient beyond double precision: no reach
-        // is the bound then.
-        let reach = z * numerator / denominator;
-        Ok(reach.is_finite().then_some(reach))
+        Ok(smallest)
     }
 
     /// The question of architecture 12.3 for the limit `limit` at the angle
@@ -286,7 +305,9 @@ impl Characteristic {
     /// architecture 10.2. `characteristic-reshaped` is raised when this is
     /// true for the governing option and that option is met.
     ///
-    /// Errors: as [`Characteristic::max_reach_at_mta`].
+    /// Errors: [`Argument::ThetaDeg`] when the angle is not finite;
+    /// [`Argument::Limit`] when the limit is not finite, not greater than
+    /// zero or outside `1e-100` to `1e100` ohms.
     pub fn is_reshaped(&self, theta_deg: f64, limit: f64) -> Result<bool, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
         let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;

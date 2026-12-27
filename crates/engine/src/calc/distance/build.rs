@@ -282,8 +282,12 @@ impl Problems {
 ///
 /// Every value in these ranges is evaluated: with them and with a factor
 /// the kernel accepts, every centre, radius, width and corner is a finite
-/// number with all its digits, and the kernel holds no path of its own for
-/// a setting that is in its range and cannot be represented.
+/// number, every reach with all its digits, and the kernel holds no path
+/// of its own for a setting that is in its range and cannot be
+/// represented. An offset or a polygon coordinate nearer to 0 than some
+/// `1e-200` can lose digits toward 0 in the multiplication by the factor;
+/// no point moves by an amount that any comparison can see, and a polygon
+/// whose points fall together is refused.
 ///
 /// Polygon (rule between fields of architecture 19.3, item 4): a point
 /// entered again right after itself, the first point entered again at the
@@ -425,7 +429,11 @@ fn round(settings: &DistanceSettings, lens: bool, problems: &mut Problems) -> Op
 fn quadrilateral(settings: &DistanceSettings, problems: &mut Problems) -> Option<BuiltShape> {
     let reach = problems.length(settings.reach, DistanceField::Reach, REACH);
     let offset = problems.length(settings.offset, DistanceField::Offset, REVERSE_REACH);
-    let resistive = problems.length(settings.resistive_reach, DistanceField::ResistiveReach, REACH);
+    let resistive = problems.length(
+        settings.resistive_reach,
+        DistanceField::ResistiveReach,
+        REACH,
+    );
     let mta = problems.angle(settings.mta_deg, DistanceField::MtaDeg, LINE_ANGLE);
     let (reach, offset, resistive, mta_deg) = (reach?, offset?, resistive?, mta?);
     // A line inclined at MTA through (r, 0) lies at the distance

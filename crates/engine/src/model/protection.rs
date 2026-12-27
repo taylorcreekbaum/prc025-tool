@@ -353,8 +353,9 @@ pub enum Direction {
     /// element is outside the standard: `NotApplicable`, reason
     /// `directional-toward-generation`. A distance element is tested with
     /// its characteristic turned by 180 degrees (a reverse offset reaches
-    /// into the load direction) and is `NotApplicable` only when it cannot
-    /// operate anywhere on the load ray (architecture 12.1).
+    /// into the load direction) and is `NotApplicable` only when the
+    /// turned operating region, its boundary included, has no point with
+    /// R > 0 and X >= 0 (architecture 12.1).
     TowardGeneration,
     /// Unit auxiliary transformer class only: looks into the transformer,
     /// toward the auxiliary load.
@@ -657,7 +658,10 @@ pub enum ElementFunction {
 /// Phase distance element settings. All impedances are in `unit`. The
 /// geometry is defined in the element's own forward direction; results are
 /// plotted with power flowing toward the Transmission system as +R
-/// (architecture 12).
+/// (architecture 12). The characteristic is converted to primary ohms and
+/// tested there (architecture 12.1 and 12.2). Every number has the hard
+/// range of architecture 19.3, item 10: a reach from 0.000001 to 1000000,
+/// a signed length within the same magnitude.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -690,15 +694,18 @@ pub struct DistanceSettings {
     pub resistive_reach: Option<f64>,
     pub unit: ImpedanceUnit,
     /// Maximum torque angle (characteristic angle), degrees from the +R
-    /// axis, 0 < angle <= 90.
+    /// axis, 1 to 90.
     pub mta_deg: Option<f64>,
-    /// Lens only: comparator limit angle in degrees. 90 gives the circle,
-    /// less than 90 a lens, more than 90 a tomato. The element operates for
-    /// Z where the angle between (Z_forward - Z) and (Z - Z_reverse) is
-    /// smaller than this value.
+    /// Lens only: comparator limit angle in degrees, 1 to 179. 90 gives
+    /// the circle, less than 90 a lens, more than 90 a tomato. The element
+    /// operates for Z where the angle between (Z_forward - Z) and
+    /// (Z - Z_reverse) is not larger than this value: the boundary belongs
+    /// to the operating region (architecture 12.1).
     pub comparator_angle_deg: Option<f64>,
     /// Polygon only: corners of the operating characteristic in order, in
-    /// `unit`, closed automatically.
+    /// `unit`, closed automatically. At least three points that enclose an
+    /// area; no two edges cross, touch or lie on each other (architecture
+    /// 19.3, item 4).
     pub polygon: Vec<ImpedancePoint>,
     /// Load-encroachment function that blocks the element.
     pub load_encroachment: Option<LoadEncroachment>,
@@ -775,25 +782,29 @@ pub struct ImpedancePoint {
 
 /// Load-encroachment function, forward (export) load region only. The
 /// distance element is blocked while the measured impedance is inside the
-/// load region. Lengths are in the unit of the distance element.
+/// load region. Lengths are in the unit of the distance element. The
+/// limits of the load region do not belong to it: an impedance exactly on
+/// its near boundary or on one of its angle limits is not blocked
+/// (architecture 12.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[ts(export)]
 pub enum LoadEncroachment {
-    /// Load region: |Z| > `reach` and `negative_angle_deg` <= angle(Z) <=
+    /// Load region: |Z| > `reach` and `negative_angle_deg` < angle(Z) <
     /// `positive_angle_deg`.
     #[serde(rename_all = "camelCase")]
     ImpedanceArc {
         #[serde(default)]
         reach: Option<f64>,
-        /// Upper angle limit, degrees from +R (positive).
+        /// Upper angle limit, degrees from +R: above 0, below 90.
         #[serde(default)]
         positive_angle_deg: Option<f64>,
-        /// Lower angle limit, degrees from +R (zero or negative).
+        /// Lower angle limit, degrees from +R: -90 to 0.
         #[serde(default)]
         negative_angle_deg: Option<f64>,
     },
-    /// Load region: R > `resistive_reach` and |angle(Z)| <= `angle_deg`.
+    /// Load region: R > `resistive_reach` and |angle(Z)| < `angle_deg`
+    /// (above 0, below 90 degrees).
     #[serde(rename_all = "camelCase")]
     ResistiveReach {
         #[serde(default)]
@@ -804,6 +815,7 @@ pub enum LoadEncroachment {
 }
 
 /// A pair of parallel straight blinders, symmetrical about the origin.
+/// The two lines belong to the operating region (architecture 12.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -811,7 +823,7 @@ pub struct Blinders {
     /// Distance of each blinder from the origin, measured as `measure`
     /// says, in the unit of the distance element.
     pub resistive_reach: Option<f64>,
-    /// Inclination of the blinders, degrees from the +R axis.
+    /// Inclination of the blinders, degrees from the +R axis, 1 to 90.
     pub angle_deg: Option<f64>,
     pub measure: BlinderMeasure,
 }

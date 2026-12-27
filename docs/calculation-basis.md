@@ -548,10 +548,13 @@ For a voltage-restrained element decided at the voltage of the option
 pickup. Example: `I_lim` = 42991.15 A and a restraint multiplier of 0.90
 give a bound of 47768 A (42991.15 / 0.90 = 47767.9 A), not 42992 A.
 
-For a distance element the bound is on the reach, with the offset and the
-angles as entered. It is given for a mho characteristic that contains the
-origin. For other shapes and for Option 5b the requirement is not a single
-number; the statement of the limit and the plot give it.
+For a distance element the bound is on the reach, with the offset, the
+angles, blinders and load encroachment as entered. It is given for a mho
+characteristic that contains the origin and is found with the whole
+characteristic, in every orientation that is tested (section 3.6). Where
+no reach or every reach meets the option, for other shapes and for Option
+5b the requirement is not a single number; the statement of the limit and
+the plot give it.
 
 The separate document "Recommendations" of the tool prints these bounds.
 It carries the notice that they are limits for relay loadability under
@@ -1062,15 +1065,36 @@ distance characteristic"; Rules 12]:
 
 ```
 rho_max = the largest distance from the origin, along the ray at the
-          angle theta, of a point inside the operating characteristic
+          angle theta, of a point of the operating characteristic,
+          its boundary included
 met when  rho_max < abs(Z_lim)
 ```
 
 - The characteristic is built from the settings as entered: mho (with
   forward reach and reverse offset), lens, quadrilateral or polygon, then
   cut by blinders and by load encroachment where they are set.
-- `rho_max` and `abs(Z_lim)` in the same ohms. `rho_max` is 0 when the ray
-  does not enter the characteristic.
+- `rho_max` and `abs(Z_lim)` in primary ohm: every reach, offset and
+  polygon point is converted once (section 2.3), and the comparison and
+  the margin are formed in primary ohm like every comparison of section
+  2.6. The reach along the ray is reported in relay ohms, converted after
+  the comparison. `rho_max` is 0 when the ray does not meet the
+  characteristic.
+- Boundaries [Tool; Rules 12.1]. A boundary counts on the unfavourable
+  side: a point on the outline of the shape or on a blinder is a point
+  where the element operates, and a point on a limit of the load region
+  of a load encroachment function, its angle limits included, is not
+  blocked. Worked number (calculated): a mho with reach 12 ohm at 80
+  degrees and load encroachment beyond 4 ohm from -30 to 30 degrees
+  reaches 4 ohm along the ray at 29 degrees and `12 x cos(50 deg)` =
+  7.713 ohm along the ray at 30 degrees.
+- What double precision cannot tell [Tool; Rules 12.2]. Whether a ray
+  passes through a corner of a polygon or beside it, and whether it
+  touches a circle or passes it, has no reliable answer in the last
+  binary place. A ray that cannot be told from one through the corner or
+  along the tangent, within the rounding error of the arithmetic (about
+  one part in `10^15`), is read as meeting the characteristic. This is no
+  tolerance on a setting; section 2.6 stays the only rule for a setting
+  equal to its limit.
 
 Reason: the element must be set less than the impedance of the option's
 load [Std]. Every lighter load at the same power factor has a larger
@@ -1089,6 +1113,17 @@ max reach = z x (z + o x cos(d)) / (z x cos(d) + o)
 
 - `z = abs(Z_lim)`, `d = MTA - theta`, `o` in the same ohms as `z`;
   `o = 0` gives `z / cos(d)`.
+- The value is that of the circle alone, without blinders and load
+  encroachment. Every forward reach below it meets the limit; the value
+  itself does not.
+- Where `z x cos(d) + o` is not greater than 0 while `z + o x cos(d)` is,
+  every forward reach meets the limit on that ray. Where `z + o x cos(d)`
+  is not greater than 0, the reverse reach alone reaches the limit and no
+  forward reach meets it.
+- An element tested turned by 180 degrees has `d = MTA - theta + 180`
+  degrees. An element tested both ways has both rays; the smaller value
+  is reported, and none where no forward reach meets the limit on one of
+  them (Rules 12.2).
 
 Worked numbers (calculated, on the Option 1a limit of 6.987 ohm secondary
 at 58.70 deg, MTA 85 deg):
@@ -1107,7 +1142,15 @@ Orientation [Tool: register entry "Orientation of a distance element"]:
   because exported power appears in its reverse direction. What then lies
   on the load ray is its reverse offset. It leaves the study only when the
   turned characteristic cannot operate for exported load.
-- No direction stated: tested both ways; the larger `rho_max` decides.
+- No direction stated: tested both ways; the larger `rho_max` decides,
+  and the orientation as entered where the two are equal.
+
+Worked numbers (calculated): reach 6 ohm, reverse offset 7.5 ohm, MTA
+85 degrees, no direction stated, on the limits of the standard's example
+at 58.70 degrees. Against 7.735 ohm (Option 1b) the largest forward reach
+is 7.748 ohm as entered and 13.840 ohm turned: 7.748 ohm. Against
+6.987 ohm (Option 1a) it is 6.960 ohm as entered and 1.485 ohm turned:
+1.485 ohm, so the reach of 6 ohm meets Option 1b and not Option 1a.
 
 Example: a mho with forward reach 20 ohm, reverse offset 8 ohm and MTA
 85 degrees, directional toward the generating units, reaches 8.37 ohm
@@ -3416,7 +3459,12 @@ their direction" and "Orientation of a distance element"]:
   characteristic is tested reversed (section 3.6). An offset or any part
   of the shape behind the relay then lies in the direction of export. It
   is "Not applicable" only when the reversed characteristic cannot operate
-  for exported load at a lagging power factor.
+  for exported load at a lagging power factor: when it has no point at
+  positive R and non-negative X, its outline included. A mho through the
+  origin has none. A quadrilateral without reverse reach has its edge on
+  the R axis there: it stays in the study, reaches 0 ohm along the load
+  ray and meets the option, with the warning for reshaped characteristics
+  (Rules 12.1).
 - **Distance element with no direction stated**: tested in both
   orientations; the one that reaches further along the load ray decides.
 - **At a UAT**: an element that is non-directional or directional toward

@@ -4,7 +4,7 @@
 //! not share code with the kernel:
 //! - the worked examples of the standard from `spec/examples/S1..S4.json`
 //!   (the full-precision recomputation of each step) and the expected
-//!   results of the case fixtures under `spec/cases`;
+//!   results of the case fixtures under `crates/engine/tests/fixtures/cases`;
 //! - closed forms worked out by hand and stated at the test;
 //! - a reference written in Python directly from the sentences of
 //!   architecture 12.1 (membership by the comparator angle with complex
@@ -352,7 +352,7 @@ fn worked_examples_reach_limit_at_mta() {
         // The reach that is set does not enter the formula.
         for reach in [1.0, 6.5, 500.0] {
             let c = built(&mho(reach, 0.0, 85.0));
-            let Some(bound) = c.max_reach_at_mta(theta, z).unwrap() else {
+            let Some(bound) = c.max_reach_at_mta(&[on_ray(theta, z)]).unwrap() else {
                 panic!("{id}: a reach is expected");
             };
             // The file gives 12 significant digits.
@@ -388,7 +388,10 @@ fn option_1a_example_printed_values() {
     // cos(26.3 deg) = 0.896486, reach limit 7.794 from the printed operands
     // (the standard prints 7.793 from unrounded operands).
     let c = built(&mho(7.0, 0.0, 85.0));
-    let reach = c.max_reach_at_mta(58.7, 6.9873).unwrap().expect("a reach");
+    let reach = c
+        .max_reach_at_mta(&[on_ray(58.7, 6.9873)])
+        .unwrap()
+        .expect("a reach");
     assert_close(reach, 6.9873 / math::cos((26.3_f64).to_radians()), 1.0e-12);
     assert_close(reach, 7.794, 5.0e-4);
     // A relay set to 7.0 ohm at 85 deg reaches 7.0 x cos(26.3 deg) =
@@ -1278,7 +1281,7 @@ fn ray_that_cannot_be_told_from_one_through_a_corner_meets_it() {
     // Triangles with a corner that the ray passes on the inside: in
     // 80-digit arithmetic on the same doubles each ray enters and leaves
     // the triangle within 1e-13 ohm of the corner, at the distance in the
-    // last column (fix2/scripts/d12/check.py). In double precision the
+    // last column (own calculation). In double precision the
     // corner comes out on the other side of the ray, by less than the
     // rounding of its distance from the ray. The corner is then taken to
     // be met: decided on the computed numbers alone, the element would not
@@ -1429,6 +1432,15 @@ fn ray_on_an_angle_limit_of_the_load_region_is_not_blocked() {
     assert_close(ray(&s, 400.0).reach, 7.071_067_811_865_475_5, 1.0e-12);
     // The lower limit: at -20 degrees the circle does not operate at all.
     assert_eq!(ray(&s, -20.0).reach, 0.0);
+
+    // The example of architecture 12.1 and of the methods document, section
+    // 3.6: mho 12 ohm at 80 degrees, load region beyond 4 ohm from -30 to
+    // 30 degrees. At 29 degrees the element reaches 4 ohm; at 30 degrees
+    // the circle decides, 12 cos 50 = 7.71345131623847 ohm (own
+    // calculation).
+    let example = with_arc(mho(12.0, 0.0, 80.0), 4.0, 30.0, -30.0);
+    assert_eq!(ray(&example, 29.0).reach, 4.0);
+    assert_close(ray(&example, 30.0).reach, 7.713_451_316_238_47, 1.0e-12);
 
     // The inputs of the review: mho 12 / 1 / 80, load region beyond 4 ohm
     // from 0 to 30 degrees, limit 6 ohm at 30 degrees. The ray lies on the
@@ -1781,7 +1793,7 @@ fn reach_equal_to_the_limit_is_not_met_where_the_arithmetic_is_not_exact() {
     // Reach set to Z_max of a worked example of the standard as the file
     // gives it (12 digits): the circle passes through the limit point. The
     // difference left by the 12 digits is below 1e-10 % for these seven
-    // (expected.py, section "ties": -1.6e-11, -2.8e-11, -7.3e-11, 9.7e-12,
+    // (own calculation with 60 digits: -1.6e-11, -2.8e-11, -7.3e-11, 9.7e-12,
     // -5.2e-11, 6.4e-11, 8.0e-12 %), so the reach equals the limit.
     for (id, z, theta, z_max) in WORKED_EXAMPLES {
         if id == "opt-1c-7c" || id == "opt-17" {
@@ -1847,7 +1859,10 @@ fn max_reach_at_mta_matches_a_numerical_search() {
     ];
     for (z, o, mta, theta, expected) in cases {
         let c = built(&mho(1.0, o, mta));
-        let reach = c.max_reach_at_mta(theta, z).unwrap().expect("a reach");
+        let reach = c
+            .max_reach_at_mta(&[on_ray(theta, z)])
+            .unwrap()
+            .expect("a reach");
         assert_close(reach, expected, 1.0e-11 * expected);
         assert_close(
             reach,
@@ -1875,7 +1890,10 @@ fn max_reach_at_mta_matches_a_numerical_search() {
             for theta in [5.0, 31.8, 58.7] {
                 for z in [3.0, 12.0] {
                     let c = built(&mho(1.0, o, mta));
-                    let reach = c.max_reach_at_mta(theta, z).unwrap().expect("a reach");
+                    let reach = c
+                        .max_reach_at_mta(&[on_ray(theta, z)])
+                        .unwrap()
+                        .expect("a reach");
                     assert_close(reach, searched_max_reach(o, mta, theta, z), 1.0e-9 * reach);
                 }
             }
@@ -1887,16 +1905,19 @@ fn max_reach_at_mta_matches_a_numerical_search() {
 fn max_reach_at_mta_special_cases() {
     // The diameter form gives the same value as the forward form.
     let a = built(&mho(8.25, 2.5, 85.0))
-        .max_reach_at_mta(58.7, 7.0)
+        .max_reach_at_mta(&[on_ray(58.7, 7.0)])
         .unwrap();
     let b = built(&mho_diameter(10.75, -2.5, 85.0))
-        .max_reach_at_mta(58.7, 7.0)
+        .max_reach_at_mta(&[on_ray(58.7, 7.0)])
         .unwrap();
     assert!(a.is_some());
     assert_eq!(a, b);
     // The value belongs to the circle alone.
     let cut = with_arc(mho(8.25, 2.5, 85.0), 4.0, 70.0, -20.0);
-    assert_eq!(built(&cut).max_reach_at_mta(58.7, 7.0).unwrap(), a);
+    assert_eq!(
+        built(&cut).max_reach_at_mta(&[on_ray(58.7, 7.0)]).unwrap(),
+        a
+    );
 
     // Ray opposite to the MTA (d = 180 degrees): the reach along it is the
     // reverse offset whatever the forward reach, the formula has no value
@@ -1906,7 +1927,7 @@ fn max_reach_at_mta_special_cases() {
     let c = built(&mho(10.0, 1.0, 85.0));
     for limit in [3.0, 0.5, 1.0] {
         assert_eq!(
-            c.max_reach_at_mta(265.0, limit).unwrap(),
+            c.max_reach_at_mta(&[on_ray(265.0, limit)]).unwrap(),
             None,
             "limit {limit}"
         );
@@ -1917,7 +1938,7 @@ fn max_reach_at_mta_special_cases() {
     // 0, so the offset alone reaches the limit of Option 1a.
     let c = built(&mho(20.0, 8.0, 85.0));
     assert_eq!(
-        c.max_reach_at_mta(238.700_602_135, 6.986_544_585_6)
+        c.max_reach_at_mta(&[on_ray(238.700_602_135, 6.986_544_585_6)])
             .unwrap(),
         None
     );
@@ -1925,18 +1946,18 @@ fn max_reach_at_mta_special_cases() {
     // A mho through the origin never reaches a ray at 90 degrees or more
     // from its MTA.
     let c = built(&mho(10.0, 0.0, 85.0));
-    assert_eq!(c.max_reach_at_mta(-5.0, 3.0).unwrap(), None);
-    assert_eq!(c.max_reach_at_mta(-30.0, 3.0).unwrap(), None);
+    assert_eq!(c.max_reach_at_mta(&[on_ray(-5.0, 3.0)]).unwrap(), None);
+    assert_eq!(c.max_reach_at_mta(&[on_ray(-30.0, 3.0)]).unwrap(), None);
     // With a reverse offset the ray at 90 degrees from the MTA has a
     // value: cos d = 0 and the formula is z^2 / o. Limit 1000000 ohm,
     // offset 1e-9 ohm: 1e12 / 1e-9 = 1e21 ohm. An offset next to the
     // smallest double takes the quotient beyond double precision: no reach
     // is the bound, and nothing is reported.
     let c = built(&mho(8.0, 1.0e-9, 90.0));
-    let reach = c.max_reach_at_mta(0.0, 1.0e6).unwrap().unwrap();
+    let reach = c.max_reach_at_mta(&[on_ray(0.0, 1.0e6)]).unwrap().unwrap();
     assert_close(reach, 1.0e21, 1.0e6);
     let c = built(&mho(8.0, 5.0e-324, 90.0));
-    assert_eq!(c.max_reach_at_mta(0.0, 1.0e6).unwrap(), None);
+    assert_eq!(c.max_reach_at_mta(&[on_ray(0.0, 1.0e6)]).unwrap(), None);
 
     // "It is not reported for other shapes" (architecture 12.2), nor for a
     // circle that does not contain the origin.
@@ -1948,11 +1969,14 @@ fn max_reach_at_mta_special_cases() {
         mho_diameter(6.0, 2.0, 80.0),
         mho_diameter(6.0, -8.0, 80.0),
     ] {
-        assert_eq!(built(&s).max_reach_at_mta(58.7, 7.0).unwrap(), None);
+        assert_eq!(
+            built(&s).max_reach_at_mta(&[on_ray(58.7, 7.0)]).unwrap(),
+            None
+        );
     }
     // A circle through the origin in the diameter form contains it.
     assert!(built(&mho_diameter(6.0, 0.0, 80.0))
-        .max_reach_at_mta(58.7, 7.0)
+        .max_reach_at_mta(&[on_ray(58.7, 7.0)])
         .unwrap()
         .is_some());
     // So does one that lies behind the origin and ends in it (Z_F = 0, Z_R
@@ -1964,7 +1988,7 @@ fn max_reach_at_mta_special_cases() {
     let behind = mho_diameter(2.5, -2.5, 85.0);
     assert_eq!(
         built(&behind)
-            .max_reach_at_mta(58.700_602_135, 6.986_544_585_6)
+            .max_reach_at_mta(&[on_ray(58.700_602_135, 6.986_544_585_6)])
             .unwrap(),
         Some(7.356_782_404_136_659)
     );
@@ -1976,10 +2000,114 @@ fn max_reach_at_mta_special_cases() {
     );
     // One that ends before the origin does not contain it.
     let short = mho_diameter(2.5, -2.500_000_000_000_000_4, 85.0);
-    assert_eq!(built(&short).max_reach_at_mta(58.7, 7.0).unwrap(), None);
+    assert_eq!(
+        built(&short)
+            .max_reach_at_mta(&[on_ray(58.7, 7.0)])
+            .unwrap(),
+        None
+    );
     assert_eq!(
         reach_bound(&short, 1.0, 3, &[on_ray(58.7, 7.0)]).unwrap(),
         None
+    );
+}
+
+#[test]
+fn max_reach_at_mta_in_both_orientations() {
+    // Architecture 12.2: an element tested in both orientations has two
+    // rays, at theta as entered and at theta - 180 reversed, and the
+    // smaller value is reported; a ray on which every forward reach meets
+    // the limit sets no bound; where the reverse reach alone reaches the
+    // limit on a ray, nothing is reported.
+    //
+    // Expected values: own calculation, the formula of architecture 12.2
+    // with 50 decimal digits, z (z + o cos d) / (z cos d + o) with
+    // cos d = cos(85 - 58.700602135 deg) = 0.896491086674659 as entered and
+    // its negative reversed. Limits of the standard's example: Option 1a
+    // 6.9865445856 ohm, Option 1b 7.73529349168 ohm, both at
+    // 58.700602135 degrees.
+    let theta = 58.700_602_135;
+    let (limit_1a, limit_1b) = (6.986_544_585_6, 7.735_293_491_68);
+    let entered = |limit| on_ray(theta, limit);
+    let reversed = |limit| on_ray(theta - 180.0, limit);
+    let value = |c: &Characteristic, limits: &[LimitOnRay]| c.max_reach_at_mta(limits).unwrap();
+
+    // Reach 6 ohm, reverse offset 7.5 ohm, MTA 85 degrees (the element
+    // without a stated direction of the fixture
+    // v07-distance-toward-generation). Option 1b: 7.748344950415172 ohm as
+    // entered, 13.840471857849645 ohm reversed.
+    let c = built(&mho(6.0, 7.5, 85.0));
+    let as_entered = value(&c, &[entered(limit_1b)]).unwrap();
+    let turned = value(&c, &[reversed(limit_1b)]).unwrap();
+    assert_close(as_entered, 7.748_344_950_415_172, 1.0e-13);
+    assert_close(turned, 13.840_471_857_849_645, 1.0e-12);
+    assert_eq!(
+        value(&c, &[entered(limit_1b), reversed(limit_1b)]),
+        Some(as_entered)
+    );
+    assert_eq!(
+        value(&c, &[reversed(limit_1b), entered(limit_1b)]),
+        Some(as_entered)
+    );
+    // Option 1a: 6.959566074330063 ohm as entered, 1.4850848571592455 ohm
+    // reversed. The reversed orientation sets the bound: the fixture has
+    // the reach of 6 ohm not meeting Option 1a and meeting Option 1b.
+    let turned = value(&c, &[reversed(limit_1a)]).unwrap();
+    assert_close(
+        value(&c, &[entered(limit_1a)]).unwrap(),
+        6.959_566_074_330_063,
+        1.0e-13,
+    );
+    assert_close(turned, 1.485_084_857_159_245_5, 1.0e-13);
+    assert_eq!(
+        value(&c, &[entered(limit_1a), reversed(limit_1a)]),
+        Some(turned)
+    );
+    // The two rays of the comparison agree with it: a forward reach just
+    // below the value meets the limit in both orientations, one just above
+    // does not.
+    for (reach, met) in [
+        (turned * (1.0 - 1.0e-9), true),
+        (turned * (1.0 + 1.0e-9), false),
+    ] {
+        let c = built(&mho(reach, 7.5, 85.0));
+        let both = c.compare_with_limit(theta, limit_1a).unwrap().met
+            && c.compare_with_limit(theta - 180.0, limit_1a).unwrap().met;
+        assert_eq!(both, met, "reach {reach}");
+    }
+
+    // A mho through the origin does not reach the reversed ray at all:
+    // every forward reach meets the limit there, and the value is that of
+    // the standard, 6.9865445856 / cos(26.299397865 deg) =
+    // 7.793211432268763 ohm.
+    let c = built(&mho(6.5, 0.0, 85.0));
+    assert_eq!(value(&c, &[reversed(limit_1a)]), None);
+    let both = value(&c, &[entered(limit_1a), reversed(limit_1a)]).unwrap();
+    assert_close(both, 7.793_211_432_268_763, 1.0e-13);
+    assert_eq!(Some(both), value(&c, &[entered(limit_1a)]));
+
+    // Forward reach 20 ohm, reverse offset 8 ohm (architecture 12.1): as
+    // entered 6.935161221718392 ohm; reversed the offset alone reaches the
+    // limit (8 cos d = 7.17 ohm, beyond 6.987 ohm). Nothing is reported
+    // for the two rays together, in either order.
+    let c = built(&mho(20.0, 8.0, 85.0));
+    assert_close(
+        value(&c, &[entered(limit_1a)]).unwrap(),
+        6.935_161_221_718_392,
+        1.0e-13,
+    );
+    assert_eq!(value(&c, &[entered(limit_1a), reversed(limit_1a)]), None);
+    assert_eq!(value(&c, &[reversed(limit_1a), entered(limit_1a)]), None);
+
+    // No ray, no value.
+    assert_eq!(value(&c, &[]), None);
+    // An entry that cannot be used is an error whatever the other gives.
+    assert_eq!(
+        c.max_reach_at_mta(&[reversed(limit_1a), on_ray(f64::NAN, limit_1a)]),
+        Err(DistanceError::Argument {
+            argument: Argument::ThetaDeg,
+            problem: ArgumentProblem::NotFinite,
+        })
     );
 }
 
@@ -1997,7 +2125,8 @@ fn reach_bound_of_the_worked_examples() {
     // `secondaryOhms`): the largest reach in steps of 0.001 ohm that is
     // still below Z_max. The standard prints 7.793 for Option 1a; the case
     // fixture scope-a-single-unit has 7.793, 8.628 and 11.625 for 1a, 1b
-    // and 1c. All nine by expected.py, section "bounds".
+    // and 1c. All nine by an own calculation: Z_max of the example with 60
+    // digits, rounded down to 3 decimals.
     let expected = [
         7.793, 8.628, 11.625, 77.04, 7.176, 20.105, 15.283, 43.069, 29.925,
     ];
@@ -2030,7 +2159,8 @@ fn reach_bound_of_the_worked_examples() {
 #[test]
 fn reach_bound_in_the_units_of_architecture_17_4() {
     // Option 1a: 6.9865445856 ohm secondary at 58.700602135 degrees, MTA 85.
-    // Expected values by expected.py, section "bounds".
+    // Expected values: own calculation, Z_max = 7.793211432268763 ohm
+    // rounded down to the decimals.
     let limit = [on_ray(58.700_602_135, 6.986_544_585_6)];
     let s = mho(6.5, 0.0, 85.0);
     for (decimals, bound) in [
@@ -2111,7 +2241,7 @@ fn reach_bound_with_offset_several_limits_and_ties() {
     // "Met in every configuration" (architecture 10.2): the smallest bound
     // of the limits decides. Options 1a and 1c of the standard: 7.793.
     // Option 1c with a limit of 6.2 ohm at 70 degrees: 6.418
-    // (expected.py; 6.2 / cos 15 = 6.4187).
+    // (own calculation: 6.2 / cos 15 = 6.4187).
     let limit_1a = on_ray(theta, 6.986_544_585_6);
     let limit_1c = on_ray(49.767_987_877_4, 9.495_915_100_61);
     let s = mho(6.5, 0.0, 85.0);
@@ -2508,7 +2638,7 @@ fn exercise(c: &Characteristic, rng: &mut Lcg) {
             assert!(!(cmp.met && cmp.operates_at_limit));
             assert_finite_ray(&cmp.ray);
         }
-        if let Ok(Some(reach)) = c.max_reach_at_mta(theta, limit) {
+        if let Ok(Some(reach)) = c.max_reach_at_mta(&[on_ray(theta, limit)]) {
             assert!(reach.is_finite() && reach > 0.0);
         }
         let _ = c.is_reshaped(theta, limit);
@@ -2641,7 +2771,9 @@ fn random_valid_characteristics_agree_with_the_rule_as_written() {
         {
             continue;
         }
-        let Ok(c) = characteristic(&s, 1.0) else { continue };
+        let Ok(c) = characteristic(&s, 1.0) else {
+            continue;
+        };
         tested += 1;
         for _ in 0..8 {
             let theta = 360.0 * rng.next() - 180.0;
@@ -2725,9 +2857,7 @@ fn question_for_elements_toward_generation() {
         let t = ray(&quad(8.0, 0.0, 3.0, mta), 180.0);
         assert_intervals(&t.intervals, &[(0.0, 3.0)], 1.0e-15);
         // Any angle above the axis in the reversed plane: nothing.
-        assert!(ray(&quad(8.0, 0.0, 3.0, mta), 180.001)
-            .intervals
-            .is_empty());
+        assert!(ray(&quad(8.0, 0.0, 3.0, mta), 180.001).intervals.is_empty());
     }
     // The same for a polygon with an edge on the R axis behind the origin:
     // the edge is part of it, whichever side of the axis the polygon is
@@ -2935,7 +3065,7 @@ fn outline_of_lens_and_tomato() {
     // 6.92820323 and their centres 6 cot(angle) = 3.46410162 either side of
     // the middle of the chord (4 ohm along 75 degrees), perpendicular to
     // it. Exact areas R^2 (2a - sin 2a): 58.9617 and 242.6311
-    // (expected_plot.py); the chords of 5 degrees take up to 0.2 % off.
+    // (own calculation); the chords of 5 degrees take up to 0.2 % off.
     let (sin, cos) = sin_cos(75.0_f64.to_radians());
     let middle = (4.0 * cos, 4.0 * sin);
     let centres = [
@@ -3466,7 +3596,7 @@ fn outline_of_a_strip_far_thinner_than_the_shape() {
     // +-4e-6 ohm: a strip 8e-7 of the size of the circle wide. The outline
     // is one closed loop through the four corners where the blinders meet
     // the circle; its area is that of the strip, 7.96955758e-05
-    // (expected_plot.py: corners and area).
+    // (own calculation: corners and area).
     let s = with_blinders(
         mho(10.0, 0.0, 85.0),
         4.0e-6,
@@ -3522,7 +3652,7 @@ fn outline_of_a_strip_far_thinner_than_the_shape() {
     // A polygon 640 ohm across between blinders that cross the R axis at
     // +-0.00239 ohm, inclined at 5.06 degrees: the strip is 7e-7 of the
     // size of the polygon wide. Area between the blinders:
-    // 0.307225205964942 (expected_plot.py, the polygon cut by the two
+    // 0.307225205964942 (own calculation, the polygon cut by the two
     // lines in 60-digit arithmetic).
     let s = with_blinders(
         polygon(&[
@@ -3744,7 +3874,7 @@ fn corner_of_load_region_and_blinder_next_to_the_origin() {
     // 12.1) and reaches the blinder at 0.0028990834211394018, as at the
     // next angle above; at the next angle below it is blocked at
     // resistiveReach / cos(theta) = 0.0025794753609264197
-    // (expected_plot.py).
+    // (own calculation).
     let theta = 43.857_252_247_377_32;
     let s = with_blinders(
         with_resistive(
@@ -4191,9 +4321,7 @@ fn every_value_the_catalogue_admits_is_evaluated() {
     assert_close(t.reach, 4.000_152_313_542_948, 1.0e-12);
     // A tomato of 179 degrees, 100 degrees from the MTA:
     // 8 sin 79 / sin 179 = 449.967601648615.
-    let t = built(&lens(8.0, 0.0, 85.0, 179.0))
-        .ray_test(185.0)
-        .unwrap();
+    let t = built(&lens(8.0, 0.0, 85.0, 179.0)).ray_test(185.0).unwrap();
     assert_close(t.reach, 449.967_601_648_615, 1.0e-10);
 
     // Sides of a quadrilateral and blinders inclined by 1 degree, the
@@ -4496,13 +4624,10 @@ fn polygons_that_cannot_be_used_are_invalid_inputs() {
     assert_close(ray(&polygon(&l_shape), 60.0).reach, 0.002, 1.0e-17);
     // Collinear corners along an edge, a corner entered twice and the
     // first corner entered again at the end are harmless.
-    assert!(characteristic(&polygon(&[
-        (0.0, 0.0),
-        (1.0, 0.0),
-        (2.0, 0.0),
-        (2.0, 2.0),
-        (0.0, 2.0)
-    ]), 1.0)
+    assert!(characteristic(
+        &polygon(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]),
+        1.0
+    )
     .is_ok());
     let mut repeated = P3.to_vec();
     repeated.insert(3, P3[3]);
@@ -4573,7 +4698,7 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
             (A::ThetaDeg, P::NotFinite)
         );
         assert_eq!(
-            argument(c.max_reach_at_mta(theta, 5.0).unwrap_err()),
+            argument(c.max_reach_at_mta(&[on_ray(theta, 5.0)]).unwrap_err()),
             (A::ThetaDeg, P::NotFinite)
         );
         assert_eq!(
@@ -4604,7 +4729,7 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
             (A::Limit, problem)
         );
         assert_eq!(
-            argument(c.max_reach_at_mta(58.7, limit).unwrap_err()),
+            argument(c.max_reach_at_mta(&[on_ray(58.7, limit)]).unwrap_err()),
             (A::Limit, problem)
         );
         assert_eq!(
@@ -5036,7 +5161,9 @@ fn outline_of_random_characteristics_encloses_the_operating_region() {
         {
             continue;
         }
-        let Ok(c) = characteristic(&s, 1.0) else { continue };
+        let Ok(c) = characteristic(&s, 1.0) else {
+            continue;
+        };
         let plot = c.plot(3.0 * c.extent).unwrap();
         let loops = &plot.operating_region;
         for line in loops {
@@ -5106,7 +5233,7 @@ fn outline_of_random_characteristics_encloses_the_operating_region() {
 #[test]
 fn sine_and_cosine_agree_with_the_reference() {
     // (degrees, sine, cosine): 60-digit values rounded to double
-    // (trig_ref.py and expected.py, section "pins"). The kernel is within
+    // (own calculation). The kernel is within
     // 2 units in the last place.
     let reference = [
         (
@@ -5220,7 +5347,7 @@ fn results_are_the_same_bits_on_every_platform() {
     }
     // The standard's Option 1a example: mho 7.793 ohm at 85 degrees, limit
     // 6.9865445856 ohm at 58.700602135 degrees. reach x cos(MTA - theta)
-    // with the cosine above (expected.py, section "pins").
+    // with the cosine above (own calculation).
     let cmp = built(&mho(7.793, 0.0, 85.0))
         .compare_with_limit(58.700_602_135, 6.986_544_585_6)
         .unwrap();
@@ -5337,7 +5464,9 @@ fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
     let (mut yes, mut found_for_yes, mut no) = (0, 0, 0);
     for _ in 0..6000 {
         let s = random_valid_settings(&mut rng);
-        let Ok(c) = characteristic(&s, 1.0) else { continue };
+        let Ok(c) = characteristic(&s, 1.0) else {
+            continue;
+        };
         let answer = c.operates_for_export_when_reversed();
         let mut found = false;
         for i in 0..48 {
