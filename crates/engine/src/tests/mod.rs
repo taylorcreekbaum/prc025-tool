@@ -3574,6 +3574,9 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "m15-auxiliary-transformer-of-a-synchronous-condenser",
     "m16-hybrid-pairs-with-a-simulated-option",
     "m17-load-beyond-the-largest-load-of-the-gsu",
+    "m18-typical-x-over-r-read-from-the-curve",
+    "m19-typical-x-over-r-beyond-the-end-of-the-curve",
+    "m20-impedance-base-beyond-its-hard-range",
 );
 
 /// The scope fixtures: one plant for each supported arrangement of
@@ -8260,7 +8263,7 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 80);
+    assert_eq!(CASES.len(), 83);
     // The list and the directory are in step: a case file that the list
     // does not name would be read by no test.
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cases");

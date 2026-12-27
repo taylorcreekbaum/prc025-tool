@@ -138,10 +138,35 @@ def impedance_limit(s_c, v_kv):
     return v_kv * v_kv / abs(s_c), math.degrees(math.atan2(s_c.imag, s_c.real))
 
 
-def closed_form_voltage(p_mw, q_mvar, base_mva, z_percent, v_hs=0.85):
-    """|V_ls| in per unit (rules 8.5): A = S x conj(Z), pure reactance."""
+def typical_x_over_r(checkout, base_mva, cooling_class):
+    """The lookup MVA, the X/R read from the medium curve and whether the
+    lookup MVA is outside the curve (rules 8.4, steps 1 to 3). The points
+    are those of spec/typical-xr.json."""
+    import json
+    with open(checkout + "/spec/typical-xr.json", encoding="utf-8") as source:
+        curve = [(p["mva"], p["x_over_r"]) for p in json.load(source)["medium_curve"]]
+    assert len(curve) == 24 and curve == sorted(curve)
+    factor = {"onan": 1.67, "onaf": 1.33 if base_mva < 16 else 1.25, "ofaf": 1.00}[cooling_class]
+    lookup = base_mva * factor
+    if lookup < curve[0][0]:
+        return lookup, curve[0][1], True
+    if lookup > curve[-1][0]:
+        return lookup, curve[-1][1], True
+    for (m0, r0), (m1, r1) in zip(curve, curve[1:]):
+        if m0 <= lookup <= m1:
+            share = (math.log10(lookup) - math.log10(m0)) / (math.log10(m1) - math.log10(m0))
+            return lookup, r0 + (r1 - r0) * share, False
+    raise AssertionError(lookup)
+
+
+def closed_form_voltage(p_mw, q_mvar, base_mva, z_percent, v_hs=0.85, x_over_r=None):
+    """|V_ls| in per unit (rules 8.5): A = S x conj(Z). Without an X/R the
+    impedance is a pure reactance (rules 8.4)."""
     s = complex(p_mw, q_mvar) / base_mva
     z = complex(0.0, z_percent / 100.0)
+    if x_over_r is not None:
+        r = z_percent / 100.0 / math.sqrt(1.0 + x_over_r ** 2)
+        z = complex(r, r * x_over_r)
     a = s * z.conjugate()
     b = 2.0 * a.real + v_hs * v_hs
     disc = b * b - 4.0 * abs(a) ** 2

@@ -2,7 +2,7 @@
  "id": "m17-load-beyond-the-largest-load-of-the-gsu",
  "title": "A load beyond the largest load the GSU can carry: the calculated voltage has no solution, Option 2b is notAvailable with a Warning, and the option that needs only the ratio decides",
  "source": "Architecture 8.5 (the closed form and when it has no solution) and 23, point 86; PRC-025-2, Table 1, Options 2a and 2b",
- "notes": "A unit of 100 MVA at a power factor of 0.9, 85 MW, behind a GSU whose impedance is entered as 50.0 % on a base of 10.0 MVA, a pure reactance. For Option 2b the tool calculates the voltage at the generator bus from 85 % of the nominal voltage at the high-voltage terminals of the GSU and the flow of the unit, 85 MW and 150 % of its nameplate Real Power as Reactive Power (architecture 8.5). A transformer can carry only so much load at a given voltage: at the largest load the two solutions of the voltage equation fall together, and beyond it there is none. Here the load is far beyond it: the value under the square root is negative, about -52. The tool gives no voltage: Option 2b is notAvailable and voltage-solution-infeasible (Warning) says why. It does not read a voltage from the equation by another rule, and the element is not Incomplete on this account: Option 2a needs only the ratio, 13.11 kV, and gives 8079.4 A primary, which the pickup of 8500.0 A meets by 5.2 %. Option 2c is missingInputs, because no simulation result is entered. The register entries of the calculated voltage are not listed: no voltage was calculated. An impedance of this size is an error of the entry in practice; the case holds the rule that such an entry never yields a voltage, and with it an available option.",
+ "notes": "A unit of 100 MVA at a power factor of 0.9, 85 MW, behind a GSU whose impedance is entered as 20.0 % on a base of 10.0 MVA, a pure reactance. For Option 2b the tool calculates the voltage at the generator bus from 85 % of the nominal voltage at the high-voltage terminals of the GSU and the flow of the unit, 85 MW and 150 % of its nameplate Real Power as Reactive Power (architecture 8.5). A transformer can carry only so much load at a given voltage: at the largest load the two solutions of the voltage equation fall together, and beyond it there is none. Here the load is far beyond it: the value under the square root is negative, about -3. The tool gives no voltage: Option 2b is notAvailable and voltage-solution-infeasible (Warning) says why. It does not read a voltage from the equation by another rule, and the element is not Incomplete on this account: Option 2a needs only the ratio, 13.11 kV, and gives 8079.4 A primary, which the pickup of 8500.0 A meets by 5.2 %. Option 2c is missingInputs, because no simulation result is entered. The register entries of the calculated voltage are not listed: no voltage was calculated. An impedance on a base this small is an error of the entry in practice; the case holds the rule that such an entry never yields a voltage, and with it an available option.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -106,7 +106,7 @@
       "baseMva": 10.0,
       "entry": {
        "type": "zOnly",
-       "zPercent": 50.0,
+       "zPercent": 20.0,
        "resistance": {
         "type": "pureReactance"
        }

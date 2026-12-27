@@ -1,4 +1,4 @@
-"""Writes the mechanism fixtures m01 to m11, m13, m15 and m17 into
+"""Writes the mechanism fixtures m01 to m11, m13, m15 and m17 to m20 into
 crates/engine/tests/fixtures/cases of the checkout given as argument.
 Every number of an expected block is calculated here (lib.py); the status,
 the application, the reasons, the diagnostics and the basis keys follow the
@@ -1230,7 +1230,9 @@ def m17():
     8.5; point 86 of section 23)."""
     b = Builder("Example plant: one unit behind a GSU of very high impedance")
     unit = dict(mva=100.0, pf=0.9, kv=13.8, mw=85.0)
-    z_percent, base_mva, nominal = 50.0, 10.0, 138.0
+    # The impedance stays inside its usual range (rules 19.3, item 8): the
+    # base is what is wrong.
+    z_percent, base_mva, nominal = 20.0, 10.0, 138.0
     b.add("grid", "Transmission system", lib.grid(nominal))
     b.add("bus-hv", "138 kV bus", lib.bus(nominal))
     b.add("gsu", "GSU", lib.gsu(100.0, nominal, 13.8, nominal, z_percent, base_mva=base_mva))
@@ -1283,13 +1285,166 @@ def m17():
         f"needs only the ratio, {o['2a']['outcomes'][0]['voltageKv']} kV, and gives {o['2a']['limit']} A primary, which the "
         f"pickup of {cur.settings()['pickup']['actualPrimary']} A meets by {o['2a']['marginPercent']} %. Option 2c is "
         "missingInputs, because no simulation result is entered. The register entries of the calculated "
-        "voltage are not listed: no voltage was calculated. An impedance of this size is an error of the "
+        "voltage are not listed: no voltage was calculated. An impedance on a base this small is an error of the "
         "entry in practice; the case holds the rule that such an entry never yields a voltage, and with "
         "it an available option."
     )
     case("m17-load-beyond-the-largest-load-of-the-gsu",
          "A load beyond the largest load the GSU can carry: the calculated voltage has no solution, Option 2b is notAvailable with a Warning, and the option that needs only the ratio decides",
          "Architecture 8.5 (the closed form and when it has no solution) and 23, point 86; PRC-025-2, Table 1, Options 2a and 2b",
+         notes, b, {"r-g1-51": e}, {"configurations": DEFAULT_CONFIGURATIONS})
+
+
+# --------------------------------------------------------------- m18, m19
+def typical(case_id, title, lead, tail, unit, gsu_mva, hv, in_service, z_percent, cooling, ct, pickup_a):
+    """An impedance entered as Z only with the typical X/R (rules 8.4): the
+    ratio read from the curve enters the calculated voltage of the "b"
+    option (rules 8.5)."""
+    b = Builder("Example plant: one unit behind a GSU whose impedance is entered without its resistance")
+    transformer = lib.gsu(gsu_mva, hv, unit["kv"], in_service, z_percent)
+    transformer["impedance"]["entry"]["resistance"] = {"type": "typicalXOverR", "coolingClass": cooling}
+    b.add("grid", "Transmission system", lib.grid(hv))
+    b.add("bus-hv", f"{hv:g} kV bus", lib.bus(hv))
+    b.add("gsu", "GSU", transformer)
+    b.add("bus-gen", f"{unit['kv']:g} kV generator bus", lib.bus(unit["kv"]))
+    b.add("ct-g1", "CT-G1", lib.ct(ct))
+    b.add("g1", "Unit 1", lib.sync_unit(**unit))
+    b.wire("grid.t", "bus-hv.p0")
+    b.wire("bus-hv.p1", "gsu.hv")
+    b.wire("gsu.lv", "bus-gen.p0")
+    b.wire("bus-gen.p1", "ct-g1.a")
+    b.wire("ct-g1.b", "g1.t")
+    pickup = pickup_a * 5.0 / ct
+    b.add("r-g1", "R-G1", lib.relay("Generator protection", [lib.current_input(ct)], [
+        lib.element("r-g1-51", "51", lib.overcurrent(pickup, "secondaryAmps"), "nonDirectional")]), x=320.0)
+    b.sense("ct-g1", "r-g1", "i")
+    u = {"_id": "g1", "nameplateMva": unit["mva"], "ratedPf": unit["pf"], "grossMwReported": unit["mw"],
+         "electedMw": None}
+    s_c = lib.sync_criterion([u], {"g1": unit["mw"]}, 1.50)
+    ratio = unit["kv"] / in_service
+    lookup, x_over_r, outside = lib.typical_x_over_r(ROOT, gsu_mva, cooling)
+    p, q = unit["mw"], 1.50 * lib.mw_nameplate(u)
+    v_pu = lib.closed_form_voltage(p, q, gsu_mva, z_percent, x_over_r=x_over_r)
+    v_pure = lib.closed_form_voltage(p, q, gsu_mva, z_percent)
+    assert v_pu > v_pure
+    v_a, v_b = 0.95 * hv * ratio, v_pu * hv * ratio
+    cur = Current(pickup, "secondaryAmps", ct, 5.0, ct, 5.0)
+    o = {"2a": option_result("2a", cur, [("g1", s_c, v_a, 0.95)]),
+         "2b": option_result("2b", cur, [("g1", s_c, v_b, v_pu)]),
+         "2c": unavailable("2c")}
+    pure = option_result("2b", cur, [("g1", s_c, v_pure * hv * ratio, v_pure)])
+    assert pure["limit"] > o["2b"]["limit"]
+    e = expect(split="split", locationClass="generatorSide", applicationRule=8, application="syncGenerator",
+               cutDeviceIds=["ct-g1"], zoneUnitIds=["g1"], unitsBehind=["g1"], relevantUnits=["g1"],
+               configurations=CONF1, settings=cur.settings(), **verdict(o),
+               diagnostics=["typical-xr-out-of-range"] if outside else [],
+               basis=BASIS.keys("r-g1-51", (), True,
+                                CUT + ["application-by-ct-position"] + CALCULATED
+                                + ["no-ltc-unless-entered", "calculated-voltage-per-unit-convention",
+                                   "calculated-voltage-flow-of-the-zone", "closed-form-calculated-voltage",
+                                   "typical-x-over-r-curve"],
+                                inputs=["impedance-resistance"]))
+    read = ("The MVA of the lookup, the base multiplied by the factor of the cooling class, is beyond the "
+            "last point of the curve: the X/R of that point is held and typical-xr-out-of-range (Warning) "
+            "says so" if outside else
+            "The MVA of the lookup, the base multiplied by the factor of the cooling class, lies between "
+            "two points of the curve, and the X/R is read by interpolation in the logarithm of the MVA")
+    notes = (
+        f"{lead} The impedance of the GSU is entered as {z_percent} % on {gsu_mva:g} MVA without its "
+        "resistance, and the user selected the typical X/R with the cooling class to which that MVA "
+        f"belongs, the self-cooled rating. {read} (architecture 8.4). The calculated voltage of Option 2b is "
+        f"{o['2b']['outcomes'][0]['voltagePu']} per unit, {o['2b']['outcomes'][0]['voltageKv']} kV. A "
+        "resistance raises the calculated voltage and lowers the limit: the voltage and the limit of this "
+        "case are those of the impedance with the X/R of the curve, and with a pure reactance the voltage "
+        f"would be lower and the limit higher. Option 2b gives {o['2b']['limit']} A primary; Option 2a, at "
+        f"{o['2a']['outcomes'][0]['voltageKv']} kV, gives {o['2a']['limit']} A. {tail} "
+        "The element lists the register entry typical-x-over-r-curve, because the medium curve of the "
+        "figure is a choice of the tool, and the input impedance-resistance, because the typical X/R is "
+        "a selection of the user. Option 2c is missingInputs: no simulation result is entered."
+    )
+    case(case_id, title,
+         "Architecture 8.4 (typical X/R, steps 1 to 3) and 8.5; IEEE C37.010-2016, Figure 30 and Table 25; "
+         "PRC-025-2, Table 1, Options 2a and 2b",
+         notes, b, {"r-g1-51": e},
+         {"configurations": DEFAULT_CONFIGURATIONS,
+          "input:impedance-resistance": {"source": "userSelected", "state": f"gsu=typicalXOverR/{cooling}"}})
+    return o, pure
+
+
+def m18():
+    o, _ = typical(
+        "m18-typical-x-over-r-read-from-the-curve",
+        "An impedance entered without its resistance, typical X/R selected: the ratio is read between two points of the curve and enters the calculated voltage of Option 2b, which decides",
+        "A unit of 60 MVA at a power factor of 0.9, 50 MW, behind a GSU of 60 MVA.",
+        "The pickup of 4770 A does not meet Option 2a and meets Option 2b: Compliant by Option 2b.",
+        dict(mva=60.0, pf=0.9, kv=13.8, mw=50.0), 60.0, 138.0, 138.0, 9.0, "onan", 5000.0, 4770.0)
+    assert not o["2a"]["met"] and o["2b"]["met"]
+
+
+def m19():
+    o, pure = typical(
+        "m19-typical-x-over-r-beyond-the-end-of-the-curve",
+        "An impedance entered without its resistance, typical X/R selected for a transformer larger than the curve reaches: the end value is held and a Warning says so",
+        "The unit and the GSU of the standard's examples, 903 MVA.",
+        "The pickup of 40800 A meets Option 2b and does not meet Option 2a; with a pure reactance it "
+        "would meet neither.",
+        UNIT, 903.0, 345.0, 346.5, 12.14, "onan", 25000.0, 40800.0)
+    assert not o["2a"]["met"] and o["2b"]["met"] and not pure["met"]
+
+
+# --------------------------------------------------------------------- m20
+def m20():
+    """An impedance base beyond its hard range (rules 19.3, item 8): the
+    options that use the impedance are invalidInputs (rules 18, scope rule
+    2), and the option that needs only the ratio decides."""
+    b = Builder("Example plant: one unit behind a GSU whose impedance base is entered far too large")
+    b.add("grid", "Transmission system", lib.grid(V_NOM))
+    b.add("bus-hv", "345 kV bus", lib.bus(V_NOM))
+    b.add("gsu", "GSU", lib.gsu(903.0, V_NOM, 22.0, 346.5, 12.14, base_mva=200000.0))
+    b.add("bus-gen", "22 kV generator bus", lib.bus(22.0))
+    b.add("ct-g1", "CT-G1", lib.ct(25000.0))
+    b.add("g1", "Unit 1", lib.sync_unit(**UNIT))
+    b.wire("grid.t", "bus-hv.p0")
+    b.wire("bus-hv.p1", "gsu.hv")
+    b.wire("gsu.lv", "bus-gen.p0")
+    b.wire("bus-gen.p1", "ct-g1.a")
+    b.wire("ct-g1.b", "g1.t")
+    b.add("r-g1", "R-G1", lib.relay("Generator protection", [lib.current_input(25000.0)], [
+        lib.element("r-g1-51", "51", lib.overcurrent(8.7, "secondaryAmps"), "nonDirectional")]), x=320.0)
+    b.sense("ct-g1", "r-g1", "i")
+    s_c = lib.sync_criterion([U1], MW1, 1.50)
+    cur = Current(8.7, "secondaryAmps", 25000.0, 5.0, 25000.0, 5.0)
+    o = {"2a": option_result("2a", cur, [("g1", s_c, 0.95 * V_NOM * N_GSU, 0.95)]),
+         "2b": unavailable("2b", "invalidInputs"), "2c": unavailable("2c")}
+    # What the entry would give if it were used: a voltage next to that of
+    # the high-voltage side and a limit above that of Option 2a.
+    v_wrong = lib.closed_form_voltage(700.0, 1.50 * lib.mw_nameplate(U1), 200000.0, 12.14)
+    wrong = option_result("2b", cur, [("g1", s_c, v_wrong * V_NOM * N_GSU, v_wrong)])
+    assert v_wrong < 0.86 and wrong["limit"] > o["2a"]["limit"] and not wrong["met"]
+    e = expect(split="split", locationClass="generatorSide", applicationRule=8, application="syncGenerator",
+               cutDeviceIds=["ct-g1"], zoneUnitIds=["g1"], unitsBehind=["g1"], relevantUnits=["g1"],
+               configurations=CONF1, settings=cur.settings(), **verdict(o),
+               diagnostics=["value-out-of-range"],
+               basis=BASIS.keys("r-g1-51", (), True, CUT + ["application-by-ct-position"] + CALCULATED
+                                + ["no-ltc-unless-entered"]))
+    notes = (
+        "The unit and the GSU of the standard's examples; the impedance of the GSU is entered as 12.14 % on "
+        "a base of 200000 MVA, which is beyond the largest base the tool accepts: value-out-of-range, an "
+        "Error at the base of the impedance (architecture 19.3, item 8). The tool does not read the entry "
+        "by a convention of its own, as megavolt-amperes all the same or as kilovolt-amperes: the value is "
+        "refused. An Error on a value that only some options use makes those options invalidInputs "
+        "(architecture 18, scope rule 2): Option 2b, whose voltage is calculated through the impedance, is "
+        "invalidInputs. Used as entered, the impedance would be next to nothing on the base of the unit and "
+        "the calculated voltage would stay next to that of the high-voltage side. Option 2a needs only the "
+        f"ratio: {o['2a']['outcomes'][0]['voltageKv']} kV, {o['2a']['limit']} A primary, which the pickup of "
+        f"{cur.settings()['pickup']['actualPrimary']} A meets by {o['2a']['marginPercent']} %: Compliant by "
+        "Option 2a. Option 2c is missingInputs, because no simulation result is entered. The register "
+        "entries of the calculated voltage and the selection of the resistance are not listed: no voltage "
+        "was calculated."
+    )
+    case("m20-impedance-base-beyond-its-hard-range",
+         "An impedance base beyond its hard range is refused by a named diagnostic: the option with a calculated voltage is invalidInputs and the option that needs only the ratio decides",
+         "Architecture 19.3, item 8 (hard ranges of the impedance), 18 (scope rule 2) and 8.4; PRC-025-2, Table 1, Options 2a and 2b",
          notes, b, {"r-g1-51": e}, {"configurations": DEFAULT_CONFIGURATIONS})
 
 
@@ -1309,3 +1464,6 @@ if __name__ == "__main__":
     m13()
     m15()
     m17()
+    m18()
+    m19()
+    m20()

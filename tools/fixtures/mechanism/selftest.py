@@ -39,6 +39,22 @@ near(lib.current_limit(lib.sync_criterion([ga], {"ga": 180.0}, 1.20), 0.85 * 230
 res = {"_mva": 120.0, "ratedPf": 1.0}
 # rules 6, check of vb07: 1.30 x 120 MVA at 21.905 kV = 4111.7 A
 near(1000.0 * 1.30 * 120.0 / (lib.SQRT3 * 345.0 * 22.0 / 346.5), 4111.7, 0.05, "Option 11, rules 6")
+# Typical X/R (rules 8.4): the table of the rules, and the values of the
+# kernel calc/xfmr, which was written independently of this library.
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+pure = lib.closed_form_voltage(700.0, 1.5 * 767.55, 903.0, 12.14)
+for mva, x_over_r, above in ((5.0, 11.0, 0.81), (20.0, 18.0, 0.51), (100.0, 32.3, 0.29), (400.0, 46.7, 0.20)):
+    lookup, read, outside = lib.typical_x_over_r(ROOT, mva, "ofaf")
+    assert (lookup, read, outside) == (mva, x_over_r, False), (mva, read)
+    with_r = lib.closed_form_voltage(700.0, 1.5 * 767.55, 903.0, 12.14, x_over_r=read)
+    near(100.0 * (with_r / pure - 1.0), above, 0.005, f"typical X/R {x_over_r} at {mva:g} MVA, percent above (rules 8.4)")
+lookup, read, outside = lib.typical_x_over_r(ROOT, 60.0, "onan")
+near(read, 32.3197, 5e-5, "typical X/R, 60 MVA self-cooled, between two points")
+assert lib.typical_x_over_r(ROOT, 400.0, "onaf") == (500.0, 48.4, False)
+assert lib.typical_x_over_r(ROOT, 903.0, "onan")[1:] == (48.4, True)
+assert lib.typical_x_over_r(ROOT, 1.4, "onan")[1:] == (9.5, True)
+near(lib.closed_form_voltage(700.0, 1.5 * 767.55, 903.0, 12.14, x_over_r=18.0), 1.004753, 5e-7, "closed form with X/R 18.0")
+near(lib.closed_form_voltage(700.0, 1.5 * 767.55, 903.0, 12.14, x_over_r=46.7), 1.001660, 5e-7, "closed form with X/R 46.7")
 assert lib.rnd(1.005, 2, strict=False) == 1.01 and lib.rnd(-0.25, 1, strict=False) == -0.3
 assert lib.smallest_passing(6.54825, 3) == 6.549 and lib.largest_passing(10.1885, 3) == 10.188
 assert lib.smallest_passing(6.549, 3) == 6.55 and lib.largest_passing(10.188, 3) == 10.187

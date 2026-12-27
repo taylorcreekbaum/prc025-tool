@@ -1,5 +1,6 @@
-"""Writes the eleven scope fixtures: the project of plants.py and the
-expected result that calc.py gives for it.
+"""Writes the eleven scope fixtures and the mechanism cases m12, m14 and
+m16: the project of plants.py and the expected result that calc.py gives
+for it.
 
     python3 -I gen.py <checkout>            write the case files
     python3 -I gen.py <checkout> --report   print the limits, write nothing

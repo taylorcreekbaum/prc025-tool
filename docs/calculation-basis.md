@@ -4614,8 +4614,8 @@ rules:
 - **Exclusions 6 and 7.** The readings of section 9.6 were confirmed by
   the owner on 2026-12-24: the full-load current of Exclusion 6 is the
   sum of the rated armature currents of the synchronous units behind the
-  element, with the tolerances applied to the 115 % and the 7 second
-  tests; Exclusion 7 asks for at least 900 seconds at the largest limit
+  element, with the minus tolerances of the pickup and of the time
+  applied in the 115 % and the 7 second tests; Exclusion 7 asks for at least 900 seconds at the largest limit
   current of the options.
 - **What the user may replace.** The override and its limits
   (section 11.5).

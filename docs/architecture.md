@@ -1780,6 +1780,11 @@ Typical X/R (IEEE C37.010-2016, Figure 30 medium curve, Table 25; data in
    so that only the Warning depends on the last binary place of the
    product.
 
+The fixtures `m18-typical-x-over-r-read-from-the-curve` and
+`m19-typical-x-over-r-beyond-the-end-of-the-curve` hold a ratio read
+between two points and the end value with its Warning, each in the
+calculated voltage of an option.
+
 The curve is a digitisation of a published figure (reading accuracy about
 0.2 in X/R) for 60 Hz. The figure was read twice, independently: over the
 24 points the two readings differ by at most 0.12 in X/R, and two points
@@ -1965,8 +1970,9 @@ the value is negative and there is no solution. [Tool] A voltage is given
 only when the value under the square root is greater than one part in
 `10^12` of `(2 Re A + V_hs^2)^2`. A value at or below that, zero and every
 negative value included, gives no voltage: `voltage-solution-infeasible`,
-the option is `notAvailable`. The reason lies in the arithmetic (section
-9.4). Next to the limit the sign of the computed value is decided by its
+the option is `notAvailable` (fixture
+`m17-load-beyond-the-largest-load-of-the-gsu`). The reason lies in the
+arithmetic (section 9.4). Next to the limit the sign of the computed value is decided by its
 last binary places, and read by its sign alone a load just beyond the
 limit could be given a voltage, and with it an option. The computed value
 differs from the true one by less than two parts in `10^15` of that

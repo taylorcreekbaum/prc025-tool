@@ -237,4 +237,25 @@ e = element(t, "r-g1-21")["options"]["1b"]["outcomes"]
 flow = complex(38.0, 1.5 * 45 * 0.9)
 close(e[0]["voltageKv"], closed_form(flow / 45.0, z2 + 2 * z1) * 230 * 13.8 / 230, 5e-4)
 close(e[1]["voltageKv"], closed_form(flow / 45.0, z12) * 230 * 13.8 / 230, 5e-4)
+# m16, the hybrid plant with a field-forcing simulation (rules 8.7 and
+# 9.4; owner, 2026-12-24). G1 62 MVA 0.85 pf 50 MW and the storage 8 x
+# 2.5 MVA at 0.9 on one generator bus; results on the generator bus of
+# 46 Mvar at 13.25 kV for both in service and of 13.1 kV for every other
+# configuration.
+m = load("m16-hybrid-pairs-with-a-simulated-option")
+rows = {r["configurationId"]: r for r in element(m, "r-gsu-l-51")["options"]["8c+11"]["outcomes"]}
+part = 1.30 * 20 * complex(0.9, math.sin(math.acos(0.9)))
+# Both in service: the simulated Mvar at 115 % and the asynchronous part.
+s_c = complex(1.15 * 50, 1.15 * 46.0) + part
+close(rows["g1+bess"]["load"]["qMvar"], s_c.imag, 5e-3)
+close(rows["g1+bess"]["limit"], 1000 * abs(s_c) / (SQ3 * 13.25), 5e-2)
+# The storage alone: the asynchronous part alone at the simulated voltage;
+# the simulated Mvar is not added.
+close(rows["bess"]["load"]["pMw"], part.real, 5e-3)
+close(rows["bess"]["load"]["qMvar"], part.imag, 5e-3)
+close(rows["bess"]["limit"], 1000 * abs(part) / (SQ3 * 13.1), 5e-2)
+assert rows["g1+bess"]["governing"] and not rows["bess"]["governing"]
+for pair in ("7c+10", "8c+11", "9c+12", "14b+17", "15b+18", "16b+19"):
+    assert any(pair in e["options"] and e["options"][pair]["availability"] == "available"
+               for e in m["expected"]["elements"].values()), pair
 print("selftest passed")
