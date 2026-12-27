@@ -2460,6 +2460,11 @@ Double precision leaves an error in the last binary place of a value.
 Section 10.2 says when a setting and its limit are equal, section 8.5 when
 the voltage equation has no solution, and section 11.3, item 1, when two
 ratios are equal, so that this error never decides an option.
+Section 12.2 says how the questions of the geometry of a distance
+characteristic are decided that double precision cannot answer: a ray at
+a corner of a polygon, a ray at a tangent of a circle, a polygon without
+area. Each is decided to the side on which the element operates or the
+input is refused.
 
 ## 10. Option availability and verdict
 
@@ -2570,13 +2575,21 @@ that of the effective pickup: in the example above the value is 47 768 A
 (42 991 A / 0.90 = 47 767.8 A), not 42 992 A, which would give an
 effective pickup of 38 693 A. Because every configuration is tested, the
 value holds also where another configuration would govern at that
-setting. For a distance element it is the bound on the reach, the offset
-and the angles as entered, and it is present where `Limit.maxReachAtMta`
-is reported (section 12.2). It is empty for Option 5b and for every
-other distance characteristic, a mho that does not contain the origin
-included: the requirement is then no single number, and
-`Limit.statement` and the plot give it. [Tool] The tool does not know
-the setting steps of a relay. The value is a bound, not a setting.
+setting. For a distance element it is the bound on `reach`, with the
+offset, the angles, blinders and load encroachment as entered. It is
+given for a `mho` whose circle contains the origin (section 12.2) and is
+found with the whole characteristic, in every orientation that is tested
+(section 12.1), among the values of the hard range of `reach` (section
+19.3, item 10). It is empty where no value of that range meets the option
+(the reverse reach alone reaches a limit) or every value does (blinders,
+load encroachment or the direction of the ray keep the element from the
+limit), for every other distance characteristic, a mho that does not
+contain the origin included, and for Option 5b: the requirement is then
+no single number, and `Limit.statement` and the plot give it. For a mho
+without blinders and load encroachment it is `Limit.maxReachAtMta`
+(section 12.2) in the unit of the setting, rounded down. [Tool] The tool
+does not know the setting steps of a relay. The value is a bound, not a
+setting.
 
 `Limit.primary` and `Limit.secondary` are no such bound, and no consumer
 shows them as one. They are the limit of Table 1 that the comparison is
@@ -2882,17 +2895,20 @@ ones: `NotSupported`, `summed-inputs-different-ratio`. Two inputs on CTs of
 
 ### 12.1 The characteristic
 
-The characteristic is built in relay ohms in the element's forward
-direction; `MTA` is `mtaDeg`, angles are measured from the +R axis. The
-test of section 12.2 is made in the plane in which exported power appears
-at positive R. `direction` decides how the characteristic lies in that
-plane:
+The characteristic is entered in the element's forward direction, in the
+unit of its settings; `MTA` is `mtaDeg`, angles are measured from the +R
+axis. Every reach, offset and polygon coordinate is converted to primary
+ohms (section 11.2), and the characteristic is built and tested in primary
+ohms, the plane of the limits of section 10.2; the angles are those
+entered. The test of section 12.2 is made in the plane in which exported
+power appears at positive R. `direction` decides how the characteristic
+lies in that plane:
 
 | `direction` | Orientation tested |
 | --- | --- |
 | `towardTransmission` | *As entered*: the forward direction of the element is the direction of export. |
-| `towardGeneration` | *Reversed*: every point of the operating region is turned by 180 degrees (`Z` becomes `-Z`), because exported power appears in the reverse direction of the element. What then lies in the load region is its reverse offset and every other part of its shape behind the origin. When the reversed operating region has no point with `R > 0` and `X >= 0`, the element cannot operate for exported power at a lagging power factor, which is the load of every Table 1 option: `NotApplicable`, `directional-toward-generation`. Otherwise it is evaluated like any distance element. A setting needed to build the characteristic that is not entered is a missing input; the element is then `Incomplete`, not `NotApplicable`. |
-| `nonDirectional` | *Both* [Tool]: a distance element has an orientation and it is not stated. The test is made as entered and reversed; for each option the orientation with the larger `rho_max` decides. `distance-orientation-not-stated` (Info) is raised. |
+| `towardGeneration` | *Reversed*: every point of the operating region is turned by 180 degrees (`Z` becomes `-Z`), because exported power appears in the reverse direction of the element. What then lies in the load region is its reverse offset and every other part of its shape behind the origin. When the reversed operating region, its boundary included, has no point with `R > 0` and `X >= 0`, the element cannot operate for exported power at a lagging power factor, which is the load of every Table 1 option: `NotApplicable`, `directional-toward-generation`. Otherwise it is evaluated like any distance element. A setting needed to build the characteristic that is not entered is a missing input; the element is then `Incomplete`, not `NotApplicable`. |
+| `nonDirectional` | *Both* [Tool]: a distance element has an orientation and it is not stated. The test is made as entered and reversed; for each option the orientation with the larger `rho_max` decides, and the orientation as entered where the two are equal. `distance-orientation-not-stated` (Info) is raised. |
 
 Blinders and load encroachment are part of the characteristic and turn
 with it. `CharacteristicOutcome.orientation` reports the orientation that
@@ -2900,6 +2916,13 @@ gave `operatingIntervals` and `reachAtLoadAngle`. Example: a mho with
 forward reach 20 ohm, reverse offset 8 ohm and `MTA` 85 degrees, directional
 toward the generating units, reaches 8.37 ohm along the load ray of Option
 1a at 58.7 degrees, beyond the limit of 6.987 ohm of the standard's example.
+
+The question of the row `towardGeneration` is asked of the region with its
+boundary, like the test (see "Boundaries" below). A mho through the origin
+has, reversed, no point with `R > 0` and `X >= 0`: it is `NotApplicable`.
+A `quadrilateral` with `offset` 0 has, reversed, its edge on the R axis
+there: it stays in the study, reaches 0 ohm along every ray above the R
+axis and meets the option, with `characteristic-reshaped` (section 12.3).
 
 `offset` is required for the shapes `mho`, `lens` and `quadrilateral`; 0 is
 a valid entry and states a characteristic through the origin (for the
@@ -2923,33 +2946,69 @@ circle from -2.5 to +8.3 ohm (fixture `v21-negative-offset`).
 
 | Shape | Operating region |
 | --- | --- |
-| `mho` | Inside the circle whose diameter runs from `Z_R` to `Z_F` on the line at `MTA`. `forwardReachAndReverseOffset`: `Z_F = reach` at `MTA`, `Z_R = -offset` at `MTA`. `diameterAndOffset`: `Z_R = offset` at `MTA` (signed), `Z_F = (offset + reach)` at `MTA`. |
-| `lens` | The points `Z` with `|arg((Z_F - Z) / (Z - Z_R))| < comparatorAngleDeg`; `Z_F`, `Z_R` as for the mho. 90 degrees gives the circle. |
-| `quadrilateral` | Between the lines `X = reach` and `X = -offset`, and between the two lines inclined at `MTA` through `(resistiveReach, 0)` and `(-resistiveReach, 0)`. |
-| `polygon` | Inside the polygon `polygon`. |
+| `mho` | The circle whose diameter runs from `Z_R` to `Z_F` on the line at `MTA`, and everything inside it. `forwardReachAndReverseOffset`: `Z_F = reach` at `MTA`, `Z_R = -offset` at `MTA`. `diameterAndOffset`: `Z_R = offset` at `MTA` (signed), `Z_F = (offset + reach)` at `MTA`. |
+| `lens` | The points `Z` with `|arg((Z_F - Z) / (Z - Z_R))| <= comparatorAngleDeg`, and `Z_F` and `Z_R` themselves; `Z_F`, `Z_R` as for the mho. 90 degrees gives the circle; above 90 degrees the shape is the tomato. |
+| `quadrilateral` | Between the lines `X = reach` and `X = -offset`, and between the two lines inclined at `MTA` through `(resistiveReach, 0)` and `(-resistiveReach, 0)`; the four lines included. |
+| `polygon` | The polygon `polygon`: its edges and everything inside them. The points are joined in the order entered and the last to the first; either sense of rotation is the same polygon (section 19.3, item 4). |
 
 Then, in this order:
 
-1. Blinders: only the part between the two blinders remains. Each blinder is
-   a line inclined at `angleDeg`, crossing the R axis at `+r` and `-r`;
-   `r = resistiveReach` (`rAxisIntercept`) or
+1. Blinders: only the part between the two blinders remains, the two
+   lines included. Each blinder is a line inclined at `angleDeg`, crossing
+   the R axis at `+r` and `-r`; `r = resistiveReach` (`rAxisIntercept`) or
    `r = resistiveReach / sin(angleDeg)` (`perpendicular`).
 2. Load encroachment: the load region is removed. `impedanceArc`: the points
-   with `|Z| > reach` and `negativeAngleDeg <= arg(Z) <= positiveAngleDeg`.
+   with `|Z| > reach` and `negativeAngleDeg < arg(Z) < positiveAngleDeg`.
    `resistiveReach`: the points with `R > resistiveReach` and
-   `|arg(Z)| <= angleDeg`.
+   `|arg(Z)| < angleDeg`. `arg(Z)` is taken from -180 to 180 degrees.
+
+*Boundaries.* [Tool] A boundary counts on the unfavourable side, as in
+section 10.2: on a boundary the element is taken to operate. The operating
+region therefore holds the boundary of its shape and the two blinder
+lines, and the load region holds none of its limits: neither its near
+boundary (`|Z| = reach`, `R = resistiveReach`) nor its angle limits. A
+load whose angle is exactly an angle limit of the load region is not
+blocked by load encroachment: the ray along `positiveAngleDeg` is tested
+as if no load encroachment were set. Example: a mho with reach 12 ohm and
+`MTA` 80 degrees, load encroachment `impedanceArc` with reach 4 ohm from
+-30 to 30 degrees. On the ray at 29 degrees the element reaches 4 ohm; on
+the ray at 30 degrees it reaches `12 x cos(50 deg)` = 7.713 ohm. The
+standard has no wording for a boundary; a relay measures neither an
+impedance nor an angle exactly, so the tool does not claim that the
+element is blocked there.
+
+The ranges of the settings are those of section 19.3, item 10. Within
+them every characteristic can be built; a polygon is checked by the rule
+of section 19.3, item 4.
 
 ### 12.2 The test
 
-For an option with limit `Z_lim` (magnitude converted to relay ohms through
-the installed ratios, angle `theta`):
+For an option with limit `Z_lim` (magnitude `|Z_lim|` in primary ohms,
+angle `theta`, section 9.3):
 
 1. `O` = the set of `rho >= 0` for which the point `rho` at angle `theta`
-   lies in the operating region. It is reported as intervals
-   (`operatingIntervals`).
+   lies in the operating region, its boundary included (section 12.1). It
+   is reported as intervals with their end points (`operatingIntervals`).
+   Where the ray only touches the region, at a corner of a polygon or as a
+   tangent of a circle, the interval is that one point. A ray that meets
+   the region in the origin alone gives no interval; `rho_max` is 0 either
+   way.
 2. `rho_max` = the largest value of `O`, or 0 when `O` is empty
    (`reachAtLoadAngle`).
-3. The option is met when `rho_max < |Z_lim|`.
+3. The option is met when `rho_max < |Z_lim|`, by the rule of section 10.2
+   for a setting equal to its limit.
+
+*The plane of the test.* [Tool] The test is made in primary ohms, like
+every comparison of section 10.2: the characteristic is converted once
+(section 12.1), `rho_max` and `|Z_lim|` are compared in primary ohms, and
+the margin is formed from these two numbers. `operatingIntervals` and
+`reachAtLoadAngle` are the same lengths reported in relay ohms (section
+17.4): each is divided by the factor of section 11.2 that converts a
+relay ohm to primary ohms, after the comparison. No comparison is made in
+relay ohms, so the rule for a setting equal to its limit cannot give one
+answer in one plane and another in the other. For the orientation
+*reversed* the ray at `theta - 180` degrees is tested on the
+characteristic as entered, which is the same test as turning the region.
 
 Reason: [Std] the element must be set less than the impedance of the
 option's load. Every lighter load at the same power factor has a larger
@@ -2960,15 +3019,66 @@ For a mho through the origin `rho_max = reach x cos(MTA - theta)`, and the
 test is the standard's own [Ex]: `reach < |Z_lim| / cos(MTA - theta)`. The
 worked examples are reproduced.
 
-`Limit.maxReachAtMta` is reported for mho shapes that contain the origin,
-with `z = |Z_lim|`, `d = MTA - theta`, `o` = reverse reach (0 through the
-origin):
+*What double precision cannot tell.* [Tool; owner, 2026-12-24: the more
+conservative reading] Three questions of the geometry have no reliable
+answer in the last binary place: whether a ray passes through a corner of
+a polygon or beside it, whether a ray touches a circle or passes it, and
+whether the points of a polygon enclose an area. Each is decided with the
+bound on the rounding error of the number that is read, and to the side
+that cannot turn a setting that is not met into one that is met:
+
+- a corner whose computed distance from the line of the ray is within the
+  rounding of that distance (4 units in the last place of the two products
+  it is formed from) lies on the ray: the element operates at the corner;
+- a ray whose computed distance from the centre of a circle exceeds the
+  radius by no more than the rounding of that difference (10 units in the
+  last place) meets the circle, and the part of a ray inside a circle that
+  the origin lies outside of is taken as long as that rounding allows: the
+  far crossing is never nearer than the exact one. Next to a tangent this
+  moves the crossing by at most `10^-7` of the larger of the radius and
+  the distance of the centre, elsewhere by a few units in the last place;
+- a polygon of `n` points whose computed area is within the rounding of
+  the sum it is formed from (`n + 1` units in the last place of the sum of
+  the magnitudes of its products) encloses no area and is refused (section
+  19.3, item 4): the points (0.1, 0.3), (0.2, 0.6) and (0.3, 0.9) lie on
+  one line as entered and enclose `7 x 10^-18` square ohms as doubles.
+
+These bounds are those of the arithmetic of the engine, about one part in
+`10^15`. They are no tolerance on a setting or on a limit: a ray that
+passes a corner or a circle by more than the bound does not meet it, and
+the rule of section 10.2 stays the only one for a setting equal to its
+limit.
+
+`Limit.maxReachAtMta` is reported for a `mho` whose circle contains the
+origin (`Z_R` not in front of the origin and `Z_F` not behind it; a circle
+through the origin contains it). It is the largest forward reach for which
+the circle alone, without blinders and load encroachment, would meet the
+limit: every forward reach below it meets the limit, the value itself does
+not. With `z = |Z_lim|`, `o` = the reverse reach (0 through the origin)
+and `d` = the angle between the line at `MTA` and the ray that is tested,
+`MTA - theta` as entered and `MTA - theta + 180` degrees reversed:
 
 ```
 max forward reach at MTA = z x (z + o cos d) / (z cos d + o)
 ```
 
-It is not reported for other shapes.
+1. Where `z + o cos d > 0` and `z cos d + o > 0`, the ray gives the value
+   of the formula.
+2. Where `z + o cos d > 0` and `z cos d + o <= 0`, every forward reach
+   meets the limit on that ray, and the ray sets no bound.
+3. Otherwise the reverse reach alone reaches the limit: no forward reach
+   meets it.
+
+An element tested in both orientations has two rays, and the smaller of
+their values is reported. Nothing is reported where no ray sets a bound or
+where case 3 holds on a ray, and for every other shape. The value is
+formed in primary ohms and reported in relay ohms like `reachAtLoadAngle`.
+Example (calculated): reach 6 ohm, reverse offset 7.5 ohm, `MTA` 85
+degrees, no direction stated, against a limit of 7.735 ohm at 58.70
+degrees. As entered the formula gives 7.748 ohm, reversed 13.840 ohm:
+7.748 ohm is reported. With blinders or load encroachment a larger reach
+can meet the limit; `Limit.inSettingUnit` (section 10.2) is found with the
+whole characteristic.
 
 ### 12.3 Reshaped characteristics
 
@@ -2979,6 +3089,25 @@ raised when the governing option is met and either the shape is
 `quadrilateral` or `polygon`, or a mho circle through the origin with the
 same forward reach and angle, without blinders and load encroachment, would
 not meet it. Such an element is still a Table 1 case.
+
+The circle of that comparison [Tool] is the one whose diameter runs from
+the origin to `Z_F` of section 12.1 (in the form `diameterAndOffset`,
+`offset + reach` at `MTA`), tested in the orientation of the governing
+option. Its reach along a ray is `z_F x cos d` where that is greater than
+0, and 0 otherwise; `z_F` is the position of `Z_F` on the line at `MTA`,
+negative behind the origin, and `d` the angle between that line and the
+ray. It is compared with the limit by the rule of section 10.2: a circle
+that reaches exactly the limit does not meet it.
+
+A region that is valid by section 19.3 is tested as set, however small
+[Tool]. A polygon as thin as a line is met by no ray except one along it,
+and so meets every option. No further diagnostic is raised for it:
+`characteristic-reshaped` is raised for every `polygon` and
+`quadrilateral` whose governing option is met, `reachAtLoadAngle`,
+`operatingIntervals` and the R-X plot show the region as it is set, and a
+polygon that encloses no area is refused. A width below which a region
+were "too thin" would be a number of the tool without a basis in the
+standard.
 
 ## 13. Voltage-restrained and voltage-controlled overcurrent
 
@@ -4330,16 +4459,33 @@ the operating intervals of a distance element `ohmSecondary`.
 ### 17.5 Plot data
 
 *R-X plot* (distance elements). Primary ohms; exported power at +R;
-`secondaryPerPrimary` converts to relay ohms. Shapes are typed
+`secondaryPerPrimary` converts to relay ohms. The characteristic is drawn
+in the orientation in which it is tested (section 12.1), turned by the
+angle of a delta CT conversion (section 11.2); an element tested in both
+orientations is drawn in both. Shapes are typed
 (`characteristic`, `operatingRegion`, `blinder`, `loadEncroachment`, `limit`,
-`mtaLine`, `loadRay`) and carry the option they belong to. Sampling: circles
-and arcs at 5 degree steps (73 points for a full circle), straight lines by
-their end points, the `limit` of an option as an arc of radius `|Z_lim|`
-from -30 to +120 degrees. Lines without an end (blinders, load-encroachment
-boundaries, load rays) are clipped at three times the largest of the limit
-magnitudes and the forward reach and marked `openEnded`. `loadPoints` holds
-`Z_lim` of every option and configuration with whether the element operates
-there.
+`mtaLine`, `loadRay`) and carry the option they belong to.
+`characteristic` is the outline of the shape as set, one closed line.
+`operatingRegion` is the outline of the operating region: the same line
+where nothing cuts the shape, otherwise one closed line around each
+separate part of the region. Sampling: circles and arcs by their points at
+the whole multiples of 5 degrees about their centre and by their ends (73
+points for a full circle), straight lines by their end points, the `limit`
+of an option as an arc of radius `|Z_lim|` from -30 to +120 degrees. Lines
+without an end (blinders, load-encroachment boundaries, load rays) are
+clipped at three times the largest of the limit magnitudes and the largest
+distance of a point of the shape as set from the origin, and marked
+`openEnded`; a blinder or a boundary of the load region that lies entirely
+beyond that radius is left out. `loadPoints` holds `Z_lim` of every option
+and configuration with whether the element operates there.
+
+[Tool] The outline of a region cut by blinders or load encroachment is
+put together at a resolution of one part in `10^9` of the largest distance
+of the shape from the origin. A part of the region narrower than a few
+times that is not drawn, and `operatingRegion` can then be empty for an
+element that operates. This is drawing only: the test of section 12.2
+does not read the plot, and `reachAtLoadAngle` and `operatingIntervals`
+say where the element operates.
 
 *Time-current plot* (overcurrent elements, per element and per device).
 Primary amperes at the relay location and seconds. Series are typed
@@ -5385,7 +5531,8 @@ build_recommendations(project: &Project, evaluation: &Evaluation) -> Result<Repo
      expected there);
    - where the requirement is no single number, that is, where
      `Limit.inSettingUnit` is empty (Option 5b; a distance
-     characteristic without `Limit.maxReachAtMta`): the requirement as a
+     characteristic for which section 10.2 gives no bound): the
+     requirement as a
      sentence (`Limit.statement`) and the plot of the element (`tccPlot`
      or `rxPlot`);
    - what the limits rest on, as the element page of the report prints it
