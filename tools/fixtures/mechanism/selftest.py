@@ -53,6 +53,10 @@ near(read, 32.3197, 5e-5, "typical X/R, 60 MVA self-cooled, between two points")
 assert lib.typical_x_over_r(ROOT, 400.0, "onaf") == (500.0, 48.4, False)
 assert lib.typical_x_over_r(ROOT, 903.0, "onan")[1:] == (48.4, True)
 assert lib.typical_x_over_r(ROOT, 1.4, "onan")[1:] == (9.5, True)
+assert lib.typical_x_over_r(ROOT, 1.4970059880239521, "onan") == (2.5, 9.5, False)
+assert lib.typical_x_over_r(ROOT, 80.0, "onaf") == (100.0, 32.3, False)
+assert lib.typical_x_over_r(ROOT, 20.0, "onaf") == (25.0, 19.8, False)
+assert lib.typical_x_over_r(ROOT, 12.0, "onaf")[0] == 12.0 * 1.33
 near(lib.closed_form_voltage(700.0, 1.5 * 767.55, 903.0, 12.14, x_over_r=18.0), 1.004753, 5e-7, "closed form with X/R 18.0")
 near(lib.closed_form_voltage(700.0, 1.5 * 767.55, 903.0, 12.14, x_over_r=46.7), 1.001660, 5e-7, "closed form with X/R 46.7")
 assert lib.rnd(1.005, 2, strict=False) == 1.01 and lib.rnd(-0.25, 1, strict=False) == -0.3

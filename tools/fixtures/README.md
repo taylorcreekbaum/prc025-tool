@@ -9,7 +9,7 @@ calculation here instead.
 | --- | --- |
 | `scope/gen.py` | the eleven scope plants `scope-*.json`; `m12`, `m14` and `m16` |
 | `mechanism/gen.py` | `m01` to `m11`, `m13`, `m15`, `m17` to `m20` |
-| `variants/gen.py` | `v04-parallel-gsu-ratios-0-43-percent-apart`, `v04-parallel-gsu-ratios-equal-within-one-part-in-a-million`, `v04-parallel-gsu-ratios-just-apart` |
+| `variants/gen.py` | `v04-parallel-gsu-ratios-0-43-percent-apart`, `v04-parallel-gsu-ratios-equal-within-one-part-in-a-million`, `v04-parallel-gsu-ratios-just-apart`, `v21-polygon-that-encloses-no-area` |
 
 The scripts are an implementation of the calculation that is independent
 of the engine (Python, standard library only). They were written from
@@ -32,7 +32,10 @@ python3 -I -B tools/fixtures/variants/gen.py <checkout>
   changed: it reads the project of the base case from its file and forms
   the changed input, the texts and the numbers of the variant with the
   library of `mechanism`. Run it after a change of a base case
-  (`v04-parallel-gsu-different-taps`, `v04-parallel-gsu-transformers`).
+  (`v04-parallel-gsu-different-taps`, `v04-parallel-gsu-transformers`,
+  `v21-negative-offset`). Two tests of the calculation kernels read
+  these cases: the comparison of ratios (`calc/ratio.rs`) and the
+  refusal of a polygon (`calc/distance/tests.rs`).
 - `-B` keeps Python from writing its cache into the checkout.
 
 Every other case (`figure3`, `t`, `v`, `vb`) is kept by hand. A new case

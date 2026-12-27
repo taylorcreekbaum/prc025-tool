@@ -4457,6 +4457,35 @@ fn shape_far_larger_than_the_limit() {
     assert!(built(&s).operates_for_export_when_reversed());
 }
 
+/// The polygons of the case `v21-polygon-that-encloses-no-area` are
+/// refused at the field of the polygon, every one.
+#[test]
+fn polygons_of_the_case_file_are_refused() {
+    let case: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/cases/v21-polygon-that-encloses-no-area.json"
+    ))
+    .unwrap();
+    let mut refused = 0;
+    for node in case["project"]["nodes"].as_array().unwrap() {
+        let Some(elements) = node["component"]["elements"].as_array() else {
+            continue;
+        };
+        for element in elements {
+            let function = serde_json::from_value(element["function"].clone()).unwrap();
+            let crate::model::ElementFunction::Distance(settings) = function else {
+                panic!("{element} is no distance element");
+            };
+            assert!(
+                invalid_reason(&settings, DistanceField::Polygon).is_some(),
+                "{}",
+                element["id"]
+            );
+            refused += 1;
+        }
+    }
+    assert_eq!(refused, 5);
+}
+
 #[test]
 fn polygons_that_cannot_be_used_are_invalid_inputs() {
     let reason = |pts: &[(f64, f64)]| invalid_reason(&polygon(pts), DistanceField::Polygon);

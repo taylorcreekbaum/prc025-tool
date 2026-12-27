@@ -9,6 +9,11 @@ Cases written (docs/architecture.md, section 6, rule 5; 8.5; 11.3, item 1):
 - v04-parallel-gsu-ratios-0-43-percent-apart
 - v04-parallel-gsu-ratios-equal-within-one-part-in-a-million
 - v04-parallel-gsu-ratios-just-apart
+
+and, beside v21-negative-offset (docs/architecture.md, 19.3, item 4, and
+12.2):
+
+- v21-polygon-that-encloses-no-area
 """
 import copy
 import json
@@ -120,7 +125,95 @@ def equal_within():
     write(case)
 
 
+def polygons():
+    """Polygons that are no characteristic: refused at function.polygon,
+    the element Incomplete. The expected block of each element is that of
+    the refused elements of v21-negative-offset, at another field."""
+    case = copy.deepcopy(base("v21-negative-offset"))
+    refused = case["expected"]["elements"]["r1-21-negative-reverse-offset"]
+    assert refused["diagnosticsAt"] == {"value-out-of-range": ["function.offset"]}
+    refused["diagnosticsAt"] = {"value-out-of-range": ["function.polygon"]}
+    shapes = [
+        ("r1-21-two-points", [(-1, -1), (4, 8)]),
+        ("r1-21-three-points-in-line", [(-1, -1), (2, 2), (5, 5)]),
+        ("r1-21-edges-cross", [(-2, -1), (6, 8), (6, -1), (-2, 8)]),
+        ("r1-21-corner-on-another-edge", [(0, 0), (8, 0), (8, 8), (4, 0), (0, 8)]),
+        ("r1-21-edge-on-another-edge", [(-2, -1), (6, -1), (6, 8), (2, -1)]),
+    ]
+    for _, points in shapes:
+        assert not simple_with_area(points)
+    # The other side of the rule, held here and not stated in the case: a
+    # plain four-sided figure passes the same test.
+    assert simple_with_area([(-2, -1), (6, -1), (6, 8), (-2, 8)])
+    assert simple_with_area([(0, 0), (4, 0), (0, 3)])
+    assert simple_with_area([(0, 0), (8, 0), (8, 8), (4, 2), (0, 8)])
+    relay = component(case, "r1")
+    relay["elements"] = [
+        {"id": id_, "label": id_,
+         "function": {"type": "distance", "shape": "polygon", "unit": "secondaryOhms",
+                      "polygon": [{"r": float(r), "x": float(x)} for r, x in points]},
+         "currentInputs": [], "voltageInput": "v", "direction": "towardTransmission"}
+        for id_, points in shapes]
+    case["expected"]["elements"] = {id_: copy.deepcopy(refused) for id_, _ in shapes}
+    case["id"] = "v21-polygon-that-encloses-no-area"
+    case["title"] = ("A polygon that is no closed figure with an area is out of range: two points, points in "
+                     "one line, edges that cross, touch or lie on each other")
+    case["source"] = ("architecture 19.3, item 4 (rule of the polygon), 12.2 and 18 (scope rule 1a); the "
+                      "arrangement of v21-negative-offset")
+    case["notes"] = (
+        "Five distance elements of shape polygon on the arrangement of the standard's Option 1a example. A "
+        "polygon has at least three points, its points enclose an area, and no two of its edges cross, "
+        "touch or lie on each other; neighbouring edges meet in their corner only (architecture 19.3, item "
+        "4). None of the five is such a figure: two points; three points in one line; four points whose "
+        "edges cross; five points of which one corner lies on another edge; four points of which one edge "
+        "lies on another. The tool does not repair such a figure and does not test a part of it: "
+        "value-out-of-range at function.polygon, an Error on a value of the characteristic that every "
+        "option of the element reads (architecture 18, scope rule 1a), and each element is Incomplete with "
+        "the code model-error. No reach is reported and no option is calculated.")
+    write(case)
+
+
+def simple_with_area(points):
+    """True when the points are the corners of a closed figure with an
+    area whose edges meet in their corners only (exact for whole numbers)."""
+    def turn(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    def on(a, b, c):
+        return (turn(a, b, c) == 0 and min(a[0], b[0]) <= c[0] <= max(a[0], b[0])
+                and min(a[1], b[1]) <= c[1] <= max(a[1], b[1]))
+
+    n = len(points)
+    if n < 3:
+        return False
+    if sum(turn(points[0], points[i], points[i + 1]) for i in range(1, n - 1)) == 0:
+        return False
+    edges = [(points[i], points[(i + 1) % n]) for i in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            (a, b), (c, d) = edges[i], edges[j]
+            neighbours = j == i + 1 or (i == 0 and j == n - 1)
+            if neighbours:
+                # They share one corner; the far end of neither lies on the other.
+                shared = b if j == i + 1 else a
+                far_first = a if shared == b else b
+                far_second = d if shared == c else c
+                if shared in (far_first, far_second):
+                    return False
+                if on(a, b, far_second) or on(c, d, far_first):
+                    return False
+                continue
+            d1, d2, d3, d4 = turn(c, d, a), turn(c, d, b), turn(a, b, c), turn(a, b, d)
+            if ((d1 > 0) != (d2 > 0) and d1 != 0 and d2 != 0
+                    and (d3 > 0) != (d4 > 0) and d3 != 0 and d4 != 0):
+                return False
+            if on(c, d, a) or on(c, d, b) or on(a, b, c) or on(a, b, d):
+                return False
+    return True
+
+
 if __name__ == "__main__":
+    polygons()
     different("v04-parallel-gsu-ratios-0-43-percent-apart", 345.0,
               "Two GSU transformers in parallel whose in-service ratios are 0.43 % apart: not supported",
               "T1 is in service at 346.5 kV and T2 at 345.0 kV. An earlier rule shared the flow between "

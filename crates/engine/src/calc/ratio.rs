@@ -170,6 +170,57 @@ mod tests {
     }
 
     #[test]
+    fn ratios_of_the_parallel_gsu_cases() {
+        // The in-service ratios of T1 and T2 of every v04 case, and what
+        // the case expects of the element at the unit: `parallel-gsu`
+        // exactly when the ratios differ (section 6, rule 5). Three of the
+        // cases tell the comparison from an agreement within 0.5 %.
+        for (text, equal) in [
+            (
+                include_str!("../../tests/fixtures/cases/v04-parallel-gsu-transformers.json"),
+                true,
+            ),
+            (
+                include_str!("../../tests/fixtures/cases/v04-parallel-gsu-ratios-equal-within-one-part-in-a-million.json"),
+                true,
+            ),
+            (
+                include_str!("../../tests/fixtures/cases/v04-parallel-gsu-ratios-just-apart.json"),
+                false,
+            ),
+            (
+                include_str!("../../tests/fixtures/cases/v04-parallel-gsu-ratios-0-43-percent-apart.json"),
+                false,
+            ),
+            (
+                include_str!("../../tests/fixtures/cases/v04-parallel-gsu-different-taps.json"),
+                false,
+            ),
+        ] {
+            let case: serde_json::Value = serde_json::from_str(text).unwrap();
+            let name = &case["id"];
+            let ratio = |id: &str| {
+                let nodes = case["project"]["nodes"].as_array().unwrap();
+                let component = &nodes.iter().find(|node| node["id"] == id).unwrap()["component"];
+                component["lvKv"].as_f64().unwrap()
+                    / component["detc"]["inServiceKv"].as_f64().unwrap()
+            };
+            let (first, second) = (ratio("t1"), ratio("t2"));
+            assert_eq!(ratios_all_equal(&[first, second]), equal, "{name}");
+            let reasons = &case["expected"]["elements"]["rg-51"]["notSupported"];
+            assert_eq!(
+                reasons == &serde_json::json!(["parallel-gsu"]),
+                !equal,
+                "{name}"
+            );
+            // Equal and not identical: the case of the edge.
+            if name.as_str().unwrap().contains("one-part-in-a-million") {
+                assert!(first != second);
+            }
+        }
+    }
+
+    #[test]
     fn all_equal_is_the_largest_against_the_smallest() {
         // The comparison of two ratios is not transitive: 1.0 and
         // 1.0000009 are equal, 1.0000009 and 1.0000018 are equal, 1.0 and

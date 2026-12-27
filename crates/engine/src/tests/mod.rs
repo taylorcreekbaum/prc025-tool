@@ -3540,6 +3540,7 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "v19-two-unverified-ratios",
     "v20-tolerance-not-entered",
     "v21-negative-offset",
+    "v21-polygon-that-encloses-no-area",
     "v24-kind-and-curve-at-the-interconnection",
     "v25-two-plants-on-one-grid",
     "v26-supervised-element",
@@ -8263,7 +8264,7 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 83);
+    assert_eq!(CASES.len(), 84);
     // The list and the directory are in step: a case file that the list
     // does not name would be read by no test.
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cases");

@@ -1,0 +1,442 @@
+{
+  "id": "v21-polygon-that-encloses-no-area",
+  "title": "A polygon that is no closed figure with an area is out of range: two points, points in one line, edges that cross, touch or lie on each other",
+  "source": "architecture 19.3, item 4 (rule of the polygon), 12.2 and 18 (scope rule 1a); the arrangement of v21-negative-offset",
+  "notes": "Five distance elements of shape polygon on the arrangement of the standard's Option 1a example. A polygon has at least three points, its points enclose an area, and no two of its edges cross, touch or lie on each other; neighbouring edges meet in their corner only (architecture 19.3, item 4). None of the five is such a figure: two points; three points in one line; four points whose edges cross; five points of which one corner lies on another edge; four points of which one edge lies on another. The tool does not repair such a figure and does not test a part of it: value-out-of-range at function.polygon, an Error on a value of the characteristic that every option of the element reads (architecture 18, scope rule 1a), and each element is Incomplete with the code model-error. No reach is reported and no option is calculated.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "v21-negative-offset"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 903.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 903.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct1",
+        "name": "CT1",
+        "component": {
+          "type": "ct",
+          "primaryA": 25000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "vt1",
+        "name": "VT1",
+        "component": {
+          "type": "vt",
+          "ratioPrimary": 24000.0,
+          "ratioSecondary": 120.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "g1",
+        "name": "G1",
+        "component": {
+          "type": "syncGenerator",
+          "nameplateMva": 903.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "grossMwReported": 700.0,
+          "electedMw": null
+        }
+      },
+      {
+        "id": "r1",
+        "name": "R1",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 25000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            },
+            {
+              "id": "v",
+              "label": "V",
+              "config": {
+                "type": "voltage",
+                "vtRatio": 200.0,
+                "vtConnection": "wye",
+                "nominalVoltage": 115.0,
+                "nominalVoltageForm": "secondaryVolts",
+                "nominalVoltageBasis": "lineToLine"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "r1-21-two-points",
+              "label": "r1-21-two-points",
+              "function": {
+                "type": "distance",
+                "shape": "polygon",
+                "unit": "secondaryOhms",
+                "polygon": [
+                  {
+                    "r": -1.0,
+                    "x": -1.0
+                  },
+                  {
+                    "r": 4.0,
+                    "x": 8.0
+                  }
+                ]
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-21-three-points-in-line",
+              "label": "r1-21-three-points-in-line",
+              "function": {
+                "type": "distance",
+                "shape": "polygon",
+                "unit": "secondaryOhms",
+                "polygon": [
+                  {
+                    "r": -1.0,
+                    "x": -1.0
+                  },
+                  {
+                    "r": 2.0,
+                    "x": 2.0
+                  },
+                  {
+                    "r": 5.0,
+                    "x": 5.0
+                  }
+                ]
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-21-edges-cross",
+              "label": "r1-21-edges-cross",
+              "function": {
+                "type": "distance",
+                "shape": "polygon",
+                "unit": "secondaryOhms",
+                "polygon": [
+                  {
+                    "r": -2.0,
+                    "x": -1.0
+                  },
+                  {
+                    "r": 6.0,
+                    "x": 8.0
+                  },
+                  {
+                    "r": 6.0,
+                    "x": -1.0
+                  },
+                  {
+                    "r": -2.0,
+                    "x": 8.0
+                  }
+                ]
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-21-corner-on-another-edge",
+              "label": "r1-21-corner-on-another-edge",
+              "function": {
+                "type": "distance",
+                "shape": "polygon",
+                "unit": "secondaryOhms",
+                "polygon": [
+                  {
+                    "r": 0.0,
+                    "x": 0.0
+                  },
+                  {
+                    "r": 8.0,
+                    "x": 0.0
+                  },
+                  {
+                    "r": 8.0,
+                    "x": 8.0
+                  },
+                  {
+                    "r": 4.0,
+                    "x": 0.0
+                  },
+                  {
+                    "r": 0.0,
+                    "x": 8.0
+                  }
+                ]
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            },
+            {
+              "id": "r1-21-edge-on-another-edge",
+              "label": "r1-21-edge-on-another-edge",
+              "function": {
+                "type": "distance",
+                "shape": "polygon",
+                "unit": "secondaryOhms",
+                "polygon": [
+                  {
+                    "r": -2.0,
+                    "x": -1.0
+                  },
+                  {
+                    "r": 6.0,
+                    "x": -1.0
+                  },
+                  {
+                    "r": 6.0,
+                    "x": 8.0
+                  },
+                  {
+                    "r": 2.0,
+                    "x": -1.0
+                  }
+                ]
+              },
+              "currentInputs": [],
+              "voltageInput": "v",
+              "direction": "towardTransmission"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct1",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "ct1",
+          "port": "b"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "vt1",
+          "port": "p"
+        },
+        "to": {
+          "node": "g1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s5",
+        "kind": "signal",
+        "from": {
+          "node": "ct1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s6",
+        "kind": "signal",
+        "from": {
+          "node": "vt1",
+          "port": "s"
+        },
+        "to": {
+          "node": "r1",
+          "port": "v"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "elements": {
+      "r1-21-two-points": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "diagnostics": [
+          "value-out-of-range"
+        ],
+        "diagnosticsAt": {
+          "value-out-of-range": [
+            "function.polygon"
+          ]
+        },
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
+      },
+      "r1-21-three-points-in-line": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "diagnostics": [
+          "value-out-of-range"
+        ],
+        "diagnosticsAt": {
+          "value-out-of-range": [
+            "function.polygon"
+          ]
+        },
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
+      },
+      "r1-21-edges-cross": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "diagnostics": [
+          "value-out-of-range"
+        ],
+        "diagnosticsAt": {
+          "value-out-of-range": [
+            "function.polygon"
+          ]
+        },
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
+      },
+      "r1-21-corner-on-another-edge": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "diagnostics": [
+          "value-out-of-range"
+        ],
+        "diagnosticsAt": {
+          "value-out-of-range": [
+            "function.polygon"
+          ]
+        },
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
+      },
+      "r1-21-edge-on-another-edge": {
+        "status": "incomplete",
+        "statusCode": "model-error",
+        "applicationRule": 8,
+        "zoneUnitIds": [
+          "g1"
+        ],
+        "diagnostics": [
+          "value-out-of-range"
+        ],
+        "diagnosticsAt": {
+          "value-out-of-range": [
+            "function.polygon"
+          ]
+        },
+        "basis": [
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position"
+        ]
+      }
+    }
+  }
+}
