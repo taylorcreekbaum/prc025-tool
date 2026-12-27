@@ -463,7 +463,8 @@
         ],
         "basis": [
           "assumption:switching-state-as-drawn",
-          "assumption:uat-is-a-load"
+          "assumption:uat-is-a-load",
+          "input:transformer-role-uat"
         ]
       },
       "ru-21-accepted": {
@@ -494,6 +495,7 @@
         "basis": [
           "assumption:switching-state-as-drawn",
           "assumption:uat-is-a-load",
+          "input:transformer-role-uat",
           "override:ru-21-accepted"
         ]
       },

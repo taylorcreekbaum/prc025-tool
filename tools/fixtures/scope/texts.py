@@ -271,4 +271,37 @@ TEXTS = {
                  " simulation. The 21 of CTG2, with a shorter reach, meets Options 1a and 1b"
                  " in both configurations. Every other element is Compliant." + COMMON,
     },
+    "m16-hybrid-pairs-with-a-simulated-option": {
+        "title": "The six hybrid pairs with a simulated option: with the resources alone in"
+                 " service the asynchronous criterion is used at the simulated voltage and the"
+                 " simulated Reactive Power is not added",
+        "source": "Owner's answers of 2026-12-24 (hybrid plant with a field-forcing simulation);"
+                  " architecture 8.7 and 9.4; PRC-025-2, Attachment 1 (hybrid rule) and Table 1,"
+                  " Options 7c, 8c, 9c, 10 to 12, 14b, 15b, 16b and 17 to 19; the plant of"
+                  " scope-h-hybrid-shared-bus",
+        "notes": "The gas turbine G1 and the battery storage of scope-h-hybrid-shared-bus on one"
+                 " generator bus, with the relays that carry both types of generation: on the"
+                 " low-voltage side of the GSU (row 7, gsuHybrid: pairs 7+10 for the 21, 8+11 for"
+                 " the 51, 9+12 for the 67) and on the high-voltage side and the line (row 6,"
+                 " interconnectionHybrid: pairs 14+17, 15+18, 16+19). Each element is evaluated"
+                 " for three configurations: both in service, G1 alone and the battery storage"
+                 " alone. Each element holds two simulation results at the place of the relay:"
+                 " one entered for the configuration with both in service, and one entered"
+                 " without a configuration, by which the user states that it bounds every other"
+                 " configuration (input simulation-bounds-every-configuration). With both in"
+                 " service the criterion is the vector sum of 115 % of the Real Power of G1 with"
+                 " the simulated Reactive Power, 46 Mvar at the generator bus and 41 Mvar at the"
+                 " high-voltage side, and 130 % of the storage at its rated power factor, at the"
+                 " simulated voltage of 13.25 kV or 121.4 kV. With G1 alone the second result"
+                 " gives the Reactive Power and the voltage, 13.1 kV or 120.6 kV. With the"
+                 " battery storage alone no synchronous unit is in service: the criterion is the"
+                 " asynchronous part alone, 130 % of the storage, the voltage is the simulated"
+                 " voltage of the result used for that configuration, and the simulated"
+                 " Reactive Power is not added, because it is the Reactive Power of a unit that"
+                 " is out of service. The register entry hybrid-voltage-of-synchronous-option is"
+                 " listed on every element. The six pairs with a simulated option are"
+                 " calculated: 7c+10, 8c+11, 9c+12, 14b+17, 15b+18 and 16b+19; in each the"
+                 " configuration with both in service governs. Every element is"
+                 " Compliant." + COMMON,
+    },
 }

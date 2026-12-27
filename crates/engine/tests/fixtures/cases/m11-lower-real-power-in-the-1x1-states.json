@@ -1,8 +1,8 @@
 {
  "id": "m11-lower-real-power-in-the-1x1-states",
  "title": "A 2x1 combined cycle with a lower Real Power entered for the steam turbine in the 1x1 states: used in the configurations that hold those states, the 2x1 at the full basis governs",
- "source": "Owner's additions of 2026-12-20 (Real Power of a unit in a configuration); architecture 7 (items 6, 8, 10, 14 to 16 and the worked example)",
- "notes": "A 2x1 combined cycle: CTG1 and CTG2 on GSU-A, the steam turbine STG on GSU-B, one tie line. One dependence is entered, the STG runs only with CTG1 or CTG2, and the tool generates the six states of architecture 7. In the two 1x1 states the user entered a lower Real Power for the STG, 95 MW in place of its Real Power basis of 190 MW, each entry with its reference: the steam turbine cannot reach its reported capability on the steam of one combustion turbine (architecture 7, item 6). The entered value takes the place of the Real Power basis in the Real Power of the criterion for the configurations formed with those states and nowhere else; the Reactive Power of the criterion stays that of the nameplate. The relay on the high-voltage side of GSU-B has the STG alone behind it. Its configurations are two: '1x1 with CTG1' at 95 MW, which also stands for '1x1 with CTG2', and '2x1' at the full basis; without the entries the three states would be one configuration. Option 15a at 195.5 kV gives 859.6 A in the 1x1 (109.25 MW of the criterion) and 1025.3 A in the 2x1 (218.5 MW). The most restrictive configuration governs: the 2x1, at the full basis, and its limit is the limit of the option. For the 21 the lower Real Power also turns the load ray, from 51.0 to 67.95 degrees; Option 14a gives 131.3091 ohm primary in the 1x1 and 110.09 ohm in the 2x1, which governs with 15.3 %. The tie line relay has the three units behind it and all six configurations, the two 1x1 configurations with the STG at 95 MW: 1731.6 A there against 2807.4 A in the 2x1, which governs. The lower value therefore lowers no limit that decides: every relay is still held against all units behind it at their full basis, and the Warning aggregate-configuration-not-evaluated (architecture 7, item 14) is raised on no element. It would be raised on the tie line relay if the lower value were entered for the 2x1 itself. Where the result records the entries: the list of configurations shows the entered Real Power with its reference in both 1x1 states, and the entry configurations of the basis record is marked as selected by the user, with the dependence and both entries in its state.",
+ "source": "Owner's additions of 2026-12-20 (Real Power of a unit in a configuration) and answers of 2026-12-24 (a simulation started from that Real Power); architecture 7 (items 6, 8, 10, 14 to 16 and the worked example) and 8.7",
+ "notes": "A 2x1 combined cycle: CTG1 and CTG2 on GSU-A, the steam turbine STG on GSU-B, one tie line. One dependence is entered, the STG runs only with CTG1 or CTG2, and the tool generates the six states of architecture 7. In the two 1x1 states the user entered a lower Real Power for the STG, 95 MW in place of its Real Power basis of 190 MW, each entry with its reference: the steam turbine cannot reach its reported capability on the steam of one combustion turbine (architecture 7, item 6). The entered value takes the place of the Real Power basis in the Real Power of the criterion for the configurations formed with those states and nowhere else; the Reactive Power of the criterion stays that of the nameplate. The relay on the high-voltage side of GSU-B has the STG alone behind it. Its configurations are two: '1x1 with CTG1' at 95 MW, which also stands for '1x1 with CTG2', and '2x1' at the full basis; without the entries the three states would be one configuration. Option 15a at 195.5 kV gives 859.6 A in the 1x1 (109.25 MW of the criterion) and 1025.3 A in the 2x1 (218.5 MW). The most restrictive configuration governs: the 2x1, at the full basis, and its limit is the limit of the option. For the 21 the lower Real Power also turns the load ray, from 51.0 to 67.95 degrees; Option 14a gives 131.3091 ohm primary in the 1x1 and 110.09 ohm in the 2x1, which governs with 15.3 %. The tie line relay has the three units behind it and all six configurations, the two 1x1 configurations with the STG at 95 MW: 1731.6 A there against 2807.4 A in the 2x1, which governs. The lower value therefore lowers no limit that decides: every relay is still held against all units behind it at their full basis, and the Warning aggregate-configuration-not-evaluated (architecture 7, item 14) is raised on no element. It would be raised on the tie line relay if the lower value were entered for the 2x1 itself. The 51 on the high-voltage side of GSU-B also holds two simulation results at the high-voltage side of the GSU, one for each of its configurations. The result for the 1x1 started from the 95 MW entered for that configuration, not from the reported capability of the unit: it may be used for that configuration (architecture 8.7), because the Real Power it started from is not below the Real Power of the criterion there. Option 15b is calculated in both: 438.5 A at 229.4 kV in the 1x1 and 694.4 A at 226.8 kV in the 2x1, which governs. The same result entered for the 2x1 would not be usable there. Where the result records the entries: the list of configurations shows the entered Real Power with its reference in both 1x1 states, and the entry configurations of the basis record is marked as selected by the user, with the dependence and both entries in its state.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -540,7 +540,30 @@
        "direction": "nonDirectional",
        "exclusion": null,
        "elementOverride": null,
-       "simulations": [],
+       "simulations": [
+        {
+         "maxMvar": 118.0,
+         "coincidentKv": 229.4,
+         "location": "gsuHighSide",
+         "initialMw": 95.0,
+         "depressedVoltageAt": "remoteEndOfLine",
+         "reference": "Field-forcing study",
+         "date": "2025-09-18",
+         "case": "STG at 95 MW in 1x1 operation with CTG1, 0.85 per unit at the remote end of the tie line before field-forcing; values during field-forcing",
+         "configurationId": "ctg1+stg"
+        },
+        {
+         "maxMvar": 142.0,
+         "coincidentKv": 226.8,
+         "location": "gsuHighSide",
+         "initialMw": 190.0,
+         "depressedVoltageAt": "remoteEndOfLine",
+         "reference": "Field-forcing study",
+         "date": "2025-09-18",
+         "case": "STG at 190 MW in 2x1 operation, 0.85 per unit at the remote end of the tie line before field-forcing; values during field-forcing",
+         "configurationId": "ctg1+ctg2+stg"
+        }
+       ],
        "pickupTolerance": null,
        "timeTolerance": null,
        "deltaCtConversion": null,
@@ -1368,20 +1391,60 @@
         "governing": true
        }
       ],
-      "governing": true,
-      "leastRestrictive": true
+      "governing": false,
+      "leastRestrictive": false
      },
      "15b": {
-      "availability": "missingInputs",
+      "availability": "available",
       "rows": [
        "15b"
-      ]
+      ],
+      "limit": 694.4,
+      "unit": "aPrimary",
+      "limitSecondary": 4.34,
+      "limitInSettingUnit": 4.34,
+      "met": true,
+      "marginPercent": 84.3,
+      "governingConfigurationId": "ctg1+ctg2+stg",
+      "outcomes": [
+       {
+        "configurationId": "ctg1+stg",
+        "voltageKv": 229.4,
+        "load": {
+         "pMw": 109.25,
+         "qMvar": 135.7,
+         "sMva": 174.21,
+         "angleDeg": 51.16
+        },
+        "limit": 438.5,
+        "met": true,
+        "marginPercent": 191.9,
+        "governing": false
+       },
+       {
+        "configurationId": "ctg1+ctg2+stg",
+        "voltageKv": 226.8,
+        "load": {
+         "pMw": 218.5,
+         "qMvar": 163.3,
+         "sMva": 272.78,
+         "angleDeg": 36.77
+        },
+        "limit": 694.4,
+        "met": true,
+        "marginPercent": 84.3,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
      }
     },
-    "governingOption": "15a",
+    "governingOption": "15b",
     "governingBasis": "largestMargin",
     "optionsMet": [
-     "15a"
+     "15a",
+     "15b"
     ],
     "diagnostics": [],
     "diagnosticsComplete": true,
@@ -1391,6 +1454,8 @@
      "assumption:in-service-units-at-full-criterion",
      "assumption:most-restrictive-configuration-governs",
      "assumption:nominal-voltage-is-system-nominal",
+     "assumption:simulation-at-real-power-basis",
+     "assumption:simulation-place-of-the-relay",
      "assumption:limit-from-criterion-and-voltage",
      "assumption:strict-comparison",
      "assumption:time-delay-not-credited",

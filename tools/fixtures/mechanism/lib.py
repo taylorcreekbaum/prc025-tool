@@ -628,6 +628,35 @@ def uat(max_mva, hv, lv, units, measurement=None):
             "vectorGroup": "Dyn1", "uatMeasurement": measurement, "associatedUnits": units}
 
 
+def auxiliary(role, max_mva, hv, lv):
+    """A transformer that supplies load, with the role the user gave it
+    (rules 4.2): `uat` or `other`. No unit is associated with it."""
+    assert role in ("uat", "other"), role
+    return dict(uat(max_mva, hv, lv, []), role=role)
+
+
+def collector(max_mva, hv, lv):
+    return {"type": "transformer2W", "role": "collector", "maxMva": max_mva, "hvKv": hv, "lvKv": lv,
+            "detc": {"type": "notFitted"}, "ltc": None,
+            "impedance": {"baseMva": max_mva,
+                          "entry": {"type": "zAndXOverR", "zPercent": 6.0, "xOverR": 8.0}},
+            "vectorGroup": "Dyn1", "uatMeasurement": None, "associatedUnits": []}
+
+
+def resource(technology, unit_mva, count, pf, kv):
+    return {"type": "asyncResource", "technology": technology, "unitMva": unit_mva,
+            "unitCount": count, "ratedPf": pf, "ratedKv": kv, "reportedMva": None,
+            "capabilityReference": "Capability reported to the Transmission Planner",
+            "capabilityDate": "2025-06-10", "capabilityCurve": None}
+
+
+def simulation(max_mvar, kv, location, initial_mw, case, configuration_id,
+               reference="Field-forcing study", date="2025-09-18"):
+    return {"maxMvar": max_mvar, "coincidentKv": kv, "location": location, "initialMw": initial_mw,
+            "depressedVoltageAt": "remoteEndOfLine", "reference": reference, "date": date,
+            "case": case, "configurationId": configuration_id}
+
+
 def sync_unit(mva, pf, kv, mw, elected=None, field_forcing=None):
     return {"type": "syncGenerator", "nameplateMva": mva, "ratedPf": pf, "ratedKv": kv,
             "grossMwReported": mw, "electedMw": elected,
@@ -787,7 +816,7 @@ def numbers_of(value, found=None):
 
 
 REFERENCE = re.compile(
-    r"(architecture|sections?|plan|pages?|rules?|items?)\s+\d+(\.\d+)*((,| and| to)\s+\d+(\.\d+)*)*")
+    r"(architecture|sections?|plan|pages?|rules?|items?|Applicability)\s+\d+(\.\d+)*((,| and| to)\s+\d+(\.\d+)*)*")
 
 
 def check_prose(case):

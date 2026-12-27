@@ -842,6 +842,36 @@ def mech_wrong_reach():
     return p
 
 
+def mech_hybrid_simulated():
+    """The hybrid plant of scope-h-hybrid-shared-bus with a field-forcing
+    simulation: the relays that carry both types of generation, each with
+    a result for the configuration with all units in service and a result
+    without a configuration, which the user states to bound every other
+    configuration, the one with the storage alone included (architecture
+    8.7 and 9.4)."""
+    p = scope_h_shared()
+    p.facility = "Mechanism plant: hybrid plant with a field-forcing simulation"
+    keep = ("r-gsu-l", "r-gsu-h", "r-line")
+    dropped = [n["id"] for n in p.nodes
+               if n["component"]["type"] == "relay" and n["id"] not in keep]
+    p.nodes = [n for n in p.nodes if n["id"] not in dropped]
+    p.edges = [e for e in p.edges if e["to"]["node"] not in dropped]
+    study, date = "Field-forcing study", "2025-10-06"
+    before = "0.85 per unit at the remote end of Line 1 before field-forcing; values during field-forcing"
+    both = "G1 at 50 MW and the battery storage at its capability, " + before
+    alone = "G1 at 50 MW, the battery storage out of service, " + before
+    bus = [simulation(46.0, 13.25, "generatorBus", 50, "remoteEndOfLine", study, date, both, "g1+bess"),
+           simulation(48.0, 13.1, "generatorBus", 50, "remoteEndOfLine", study, date, alone, None)]
+    high = [simulation(41.0, 121.4, "gsuHighSide", 50, "remoteEndOfLine", study, date, both, "g1+bess"),
+            simulation(43.0, 120.6, "gsuHighSide", 50, "remoteEndOfLine", study, date, alone, None)]
+    for node in p.nodes:
+        if node["id"] not in keep:
+            continue
+        for element in node["component"]["elements"]:
+            element["simulations"] = [dict(s) for s in (bus if node["id"] == "r-gsu-l" else high)]
+    return p
+
+
 PLANTS = {
     "scope-a-single-unit": scope_a,
     "scope-b-1x1-shared-bus": scope_b,
@@ -856,4 +886,5 @@ PLANTS = {
     "scope-three-winding-gsu-two-units": scope_three_winding,
     "m12-setting-equal-to-its-limit": mech_equal,
     "m14-reach-set-in-the-wrong-configuration": mech_wrong_reach,
+    "m16-hybrid-pairs-with-a-simulated-option": mech_hybrid_simulated,
 }

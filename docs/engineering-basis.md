@@ -785,17 +785,23 @@ Exclusion 7 is open to a time-delayed overcurrent element at any location, becau
 
 ## 4. What is recorded from the inputs
 
-Some inputs are selections of the user on which a result rests. The tool records them from a closed list of eight inputs. Their basis is the choice of the user.
+Some inputs are selections of the user on which a result rests. The tool records them from a closed list of nine inputs. Their basis is the choice of the user.
 
 The report prints each of them that an element of the study uses, in the group "Selections made through inputs". It prints the equipment or the element, the entered value and the reference that the user entered.
 
 An input that is not on the list is an input like any other. The report gives it with its provenance on the page of every element that uses it.
 
+**Transformer entered as a unit auxiliary transformer**
+
+The user gave this transformer the role of a unit auxiliary transformer: its loss takes one or more generating units out of service, directly or by a transfer trip. A relay at its high-voltage terminals is evaluated under Options 13a and 13b.
+
+- Reference: PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2
+
 **Transformer that supplies load only**
 
-The user gave this transformer the role of a transformer that supplies load only. It is no unit auxiliary transformer and is no part of the path of a generating unit.
+The user gave this transformer the role of a transformer that supplies load only: its loss takes no generating unit out of service. It is no unit auxiliary transformer and is no part of the path of a generating unit.
 
-- Reference: Design rules, section 4.2
+- Reference: PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2
 
 **Resistance of an impedance entered as Z only**
 

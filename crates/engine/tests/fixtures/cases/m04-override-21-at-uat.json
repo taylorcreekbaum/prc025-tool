@@ -578,6 +578,10 @@
     "source": "softwareDefault",
     "state": "generated"
    },
+   "input:transformer-role-uat": {
+    "source": "userSelected",
+    "state": "uat=uat"
+   },
    "override:r-uat-21": {
     "source": "userSelected"
    }
@@ -666,6 +670,7 @@
      "assumption:verdict-by-any-met-option",
      "assumption:setting-compared-as-set",
      "assumption:distance-tested-along-load-ray",
+     "input:transformer-role-uat",
      "override:r-uat-21"
     ]
    },
@@ -690,7 +695,8 @@
     "diagnosticsComplete": true,
     "basis": [
      "assumption:switching-state-as-drawn",
-     "assumption:uat-is-a-load"
+     "assumption:uat-is-a-load",
+     "input:transformer-role-uat"
     ]
    }
   }

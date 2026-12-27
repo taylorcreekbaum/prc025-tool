@@ -932,7 +932,8 @@
         ],
         "basis": [
           "assumption:switching-state-as-drawn",
-          "assumption:uat-is-a-load"
+          "assumption:uat-is-a-load",
+          "input:transformer-role-uat"
         ]
       },
       "rla-51": {
@@ -969,7 +970,8 @@
         ],
         "basis": [
           "assumption:switching-state-as-drawn",
-          "assumption:uat-is-a-load"
+          "assumption:uat-is-a-load",
+          "input:transformer-role-uat"
         ]
       },
       "rlb-51": {

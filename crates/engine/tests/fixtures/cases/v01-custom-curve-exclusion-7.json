@@ -323,6 +323,7 @@
           "assumption:setting-compared-as-set",
           "assumption:custom-curve-not-slower-than-points",
           "assumption:exclusion-7-check",
+          "input:transformer-role-uat",
           "exclusion:e51"
         ]
       }

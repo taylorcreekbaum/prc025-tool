@@ -314,6 +314,7 @@
         "basis": [
           "assumption:switching-state-as-drawn",
           "assumption:uat-is-a-load",
+          "input:transformer-role-uat",
           "input:transformer-role-other"
         ]
       }

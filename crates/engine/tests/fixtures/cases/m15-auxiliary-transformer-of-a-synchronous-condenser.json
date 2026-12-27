@@ -1,0 +1,1054 @@
+{
+ "id": "m15-auxiliary-transformer-of-a-synchronous-condenser",
+ "title": "An asynchronous plant with a synchronous condenser: its auxiliary transformer entered as a UAT is held against Option 13a, the station service transformer of role other is not applicable, and both roles are on record",
+ "source": "Owner's answers of 2026-12-24 (which auxiliary transformer is a UAT); PRC-025-2, Applicability 4.2.3 and its footnote, Table 1, Options 13a and 13b; architecture 1.3, 4.2, 6 (rows 4 and 5), 9.4 and 22.3",
+ "notes": "A wind plant with a synchronous condenser on its collector bus. The standard applies to unit auxiliary transformers that supply the auxiliary power needed to keep generating units online, and says that their loss removes the generator from service (Applicability 4.2.3 and its footnote); it does not mention synchronous condensers. The role of a transformer is entered by the user by that test (architecture 4.2). Here the loss of the condenser auxiliary transformer trips the condenser and the trip is transferred to the plant, so the user entered it with the role uat. The station service transformer supplies load that does not follow the output of the plant, and its loss takes no generating unit out of service: role other. Both selections are on record: the two relays at the condenser auxiliary transformer list input:transformer-role-uat, the relay at the station service transformer lists input:transformer-role-other. The relays R-AUX-A and R-AUX-B have no generating unit behind their CTs and the high-voltage terminal of a UAT in the part behind: row 4 of architecture 6, application uat, Options 13a and 13b. Option 13a is 150 % of the rated current of the 2.5 MVA transformer at 34.5 kV: 62.8 A primary, 3.138 A at the relay. The 51 of R-AUX-A, set at 3.5 A (70.0 A primary), meets it by 11.5 % and is Compliant. The 51 of R-AUX-B, set at 3.0 A (60.0 A primary), does not (-4.4 %) and is NonCompliant; the smallest setting that meets the option is 3.138 A. Option 13b compares the measured current with the output of the generating units named for the transformer. No generating unit is named: a synchronous condenser is a reactive device and no generating unit (architecture 4.1, item 6), and the tool introduces no other kind of association. Option 13b is therefore missingInputs and Option 13a decides (architecture 9.4). The relay R-SST has no generating unit and no high-voltage terminal of a UAT behind its CTs: row 5, NotApplicable with the code no-generating-unit-behind, nothing is calculated, and the register entry outside-table-1-by-location is listed. No relay is drawn at the main transformer or on the line; the condenser would enter their criteria as a reactive device at its rated Reactive Power.",
+ "project": {
+  "schemaVersion": 2,
+  "savedBy": null,
+  "info": {
+   "facilityName": "Example plant: wind plant with a synchronous condenser",
+   "entityName": "",
+   "ncrId": "",
+   "functions": [
+    "generatorOwner"
+   ],
+   "region": "",
+   "transmissionPlanner": "",
+   "capabilityReference": "",
+   "documentNumber": "",
+   "revision": "",
+   "studyDate": "",
+   "preparedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "reviewedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "approvedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "revisionHistory": [],
+   "notes": ""
+  },
+  "study": {
+   "restraintEvaluation": null,
+   "capabilitySum": null,
+   "reactiveWithSynchronous": null,
+   "parallelExportPaths": null
+  },
+  "operatingConfigurations": {
+   "dependences": [],
+   "changes": []
+  },
+  "assumptions": [],
+  "basisNotes": [],
+  "confirmation": null,
+  "migrationNotes": [],
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "Transmission system",
+    "x": 0.0,
+    "y": 0.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "grid",
+     "nominalKv": 230.0
+    }
+   },
+   {
+    "id": "line1",
+    "name": "Line 1",
+    "x": 0.0,
+    "y": 60.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "line",
+     "nominalKv": 230.0,
+     "length": "21 mi"
+    }
+   },
+   {
+    "id": "bus-hv",
+    "name": "230 kV bus",
+    "x": 0.0,
+    "y": 120.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 230.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "mt",
+    "name": "Main transformer",
+    "x": 0.0,
+    "y": 180.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 135.0,
+     "hvKv": 230.0,
+     "lvKv": 34.5,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 230.0,
+      "positionLabel": "3",
+      "evidenceReference": "Tap position record",
+      "evidenceDate": "2025-04-02"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 80.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 9.5,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     },
+     "vectorGroup": "YNd1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "bus-coll",
+    "name": "34.5 kV collector bus",
+    "x": 0.0,
+    "y": 240.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 34.5,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "feeder",
+    "name": "Collector feeders",
+    "x": 0.0,
+    "y": 300.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "line",
+     "nominalKv": 34.5,
+     "length": "equivalent"
+    }
+   },
+   {
+    "id": "tc",
+    "name": "Turbine transformers",
+    "x": 0.0,
+    "y": 360.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "collector",
+     "maxMva": 132.0,
+     "hvKv": 34.5,
+     "lvKv": 0.69,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 132.0,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 6.0,
+       "xOverR": 8.0
+      }
+     },
+     "vectorGroup": "Dyn1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "wtg",
+    "name": "Wind turbines",
+    "x": 0.0,
+    "y": 420.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "asyncResource",
+     "technology": "windType4",
+     "unitMva": 3.0,
+     "unitCount": 40,
+     "ratedPf": 0.95,
+     "ratedKv": 0.69,
+     "reportedMva": null,
+     "capabilityReference": "Capability reported to the Transmission Planner",
+     "capabilityDate": "2025-06-10",
+     "capabilityCurve": null
+    }
+   },
+   {
+    "id": "sc",
+    "name": "Synchronous condenser",
+    "x": -160.0,
+    "y": 480.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "reactiveDevice",
+     "kind": "synchronousCondenser",
+     "ratedMvar": 30.0
+    }
+   },
+   {
+    "id": "ct-aux",
+    "name": "CT-AUX",
+    "x": 160.0,
+    "y": 540.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 100.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "aux-sc",
+    "name": "Condenser auxiliary transformer",
+    "x": 160.0,
+    "y": 600.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "uat",
+     "maxMva": 2.5,
+     "hvKv": 34.5,
+     "lvKv": 0.48,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 2.5,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 8.0,
+       "xOverR": 20.0
+      }
+     },
+     "vectorGroup": "Dyn1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "bus-aux",
+    "name": "480 V condenser auxiliary bus",
+    "x": 160.0,
+    "y": 660.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 0.48,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "aux",
+    "name": "Condenser auxiliaries",
+    "x": 160.0,
+    "y": 720.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "load",
+     "mva": 1.5
+    }
+   },
+   {
+    "id": "ct-sst",
+    "name": "CT-SST",
+    "x": 320.0,
+    "y": 780.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 50.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "sst",
+    "name": "Station service transformer",
+    "x": 320.0,
+    "y": 840.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "other",
+     "maxMva": 1.5,
+     "hvKv": 34.5,
+     "lvKv": 0.48,
+     "detc": {
+      "type": "notFitted"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 1.5,
+      "entry": {
+       "type": "zAndXOverR",
+       "zPercent": 8.0,
+       "xOverR": 20.0
+      }
+     },
+     "vectorGroup": "Dyn1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "bus-ss",
+    "name": "480 V station service bus",
+    "x": 320.0,
+    "y": 900.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 0.48,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ss",
+    "name": "Station service",
+    "x": 320.0,
+    "y": 960.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "load",
+     "mva": 1.0
+    }
+   },
+   {
+    "id": "r-aux-a",
+    "name": "R-AUX-A",
+    "x": 480.0,
+    "y": 1020.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Overcurrent protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 100.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-aux-a-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 3.5,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-aux-b",
+    "name": "R-AUX-B",
+    "x": 480.0,
+    "y": 1080.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Overcurrent protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 100.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-aux-b-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 3.0,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "r-sst",
+    "name": "R-SST",
+    "x": 480.0,
+    "y": 1140.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Overcurrent protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 50.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-sst-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 4.5,
+        "unit": "secondaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": null,
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "line1",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "line1",
+     "port": "b"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "bus-hv",
+     "port": "p1"
+    },
+    "to": {
+     "node": "mt",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "mt",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-coll",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "bus-coll",
+     "port": "p1"
+    },
+    "to": {
+     "node": "feeder",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "feeder",
+     "port": "b"
+    },
+    "to": {
+     "node": "tc",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p7",
+    "kind": "power",
+    "from": {
+     "node": "tc",
+     "port": "lv"
+    },
+    "to": {
+     "node": "wtg",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p8",
+    "kind": "power",
+    "from": {
+     "node": "bus-coll",
+     "port": "p2"
+    },
+    "to": {
+     "node": "sc",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p9",
+    "kind": "power",
+    "from": {
+     "node": "bus-coll",
+     "port": "p3"
+    },
+    "to": {
+     "node": "ct-aux",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p10",
+    "kind": "power",
+    "from": {
+     "node": "ct-aux",
+     "port": "b"
+    },
+    "to": {
+     "node": "aux-sc",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p11",
+    "kind": "power",
+    "from": {
+     "node": "aux-sc",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-aux",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p12",
+    "kind": "power",
+    "from": {
+     "node": "bus-aux",
+     "port": "p1"
+    },
+    "to": {
+     "node": "aux",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p13",
+    "kind": "power",
+    "from": {
+     "node": "bus-coll",
+     "port": "p4"
+    },
+    "to": {
+     "node": "ct-sst",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p14",
+    "kind": "power",
+    "from": {
+     "node": "ct-sst",
+     "port": "b"
+    },
+    "to": {
+     "node": "sst",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p15",
+    "kind": "power",
+    "from": {
+     "node": "sst",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-ss",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p16",
+    "kind": "power",
+    "from": {
+     "node": "bus-ss",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ss",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s1",
+    "kind": "signal",
+    "from": {
+     "node": "ct-aux",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-aux-a",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s2",
+    "kind": "signal",
+    "from": {
+     "node": "ct-aux",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-aux-b",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s3",
+    "kind": "signal",
+    "from": {
+     "node": "ct-sst",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-sst",
+     "port": "i"
+    },
+    "waypoints": []
+   }
+  ],
+  "annotations": []
+ },
+ "expected": {
+  "summary": {
+   "total": 3,
+   "compliant": 1,
+   "compliantByOverride": 0,
+   "nonCompliant": 1,
+   "nonCompliantByOverride": 0,
+   "incomplete": 0,
+   "notSupported": 0,
+   "entityEvaluated": 0,
+   "excluded": 0,
+   "notApplicable": 1,
+   "notApplicableByStatement": 0,
+   "extendedBeyondTable1": 0,
+   "disabled": 0
+  },
+  "configurations": {
+   "dependences": [],
+   "groups": [
+    {
+     "units": [
+      "wtg"
+     ],
+     "states": [
+      {
+       "id": "wtg",
+       "name": "Wind turbines",
+       "inService": [
+        "wtg"
+       ],
+       "evaluated": true,
+       "reason": "",
+       "realPower": []
+      }
+     ]
+    }
+   ]
+  },
+  "basis": {
+   "configurations": {
+    "source": "softwareDefault",
+    "state": "generated"
+   },
+   "input:transformer-role-uat": {
+    "source": "userSelected",
+    "state": "aux-sc=uat"
+   },
+   "input:transformer-role-other": {
+    "source": "userSelected",
+    "state": "sst=other"
+   }
+  },
+  "diagnostics": [],
+  "elements": {
+   "r-aux-a-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "uat",
+    "applicationRule": 4,
+    "application": "uat",
+    "cutDeviceIds": [
+     "ct-aux"
+    ],
+    "unitsBehind": [],
+    "uats": [
+     "aux-sc"
+    ],
+    "measurement": "notEntered",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 3.5,
+      "actualPrimary": 70.0,
+      "programmedPrimary": 70.0
+     }
+    },
+    "options": {
+     "13a": {
+      "availability": "available",
+      "rows": [
+       "13a"
+      ],
+      "voltageKv": 34.5,
+      "limit": 62.8,
+      "unit": "aPrimary",
+      "limitSecondary": 3.138,
+      "limitInSettingUnit": 3.138,
+      "met": true,
+      "marginPercent": 11.5,
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "13b": {
+      "availability": "missingInputs",
+      "rows": [
+       "13b"
+      ]
+     }
+    },
+    "governingOption": "13a",
+    "governingBasis": "largestMargin",
+    "optionsMet": [
+     "13a"
+    ],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "input:transformer-role-uat"
+    ]
+   },
+   "r-aux-b-51": {
+    "status": "nonCompliant",
+    "statusCode": "meets-no-option",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "uat",
+    "applicationRule": 4,
+    "application": "uat",
+    "cutDeviceIds": [
+     "ct-aux"
+    ],
+    "unitsBehind": [],
+    "uats": [
+     "aux-sc"
+    ],
+    "measurement": "notEntered",
+    "settings": {
+     "pickup": {
+      "relaySecondary": 3.0,
+      "actualPrimary": 60.0,
+      "programmedPrimary": 60.0
+     }
+    },
+    "options": {
+     "13a": {
+      "availability": "available",
+      "rows": [
+       "13a"
+      ],
+      "voltageKv": 34.5,
+      "limit": 62.8,
+      "unit": "aPrimary",
+      "limitSecondary": 3.138,
+      "limitInSettingUnit": 3.138,
+      "met": false,
+      "marginPercent": -4.4,
+      "governing": true,
+      "leastRestrictive": true
+     },
+     "13b": {
+      "availability": "missingInputs",
+      "rows": [
+       "13b"
+      ]
+     }
+    },
+    "governingOption": "13a",
+    "governingBasis": "smallestShortfall",
+    "optionsMet": [],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:loads-not-subtracted",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "input:transformer-role-uat"
+    ]
+   },
+   "r-sst-51": {
+    "status": "notApplicable",
+    "statusCode": "no-generating-unit-behind",
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "noGeneration",
+    "applicationRule": 5,
+    "cutDeviceIds": [
+     "ct-sst"
+    ],
+    "unitsBehind": [],
+    "diagnostics": [],
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:uat-is-a-load",
+     "assumption:outside-table-1-by-location",
+     "input:transformer-role-other"
+    ]
+   }
+  }
+ }
+}

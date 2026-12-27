@@ -462,7 +462,12 @@ def evaluate_element(net, generated, relay_id, element, register_order, input_or
                 any_async = True
                 pa += u["p"]
                 qa += u["q"]
-        if q_sim is not None:
+        if q_sim is not None and any_sync:
+            # The simulated Reactive Power is that of the synchronous units
+            # in service. In a configuration of a hybrid application with
+            # the resources alone it is not added: the criterion is the
+            # asynchronous part at the simulated voltage (sections 8.7 and
+            # 9.4; owner, 2026-12-24).
             qs = q_sim
         if reactive:
             # Synchronous only behind with reactive devices: not in these plants.

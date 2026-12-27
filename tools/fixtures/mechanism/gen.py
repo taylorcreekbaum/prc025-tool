@@ -1,4 +1,4 @@
-"""Writes the mechanism fixtures m01 to m11 and m13 into
+"""Writes the mechanism fixtures m01 to m11, m13 and m15 into
 crates/engine/tests/fixtures/cases of the checkout given as argument.
 Every number of an expected block is calculated here (lib.py); the status,
 the application, the reasons, the diagnostics and the basis keys follow the
@@ -21,7 +21,8 @@ BASIS = lib.Basis(ROOT + "/docs/architecture.md")
 ORDER = ["status", "statusCode", "statusText", "byOverride", "extendsTable1", "notSupported",
          "notSupportedLifted", "split", "locationClass", "applicationRule", "application",
          "cutDeviceIds", "zoneUnitIds", "unitsBehind", "relevantUnits", "configurations",
-         "simulationLocation", "uats", "settings", "options", "governingOption", "governingBasis",
+         "simulationLocation", "uats", "measurement", "settings", "options", "governingOption",
+         "governingBasis",
          "optionsMet", "missing", "overrideResult", "diagnostics", "diagnosticsAt",
          "diagnosticsComplete", "basis"]
 
@@ -89,6 +90,9 @@ CALCULATED = ["in-service-units-at-full-criterion", "most-restrictive-configurat
               "strict-comparison", "time-delay-not-credited", "verdict-by-any-met-option",
               "setting-compared-as-set"]
 DISTANCE = ["distance-tested-along-load-ray"]
+# The role uat is on record on every element of the location class uat
+# (rules 4.2 and 22.3).
+ROLE_UAT = ("transformer-role-uat",)
 
 
 def unit_and_gsu(b, with_hv_ct=None, with_lv_ct=None):
@@ -395,9 +399,10 @@ def m04():
                 basis=BASIS.keys("r-uat-21", (), False,
                                  at_uat + ["limit-from-criterion-and-voltage", "strict-comparison",
                                            "time-delay-not-credited", "verdict-by-any-met-option",
-                                           "setting-compared-as-set"] + DISTANCE, override=True))
+                                           "setting-compared-as-set"] + DISTANCE,
+                                 inputs=ROLE_UAT, override=True))
     e2 = expect(status="notSupported", statusCode="not-supported", application="uat",
-                basis=BASIS.keys("r-uat-21-z2", (), False, at_uat), **derived)
+                basis=BASIS.keys("r-uat-21-z2", (), False, at_uat, inputs=ROLE_UAT), **derived)
     notes = (
         "A distance relay on the high-voltage side of the unit auxiliary transformer. No generating unit is "
         "behind its CTs and the part behind holds the high-voltage terminal of the UAT: row 4 of "
@@ -425,7 +430,9 @@ def m04():
          "A 21 at a unit auxiliary transformer: NotSupported without an override; with the criterion and the voltage entered by the user it is 'Compliant (override)', labelled as entered",
          "Simplification plan 6.2, mechanism m04; architecture 9.2 (note 1), 9.4 (entered by an override), 16.3 (no-table1-criterion) and 16.4",
          notes, b, {"r-uat-21": e1, "r-uat-21-z2": e2},
-         {"configurations": DEFAULT_CONFIGURATIONS, "override:r-uat-21": {"source": "userSelected"}})
+         {"configurations": DEFAULT_CONFIGURATIONS,
+          "input:transformer-role-uat": {"source": "userSelected", "state": "uat=uat"},
+          "override:r-uat-21": {"source": "userSelected"}})
 
 
 # --------------------------------------------------------------------- m05
@@ -899,6 +906,15 @@ def m11():
     b.sense("ct-tie", "r-tie", "i")
     b.sense("ct-gsub-h", "r-gsub-h", "i")
     b.sense("vt-hv", "r-gsub-h", "v")
+    # Two simulation results on the 51 of GSU-B, at the place of the relay.
+    # The one for the 1x1 started from the Real Power entered for that
+    # configuration, 95 MW (rules 8.7; owner, 2026-12-24).
+    before = "0.85 per unit at the remote end of the tie line before field-forcing; values during field-forcing"
+    sims = {"ctg1+stg": (118.0, 229.4, 95.0, "STG at 95 MW in 1x1 operation with CTG1, " + before),
+            "ctg1+ctg2+stg": (142.0, 226.8, 190.0, "STG at 190 MW in 2x1 operation, " + before)}
+    b.nodes[-1]["component"]["elements"][1]["simulations"] = [
+        lib.simulation(mvar, kv, "gsuHighSide", mw, text, conf)
+        for conf, (mvar, kv, mw, text) in sims.items()]
     project = b.project()
     plant = Plant(project)
     units = {}
@@ -926,7 +942,15 @@ def m11():
     mho = Mho(9.0, "secondaryOhms", 85.0, 160.0, 2000.0, 160.0, 2000.0)
     o_21 = {"14a": option_result("14a", mho, rows_stg), "14b": unavailable("14b")}
     cur_stg = Current(8.0, "secondaryAmps", 800.0, 5.0, 800.0, 5.0)
-    o_51 = {"15a": option_result("15a", cur_stg, rows_stg), "15b": unavailable("15b")}
+    rows_sim = []
+    for c in conf_stg:
+        mvar, kv, mw, _text = sims[c["id"]]
+        # Usable: the simulation started at or above the sum of MW_c.
+        assert mw >= sum(c["mw"].values()) and c["mw"] == {"stg": mw}
+        rows_sim.append((c["id"], lib.sync_criterion([units["stg"]], c["mw"], None, simulated_mvar=mvar),
+                         kv, None))
+    o_51 = {"15a": option_result("15a", cur_stg, rows_stg),
+            "15b": option_result("15b", cur_stg, rows_sim)}
     common = dict(locationClass="interconnection", applicationRule=6, application="interconnectionSync",
                   simulationLocation="gsuHighSide")
     e_tie = expect(cutDeviceIds=["ct-tie"], unitsBehind=all_units, relevantUnits=all_units,
@@ -937,8 +961,10 @@ def m11():
                   **common, basis=BASIS.keys("r-gsub-h-21", (), True, CUT + CALCULATED + DISTANCE))
     e_51 = expect(cutDeviceIds=["ct-gsub-h"], unitsBehind=["stg"], relevantUnits=["stg"],
                   configurations=Plant.stated(conf_stg), settings=cur_stg.settings(), **verdict(o_51),
-                  **common, basis=BASIS.keys("r-gsub-h-51", (), True, CUT + CALCULATED))
+                  **common, basis=BASIS.keys("r-gsub-h-51", (), True, CUT + CALCULATED + [
+                      "simulation-at-real-power-basis", "simulation-place-of-the-relay"]))
     t = {r["configurationId"]: r for r in o_tie["15a"]["outcomes"]}
+    b15 = {r["configurationId"]: r for r in o_51["15b"]["outcomes"]}
     s = {r["configurationId"]: r for r in o_51["15a"]["outcomes"]}
     z = {r["configurationId"]: r for r in o_21["14a"]["outcomes"]}
     assert o_tie["15a"]["governingConfigurationId"] == "ctg1+ctg2+stg"
@@ -966,13 +992,20 @@ def m11():
         "value therefore lowers no limit that decides: every relay is still held against all units behind it "
         "at their full basis, and the Warning aggregate-configuration-not-evaluated (architecture 7, item 14) "
         "is raised on no element. It would be raised on the tie line relay if the lower value were entered "
-        "for the 2x1 itself. Where the result records the entries: the list of configurations shows the "
+        "for the 2x1 itself. The 51 on the high-voltage side of GSU-B also holds two simulation results at "
+        "the high-voltage side of the GSU, one for each of its configurations. The result for the 1x1 "
+        "started from the 95 MW entered for that configuration, not from the reported capability of the "
+        "unit: it may be used for that configuration (architecture 8.7), because the Real Power it started "
+        "from is not below the Real Power of the criterion there. Option 15b is calculated in both: "
+        f"{b15['ctg1+stg']['limit']} A at {b15['ctg1+stg']['voltageKv']} kV in the 1x1 and "
+        f"{b15['ctg1+ctg2+stg']['limit']} A at {b15['ctg1+ctg2+stg']['voltageKv']} kV in the 2x1, which governs. The same "
+        "result entered for the 2x1 would not be usable there. Where the result records the entries: the list of configurations shows the "
         "entered Real Power with its reference in both 1x1 states, and the entry configurations of the basis "
         "record is marked as selected by the user, with the dependence and both entries in its state."
     )
     case("m11-lower-real-power-in-the-1x1-states",
          "A 2x1 combined cycle with a lower Real Power entered for the steam turbine in the 1x1 states: used in the configurations that hold those states, the 2x1 at the full basis governs",
-         "Owner's additions of 2026-12-20 (Real Power of a unit in a configuration); architecture 7 (items 6, 8, 10, 14 to 16 and the worked example)",
+         "Owner's additions of 2026-12-20 (Real Power of a unit in a configuration) and answers of 2026-12-24 (a simulation started from that Real Power); architecture 7 (items 6, 8, 10, 14 to 16 and the worked example) and 8.7",
          notes, b, {"r-tie-51": e_tie, "r-gsub-h-21": e_21, "r-gsub-h-51": e_51},
          {"configurations": {"source": "userSelected",
                              "state": "dep:stg=ctg1+ctg2; mw:ctg1+stg:stg=95.00 MW; mw:ctg2+stg:stg=95.00 MW"}})
@@ -1082,6 +1115,114 @@ def m13():
           "override:r-gsu-h-21": {"source": "userSelected"}, "override:r-gsu-h-51": {"source": "userSelected"}})
 
 
+# --------------------------------------------------------------------- m15
+def m15():
+    """An asynchronous plant with a synchronous condenser: its auxiliary
+    transformer entered as a UAT, the station service transformer as a
+    transformer that supplies load only (rules 4.2; owner, 2026-12-24)."""
+    b = Builder("Example plant: wind plant with a synchronous condenser")
+    b.add("grid", "Transmission system", lib.grid(230.0))
+    b.add("line1", "Line 1", lib.line(230.0, "21 mi"))
+    b.add("bus-hv", "230 kV bus", lib.bus(230.0))
+    b.add("mt", "Main transformer", lib.gsu(135.0, 230.0, 34.5, 230.0, 9.5, base_mva=80.0))
+    b.add("bus-coll", "34.5 kV collector bus", lib.bus(34.5))
+    b.add("feeder", "Collector feeders", lib.line(34.5, "equivalent"))
+    b.add("tc", "Turbine transformers", lib.collector(132.0, 34.5, 0.69))
+    b.add("wtg", "Wind turbines", lib.resource("windType4", 3.0, 40, 0.95, 0.69))
+    b.add("sc", "Synchronous condenser", lib.reactive("synchronousCondenser", 30.0), x=-160.0)
+    aux_mva, sst_mva, kv = 2.5, 1.5, 34.5
+    b.add("ct-aux", "CT-AUX", lib.ct(100.0), x=160.0)
+    b.add("aux-sc", "Condenser auxiliary transformer", lib.auxiliary("uat", aux_mva, kv, 0.48), x=160.0)
+    b.add("bus-aux", "480 V condenser auxiliary bus", lib.bus(0.48), x=160.0)
+    b.add("aux", "Condenser auxiliaries", lib.load(1.5), x=160.0)
+    b.add("ct-sst", "CT-SST", lib.ct(50.0), x=320.0)
+    b.add("sst", "Station service transformer", lib.auxiliary("other", sst_mva, kv, 0.48), x=320.0)
+    b.add("bus-ss", "480 V station service bus", lib.bus(0.48), x=320.0)
+    b.add("ss", "Station service", lib.load(1.0), x=320.0)
+    b.wire("grid.t", "line1.a")
+    b.wire("line1.b", "bus-hv.p0")
+    b.wire("bus-hv.p1", "mt.hv")
+    b.wire("mt.lv", "bus-coll.p0")
+    b.wire("bus-coll.p1", "feeder.a")
+    b.wire("feeder.b", "tc.hv")
+    b.wire("tc.lv", "wtg.t")
+    b.wire("bus-coll.p2", "sc.t")
+    b.wire("bus-coll.p3", "ct-aux.a")
+    b.wire("ct-aux.b", "aux-sc.hv")
+    b.wire("aux-sc.lv", "bus-aux.p0")
+    b.wire("bus-aux.p1", "aux.t")
+    b.wire("bus-coll.p4", "ct-sst.a")
+    b.wire("ct-sst.b", "sst.hv")
+    b.wire("sst.lv", "bus-ss.p0")
+    b.wire("bus-ss.p1", "ss.t")
+    met, not_met = (3.5, "secondaryAmps"), (3.0, "secondaryAmps")
+    b.add("r-aux-a", "R-AUX-A", lib.relay("Overcurrent protection", [lib.current_input(100.0)], [
+        lib.element("r-aux-a-51", "51", lib.overcurrent(*met), "nonDirectional")]), x=480.0)
+    b.add("r-aux-b", "R-AUX-B", lib.relay("Overcurrent protection", [lib.current_input(100.0)], [
+        lib.element("r-aux-b-51", "51", lib.overcurrent(*not_met), "nonDirectional")]), x=480.0)
+    b.add("r-sst", "R-SST", lib.relay("Overcurrent protection", [lib.current_input(50.0)], [
+        lib.element("r-sst-51", "51", lib.overcurrent(4.5, "secondaryAmps"), "nonDirectional")]), x=480.0)
+    b.sense("ct-aux", "r-aux-a", "i")
+    b.sense("ct-aux", "r-aux-b", "i")
+    b.sense("ct-sst", "r-sst", "i")
+    # Option 13a: 150 % of the rated current of the transformer at the rated
+    # voltage of its high-voltage winding (rules 9.4), evaluated once.
+    s_13a = complex(1.5 * aux_mva, 0.0)
+    at_uat = CUT + ["uat-is-a-load", "loads-not-subtracted", "strict-comparison",
+                    "time-delay-not-credited", "verdict-by-any-met-option", "setting-compared-as-set"]
+    derived = dict(locationClass="uat", applicationRule=4, application="uat", cutDeviceIds=["ct-aux"],
+                   unitsBehind=[], uats=["aux-sc"], measurement="notEntered")
+    elements, shown = {}, {}
+    for element_id, pickup in (("r-aux-a-51", met), ("r-aux-b-51", not_met)):
+        cur = Current(pickup[0], pickup[1], 100.0, 5.0, 100.0, 5.0)
+        o = {"13a": option_result("13a", cur, None, entered_once=(s_13a, kv)), "13b": unavailable("13b")}
+        shown[element_id] = (cur.settings()["pickup"], o["13a"])
+        elements[element_id] = expect(settings=cur.settings(), **verdict(o), **derived,
+                                      basis=BASIS.keys(element_id, (), False, at_uat, inputs=ROLE_UAT))
+    assert elements["r-aux-a-51"]["status"] == "compliant"
+    assert elements["r-aux-b-51"]["status"] == "nonCompliant"
+    elements["r-sst-51"] = expect(
+        status="notApplicable", statusCode="no-generating-unit-behind", locationClass="noGeneration",
+        applicationRule=5, cutDeviceIds=["ct-sst"], unitsBehind=[],
+        basis=BASIS.keys("r-sst-51", (), False, CUT + ["uat-is-a-load", "outside-table-1-by-location"],
+                         inputs=("transformer-role-other",)))
+    (set_a, o_a), (set_b, o_b) = shown["r-aux-a-51"], shown["r-aux-b-51"]
+    notes = (
+        "A wind plant with a synchronous condenser on its collector bus. The standard applies to unit "
+        "auxiliary transformers that supply the auxiliary power needed to keep generating units online, and "
+        "says that their loss removes the generator from service (Applicability 4.2.3 and its footnote); it "
+        "does not mention synchronous condensers. The role of a transformer is entered by the user by that "
+        "test (architecture 4.2). Here the loss of the condenser auxiliary transformer trips the condenser "
+        "and the trip is transferred to the plant, so the user entered it with the role uat. The station "
+        "service transformer supplies load that does not follow the output of the plant, and its loss takes "
+        "no generating unit out of service: role other. Both selections are on record: the two relays at "
+        "the condenser auxiliary transformer list input:transformer-role-uat, the relay at the station "
+        "service transformer lists input:transformer-role-other. The relays R-AUX-A and R-AUX-B have no "
+        "generating unit behind their CTs and the high-voltage terminal of a UAT in the part behind: row 4 "
+        "of architecture 6, application uat, Options 13a and 13b. Option 13a is 150 % of the rated current "
+        f"of the {aux_mva} MVA transformer at {o_a['voltageKv']} kV: {o_a['limit']} A primary, {o_a['limitSecondary']} A at the "
+        f"relay. The 51 of R-AUX-A, set at {set_a['relaySecondary']} A ({set_a['actualPrimary']} A primary), meets it by "
+        f"{o_a['marginPercent']} % and is Compliant. The 51 of R-AUX-B, set at {set_b['relaySecondary']} A "
+        f"({set_b['actualPrimary']} A primary), does not ({o_b['marginPercent']} %) and is NonCompliant; the smallest "
+        f"setting that meets the option is {o_b['limitInSettingUnit']} A. Option 13b compares the measured current "
+        "with the output of the generating units named for the transformer. No generating unit is named: a "
+        "synchronous condenser is a reactive device and no generating unit (architecture 4.1, item 6), and "
+        "the tool introduces no other kind of association. Option 13b is therefore missingInputs and "
+        "Option 13a decides (architecture 9.4). The relay R-SST has no generating unit and no "
+        "high-voltage terminal of a UAT behind its CTs: row 5, NotApplicable with the code "
+        "no-generating-unit-behind, nothing is calculated, and the register entry "
+        "outside-table-1-by-location is listed. No relay is drawn at the main transformer or on the line; "
+        "the condenser would enter their criteria as a reactive device at its rated Reactive Power."
+    )
+    case("m15-auxiliary-transformer-of-a-synchronous-condenser",
+         "An asynchronous plant with a synchronous condenser: its auxiliary transformer entered as a UAT is held against Option 13a, the station service transformer of role other is not applicable, and both roles are on record",
+         "Owner's answers of 2026-12-24 (which auxiliary transformer is a UAT); PRC-025-2, Applicability 4.2.3 and its footnote, Table 1, Options 13a and 13b; architecture 1.3, 4.2, 6 (rows 4 and 5), 9.4 and 22.3",
+         notes, b, elements,
+         {"configurations": DEFAULT_CONFIGURATIONS,
+          "input:transformer-role-uat": {"source": "userSelected", "state": "aux-sc=uat"},
+          "input:transformer-role-other": {"source": "userSelected", "state": "sst=other"}})
+
+
 if __name__ == "__main__":
     m01()
     m02()
@@ -1096,3 +1237,4 @@ if __name__ == "__main__":
     m10("addAt130Percent")
     m11()
     m13()
+    m15()

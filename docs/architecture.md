@@ -2093,7 +2093,12 @@ entry that is not usable makes the option `invalidInputs` and raises
 reported capability as the initial condition of the simulation; the tool
 asks for the Real Power basis, which is the elected capability where one
 is entered, or the Real Power the user entered for the configuration
-(register entry `simulation-at-real-power-basis`). An entry whose
+(register entry `simulation-at-real-power-basis`). A simulation that
+started from the lower Real Power the user entered for a configuration
+(section 7, item 6) may be used for that configuration, and for no
+configuration in which the units behind the element have a higher sum of
+`MW_c` [owner, 2026-12-24; fixture
+`m11-lower-real-power-in-the-1x1-states`]. An entry whose
 `configurationId` names no generated combination, or one that is not
 evaluated for the element (a state of it is de-selected, or it has no
 unit behind the element in service), is not usable, and the message says
@@ -2151,6 +2156,20 @@ entered voltage only (`elementOverride.load` and
 
 The simulated Reactive Power replaces the 150 % or 120 % term. The Real
 Power is still `sum(MW_c)` and the margin is still 115 %.
+
+*A hybrid application with the resources alone in service.* In a
+configuration with no synchronous unit of `B` in service the criterion is
+the asynchronous part alone (section 9.4), at the simulated voltage of the
+entry that rules 1 and 2 give for that configuration. The `maxMvar` of
+that entry is not added: it is the Reactive Power of synchronous units,
+and none is in service [owner, 2026-12-24]. Its `initialMw` is checked
+against a sum of 0 MW. Without an entry for that configuration the option
+is `missingInputs`, as in every other configuration; rule 3 gives none,
+because no synchronous unit is in service. Fixture
+`m16-hybrid-pairs-with-a-simulated-option` calculates the six pairs with
+a simulated option (7c+10, 8c+11, 9c+12, 14b+17, 15b+18, 16b+19) for a
+configuration with both types in service, one with the synchronous unit
+alone and one with the resources alone.
 
 ### 8.8 Voltage of every option
 
@@ -2389,7 +2408,10 @@ an asynchronous part with `P_a = 0` and `Q_a = sum(ratedMvar)`.
 
 [Std] In a hybrid application the voltage is that of the synchronous option
 of the pair. [Tool] It is used in every configuration of a hybrid
-application, including one with only asynchronous units in service.
+application, including one with only asynchronous units in service
+[owner, 2026-12-24]. The criterion of that configuration is the second
+row of the table: the asynchronous part alone, also where the voltage is
+simulated (section 8.7).
 
 Limits, with `V` the voltage of the option in kV (section 8.8) and `S_c` in
 MVA [Ex: balanced three-phase quantities, line-to-line voltages and
@@ -2464,7 +2486,11 @@ Option 13b is available only when every UAT of the element has
    at least one generating unit in `associatedUnits`; otherwise
    `missingInputs` (an empty `associatedUnits` is a missing input of kind
    `value` at `component.associatedUnits` of the transformer, needed by
-   Option 13b only and therefore not required for a verdict);
+   Option 13b only and therefore not required for a verdict). `expects`
+   reads: "The generating units that the loss of this transformer takes
+   out of service. Option 13b compares the measured current with the
+   output of these units when it was measured. Without a unit named here
+   Option 13b is not calculated and Option 13a decides.";
 2. `generatorMw >= sum(MW_b of the associated synchronous units) +
    sum(MVA_b x pf of the associated asynchronous resources)`; otherwise
    `invalidInputs` with `measurement-not-usable`.
@@ -2478,7 +2504,15 @@ level of its terminals are then none, one or several. An id that is not a
 generating unit, or that is named twice, raises `associated-unit-invalid`
 (Error on the transformer, scope rule 2 of section 18: Option 13b is
 `invalidInputs` and the element is not made `Incomplete` by it). Option 13a
-needs no association. `ElementResult.uats` reports, for every UAT of the
+needs no association. The auxiliary transformer of a synchronous
+condenser that the user entered with the role `uat` (section 4.2) has no
+generating unit of its own: a condenser is a reactive device (section
+4.1, item 6) and cannot be named. `associatedUnits` then stays empty,
+Option 13b is `missingInputs` and Option 13a decides, unless the user
+names the generating units that the loss of the transformer takes out of
+service and enters a measurement taken at their Real Power basis. No
+other kind of association is introduced (fixture
+`m15-auxiliary-transformer-of-a-synchronous-condenser`). `ElementResult.uats` reports, for every UAT of the
 element, the rating, the measurement, the associated units, their Real
 Power basis and whether the measurement is usable.
 
@@ -6252,7 +6286,7 @@ Each point below is a rule of this tool where the standard is silent: a
 [Tool] rule that affects a number or a verdict, a check, or a choice of the
 contract. The points keep the numbers under which they were put to the
 owner; the list of open points reported to the owner holds the same points
-under the same numbers. Of the 86 points 65 stay. The 21 that left as rules
+under the same numbers. Of the 87 points 66 stay. The 21 that left as rules
 of their own with the simplification of the rules are listed once, in the
 table at the end, with where each went. Points 75 to 82 were added by the
 review of the register of assumptions. Each states a rule that sections 4
@@ -6262,7 +6296,13 @@ of point 34; the Warning of point 52 stays and is raised per element; and
 the mark "extends Table 1" stays narrow, for the cases alone in which no
 row of Table 1 covers the situation (section 22.1, rule 5). Points 83 to
 85 came with the owner's additions of that day. Point 86 came when the
-calculation of the voltage was brought in step with these rules.
+calculation of the voltage was brought in step with these rules. On
+2026-12-24 the owner confirmed the readings of points 28 (a setting equal
+to its limit does not pass), 10 (a hybrid application with the resources
+alone in service, a simulated voltage included), 83 with 27 (a simulation
+that started from the lower Real Power of a configuration) and 35 (the
+checks of Exclusions 6 and 7), and decided point 87: the station service
+transformer of an asynchronous plant is no UAT.
 
 The last column names the entry of the basis record (section 22) under
 which a result shows the point:
@@ -6301,7 +6341,7 @@ by a point that stays or in the table of the points that left.
 | # | Point | Basis record |
 | --- | --- | --- |
 | 9 | The hybrid vector sum is applied by analogy on the generator side away from the GSU: at a relay that has both types of generation behind it and does not carry the whole generator zone. The element receives its verdict with the mark "extends Table 1" (6, rule 3; 9.4). | `hybrid-sum-away-from-gsu` |
-| 10 | In a hybrid application the voltage of the synchronous option is used in every configuration, including one with only asynchronous units in service (9.4). | `hybrid-voltage-of-synchronous-option` |
+| 10 | In a hybrid application the voltage of the synchronous option is used in every configuration, including one with only asynchronous units in service (9.4). With a simulated option the criterion of that configuration is the asynchronous part alone at the simulated voltage, and the simulated Reactive Power is not added (8.7). Confirmed by the owner on 2026-12-24. | `hybrid-voltage-of-synchronous-option` |
 | 11 | An element on one of several export paths (two generator tie lines, a closed tie between blocks): which generation it is evaluated for is a compliance choice. Under the default, `allConnectedGeneration`, the units connected to the cut by a path that passes through no grid symbol are taken as behind. Units that are connected only through a grid symbol, another plant on the same grid symbol, are not counted. The result extends Table 1 and is marked. Under the option `notEvaluated`, and for every other cut that does not split (transformers in parallel, a mesh on the generator side), the element is `NotSupported`, `parallel-paths` (5.3; 6, rule 6). The earlier rule, which used the lowest voltage of parallel transformer paths, is removed. | choice `parallel-export-paths` |
 | 14 | Trip unit elements use the overcurrent rows (9.2). | `trip-units-in-overcurrent-column` |
 | 16 | Several UATs behind one set of CTs: the limits are summed (9.4). | `uat-limits-summed` |
@@ -6318,7 +6358,7 @@ by a point that stays or in the table of the points that left.
 | 22 | Flow through the GSU for the "b" voltage: all in-service units through the transformer; asynchronous resources at their MVA basis and rated power factor without the 130 % margin; reactive devices and loads not credited (8.5, D2). Which units belong to the calculation: point 58. Several GSU transformers on one generator zone: point 45 in the table at the end. | `calculated-voltage-flow-of-the-zone` |
 | 24 | Typical X/R: the 1.33 / 1.25 boundary of the ONAF multiplier at 16 MVA of the base, linear interpolation in log MVA, end values held. The IEEE figure gives a band and names no typical value in it: reading the medium curve is a choice of the tool, and the register entry gives the band; a pure reactance is the conservative selection. The curve is a digitisation of the published figure. It has been read a second time, independently (largest difference 0.12 in X/R; 25 MVA and 100 MVA moved by 0.1), and is still to be checked by the owner against the figure (8.4; `verified_by_user` in `spec/typical-xr.json`). The cooling class to enter for the highest rating of a transformer with two forced-cooled stages, and for the classes that Table 25 does not list, is `ofaf`; for a dry-type transformer the curve is not used (8.4). With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example (by 0.2 % on that example), so the register entry has the effect `lessConservative`. Which resistance is used for an impedance entered as Z only is the user's selection and is listed as such. | `typical-x-over-r-curve`; input `impedance-resistance` |
 | 25 | Three-winding GSU: star equivalent on the base of `z12`, a negative star impedance used as calculated, the grid-side winding at 0.85 per unit, start 0.95, 200 passes; converged when the voltage phasor of each of the two other windings changes by less than 1e-9 per unit between passes (magnitude of the complex difference, not difference of the magnitudes) (8.6). An element with a three-winding transformer of role `gsu` or `collector` between it and the grid is evaluated and receives its verdict with the mark "extends Table 1" (D4). | `three-winding-star-equivalent` |
-| 27 | A simulation is usable only with location, initial MW at or above the Real Power basis, reference, date and case; a result without a configuration is taken to bound every configuration; the location must be the place of the relay (8.7, point 50). A unit-level field-forcing result is used only where that unit is the only synchronous unit in service behind the element and no transformer lies between the relay and the unit. Unit-level results are never summed: with several units in service the result is entered on the element. | `simulation-at-real-power-basis`, `unit-level-simulation-for-one-unit`; input `simulation-bounds-every-configuration` |
+| 27 | A simulation is usable only with location, initial MW at or above the Real Power basis, reference, date and case; a result without a configuration is taken to bound every configuration; the location must be the place of the relay (8.7, point 50). A unit-level field-forcing result is used only where that unit is the only synchronous unit in service behind the element and no transformer lies between the relay and the unit. Unit-level results are never summed: with several units in service the result is entered on the element. A simulation that started from the lower Real Power entered for a configuration may be used for that configuration (point 83; confirmed by the owner on 2026-12-24). | `simulation-at-real-power-basis`, `unit-level-simulation-for-one-unit`; input `simulation-bounds-every-configuration` |
 
 *Settings and characteristics*
 
@@ -6371,7 +6411,7 @@ the result contract*
 | 62 | Kind and curve of an overcurrent element state one fact and must agree: a 50 (or an instantaneous 67) has no curve or a definite-time curve with its delay; a 51 (or a time 67) has no curve or an inverse-time curve. Any other combination is an error (`overcurrent-kind-contradicts-curve`) and the element is `Incomplete` (9.1). A definite-time overcurrent element is therefore always a 50 with a delay. On the high side of the GSU a stand-alone 50, with or without a delay, is evaluated under the row (Options 15, 16, 18, 19) and receives its verdict with the mark "extends Table 1": the relay type column of those rows names the instantaneous element only as the supervisory element of a communication-assisted scheme, while the application guidelines state that instantaneous elements are subject to the same loadability issues. The supervisory element of a scheme that cannot trip for loss of communications is taken out by the user's statement, an override of kind `notSubject` with `statementType = schemeCannotTripOnLossOfComms` (9.2, 16.4). | `row-of-nearest-relay-type`; none: check (the rule on kind and curve) |
 | 63 | Exclusion 3: the supervised element that is named must be another element, of type distance, fed from the same CT symbols as the fault detector; it may be on another relay. A distance element on other CTs, also on another CT core at the same place, does not qualify (`supervised-element-invalid`, the element is `Incomplete`). Only the status `Compliant` of the distance element holds the exclusion, also where it is compliant by an override of the user; the exclusion result then says so (`ExclusionResult.supervisedByOverride`). `NotSupported`, `EntityEvaluated`, `NotApplicable` by the tool or by statement, `Excluded`, `NonCompliant`, `Incomplete` and a disabled element do not, and the fault detector is then evaluated as a 50. That the fault detector is employed to supervise the distance element cannot be read from the model: it rests on the justification and is reported as not verified by the tool (15, rules 8 and 9). | `exclusion-3-check` |
 | 64 | Distance offset: in the form "forward reach and reverse offset" and for a quadrilateral a negative offset is an error and the element is `Incomplete`; it is not read as an offset on the forward side, which would shorten the tested reach. In the form "diameter and offset" the offset is signed (12.1). | none: check |
-| 65 | A transformer without a role makes `Incomplete` every element whose cut is connected to that transformer through any equipment, other transformers included, until the role is entered: no part of the connected network is taken to be independent of the role (4.2). This is wider than "behind the element, on its path to the grid or at the voltage level of its cut". An entered role `other` is listed as a selection made through an input. | none: check; input `transformer-role-other` |
+| 65 | A transformer without a role makes `Incomplete` every element whose cut is connected to that transformer through any equipment, other transformers included, until the role is entered: no part of the connected network is taken to be independent of the role (4.2). This is wider than "behind the element, on its path to the grid or at the voltage level of its cut". An entered role `uat` or `other` is listed as a selection made through an input (point 87). | none: check; input `transformer-role-uat`, `transformer-role-other` |
 | 67 | The study fingerprint does not change when the two ends of a connection are swapped or when a connection is moved to another port of the same bus: neither has a meaning in the model (3.1), so an evaluation stays valid for the report after such a redrawing. The ids and the order of the connections, and every port of any other component, remain part of the fingerprint (21.2). | none: contract |
 | 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constant `a` above 0, exponent `p` from 0.001 to 100 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; the time of an `i2t` curve above 0; upper bounds far outside any relay for the pickup and for every field of a time curve and of the tolerances, so that every operating time is a finite number (19.3, item 9); simulated Reactive Power, coincident voltage and initial Real Power above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; the settings of a distance element with both bounds, every reach from 0.000001 to 1000000 in the unit of the settings, every signed length within the same magnitude and every angle of a line at least 1 degree from the R axis, so that every characteristic can be built (19.3, item 10); a polygon that encloses no area or whose edges touch is refused (19.3, item 4); the sign of the distance offset is the rule of point 64. The numeric fields of an override: `criterionMw` not below 0, `criterionMvar` of either sign, the two not both 0, `voltageKv` above 0 (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
 
@@ -6412,6 +6452,12 @@ rules*
 | # | Point | Basis record |
 | --- | --- | --- |
 | 86 | Calculated voltage at the largest load the transformer can carry. There the two solutions of the voltage equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or so close below it that rounding would decide: the value under the square root must exceed one part in `10^12` of the square it is taken from (8.5). The option is `notAvailable`, with `voltage-solution-infeasible`. The alternative, to read the sign of the computed value, could give a load just beyond the limit a voltage, and with it an available option. For a three-winding GSU the iteration does not converge at that load or next to it, and the outcome is the same (8.6). | `closed-form-calculated-voltage` |
+
+*Added with the owner's answers of 2026-12-24*
+
+| # | Point | Basis record |
+| --- | --- | --- |
+| 87 | Which auxiliary transformer is a UAT. The standard names the transformers that supply the auxiliary power needed to keep generating units online, and says that their loss removes the generator from service (Applicability 4.2.3 and its footnote). The role is therefore entered by the consequence of a loss: `uat` where the loss takes one or more generating units out of service, directly or by a transfer trip; `other` where it takes none out of service, which is the normal case of the station service transformer of a wind or solar plant. The standard does not mention synchronous condensers. Their auxiliary transformer has the role `uat` where its loss takes the generation offline; where the loss removes only the reactive capability the standard does not decide and the user selects. The selection is on record in both directions, and a reason is a note of the user on the entry. At such a transformer Option 13b is calculated only when generating units are named in `associatedUnits`; a condenser is none, and Option 13a decides (4.2, 9.4, 22.3). The earlier scope plants of arrangement (g), which held a station service transformer of role `uat`, are changed: they have no UAT (1.3). | input `transformer-role-uat`, `transformer-role-other` |
 
 *The points that left.* These 21 points are no longer rules of their own:
 7 are removed, 9 are merged into another rule and 5 name an arrangement
