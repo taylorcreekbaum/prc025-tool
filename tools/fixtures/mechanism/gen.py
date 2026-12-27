@@ -1,4 +1,4 @@
-"""Writes the mechanism fixtures m01 to m11, m13 and m15 into
+"""Writes the mechanism fixtures m01 to m11, m13, m15 and m17 into
 crates/engine/tests/fixtures/cases of the checkout given as argument.
 Every number of an expected block is calculated here (lib.py); the status,
 the application, the reasons, the diagnostics and the basis keys follow the
@@ -1223,6 +1223,76 @@ def m15():
           "input:transformer-role-other": {"source": "userSelected", "state": "sst=other"}})
 
 
+# --------------------------------------------------------------------- m17
+def m17():
+    """A load beyond the largest load the GSU can carry: the voltage
+    equation has no solution and the "b" option is not available (rules
+    8.5; point 86 of section 23)."""
+    b = Builder("Example plant: one unit behind a GSU of very high impedance")
+    unit = dict(mva=100.0, pf=0.9, kv=13.8, mw=85.0)
+    z_percent, base_mva, nominal = 50.0, 10.0, 138.0
+    b.add("grid", "Transmission system", lib.grid(nominal))
+    b.add("bus-hv", "138 kV bus", lib.bus(nominal))
+    b.add("gsu", "GSU", lib.gsu(100.0, nominal, 13.8, nominal, z_percent, base_mva=base_mva))
+    b.add("bus-gen", "13.8 kV generator bus", lib.bus(13.8))
+    b.add("ct-g1", "CT-G1", lib.ct(5000.0))
+    b.add("g1", "Unit 1", lib.sync_unit(**unit))
+    b.wire("grid.t", "bus-hv.p0")
+    b.wire("bus-hv.p1", "gsu.hv")
+    b.wire("gsu.lv", "bus-gen.p0")
+    b.wire("bus-gen.p1", "ct-g1.a")
+    b.wire("ct-g1.b", "g1.t")
+    b.add("r-g1", "R-G1", lib.relay("Generator protection", [lib.current_input(5000.0)], [
+        lib.element("r-g1-51", "51", lib.overcurrent(8.5, "secondaryAmps"), "nonDirectional")]), x=320.0)
+    b.sense("ct-g1", "r-g1", "i")
+    u = {"_id": "g1", "nameplateMva": unit["mva"], "ratedPf": unit["pf"], "grossMwReported": unit["mw"],
+         "electedMw": None}
+    mw = {"g1": unit["mw"]}
+    s_c = lib.sync_criterion([u], mw, 1.50)
+    v_a = 0.95 * nominal * 13.8 / nominal
+    cur = Current(8.5, "secondaryAmps", 5000.0, 5.0, 5000.0, 5.0)
+    # The calculated voltage: the flow of the unit without margin (rules
+    # 8.5). No solution: the value under the root is negative.
+    p, q = unit["mw"], 1.50 * lib.mw_nameplate(u)
+    try:
+        lib.closed_form_voltage(p, q, base_mva, z_percent)
+        raise AssertionError("the voltage equation has a solution")
+    except ValueError:
+        pass
+    a = complex(p, q) / base_mva * complex(0.0, z_percent / 100.0).conjugate()
+    under_root = (2.0 * a.real + 0.85 ** 2) ** 2 - 4.0 * abs(a) ** 2
+    assert under_root < 0.0
+    o = {"2a": option_result("2a", cur, [("g1", s_c, v_a, 0.95)]),
+         "2b": unavailable("2b", "notAvailable"), "2c": unavailable("2c")}
+    e = expect(split="split", locationClass="generatorSide", applicationRule=8, application="syncGenerator",
+               cutDeviceIds=["ct-g1"], zoneUnitIds=["g1"], unitsBehind=["g1"], relevantUnits=["g1"],
+               configurations=CONF1, settings=cur.settings(), **verdict(o),
+               diagnostics=["voltage-solution-infeasible"],
+               basis=BASIS.keys("r-g1-51", (), True, CUT + ["application-by-ct-position"] + CALCULATED
+                                + ["no-ltc-unless-entered"]))
+    notes = (
+        "A unit of 100 MVA at a power factor of 0.9, 85 MW, behind a GSU whose impedance is entered as "
+        f"{z_percent} % on a base of {base_mva} MVA, a pure reactance. For Option 2b the tool calculates the "
+        "voltage at the generator bus from 85 % of the nominal voltage at the high-voltage terminals of the GSU and the "
+        "flow of the unit, 85 MW and 150 % of its nameplate Real Power as Reactive Power (architecture 8.5). "
+        "A transformer can carry only so much load at a given voltage: at the largest load the two "
+        "solutions of the voltage equation fall together, and beyond it there is none. Here the load is far "
+        f"beyond it: the value under the square root is negative, about {under_root:.0f}. The tool gives no voltage: Option 2b "
+        "is notAvailable and voltage-solution-infeasible (Warning) says why. It does not read a voltage "
+        "from the equation by another rule, and the element is not Incomplete on this account: Option 2a "
+        f"needs only the ratio, {o['2a']['outcomes'][0]['voltageKv']} kV, and gives {o['2a']['limit']} A primary, which the "
+        f"pickup of {cur.settings()['pickup']['actualPrimary']} A meets by {o['2a']['marginPercent']} %. Option 2c is "
+        "missingInputs, because no simulation result is entered. The register entries of the calculated "
+        "voltage are not listed: no voltage was calculated. An impedance of this size is an error of the "
+        "entry in practice; the case holds the rule that such an entry never yields a voltage, and with "
+        "it an available option."
+    )
+    case("m17-load-beyond-the-largest-load-of-the-gsu",
+         "A load beyond the largest load the GSU can carry: the calculated voltage has no solution, Option 2b is notAvailable with a Warning, and the option that needs only the ratio decides",
+         "Architecture 8.5 (the closed form and when it has no solution) and 23, point 86; PRC-025-2, Table 1, Options 2a and 2b",
+         notes, b, {"r-g1-51": e}, {"configurations": DEFAULT_CONFIGURATIONS})
+
+
 if __name__ == "__main__":
     m01()
     m02()
@@ -1238,3 +1308,4 @@ if __name__ == "__main__":
     m11()
     m13()
     m15()
+    m17()

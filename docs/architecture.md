@@ -1921,7 +1921,13 @@ between transformers.
      text is given in section 1.3. Every other option of the cell is
      evaluated: the "a" and "c" options and Options 3, 4, 5a, 5b, 6, 10,
      11 and 12 need only the ratio, which is the same through each
-     transformer.
+     transformer. Where the ratios are equal by the comparison and not
+     identical, the smallest of them is used: it gives the lowest voltage,
+     and the difference is at most one part in a million (fixture
+     `v04-parallel-gsu-ratios-equal-within-one-part-in-a-million`; the
+     fixtures `v04-parallel-gsu-ratios-just-apart` and
+     `v04-parallel-gsu-ratios-0-43-percent-apart` hold the other side of
+     the comparison).
    - Not all equal. The element is `NotSupported`, reason `parallel-gsu`
      (sections 1.3 and 16.3); its `related` nodes are the transformers of
      `G` in file order. No voltage is referred through a ratio the tool

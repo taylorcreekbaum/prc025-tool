@@ -676,6 +676,14 @@ A result is used only when all of this holds:
    the synchronous units in service behind the element in the
    configuration; for a result entered on a unit, at least `MW_c` of that
    unit (register entry "Simulation result and the Real Power basis").
+   A simulation that started from the lower Real Power the user entered
+   for a configuration (section 6.6) may therefore be used for that
+   configuration, and for no configuration with a higher sum of `MW_c`
+   [decided by the owner on 2026-12-24]. Worked number (calculated): a
+   steam turbine entered at 95 MW in the 1x1 configuration, simulated
+   from 95 MW with 118 Mvar and 229.4 kV at the high side of its GSU:
+   `S_c` = 1.15 x (95 + j118) MVA and the Option 15b limit of that
+   configuration is 438.5 A.
 4. A result entered for a configuration names a combination of units that
    is evaluated for the element. One entered for a combination that is not
    evaluated for the element is not used: a combination the user has
@@ -683,6 +691,22 @@ A result is used only when all of this holds:
 
 A result that fails one of these is not used and not converted; the option
 then has no result and says why.
+
+[Tool; decided by the owner on 2026-12-24] A hybrid element in a
+configuration with the asynchronous resources alone in service (section
+5.4). The result used for that configuration gives the voltage. Its
+Reactive Power is not added: it is the Reactive Power of synchronous
+units, and none is in service. The criterion is `S-ASYNC` alone (section
+3.3). Worked number (calculated): a gas turbine and a battery storage of
+20 MVA at a power factor of 0.9 on one generator bus, the relay on the
+low-voltage side of the GSU, a result of 46 Mvar at 13.25 kV for both in
+service and a result at 13.1 kV that bounds every other configuration:
+
+- both in service, Options 8c and 11: Q = 1.15 x 46 + 1.30 x 20 x
+  sin(acos(0.9)) = 64.23 Mvar at 13.25 kV;
+- the storage alone: `S_c` = 1.30 x 20 MVA at a power factor of 0.9 =
+  23.40 MW + j11.33 Mvar, and the limit is
+  1000 x 26.00 / (sqrt(3) x 13.1) = 1145.9 A.
 
 Why the place matters, on the Option 14b example (p. 100): 440.7 Mvar and
 351.9 kV at the high side give a limit of 26.04 ohm secondary. With the
@@ -2206,6 +2230,11 @@ not know whether the relay trips the generator. Every such relay is
 evaluated; a relay whose operation does not trip the generator is taken
 out by a statement of the user (section 11.5).
 
+[Tool] Which transformer is a UAT is entered by the user (section 9.5):
+the transformer whose loss takes generating units out of service. The
+selection is listed in the basis of the result, for a transformer entered
+as a UAT and for one entered as a transformer that supplies load only.
+
 [Tool] A 51V-R at a UAT is evaluated by the same two options (section
 8.4). Its comparison at the voltage of the option (section 4.3) needs a
 voltage, and Option 13b has none of its own: under both options it is the
@@ -2295,6 +2324,10 @@ MW at the measurement >= sum(MW_b) + sum(MVA_b x pf)
   leaves Option 13b without a result; Option 13a remains.
 - The association of units to a UAT is entered by the user. It is never
   derived from the drawing.
+- With no generating unit named for a UAT, Option 13b has no result and
+  Option 13a decides. This is the case of the auxiliary transformer of a
+  synchronous condenser (section 9.5): a condenser is no generating
+  unit, and the tool has no other kind of association.
 
 Worked number (calculated; the standard has none). The 60 MVA UAT of the
 example, 1850 A measured with the unit at 700 MW:
@@ -2689,7 +2722,10 @@ Worked numbers:
 - **The voltage in every configuration** [Tool: register entry "Voltage in
   a hybrid application"]. The voltage of the synchronous option is used in
   every operating configuration of a hybrid element, also in one with only
-  asynchronous resources in service.
+  asynchronous resources in service. With a simulated option the
+  criterion of that configuration is the asynchronous part alone at the
+  simulated voltage; the simulated Reactive Power is not added (section
+  3.2) [decided by the owner on 2026-12-24].
 - **Operating configurations** (section 6.5). A hybrid element is
   evaluated for every combination of its synchronous units, with the
   asynchronous resources in service and out of service. The most
@@ -3240,7 +3276,10 @@ The standard's voltage calculation is written for one transformer. The
 tool calculates no current divider between transformers in parallel.
 
 - In-service ratios equal: every option that needs only the ratio is
-  evaluated. The options with a calculated voltage (1b, 2b, 7b, 8b, 9b)
+  evaluated. Ratios are equal when they differ by no more than one part
+  in a million (section 2.3); where they are equal and not identical the
+  smallest is used, which gives the lowest voltage. The options with a
+  calculated voltage (1b, 2b, 7b, 8b, 9b)
   have no result, and the tool says why. Using the whole flow through the
   impedance of one transformer would give too high a voltage: for the
   standard's unit on two equal transformers, 0.9996 per unit instead of
@@ -3514,6 +3553,37 @@ and 3 are not: a transformer the user draws as a UAT is taken as one, and
 every overcurrent relay at its high-voltage terminals is evaluated. A
 relay whose operation does not trip the generator is taken out by a
 statement of the user (section 11.5).
+
+[Tool; decided by the owner on 2026-12-24] Condition 1 is a test of what
+the loss of the transformer does, whatever the transformer is called
+(Rules 4.2):
+
+- the loss takes one or more generating units out of service, directly
+  or by a transfer trip: the user enters the transformer as a UAT;
+- the loss takes no generating unit out of service: the user enters it
+  as a transformer that supplies load only. The station service
+  transformer of a wind or solar plant is normally of this kind: its
+  load does not follow the output of the plant. A relay at it has no
+  generating unit behind it and is "not applicable".
+
+The standard does not mention synchronous condensers. Where the loss of
+the auxiliary transformer of a condenser trips the condenser and that
+trip is transferred to the generation, the transformer is a UAT. Where
+the loss removes only the reactive capability of the station, the
+standard does not decide, and the user selects. Either selection is
+listed in the basis of the result; a reason is a note of the user on that
+entry.
+
+Worked number (calculated; the standard has none). A condenser auxiliary
+transformer of 2.5 MVA at 34.5 kV, entered as a UAT, CT 100/5:
+
+- Rated current = 2500 / (sqrt(3) x 34.5) = 41.84 A.
+- Option 13a: `I_lim` = 1.50 x 41.84 = 62.8 A primary,
+  3.138 A at the relay.
+- A pickup of 3.5 A at the relay, 70 A primary, meets it with a margin of
+  +11.5 %. A pickup of 3.0 A, 60 A primary, does not (-4.4 %).
+- Option 13b has no result: no generating unit is named for the
+  transformer (section 4.14).
 
 ### 9.6 Exclusions (Att. 1, p. 7) [Std]
 
@@ -4528,6 +4598,24 @@ rules:
   "Setting compared as set".
 - **A setting equal to its limit.** It does not pass, whatever the last
   binary place of the arithmetic (section 2.6); register entry "Strict
-  comparison".
+  comparison". Confirmed by the owner on 2026-12-24, also for the
+  standard's printed rounded value.
+- **Which auxiliary transformer is a UAT.** Decided by the owner on
+  2026-12-24: the transformer whose loss takes generating units out of
+  service. The station service transformer of a wind or solar plant is
+  none. The auxiliary transformer of a synchronous condenser is the
+  selection of the user, and the selection is listed (section 9.5).
+- **A hybrid element with the resources alone in service and a simulated
+  option.** Confirmed by the owner on 2026-12-24: the asynchronous
+  criterion alone at the simulated voltage (section 3.2).
+- **A simulation that started from the lower Real Power of a
+  configuration.** Confirmed by the owner on 2026-12-24: it may be used
+  for that configuration (section 3.2).
+- **Exclusions 6 and 7.** The readings of section 9.6 were confirmed by
+  the owner on 2026-12-24: the full-load current of Exclusion 6 is the
+  sum of the rated armature currents of the synchronous units behind the
+  element, with the tolerances applied to the 115 % and the 7 second
+  tests; Exclusion 7 asks for at least 900 seconds at the largest limit
+  current of the options.
 - **What the user may replace.** The override and its limits
   (section 11.5).

@@ -3508,6 +3508,9 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "v02-uat-measurement-usable",
     "v03-remote-end-relay",
     "v04-parallel-gsu-different-taps",
+    "v04-parallel-gsu-ratios-0-43-percent-apart",
+    "v04-parallel-gsu-ratios-equal-within-one-part-in-a-million",
+    "v04-parallel-gsu-ratios-just-apart",
     "v04-parallel-gsu-transformers",
     "v05-figure5-unit-terminal-with-tap",
     "v06-relay-between-unit-and-gsu",
@@ -3570,6 +3573,7 @@ const CASES: &[(&str, &str)] = fixtures!("cases":
     "m14-reach-set-in-the-wrong-configuration",
     "m15-auxiliary-transformer-of-a-synchronous-condenser",
     "m16-hybrid-pairs-with-a-simulated-option",
+    "m17-load-beyond-the-largest-load-of-the-gsu",
 );
 
 /// The scope fixtures: one plant for each supported arrangement of
@@ -8256,7 +8260,7 @@ fn case_fixtures_follow_the_contract() {
         assert_eq!(path_is_known(&written, path, &examples), known, "{path}");
     }
 
-    assert_eq!(CASES.len(), 76);
+    assert_eq!(CASES.len(), 80);
     // The list and the directory are in step: a case file that the list
     // does not name would be read by no test.
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cases");
@@ -10078,6 +10082,18 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
             "m04-override-21-at-uat",
             |case| unlist(case, "r-uat-21-z2", "assumption:uat-is-a-load"),
             "assumption:uat-is-a-load is listed on an element whose cut is made, when the project holds a transformer of role uat",
+        ),
+        // The transformer the user entered as a UAT: on record on every
+        // element at its high-voltage terminals, and on no other.
+        (
+            "m15-auxiliary-transformer-of-a-synchronous-condenser",
+            |case| unlist(case, "r-aux-b-51", "input:transformer-role-uat"),
+            "input:transformer-role-uat is listed on an element of the location class uat, and on no other",
+        ),
+        (
+            "m15-auxiliary-transformer-of-a-synchronous-condenser",
+            |case| list(case, "r-sst-51", "input:transformer-role-uat"),
+            "input:transformer-role-uat is listed on an element of the location class uat, and on no other",
         ),
         (
             "m08-unit-behind-open-breaker",
