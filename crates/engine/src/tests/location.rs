@@ -1250,6 +1250,37 @@ fn the_voltage_input() {
     let facts = element(&found, "e");
     assert_eq!(facts.missing.len(), 1);
     assert_eq!(facts.missing[0].at.path, "component.inputs[2]");
+    // A VT that is wired and whose primary is connected to nothing is in
+    // the voltage level of no CT.
+    let found = located(&with_wires(
+        with_nodes(
+            one_unit(sync("g1"), vec![e21("e", &["h"], "v")]),
+            vec![vt("vth")],
+        ),
+        "vth.s~r.v",
+    ));
+    let facts = element(&found, "e");
+    assert_eq!(codes(facts), vec![D::CtVtDifferentVoltageLevel]);
+    assert!(facts.missing.is_empty());
+
+    // An element without a relay location node is held against the level
+    // of its CTs all the same: on the low-voltage side of a UAT (row 1)
+    // with its VT on the generator bus, and with its VT on its own bus.
+    let low_side = |bus_of_the_vt: &str| {
+        located(&with_wires(
+            with_nodes(
+                unit_with_uat(vec![e21("ex", &["x"], "v")]),
+                vec![vt("vtx")],
+            ),
+            &format!("vtx.p-{bus_of_the_vt}.p3 vtx.s~r.v"),
+        ))
+    };
+    let found = low_side("bg");
+    let facts = element(&found, "ex");
+    assert_eq!(row(facts), (Some(1), Some(C::UatLowSide), None));
+    assert_eq!(codes(facts), vec![D::CtVtDifferentVoltageLevel]);
+    let found = low_side("ba");
+    assert!(codes(element(&found, "ex")).is_empty());
 }
 
 /// `no-gsu-on-path` (architecture 5.5, further rule 2).
@@ -1771,6 +1802,34 @@ fn no_table1_criterion() {
         ],
     ));
     let facts = element(&found, "e51vc");
+    assert_eq!(reasons(facts), vec![(N::NoTable1Criterion, false)]);
+    assert!(facts.not_supported[0].related.is_empty());
+    // Nor is a UAT of the plant named at the interconnection: the UAT is in
+    // the part behind, and the cell "none" is not that of a UAT.
+    let nodes = vec![
+        grid("grid"),
+        ct("cth"),
+        transformer("t1", "gsu"),
+        bus("bg"),
+        sync("g1"),
+        transformer("tu", "uat"),
+        load("la"),
+        vt("vth"),
+        relay("r", &["h", "v"], vec![e51vc("e51vc", &["h"], "v")]),
+    ];
+    let with_uat = located(&plant(
+        nodes,
+        "grid.t-cth.a cth.b-t1.hv t1.lv-bg.p0 bg.p1-g1.t bg.p2-tu.hv tu.lv-la.t vth.p-cth.a cth.s~r.h vth.s~r.v",
+    ));
+    let facts = element(&with_uat, "e51vc");
+    assert_eq!(
+        row(facts),
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
+    );
     assert_eq!(reasons(facts), vec![(N::NoTable1Criterion, false)]);
     assert!(facts.not_supported[0].related.is_empty());
     assert_eq!(

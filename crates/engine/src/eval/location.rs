@@ -1139,8 +1139,12 @@ fn voltage_input(
         });
         return;
     }
-    // 5.7, item 2: the VT against the relay location node.
-    let Some(location) = found.location else {
+    // 5.7, item 2: the VT against the voltage level of the relay location
+    // node. That is the level of every node of `T` (5.1, item 6), so the
+    // check is made from the first of them for every element whose cut is
+    // made, also where the element has no relay location node of the
+    // tool's own (rows 1 to 3 of section 6).
+    let Some(location) = found.t_nodes.first().copied().filter(|_| found.cut_made) else {
         return;
     };
     let level = net.reach(&[location], &LEVEL);

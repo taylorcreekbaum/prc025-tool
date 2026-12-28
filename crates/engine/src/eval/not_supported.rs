@@ -109,10 +109,14 @@ pub(crate) fn reasons(
         // Lifted by `application` and `option`, both entered and valid by
         // rule 1 of section 16.4: an applied override is valid.
         let lifted = read.applied && read.application.is_some() && read.option.is_some();
+        // `related`: the UATs of the element where the cell "none" is that
+        // of the application `uat`; none at the interconnection.
+        let at_uat = decided.application == Some(Application::Uat)
+            || read.application == Some(Application::Uat);
         list.push(reason(
             NotSupportedCode::NoTable1Criterion,
             &[],
-            ids(&found.uats),
+            if at_uat { ids(&found.uats) } else { Vec::new() },
             lifted || self_contained,
         ));
     }
