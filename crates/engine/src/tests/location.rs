@@ -1268,10 +1268,7 @@ fn the_voltage_input() {
     // with its VT on the generator bus, and with its VT on its own bus.
     let low_side = |bus_of_the_vt: &str| {
         located(&with_wires(
-            with_nodes(
-                unit_with_uat(vec![e21("ex", &["x"], "v")]),
-                vec![vt("vtx")],
-            ),
+            with_nodes(unit_with_uat(vec![e21("ex", &["x"], "v")]), vec![vt("vtx")]),
             &format!("vtx.p-{bus_of_the_vt}.p3 vtx.s~r.v"),
         ))
     };
