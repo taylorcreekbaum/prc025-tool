@@ -230,7 +230,7 @@ pub(crate) fn unit_never_in_service(unit: &NodeRef) -> Diagnostic {
 /// that reads back as `value`, for an entered value the number as the user
 /// entered it: 1.005 is "1.01", although the binary number that stands for
 /// it lies below the half. A rounded zero has no sign.
-fn rounded(value: f64, decimals: usize) -> String {
+pub(crate) fn rounded(value: f64, decimals: usize) -> String {
     if !value.is_finite() {
         return format!("{value:.decimals$}");
     }
@@ -272,14 +272,48 @@ fn rounded(value: f64, decimals: usize) -> String {
     }
 }
 
-/// A Real Power as it is printed (architecture 17.4): two decimals,
-/// rounded half away from zero, the unit after a space.
-pub(crate) fn mw_quantity(value: f64) -> Quantity {
+/// A displayed number (architecture 17.4, table of the units): the raw
+/// value, its unit and the text that is printed, with the decimals of the
+/// unit, rounded half away from zero, and the unit text after a space. This
+/// is the one place where a `Quantity` of the calculation is formed. A
+/// margin or a clearance, a percentage printed with its sign and one
+/// decimal, is not formed here.
+pub(crate) fn quantity(value: f64, unit: Unit) -> Quantity {
+    let magnitude = value.abs();
+    let (decimals, unit_text) = match unit {
+        Unit::Kv => (3, "kV"),
+        Unit::VSecondaryLineToLine => (2, "V sec L-L"),
+        Unit::VSecondaryLineToNeutral => (2, "V sec L-N"),
+        Unit::APrimary if magnitude < 10_000.0 => (1, "A"),
+        Unit::APrimary => (0, "A"),
+        Unit::ASecondary => (3, "A sec"),
+        Unit::OhmPrimary => (4, "ohm pri"),
+        Unit::OhmSecondary => (3, "ohm sec"),
+        Unit::Mva => (2, "MVA"),
+        Unit::Mw => (2, "MW"),
+        Unit::Mvar => (2, "Mvar"),
+        Unit::PerUnit => (5, "pu"),
+        Unit::Percent => (2, "%"),
+        Unit::Degree => (2, "deg"),
+        Unit::Second if magnitude < 10.0 => (3, "s"),
+        Unit::Second => (1, "s"),
+        Unit::Dimensionless => (4, ""),
+    };
+    let number = rounded(value, decimals);
     Quantity {
         value,
-        unit: Unit::Mw,
-        text: format!("{} MW", rounded(value, 2)),
+        unit,
+        text: if unit_text.is_empty() {
+            number
+        } else {
+            format!("{number} {unit_text}")
+        },
     }
+}
+
+/// A Real Power as it is printed (architecture 17.4).
+pub(crate) fn mw_quantity(value: f64) -> Quantity {
+    quantity(value, Unit::Mw)
 }
 
 /// The texts of an entered Real Power and of the bound it is held against,

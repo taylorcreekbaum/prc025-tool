@@ -1,11 +1,15 @@
-//! Equipment as far as the location of a relay needs it: generating units,
-//! the roles of the transformers and the connectivity pass. Rules, section 4
-//! and section 5.4, item 2 (`docs/architecture.md`).
+//! Equipment: generating units with their values, the roles of the
+//! transformers and the connectivity pass. Rules, section 4 and section
+//! 5.4, item 2 (`docs/architecture.md`).
 
-use crate::catalog::DiagnosticCode;
+use crate::calc::compare::is_below;
+use crate::catalog::{DiagnosticCode, FieldScope, FieldSpec};
+use crate::configurations::quantity;
 use crate::model::{Component, TransformerRole};
-use crate::result::{Diagnostic, InputRef, RefTarget, Severity};
+use crate::result::{Diagnostic, InputRef, RefTarget, Severity, Unit};
 
+use super::fields::{entered, kind_of, raise, take, Field, Lack};
+use super::location::node_ref;
 use super::network::{BranchKind, Net, Port, Walk};
 
 /// True for a generating unit (architecture 4.1, item 1): a `syncGenerator`
@@ -371,4 +375,255 @@ fn role_suspect(net: &Net, units: &[usize]) -> Vec<Diagnostic> {
         }
     }
     raised
+}
+
+// ---------------------------------------------------------------------------
+// The values of a generating unit and of a reactive device (section 4.1)
+// ---------------------------------------------------------------------------
+
+/// A numeric field of a node under its field rule (architecture 19.3).
+pub(crate) fn node_value(
+    net: &Net,
+    specs: &[FieldSpec],
+    position: usize,
+    path: &str,
+    value: Option<f64>,
+    raised: &mut Vec<Diagnostic>,
+) -> Result<f64, Lack> {
+    let label = net.label(position);
+    let kind = net
+        .node(position)
+        .map_or("", |node| kind_of(&node.component));
+    entered(
+        specs,
+        &Field {
+            at: node_ref(net, position, path),
+            scope: FieldScope::Node,
+            kind,
+            owner: &label,
+        },
+        value,
+        raised,
+    )
+}
+
+/// The Real Power basis `MW_b` of a synchronous unit (architecture 4.1,
+/// item 2): `electedMw` when it is entered, otherwise `grossMwReported`.
+/// An elected value below the reported one is `elected-below-reported`
+/// (Error, scope rule 2 of section 18): the basis is not usable, and
+/// neither value is put in its place.
+pub(crate) fn real_power_basis(
+    net: &Net,
+    specs: &[FieldSpec],
+    unit: usize,
+    raised: &mut Vec<Diagnostic>,
+) -> Result<f64, Lack> {
+    let Some(Component::SyncGenerator(generator)) = net.node(unit).map(|node| &node.component)
+    else {
+        return Err(Lack::invalid(format!(
+            "{} is no synchronous unit.",
+            net.label(unit)
+        )));
+    };
+    let reported = generator.gross_mw_reported;
+    if generator.elected_mw.is_none() {
+        return node_value(net, specs, unit, "component.grossMwReported", reported, raised);
+    }
+    let elected = node_value(
+        net,
+        specs,
+        unit,
+        "component.electedMw",
+        generator.elected_mw,
+        raised,
+    )?;
+    if let Some(reported) = reported {
+        let reported = node_value(
+            net,
+            specs,
+            unit,
+            "component.grossMwReported",
+            Some(reported),
+            raised,
+        )?;
+        if is_below(elected, reported) {
+            let name = net.label(unit);
+            raise(
+                raised,
+                Diagnostic {
+                    severity: Severity::Error,
+                    code: DiagnosticCode::ElectedBelowReported,
+                    message: format!(
+                        "The elected capability of {name}, {}, is lower than its reported gross capability, {}. The standard asks for 100 % of the capability reported to the Transmission Planner: enter an elected value that is not below it, or none.",
+                        quantity(elected, Unit::Mw).text,
+                        quantity(reported, Unit::Mw).text
+                    ),
+                    at: Some(node_ref(net, unit, "component.electedMw")),
+                    related: vec![node_ref(net, unit, "component.grossMwReported")],
+                },
+            );
+            return Err(Lack::invalid(format!(
+                "The elected capability of {name} is lower than its reported gross capability."
+            )));
+        }
+    }
+    Ok(elected)
+}
+
+/// The nameplate Real Power `MW_n = nameplateMva x ratedPf` of a
+/// synchronous unit (architecture 4.1, item 2).
+pub(crate) fn nameplate_mw(
+    net: &Net,
+    specs: &[FieldSpec],
+    unit: usize,
+    raised: &mut Vec<Diagnostic>,
+) -> Result<f64, Lack> {
+    let Some(Component::SyncGenerator(generator)) = net.node(unit).map(|node| &node.component)
+    else {
+        return Err(Lack::invalid(format!(
+            "{} is no synchronous unit.",
+            net.label(unit)
+        )));
+    };
+    let mut lack = Lack::default();
+    let mva = take(
+        node_value(
+            net,
+            specs,
+            unit,
+            "component.nameplateMva",
+            generator.nameplate_mva,
+            raised,
+        ),
+        &mut lack,
+    );
+    let pf = take(
+        node_value(
+            net,
+            specs,
+            unit,
+            "component.ratedPf",
+            generator.rated_pf,
+            raised,
+        ),
+        &mut lack,
+    );
+    match (mva, pf) {
+        (Some(mva), Some(pf)) => Ok(mva * pf),
+        _ => Err(lack),
+    }
+}
+
+/// The criterion of an asynchronous resource (architecture 4.1, item 3).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ResourcePower {
+    /// `MVA_b = max(MVA_n, reportedMva)`.
+    pub mva: f64,
+    pub power_factor: f64,
+    /// `MVA_b x pf`.
+    pub p_mw: f64,
+    /// `MVA_b x sin(acos(pf))`, formed as `MVA_b x sqrt(1 - pf^2)`: the
+    /// same number by operations that every platform rounds alike
+    /// (architecture 9.4, numerical policy).
+    pub q_mvar: f64,
+}
+
+/// The MVA basis and the criterion of an asynchronous resource
+/// (architecture 4.1, item 3): `MVA_n = unitMva x unitCount`,
+/// `MVA_b = max(MVA_n, reportedMva)`, at the rated power factor. A
+/// reported value below the aggregate nameplate is
+/// `reported-below-nameplate` (Info); the nameplate is used. `unitCount`
+/// has no default.
+pub(crate) fn resource_power(
+    net: &Net,
+    specs: &[FieldSpec],
+    unit: usize,
+    raised: &mut Vec<Diagnostic>,
+) -> Result<ResourcePower, Lack> {
+    let Some(Component::AsyncResource(resource)) = net.node(unit).map(|node| &node.component)
+    else {
+        return Err(Lack::invalid(format!(
+            "{} is no asynchronous resource.",
+            net.label(unit)
+        )));
+    };
+    let mut lack = Lack::default();
+    let mut read = |path: &str, value: Option<f64>, raised: &mut Vec<Diagnostic>| {
+        take(node_value(net, specs, unit, path, value, raised), &mut lack)
+    };
+    let unit_mva = read("component.unitMva", resource.unit_mva, raised);
+    let count = read(
+        "component.unitCount",
+        resource.unit_count.map(f64::from),
+        raised,
+    );
+    let pf = read("component.ratedPf", resource.rated_pf, raised);
+    let reported = match resource.reported_mva {
+        Some(reported) => read("component.reportedMva", Some(reported), raised).map(Some),
+        None => Some(None),
+    };
+    let (Some(unit_mva), Some(count), Some(pf), Some(reported)) = (unit_mva, count, pf, reported)
+    else {
+        return Err(lack);
+    };
+    let nameplate = unit_mva * count;
+    let mva = match reported {
+        Some(reported) if is_below(reported, nameplate) => {
+            raise(
+                raised,
+                Diagnostic {
+                    severity: Severity::Info,
+                    code: DiagnosticCode::ReportedBelowNameplate,
+                    message: format!(
+                        "The reported capability of {}, {}, is lower than its aggregate nameplate, {}. The nameplate is used.",
+                        net.label(unit),
+                        quantity(reported, Unit::Mva).text,
+                        quantity(nameplate, Unit::Mva).text
+                    ),
+                    at: Some(node_ref(net, unit, "component.reportedMva")),
+                    related: Vec::new(),
+                },
+            );
+            nameplate
+        }
+        Some(reported) => reported.max(nameplate),
+        None => nameplate,
+    };
+    if !mva.is_finite() {
+        return Err(Lack::invalid(format!(
+            "The aggregate nameplate of {} cannot be represented.",
+            net.label(unit)
+        )));
+    }
+    Ok(ResourcePower {
+        mva,
+        power_factor: pf,
+        p_mw: mva * pf,
+        q_mvar: mva * (1.0 - pf * pf).max(0.0).sqrt(),
+    })
+}
+
+/// The rated Reactive Power of a reactive device (architecture 4.1, item
+/// 6), a synchronous condenser like every other kind.
+pub(crate) fn device_mvar(
+    net: &Net,
+    specs: &[FieldSpec],
+    device: usize,
+    raised: &mut Vec<Diagnostic>,
+) -> Result<f64, Lack> {
+    let Some(Component::ReactiveDevice(reactive)) = net.node(device).map(|node| &node.component)
+    else {
+        return Err(Lack::invalid(format!(
+            "{} is no reactive device.",
+            net.label(device)
+        )));
+    };
+    node_value(
+        net,
+        specs,
+        device,
+        "component.ratedMvar",
+        reactive.rated_mvar,
+        raised,
+    )
 }

@@ -221,7 +221,7 @@ pub(crate) fn element_ref(device: &Device, element: &ProtectionElement, path: &s
 }
 
 /// A reference to a field of a node (architecture 19.2).
-fn node_ref(net: &Net, position: usize, path: &str) -> InputRef {
+pub(crate) fn node_ref(net: &Net, position: usize, path: &str) -> InputRef {
     InputRef {
         target: RefTarget::Node,
         node_id: Some(net.id(position)),
@@ -603,7 +603,7 @@ fn one_voltage_level(
 /// The search of a voltage level (3.1, item 6): every branch but a
 /// transformer is passed, a breaker drawn open included, because the level
 /// is read from the drawing and not from the switching state.
-const LEVEL: Walk<'static> = Walk {
+pub(crate) const LEVEL: Walk<'static> = Walk {
     uats_joined: false,
     removed: &[],
     stop_at_gsu: false,
