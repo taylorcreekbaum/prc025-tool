@@ -76,20 +76,24 @@
 //!   load encroachment cut is put together at a resolution of a billionth
 //!   of the size of the shape ([`Characteristic::plot`]); no test reads an
 //!   outline.
-//! - **What double precision cannot tell** (architecture 12.2). Four
+//! - **What double precision cannot tell** (architecture 12.2). Five
 //!   questions are answered by the last binary place of a computed number,
 //!   and one of the two answers lets an element pass: whether the points of
 //!   a polygon enclose an area (and, decided in the same way, whether a
 //!   corner lies on another edge), whether a ray meets a corner of a
-//!   polygon, whether a ray meets a circle it does not start in, and
+//!   polygon, whether a ray meets a circle it does not start in,
 //!   whether a reach whose rounding is more than the one part in `10^12`
-//!   of architecture 10.2 lies below a limit. Each is answered with the
+//!   of architecture 10.2 lies below a limit, and whether the ray of a
+//!   characteristic turned by the angle of delta CTs lies on an angle
+//!   limit of the load region. Each is answered with the
 //!   bound on the rounding error of the number it reads. Within the bound
 //!   the answer is the one that cannot make a setting pass: the polygon is
 //!   refused ([`InvalidReason::PolygonHasNoArea`],
 //!   [`InvalidReason::PolygonEdgesTouch`]), the ray meets the corner, the
-//!   ray meets the circle, and the reach is compared at the upper end of
-//!   its rounding ([`Characteristic::compare_with_limit`]). For that the
+//!   ray meets the circle, the reach is compared at the upper end of
+//!   its rounding ([`Characteristic::compare_with_limit`]), and the ray
+//!   is on the limit, where the load region does not block
+//!   (`geom::RayAngle`). For the comparison the
 //!   part of the ray on which the element operates is kept twice: as it is
 //!   computed, which is what the kernel reports, and with every crossing
 //!   moved outward by the bound on its rounding. The bound is 16 units in

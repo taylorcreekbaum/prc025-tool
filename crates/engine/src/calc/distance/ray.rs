@@ -75,14 +75,26 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// edge: there the bound is divided by the sine of that angle, up to the
 /// end of the edge (`geom::polygon_on_ray`).
 ///
-/// Compared with exact arithmetic on the entered values (80-digit
-/// decimals, over 250 000 reaches), the most by which a computed reach
-/// was short of the exact one was 2.4 units in the last place of that
-/// distance for circles, quadrilaterals and blinders, and 1.9 such units
-/// divided by that sine for the edges of polygons, 20 000 rays between a
-/// ten-millionth of a degree and one degree from an edge included; 16 are
-/// taken. For a shape of ordinary proportions this adds some `4e-15` of
-/// the reach to it.
+/// The plain bound holds for a circle also where an end of its diameter
+/// lies next to the origin and the ray leaves the circle there: that
+/// crossing moves with the square root of the rounding of the end, and
+/// each end is formed from the entered numbers and converted once, right
+/// to a unit in its own last place (`build`, architecture 12.1). It holds
+/// for a line of a quadrilateral, a blinder and the front of the load
+/// region in every orientation, because the angle of the ray is held
+/// without rounding (`geom::RayAngle`).
+///
+/// Compared with exact arithmetic on the entered values (100-digit
+/// decimals; @@RAYS@@ million rays as entered, reversed, turned by the angle
+/// of delta CTs and both, on shapes of ordinary proportions and on shapes
+/// built to put a crossing where double precision is weakest), the most
+/// by which a computed reach was short of the exact one was @@LENS@@ units in
+/// the last place of that distance for the circles of a lens, @@MHO@@ for a
+/// mho, @@QUAD@@ for the lines of a quadrilateral, @@BLINDER@@ for blinders, @@LOAD@@ for
+/// the front of the load region and @@EDGE@@ such units divided by that sine
+/// for the edges of polygons: below 4 units, and 16 are taken. For a
+/// shape of ordinary proportions this adds some `4e-15` of the reach to
+/// it.
 pub(super) const REACH_ROUNDING: f64 = 16.0 * f64::EPSILON;
 
 /// Checks an angle argument.
@@ -540,11 +552,7 @@ pub fn reach_bound(
         candidate.reach = Some(steps as f64 / steps_per_unit);
         let built = characteristic(&candidate, factor).ok()?;
         for entry in limits {
-            if !built
-                .compare_with_limit(entry.ray, entry.limit)
-                .ok()?
-                .met
-            {
+            if !built.compare_with_limit(entry.ray, entry.limit).ok()?.met {
                 return Some(false);
             }
         }

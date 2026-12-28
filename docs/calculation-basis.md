@@ -1112,7 +1112,16 @@ met when  rho_max < abs(Z_lim)
 
 - The characteristic is built from the settings as entered: mho (with
   forward reach and reverse offset), lens, quadrilateral or polygon, then
-  cut by blinders and by load encroachment where they are set.
+  cut by blinders and by load encroachment where they are set. Where a
+  mho or lens is entered with its diameter and a signed offset, the
+  forward end of the diameter is the sum of the two entered numbers,
+  converted once; it is not the sum of the two converted lengths, whose
+  rounding would be any share of an end that lies next to the origin
+  (Rules 12.1). Worked number (calculated, against 100-digit
+  arithmetic): diameter 12.000001, offset -12, factor one third. The
+  forward end is 3.3333333308e-7 ohm; the sum of the converted lengths
+  is 3.3333333249e-7 ohm, and the reach at a right angle to the MTA,
+  0.0011547005379 ohm, would be computed as 0.0011547005369 ohm.
 - `rho_max` and `abs(Z_lim)` in primary ohm: every reach, offset and
   polygon point is converted once (section 2.3), and the comparison and
   the margin are formed in primary ohm like every comparison of section
@@ -1148,7 +1157,23 @@ met when  rho_max < abs(Z_lim)
   direction of the edge. The sides of a quadrilateral and the blinders
   are lines at an entered angle; the distance to them is formed from the
   difference of that angle and the angle of the ray and needs no such
-  division. A part of the ray that blinders or the load region cut off by
+  division. The angle of the ray is not rounded for it. For an element
+  tested turned by 180 degrees, or turned by the angle of a delta CT
+  conversion, the tool forms the ray from the load angle, the
+  orientation and that angle: the opposite ray is the same direction
+  with the other sign, and the difference of two angles is held together
+  with what double precision would round away (Rules 12.2). Worked number
+  (calculated, against 100-digit arithmetic): blinders 0.001 ohm on
+  either side of the origin at 30 degrees around a mho of 900000 ohm,
+  tested turned by 180 degrees with the load angle at
+  -149.99999990000063 degrees. The ray lies 1e-7 degree from the
+  blinders and meets one at 572961.4117 ohm; with the angle minus 180
+  degrees rounded to a double the distance would be 572961.2489 ohm, 2.8
+  parts in 10^7 less. Whether the ray of a characteristic turned by a
+  delta CT angle lies between the angle limits of a load encroachment
+  region is decided on the double nearest to its angle: a ray that
+  cannot be told from one on a limit, within 3e-14 degree, is not
+  blocked. A part of the ray that blinders or the load region cut off by
   rounding alone counts in the same way. For a shape of ordinary
   proportions the bound is some 4 parts in `10^15` of the reach and
   changes no digit that is shown. Worked number (calculated, against

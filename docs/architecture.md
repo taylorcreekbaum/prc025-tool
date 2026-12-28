@@ -2746,8 +2746,11 @@ Section 12.2 says how the questions of the geometry of a distance
 characteristic are decided that double precision cannot answer: a ray at
 a corner of a polygon, a ray at a tangent of a circle, a polygon without
 area, a reach far smaller than the shape it is cut from or on an edge of
-a polygon that the ray meets at a small angle. Each is decided to the
-side on which the element operates or the input is refused.
+a polygon that the ray meets at a small angle, a ray of a characteristic
+turned by a delta CT conversion at an angle limit of its load region.
+Each is decided to the side on which the element operates or the input
+is refused. The angle of the ray on a reversed or turned characteristic
+is not rounded (section 12.2).
 
 ## 10. Option availability and verdict
 
@@ -3276,9 +3279,26 @@ degrees instead of 7.441 ohm without offset). In the form
 value is the usual entry: diameter 10.8 ohm and offset -2.5 ohm are the
 circle from -2.5 to +8.3 ohm (fixture `v21-negative-offset`).
 
+`Z_F` in the form `diameterAndOffset` [Tool]. `Z_F` is the sum of `offset`
+and `reach` as entered, converted to primary ohms once; it is not the sum
+of the two converted lengths. Where the offset nearly cancels the
+diameter, `Z_F` lies next to the origin, and each converted length carries
+a rounding of one part in `10^16` of the diameter, which is any share of a
+`Z_F` that small. A ray that leaves the circle next to the origin has a
+reach of `sqrt(Z_F x |Z_R|)` or less, and that reach moves by half the
+relative error of `Z_F`. Example: diameter 12.000001, offset -12 and a
+conversion factor of one third give `Z_F = 3.3333333308 x 10^-7` ohm. The
+sum of the two converted lengths is `3.3333333249 x 10^-7` ohm; with it
+the reach at a right angle to `MTA`, 0.0011547005379 ohm, is computed as
+0.0011547005369 ohm and meets a limit of 0.0011547005375 ohm that the
+exact reach exceeds. With the sum formed first, `Z_F` and `Z_R` are each
+right to one unit in their own last place, and the bound of section 12.2
+on a crossing holds for every circle (test
+`forward_end_next_to_the_origin_is_formed_from_the_entered_sum`).
+
 | Shape | Operating region |
 | --- | --- |
-| `mho` | The circle whose diameter runs from `Z_R` to `Z_F` on the line at `MTA`, and everything inside it. `forwardReachAndReverseOffset`: `Z_F = reach` at `MTA`, `Z_R = -offset` at `MTA`. `diameterAndOffset`: `Z_R = offset` at `MTA` (signed), `Z_F = (offset + reach)` at `MTA`. |
+| `mho` | The circle whose diameter runs from `Z_R` to `Z_F` on the line at `MTA`, and everything inside it. `forwardReachAndReverseOffset`: `Z_F = reach` at `MTA`, `Z_R = -offset` at `MTA`. `diameterAndOffset`: `Z_R = offset` at `MTA` (signed), `Z_F = (offset + reach)` at `MTA`, the sum of the two numbers as entered. |
 | `lens` | The points `Z` with `|arg((Z_F - Z) / (Z - Z_R))| <= comparatorAngleDeg`, and `Z_F` and `Z_R` themselves; `Z_F`, `Z_R` as for the mho. 90 degrees gives the circle; above 90 degrees the shape is the tomato. |
 | `quadrilateral` | Between the lines `X = reach` and `X = -offset`, and between the two lines inclined at `MTA` through `(resistiveReach, 0)` and `(-resistiveReach, 0)`; the four lines included. |
 | `polygon` | The polygon `polygon`: its edges and everything inside them. The points are joined in the order entered and the last to the first; either sense of rotation is the same polygon (section 19.3, item 4). |
@@ -3341,10 +3361,31 @@ the margin is formed from these two numbers. `operatingIntervals` and
 relay ohm to primary ohms, after the comparison. No comparison is made in
 relay ohms, so the rule for a setting equal to its limit cannot give one
 answer in one plane and another in the other. For the orientation
-*reversed* the ray at `theta - 180` degrees is tested on the
+*reversed* the ray opposite to the one at `theta` is tested on the
 characteristic as entered, which is the same test as turning the region;
 a characteristic turned by the angle of a delta CT conversion (section
 11.2) is tested in the same way, along the ray turned back by that angle.
+
+*The angle of that ray is not rounded.* [Tool] The distance to a blinder,
+to a side or to a reactance line of a `quadrilateral` is the distance of
+that line from the origin over the sine of the angle between the line and
+the ray. `theta - 180` and the difference of `theta` and the angle of a
+delta CT conversion are seldom doubles: formed in double precision they
+are rounded by up to `1.5 x 10^-14` degree, which is more than a part in
+`10^7` of the angle of a ray `10^-7` degree from such a line, and the
+reach moves by as much to either side. The part of the engine that makes
+the test therefore subtracts no angle. It gives `theta`, the orientation
+and the angle of the conversion (0 without one) to the distance
+calculation, which forms the ray itself: the opposite ray is the same
+direction with the other sign, and the difference of two angles is held
+as the double nearest to it together with what the difference is more
+than that double, which is a double too. Every sine and cosine of the
+ray is formed from both. Example: blinders 0.001 ohm on either side of
+the origin at 30 degrees, around a mho of 900 000 ohm, tested reversed
+with the limit at -149.9999999 degrees (the double
+-149.99999990000063). The ray runs into a blinder at 572 961.4117 ohm;
+with `theta - 180` rounded it would be 572 961.2489 ohm, 2.8 parts in
+`10^7` less (test `ray_of_a_turned_characteristic_keeps_its_angle`).
 
 Reason: [Std] the element must be set less than the impedance of the
 option's load. Every lighter load at the same power factor has a larger
@@ -3355,13 +3396,15 @@ For a mho through the origin `rho_max = reach x cos(MTA - theta)`, and the
 test is the standard's own [Ex]: `reach < |Z_lim| / cos(MTA - theta)`. The
 worked examples are reproduced.
 
-*What double precision cannot tell.* [Tool] Four questions of the
+*What double precision cannot tell.* [Tool] Five questions of the
 geometry have no reliable answer in the last binary place: whether a ray
 passes through a corner of a polygon or beside it, whether a ray touches a
-circle or passes it, whether the points of a polygon enclose an area, and
+circle or passes it, whether the points of a polygon enclose an area,
 on which side of its limit a reach lies that is far smaller than the shape
 it is cut from or that ends on an edge of a polygon the ray meets at a
-small angle. Each is decided with the bound on the rounding error of
+small angle, and whether the ray of a characteristic that a delta CT
+conversion turns lies on an angle limit of its load region or beside it.
+Each is decided with the bound on the rounding error of
 the number that is read, and to the side that cannot turn a setting that
 is not met into one that is met. The reason is the safety property of the
 tool: a boundary counts on the unfavourable side, as in section 12.1 and
@@ -3422,7 +3465,14 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   They are lines at an entered angle: the distance to them is formed from
   the difference of that angle and the angle of the ray, which is exact
   where the two are close, and it keeps its digits however near the ray
-  is to the line.
+  is to the line. That holds in every orientation and under the turn of
+  a delta CT conversion, because the angle of the ray is held without
+  rounding (see "The angle of that ray is not rounded" above).
+  A circle needs none either, also where one end of its diameter lies
+  next to the origin: each end is formed from the entered numbers and
+  converted once (section 12.1), so the crossing of a ray next to that
+  end, which moves with the square root of the rounding of the end, stays
+  within the plain bound.
   Because the whole set is moved, a part of the ray that the blinders or
   the load region cut off by the rounding of a crossing alone still
   counts: where a polygon is entered again a few units in the last place
@@ -3433,15 +3483,32 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   `reachAtLoadAngle` and `operatingIntervals` are reported as computed.
   Where the reach compared differs from `reachAtLoadAngle` in a digit
   that is shown, the calculation steps of the option give both.
-  Against exact arithmetic on the entered values (80-digit decimals, over
-  250 000 reaches, 20 000 of them on rays between a ten-millionth of a
-  degree and one degree from the edge they leave a polygon through) the
-  most by which a computed reach was short of the exact one was 2.4 of
-  these units for circles, quadrilaterals and blinders, and 1.9 of them
-  divided by that sine for the edges of polygons. For a shape of ordinary
+  Against exact arithmetic on the entered values (100-digit decimals;
+  @@RAYS@@ million rays as entered, reversed, turned by the angle of a
+  delta CT conversion and both, on shapes of ordinary proportions and on
+  shapes built to put a crossing where double precision is weakest: an
+  end of a diameter next to the origin, rays down to `10^-12` degree from
+  a blinder, a side, an edge, a tangent or an angle limit) the most by
+  which a computed reach was short of the exact one was @@LENS@@ of these
+  units for the circles of a lens, @@MHO@@ for a mho, @@QUAD@@ for the lines of a
+  quadrilateral, @@BLINDER@@ for blinders, @@LOAD@@ for the front of the load region
+  and @@EDGE@@ divided by that sine for the edges of polygons: below 4 units
+  against the 16 taken. No reach compared was below the exact reach, and
+  no option was met that exact arithmetic does not meet. For a shape of ordinary
   proportions the bound is some 4 parts in `10^15` of the reach: it
   changes no digit that is shown, and a reach that equals its limit by
-  the rule of section 10.2 still equals it.
+  the rule of section 10.2 still equals it;
+- the angle of the ray on a characteristic that a delta CT conversion
+  turns is the difference of two entered angles and seldom a double.
+  Whether that ray lies between the angle limits of the load region is
+  decided on the double nearest to its angle: an angle that rounds onto a
+  limit is on it, and the ray is not blocked (section 12.1, Boundaries).
+  For the orientation *reversed* the ray must also be clear of a limit by
+  more than twice what the difference is more than that double. A ray
+  within `3 x 10^-14` degree of a limit can so be read as on it, and no
+  ray on a limit or beyond it is read as inside the load region. Without
+  a delta CT conversion the comparison is exact in both orientations
+  (test `ray_on_a_limit_of_the_load_region_in_every_orientation`).
 
 These bounds are those of the arithmetic of the engine, about one part in
 `10^15` of the numbers the shape is entered with, divided by a sine where
@@ -3493,8 +3560,10 @@ not meet it. Such an element is still a Table 1 case.
 
 The circle of that comparison [Tool] is the one whose diameter runs from
 the origin to `Z_F` of section 12.1 (in the form `diameterAndOffset`,
-`offset + reach` at `MTA`), tested in the orientation of the governing
-option. Its reach along a ray is `z_F x cos d` where that is greater than
+`offset + reach` at `MTA`, the sum formed as section 12.1 has it, the
+same number the characteristic itself is drawn from), tested along the
+ray of the governing option, the one on which the element itself is
+tested (section 12.2). Its reach along a ray is `z_F x cos d` where that is greater than
 0, and 0 otherwise; `z_F` is the position of `Z_F` on the line at `MTA`,
 negative behind the origin, and `d` the angle between that line and the
 ray. It is compared with the limit by the rule of section 10.2: a circle
@@ -6913,7 +6982,7 @@ by a point that stays or in the table of the points that left.
 | 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). A setting within `1e-10` % of its limit is equal to it, so that the last binary place of the arithmetic never decides an option (10.2). The same rule decides the other comparisons of calculated values in sections 13 to 15, and the table of 10.2 says what each gives at equality. | `strict-comparison` |
 | 29 | Largest margin governs among met options; ties go to the more precise option. Where an option is elected, that option alone decides, also when another option is met (10.3, D1). | `verdict-by-any-met-option` |
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the user enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
-| 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic, and a reach is compared with its limit at the upper end of its rounding, which for an edge of a polygon grows as the ray comes near the direction of the edge (12.1, 12.2). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
+| 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic, and a reach is compared with its limit at the upper end of its rounding, which for an edge of a polygon grows as the ray comes near the direction of the edge (12.1, 12.2). The ray of a reversed characteristic, or of one turned by a delta CT conversion, is formed without rounding its angle, and where it cannot be told from a ray on an angle limit of the load region it is read as on it (12.2). In the form `diameterAndOffset` the forward end of the diameter is the sum of the two entered numbers, converted once (12.1). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
 | 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used, and a characteristic has at least two points: a single point is refused, never read as a constant multiplier (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
 | 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; a pickup band above the setting leaves the time curve in multiples of the setting, the faster of the two readings (14.2); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option is not available (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
 | 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). A time check at a current equal to the lowest pickup does not hold (15, rule 5). A claim of Exclusion 6 on a curve that is not extremely inverse is a claim on the wrong element, not a failed check (15, rule 2). | `exclusion-6-check`, `exclusion-7-check` |

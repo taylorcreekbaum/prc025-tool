@@ -1492,7 +1492,9 @@ fn ray_on_an_angle_limit_of_the_load_region_is_not_blocked() {
     assert!(!cmp.met);
     assert!(cmp.operates_at_limit);
     assert_close(cmp.margin_percent, -41.415_583_337_924_986, 1.0e-10);
-    let inside = built(&s).compare_with_limit(at(29.999_999_999), 6.0).unwrap();
+    let inside = built(&s)
+        .compare_with_limit(at(29.999_999_999), 6.0)
+        .unwrap();
     assert_eq!(inside.ray.reach, 4.0);
     assert!(inside.met);
     assert_close(inside.margin_percent, 33.333_333_333_333_336, 1.0e-12);
@@ -2115,8 +2117,7 @@ fn max_reach_at_mta_in_both_orientations() {
     ] {
         let c = built(&mho(reach, 7.5, 85.0));
         let both = c.compare_with_limit(at(theta), limit_1a).unwrap().met
-            && c
-                .compare_with_limit(TestRay::on_reversed(theta), limit_1a)
+            && c.compare_with_limit(TestRay::on_reversed(theta), limit_1a)
                 .unwrap()
                 .met;
         assert_eq!(both, met, "reach {reach}");
@@ -2448,9 +2449,15 @@ fn reshaped_question_of_section_12_3() {
     // 10^13 either side of it.
     let upright = built(&mho(8.0, 0.0, 90.0));
     assert!(upright.is_reshaped(at(90.0), 8.0).unwrap());
-    assert!(upright.is_reshaped(at(90.0), 8.0 * (1.0 + 1.0e-13)).unwrap());
-    assert!(upright.is_reshaped(at(90.0), 8.0 * (1.0 - 1.0e-13)).unwrap());
-    assert!(!upright.is_reshaped(at(90.0), 8.0 * (1.0 + 1.0e-11)).unwrap());
+    assert!(upright
+        .is_reshaped(at(90.0), 8.0 * (1.0 + 1.0e-13))
+        .unwrap());
+    assert!(upright
+        .is_reshaped(at(90.0), 8.0 * (1.0 - 1.0e-13))
+        .unwrap());
+    assert!(!upright
+        .is_reshaped(at(90.0), 8.0 * (1.0 + 1.0e-11))
+        .unwrap());
 
     // Quadrilateral and polygon are reshaped by definition.
     for s in [quad(8.0, 1.5, 3.0, 70.0), polygon(&P1)] {
@@ -4374,11 +4381,15 @@ fn every_value_the_catalogue_admits_is_evaluated() {
     }
     // Half way to the edge of a lens of 1 degree:
     // 8 sin 0.5 / sin 1 = 4.000152313542948 (own calculation, 60 digits).
-    let t = built(&lens(8.0, 0.0, 85.0, 1.0)).ray_test(at(85.5)).unwrap();
+    let t = built(&lens(8.0, 0.0, 85.0, 1.0))
+        .ray_test(at(85.5))
+        .unwrap();
     assert_close(t.reach, 4.000_152_313_542_948, 1.0e-12);
     // A tomato of 179 degrees, 100 degrees from the MTA:
     // 8 sin 79 / sin 179 = 449.967601648615.
-    let t = built(&lens(8.0, 0.0, 85.0, 179.0)).ray_test(at(185.0)).unwrap();
+    let t = built(&lens(8.0, 0.0, 85.0, 179.0))
+        .ray_test(at(185.0))
+        .unwrap();
     assert_close(t.reach, 449.967_601_648_615, 1.0e-10);
 
     // Sides of a quadrilateral and blinders inclined by 1 degree, the
@@ -5728,7 +5739,11 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
     assert!(cmp.reach_compared >= exact, "{cmp:?}");
     assert_close(bound_added(&cmp), 5.28e-8, 0.02e-8);
     // A limit clear of that bound is met.
-    assert!(c.compare_with_limit(at(53.322_885_133_9), 2.09e-4).unwrap().met);
+    assert!(
+        c.compare_with_limit(at(53.322_885_133_9), 2.09e-4)
+            .unwrap()
+            .met
+    );
 
     // A rectangle 20 ohm long and 0.2 milliohm wide, the ray 0.3 degrees
     // from its long side: exact reach 0.017970602425610712 ohm, computed
@@ -5760,7 +5775,9 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
     let c = built(&triangle);
     let exact = 781.409_826_293_350_8;
     for limit in [781.0, 780.8, exact] {
-        let cmp = c.compare_with_limit(at(71.565_051_177_078_27), limit).unwrap();
+        let cmp = c
+            .compare_with_limit(at(71.565_051_177_078_27), limit)
+            .unwrap();
         assert!(cmp.ray.reach < exact, "{cmp:?}");
         assert!(!cmp.met, "limit {limit}: {cmp:?}");
         assert!(cmp.reach_compared >= exact, "{cmp:?}");
@@ -5852,8 +5869,16 @@ fn bound_of_a_crossing_follows_the_angle_between_ray_and_edge() {
     // The distance toward the origin is bounded in the same way, by the
     // near end of the edge at 1 ohm: the element may operate at a limit
     // of 1.5 ohm, and does not at 0.9 ohm.
-    assert!(c.compare_with_limit(at(0.0), 1.5).unwrap().operates_at_limit);
-    assert!(!c.compare_with_limit(at(0.0), 0.9).unwrap().operates_at_limit);
+    assert!(
+        c.compare_with_limit(at(0.0), 1.5)
+            .unwrap()
+            .operates_at_limit
+    );
+    assert!(
+        !c.compare_with_limit(at(0.0), 0.9)
+            .unwrap()
+            .operates_at_limit
+    );
 }
 
 #[test]
@@ -5900,7 +5925,9 @@ fn ray_next_to_a_side_of_a_quadrilateral_or_a_blinder_keeps_its_digits() {
         BlinderMeasure::RAxisIntercept,
     );
     let exact = 0.976_453_715_730_911;
-    let cmp = built(&s).compare_with_limit(at(210.003_425_02), exact).unwrap();
+    let cmp = built(&s)
+        .compare_with_limit(at(210.003_425_02), exact)
+        .unwrap();
     assert_close(cmp.ray.reach, exact, 8.0 * f64::EPSILON * exact);
     assert!(!cmp.met, "{cmp:?}");
 
@@ -5926,7 +5953,10 @@ fn ray_next_to_a_side_of_a_quadrilateral_or_a_blinder_keeps_its_digits() {
     // At a right angle to the line the ray meets it at its distance from
     // the origin.
     for theta in [120.0, -60.0] {
-        assert_eq!(strip.on_ray(&super::geom::Ray::of(theta, 0.0, false)).1, 1.0);
+        assert_eq!(
+            strip.on_ray(&super::geom::Ray::of(theta, 0.0, false)).1,
+            1.0
+        );
     }
 }
 
@@ -5943,6 +5973,19 @@ fn forward_end_next_to_the_origin_is_formed_from_the_entered_sum() {
     //
     // Expected values: own calculation with 100-digit decimals on the
     // entered doubles (the doubles as they are, the factor included).
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat(include_str!("../../../../../docs/architecture.md")).contains(
+            "`Z_F` is the sum of `offset` and `reach` as entered, converted to primary ohms once; \
+         it is not the sum of the two converted lengths"
+        )
+    );
+    assert!(
+        flat(include_str!("../../../../../docs/calculation-basis.md")).contains(
+            "the forward end of the diameter is the sum of the two entered numbers, converted \
+             once"
+        )
+    );
 
     // A mho of 12.000001 with the offset -12 and the factor 1/3: Z_F is
     // 3.3333333308386650e-7 ohm in front of the origin. Along the line at
@@ -6032,6 +6075,20 @@ fn ray_of_a_turned_characteristic_keeps_its_angle() {
     // Expected values: own calculation with 100-digit decimals on the
     // entered doubles; the ray is the angle of the limit as a double,
     // minus the turn as a double, and half a turn, all exact.
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let rules = flat(include_str!("../../../../../docs/architecture.md"));
+    for sentence in [
+        "The part of the engine that makes the test therefore subtracts no angle",
+        "to the distance calculation, which forms the ray itself: the opposite ray is the same \
+         direction with the other sign, and the difference of two angles is held as the double \
+         nearest to it together with what the difference is more than that double",
+    ] {
+        assert!(rules.contains(sentence), "architecture 12.2: {sentence}");
+    }
+    assert!(
+        flat(include_str!("../../../../../docs/calculation-basis.md"))
+            .contains("the tool forms the ray from the load angle, the orientation and that angle")
+    );
 
     // Blinders 0.001 ohm on either side of the origin at 30 degrees,
     // around a mho of 900 000 ohm. Reversed, with the limit at
@@ -6238,6 +6295,16 @@ fn ray_on_a_limit_of_the_load_region_in_every_orientation() {
     // region is not in it, and the load region turns with the
     // characteristic. The kernel holds the angle of the ray without
     // rounding, so the question is answered for the ray itself.
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let rules = flat(include_str!("../../../../../docs/architecture.md"));
+    for sentence in [
+        "an angle that rounds onto a limit is on it, and the ray is not blocked",
+        "For the orientation *reversed* the ray must also be clear of a limit by more than \
+         twice what the difference is more than that double",
+        "Without a delta CT conversion the comparison is exact in both orientations",
+    ] {
+        assert!(rules.contains(sentence), "architecture 12.2: {sentence}");
+    }
     //
     // A mho of 10 ohm with 2 ohm of reverse offset at 85 degrees, the
     // load region beyond 3 ohm between -20 and 30 degrees. Along the ray
@@ -6282,7 +6349,10 @@ fn ray_on_a_limit_of_the_load_region_in_every_orientation() {
     // rest is read as on it.
     assert!(reach(TestRay::on_reversed(-150.1).turned_by(-0.1)) > 6.5);
     assert!(reach(TestRay::on_reversed(-149.9).turned_by(0.1)) > 6.5);
-    assert_eq!(reach(TestRay::on_reversed(-149.9).turned_by(0.100_000_1)), 3.0);
+    assert_eq!(
+        reach(TestRay::on_reversed(-149.9).turned_by(0.100_000_1)),
+        3.0
+    );
     // With the limit one step of its own angle above 30 degrees (3.6e-15
     // degree), the double the angle of the ray rounds to, turned by half
     // a turn, is 30 degrees and lies below the limit; the ray itself, at
@@ -6492,7 +6562,11 @@ fn part_of_a_ray_that_only_rounding_cuts_off_counts_against_the_limit() {
             .unwrap()
             .operates_at_limit
     );
-    assert!(!c.compare_with_limit(at(theta), 5.0).unwrap().operates_at_limit);
+    assert!(
+        !c.compare_with_limit(at(theta), 5.0)
+            .unwrap()
+            .operates_at_limit
+    );
 }
 
 #[test]
