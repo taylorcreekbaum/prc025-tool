@@ -2109,10 +2109,9 @@ fn with_another_value(project: &Value, input: &Input) -> Option<Located> {
     found_in(&copy).map(|(_, found)| found)
 }
 
-/// True when a missing input names the input: the same path, the object
-/// it stands in, or a value within it.
-fn names(missing: &crate::result::MissingInput, input: &Input) -> bool {
-    let at = &missing.at;
+/// True when a place of the result is that of the input: the same path,
+/// the object it stands in, or a value within it.
+fn at_input(at: &crate::result::InputRef, input: &Input) -> bool {
     let owner = match (at.target, &at.node_id, &at.element_id) {
         (RefTarget::Element, _, Some(id)) => Owner::Element(id.clone()),
         (RefTarget::Node, Some(id), _) => Owner::Node(id.clone()),
@@ -2125,110 +2124,1138 @@ fn names(missing: &crate::result::MissingInput, input: &Input) -> bool {
     owner == input.owner && (within(&at.path, &input.path) || within(&input.path, &at.path))
 }
 
-fn has_a_limit(option: &OptionLimits) -> bool {
-    let result = &option.result;
-    result.limit.is_some()
-        || !option.details.is_empty()
-        || result.configurations.iter().any(|outcome| outcome.limit.is_some())
+/// True when a missing input names the input.
+fn names(missing: &crate::result::MissingInput, input: &Input) -> bool {
+    at_input(&missing.at, input)
 }
 
-/// What taking an input out did to one option that was available.
-fn outcome_without(
-    base: &ElementFacts,
-    option: &OptionLimits,
-    after: &Located,
-    input: &Input,
-) -> String {
-    let facts = after.elements.iter().find(|facts| facts.element_id == base.element_id);
-    let Some(facts) = facts else {
-        return "CHANGED: the element is gone".to_string();
+/// True when no number of the option was formed without the input: the
+/// option has no limit of its own, and what it still shows for a
+/// configuration is what it showed with the input for the same units in
+/// service, in a configuration that does not read the input. (The id of
+/// a configuration is not compared: without an entry two combinations
+/// that were one configuration can be two.)
+fn no_number_without_it(with: &OptionLimits, without: &OptionLimits) -> bool {
+    let result = &without.result;
+    let nothing_of_its_own = result.limit.is_none()
+        && result.voltage.is_none()
+        && result.load.is_none()
+        && result.steps.is_empty();
+    let outcomes = result.configurations.iter().all(|outcome| {
+        (outcome.limit.is_none() && !outcome.calculated)
+            || with.result.configurations.iter().any(|before| {
+                before.in_service_behind == outcome.in_service_behind
+                    && before.in_service_through_transformer == outcome.in_service_through_transformer
+                    && before.transformer_flows == outcome.transformer_flows
+                    && before.load == outcome.load
+                    && before.voltage_kv == outcome.voltage_kv
+                    && before.voltage_pu == outcome.voltage_pu
+                    && before.limit == outcome.limit
+            })
+    });
+    let details = without.details.iter().all(|detail| {
+        !detail.configuration_id.is_empty()
+            && with.details.iter().any(|before| {
+                before.voltage == detail.voltage
+                    && before.load == detail.load
+                    && before.steps == detail.steps
+                    && before.limit == detail.limit
+            })
+    });
+    nothing_of_its_own && outcomes && details
+}
+
+/// The diagnostics of the element and of the study that were not raised
+/// with the input.
+fn new_diagnostics(base: &Located, after: &Located, element_id: &str) -> Vec<Diagnostic> {
+    let of = |found: &Located| {
+        let mut list = found.diagnostics.clone();
+        if let Some(facts) = found.elements.iter().find(|facts| facts.element_id == element_id) {
+            list.extend(facts.all_diagnostics());
+        }
+        list
     };
-    let other = (facts.options.iter()).find(|other| other.result.option == option.result.option);
-    if other == Some(option) {
-        return "the same".to_string();
+    let before = of(base);
+    (of(after).into_iter())
+        .filter(|diagnostic| !before.contains(diagnostic))
+        .collect()
+}
+
+/// True when a diagnostic is raised at the input.
+fn raised_at(diagnostic: &Diagnostic, input: &Input) -> bool {
+    (diagnostic.at.as_ref()).is_some_and(|at| at_input(at, input))
+}
+
+/// A rule by which an option stays without one of its inputs, or by which
+/// what it lacks is named at another place: the kind and the path of the
+/// input, the rule, and what the option must then be.
+struct SecondSource {
+    pattern: &'static str,
+    rule: &'static str,
+    holds: fn(&Value, &Input, &OptionLimits, Option<&OptionLimits>, &[Diagnostic], &ElementFacts) -> bool,
+}
+
+fn still_available(after: Option<&OptionLimits>) -> bool {
+    after.is_some_and(|option| option.result.availability == Availability::Available)
+}
+
+fn raises(new: &[Diagnostic], code: D) -> bool {
+    new.iter().any(|diagnostic| diagnostic.code == code)
+}
+
+/// The nominal voltages that the buses, lines and grid symbols of the
+/// project state, without the one at `input`.
+fn other_nominal_voltages(project: &Value, input: &Input) -> Vec<f64> {
+    (project["nodes"].as_array().into_iter().flatten())
+        .filter(|node| Owner::Node(node["id"].as_str().unwrap_or_default().to_string()) != input.owner)
+        .filter_map(|node| node["component"]["nominalKv"].as_f64())
+        .collect()
+}
+
+/// The nominal voltages an option was calculated with.
+fn nominal_voltages(option: &OptionLimits) -> Vec<f64> {
+    (option.details.iter())
+        .filter_map(|detail| detail.voltage.as_ref())
+        .filter_map(|voltage| voltage.nominal_kv.as_ref())
+        .map(|kv| kv.value)
+        .collect()
+}
+
+const NOMINAL_VOLTAGE_RULE: &str = "8.1: the nominal voltage is that of the next source in the order of 8.1, a line or a grid symbol at the node or a bus further along the path; with none entered the missing input names the source that the order reads first";
+
+/// The rule of 8.1 for an option without one of the sources of its
+/// nominal voltage: it is calculated with the nominal voltage of another
+/// source of the project, or it is `missingInputs` at a nominal voltage
+/// and shows no number.
+fn another_nominal_voltage(
+    project: &Value,
+    input: &Input,
+    with: &OptionLimits,
+    after: Option<&OptionLimits>,
+    _: &[Diagnostic],
+    _: &ElementFacts,
+) -> bool {
+    let others = other_nominal_voltages(project, input);
+    after.is_some_and(|option| match option.result.availability {
+        Availability::Available => nominal_voltages(option).iter().all(|kv| others.contains(kv)),
+        Availability::MissingInputs => {
+            (option.result.missing.iter()).any(|missing| missing.at.path == "component.nominalKv")
+                && no_number_without_it(with, option)
+        }
+        _ => false,
+    })
+}
+
+/// The sum of a step of the calculations of an option.
+fn total(option: &OptionLimits, symbol: &str) -> f64 {
+    (option.details.iter())
+        .flat_map(|detail| detail.steps.iter())
+        .filter(|step| step.symbol == symbol)
+        .filter_map(|step| step.value)
+        .sum()
+}
+
+const SECOND_SOURCES: [SecondSource; 20] = [
+    SecondSource {
+        pattern: "syncGenerator component.electedMw",
+        rule: "4.1, item 2: without an elected capability the Real Power basis is the reported gross capability, which is never above it",
+        holds: |_, _, with, after, _, _| {
+            still_available(after)
+                && after.is_some_and(|option| total(option, "P_s") <= total(with, "P_s"))
+        },
+    },
+    SecondSource {
+        pattern: "asyncResource component.reportedMva",
+        rule: "4.1, item 3: without a reported capability the basis is the aggregate nameplate, which is never above the basis with it",
+        holds: |_, _, with, after, _, _| {
+            still_available(after)
+                && after.is_some_and(|option| total(option, "P_a") <= total(with, "P_a"))
+        },
+    },
+    SecondSource {
+        pattern: "bus component.nominalKv",
+        rule: NOMINAL_VOLTAGE_RULE,
+        holds: another_nominal_voltage,
+    },
+    SecondSource {
+        pattern: "line component.nominalKv",
+        rule: NOMINAL_VOLTAGE_RULE,
+        holds: another_nominal_voltage,
+    },
+    SecondSource {
+        pattern: "grid component.nominalKv",
+        rule: NOMINAL_VOLTAGE_RULE,
+        holds: another_nominal_voltage,
+    },
+    SecondSource {
+        pattern: "transformer2W component.ltc",
+        rule: "8.3, item 5: without the entry the transformer has no on-load tap changer, and the winding is at its rated voltage or at its de-energised tap",
+        holds: |_, _, _, after, _, _| still_available(after),
+    },
+    SecondSource {
+        pattern: "element simulations[].configurationId",
+        rule: "8.7, rule 2: an entry that names no configuration is a result for every configuration, and is used where it is usable",
+        holds: |_, _, with, after, new, _| {
+            still_available(after)
+                || after.is_some_and(|option| {
+                    option.result.availability == Availability::InvalidInputs
+                        && raises(new, D::SimulationNotUsable)
+                        && no_number_without_it(with, option)
+                })
+        },
+    },
+    SecondSource {
+        pattern: "element simulations[].",
+        rule: "8.7: an entry that is not entered completely is not usable; the option is invalidInputs with simulation-not-usable",
+        holds: |_, _, with, after, new, _| {
+            after.is_some_and(|option| {
+                option.result.availability == Availability::InvalidInputs
+                    && raises(new, D::SimulationNotUsable)
+                    && no_number_without_it(with, option)
+            })
+        },
+    },
+    SecondSource {
+        pattern: "syncGenerator component.fieldForcing.",
+        rule: "8.7: an entry that is not entered completely is not usable; the option is invalidInputs with simulation-not-usable",
+        holds: |_, _, with, after, new, _| {
+            after.is_some_and(|option| {
+                option.result.availability == Availability::InvalidInputs
+                    && raises(new, D::SimulationNotUsable)
+                    && no_number_without_it(with, option)
+            })
+        },
+    },
+    SecondSource {
+        pattern: "syncGenerator component.fieldForcing",
+        rule: "8.7, rules 1 to 3: the result is entered at the unit or at the element; the missing input names the list of the element",
+        holds: |_, _, with, after, _, _| {
+            after.is_some_and(|option| {
+                option.result.availability == Availability::MissingInputs
+                    && option.result.missing.iter().any(|missing| missing.at.path == "simulations")
+                    && no_number_without_it(with, option)
+            })
+        },
+    },
+    SecondSource {
+        pattern: "element elementOverride.load",
+        rule: "9.4: without an entered criterion the criterion is that of the units behind; with none behind, the units of the criterion are asked for",
+        holds: |_, _, with, after, _, _| {
+            still_available(after)
+                || after.is_some_and(|option| {
+                    option.result.availability == Availability::MissingInputs
+                        && (option.result.missing.iter())
+                            .any(|missing| missing.at.path == "elementOverride.unitsBehind")
+                        && no_number_without_it(with, option)
+                })
+        },
+    },
+    SecondSource {
+        pattern: "element elementOverride.voltageKv",
+        rule: "8.8: without an entered voltage the voltage of the option is the one the tool derives",
+        holds: |_, _, _, after, _, _| still_available(after),
+    },
+    SecondSource {
+        pattern: "element elementOverride.application",
+        rule: "16.4: without the application of the override the element has the application the tool derives, with the options of its cell",
+        holds: |_, _, _, _, _, facts| {
+            facts.application == facts.derived_application
+        },
+    },
+    SecondSource {
+        pattern: "element elementOverride.option",
+        rule: "16.4: an override that needs an option and names none is not applied (override-invalid), and the result is that without it",
+        holds: |_, _, _, _, new, facts| raises(new, D::OverrideInvalid) || !facts.determined.applied || facts.determined.option.is_none(),
+    },
+    SecondSource {
+        pattern: "element elementOverride.unitsBehind[]",
+        rule: "16.4: an entry of the units behind that names no unit makes the override invalid (override-invalid); it is not applied",
+        holds: |_, _, _, _, new, _| raises(new, D::OverrideInvalid),
+    },
+    SecondSource {
+        pattern: "element elementOverride.",
+        rule: "16.4: an override without its reason, author, date or reference is not applied, and the missing input names the field",
+        holds: |_, input, _, _, _, facts| {
+            facts.all_missing().iter().any(|missing| names(missing, input))
+        },
+    },
+    SecondSource {
+        pattern: "project operatingConfigurations.changes[].inService[]",
+        rule: "7, item 5: an entry that names no generated state is not applied, with its Warning",
+        holds: |_, _, _, _, new, _| raises(new, D::ConfigurationEntryNotApplied),
+    },
+    SecondSource {
+        pattern: "project operatingConfigurations.changes[].realPower[].unit",
+        rule: "7, item 6: a Real Power entered for no unit of the state is not applied, with its Warning",
+        holds: |_, _, _, _, new, _| raises(new, D::ConfigurationEntryNotApplied),
+    },
+    SecondSource {
+        pattern: "project study.reactiveWithSynchronous",
+        rule: "22.2: a compliance choice that is not entered is the default of the catalogue (the devices are left out), reported with reactive-device-not-in-synchronous-criterion",
+        holds: |_, _, _, after, new, _| {
+            still_available(after) && raises(new, D::ReactiveDeviceNotInSynchronousCriterion)
+        },
+    },
+    SecondSource {
+        pattern: "project operatingConfigurations.dependences[].",
+        rule: "7, items 2 and 3: a dependence that names no unit is an Error (unit-dependence-invalid); no configuration is formed and the options are invalidInputs",
+        holds: |_, _, with, after, new, _| {
+            raises(new, D::UnitDependenceInvalid)
+                && after.is_some_and(|option| {
+                    option.result.availability == Availability::InvalidInputs
+                        && no_number_without_it(with, option)
+                })
+        },
+    },
+];
+
+/// What taking an input out did to one option that was available: the
+/// same, the input named as missing, the input reported, a rule of the
+/// table, or `Err` with what was found.
+fn outcome_without(
+    project: &Value,
+    base: &Located,
+    with: &OptionLimits,
+    after: &Located,
+    element_id: &str,
+    input: &Input,
+) -> Result<String, String> {
+    let Some(facts) = after.elements.iter().find(|facts| facts.element_id == element_id) else {
+        return Err("the element is gone".to_string());
+    };
+    let without = (facts.options.iter()).find(|other| other.result.option == with.result.option);
+    if without == Some(with) {
+        return Ok("the same".to_string());
     }
-    let named = facts.all_missing().iter().any(|missing| names(missing, input));
-    match other {
-        None if named => "missing input named, no option".to_string(),
-        Some(other)
-            if other.result.availability == Availability::MissingInputs
-                && !has_a_limit(other)
-                && other.result.missing.iter().any(|missing| names(missing, input)) =>
+    if let Some(option) = without {
+        if option.result.availability == Availability::MissingInputs
+            && option.result.missing.iter().any(|missing| names(missing, input))
         {
-            "missing input named".to_string()
+            return if no_number_without_it(with, option) {
+                Ok("missingInputs at the input".to_string())
+            } else {
+                Err("missingInputs at the input, with a number".to_string())
+            };
         }
-        None => format!(
-            "CHANGED: no option; missing {:?}",
-            facts.all_missing().iter().map(|m| m.at.path.clone()).collect::<BTreeSet<_>>()
-        ),
-        Some(other) => {
-            let new: BTreeSet<String> = (facts.all_diagnostics().iter())
-                .filter(|d| !base.all_diagnostics().iter().any(|b| b.code == d.code))
-                .map(|d| d.code.as_str().to_string())
-                .collect();
-            format!(
-                "CHANGED: {:?}{}; missing {:?}; new diagnostics {new:?}",
-                other.result.availability,
-                if has_a_limit(other) { " with a limit" } else { "" },
-                other.result.missing.iter().map(|m| m.at.path.clone()).collect::<BTreeSet<_>>()
-            )
-        }
+    }
+    let new = new_diagnostics(base, after, element_id);
+    let pattern = input.pattern();
+    if let Some(source) = SECOND_SOURCES.iter().find(|source| pattern.starts_with(source.pattern)) {
+        return if (source.holds)(project, input, with, without, &new, facts) {
+            Ok(format!("by rule {}", source.rule))
+        } else {
+            Err(format!(
+                "the rule does not hold ({}): {:?}, new diagnostics {:?}",
+                source.rule,
+                without.map(|option| option.result.availability),
+                new.iter().map(|d| d.code.as_str()).collect::<Vec<_>>()
+            ))
+        };
+    }
+    // The option is not calculated, and the input is named: as a missing
+    // input of the element, or by an Error at its place.
+    let not_calculated = without.is_none_or(|option| {
+        option.result.availability != Availability::Available && no_number_without_it(with, option)
+    });
+    let named = facts.all_missing().iter().any(|missing| names(missing, input));
+    let error = (new.iter())
+        .find(|diagnostic| diagnostic.severity == Severity::Error && raised_at(diagnostic, input));
+    match (not_calculated, named, error) {
+        (true, true, _) => Ok("not calculated, the input named as missing on the element".to_string()),
+        (true, false, Some(error)) => Ok(format!("not calculated, Error {} at the input", error.code.as_str())),
+        _ => Err(format!(
+            "{:?}{}; missing {:?}; new diagnostics {:?}",
+            without.map(|option| option.result.availability),
+            if not_calculated { "" } else { ", with a number" },
+            facts.all_missing().iter().map(|m| m.at.path.clone()).collect::<BTreeSet<_>>(),
+            new.iter().map(|d| (d.code.as_str(), d.at.as_ref().map(|at| at.path.clone()))).collect::<Vec<_>>()
+        )),
     }
 }
 
-/// Discovery of what every input does when it is taken out.
-#[test]
-fn no_default_discovery() {
-    let started = std::time::Instant::now();
+/// What the inputs of one case do: the tally by kind, path and outcome,
+/// and what is not explained.
+fn without_each_input(name: &str, project: &Value) -> (BTreeMap<String, usize>, Vec<String>, usize) {
     let mut tally: BTreeMap<String, usize> = BTreeMap::new();
-    let mut runs = 0;
-    for (_name, project) in case_projects() {
-        let base = found(&project);
-        let available = |facts: &ElementFacts| {
-            (facts.options.iter())
-                .filter(|option| option.result.availability == Availability::Available)
-                .count()
-        };
-        if base.elements.iter().map(available).sum::<usize>() == 0 {
+    let mut unexplained = Vec::new();
+    let mut runs = 1;
+    let base = found(project);
+    let available: Vec<(&ElementFacts, &OptionLimits)> = (base.elements.iter())
+        .flat_map(|facts| facts.options.iter().map(move |option| (facts, option)))
+        .filter(|(_, option)| option.result.availability == Availability::Available)
+        .collect();
+    if available.is_empty() {
+        return (tally, unexplained, runs);
+    }
+    for input in inputs_of(project) {
+        runs += 1;
+        let pattern = input.pattern();
+        let Some((_, after)) = without(project, &input) else {
+            *tally.entry(format!("{pattern}: the file is not read without it")).or_default() += 1;
             continue;
-        }
-        for input in inputs_of(&project) {
-            runs += 1;
-            let Some((_, after)) = without(&project, &input) else {
-                *tally.entry(format!("{}: the file is not read without it", input.pattern())).or_default() += 1;
-                continue;
-            };
-            let mut other: Option<Option<Located>> = None;
-            for facts in &base.elements {
-                for option in &facts.options {
-                    if option.result.availability != Availability::Available {
+        };
+        let mut other: Option<Option<Located>> = None;
+        for (facts, option) in &available {
+            let at = format!("{name}, {}, Option {}, {:?} {}", facts.element_id, option.result.option, input.owner, input.path);
+            let outcome = outcome_without(project, &base, option, &after, &facts.element_id, &input);
+            let outcome = match outcome {
+                Ok(outcome) if outcome == "the same" => {
+                    // Not read by the option: then no other value of it
+                    // may change the option either.
+                    let other = other.get_or_insert_with(|| {
+                        runs += 1;
+                        with_another_value(project, &input)
+                    });
+                    let same = other.as_ref().is_none_or(|other| {
+                        (other.elements.iter())
+                            .find(|other| other.element_id == facts.element_id)
+                            .and_then(|other| other.options.iter().find(|o| o.result.option == option.result.option))
+                            == Some(*option)
+                    });
+                    let explained = (SECOND_SOURCES.iter()).any(|source| pattern.starts_with(source.pattern));
+                    if same {
+                        "not read".to_string()
+                    } else if explained {
+                        "the same without it by its rule, and read".to_string()
+                    } else {
+                        unexplained.push(format!("{at}: A DEFAULT: the result is the same without the input and another with another value"));
                         continue;
                     }
-                    let mut outcome = outcome_without(facts, option, &after, &input);
-                    if outcome == "the same" {
-                        let other = other.get_or_insert_with(|| {
-                            runs += 1;
-                            with_another_value(&project, &input)
-                        });
-                        if let Some(other) = other {
-                            let same = (other.elements.iter())
-                                .find(|f| f.element_id == facts.element_id)
-                                .and_then(|f| f.options.iter().find(|o| o.result.option == option.result.option))
-                                == Some(option);
-                            if !same {
-                                outcome = "DEFAULT: the same without it, another result with another value".to_string();
-                            }
-                        }
+                }
+                Ok(outcome) => outcome,
+                Err(what) => {
+                    unexplained.push(format!("{at}: {what}"));
+                    continue;
+                }
+            };
+            *tally.entry(format!("{pattern}: {outcome}")).or_default() += 1;
+        }
+    }
+    (tally, unexplained, runs)
+}
+
+/// No default stands in for a value (architecture 17.3 and 19.3). Over
+/// every case: every entered value of the equipment, of the simulation
+/// results, of the overrides, of the operating configurations and of the
+/// compliance choices is taken out, one at a time. An option that was
+/// available is then the same and does not read the value (no other value
+/// of it changes the option either); or it is `missingInputs` and names
+/// the value, and no number was formed without it; or the element is not
+/// calculated and names it; or a rule gives the value a second source or
+/// names what is lacking at another place, and the test names that rule
+/// and holds what it says.
+///
+/// The cases are divided among four threads: the test stays one test and
+/// its tally is that of every case.
+#[test]
+fn no_default_stands_in_for_a_value() {
+    let started = std::time::Instant::now();
+    let mut projects = case_projects();
+    let cases = projects.len();
+    // The plants of this file, for the options and the inputs that no
+    // case holds: an elected and a reported capability among them.
+    projects.extend([
+        ("the synchronous plant", synchronous_plant()),
+        ("the asynchronous plant", asynchronous_plant()),
+        ("the feeder plant", feeder_plant()),
+        ("the hybrid plant", hybrid_plant()),
+        ("the plant with a UAT", uat_plant()),
+        (
+            "the unit with an elected capability",
+            set(unit_plant(), "g1", &["component", "electedMw"], json!(720.0)),
+        ),
+        (
+            "the resources with a reported capability",
+            set(asynchronous_plant(), "a1", &["component", "reportedMva"], json!(50.0)),
+        ),
+    ]);
+    let results: Vec<(BTreeMap<String, usize>, Vec<String>, usize)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..4)
+            .map(|worker| {
+                let projects = &projects;
+                scope.spawn(move || {
+                    (projects.iter().enumerate())
+                        .filter(|(position, _)| position % 4 == worker)
+                        .map(|(_, (name, project))| without_each_input(name, project))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        (workers.into_iter())
+            .flat_map(|worker| worker.join().expect("a worker"))
+            .collect()
+    });
+    let mut tally: BTreeMap<String, usize> = BTreeMap::new();
+    let mut unexplained = Vec::new();
+    let mut runs = 0;
+    for (part, failures, count) in results {
+        for (line, count) in part {
+            *tally.entry(line).or_default() += count;
+        }
+        unexplained.extend(failures);
+        runs += count;
+    }
+    let mut by_outcome: BTreeMap<&str, usize> = BTreeMap::new();
+    for (line, count) in &tally {
+        let outcome = line.split_once(": ").map_or("", |(_, outcome)| outcome);
+        *by_outcome.entry(outcome).or_default() += count;
+        if outcome != "not read" {
+            println!("{count:6} {line}");
+        }
+    }
+    println!(
+        "no default: {runs} runs over {cases} cases and {} plants of this file in {:.1?}",
+        projects.len() - cases,
+        started.elapsed()
+    );
+    for (outcome, count) in &by_outcome {
+        println!("{count:6} {outcome}");
+    }
+    assert!(unexplained.is_empty(), "{} not explained:\n{}", unexplained.len(), unexplained.join("\n"));
+    // The table holds no rule that no case uses.
+    for source in &SECOND_SOURCES {
+        assert!(
+            tally.keys().any(|line| line.starts_with(source.pattern) && line.contains(source.rule)),
+            "no case uses the rule for {}",
+            source.pattern
+        );
+    }
+    assert!(by_outcome.get("missingInputs at the input").is_some_and(|count| *count > 1000));
+}
+
+// ---------------------------------------------------------------------------
+// Every code of these layers is raised by a plant of this file
+// ---------------------------------------------------------------------------
+
+/// One plant for every diagnostic that the layers of sections 4.1, 8 and
+/// 9 raise, with the element that carries it: the plants of the tests
+/// above.
+fn raising() -> Vec<(D, Value, &'static str)> {
+    let typical = json!({ "baseMva": 903.0, "entry": { "type": "zOnly", "zPercent": 12.14,
+        "resistance": { "type": "typicalXOverR", "coolingClass": "onan" } } });
+    let beyond = json!({ "baseMva": 100.0,
+        "entry": { "type": "zOnly", "zPercent": 20.0, "resistance": { "type": "pureReactance" } } });
+    vec![
+        (D::ElectedBelowReported, set(unit_plant(), "g1", &["component", "electedMw"], json!(650.0)), "low"),
+        (D::ReportedBelowNameplate, set(asynchronous_plant(), "a1", &["component", "reportedMva"], json!(30.0)), "l51"),
+        (D::AssociatedUnitInvalid, set(uat_plant(), "tu", &["component", "associatedUnits"], json!(["la"])), "u51"),
+        (D::MeasurementNotUsable, set(uat_plant(), "tu", &["component", "uatMeasurement", "generatorMw"], json!(79.9)), "u51"),
+        (D::TapWindingInvalid, set(unit_plant(), "t1", &["component", "detc", "winding"], json!("w3")), "low"),
+        (
+            D::DetcAndLtcSameWinding,
+            set(unit_plant(), "t1", &["component", "ltc"], json!({ "winding": "hv", "minKv": 330.0, "maxKv": 360.0 })),
+            "low",
+        ),
+        (D::VoltageLevelInconsistent, set(unit_plant(), "bh", &["component", "nominalKv"], json!(300.0)), "high"),
+        (D::NominalVoltageConflict, set(unit_plant(), "bh", &["component", "nominalKv"], json!(320.0)), "high"),
+        (D::ReactiveDeviceNotInSynchronousCriterion, hybrid_plant(), "l21"),
+        (
+            D::SimulationNotUsable,
+            set_element(unit_plant(), "high", &["simulations"], json!([simulated(440.7, 351.9, "gsuHighSide", 699.0)])),
+            "high",
+        ),
+        (D::TypicalXrOutOfRange, set(unit_plant(), "t1", &["component", "impedance"], typical), "low"),
+        (D::VoltageSolutionInfeasible, set(unit_plant(), "t1", &["component", "impedance"], beyond), "low"),
+        (D::VoltageSolutionNotConverged, three_winding_plant(100.0, 22.0, 22.0, 40.0), "first"),
+        (D::ParallelFlowNotDetermined, two_gsu_plant(example_gsu("t2")), "low"),
+        (D::ValueOutOfRange, set(unit_plant(), "g1", &["component", "ratedPf"], json!(1.2)), "low"),
+    ]
+}
+
+/// Every diagnostic code that the modules of these layers name is raised
+/// by a plant of this file, on the options of its element and not on its
+/// location: a code that is added to the layers fails this test until a
+/// plant raises it.
+#[test]
+fn every_code_of_these_layers_is_raised() {
+    let sources = [
+        include_str!("../eval/options.rs"),
+        include_str!("../eval/voltage.rs"),
+        include_str!("../eval/fields.rs"),
+        include_str!("../eval/equipment.rs"),
+    ];
+    let mut named: BTreeSet<String> = BTreeSet::new();
+    for source in sources {
+        for part in source.split("DiagnosticCode::").skip(1) {
+            let name: String = part.chars().take_while(char::is_ascii_alphanumeric).collect();
+            if name.chars().next().is_some_and(char::is_uppercase) {
+                named.insert(name);
+            }
+        }
+    }
+    let plants = raising();
+    let raised: BTreeSet<String> = plants.iter().map(|(code, _, _)| format!("{code:?}")).collect();
+    // `equipment.rs` also holds the checks of the location (sections 4.2
+    // and 5), whose codes the tests of the location raise.
+    let of_the_location: BTreeSet<String> = (named.difference(&raised).cloned()).collect();
+    for name in &of_the_location {
+        assert!(
+            !sources[..3].iter().any(|source| source.contains(&format!("DiagnosticCode::{name}"))),
+            "no plant of this file raises {name}"
+        );
+        let section = sources[3].split("// The values of a generating unit and of a reactive device (section 4.1)").nth(1);
+        assert!(
+            !section.expect("the section of 4.1").contains(&format!("DiagnosticCode::{name}")),
+            "no plant of this file raises {name}"
+        );
+    }
+    assert_eq!(raised.len(), 15);
+    for (code, plant_json, element_id) in &plants {
+        let found = located(plant_json);
+        let facts = element(&found, element_id);
+        assert!(
+            facts.option_diagnostics.iter().any(|diagnostic| diagnostic.code == *code),
+            "{code:?} on {element_id}: {:?}",
+            codes(facts)
+        );
+    }
+    // The two "not supported" reasons of these layers.
+    for (name, test) in [("ParallelGsu", "several_gsu_transformers_in_the_zone"), ("SharedUatFeeder", "a_shared_uat_feeder_with_a_measurement")] {
+        assert!(sources[0].contains(&format!("NotSupportedCode::{name}")));
+        assert!(include_str!("limits.rs").contains(&format!("fn {test}()")));
+    }
+    let reasons: BTreeSet<&str> = (sources[..2].iter())
+        .flat_map(|source| source.split("NotSupportedCode::").skip(1))
+        .map(|part| part.split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap_or_default())
+        .collect();
+    assert_eq!(reasons, BTreeSet::from(["ParallelGsu", "SharedUatFeeder"]));
+}
+
+// ---------------------------------------------------------------------------
+// More generation behind, and a configuration less
+// ---------------------------------------------------------------------------
+
+/// The units of a drawn plant: three synchronous units and three
+/// asynchronous resources with values from the generator, of which a
+/// plant takes the first few.
+struct Drawn {
+    synchronous: Vec<Value>,
+    resources: Vec<Value>,
+    gsu: Value,
+    result_mvar: f64,
+}
+
+fn draw(rng: &mut Prng) -> Drawn {
+    let mut between = |low: f64, high: f64, step: f64| {
+        let steps = ((high - low) / step) as usize;
+        low + step * rng.below(steps + 1) as f64
+    };
+    let synchronous = (1..=3)
+        .map(|position| {
+            let mva = between(60.0, 900.0, 10.0);
+            let pf = between(0.80, 0.95, 0.01);
+            let mw = (mva * pf * between(0.80, 1.0, 0.05) * 10.0).round() / 10.0;
+            node(
+                &format!("s{position}"),
+                json!({ "type": "syncGenerator", "nameplateMva": mva, "ratedPf": pf, "ratedKv": 22.0,
+                    "grossMwReported": mw,
+                    "fieldForcing": simulated(between(0.8, 1.6, 0.1) * mw, between(21.0, 22.5, 0.25), "generatorBus", mw) }),
+            )
+        })
+        .collect();
+    let resources = (1..=3)
+        .map(|position| {
+            node(
+                &format!("a{position}"),
+                json!({ "type": "asyncResource", "unitMva": between(2.0, 6.0, 0.5),
+                    "unitCount": 5 + between(0.0, 60.0, 5.0) as u64,
+                    "ratedPf": between(0.85, 1.0, 0.05), "ratedKv": 22.0 }),
+            )
+        })
+        .collect();
+    let gsu = node(
+        "t1",
+        json!({ "type": "transformer2W", "role": "gsu", "maxMva": 3000.0, "hvKv": 345.0, "lvKv": 22.0,
+            "detc": { "type": "fitted", "winding": "hv", "inServiceKv": between(336.375, 353.625, 4.3125) },
+            "impedance": { "baseMva": 3000.0, "entry": { "type": "zAndXOverR",
+                "zPercent": between(8.0, 16.0, 0.5), "xOverR": between(20.0, 60.0, 5.0) } } }),
+    );
+    Drawn {
+        synchronous,
+        resources,
+        gsu,
+        result_mvar: between(200.0, 2000.0, 100.0),
+    }
+}
+
+/// The first units of a drawing on one bus behind the GSU, with elements
+/// toward the GSU (`l21`, `l51`, `l67`) and on its high side (`h21`,
+/// `h51`, `h67`). The simulation result of the high side names no
+/// configuration and started from more Real Power than the plant has: it
+/// is entered as a result for every configuration.
+fn drawn_plant(drawn: &Drawn, synchronous: usize, resources: usize) -> Value {
+    let result = json!([simulated(drawn.result_mvar, 352.0, "gsuHighSide", 5000.0)]);
+    let high = |element: Value| with(element, "simulations", result.clone());
+    let mut nodes = vec![
+        grid("grid"),
+        bus("bh"),
+        ct("cth"),
+        drawn.gsu.clone(),
+        ct("ctl"),
+        bus("bg"),
+        vt("vtg"),
+        vt("vth"),
+        relay(
+            "rl",
+            &["i", "v"],
+            vec![e21("l21", &["i"], "v"), e51("l51", &["i"]), with(e67("l67", &["i"]), "voltageInput", json!("v"))],
+        ),
+        relay(
+            "rh",
+            &["i", "v"],
+            vec![
+                high(e21("h21", &["i"], "v")),
+                high(e51("h51", &["i"])),
+                high(with(e67("h67", &["i"]), "voltageInput", json!("v"))),
+            ],
+        ),
+    ];
+    let mut wires = String::from(
+        "grid.t-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctl.a ctl.b-bg.p0 vtg.p-bg.p1 vth.p-bh.p2 \
+         ctl.s~rl.i vtg.s~rl.v cth.s~rh.i vth.s~rh.v",
+    );
+    let units = (drawn.synchronous.iter().take(synchronous)).chain(drawn.resources.iter().take(resources));
+    for (position, unit) in units.enumerate() {
+        wires.push_str(&format!(" bg.p{}-{}.t", position + 2, unit["id"].as_str().unwrap()));
+        nodes.push(unit.clone());
+    }
+    plant(nodes, &wires)
+}
+
+fn in_service(outcome: &crate::result::ConfigurationOutcome) -> BTreeSet<String> {
+    outcome.in_service_behind.iter().cloned().collect()
+}
+
+/// More generation behind an element never makes a limit less restrictive
+/// in the sense of its row (architecture 9.4): with one unit more in
+/// service an impedance limit is not larger and a current limit is not
+/// smaller, for every option, in every configuration; and with that unit
+/// out of service the plant has the limits it had without the unit. The
+/// asynchronous resources of a plant are in service together (section 7,
+/// item 3): a further resource is in service wherever the others are. The
+/// plants are drawn from the generator of the stage before, started from
+/// a fixed number.
+#[test]
+fn more_generation_never_makes_a_limit_less_restrictive() {
+    let mut rng = Prng(0x0C0F_FEE5);
+    let (mut more, mut strictly, mut same, mut options) = (0, 0, 0, BTreeSet::new());
+    let mut another_row = 0;
+    for round in 0..60 {
+        let drawn = draw(&mut rng);
+        let (synchronous, resources) = match rng.below(8) {
+            0 => (0, 1 + rng.below(2)),
+            1 => (1 + rng.below(2), 0),
+            _ => (1 + rng.below(2), 1 + rng.below(2)),
+        };
+        let another_synchronous = synchronous > 0 && (resources == 0 || rng.below(2) == 0);
+        let (new, larger) = if another_synchronous {
+            (format!("s{}", synchronous + 1), drawn_plant(&drawn, synchronous + 1, resources))
+        } else {
+            (format!("a{}", resources + 1), drawn_plant(&drawn, synchronous, resources + 1))
+        };
+        let before = located(&drawn_plant(&drawn, synchronous, resources));
+        let after = located(&larger);
+        for facts in &before.elements {
+            let other = element(&after, &facts.element_id);
+            for option in &facts.options {
+                // An element with one unit alone behind it is at that
+                // unit (section 6); with a second unit it is toward the
+                // GSU, and has the options of another row.
+                let Some(larger) = (other.options.iter())
+                    .find(|larger| larger.result.option == option.result.option)
+                else {
+                    assert!(synchronous + resources == 1 && facts.application != other.application);
+                    another_row += 1;
+                    continue;
+                };
+                let at = format!("round {round}, {}, Option {}, with {new}", facts.element_id, option.result.option);
+                let configuration = |units: &BTreeSet<String>| {
+                    (larger.result.configurations.iter())
+                        .find(|other| in_service(other) == *units)
+                        .unwrap_or_else(|| panic!("{at}: no configuration with {units:?}"))
+                };
+                for outcome in &option.result.configurations {
+                    let Some(limit) = &outcome.limit else { continue };
+                    let units = in_service(outcome);
+                    let resources_in_service = units.iter().any(|unit| unit.starts_with('a'));
+                    // The new unit out of service: the same numbers.
+                    if another_synchronous || !resources_in_service {
+                        let without = configuration(&units);
+                        assert_eq!(
+                            (&without.limit, &without.voltage_kv, &without.load),
+                            (&outcome.limit, &outcome.voltage_kv, &outcome.load),
+                            "{at}: {units:?}"
+                        );
+                        same += 1;
                     }
-                    *tally.entry(format!("{}: {outcome}", input.pattern())).or_default() += 1;
+                    if !another_synchronous && !resources_in_service {
+                        continue;
+                    }
+                    let mut with_it = units.clone();
+                    with_it.insert(new.clone());
+                    let Some(other) = &configuration(&with_it).limit else { continue };
+                    assert_eq!(limit.unit, other.unit, "{at}");
+                    match limit.unit {
+                        crate::result::Unit::OhmPrimary => {
+                            assert!(other.value <= limit.value, "{at}: {units:?}: {} to {}", limit.text, other.text)
+                        }
+                        crate::result::Unit::APrimary => {
+                            assert!(other.value >= limit.value, "{at}: {units:?}: {} to {}", limit.text, other.text)
+                        }
+                        _ => panic!("{at}: a limit in {:?}", limit.unit),
+                    }
+                    more += 1;
+                    if other.value != limit.value {
+                        strictly += 1;
+                    }
+                    options.insert(option.result.option.clone());
                 }
             }
         }
     }
-    for (line, count) in &tally {
-        if !line.ends_with(": the same") {
-            println!("{count:6} {line}");
+    println!(
+        "more generation: {more} limits compared with one unit more in service ({strictly} of them \
+         more restrictive, none less), {same} with it out of service; {another_row} options of an \
+         element at a unit that is alone no longer; options {options:?}"
+    );
+    assert!(more > 1000 && strictly * 10 > more * 9, "{more} {strictly}");
+    assert!(options.len() >= 30, "{options:?}");
+}
+
+/// The project with one generated state de-selected (architecture 7, item
+/// 5), drawn from the states that are evaluated; `None` where the project
+/// has none.
+fn with_a_state_deselected(project: &Value, rng: &mut Prng) -> Option<(Value, String)> {
+    let parsed = crate::parse_project(&project.to_string()).ok()?;
+    let generated = crate::configurations::generate(&parsed);
+    let states: Vec<(Vec<String>, Vec<String>)> = (generated.groups.iter())
+        .flat_map(|group| {
+            group.states.iter().map(move |state| (group, state))
+        })
+        .filter(|(_, state)| state.summary.evaluated && !state.summary.in_service.is_empty())
+        .map(|(group, state)| {
+            let within: Vec<String> = state.summary.in_service.iter().map(|unit| unit.id.clone()).collect();
+            let out = (group.units.iter())
+                .map(|unit| unit.id.clone())
+                .filter(|id| !within.contains(id))
+                .collect();
+            (within, out)
+        })
+        .collect();
+    if states.is_empty() {
+        return None;
+    }
+    let (within, out) = &states[rng.below(states.len())];
+    let mut copy = project.clone();
+    if !copy["operatingConfigurations"].is_object() {
+        copy["operatingConfigurations"] = json!({});
+    }
+    if !copy["operatingConfigurations"]["changes"].is_array() {
+        copy["operatingConfigurations"]["changes"] = json!([]);
+    }
+    let changes = copy["operatingConfigurations"]["changes"].as_array_mut()?;
+    let same_state = |entry: &Value| {
+        let listed: BTreeSet<String> = strings(&entry["inService"]).into_iter().collect();
+        listed == within.iter().cloned().collect()
+    };
+    match changes.iter_mut().find(|entry| same_state(entry)) {
+        Some(entry) => {
+            entry["evaluated"] = json!(false);
+            entry["reason"] = json!("Not operated");
+        }
+        None => changes.push(json!({ "inService": within, "outOfService": out, "evaluated": false,
+            "reason": "Not operated" })),
+    }
+    Some((copy, within.join("+")))
+}
+
+/// De-selecting a configuration never changes the limit of another
+/// (architecture 7, item 5): every configuration that an option still
+/// calculates has the units, the voltage, the criterion and the limit
+/// that it had, and at least one configuration fewer is evaluated
+/// somewhere. An option with a simulated voltage shows no number where
+/// the de-selected configuration has a simulation result of its own: the
+/// stored entry then names a configuration that is not evaluated, is not
+/// usable, and makes the option `invalidInputs` until it is taken out
+/// (architecture 8.7). Over every case and over drawn plants.
+#[test]
+fn a_deselected_configuration_changes_no_other() {
+    let mut rng = Prng(0xDE5E_1EC7);
+    let mut projects: Vec<(String, Value)> = (case_projects().into_iter())
+        .map(|(name, project)| (name.to_string(), project))
+        .collect();
+    for round in 0..20 {
+        let drawn = draw(&mut rng);
+        let plant_json = drawn_plant(&drawn, 1 + rng.below(3), rng.below(3));
+        projects.push((format!("drawn plant {round}"), plant_json));
+    }
+    let (mut deselected, mut compared, mut fewer, mut withheld) = (0, 0, 0, 0);
+    for (name, project) in &projects {
+        let before = found(project);
+        for _ in 0..2 {
+            let Some((copy, state)) = with_a_state_deselected(project, &mut rng) else {
+                continue;
+            };
+            deselected += 1;
+            let after = found(&copy);
+            for facts in &before.elements {
+                let other = element(&after, &facts.element_id);
+                if other.configurations.len() < facts.configurations.len() {
+                    fewer += 1;
+                }
+                let stale_result = new_diagnostics(&before, &after, &facts.element_id)
+                    .iter()
+                    .any(|diagnostic| {
+                        diagnostic.code == D::SimulationNotUsable
+                            && diagnostic.at.as_ref().is_some_and(|at| at.path.ends_with(".configurationId"))
+                    });
+                for option in &facts.options {
+                    let at = format!("{name}, without {state}: {}, Option {}", facts.element_id, option.result.option);
+                    let Some(left) = (other.options.iter()).find(|left| left.result.option == option.result.option)
+                    else {
+                        panic!("{at}: the option is gone");
+                    };
+                    assert!(left.result.configurations.len() <= option.result.configurations.len(), "{at}");
+                    for outcome in &left.result.configurations {
+                        // The configuration it was: by its id or, where
+                        // the configuration that stood for it is the one
+                        // de-selected, by its units and its numbers.
+                        let had = (option.result.configurations.iter())
+                            .find(|had| had.configuration_id == outcome.configuration_id)
+                            .or_else(|| {
+                                option.result.configurations.iter().find(|had| {
+                                    in_service(had) == in_service(outcome) && had.limit == outcome.limit
+                                })
+                            })
+                            .unwrap_or_else(|| panic!("{at}: {} is new", outcome.configuration_id));
+                        assert_eq!(in_service(had), in_service(outcome), "{at}");
+                        if !outcome.calculated && had.calculated {
+                            // Not another number: none, by the rule of 8.7.
+                            assert!(stale_result, "{at}: {} is no longer calculated: {}", outcome.configuration_id, outcome.note);
+                            assert_eq!(left.result.availability, Availability::InvalidInputs, "{at}");
+                            assert!(outcome.limit.is_none() && outcome.load.is_none(), "{at}");
+                            withheld += 1;
+                            continue;
+                        }
+                        assert_eq!(
+                            (had.calculated, &had.voltage_kv, &had.voltage_pu, &had.load, &had.limit),
+                            (outcome.calculated, &outcome.voltage_kv, &outcome.voltage_pu, &outcome.load, &outcome.limit),
+                            "{at}: {}",
+                            outcome.configuration_id
+                        );
+                        compared += 1;
+                    }
+                }
+            }
         }
     }
-    println!("{runs} runs in {:?}", started.elapsed());
+    println!(
+        "de-selection: {deselected} states de-selected in {} projects; {compared} configurations of \
+         options the same as before, {withheld} not calculated while a stored simulation result names \
+         the de-selected configuration; {fewer} elements with fewer configurations",
+        projects.len()
+    );
+    assert!(deselected > 100 && compared > 2000 && fewer > 100);
+}
+
+// ---------------------------------------------------------------------------
+// No value stops the layers
+// ---------------------------------------------------------------------------
+
+/// The places of every number of a stored project.
+fn numbers(value: &Value, pointer: &str, list: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                numbers(child, &format!("{pointer}/{key}"), list);
+            }
+        }
+        Value::Array(entries) => {
+            for (index, child) in entries.iter().enumerate() {
+                numbers(child, &format!("{pointer}/{index}"), list);
+            }
+        }
+        Value::Number(_) => list.push(pointer.to_string()),
+        _ => {}
+    }
+}
+
+const VALUES: [&str; 12] = [
+    "0",
+    "the same below 0",
+    "the largest number",
+    "the smallest number",
+    "1e300",
+    "1e-300",
+    "a million times as much",
+    "a millionth",
+    "1",
+    "not entered",
+    "a text",
+    "the next number",
+];
+
+/// One value of a stored project replaced by an odd one.
+fn odd_value(project: &mut Value, kind: usize, rng: &mut Prng) {
+    let mut places = Vec::new();
+    numbers(&project["nodes"], "/nodes", &mut places);
+    numbers(&project["operatingConfigurations"], "/operatingConfigurations", &mut places);
+    if places.is_empty() {
+        return;
+    }
+    let place = &places[rng.below(places.len())];
+    let Some(target) = project.pointer_mut(place) else {
+        return;
+    };
+    let entered = target.as_f64().unwrap_or(0.0);
+    *target = match kind {
+        0 => json!(0.0),
+        1 => json!(-entered),
+        2 => json!(f64::MAX),
+        3 => json!(5e-324),
+        4 => json!(1e300),
+        5 => json!(1e-300),
+        6 => json!(entered * 1e6),
+        7 => json!(entered * 1e-6),
+        8 => json!(1.0),
+        9 => Value::Null,
+        10 => json!("12.5"),
+        _ => json!(f64::from_bits(entered.to_bits() + 1)),
+    };
+}
+
+/// What every option must be, whatever the inputs (architecture 10.1 and
+/// 17.4): its state and what it shows agree, and every number shown is a
+/// number.
+fn check_the_form(facts: &ElementFacts, at: &str) {
+    let number = |quantity: &Option<crate::result::Quantity>, positive: bool| {
+        quantity.as_ref().is_none_or(|quantity| {
+            quantity.value.is_finite() && (!positive || quantity.value > 0.0) && !quantity.text.is_empty()
+        })
+    };
+    for option in &facts.options {
+        let result = &option.result;
+        let at = format!("{at}: {}, Option {}", facts.element_id, result.option);
+        let available = result.availability == Availability::Available;
+        assert_eq!(result.availability_reason.is_empty(), available, "{at}");
+        assert_eq!(
+            result.missing.is_empty(),
+            result.availability != Availability::MissingInputs,
+            "{at}: {:?}",
+            result.availability
+        );
+        if !available {
+            assert!(result.limit.is_none() && result.voltage.is_none() && result.load.is_none(), "{at}");
+            assert!(result.steps.is_empty(), "{at}");
+        }
+        if let Some(limit) = &result.limit {
+            assert!(number(&limit.primary, true), "{at}: {:?}", limit.primary);
+        }
+        if let Some(voltage) = &result.voltage {
+            assert!(number(&voltage.voltage_kv, true), "{at}: {:?}", voltage.voltage_kv);
+        }
+        for outcome in &result.configurations {
+            assert!(number(&outcome.limit, true), "{at}: {:?}", outcome.limit);
+            assert!(number(&outcome.voltage_kv, true), "{at}: {:?}", outcome.voltage_kv);
+            assert!(number(&outcome.voltage_pu, true), "{at}: {:?}", outcome.voltage_pu);
+            if let Some(load) = &outcome.load {
+                for quantity in [&load.p_mw, &load.q_mvar, &load.s_mva, &load.angle_deg] {
+                    assert!(quantity.value.is_finite(), "{at}: {quantity:?}");
+                }
+                assert!(load.s_mva.value > 0.0, "{at}: {:?}", load.s_mva);
+            }
+            assert!(outcome.calculated || outcome.limit.is_none(), "{at}");
+            assert!(outcome.calculated || !outcome.note.is_empty(), "{at}");
+            assert!(!available || outcome.calculated, "{at}");
+            // The comparison is made by the layers after these.
+            assert!(outcome.pass.is_none() && outcome.margin_percent.is_none() && !outcome.governing, "{at}");
+        }
+        for detail in &option.details {
+            for step in &detail.steps {
+                assert!(step.value.is_none_or(f64::is_finite), "{at}: {step:?}");
+                assert!(step.angle_deg.is_none_or(f64::is_finite), "{at}: {step:?}");
+                assert!(!step.result.contains("NaN") && !step.result.contains("inf"), "{at}: {step:?}");
+            }
+        }
+    }
+    for missing in &facts.option_missing {
+        assert!(!missing.needed_by.is_empty(), "{at}: {missing:?}");
+    }
+}
+
+/// No value stops the layers: every case with one to three of its numbers
+/// replaced by 0, by its negative, by the largest and the smallest number
+/// a file can hold, by nothing and by a text. A project the engine still
+/// reads gives one entry for every protective element, every option in a
+/// state that agrees with what it shows and no number that is none; a
+/// second run gives the same. A panic or a search that does not end fails
+/// the test.
+#[test]
+fn no_value_stops_the_layers() {
+    const ROUNDS: usize = 24;
+    let started = std::time::Instant::now();
+    let mut rng = Prng(0x0DD_5EED);
+    let (mut read, mut not_read, mut options) = (0, 0, 0);
+    let mut states: BTreeMap<String, usize> = BTreeMap::new();
+    let mut applied = [0usize; VALUES.len()];
+    let projects = case_projects();
+    for (name, project) in &projects {
+        for round in 0..ROUNDS {
+            let mut altered = project.clone();
+            let mut steps = Vec::new();
+            for _ in 0..1 + rng.below(3) {
+                let kind = if steps.is_empty() { round % VALUES.len() } else { rng.below(VALUES.len()) };
+                odd_value(&mut altered, kind, &mut rng);
+                applied[kind] += 1;
+                steps.push(VALUES[kind]);
+            }
+            let Some((parsed, found)) = found_in(&altered) else {
+                not_read += 1;
+                continue;
+            };
+            read += 1;
+            let at = format!("{name}: {steps:?}");
+            assert_eq!(
+                super::alterations::protective_elements(&parsed),
+                super::alterations::listed(&found),
+                "{at}"
+            );
+            for facts in &found.elements {
+                check_the_form(facts, &at);
+                options += facts.options.len();
+                for option in &facts.options {
+                    *states.entry(format!("{:?}", option.result.availability)).or_default() += 1;
+                }
+            }
+            if round % 6 == 0 {
+                let again = crate::eval::element_facts(&parsed, &crate::configurations::generate(&parsed));
+                assert!(found == again, "{at}: a second run differs");
+            }
+        }
+    }
+    println!(
+        "odd values: {read} projects through the layers with {options} options ({states:?}), \
+         {not_read} not read, in {:.1} s",
+        started.elapsed().as_secs_f64()
+    );
+    assert_eq!(read + not_read, projects.len() * ROUNDS);
+    assert!(read * 2 > projects.len() * ROUNDS, "{read} projects were read");
+    assert!(applied.iter().all(|count| *count >= projects.len()), "{applied:?}");
+    assert!(states.len() == 4, "{states:?}");
+}
+
+/// The form of every option holds on every case and on the plants of
+/// this file as they stand.
+#[test]
+fn every_option_has_a_state_that_agrees_with_what_it_shows() {
+    for (name, project) in case_projects() {
+        for facts in &found(&project).elements {
+            check_the_form(facts, name);
+        }
+    }
+    for plant_json in [synchronous_plant(), asynchronous_plant(), feeder_plant(), hybrid_plant(), uat_plant()] {
+        for facts in &located(&plant_json).elements {
+            check_the_form(facts, "a plant of this file");
+        }
+    }
 }

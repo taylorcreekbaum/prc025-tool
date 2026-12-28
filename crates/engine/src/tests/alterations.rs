@@ -100,7 +100,7 @@ fn ids(units: &[crate::result::NodeRef]) -> BTreeSet<String> {
 
 /// The protective elements of a project: those of its relays and of its
 /// trip units, in file order, as (device, element).
-fn protective_elements(project: &Project) -> Vec<(String, String)> {
+pub(super) fn protective_elements(project: &Project) -> Vec<(String, String)> {
     let mut list = Vec::new();
     for node in &project.nodes {
         let elements = match &node.component {
@@ -118,7 +118,7 @@ fn protective_elements(project: &Project) -> Vec<(String, String)> {
     list
 }
 
-fn listed(found: &Located) -> Vec<(String, String)> {
+pub(super) fn listed(found: &Located) -> Vec<(String, String)> {
     (found.elements.iter())
         .map(|facts| (facts.device_id.clone(), facts.element_id.clone()))
         .collect()
@@ -370,16 +370,118 @@ fn order_free(found: &Located) -> BTreeMap<String, Vec<String>> {
             .collect();
         lines.push(format!("missing {missing:#?}"));
         lines.push(format!("diagnostics {}", diagnostics(&facts.diagnostics)));
+        // The options (architecture 8 to 10.1): every number as printed,
+        // the configurations by their units in service.
+        let printed = |quantity: &Option<crate::result::Quantity>| {
+            quantity.as_ref().map(|quantity| quantity.text.clone())
+        };
+        let criterion = |load: &Option<crate::result::LoadPoint>| {
+            load.as_ref().map(|load| {
+                format!(
+                    "{} {} {} {}",
+                    load.p_mw.text, load.q_mvar.text, load.s_mva.text, load.angle_deg.text
+                )
+            })
+        };
+        for option in &facts.options {
+            let result = &option.result;
+            let outcomes: BTreeSet<String> = (result.configurations.iter())
+                .map(|outcome| {
+                    format!(
+                        "{} calculated {} voltage {:?} {:?} criterion {:?} limit {:?}",
+                        set(&outcome.in_service_behind),
+                        outcome.calculated,
+                        printed(&outcome.voltage_kv),
+                        printed(&outcome.voltage_pu),
+                        criterion(&outcome.load),
+                        printed(&outcome.limit)
+                    )
+                })
+                .collect();
+            let rows: Vec<&str> = result.rows.iter().map(|row| row.option.as_str()).collect();
+            let missing: BTreeSet<String> = (result.missing.iter())
+                .map(|missing| format!("{:?} {:?}", missing.at, missing.kind))
+                .collect();
+            let once = (result.limit.as_ref()).map(|limit| printed(&limit.primary));
+            let voltage = (result.voltage.as_ref()).map(|voltage| printed(&voltage.voltage_kv));
+            lines.push(format!(
+                "option {} rows {rows:?} {:?} entered criterion {} once {once:?} at {voltage:?} \
+                 with {:?} missing {missing:?} outcomes {outcomes:#?}",
+                result.option,
+                result.availability,
+                result.entered_criterion,
+                criterion(&result.load)
+            ));
+        }
+        let option_missing: BTreeSet<String> = (facts.option_missing.iter())
+            .map(|missing| {
+                format!(
+                    "{:?} {:?} for {} required {}",
+                    missing.at,
+                    missing.kind,
+                    set(&missing.needed_by),
+                    missing.required
+                )
+            })
+            .collect();
+        lines.push(format!("missing of the options {option_missing:#?}"));
+        lines.push(format!(
+            "diagnostics of the options {}",
+            diagnostics(&facts.option_diagnostics)
+        ));
+        let uats: BTreeSet<String> = (facts.uat_uses.iter())
+            .map(|uat| {
+                format!(
+                    "{} {:?} {:?} {:?}",
+                    uat.transformer.id,
+                    uat.measurement,
+                    printed(&uat.rated_current),
+                    printed(&uat.measured_current)
+                )
+            })
+            .collect();
+        lines.push(format!("UAT uses {uats:?}"));
         forms.insert(format!("{} / {}", facts.device_id, facts.element_id), lines);
     }
     forms.insert("study".to_string(), vec![diagnostics(&found.diagnostics)]);
     forms
 }
 
+/// A stored `configurationId` names a combination by the ids of its units
+/// in service in file order (architecture 7, item 8). After the nodes are
+/// put in another order the combination has another id, and a stored one
+/// is written anew: the same units, in the new order. (Left as stored it
+/// names no combination, and the entry is reported as not usable.)
+fn in_the_new_order(project: &mut Value) {
+    fn rewrite(value: &mut Value, order: &[String]) {
+        match value {
+            Value::Object(map) => {
+                for (key, child) in map.iter_mut() {
+                    match child.as_str() {
+                        Some(id) if key == "configurationId" => {
+                            let mut units: Vec<&str> = id.split('+').collect();
+                            units.sort_by_key(|unit| order.iter().position(|other| other == unit));
+                            *child = json!(units.join("+"));
+                        }
+                        _ => rewrite(child, order),
+                    }
+                }
+            }
+            Value::Array(entries) => entries.iter_mut().for_each(|entry| rewrite(entry, order)),
+            _ => {}
+        }
+    }
+    let order: Vec<String> = (project["nodes"].as_array().into_iter().flatten())
+        .map(|node| text(&node["id"]))
+        .collect();
+    rewrite(project, &order);
+}
+
 /// The order of the nodes and of the edges in the file, and which end of
 /// an edge is written first, decide nothing but the order of lists and the
 /// first among equals (architecture 5.3: the file order of electrical
-/// nodes).
+/// nodes). The options are compared with every number as printed and
+/// their configurations by the units in service (architecture 8 to 10.1).
 #[test]
 fn reordering_nodes_and_edges_changes_only_the_order() {
     let mut rng = Prng(0x0DE5);
@@ -396,6 +498,7 @@ fn reordering_nodes_and_edges_changes_only_the_order() {
                     edge["to"] = from;
                 }
             }
+            in_the_new_order(&mut reordered);
             let after = order_free(&found(&reordered));
             assert_eq!(
                 before.keys().collect::<Vec<_>>(),

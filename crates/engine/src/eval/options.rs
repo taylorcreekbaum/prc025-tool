@@ -1485,7 +1485,6 @@ struct Point {
     voltage_pu: Option<f64>,
     flows: Vec<TransformerFlow>,
     through: Vec<String>,
-    behind: Vec<String>,
 }
 
 fn point(volt: Option<Volt>, criterion: Option<Criterion>, limit: Option<(Limit, CalcStep)>) -> Point {
@@ -1512,6 +1511,15 @@ fn point(volt: Option<Volt>, criterion: Option<Criterion>, limit: Option<(Limit,
     point
 }
 
+/// The units in effect that are in service in a configuration, by
+/// position, in file order.
+fn units_in_service(ask: &Ask, configuration: &ElementConfiguration) -> Vec<usize> {
+    (ask.units.iter())
+        .copied()
+        .filter(|unit| in_service(ask.net, configuration, *unit))
+        .collect()
+}
+
 /// An option of the generation in one configuration (architecture 8.8 and
 /// 9.4): the values of the units, the voltage, the criterion, the limit.
 /// `entered` is the override where it names this option.
@@ -1525,10 +1533,7 @@ fn in_configuration(
     let ask = work.ask;
     let net = ask.net;
     let mut lack = Lack::default();
-    let in_effect: Vec<usize> = (ask.units.iter())
-        .copied()
-        .filter(|unit| in_service(net, configuration, *unit))
-        .collect();
+    let in_effect = units_in_service(&ask, configuration);
     let synchronous: Vec<usize> = (in_effect.iter())
         .copied()
         .filter(|unit| is_synchronous(net, *unit))
@@ -1622,7 +1627,6 @@ fn in_configuration(
         None => None,
     };
     let mut point = point(Some(volt), found, limit);
-    point.behind = in_effect.iter().map(|unit| net.id(*unit)).collect();
     Ok(point)
 }
 
@@ -2263,11 +2267,19 @@ fn availability_of(lack: &Lack) -> Availability {
     }
 }
 
-fn outcome(configuration: &ElementConfiguration, found: &Result<Point, Lack>) -> ConfigurationOutcome {
+/// What an option shows for one configuration (architecture 10.1): the
+/// units behind in service, and the numbers where it was calculated;
+/// otherwise `calculated = false` with the reason.
+fn outcome(
+    ask: &Ask,
+    configuration: &ElementConfiguration,
+    found: &Result<Point, Lack>,
+) -> ConfigurationOutcome {
+    let behind = units_in_service(ask, configuration);
     let blank = ConfigurationOutcome {
         configuration_id: configuration.summary.id.clone(),
         configuration_name: configuration.summary.name.clone(),
-        in_service_behind: Vec::new(),
+        in_service_behind: behind.iter().map(|unit| ask.net.id(*unit)).collect(),
         in_service_through_transformer: Vec::new(),
         transformer_flows: Vec::new(),
         load: None,
@@ -2283,7 +2295,6 @@ fn outcome(configuration: &ElementConfiguration, found: &Result<Point, Lack>) ->
     };
     match found {
         Ok(point) => ConfigurationOutcome {
-            in_service_behind: point.behind.clone(),
             in_service_through_transformer: point.through.clone(),
             transformer_flows: point.flows.clone(),
             load: point.detail.load.clone(),
@@ -2383,7 +2394,7 @@ fn option_limits(
                 result.entered_criterion = load_entered && rows.uses_criterion();
                 for configuration in &ask.operated.configurations {
                     let found = in_configuration(work, rows, kind, configuration, entered);
-                    result.configurations.push(outcome(configuration, &found));
+                    result.configurations.push(outcome(&ask, configuration, &found));
                     match found {
                         Ok(mut found) => {
                             found.detail.configuration_id = configuration.summary.id.clone();
