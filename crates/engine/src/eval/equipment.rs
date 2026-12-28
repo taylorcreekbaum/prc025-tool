@@ -270,7 +270,10 @@ pub(crate) fn winding_order(net: &Net, transformer: usize) -> Diagnostic {
 /// *Behind a transformer* is read as for a cut (architecture 5.3): with the
 /// branch of the transformer removed from the study network, the parts
 /// without a grid symbol that hold one of its terminals, where another of
-/// its terminals lies in a part with a grid symbol.
+/// its terminals lies in a part with a grid symbol. A `gsu` whose
+/// high-voltage winding does not lead to a grid is one whose port `hv` or
+/// `w1` lies in such a part while another of its windings reaches a grid
+/// symbol.
 fn role_suspect(net: &Net, units: &[usize]) -> Vec<Diagnostic> {
     let grids = net.grid_nodes();
     let marked = |marks: &[bool], node: usize| marks.get(node).copied().unwrap_or(false);
@@ -334,7 +337,11 @@ fn role_suspect(net: &Net, units: &[usize]) -> Vec<Diagnostic> {
                     .and_then(|node| high_voltage_port(&node.component))
                     .and_then(|port| net.node_at(branch.node, port));
                 let leads = high.is_some_and(|node| marked(&toward_grid, node));
-                (!leads).then(|| {
+                // Another of its windings leads to a grid symbol: the
+                // transformer is drawn the wrong way round. A transformer
+                // that no winding connects to a grid symbol has no
+                // position its role could contradict.
+                (!leads && away.len() < branch.ends.len()).then(|| {
                     "its high-voltage winding does not lead to a grid symbol. The high-voltage side of a GSU is its port hv or w1".to_string()
                 })
             }

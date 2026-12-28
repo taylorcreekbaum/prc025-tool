@@ -18,7 +18,7 @@ use crate::result::{
     SplitOutcome,
 };
 
-use super::equipment::{high_voltage_port, is_unit, role_of, winding_ports, Equipment};
+use super::equipment::{high_voltage_port, is_unit, role_of, Equipment};
 use super::network::{BranchKind, Net, Port, Walk};
 
 /// A device that carries protective elements: a relay, or a breaker with a
@@ -1194,19 +1194,4 @@ pub(crate) fn gsu_high_side_reached(net: &Net, found: &Location) -> bool {
                 .and_then(|port| net.node_at(branch.node, port))
                 .is_some_and(|node| near.get(node).copied().unwrap_or(false))
     })
-}
-
-/// The transformers with a terminal in a marked node, by position.
-pub(crate) fn transformers_in(net: &Net, marks: &[bool]) -> Vec<usize> {
-    let mut list = Vec::new();
-    for (position, node) in net.project.nodes.iter().enumerate() {
-        let inside = (winding_ports(&node.component).iter()).any(|port| {
-            net.node_at(position, *port)
-                .is_some_and(|node| marks.get(node).copied().unwrap_or(false))
-        });
-        if inside {
-            list.push(position);
-        }
-    }
-    list
 }

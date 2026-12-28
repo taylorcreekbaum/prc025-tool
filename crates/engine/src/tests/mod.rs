@@ -7,6 +7,7 @@ mod basis_doc;
 mod configurations;
 mod confirmation;
 mod contract;
+mod location;
 mod samples;
 
 use std::collections::BTreeSet;

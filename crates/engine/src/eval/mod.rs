@@ -420,15 +420,15 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
 /// only the elements that read that input; or a CT or VT wired to an input
 /// the element reads.
 fn defect_concerns(defect: &Defect, device: &Device, found: &Location) -> bool {
-    if defect.nodes.contains(&device.position) {
-        return match defect.input {
+    let at_device = defect.nodes.contains(&device.position)
+        && match defect.input {
             Some((relay, input)) if relay == device.position => {
                 found.inputs_read.contains(&input)
             }
             _ => true,
         };
-    }
-    (defect.nodes.iter()).any(|node| found.cut.contains(node) || found.vts.contains(node))
+    at_device
+        || (defect.nodes.iter()).any(|node| found.cut.contains(node) || found.vts.contains(node))
 }
 
 /// The scope of `transformer-role-missing` (architecture 4.2): the element
