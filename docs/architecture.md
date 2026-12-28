@@ -332,7 +332,10 @@ every other function from the crate `libm` at the version pinned in
    terminal of its own, not joined to `t`. Its only use is to carry a
    neutral-side CT (section 5.2).
 6. A *voltage level* is a set of electrical nodes that can be reached from
-   one another without passing through a transformer.
+   one another without passing through a transformer. [Tool] It is read
+   from the drawing and not from the switching state: every branch other
+   than a transformer is passed, a breaker drawn open included, and no
+   transformer is passed, whatever its role.
 7. *Connected* means joined by conducting branches. A device drawn open
    conducts nothing. A transformer of role `uat` conducts nothing either:
    its windings are not joined, and each winding stays attached to its own
@@ -356,7 +359,8 @@ every other function from the crate `libm` at the version pinned in
    summed by the relay; their CT ratios must be equal, otherwise the
    element is not supported (`summed-inputs-different-ratio`, sections 5.1
    and 11.4). A voltage input takes one VT; a second VT on it raises
-   `signal-wiring-invalid`.
+   `signal-wiring-invalid`. Two signal edges between the same secondary
+   and the same input are one wire: the CT or VT is counted once.
 3. The signal edges are the only statement of which instrument transformer
    feeds which input. Elements name inputs, never CTs or VTs.
 
@@ -382,6 +386,29 @@ applies:
 `signal-wiring-invalid` is also raised, on the input, for a second VT wired
 to one voltage input (section 3.2, item 2): that is a defect of the input,
 not of one edge.
+
+An edge that raises an edge diagnostic joins nothing and wires nothing.
+What the connection that is then missing does to the network is reported
+by the rules that read the network (`generating-unit-not-connected`,
+`ct-not-in-series`, a relay input without a CT or VT).
+
+*The elements an edge diagnostic concerns* [Tool] (section 18, "by the
+place of the input named in `at`"). An edge is on the record of an element
+when one of its ends that exists is
+
+- the relay of the element or the breaker of its trip unit; where that end
+  is an input of the relay, only for the elements that read the input
+  (section 5.1, item 1);
+- or a CT or a VT wired to an input that the element reads.
+
+The diagnostic is listed on every such element, which is `Incomplete`. An
+edge on the record of no element is listed once in
+`Evaluation.diagnostics`. A second VT on a voltage input concerns the
+elements that read that input.
+
+Of two nodes with one id (`duplicate-id`, section 18) an edge names the
+first in file order, as section 7, item 1, reads the lists of units. The
+second keeps its terminals and is joined to nothing; the Error stands.
 
 ## 4. Equipment
 
@@ -529,6 +556,19 @@ A generating unit that reaches the grid only through a transformer of role
 item 2): where the unit exports through that transformer, its role is
 `gsu`.
 
+[Tool] `transformer-role-suspect` is a Warning at `component.role` of the
+transformer. It concerns no element and is listed once in
+`Evaluation.diagnostics`. *Behind a transformer* is read as *behind* a cut
+(section 5.3): the branch of the transformer is removed from the study
+network, and behind it are the parts without a grid symbol that hold one
+of its terminals, where another of its terminals lies in a grid part. The
+three checks are then: a generating unit has port `t` behind a transformer
+of role `other`; another transformer of role `gsu` has a terminal behind a
+transformer of role `collector`; port `hv` or `w1` of a transformer of role
+`gsu` lies behind it while another of its windings is in a grid part. A
+transformer none of whose windings reaches a grid symbol has no position
+that its role could contradict, and raises nothing.
+
 *Port names and rated voltages.* Port `hv` of a two-winding transformer
 and winding `w1` of a three-winding transformer are its high-voltage side:
 "high-voltage port", "high-voltage terminal" and "low-voltage port" in this
@@ -611,7 +651,10 @@ them (section 20.3).
 3. Several CTs on one input are paralleled ahead of the relay. They must
    have the same primary rating, secondary rating and connection
    (`summed-ct-ratio-mismatch`). The input then measures the sum of their
-   currents with that common ratio.
+   currents with that common ratio. [Tool] The ratings are compared as
+   entered: any difference is a mismatch. A rating or a connection that is
+   not entered is not compared; it is a missing input where an option
+   reads it (section 11).
 4. Several inputs named by one element are summed by the relay: for example
    the CTs of the two breakers that feed a line or a transformer from a
    breaker-and-a-half or ring bus, each CT on its own input. Each input has
@@ -624,7 +667,9 @@ them (section 20.3).
    differ, the element is `NotSupported`, reason
    `summed-inputs-different-ratio` (sections 1.3 and 16.3) [Tool: the tool
    converts a setting through one ratio; how a relay scales inputs of
-   different ratios before it adds them is not modelled]. The first input
+   different ratios before it adds them is not modelled]. A ratio that
+   cannot be formed because a rating is not entered is not compared
+   (section 16.3, rule 6). The first input
    named is the *reference input* of the element; section 11.4 gives the
    conversion of its settings.
 5. The element of a trip unit measures the current through its own breaker.
@@ -657,7 +702,8 @@ them (section 20.3).
    terminals in one electrical node, raises `ct-not-in-series`. The one
    exception is the end of a neutral chain: the neutral point is not drawn,
    so a neutral-side CT may have one primary terminal that is not
-   connected.
+   connected. A primary terminal is *not connected* when its electrical
+   node holds no other terminal.
 4. Port `n` carries neutral-side CTs and nothing else. When the neutral
    chain of a unit holds any other terminal (a breaker, a bus, a line, a
    transformer, a shunt, port `t` of a unit, port `n` of another unit), no
@@ -879,7 +925,14 @@ Further rules:
    within *behind*, without passing through a transformer of role `gsu`
    raises `no-gsu-on-path` (Error; `Incomplete`).
 3. Two transformers of role `gsu` in series between a unit of `B` and the
-   grid raise `two-gsu-in-series` (Error; `Incomplete`).
+   grid raise `two-gsu-in-series` (Error; `Incomplete`). [Tool] The
+   transformers are counted on the path that passes the fewest of them:
+   from the unit to the cut within *behind*, and from the relay location
+   node to a grid symbol with the cut in place. In the class
+   `interconnection` the Error is raised for two or more between a unit of
+   `B` and the cut; on the generator side for one or more between a unit of
+   `B` and the cut, or for two or more between the relay location node and
+   a grid symbol.
 
    Both are Errors of the derivation (section 18). The message says which
    role to change. A self-contained override sets them aside (section
@@ -936,6 +989,19 @@ Further rules:
    `ct-vt-different-voltage-level` (`Incomplete`). A VT in the same voltage
    level but not in the electrical node of a cut terminal raises
    `vt-on-other-bus` (Info).
+3. [Tool] The voltage level of the relay location node is that of every
+   node of `T` (section 5.1, item 6). The check of item 2 is therefore made
+   for every element whose cut is made, also where the element has no relay
+   location node (rows 1 to 3 of section 6): a transformer between the VT
+   and the CTs is a defect of the element's own record wherever the
+   element is. Where no cut is made the check is not made. A VT whose
+   primary is connected to nothing is in the voltage level of no CT and
+   raises `ct-vt-different-voltage-level`. The cut terminals are the nodes
+   of `T`; for a neutral-side CT that is the node of port `t` of its unit.
+4. An element that needs no VT (item 1) and names a voltage input: the id
+   is checked as section 5.1, item 1, says, and the VT wired to the input
+   is reported with the element. No VT is required of it, and item 2 is not
+   applied.
 
 ## 6. Application by location
 
@@ -1884,7 +1950,10 @@ node is defined in section 5.4, item 5: the electrical nodes that can be
 reached from it on the study network, the cut not made, without passing
 through a transformer of role `gsu`. The *low-voltage terminals* of a GSU
 are `lv` of a two-winding transformer and, of a three-winding transformer,
-the windings other than the one on the path to the grid. The set `G` of
+the windings other than the one on the path to the grid. [Tool] Where a
+three-winding transformer of `G` is not on the path to the grid of the
+element (section 5.5), that winding is `w1`, its high-voltage side by the
+port names (section 4.2). The set `G` of
 transformers and the *calculation zone* are found together:
 
 1. The calculation zone starts as the generator zone of the relay location
@@ -2153,6 +2222,14 @@ different values.
 | --- | --- |
 | 1c, 2c, 7c, 8c, 9c | `generatorBus` |
 | 14b, 15b, 16b | `gsuHighSide` when the high-voltage terminal of a GSU is reached from the cut without passing through a line (below); `remoteEndOfLine` otherwise [Tool] |
+
+[Tool] `Derivation.simulationLocation` follows the class of the location
+and not the options of the cell: `generatorBus` for every element of class
+`generatorSide`, `gsuHighSide` or `remoteEndOfLine` for every element of
+class `interconnection`, also where the application has no option with a
+simulated voltage (`interconnectionAsync`, `asyncGenerator`, `gsuAsync`).
+It is empty for every other class and for an element without a *behind*
+(section 8.1; section 16.4, rule 8).
 
 *Reached without passing through a line.* The test is made on *behind*
 (section 5.3), the cut in place, with the branch of every `line` removed.
@@ -4582,7 +4659,14 @@ Three further counts:
    the Errors of the derivation that a self-contained override sets aside
    stay among them. The diagnostics of a list stand in the order Errors,
    Warnings, Infos, and within one severity in the order in which they
-   were raised.
+   were raised. The diagnostics of sections 3 to 7 are raised for an
+   element in this order: those of its inputs, its CTs and its VT (sections
+   5.1, 5.2 and 5.7); the defects of the drawing on its record (section
+   3.3); `generating-unit-not-connected`; `transformer-role-missing`;
+   `transformer-winding-order`; the Errors of the table of section 6 and
+   of section 5.5; those of the operating configurations (section 7);
+   `open-device-bounds-element`; then those of its override (section
+   16.4).
 3. Nothing that a consumer needs is held in free text alone. Codes are
    closed sets (section 16.2); kinds, roles and classes are enumerations
    (`ReactiveSummary.kind` is the `ReactiveKind` of the device); the
@@ -4884,6 +4968,38 @@ Scope of every code:
 | **Basis record** | | |
 | `basis-note-stale` | Warning | A note of the user on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current. |
 | `user-assumption-incomplete` | Warning | An assumption of the user has no statement, no author or no date; it is printed as incomplete. |
+
+*Place of the diagnostics of the diagram and of the derivation* [Tool].
+`at` and `related` of the codes that sections 3 to 7 raise, where the
+section that raises a code does not give them. "The element" is the
+element as a whole (target `element`, empty path); "the unit", "the CT",
+"the VT" and "the edge" are that object as a whole.
+
+| For | `at` | `related` |
+| --- | --- | --- |
+| an edge diagnostic of section 3.3 | the edge | none |
+| a second VT on a voltage input (`signal-wiring-invalid`) | `component.inputs[n]` of the relay | the VTs wired to the input |
+| the code `relay-input-unknown` | `currentInputs[n]` or `voltageInput` of the element | none |
+| the code `summed-ct-ratio-mismatch`, CTs on one input | `component.inputs[n]` of the relay | those CTs |
+| the code `summed-ct-ratio-mismatch`, connections of summed inputs | `currentInputs` of the element | the CTs of the cut |
+| the code `summed-cts-different-voltage-level` | `currentInputs` of the element | the CTs of the cut |
+| the code `ct-not-in-series` | the CT | none |
+| the code `ct-vt-different-voltage-level` | the VT | the devices of the cut |
+| the code `vt-on-other-bus` | the VT | none |
+| the code `generating-unit-not-connected` | the unit | section 5.4, item 2 |
+| the codes `transformer-role-missing` and `transformer-role-suspect` | `component.role` of the transformer | none |
+| the code `transformer-winding-order` | `component.hvKv`; `component.w1.ratedKv` of a three-winding transformer | none |
+| the code `no-grid-node` | `nodes` of the project (section 19.2) | none |
+| the codes `no-path-to-transmission` and `two-gsu-in-series` | the element | none |
+| the code `no-gsu-on-path` | the element | the units of `B` that reach the cut without passing a transformer of role `gsu` |
+| the code `open-device-bounds-element` | the element | section 5.4, item 3 |
+| the code `no-configuration-with-unit-behind` | the element | the units in effect (section 16.4) |
+| the code `aggregate-configuration-not-evaluated` | `operatingConfigurations` of the project | section 7, item 14 |
+| the code `unit-never-in-service` | the unit | none |
+
+`no-grid-node` is listed once in `Evaluation.diagnostics` where the project
+has protective elements and no grid symbol and the cut of none of them is
+made (every element disabled, or none with its inputs in order).
 
 Messages of `load_project` (section 20) are not diagnostics: `unknown-field`,
 `migration-note` and `display-value-reset` are returned with the loaded

@@ -1072,10 +1072,11 @@ fn plant_at_the_bounds(dependent: bool) -> Value {
 /// grows with the square of the combinations, far above the times seen.
 #[test]
 fn the_time_the_layers_take() {
-    let largest = (case_projects().into_iter())
-        .find(|(name, _)| *name == "scope-f-2x1")
-        .expect("the case")
-        .1;
+    // The largest case: the most nodes, then the most edges.
+    let count = |project: &Value, key: &str| project[key].as_array().map_or(0, Vec::len);
+    let (largest_name, largest) = (case_projects().into_iter())
+        .max_by_key(|(_, project)| (count(project, "nodes"), count(project, "edges")))
+        .expect("a case");
     // The elements toward the transformer and on its high side have the
     // eight units behind them: every combination with a unit in service.
     // An element at one unit has the eight among its relevant units, for
@@ -1083,7 +1084,7 @@ fn the_time_the_layers_take() {
     // its own unit in service (architecture 7, items 7 and 8): 2^7, and
     // one fewer for the unit that does not run alone.
     let plants = [
-        ("scope-f-2x1", largest, None),
+        (largest_name, largest, None),
         (
             "8 units in 8 groups",
             plant_at_the_bounds(false),

@@ -746,7 +746,9 @@ pub struct Derivation {
     /// where the derivation did not reach the table.
     pub application_rule: Option<u8>,
     /// `location` a simulation result must have to be used by this element
-    /// (architecture 8.7). `None` where no simulation option exists.
+    /// (architecture 8.7). It follows the class of the location: `None`
+    /// for every class but `generatorSide` and `interconnection`, and for
+    /// an element without a *behind*.
     pub simulation_location: Option<SimulationLocation>,
     /// Nominal voltage at the relay location, with the node it was read
     /// from.
