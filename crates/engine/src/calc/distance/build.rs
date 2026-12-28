@@ -636,27 +636,20 @@ fn apart_edges((a, b): (Point, Point), (c, d): (Point, Point)) -> Meeting {
     let (sc, sd) = (side(a, b, c), side(a, b, d));
     let (sa, sb) = (side(c, d, a), side(c, d, b));
     if sc * sd < 0 && sa * sb < 0 {
-        Meeting::Cross
-    } else if sc == 0 && sd == 0 {
-        // The second edge lies on the line of the first.
-        on_one_line((a, b), (c, d))
-    } else if sa == 0 && sb == 0 {
-        on_one_line((c, d), (a, b))
-    } else if sc * sd > 0 || sa * sb > 0 {
-        // Both ends of one edge strictly on one side of the other.
-        Meeting::Apart
-    } else {
-        // An end of one edge on the line of the other, between its ends.
-        Meeting::Touch
+        return Meeting::Cross;
     }
-}
-
-/// Two edges of which the second lies on the line of the first: they touch
-/// when their parts of the line overlap or meet.
-fn on_one_line((a, b): (Point, Point), (c, d): (Point, Point)) -> Meeting {
-    let ab = b.minus(a);
-    let (tc, td) = (ab.dot(c.minus(a)), ab.dot(d.minus(a)));
-    if tc.max(td) >= 0.0 && tc.min(td) <= ab.dot(ab) {
+    // Without crossing, two edges meet only where an end of one lies on
+    // the other: on its line and not beyond its ends.
+    let on_edge = |(from, to): (Point, Point), on_line: i8, p: Point| {
+        let along = to.minus(from);
+        let at = along.dot(p.minus(from));
+        on_line == 0 && at >= 0.0 && at <= along.dot(along)
+    };
+    if on_edge((a, b), sc, c)
+        || on_edge((a, b), sd, d)
+        || on_edge((c, d), sa, a)
+        || on_edge((c, d), sb, b)
+    {
         Meeting::Touch
     } else {
         Meeting::Apart

@@ -38,8 +38,10 @@ pub const MAGNITUDE_RANGE: (f64, f64) = (1.0e-50, 1.0e50);
 const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 
 /// Bound on the rounding of a distance along a ray, as a multiple of the
-/// largest distance of a point of the shape as set from the origin
-/// (`Characteristic::extent`).
+/// largest distance from the origin of what the shape is drawn from
+/// ([`Characteristic::reach_rounding`]): a point of the shape as set
+/// (`Characteristic::extent`) and, for a lens, a point of the two circles
+/// it is cut from, which reach farther than the lens.
 ///
 /// A crossing of the ray with the outline is formed from the coordinates
 /// of the shape, and its error is a few units in the last place of those
@@ -50,16 +52,17 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// again. Where the reach is of the size of the shape this is a relative
 /// error of some `1e-15` and nothing; where the reach is far smaller than
 /// the shape (a thin polygon through the origin, a lens with a comparator
-/// angle next to 1 or 179 degrees, a ray almost at a right angle to the
-/// maximum torque angle of a mho) it exceeds the one part in `10^12` of
+/// angle next to 1 degree, a ray almost at a right angle to the maximum
+/// torque angle of a mho) it exceeds the one part in `10^12` of
 /// architecture 10.2 and can fall on either side of a limit.
 ///
 /// The comparison with a limit is therefore made with the reach at the
 /// upper end of this bound, and two intervals nearer to each other than
 /// the bound are one (architecture 12.2). Compared with exact arithmetic
 /// on the entered values, the largest error of a reach found was below
-/// one unit in the last place of the extent; 16 are taken. For a shape of
-/// ordinary proportions this adds some `4e-15` of the reach to it.
+/// two units in the last place of that distance; 16 are taken. For a
+/// shape of ordinary proportions this adds some `4e-15` of the reach to
+/// it.
 pub(super) const REACH_ROUNDING: f64 = 16.0 * f64::EPSILON;
 
 /// Checks an angle argument.
@@ -211,9 +214,25 @@ impl Characteristic {
     }
 
     /// The bound on the rounding of a distance along a ray
-    /// ([`REACH_ROUNDING`]), in the ohms of the characteristic.
+    /// ([`REACH_ROUNDING`]), in the ohms of the characteristic: 16 units in
+    /// the last place of the largest distance from the origin of what the
+    /// shape is drawn from. That is the extent of the shape as set; for a
+    /// lens it is the farthest point of its two circles, whose centres and
+    /// radii a crossing is formed from and which are 29 times the length
+    /// of the lens at a comparator angle of 1 degree.
     pub(super) fn reach_rounding(&self) -> f64 {
-        REACH_ROUNDING * self.extent
+        let drawn_from = match &self.shape {
+            Shape::Round {
+                kind: Round::Lens,
+                discs,
+                ..
+            } => discs
+                .iter()
+                .map(|disc| disc.center().norm() + disc.radius())
+                .fold(self.extent, f64::max),
+            _ => self.extent,
+        };
+        REACH_ROUNDING * drawn_from
     }
 
     /// The comparison of architecture 12.2 step 3 for the limit `limit`
@@ -222,7 +241,8 @@ impl Characteristic {
     ///
     /// ```text
     /// rho_upper      = rho_max + 16 units in the last place of the largest
-    ///                  distance of the shape as set from the origin
+    ///                  distance from the origin of the shape as set (for a
+    ///                  lens: of the two circles it is cut from)
     /// margin_percent = 100 x (|Z_lim| - rho_upper) / |Z_lim|,
     ///                  0 when smaller than 1e-10 in magnitude
     /// met            = margin_percent > 0

@@ -4231,10 +4231,10 @@ fn settings_out_of_range_are_invalid_inputs() {
             "{reach}"
         );
     }
-    for angle in [0.0, 90.0, -30.0] {
+    for angle in [0.0, 90.000_000_000_000_01, -30.0] {
         assert_eq!(
             invalid_reason(&rr(3.0, angle), F::LoadEncroachmentAngleDeg),
-            out_of(0.0, false, 90.0, false),
+            out_of(0.0, false, 90.0, true),
             "{angle}"
         );
     }
@@ -4453,7 +4453,7 @@ fn shape_far_larger_than_the_limit() {
     // of these proportions shows in the eighth digit of the margin.
     let cmp = c.compare_with_limit(58.7, 10.0).unwrap();
     assert!(!cmp.met);
-    assert_close(c.extent, 57_299_869.0, 1.0);
+    assert_close(c.extent, 57_299_688.0, 1.0);
     assert_close(
         cmp.margin_percent,
         margin_at_upper_end(&c, 20.647_337_607_520_69, 10.0),
@@ -5573,4 +5573,453 @@ fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
     // 4603 of 4654 when this was written; the other 51 were looked at one
     // by one: strips of blinders a few millionths of a degree wide.
     assert!(found_for_yes * 100 >= yes * 97, "{found_for_yes} of {yes}");
+}
+
+// ---------------------------------------------------------------------------
+// What double precision cannot tell: the reach (architecture 12.2)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn reach_far_smaller_than_the_shape_is_compared_at_the_upper_end_of_its_rounding() {
+    // A polygon 100000 ohm long and 2e-6 ohm wide through the origin. The
+    // ray at 90 degrees crosses it within 1.2e-6 ohm; the crossing is
+    // formed from corners of 50000 ohm, whose last place is 7e-12 ohm. In
+    // exact arithmetic on the doubles of the corners (Python fractions)
+    // the ray leaves at 1.1666670616222707e-6 ohm; the kernel computes
+    // 1.1666655540271863e-6 ohm, 1.3 parts in a million less. A limit
+    // between the two was met with a margin of +4.8e-5 % while the reach
+    // of the element as entered is above it.
+    let sliver = polygon(&[
+        (-30_000.0, -40_000.000_001),
+        (30_000.000_001, 40_000.0),
+        (30_000.0, 40_000.000_001),
+        (-30_000.000_001, -40_000.0),
+    ]);
+    let c = built(&sliver);
+    let exact = 1.166_667_061_622_270_7e-6;
+    let limit = 1.166_666_110_345_537_6e-6;
+    let cmp = c.compare_with_limit(90.0, limit).unwrap();
+    assert!(cmp.ray.reach < limit && limit < exact, "{cmp:?}");
+    assert!(!cmp.met, "{cmp:?}");
+    assert!(cmp.margin_percent < 0.0, "{cmp:?}");
+    assert!(cmp.operates_at_limit, "{cmp:?}");
+    // The reach at the upper end of its rounding is not below the reach
+    // of exact arithmetic, and the margin is formed with it: 16 units in
+    // the last place of 50000 ohm are 1.8e-10 ohm, 0.015 % of this limit.
+    assert_close(c.extent, 50_000.0, 1.0e-5);
+    assert!(cmp.ray.reach + 16.0 * f64::EPSILON * c.extent >= exact);
+    assert_eq!(
+        cmp.margin_percent,
+        margin_at_upper_end(&c, cmp.ray.reach, limit)
+    );
+    assert_close(cmp.margin_percent, -0.015_178, 1.0e-5);
+    // A limit clear of the rounding is met.
+    assert!(c.compare_with_limit(90.0, 1.2e-6).unwrap().met);
+
+    // A lens of 416907 ohm with a comparator angle of 1 degree, the
+    // smallest: its two circles have a radius of 11.9 million ohm, and
+    // the ray at 89 degrees leaves it at 0.8137823279883450 ohm (own
+    // calculation with 70-digit decimals from the sentence of
+    // architecture 12.1). The kernel computes 0.8137823279729739 ohm,
+    // 1.9e-11 of it less, and a limit of 0.8137823279806594 ohm was met
+    // with a margin of +9.4e-10 %.
+    let thin = lens(416_907.0, 1.588_47e-6, 90.0, 1.0);
+    let c = built(&thin);
+    let exact = 0.813_782_327_988_345;
+    let limit = 0.813_782_327_980_659_4;
+    let cmp = c.compare_with_limit(89.0, limit).unwrap();
+    assert!(cmp.ray.reach < limit && limit < exact, "{cmp:?}");
+    assert!(!cmp.met, "{cmp:?}");
+    assert!(cmp.margin_percent < 0.0, "{cmp:?}");
+    // The bound of a lens is taken of its circles, which reach
+    // 416907 x (1 + 1 / sin 1 deg) / 2 ... 2.4e7 ohm from the origin: 16
+    // units in the last place of that are 8.5e-8 ohm.
+    let pad = (limit - cmp.ray.reach) - cmp.margin_percent / 100.0 * limit;
+    assert!(pad > 16.0 * f64::EPSILON * 2.3e7 && pad < 16.0 * f64::EPSILON * 2.5e7);
+    assert!(cmp.ray.reach + pad >= exact);
+
+    // A shape of ordinary proportions: the upper end of the rounding is
+    // 16 units in the last place of its size, and a margin that is not 0
+    // moves by less than one part in 10^12 of the limit.
+    let c = built(&mho(7.793, 0.0, 85.0));
+    let cmp = c.compare_with_limit(58.700_602_135, 6.986_544_585_6).unwrap();
+    assert!(cmp.met);
+    let plain = compare(Requirement::Below, cmp.ray.reach, 6.986_544_585_6).unwrap();
+    assert!(plain.margin_percent > cmp.margin_percent);
+    assert!(plain.margin_percent - cmp.margin_percent < 1.0e-10);
+}
+
+#[test]
+fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
+    // Architecture 12.2 step 1: where the ray leaves a convex polygon
+    // through a corner there is one interval. The corner and the crossing
+    // of the edge that ends there are computed a few units in the last
+    // place apart ([0, 9.638464608017191] and the point 9.638464608017193
+    // for the first polygon); two intervals nearer to each other than the
+    // rounding of a distance along the ray are one. The angles are those
+    // of the corners (own calculation, atan2 in Python).
+    for (points, theta, corner) in [
+        (
+            [(4.3, 5.1), (-1.7, 4.9), (-4.9, -8.3), (2.2, -6.8)],
+            -120.555_964_275_507_76,
+            (-4.9, -8.3),
+        ),
+        (
+            [(2.8, 4.4), (-1.4, 6.0), (-3.1, -7.4), (2.9, -2.0)],
+            103.134_022_306_396_33,
+            (-1.4, 6.0),
+        ),
+        (
+            [(2.8, 4.4), (-1.4, 6.0), (-3.1, -7.4), (2.9, -2.0)],
+            -112.729_732_079_944_7,
+            (-3.1, -7.4),
+        ),
+        (
+            [(6.4, 2.3), (-8.3, 7.4), (-3.1, -3.2), (6.7, -2.8)],
+            138.280_880_772_609_4,
+            (-8.3, 7.4),
+        ),
+    ] {
+        let t = ray(&polygon(&points), theta);
+        let distance = Point::new(corner.0, corner.1).norm();
+        assert_eq!(t.intervals.len(), 1, "{points:?}: {t:?}");
+        assert_eq!(t.intervals[0][0], 0.0);
+        assert_close(t.reach, distance, 4.0 * f64::EPSILON * distance);
+    }
+    // Intervals that are apart stay apart: the tooth of
+    // `ray_through_a_corner_of_a_polygon`, whose tip the ray touches 3 ohm
+    // beyond the body, and a gap of a millionth of the size of the shape.
+    let t = ray(&polygon(&TOOTH), 0.0);
+    assert_eq!(t.intervals, vec![[0.0, 2.0], [5.0, 5.0]]);
+    let notched = polygon(&[
+        (-1.0, -1.0),
+        (10.0, -1.0),
+        (10.0, 1.0),
+        (5.000_005, 1.0),
+        (5.000_005, -0.5),
+        (5.0, -0.5),
+        (5.0, 1.0),
+        (-1.0, 1.0),
+    ]);
+    let t = ray(&notched, 0.0);
+    assert_intervals(&t.intervals, &[(0.0, 5.0), (5.000_005, 10.0)], 1.0e-12);
+}
+
+#[test]
+fn export_question_is_the_same_with_every_factor_the_kernel_accepts() {
+    // Whether an element operates for exported power when it is reversed
+    // is a property of the shape and not of the ratios of the plant. A
+    // circle wholly behind the relay (diameter 2, from 6 to 4 behind the
+    // origin on the line at 70 degrees) does; the kernel formed a length
+    // to the fourth power on the way, which left double precision for a
+    // factor below 1e-81 or above 1e76 and turned the answer to "no".
+    // Every factor the kernel accepts gives the answer of the factor 1.
+    let behind = [
+        mho_diameter(2.0, -6.0, 70.0),
+        lens_diameter(2.0, -6.0, 70.0, 60.0),
+        lens_diameter(2.0, -6.0, 70.0, 120.0),
+        polygon(&[(-1.0, -1.0), (-3.0, -1.0), (-2.0, -4.0)]),
+        quad(1.0, 3.0, 2.0, 80.0),
+    ];
+    let ahead = [
+        mho_diameter(2.0, 4.0, 70.0),
+        lens_diameter(2.0, 4.0, 70.0, 60.0),
+        polygon(&[(1.0, 1.0), (3.0, 1.0), (2.0, 4.0)]),
+    ];
+    let mut accepted = 0;
+    // Every power of ten that is a double greater than zero.
+    for exponent in -323..=308 {
+        let factor: f64 = format!("1e{exponent}").parse().unwrap();
+        for (shapes, expected) in [(&behind[..], true), (&ahead[..], false)] {
+            for s in shapes {
+                assert_eq!(built(s).operates_for_export_when_reversed(), expected);
+                match characteristic(s, factor) {
+                    Ok(c) => {
+                        accepted += 1;
+                        assert_eq!(
+                            c.operates_for_export_when_reversed(),
+                            expected,
+                            "factor {factor:e}, {s:?}"
+                        );
+                    }
+                    Err(DistanceError::Argument { argument, problem }) => {
+                        assert_eq!(argument, Argument::Factor, "factor {factor:e}");
+                        assert_eq!(problem, ArgumentProblem::NotRepresentable);
+                        assert!(!(1.0e-50..=1.0e50).contains(&factor), "{factor:e}");
+                    }
+                    Err(other) => panic!("factor {factor:e}: {other:?}"),
+                }
+            }
+        }
+    }
+    // The factors from 1e-50 to 1e50, eight shapes each.
+    assert_eq!(accepted, 101 * 8);
+    // The circle behind the relay is reached along the ray at 250 degrees
+    // at the ends of the range too: 6 ohm times the factor.
+    for factor in [1.0e-50, 1.0e50] {
+        let c = characteristic(&behind[0], factor).unwrap();
+        assert_close(c.ray_test(250.0).unwrap().reach / factor, 6.0, 1.0e-12);
+    }
+}
+
+#[test]
+fn polygon_rule_is_decided_on_the_points_as_entered_whatever_the_factor() {
+    // Architecture 19.3 item 4 is a rule on the polygon as it is entered.
+    // The corner (0.2, 0.6) lies on the edge from (0, 0) to (0.3, 0.9) as
+    // entered; as doubles it lies 1e-17 ohm beside it, on one side with
+    // one factor to primary ohms and on the other with another, and the
+    // same polygon was built with the factors 1, 0.1 and 0.04, refused as
+    // touching with 25 and as crossing with others. The side of an edge
+    // on which a corner lies is now decided on the entered points with
+    // the bound of the area (architecture 12.2).
+    let factors = [
+        1.0,
+        0.1,
+        0.04,
+        25.0,
+        7.0,
+        20.0 / 3.0,
+        137.035_999,
+        1.0e-50,
+        1.0e50,
+    ];
+    let touching: [&[(f64, f64)]; 4] = [
+        &[(0.0, 0.0), (0.3, 0.9), (1.0, 0.0), (0.2, 0.6)],
+        &[
+            (0.125, 0.175),
+            (0.125, 0.075),
+            (-0.075, 0.275),
+            (0.225, -0.025),
+        ],
+        &[(1.0, -3.3), (8.2, 12.0), (10.0, 10.5), (1.8, -1.6), (5.9, -5.0)],
+        // The first of them 1000 ohm away from the origin.
+        &[
+            (1000.0, 1000.0),
+            (1000.3, 1000.9),
+            (1001.0, 1000.0),
+            (1000.2, 1000.6),
+        ],
+    ];
+    for points in touching {
+        for factor in factors {
+            assert_eq!(
+                invalid_reason_with(&polygon(points), factor, DistanceField::Polygon),
+                Some(InvalidReason::PolygonEdgesTouch {
+                    first_edge: 0,
+                    second_edge: 2
+                }),
+                "{points:?} with the factor {factor:e}"
+            );
+        }
+    }
+    // A polygon whose corners are clear of its edges is built with every
+    // factor, and its corners are the entered ones times the factor.
+    let simple = [
+        (0.0, 0.0),
+        (0.7, 0.0),
+        (0.7, 0.7),
+        (0.1, 0.3),
+        (0.3, 0.9),
+        (0.0, 0.9),
+    ];
+    for factor in factors {
+        let c = characteristic(&polygon(&simple), factor)
+            .unwrap_or_else(|e| panic!("factor {factor:e}: {e:?}"));
+        let Shape::Polygon(corners) = &c.shape else {
+            panic!("no polygon");
+        };
+        assert_eq!(corners.len(), 6);
+        for (corner, entered) in corners.iter().zip(simple) {
+            assert_eq!((corner.r, corner.x), (entered.0 * factor, entered.1 * factor));
+        }
+    }
+    // The edges of the reason are counted by the points as entered, also
+    // where a point is entered twice: the corner (0.2, 0.6) is the point 4.
+    assert_eq!(
+        invalid_reason(
+            &polygon(&[(0.0, 0.0), (0.3, 0.9), (0.3, 0.9), (1.0, 0.0), (0.2, 0.6)]),
+            DistanceField::Polygon
+        ),
+        Some(InvalidReason::PolygonEdgesTouch {
+            first_edge: 0,
+            second_edge: 3
+        })
+    );
+    // Edges on one line that do not reach each other do not touch: a
+    // comb whose two teeth end on the line X = 2.
+    let comb = [
+        (0.0, 0.0),
+        (5.0, 0.0),
+        (5.0, 2.0),
+        (4.0, 2.0),
+        (4.0, 1.0),
+        (1.0, 1.0),
+        (1.0, 2.0),
+        (0.0, 2.0),
+    ];
+    for factor in factors {
+        assert!(characteristic(&polygon(&comb), factor).is_ok(), "{factor:e}");
+    }
+    // Coordinates whose products leave double precision when they are
+    // multiplied by the smallest factor (4e-190 ohm, 1.6e-379 square ohm):
+    // no area is left, and the polygon is refused.
+    let tiny = [(0.0, 0.0), (4.0e-140, 0.0), (0.0, 4.0e-140)];
+    assert!(characteristic(&polygon(&tiny), 1.0).is_ok());
+    assert_eq!(
+        invalid_reason_with(&polygon(&tiny), 1.0e-50, DistanceField::Polygon),
+        Some(InvalidReason::PolygonHasNoArea)
+    );
+}
+
+#[test]
+fn area_that_cannot_be_told_from_zero_is_bounded_by_n_plus_1_units() {
+    // Architecture 12.2: the area counts as none when its magnitude is at
+    // most (n + 1) units in the last place of the sum of the magnitudes
+    // of its products. The triangle (0.1, 0.3), (0.2, x), (0.3, 0.9) in
+    // the operations of the kernel (own calculation in Python, the same
+    // doubles): with x = 0.600000000000003 the area is 3.88 units of that
+    // sum and with x = 0.6000000000000031 it is 4.03 units; n + 1 = 4.
+    let triangle = |x: f64| polygon(&[(0.1, 0.3), (0.2, x), (0.3, 0.9)]);
+    for x in [0.6, 0.600_000_000_000_002_5, 0.600_000_000_000_003] {
+        assert_eq!(
+            invalid_reason(&triangle(x), DistanceField::Polygon),
+            Some(InvalidReason::PolygonHasNoArea),
+            "{x}"
+        );
+    }
+    for x in [0.600_000_000_000_003_1, 0.600_000_000_000_005, 0.61] {
+        assert!(characteristic(&triangle(x), 1.0).is_ok(), "{x}");
+    }
+}
+
+#[test]
+fn max_reach_at_mta_is_none_where_the_reverse_reach_equals_a_limit() {
+    // Architecture 12.2, case 3 at zero: mho 6 ohm with a reverse reach of
+    // 7.5 ohm at 85 degrees. On the ray at 265 degrees (d = 180 degrees) a
+    // limit of 7.5 ohm gives z + o cos d = 0: the reverse reach alone
+    // reaches the limit and no forward reach meets it, whatever the other
+    // ray would allow (20 ohm at 85 degrees: the formula gives 20).
+    let c = built(&mho(6.0, 7.5, 85.0));
+    assert_eq!(
+        c.max_reach_at_mta(&[on_ray(265.0, 7.5), on_ray(85.0, 20.0)])
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        c.max_reach_at_mta(&[on_ray(85.0, 20.0), on_ray(265.0, 7.5)])
+            .unwrap(),
+        None
+    );
+    // The comparison agrees: the reach along that ray equals the limit.
+    let cmp = c.compare_with_limit(265.0, 7.5).unwrap();
+    assert!(!cmp.met);
+    assert_eq!(cmp.margin_percent, 0.0);
+    // A limit above the reverse reach on that ray sets no bound, and the
+    // other ray gives its value.
+    assert_eq!(
+        c.max_reach_at_mta(&[on_ray(265.0, 7.6), on_ray(85.0, 20.0)])
+            .unwrap(),
+        Some(20.0)
+    );
+}
+
+#[test]
+fn ray_at_the_very_end_of_the_tangent_rounding_meets_the_circle() {
+    // A ray along the unit vector e of the axis and a circle
+    // |P|^2 + across (w . P) + c <= 0 with w at a right angle to e: twice
+    // the distance of the centre from the line of the ray is k = across,
+    // and the ray meets the circle when g - k + rounding is not below 0,
+    // rounding being 10 units in the last place of |along| + |across|
+    // (the tangent question of architecture 12.2). With across = 1 and
+    // g = 1 - 10 units the sum is exactly 0: the ray meets the circle, in
+    // the one point at the distance 0 that the roots of this form give.
+    use super::geom::Disc;
+    let e = Point::new(1.0, 0.0);
+    let at_the_end = Disc::new(1.0, 0.0, 1.0, 0.25, 1.0 - 10.0 * f64::EPSILON, e);
+    assert_eq!(at_the_end.on_ray(0.0, 1.0), Some((0.0, 0.0)));
+    // Half a unit less and it does not.
+    let beyond = Disc::new(1.0, 0.0, 1.0, 0.25, 1.0 - 10.5 * f64::EPSILON, e);
+    assert_eq!(beyond.on_ray(0.0, 1.0), None);
+}
+
+// ---------------------------------------------------------------------------
+// A load region up to the X axis
+// ---------------------------------------------------------------------------
+
+#[test]
+fn load_region_up_to_90_degrees() {
+    // The catalogue admits a `positiveAngleDeg` and an `angleDeg` above 0
+    // and up to 90 degrees (architecture 19.3 item 10): 90 degrees is a
+    // setting of relays, and the region then takes the rays below the
+    // +X axis, which is not part of it. Mho 8 ohm with 6 ohm reverse
+    // offset at 85 degrees reaches the positive root of
+    // rho^2 - 2 cos(85 - theta) rho - 48 = 0: 7.995652096812457 ohm at 90
+    // degrees (own calculation, 50 digits).
+    let s = with_arc(mho(8.0, 6.0, 85.0), 2.0, 90.0, -30.0);
+    for theta in [89.999, 45.0, 0.0, -29.999] {
+        assert_eq!(ray(&s, theta).reach, 2.0, "theta {theta}");
+    }
+    for theta in [90.0, 90.001, 180.0, -30.0, -30.001] {
+        assert!(ray(&s, theta).reach > 2.0, "theta {theta}");
+    }
+    assert_close(ray(&s, 90.0).reach, 7.995_652_096_812_457, 1.0e-12);
+    // From -90 to 90 degrees the region is everything to the right of the
+    // X axis beyond the arc.
+    let s = with_arc(mho(8.0, 6.0, 85.0), 2.0, 90.0, -90.0);
+    for theta in [89.999, 0.0, -89.999] {
+        assert_eq!(ray(&s, theta).reach, 2.0, "theta {theta}");
+    }
+    assert_close(ray(&s, 90.0).reach, 7.995_652_096_812_457, 1.0e-12);
+    assert_close(ray(&s, -90.0).reach, 6.003_262_700_628_966, 1.0e-12);
+    let c = built(&s);
+    assert_finite_plot(&c.plot(c.plot_clip_radius(&[]).unwrap()).unwrap());
+
+    // The resistive reach with an angle of 90 degrees: the region is
+    // R > 3 ohm, whatever X. A ray leaves the operating region where it
+    // crosses that line, at 3 / cos(theta): 3 ohm at 0 degrees, 6 ohm at
+    // 60 degrees; at 80 degrees the line lies at 17.3 ohm, beyond the
+    // circle (7.995652096812457 ohm), and the rays along the X axis are
+    // not blocked anywhere.
+    let s = with_resistive(mho(8.0, 6.0, 85.0), 3.0, 90.0);
+    assert_eq!(ray(&s, 0.0).reach, 3.0);
+    assert_close(ray(&s, 60.0).reach, 6.0, 1.0e-12);
+    assert_close(ray(&s, -60.0).reach, 6.0, 1.0e-12);
+    assert_close(ray(&s, 80.0).reach, 7.995_652_096_812_457, 1.0e-12);
+    assert_close(ray(&s, 90.0).reach, 7.995_652_096_812_457, 1.0e-12);
+    assert_close(ray(&s, -90.0).reach, 6.003_262_700_628_966, 1.0e-12);
+    // The plot: the near boundary is the line R = 3 ohm from one end of
+    // the clip circle to the other, and nothing in it is infinite.
+    let c = built(&s);
+    let clip = c.plot_clip_radius(&[]).unwrap();
+    let plot = c.plot(clip).unwrap();
+    assert_finite_plot(&plot);
+    assert_eq!(plot.load_encroachment.len(), 1);
+    let line = &plot.load_encroachment[0].points;
+    assert_eq!(line.len(), 2);
+    for p in line {
+        assert_eq!(p.r, 3.0);
+        assert_close(p.norm(), clip, 1.0e-12);
+    }
+    // No point of the operating region lies beyond the line.
+    for outline in &plot.operating_region {
+        for p in &outline.points {
+            assert!(p.r <= 3.0 + 1.0e-9, "{p:?}");
+        }
+    }
+    // Above 90 degrees the setting is outside its range.
+    for (settings, field) in [
+        (
+            with_arc(mho(8.0, 6.0, 85.0), 2.0, 90.000_000_000_001, -30.0),
+            DistanceField::LoadEncroachmentPositiveAngleDeg,
+        ),
+        (
+            with_resistive(mho(8.0, 6.0, 85.0), 3.0, 90.000_000_000_001),
+            DistanceField::LoadEncroachmentAngleDeg,
+        ),
+    ] {
+        assert_eq!(
+            invalid_reason(&settings, field),
+            out_of(0.0, false, 90.0, true)
+        );
+    }
 }
