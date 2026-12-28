@@ -2110,7 +2110,9 @@ entered (D7: the provenance includes the case and configuration
 simulated); `location` is the place of the relay (below); `initialMw` is
 at least the sum of `MW_c` (section 7, item 6) of the in-service
 synchronous units behind in the configuration (for rule 3: of the unit
-itself); `configurationId`, when set, is the id of a combination that is
+itself); `maxMvar` is above 0 where a synchronous unit behind is in
+service in the configuration (below, the resources alone);
+`configurationId`, when set, is the id of a combination that is
 evaluated for the element: the id of one of its configurations or of a
 combination that one of them also stands for
 (`ConfigurationSummary.id`, `.alsoStandsFor`, section 7, item 16). An
@@ -2124,7 +2126,9 @@ started from the lower Real Power the user entered for a configuration
 (section 7, item 6) may be used for that configuration, and for no
 configuration in which the units behind the element have a higher sum of
 `MW_c` [owner, 2026-12-24; fixture
-`m11-lower-real-power-in-the-1x1-states`]. An entry whose
+`m11-lower-real-power-in-the-1x1-states`, which holds both: the result
+used for the 1x1, and the same result entered for the 2x1, where it makes
+Option 15b `invalidInputs`]. An entry whose
 `configurationId` names no generated combination, or one that is not
 evaluated for the element (a state of it is de-selected, or it has no
 unit behind the element in service), is not usable, and the message says
@@ -2191,11 +2195,20 @@ that entry is not added: it is the Reactive Power of synchronous units,
 and none is in service [owner, 2026-12-24]. Its `initialMw` is checked
 against a sum of 0 MW. Without an entry for that configuration the option
 is `missingInputs`, as in every other configuration; rule 3 gives none,
-because no synchronous unit is in service. Fixture
+because no synchronous unit is in service. [Tool] A result simulated
+with the resources alone in service holds 0 in `maxMvar` and 0 in
+`initialMw`: no synchronous unit ran in it, and the entry says so. The
+two fields of an entry of `simulations` therefore accept 0 (section 19.3,
+item 11); those of `fieldForcing`, the result of one synchronous unit, do
+not. An entry whose `maxMvar` is 0 is used for no configuration with a
+synchronous unit behind in service: a Reactive Power of 0 would lower
+the criterion there, so the entry is not usable for it
+(`simulation-not-usable`). Fixture
 `m16-hybrid-pairs-with-a-simulated-option` calculates the six pairs with
 a simulated option (7c+10, 8c+11, 9c+12, 14b+17, 15b+18, 16b+19) for a
 configuration with both types in service, one with the synchronous unit
-alone and one with the resources alone.
+alone and one with the resources alone, whose entry holds 0 Mvar and
+0 MW.
 
 ### 8.8 Voltage of every option
 
@@ -4825,7 +4838,7 @@ Scope of every code:
 | `elected-option-not-met-other-option-met` | Warning | The elected option is not met while another available option is met. |
 | `choice-changes-outcome` | Warning | The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each. |
 | `restraint-data-not-entered` | Info | A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked. |
-| `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element. |
+| `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, its Reactive Power is 0 while a synchronous unit is in service, or it names a configuration that is unknown or that is not evaluated for the element. |
 | `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
 | `voltage-solution-infeasible` | Warning | The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side, or so close to it that the voltage cannot be calculated reliably. The option is not available. |
@@ -5217,9 +5230,9 @@ of the only allowed values where there is one.
 | `element` | `voltageControlled` | `function.controlVoltage` | none | 0.001 to 10000000 | none |
 | `element` | every type | `deltaCtConversion.factor` | none | 0.001 to 1000 | 0.5 to 2 |
 | `element` | every type | `deltaCtConversion.angleDeg` | deg | -180 to 180 | none |
-| `element` | every type | `simulations[].maxMvar` | Mvar | 0.000001 to 100000 | none |
+| `element` | every type | `simulations[].maxMvar` | Mvar | 0 to 100000 | none |
 | `element` | every type | `simulations[].coincidentKv` | kV | 0.001 to 10000 | none |
-| `element` | every type | `simulations[].initialMw` | MW | 0.000001 to 100000 | none |
+| `element` | every type | `simulations[].initialMw` | MW | 0 to 100000 | none |
 | `node` | `transformer3W` | `component.w1.ratedKv` | kV | 0.001 to 10000 | none |
 | `node` | `transformer3W` | `component.w1.maxMva` | MVA | 0.000001 to 100000 | none |
 | `node` | `transformer3W` | `component.w2.ratedKv` | kV | 0.001 to 10000 | none |
@@ -5238,7 +5251,10 @@ of the only allowed values where there is one.
     1 mA to 1 000 000 A, where the current of the largest generator bus
     is some tens of kiloamperes; up to ten million units in one
     asynchronous resource. The Reactive Power of a reactive device and
-    the power of a load may be 0, which states that there is none. The
+    the power of a load may be 0, which states that there is none, and
+    so may the Reactive Power and the Real Power of a simulation result
+    entered on an element, which then states that no synchronous unit
+    ran in the simulation (section 8.7). The
     purpose of the bounds is to refuse a slip of the keyboard at its own
     field, and the arithmetic: the ratios `CTR_p`, `VTR_p`, `CTR_i` and
     `VTR_i` of section 11.1, a base impedance and base current of a
@@ -6546,7 +6562,7 @@ by a point that stays or in the table of the points that left.
 | # | Point | Basis record |
 | --- | --- | --- |
 | 9 | The hybrid vector sum is applied by analogy on the generator side away from the GSU: at a relay that has both types of generation behind it and does not carry the whole generator zone. The element receives its verdict with the mark "extends Table 1" (6, rule 3; 9.4). | `hybrid-sum-away-from-gsu` |
-| 10 | In a hybrid application the voltage of the synchronous option is used in every configuration, including one with only asynchronous units in service (9.4). With a simulated option the criterion of that configuration is the asynchronous part alone at the simulated voltage, and the simulated Reactive Power is not added (8.7). Confirmed by the owner on 2026-12-24. | `hybrid-voltage-of-synchronous-option` |
+| 10 | In a hybrid application the voltage of the synchronous option is used in every configuration, including one with only asynchronous units in service (9.4). With a simulated option the criterion of that configuration is the asynchronous part alone at the simulated voltage, and the simulated Reactive Power is not added (8.7). Confirmed by the owner on 2026-12-24. A result simulated with the resources alone holds 0 Mvar and 0 MW, which the two fields of an entry on an element accept; an entry with 0 Mvar is not usable for a configuration with a synchronous unit in service (8.7; 19.3, item 11). | `hybrid-voltage-of-synchronous-option` |
 | 11 | An element on one of several export paths (two generator tie lines, a closed tie between blocks): which generation it is evaluated for is a compliance choice. Under the default, `allConnectedGeneration`, the units connected to the cut by a path that passes through no grid symbol are taken as behind. Units that are connected only through a grid symbol, another plant on the same grid symbol, are not counted. The result extends Table 1 and is marked. Under the option `notEvaluated`, and for every other cut that does not split (transformers in parallel, a mesh on the generator side), the element is `NotSupported`, `parallel-paths` (5.3; 6, rule 6). The earlier rule, which used the lowest voltage of parallel transformer paths, is removed. | choice `parallel-export-paths` |
 | 14 | Trip unit elements use the overcurrent rows (9.2). | `trip-units-in-overcurrent-column` |
 | 16 | Several UATs behind one set of CTs: the limits are summed (9.4). | `uat-limits-summed` |

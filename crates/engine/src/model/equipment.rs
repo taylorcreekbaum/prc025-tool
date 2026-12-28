@@ -96,7 +96,10 @@ pub struct SyncGenerator {
 #[ts(export)]
 pub struct SimulationResult {
     /// Highest Reactive Power achieved during field forcing at `location`,
-    /// Mvar, flowing toward the Transmission system.
+    /// Mvar, flowing toward the Transmission system. On an element, 0 for a
+    /// result simulated with the asynchronous resources alone in service;
+    /// such an entry is used for no configuration with a synchronous unit
+    /// in service (architecture 8.7).
     pub max_mvar: Option<f64>,
     /// Voltage at `location` coincident with `max_mvar`, line-to-line kV
     /// (primary). Per-unit values are not accepted because the standard does
@@ -110,7 +113,9 @@ pub struct SimulationResult {
     pub location: Option<SimulationLocation>,
     /// Real Power output modelled before field forcing, MW. Must be at least
     /// the Real Power basis of the generation it represents (the standard
-    /// simulates at the maximum gross MW capability).
+    /// simulates at the maximum gross MW capability). On an element, 0 for
+    /// a result simulated with the asynchronous resources alone in service
+    /// (architecture 8.7).
     pub initial_mw: Option<f64>,
     /// Where the 0.85 per unit depressed voltage was applied in the
     /// simulation. Documentation only.

@@ -8070,17 +8070,12 @@ fn check_basis_keys(
     // synchronous unit (register entry
     // `hybrid-voltage-of-synchronous-option`).
     let hybrid_voltage = entry("hybrid-voltage-of-synchronous-option");
-    let hybrid = matches!(
-        application,
-        Some(A::GsuHybrid | A::InterconnectionHybrid)
-    );
+    let hybrid = matches!(application, Some(A::GsuHybrid | A::InterconnectionHybrid));
     let synchronous = |id: &str| {
         (project.nodes.iter())
             .any(|n| n.id == id && matches!(n.component, Component::SyncGenerator(_)))
     };
-    let stated_configurations = expectation
-        .get("configurations")
-        .and_then(Value::as_array);
+    let stated_configurations = expectation.get("configurations").and_then(Value::as_array);
     if let (Some(configurations), Some(behind)) = (stated_configurations, &behind) {
         let without_synchronous = configurations.iter().any(|configuration| {
             !strings(&configuration["inService"])
@@ -10942,7 +10937,10 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         ),
         (
             "m15-auxiliary-transformer-of-a-synchronous-condenser",
-            |case| unlist(case, "r-sst-51", "input:transformer-role-other"),
+            |case| {
+                unlist(case, "r-sst-51", "input:transformer-role-other");
+                remove(&mut case["expected"]["basis"], "input:transformer-role-other");
+            },
             "input:transformer-role-other is listed on an element with a winding of a transformer of role other in its part behind, and on no other",
         ),
         (
@@ -11028,6 +11026,276 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// A case of the list, as a value and with its project loaded.
+fn loaded_case(name: &str) -> (Value, Project) {
+    let text = (CASES.iter())
+        .find(|(case, _)| *case == name)
+        .unwrap_or_else(|| panic!("no case {name}"))
+        .1;
+    let case: Value = serde_json::from_str(text).unwrap();
+    let project = load_project(&case["project"].to_string()).unwrap().project;
+    (case, project)
+}
+
+/// The cases of the calculated voltage of a two-winding GSU, read by the
+/// kernels of `calc::xfmr` (architecture 8.4 and 8.5): the impedance of
+/// the entry, the closed form on the flow of the unit, and from the
+/// voltage the limit of Option 2b. The contract of the cases holds their
+/// form; this holds their numbers, their Warning and their Error.
+#[test]
+fn the_cases_of_the_calculated_voltage_are_those_of_the_kernels() {
+    use crate::calc::xfmr::{
+        low_side_voltage_exact, per_unit_power, transformer_impedance, ExactVoltageError,
+        FieldProblem, ImpedanceField,
+    };
+    use crate::result::Unit;
+    enum Outcome {
+        Voltage,
+        NoSolution,
+        Refused,
+    }
+    for (name, outcome) in [
+        (
+            "m17-load-beyond-the-largest-load-of-the-gsu",
+            Outcome::NoSolution,
+        ),
+        ("m18-typical-x-over-r-read-from-the-curve", Outcome::Voltage),
+        (
+            "m19-typical-x-over-r-beyond-the-end-of-the-curve",
+            Outcome::Voltage,
+        ),
+        ("m20-impedance-base-beyond-its-hard-range", Outcome::Refused),
+    ] {
+        let (case, project) = loaded_case(name);
+        let component = |id: &str| {
+            &(project.nodes.iter())
+                .find(|n| n.id == id)
+                .unwrap_or_else(|| panic!("{name}: no node {id}"))
+                .component
+        };
+        let (Component::Grid(grid), Component::Transformer2W(gsu), Component::SyncGenerator(unit)) =
+            (component("grid"), component("gsu"), component("g1"))
+        else {
+            panic!("{name}: the plant is not a unit behind a two-winding GSU");
+        };
+        let expected = &case["expected"]["elements"]["r-g1-51"];
+        let option = &expected["options"]["2b"];
+        let raised = strings(&expected["diagnostics"]);
+        // The flow of the unit without margin: its Real Power and 150 %
+        // of its nameplate Real Power as Reactive Power (architecture 8.5).
+        let p = unit.gross_mw_reported.unwrap();
+        let q = 1.5 * unit.nameplate_mva.unwrap() * unit.rated_pf.unwrap();
+        let impedance = transformer_impedance(&gsu.impedance);
+        if let Outcome::Refused = outcome {
+            let error = impedance.unwrap_err();
+            assert!(error.missing.is_empty(), "{name}");
+            let [invalid] = error.invalid[..] else {
+                panic!("{name}: {error}");
+            };
+            assert_eq!(invalid.field, ImpedanceField::BaseMva, "{name}");
+            assert!(
+                matches!(invalid.problem, FieldProblem::OutOfRange { .. }),
+                "{name}"
+            );
+            assert_eq!(option["availability"], "invalidInputs", "{name}");
+            assert_eq!(raised, ["value-out-of-range"], "{name}");
+            assert!(expected.get("impedanceUsed").is_none(), "{name}");
+            continue;
+        }
+        let impedance = impedance.unwrap();
+        let flow = per_unit_power(p, q, impedance.base_mva).unwrap();
+        let voltage = low_side_voltage_exact(flow, impedance.z_pu());
+        if let Outcome::NoSolution = outcome {
+            assert!(
+                matches!(voltage, Err(ExactVoltageError::Infeasible { .. })),
+                "{name}: {voltage:?}"
+            );
+            assert_eq!(option["availability"], "notAvailable", "{name}");
+            assert_eq!(raised, ["voltage-solution-infeasible"], "{name}");
+            continue;
+        }
+        let voltage = voltage.unwrap().v_ls_abs_pu;
+        let Some(DetcEntry::Fitted(detc)) = &gsu.detc else {
+            panic!("{name}: the tap in service");
+        };
+        let kv =
+            voltage * grid.nominal_kv.unwrap() * gsu.lv_kv.unwrap() / detc.in_service_kv.unwrap();
+        let limit = 1000.0 * 1.15 * (p * p + q * q).sqrt() / (3.0_f64.sqrt() * kv);
+        assert_eq!(option["availability"], "available", "{name}");
+        let stated = &option["outcomes"][0];
+        for (key, unit, value) in [
+            ("voltagePu", Unit::PerUnit, voltage),
+            ("voltageKv", Unit::Kv, kv),
+            ("limit", Unit::APrimary, limit),
+        ] {
+            let decimals = decimals_of(unit, value);
+            assert_eq!(
+                format!("{:.decimals$}", stated[key].as_f64().unwrap()),
+                format!("{value:.decimals$}"),
+                "{name}: {key} of Option 2b"
+            );
+        }
+        assert_eq!(option["limit"], stated["limit"], "{name}");
+        // The Warning of the end of the curve, exactly where the kernel
+        // held the end value.
+        assert_eq!(
+            raised.iter().any(|code| code == "typical-xr-out-of-range"),
+            impedance.out_of_range(),
+            "{name}"
+        );
+        // The case states the impedance used; `check_case` holds it
+        // against the same kernel.
+        assert_eq!(expected["impedanceUsed"][0]["transformer"], "gsu", "{name}");
+    }
+}
+
+/// The case of the condenser auxiliary transformer shows the rule it is
+/// cited for (architecture 9.4): a complete measurement is entered, no
+/// generating unit can be named, and Option 13b is `missingInputs` at
+/// `component.associatedUnits`. Calculated from the measurement alone,
+/// Option 13b would be met by both relays.
+#[test]
+fn the_condenser_case_enters_a_measurement_and_names_no_unit() {
+    let (case, project) = loaded_case("m15-auxiliary-transformer-of-a-synchronous-condenser");
+    let transformer = (project.nodes.iter())
+        .find_map(|n| match &n.component {
+            Component::Transformer2W(transformer) if n.id == "aux-sc" => Some(transformer),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(transformer.role, Some(TransformerRole::Uat));
+    assert!(transformer.associated_units.is_empty());
+    let measurement = transformer.uat_measurement.as_ref().unwrap();
+    let current = measurement.current_a.unwrap();
+    assert!(measurement.generator_mw.is_some());
+    assert!(!measurement.reference.is_empty() && !measurement.date.is_empty());
+    for (id, status) in [("r-aux-a-51", "compliant"), ("r-aux-b-51", "nonCompliant")] {
+        let expected = &case["expected"]["elements"][id];
+        assert_eq!(expected["status"], status, "{id}");
+        assert_eq!(expected["measurement"], "incomplete", "{id}");
+        assert_eq!(
+            expected["missing"],
+            json!([{ "at": "aux-sc", "path": "component.associatedUnits" }]),
+            "{id}"
+        );
+        assert_eq!(
+            expected["options"]["13b"]["availability"], "missingInputs",
+            "{id}"
+        );
+        // 150 % of the measured current is below the pickup: a tool that
+        // calculated Option 13b without a named unit would pass both.
+        let pickup = expected["settings"]["pickup"]["actualPrimary"]
+            .as_f64()
+            .unwrap();
+        assert!(pickup > 1.5 * current, "{id}");
+    }
+}
+
+/// The two rules for a simulation result that the owner decided on
+/// 2026-12-24, each on its unfavourable side (architecture 8.7). m11: a
+/// result that started from the lower Real Power of the 1x1 is entered
+/// for the 2x1 and makes Option 15b `invalidInputs`. m16: the result used
+/// for the resources alone started from 0 MW, below the Real Power of the
+/// synchronous unit, and holds 0 Mvar; it is checked against the sum of
+/// its own configuration.
+#[test]
+fn the_simulation_cases_hold_the_unfavourable_side() {
+    let simulations = |project: &Project, element: &str| -> Vec<SimulationResult> {
+        (project.nodes.iter())
+            .flat_map(|n| protective_elements(&n.component))
+            .find(|e| e.id == element)
+            .unwrap_or_else(|| panic!("no element {element}"))
+            .simulations
+            .clone()
+    };
+    let (case, project) = loaded_case("m11-lower-real-power-in-the-1x1-states");
+    let entries = simulations(&project, "r-gsub-hb-51");
+    let for_2x1 = (entries.iter())
+        .find(|entry| entry.configuration_id.as_deref() == Some("ctg1+ctg2+stg"))
+        .unwrap();
+    let expected = &case["expected"]["elements"]["r-gsub-hb-51"];
+    // The 2x1 of the element holds the steam turbine at its full basis.
+    let full = (project.nodes.iter())
+        .find_map(|n| match &n.component {
+            Component::SyncGenerator(unit) if n.id == "stg" => unit.gross_mw_reported,
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(strings(&expected["unitsBehind"]), ["stg"]);
+    assert!(for_2x1.initial_mw.unwrap() < full);
+    assert_eq!(expected["options"]["15b"]["availability"], "invalidInputs");
+    assert_eq!(strings(&expected["diagnostics"]), ["simulation-not-usable"]);
+    assert_eq!(expected["governingOption"], "15a");
+    // The same result is used where it belongs, on the other relay.
+    let used = &case["expected"]["elements"]["r-gsub-h-51"]["options"]["15b"];
+    assert_eq!(used["availability"], "available");
+
+    let (case, project) = loaded_case("m16-hybrid-pairs-with-a-simulated-option");
+    let unit_mw = (project.nodes.iter())
+        .find_map(|n| match &n.component {
+            Component::SyncGenerator(unit) if n.id == "g1" => unit.gross_mw_reported,
+            _ => None,
+        })
+        .unwrap();
+    for (id, expected) in case["expected"]["elements"].as_object().unwrap() {
+        let entries = simulations(&project, id);
+        let alone: Vec<&SimulationResult> = (entries.iter())
+            .filter(|entry| entry.configuration_id.as_deref() == Some("bess"))
+            .collect();
+        let [alone] = alone[..] else {
+            panic!("{id}: one result for the resources alone");
+        };
+        assert_eq!(
+            (alone.max_mvar, alone.initial_mw),
+            (Some(0.0), Some(0.0)),
+            "{id}"
+        );
+        assert!(alone.initial_mw.unwrap() < unit_mw, "{id}");
+        // The option with the simulated voltage is calculated for that
+        // configuration, at the voltage of that entry.
+        let simulated = (expected["options"].as_object().unwrap().iter())
+            .find(|(option, _)| {
+                let first = option.split('+').next().unwrap();
+                ["7c", "8c", "9c", "14b", "15b", "16b"].contains(&first)
+            })
+            .unwrap_or_else(|| panic!("{id}: no simulated pair"))
+            .1;
+        let outcome = (simulated["outcomes"].as_array().unwrap().iter())
+            .find(|outcome| outcome["configurationId"] == "bess")
+            .unwrap_or_else(|| panic!("{id}: no outcome for the resources alone"));
+        let decimals = decimals_of(crate::result::Unit::Kv, alone.coincident_kv.unwrap());
+        assert_eq!(
+            format!("{:.decimals$}", outcome["voltageKv"].as_f64().unwrap()),
+            format!("{:.decimals$}", alone.coincident_kv.unwrap()),
+            "{id}"
+        );
+    }
+    // The field rules accept the 0 of such a result on an element, and
+    // not on the result of one synchronous unit; the rules say what an
+    // entry with 0 Mvar is used for.
+    let fields = catalog().fields;
+    let least = |path: &str| {
+        let rule = (fields.iter()).find(|f| f.path == path).unwrap();
+        (rule.min, rule.min_inclusive)
+    };
+    assert_eq!(least("simulations[].maxMvar"), (Some(0.0), true));
+    assert_eq!(least("simulations[].initialMw"), (Some(0.0), true));
+    assert!(least("component.fieldForcing.maxMvar").0.unwrap() > 0.0);
+    assert!(least("component.fieldForcing.initialMw").0.unwrap() > 0.0);
+    let rule = rules_between(
+        "### 8.7 Simulated voltage and Reactive Power",
+        "### 8.8 Voltage of every option",
+    );
+    let rule = rule.split_whitespace().collect::<Vec<_>>().join(" ");
+    for sentence in [
+        "`maxMvar` is above 0 where a synchronous unit behind is in service in the configuration",
+        "A result simulated with the resources alone in service holds 0 in `maxMvar` and 0 in `initialMw`",
+        "An entry whose `maxMvar` is 0 is used for no configuration with a synchronous unit behind in service",
+    ] {
+        assert!(rule.contains(sentence), "architecture 8.7: {sentence}");
+    }
 }
 
 /// The version 1 file of a migration case, loaded.

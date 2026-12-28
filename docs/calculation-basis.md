@@ -676,6 +676,8 @@ A result is used only when all of this holds:
    the synchronous units in service behind the element in the
    configuration; for a result entered on a unit, at least `MW_c` of that
    unit (register entry "Simulation result and the Real Power basis").
+   Its Reactive Power is above 0 where a synchronous unit behind the
+   element is in service in the configuration.
    A simulation that started from the lower Real Power the user entered
    for a configuration (section 6.6) may therefore be used for that
    configuration, and for no configuration with a higher sum of `MW_c`
@@ -697,16 +699,20 @@ configuration with the asynchronous resources alone in service (section
 5.4). The result used for that configuration gives the voltage. Its
 Reactive Power is not added: it is the Reactive Power of synchronous
 units, and none is in service. The criterion is `S-ASYNC` alone (section
-3.3). Worked number (calculated): a gas turbine and a battery storage of
-20 MVA at a power factor of 0.9 on one generator bus, the relay on the
-low-voltage side of the GSU, a result of 46 Mvar at 13.25 kV for both in
-service and a result at 13.1 kV that bounds every other configuration:
+3.3). A result simulated with the resources alone holds a Reactive Power
+of 0 Mvar and a Real Power before field-forcing of 0 MW, because no
+synchronous unit ran in it; a result with 0 Mvar is used for no
+configuration with a synchronous unit in service. Worked number
+(calculated): a gas turbine and a battery storage of 20 MVA at a power
+factor of 0.9 on one generator bus, the relay on the low-voltage side of
+the GSU, a result of 46 Mvar at 13.25 kV for both in service and a result
+of 0 Mvar at 12.42 kV for the storage alone:
 
 - both in service, Options 8c and 11: Q = 1.15 x 46 + 1.30 x 20 x
   sin(acos(0.9)) = 64.23 Mvar at 13.25 kV;
 - the storage alone: `S_c` = 1.30 x 20 MVA at a power factor of 0.9 =
   23.40 MW + j11.33 Mvar, and the limit is
-  1000 x 26.00 / (sqrt(3) x 13.1) = 1145.9 A.
+  1000 x 26.00 / (sqrt(3) x 12.42) = 1208.6 A.
 
 Why the place matters, on the Option 14b example (p. 100): 440.7 Mvar and
 351.9 kV at the high side give a limit of 26.04 ohm secondary. With the

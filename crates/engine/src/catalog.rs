@@ -724,7 +724,7 @@ code_table! {
     ElectedOptionNotMetOtherOptionMet = "elected-option-not-met-other-option-met", Severity::Warning, "The elected option is not met while another available option is met.";
     ChoiceChangesOutcome = "choice-changes-outcome", Severity::Warning, "The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each.";
     RestraintDataNotEntered = "restraint-data-not-entered", Severity::Info, "A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked.";
-    SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element.";
+    SimulationNotUsable = "simulation-not-usable", Severity::Warning, "A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, its Reactive Power is 0 while a synchronous unit is in service, or it names a configuration that is unknown or that is not evaluated for the element.";
     MeasurementNotUsable = "measurement-not-usable", Severity::Warning, "A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units.";
     TypicalXrOutOfRange = "typical-xr-out-of-range", Severity::Warning, "The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held.";
     VoltageSolutionInfeasible = "voltage-solution-infeasible", Severity::Warning, "The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side, or so close to it that the voltage cannot be calculated reliably. The option is not available.";
@@ -1133,9 +1133,9 @@ pub fn field_specs() -> Vec<FieldSpec> {
         e("", "function.curve.points[].multiple", "Multiple of pickup", "x").above(1.0).at_most(1000.0),
         e("", "function.curve.pointsLower[].timeS", "Fastest operating time", "s").positive().at_most(1_000_000.0),
         e("", "function.curve.pointsLower[].multiple", "Multiple of pickup", "x").above(1.0).at_most(1000.0),
-        e("", "simulations[].maxMvar", "Simulated highest Reactive Power", "Mvar").at_least(0.000_001).at_most(100_000.0),
+        e("", "simulations[].maxMvar", "Simulated highest Reactive Power", "Mvar").non_negative().at_most(100_000.0),
         e("", "simulations[].coincidentKv", "Simulated coincident voltage", "kV").at_least(0.001).at_most(10_000.0),
-        e("", "simulations[].initialMw", "Real Power before field forcing", "MW").at_least(0.000_001).at_most(100_000.0),
+        e("", "simulations[].initialMw", "Real Power before field forcing", "MW").non_negative().at_most(100_000.0),
         e("", "pickupTolerance.minusPercent", "Pickup tolerance, minus", "%").non_negative().below(50.0),
         e("", "pickupTolerance.plusPercent", "Pickup tolerance, plus", "%").non_negative().below(50.0),
         e("", "pickupTolerance.noTripMultiple", "No-trip multiple", "x").positive().at_most(10.0).usual(0.8, 1.2),
