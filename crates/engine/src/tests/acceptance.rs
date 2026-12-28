@@ -18,6 +18,14 @@
 //! cannot be reached in name only. At the last stage [`left_for_later`] is
 //! empty: no key and no code is left out.
 //!
+//! A key is held for the elements that state it. A case need not state
+//! every key for every element, and what the layers return under a key
+//! that an element does not state is compared with nothing: the options,
+//! `missing`, `impedanceUsed`, `split` and the other keys of the
+//! derivation alike. [`RETURNED_AND_NOT_STATED`] gives, by key, the number
+//! of elements for which that is so, and the comparison holds that it
+//! does not grow.
+//!
 //! The options of an element are compared key by key as well
 //! ([`OPTION_KEYS`], [`OUTCOME_KEYS`], [`compare_options`]): what the
 //! layers of the limits decide is held, and what depends on the setting
@@ -28,9 +36,10 @@
 //!   state the case states. An option that they can calculate may still
 //!   lack an input of its setting or of its ratios, or be Option 5b, whose
 //!   test reads the capability of the resources and the tolerances of the
-//!   relay (section 14): the case then states another state, and the
-//!   harness holds that the reason is one the last stage decides
-//!   ([`left_to_the_last_stage`]).
+//!   relay (section 14): the case then states `missingInputs` (Option 5b
+//!   also `invalidInputs`), and the harness holds that the reason is one
+//!   the last stage decides ([`left_to_the_last_stage`]). Any other
+//!   stated state of an option that the limits calculate is a difference.
 //! - `limit` of an option that is evaluated per configuration is the limit
 //!   of its governing configuration, which the comparison with the setting
 //!   decides. It is held through the configuration the case names
@@ -335,15 +344,27 @@ fn missing_path_of_the_last_stage(path: &str) -> bool {
 }
 
 /// Whether the last stage can take an option that the limits calculate out
-/// of the state `available`: Option 5b (section 14), or an element whose
-/// case names a missing input of that stage.
-fn left_to_the_last_stage(option: &str, expected: &Value) -> bool {
-    option == "5b"
-        || (expected.get("missing").and_then(Value::as_array)).is_some_and(|missing| {
+/// of the state `available` into the state the case states. That stage
+/// finds missing inputs of the setting and of the ratios, and for Option
+/// 5b the capability curve and the tolerances, entered or not usable
+/// (section 14): the stated state is `missingInputs`, for Option 5b or on
+/// an element whose case names a missing input of that stage, or, for
+/// Option 5b alone, `invalidInputs`. No other stated state is left to
+/// it: an option that the limits calculate and the case states
+/// `notAvailable` is a difference. Whether the input named is needed by
+/// the option is compared when that stage writes `neededBy`.
+fn left_to_the_last_stage(option: &str, stated: &Value, expected: &Value) -> bool {
+    let names_an_input_of_that_stage = (expected.get("missing").and_then(Value::as_array))
+        .is_some_and(|missing| {
             missing
                 .iter()
                 .any(|input| (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage))
-        })
+        });
+    match stated["availability"].as_str() {
+        Some("missingInputs") => option == "5b" || names_an_input_of_that_stage,
+        Some("invalidInputs") => option == "5b",
+        _ => false,
+    }
 }
 
 /// The stage of a key of a table; a key the table does not name is an
@@ -667,6 +688,10 @@ pub(super) fn found_in_case_form(project: &Project) -> Value {
 pub(super) struct Tally {
     compared: BTreeMap<String, usize>,
     skipped: BTreeMap<String, usize>,
+    /// By key of this stage: the elements for which the layers return a
+    /// value and the case states none. Such a value is compared with
+    /// nothing.
+    not_stated: BTreeMap<String, usize>,
 }
 
 impl Tally {
@@ -742,6 +767,34 @@ fn held_codes(value: Option<&Value>) -> BTreeSet<String> {
         .filter(|code| code_held(code))
         .collect()
 }
+
+/// How much of a key the cases do not hold: for each key of this stage,
+/// the number of elements, over the 84 cases, for which the layers return
+/// a value and the case states none. Such a value is compared with
+/// nothing. The numbers are a ceiling: a case that states more lowers
+/// them, and a new case that leaves a value unstated, or a layer that
+/// returns a value where it returned none, is seen here. A key that is
+/// not in the list is stated wherever the layers return it: the reasons
+/// (`notSupported`) and the diagnostics of an element among them.
+const RETURNED_AND_NOT_STATED: &[(&str, usize)] = &[
+    ("application", 27),
+    ("applicationRule", 3),
+    ("configurations", 119),
+    ("cutDeviceIds", 133),
+    ("diagnosticsAt", 13),
+    ("impedanceUsed", 117),
+    ("locationClass", 41),
+    ("measurement", 12),
+    ("missing", 188),
+    ("options", 29),
+    ("relayLocationNodeIds", 294),
+    ("relevantUnits", 119),
+    ("simulationLocation", 204),
+    ("split", 264),
+    ("uats", 4),
+    ("unitsBehind", 109),
+    ("zoneUnitIds", 33),
+];
 
 /// One element of a case against what was found for it. Every difference
 /// is one line of `wrong`.
@@ -868,6 +921,21 @@ fn compare_element(
             _ => differences(&format!("{at}: {key}"), value, found_value, wrong),
         }
     }
+    // What the layers return under a key of this stage that the element
+    // does not state.
+    for (key, stage) in ELEMENT_KEYS {
+        let empty = |value: &Value| match value {
+            Value::Null | Value::Bool(false) => true,
+            Value::Array(items) => items.is_empty(),
+            Value::Object(object) => object.is_empty(),
+            Value::String(text) => text.is_empty(),
+            _ => false,
+        };
+        let returned = found.get(*key).is_some_and(|value| !empty(value));
+        if *stage <= REACHED && returned && !stated.contains_key(*key) {
+            *tally.not_stated.entry((*key).to_string()).or_default() += 1;
+        }
+    }
     // Codes the case expects absent from the element.
     let raised = held_codes(found.get("diagnostics"));
     for code in held_codes(expected.get("diagnosticsAbsent")) {
@@ -914,7 +982,9 @@ fn compare_options(
         // the state `available` by the last stage; nothing else differs.
         let available_here = written["availability"] == json!("available");
         let same_state = written["availability"] == expectation["availability"];
-        let later = !same_state && available_here && left_to_the_last_stage(option, expected);
+        let later = !same_state
+            && available_here
+            && left_to_the_last_stage(option, expectation, expected);
         for (key, value) in expectation.as_object().into_iter().flatten() {
             let Some(stage) = stage_of(OPTION_KEYS, key) else {
                 wrong.push(format!("{at}: the key {key} is in no table of the harness"));
@@ -1156,6 +1226,17 @@ fn every_case_agrees_with_the_layers() {
     }
     for (key, count) in &tally.skipped {
         println!("left     {count:5}  {key}");
+    }
+    for (key, count) in &tally.not_stated {
+        println!("returned and not stated {count:5}  {key}");
+        let ceiling = (RETURNED_AND_NOT_STATED.iter())
+            .find(|(other, _)| other == key)
+            .map_or(0, |(_, ceiling)| *ceiling);
+        assert!(
+            *count <= ceiling,
+            "{key}: the layers return a value for {count} elements whose case states none; \
+             at most {ceiling} are known ([`RETURNED_AND_NOT_STATED`])"
+        );
     }
     // No key of this stage went through all cases without a comparison.
     for (key, stage) in ELEMENT_KEYS {
@@ -1507,17 +1588,28 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
         };
         let written = &found["options"][option];
         let calculated = written["availability"] == json!("available");
-        if !(calculated && left_to_the_last_stage(option, expected)) {
-            let other = [
-                "available",
-                "missingInputs",
-                "invalidInputs",
-                "notAvailable",
-            ]
-            .into_iter()
-            .find(|state| json!(state) != expectation["availability"]);
-            put("another state", "availability", Some(json!(other)));
-        }
+        // A state that the case does not state, that the layers do not
+        // find and that the last stage cannot bring about: there is one
+        // for every option, also for one that stage may still take out of
+        // the state `available`.
+        let other = [
+            "available",
+            "missingInputs",
+            "invalidInputs",
+            "notAvailable",
+        ]
+        .into_iter()
+        .map(|state| json!({ "availability": state }))
+        .find(|altered| {
+            altered["availability"] != expectation["availability"]
+                && altered["availability"] != written["availability"]
+                && !(calculated && left_to_the_last_stage(option, altered, expected))
+        });
+        put(
+            "another state",
+            "availability",
+            other.map(|altered| altered["availability"].clone()),
+        );
         if expectation["availability"] != written["availability"] {
             continue;
         }

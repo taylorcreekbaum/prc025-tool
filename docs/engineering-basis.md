@@ -844,7 +844,7 @@ For a transformer impedance entered as Z only the user selected how the resistan
 
 **Real Power elected for a synchronous unit**
 
-The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error.
+The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error, and without the reported capability entered beside it no basis is formed.
 
 - Reference: Attachment 1, Generators; design rules, section 4.1, item 2
 

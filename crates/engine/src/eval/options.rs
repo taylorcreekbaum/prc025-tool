@@ -231,7 +231,7 @@ struct Work<'a> {
     chain: Option<Option<Chain>>,
     generator_nominal: Option<Result<Nominal, Lack>>,
     line_nominal: Option<Result<Nominal, Lack>>,
-    impedance: Option<Result<GsuImpedance, Lack>>,
+    impedance: Option<(usize, Result<GsuImpedance, Lack>)>,
     stray: Option<Lack>,
 }
 
@@ -340,13 +340,13 @@ impl Work<'_> {
     }
 
     /// The impedance of the GSU of the calculation (architecture 8.4),
-    /// formed once.
+    /// formed once for the transformer asked.
     fn impedance(&mut self, gsu: usize) -> Result<GsuImpedance, Lack> {
-        if let Some(known) = &self.impedance {
+        if let Some((_, known)) = (self.impedance.as_ref()).filter(|(of, _)| *of == gsu) {
             return known.clone();
         }
         let impedance = gsu_impedance(self.ask.net, gsu, &mut self.raised);
-        self.impedance = Some(impedance.clone());
+        self.impedance = Some((gsu, impedance.clone()));
         impedance
     }
 
@@ -2842,6 +2842,6 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
         missing,
         nominal,
         chain: work.chain.flatten(),
-        impedance: work.impedance.and_then(Result::ok),
+        impedance: work.impedance.and_then(|(_, impedance)| impedance.ok()),
     }
 }
