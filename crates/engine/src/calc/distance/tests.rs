@@ -6309,6 +6309,30 @@ fn reversed_and_turned_rays_agree_with_the_rule_as_written() {
 }
 
 #[test]
+fn measured_shortfalls_read_the_same_in_the_rule_and_in_the_kernel() {
+    // Architecture 12.2 and the comment of `REACH_ROUNDING` state what a
+    // comparison with exact arithmetic found. The figures are those of
+    // the comparison made for this kernel (30 million rays, 100-digit
+    // decimals); they are written once here and must stand in both.
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let rules = flat(include_str!("../../../../../docs/architecture.md"));
+    let kernel = flat(&include_str!("ray.rs").replace("///", ""));
+    for figures in [
+        "30 million rays as entered, reversed, turned by the angle of",
+        "2.6 for a mho, 2.6 for the lines of a quadrilateral, 1.7 for blinders, 1.1 for the \
+         front of the load region and 2.1",
+    ] {
+        assert!(rules.contains(figures), "architecture 12.2: {figures}");
+        assert!(kernel.contains(figures), "ray.rs: {figures}");
+    }
+    assert!(rules.contains("was 3.8 of these units for the circles of a lens"));
+    assert!(kernel
+        .contains("was 3.8 units in the last place of that distance for the circles of a lens"));
+    assert!(rules.contains("below 4 units against the 16 taken"));
+    assert!(kernel.contains("below 4 units, and 16 are taken"));
+}
+
+#[test]
 fn export_question_is_not_for_a_characteristic_that_delta_cts_turn() {
     // Architecture 12.1: the question whether a reversed characteristic
     // can operate for exported load is answered for the region turned by

@@ -3494,13 +3494,13 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   Where the reach compared differs from `reachAtLoadAngle` in a digit
   that is shown, the calculation steps of the option give both.
   Against exact arithmetic on the entered values (100-digit decimals;
-  25 million rays as entered, reversed, turned by the angle of a
+  30 million rays as entered, reversed, turned by the angle of a
   delta CT conversion and both, on shapes of ordinary proportions and on
   shapes built to put a crossing where double precision is weakest: an
   end of a diameter next to the origin, rays down to `10^-12` degree from
   a blinder, a side, an edge, a tangent or an angle limit) the most by
   which a computed reach was short of the exact one was 3.8 of these
-  units for the circles of a lens, 2.6 for a mho, 2.3 for the lines of a
+  units for the circles of a lens, 2.6 for a mho, 2.6 for the lines of a
   quadrilateral, 1.7 for blinders, 1.1 for the front of the load region
   and 2.1 divided by that sine for the edges of polygons: below 4 units
   against the 16 taken. No reach compared was below the exact reach, and
