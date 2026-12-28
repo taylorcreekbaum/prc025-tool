@@ -24,8 +24,8 @@ use crate::calc::xfmr::{
 use crate::catalog::{DiagnosticCode, FieldScope, FieldSpec};
 use crate::configurations::{quantity, ElementConfiguration, Generated};
 use crate::model::{
-    Component, DetcEntry, Ltc, ProtectionElement, SimulationLocation,
-    SimulationResult, TransformerRole, WindingPort,
+    Component, DetcEntry, Ltc, ProtectionElement, SimulationLocation, SimulationResult,
+    TransformerRole, WindingPort,
 };
 use crate::result::{
     Diagnostic, ImpedanceUsed, InputRef, LocationClass, MissingKind, NominalSource, Severity, Unit,
@@ -524,7 +524,11 @@ pub(crate) fn in_service_ratio(
 
     let mut basis: Vec<String> = Vec::new();
     let mut side = |port: Port, relay_side: bool, raised: &mut Vec<Diagnostic>| {
-        let which = if relay_side { "relay side" } else { "grid side" };
+        let which = if relay_side {
+            "relay side"
+        } else {
+            "grid side"
+        };
         if let Some(ltc) = ltc_on(port) {
             if fitted_on(port).is_some() {
                 raise(
@@ -693,8 +697,9 @@ pub(crate) fn ratio_chain(
         let BranchKind::Transformer { role } = branch.kind else {
             continue;
         };
-        let ports = (net.node(branch.node))
-            .map_or(&[][..], |node| super::equipment::winding_ports(&node.component));
+        let ports = (net.node(branch.node)).map_or(&[][..], |node| {
+            super::equipment::winding_ports(&node.component)
+        });
         let port_at = |node: usize| {
             (ports.iter())
                 .copied()
@@ -770,9 +775,7 @@ fn impedance_field(field: ImpedanceField) -> &'static str {
         ImpedanceField::XPercent => "the reactance in percent",
         ImpedanceField::ZPercent => "the impedance in percent",
         ImpedanceField::XOverR => "the ratio X/R",
-        ImpedanceField::Resistance => {
-            "the selection between the typical X/R and a pure reactance"
-        }
+        ImpedanceField::Resistance => "the selection between the typical X/R and a pure reactance",
         ImpedanceField::CoolingClass => "the cooling class of its MVA base",
     }
 }
@@ -805,7 +808,10 @@ fn impedance_lack(
             field.missing_kind(),
             field.expects(),
             &name,
-            format!("{whose} is not complete: {} is not entered.", impedance_field(*field)),
+            format!(
+                "{whose} is not complete: {} is not entered.",
+                impedance_field(*field)
+            ),
         )));
     }
     for invalid in &error.invalid {
@@ -826,9 +832,7 @@ fn impedance_lack(
                     range.max
                 ),
             ),
-            crate::calc::xfmr::FieldProblem::NotFinite => {
-                (f64::NAN, "a finite number".to_string())
-            }
+            crate::calc::xfmr::FieldProblem::NotFinite => (f64::NAN, "a finite number".to_string()),
         };
         raise(raised, out_of_range(&at, &what, value, &range));
         lack.add(&Lack::invalid(format!(
@@ -944,10 +948,7 @@ pub(crate) fn impedance_used(pair: &str, impedance: &TransformerImpedance) -> Im
         r_pu.text, x_pu.text, base_mva.text
     );
     if let (Some(lookup), Some(x_over_r)) = (&lookup_mva, &x_over_r) {
-        text.push_str(&format!(
-            ": X/R {} read at {}",
-            x_over_r.text, lookup.text
-        ));
+        text.push_str(&format!(": X/R {} read at {}", x_over_r.text, lookup.text));
         if impedance.out_of_range() {
             text.push_str(", the end of the curve");
         }
@@ -1231,9 +1232,8 @@ pub(crate) fn simulation(
     raised: &mut Vec<Diagnostic>,
 ) -> Result<Simulated, Lack> {
     let summary = &ask.configuration.summary;
-    let stands_for = |id: &str| {
-        summary.id == id || summary.also_stands_for.iter().any(|other| other.id == id)
-    };
+    let stands_for =
+        |id: &str| summary.id == id || summary.also_stands_for.iter().any(|other| other.id == id);
     let name = name_or_id(&element.label, &element.id);
     let of_element = (element.simulations.iter().enumerate())
         .find(|(_, entry)| (entry.configuration_id.as_deref()).is_some_and(stands_for))
@@ -1320,7 +1320,12 @@ pub(crate) fn simulation(
             }
         }
     };
-    let max_mvar = number("maxMvar", "the highest Reactive Power", entry.max_mvar, raised);
+    let max_mvar = number(
+        "maxMvar",
+        "the highest Reactive Power",
+        entry.max_mvar,
+        raised,
+    );
     let kv = number(
         "coincidentKv",
         "the coincident voltage",

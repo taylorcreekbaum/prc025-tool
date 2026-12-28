@@ -39,12 +39,12 @@ pub(crate) mod voltage;
 
 use crate::basis_record::name_or_id;
 use crate::catalog::DiagnosticCode;
+use crate::configurations::quantity;
 use crate::configurations::{unit_never_in_service, ElementConfiguration, Generated};
 use crate::model::{
     Application, Component, Direction, ElementFunction, OvercurrentKind, Project,
     ProtectionElement, TransformerRole,
 };
-use crate::configurations::quantity;
 use crate::result::{
     Derivation, DeviceKind, Diagnostic, FunctionCode, GenerationBehind, InputRef, LocationClass,
     MissingInput, NodeRef, NotSupportedReason, RefTarget, Severity, SplitOutcome,
@@ -392,14 +392,8 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
     // The options with their limits (sections 8 and 9). The reasons the
     // diagram alone shows come first: an option of an arrangement that is
     // not supported is not calculated (architecture 10.1).
-    let mut reasons = not_supported::reasons(
-        net,
-        &study.equipment,
-        &found,
-        &decided,
-        &read,
-        no_criterion,
-    );
+    let mut reasons =
+        not_supported::reasons(net, &study.equipment, &found, &decided, &read, no_criterion);
     let simulation_location = if lifted_without_split {
         None
     } else {
@@ -676,8 +670,9 @@ fn derivation(
             let reference = net.node_ref(branch.node);
             // The transformer in the ratio chain of the element, with its
             // ratio in service where that could be formed (8.2, 8.3).
-            let in_chain = (limits.chain.as_ref())
-                .and_then(|chain| (chain.steps.iter()).find(|step| step.transformer == branch.node));
+            let in_chain = (limits.chain.as_ref()).and_then(|chain| {
+                (chain.steps.iter()).find(|step| step.transformer == branch.node)
+            });
             let ratio = in_chain.and_then(|step| step.ratio.as_ref().ok());
             let is_gsu = (limits.chain.as_ref())
                 .and_then(|chain| chain.steps.last())

@@ -18,11 +18,11 @@
 //! A test compares the file with the rendering. To write the file anew:
 //! `PRC025_UPDATE_DOCS=1 cargo test -p prc025-engine engineering_basis`.
 
+use crate::calc::xfmr::TYPICAL_XR_CURVE;
 use crate::catalog::{
     catalog, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic, BasisOrigin, Catalog,
     ChoiceId, ChoiceInfo, ChoiceOption, DiagnosticCode, NotSupportedCode, OptionFamily,
 };
-use crate::calc::xfmr::TYPICAL_XR_CURVE;
 use crate::model::Application;
 use crate::result::FunctionCode;
 
@@ -326,7 +326,8 @@ impl Doc {
     where
         I: IntoIterator<Item = [String; 2]>,
     {
-        self.out.push_str(&format!("| {} | {} |\n| --- | --- |\n", head[0], head[1]));
+        self.out
+            .push_str(&format!("| {} | {} |\n| --- | --- |\n", head[0], head[1]));
         for [first, second] in rows {
             self.out.push_str(&format!("| {first} | {second} |\n"));
         }
@@ -768,7 +769,9 @@ fn typical_xr_points(doc: &mut Doc) {
     doc.para("These are the points that the tool read from the medium curve of the figure. A transformer is read at its MVA base times the multiplier of its cooling class, and between two points on a straight line in the logarithm of the MVA.");
     doc.table(
         ["MVA, forced-oil-and-air rating", "X/R at 60 Hz"],
-        TYPICAL_XR_CURVE.iter().map(|(mva, x_over_r)| [format!("{mva}"), format!("{x_over_r:.1}")]),
+        TYPICAL_XR_CURVE
+            .iter()
+            .map(|(mva, x_over_r)| [format!("{mva}"), format!("{x_over_r:.1}")]),
     );
 }
 

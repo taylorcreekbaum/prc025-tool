@@ -35,9 +35,7 @@ use crate::result::{
 };
 
 use super::determination::{self, Determined};
-use super::equipment::{
-    device_mvar, nameplate_mw, node_value, real_power_basis, resource_power,
-};
+use super::equipment::{device_mvar, nameplate_mw, node_value, real_power_basis, resource_power};
 use super::fields::{entered, missing_input, out_of_range, raise, take, Field, Lack};
 use super::location::{element_ref, node_ref, Device, Location};
 use super::network::Net;
@@ -46,7 +44,7 @@ use super::operating::Operating;
 use super::voltage::{
     calculated_voltage, chain_product, gsu_impedance, nominal_voltage, parallel_ratios,
     ratio_chain, simulation, stray_simulations, CalculationZone, Chain, GsuImpedance, Nominal,
-    Parallel, SimulationAsk, Simulated,
+    Parallel, Simulated, SimulationAsk,
 };
 
 /// The part of the voltage of Options 3 and 6 that the control voltage
@@ -206,9 +204,8 @@ impl Rows {
     /// The row for the asynchronous part of the criterion.
     fn asynchronous(&self) -> Option<&OptionInfo> {
         (self.second.as_ref()).or_else(|| {
-            Some(&self.first).filter(|info| {
-                !synchronous_row(info) && info.application != Application::Uat
-            })
+            Some(&self.first)
+                .filter(|info| !synchronous_row(info) && info.application != Application::Uat)
         })
     }
 
@@ -349,8 +346,7 @@ impl Work<'_> {
             let impedance = gsu_impedance(self.ask.net, gsu, &mut self.raised);
             self.impedance = Some(impedance);
         }
-        (self.impedance.clone())
-            .unwrap_or_else(|| Err(Lack::invalid("No impedance.".to_string())))
+        (self.impedance.clone()).unwrap_or_else(|| Err(Lack::invalid("No impedance.".to_string())))
     }
 
     /// The entries of `simulations` that name a configuration that is not
@@ -450,6 +446,24 @@ fn table_reference(rows: &Rows) -> String {
         ),
         None => format!("PRC-025-2, Table 1, Option {}", rows.first.id),
     }
+}
+
+/// A value of a row of Table 1 as the catalogue holds it (architecture
+/// 8.8 and 9.4): the per-unit voltage, the margin or the Reactive Power
+/// factor. The catalogue holds one for every row that is calculated with
+/// it. A row without one is refused: no voltage of 1.0 per unit, no
+/// factor of 1 and no Reactive Power of 0 stands in for it.
+fn table_value(value: Option<f64>, what: &str, option: &str) -> Result<f64, Lack> {
+    value.ok_or_else(|| {
+        Lack::invalid(format!(
+            "The row of Table 1 for Option {option} holds no {what}, so the option is not calculated."
+        ))
+    })
+}
+
+/// A factor of a row of Table 1 from its percentage (`table_value`).
+fn table_factor(percent: Option<f64>, what: &str, option: &str) -> Result<f64, Lack> {
+    table_value(percent, what, option).map(|percent| percent / 100.0)
 }
 
 fn mw(value: f64) -> String {
@@ -602,7 +616,7 @@ fn referred_basis(
 /// (architecture 8.8): `pu x V_nom x ratio chain`.
 fn turns_ratio_voltage(work: &mut Work, rows: &Rows) -> Result<Volt, Lack> {
     let (chain, nominal, product) = generator_basis(work)?;
-    let pu = rows.first.voltage_pu.unwrap_or(1.0);
+    let pu = table_value(rows.first.voltage_pu, "per-unit voltage", &rows.first.id)?;
     let value = usable_kv(pu * nominal.kv * product, "The voltage of the option")?;
     let net = work.ask.net;
     let text = format!(
@@ -619,7 +633,12 @@ fn turns_ratio_voltage(work: &mut Work, rows: &Rows) -> Result<Volt, Lack> {
             voltage_kv: Some(quantity(value, Unit::Kv)),
             per_unit: Some(quantity(pu, Unit::PerUnit)),
             text: text.clone(),
-            ..referred_basis(net, VoltageKind::TurnsRatio, &nominal, Some((&chain, product)))
+            ..referred_basis(
+                net,
+                VoltageKind::TurnsRatio,
+                &nominal,
+                Some((&chain, product)),
+            )
         },
         steps: vec![with_basis(
             step(
@@ -643,7 +662,7 @@ fn turns_ratio_voltage(work: &mut Work, rows: &Rows) -> Result<Volt, Lack> {
 /// (architecture 8.8): `pu x` nominal voltage at the relay location.
 fn line_voltage(work: &mut Work, rows: &Rows) -> Result<Volt, Lack> {
     let nominal = work.line_nominal()?;
-    let pu = rows.first.voltage_pu.unwrap_or(1.0);
+    let pu = table_value(rows.first.voltage_pu, "per-unit voltage", &rows.first.id)?;
     let value = usable_kv(pu * nominal.kv, "The voltage of the option")?;
     let net = work.ask.net;
     let text = format!(
@@ -716,7 +735,9 @@ fn unit_real_power(
         Some(RealPower::ReferenceMissing { change, item }) => Err(Lack::missing(missing_input(
             InputRef {
                 target: RefTarget::Project,
-                path: format!("operatingConfigurations.changes[{change}].realPower[{item}].reference"),
+                path: format!(
+                    "operatingConfigurations.changes[{change}].realPower[{item}].reference"
+                ),
                 ..InputRef::default()
             },
             MissingKind::Value,
@@ -741,7 +762,7 @@ fn unit_flow(
     work: &mut Work,
     configuration: &ElementConfiguration,
     unit: usize,
-    reactive_percent: f64,
+    reactive: Result<f64, Lack>,
 ) -> Result<(usize, f64, f64), Lack> {
     let ask = work.ask;
     if is_synchronous(ask.net, unit) {
@@ -751,8 +772,9 @@ fn unit_flow(
             nameplate_mw(ask.net, &ask.tables.specs, unit, &mut work.raised),
             &mut lack,
         );
-        match (p, n) {
-            (Some(p), Some(n)) => Ok((unit, p, reactive_percent / 100.0 * n)),
+        let q = take(reactive, &mut lack);
+        match (p, n, q) {
+            (Some(p), Some(n), Some(q)) => Ok((unit, p, q * n)),
             _ => Err(lack),
         }
     } else {
@@ -806,10 +828,14 @@ fn calculated(
     }
     let mut lack = Lack::default();
     let impedance = take(work.impedance(*gsu), &mut lack);
-    let reactive = rows.first.reactive_percent.unwrap_or(0.0);
     let mut flows: Vec<(usize, f64, f64)> = Vec::new();
     for unit in &ask.calculation.units {
         if in_service(net, configuration, *unit) {
+            let reactive = table_factor(
+                rows.first.reactive_percent,
+                "Reactive Power factor",
+                &rows.first.id,
+            );
             flows.extend(take(
                 unit_flow(work, configuration, *unit, reactive),
                 &mut lack,
@@ -976,11 +1002,7 @@ fn simulated(
             return Err(lack);
         }
     };
-    let text = format!(
-        "{} from the {}",
-        kv(found.kv),
-        found.source
-    );
+    let text = format!("{} from the {}", kv(found.kv), found.source);
     Ok(Volt {
         kv: found.kv,
         pu: None,
@@ -1093,7 +1115,10 @@ fn entered_criterion(work: &mut Work, entered: &ElementOverride) -> Result<Crite
 /// With an asynchronous unit in service they always are; with synchronous
 /// units only the compliance choice decides, and under `exclude` the Info
 /// `reactive-device-not-in-synchronous-criterion` names them.
-fn devices_in_criterion(work: &mut Work, asynchronous_in_service: bool) -> Result<Option<f64>, Lack> {
+fn devices_in_criterion(
+    work: &mut Work,
+    asynchronous_in_service: bool,
+) -> Result<Option<f64>, Lack> {
     let ask = work.ask;
     let devices: &[usize] = if ask.lifted_without_split {
         &[]
@@ -1181,9 +1206,13 @@ fn criterion(
                 )
             }),
             None => {
-                let q = row.reactive_percent.unwrap_or(0.0) / 100.0;
+                let q = take(
+                    table_factor(row.reactive_percent, "Reactive Power factor", &row.id),
+                    &mut lack,
+                );
                 let mut sum = 0.0;
-                let mut known = true;
+                let mut known = q.is_some();
+                let q = q.unwrap_or(f64::NAN);
                 for unit in synchronous {
                     let value = nameplate_mw(net, &ask.tables.specs, *unit, &mut work.raised);
                     match take(value, &mut lack) {
@@ -1209,8 +1238,11 @@ fn criterion(
                 })
             }
         };
-        let margin = row.margin_percent.unwrap_or(100.0) / 100.0;
-        if let (Some(p_s), Some((q_s, formula, substitution))) = (p_s, q_s) {
+        let margin = take(
+            table_factor(row.margin_percent, "margin", &row.id),
+            &mut lack,
+        );
+        if let (Some(p_s), Some((q_s, formula, substitution)), Some(margin)) = (p_s, q_s, margin) {
             steps.push(step(
                 "P_s",
                 "Real Power of the synchronous units in service",
@@ -1385,8 +1417,12 @@ fn limit_of(
     s_c: Option<Complex>,
 ) -> Result<(Limit, CalcStep), Lack> {
     let reference = table_reference(rows);
-    let not_representable =
-        || Lack::invalid(format!("The limit of Option {} cannot be represented.", rows.id));
+    let not_representable = || {
+        Lack::invalid(format!(
+            "The limit of Option {} cannot be represented.",
+            rows.id
+        ))
+    };
     let usable = |value: f64| {
         if value.is_finite() && value > 0.0 {
             Ok(value)
@@ -1420,11 +1456,7 @@ fn limit_of(
                 &reference,
             );
             step.angle_deg = Some(angle);
-            step.result = format!(
-                "{} at {}",
-                primary.text,
-                quantity(angle, Unit::Degree).text
-            );
+            step.result = format!("{} at {}", primary.text, quantity(angle, Unit::Degree).text);
             (limit, step)
         }
         (LimitKind::MinPickup, Some(s_c)) => {
@@ -1487,7 +1519,11 @@ struct Point {
     through: Vec<String>,
 }
 
-fn point(volt: Option<Volt>, criterion: Option<Criterion>, limit: Option<(Limit, CalcStep)>) -> Point {
+fn point(
+    volt: Option<Volt>,
+    criterion: Option<Criterion>,
+    limit: Option<(Limit, CalcStep)>,
+) -> Point {
     let mut point = Point::default();
     if let Some(volt) = volt {
         point.voltage_kv = Some(volt.kv);
@@ -1710,7 +1746,14 @@ fn common_uat_voltage(work: &mut Work) -> Result<Option<f64>, Lack> {
     let mut voltages: Vec<f64> = Vec::new();
     for uat in uats_of(&ask) {
         let [_, (path, value)] = uat_rating(ask.net, *uat);
-        let value = node_value(ask.net, &ask.tables.specs, *uat, path, value, &mut work.raised);
+        let value = node_value(
+            ask.net,
+            &ask.tables.specs,
+            *uat,
+            path,
+            value,
+            &mut work.raised,
+        );
         voltages.extend(take(value, &mut lack));
     }
     if !lack.is_empty() {
@@ -1743,7 +1786,7 @@ fn uat_rated(
         let volt = match entered_kv {
             Some(value) => take(entered_voltage(work, Some(value)), &mut lack),
             None => match take(common_uat_voltage(work), &mut lack) {
-                Some(Some(value)) => Some(uat_winding_volt(value, rows)),
+                Some(Some(value)) => take(uat_winding_volt(value, rows), &mut lack),
                 Some(None) => {
                     lack.add(&work.voltage_missing(
                         "the element has no unit auxiliary transformer of its own, or its transformers differ in the rated voltage of the high-voltage winding.",
@@ -1774,7 +1817,7 @@ fn uat_rated(
         Some(value) => Some(entered_voltage(work, Some(value))?),
         None => None,
     };
-    let factor = rows.first.margin_percent.unwrap_or(100.0) / 100.0;
+    let factor = table_factor(rows.first.margin_percent, "margin", &rows.first.id)?;
     let mut lack = Lack::default();
     let mut sum = 0.0;
     let mut terms: Vec<String> = Vec::new();
@@ -1782,13 +1825,27 @@ fn uat_rated(
     for uat in uats {
         let [(mva_path, mva), (kv_path, rated_kv)] = uat_rating(net, *uat);
         let mva = take(
-            node_value(net, &ask.tables.specs, *uat, mva_path, mva, &mut work.raised),
+            node_value(
+                net,
+                &ask.tables.specs,
+                *uat,
+                mva_path,
+                mva,
+                &mut work.raised,
+            ),
             &mut lack,
         );
         let volt_kv = match &entered_volt {
             Some(volt) => Some(volt.kv),
             None => take(
-                node_value(net, &ask.tables.specs, *uat, kv_path, rated_kv, &mut work.raised),
+                node_value(
+                    net,
+                    &ask.tables.specs,
+                    *uat,
+                    kv_path,
+                    rated_kv,
+                    &mut work.raised,
+                ),
                 &mut lack,
             ),
         };
@@ -1837,11 +1894,11 @@ fn uat_rated(
         Unit::APrimary,
         &reference,
     );
-    let common = (voltages.first().copied())
-        .filter(|first| voltages.iter().all(|other| other == first));
+    let common =
+        (voltages.first().copied()).filter(|first| voltages.iter().all(|other| other == first));
     let volt = match (entered_volt, common) {
         (Some(volt), _) => Some(volt),
-        (None, Some(common)) => Some(uat_winding_volt(common, rows)),
+        (None, Some(common)) => Some(uat_winding_volt(common, rows)?),
         (None, None) => None,
     };
     let mut found = point(volt, None, Some((limit, limit_step)));
@@ -1852,13 +1909,13 @@ fn uat_rated(
 
 /// The rated voltage of the high-voltage winding of the UATs as the
 /// voltage of Option 13a (architecture 8.8): `1.0 x`, no tap.
-fn uat_winding_volt(value: f64, rows: &Rows) -> Volt {
-    let pu = rows.first.voltage_pu.unwrap_or(1.0);
+fn uat_winding_volt(value: f64, rows: &Rows) -> Result<Volt, Lack> {
+    let pu = table_value(rows.first.voltage_pu, "per-unit voltage", &rows.first.id)?;
     let text = format!(
         "{pu} x {}, the rated voltage of the high-voltage winding of the unit auxiliary transformer",
         kv(value)
     );
-    Volt {
+    Ok(Volt {
         kv: pu * value,
         pu: Some(pu),
         basis: VoltageBasis {
@@ -1881,7 +1938,7 @@ fn uat_winding_volt(value: f64, rows: &Rows) -> Volt {
         flows: Vec::new(),
         through: Vec::new(),
         simulated: None,
-    }
+    })
 }
 
 /// The measurements of the UATs of an element (architecture 9.4, "Option
@@ -2057,7 +2114,9 @@ fn measurements(ask: &Ask) -> Measured {
                             MissingKind::Value,
                             expects,
                             &name,
-                            format!("The measurement of {name} is not complete: {what} is not entered."),
+                            format!(
+                                "The measurement of {name} is not complete: {what} is not entered."
+                            ),
                         )));
                     }
                 }
@@ -2123,7 +2182,10 @@ fn measurements(ask: &Ask) -> Measured {
         }
         if let (Some(current), true) = (current, own.is_empty()) {
             sum += current;
-            terms.push(format!("{} ({name})", quantity(current, Unit::APrimary).text));
+            terms.push(format!(
+                "{} ({name})",
+                quantity(current, Unit::APrimary).text
+            ));
         }
         lack.add(&own);
         uses.push(UatUse {
@@ -2164,7 +2226,7 @@ fn uat_measured(work: &mut Work, rows: &Rows, measured: &Measured) -> Result<Poi
         raise(&mut work.raised, diagnostic.clone());
     }
     let sum = measured.current.clone()?;
-    let factor = rows.first.margin_percent.unwrap_or(100.0) / 100.0;
+    let factor = table_factor(rows.first.margin_percent, "margin", &rows.first.id)?;
     let value = factor * sum;
     if !(value.is_finite() && value > 0.0) {
         return Err(Lack::invalid(format!(
@@ -2396,7 +2458,9 @@ fn option_limits(
                 result.entered_criterion = load_entered && rows.uses_criterion();
                 for configuration in &ask.operated.configurations {
                     let found = in_configuration(work, rows, kind, configuration, entered);
-                    result.configurations.push(outcome(&ask, configuration, &found));
+                    result
+                        .configurations
+                        .push(outcome(&ask, configuration, &found));
                     match found {
                         Ok(mut found) => {
                             found.detail.configuration_id = configuration.summary.id.clone();
@@ -2433,7 +2497,10 @@ fn cell_of(ask: &Ask) -> Vec<String> {
     let mut cell = determination::cell(application, ask.function);
     let elected = (ask.read.option.as_deref()).filter(|_| ask.read.applied);
     if let Some(elected) = elected {
-        if !cell.iter().any(|option| determination::named(option) == elected) {
+        if !cell
+            .iter()
+            .any(|option| determination::named(option) == elected)
+        {
             let outside = (catalog::derived_cells().into_iter())
                 .filter(|other| other.application == application)
                 .flat_map(|other| other.options)
@@ -2661,7 +2728,9 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
 
     let mut options: Vec<OptionLimits> = Vec::new();
     for rows in &rows {
-        options.push(option_limits(&mut work, rows, &blocked, &measured, only_named));
+        options.push(option_limits(
+            &mut work, rows, &blocked, &measured, only_named,
+        ));
     }
 
     // Every missing input once, with the options that need it. It is

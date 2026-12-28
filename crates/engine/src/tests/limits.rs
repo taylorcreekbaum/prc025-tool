@@ -56,7 +56,9 @@ fn option<'a>(facts: &'a ElementFacts, id: &str) -> &'a OptionLimits {
 }
 
 fn availability(found: &Located, element_id: &str, option_id: &str) -> Availability {
-    option(element(found, element_id), option_id).result.availability
+    option(element(found, element_id), option_id)
+        .result
+        .availability
 }
 
 /// The calculation of an available option: that of an option evaluated
@@ -251,12 +253,20 @@ fn synchronous_plant() -> Value {
             relay(
                 "rg",
                 &["i", "v"],
-                vec![e21("g21", &["i"], "v"), e51("g51", &["i"]), e51vc("g51vc", &["i"], "v")],
+                vec![
+                    e21("g21", &["i"], "v"),
+                    e51("g51", &["i"]),
+                    e51vc("g51vc", &["i"], "v"),
+                ],
             ),
             relay(
                 "rl",
                 &["i", "v"],
-                vec![e21("l21", &["i"], "v"), e51("l51", &["i"]), with(e67("l67", &["i"]), "voltageInput", json!("v"))],
+                vec![
+                    e21("l21", &["i"], "v"),
+                    e51("l51", &["i"]),
+                    with(e67("l67", &["i"]), "voltageInput", json!("v")),
+                ],
             ),
             relay(
                 "rh",
@@ -270,7 +280,11 @@ fn synchronous_plant() -> Value {
             relay(
                 "rr",
                 &["i", "v"],
-                vec![e21("r21", &["i"], "v"), e51("r51", &["i"]), with(e67("r67", &["i"]), "voltageInput", json!("v"))],
+                vec![
+                    e21("r21", &["i"], "v"),
+                    e51("r51", &["i"]),
+                    with(e67("r67", &["i"]), "voltageInput", json!("v")),
+                ],
             ),
         ],
         "grid.t-br.p0 br.p1-ctr.a ctr.b-l1.a l1.b-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctl.a \
@@ -308,12 +322,20 @@ fn asynchronous_plant() -> Value {
             relay(
                 "rl",
                 &["i", "v"],
-                vec![e21("l21", &["i"], "v"), e51("l51", &["i"]), with(e67("l67", &["i"]), "voltageInput", json!("v"))],
+                vec![
+                    e21("l21", &["i"], "v"),
+                    e51("l51", &["i"]),
+                    with(e67("l67", &["i"]), "voltageInput", json!("v")),
+                ],
             ),
             relay(
                 "rh",
                 &["i", "v"],
-                vec![e21("h21", &["i"], "v"), e51("h51", &["i"]), with(e67("h67", &["i"]), "voltageInput", json!("v"))],
+                vec![
+                    e21("h21", &["i"], "v"),
+                    e51("h51", &["i"]),
+                    with(e67("h67", &["i"]), "voltageInput", json!("v")),
+                ],
             ),
         ],
         "grid.t-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctl.a ctl.b-bc.p0 bc.p1-a1.t bc.p2-a2.t \
@@ -352,7 +374,11 @@ fn feeder_plant() -> Value {
             relay(
                 "rf",
                 &["i", "v"],
-                vec![e21("f21", &["i"], "v"), e51("f51", &["i"]), e51vc("f51vc", &["i"], "v")],
+                vec![
+                    e21("f21", &["i"], "v"),
+                    e51("f51", &["i"]),
+                    e51vc("f51vc", &["i"], "v"),
+                ],
             ),
             relay("ru", &["i", "v"], vec![e21("u21", &["i"], "v")]),
         ],
@@ -388,7 +414,11 @@ fn hybrid_plant() -> Value {
             relay(
                 "rl",
                 &["i", "v"],
-                vec![e21("l21", &["i"], "v"), e51("l51", &["i"]), with(e67("l67", &["i"]), "voltageInput", json!("v"))],
+                vec![
+                    e21("l21", &["i"], "v"),
+                    e51("l51", &["i"]),
+                    with(e67("l67", &["i"]), "voltageInput", json!("v")),
+                ],
             ),
             relay(
                 "rh",
@@ -531,10 +561,18 @@ fn held(example: &str, d: &Detail, remote: Option<&Detail>) -> Vec<Held> {
         "opt-7a-10" => vec![
             ("Eq. (77)", "P_Synch", v("MW_n")),
             ("Eq. (78)", "Q_Synch", v("Q_s")),
-            ("Eq. (79)", "S_Synch", vec![value(d, "P_s"), value(d, "Q_s")]),
+            (
+                "Eq. (79)",
+                "S_Synch",
+                vec![value(d, "P_s"), value(d, "Q_s")],
+            ),
             ("Eq. (80)", "P_Asynch", v("P_a")),
             ("Eq. (81)", "Q_Asynch", v("Q_a")),
-            ("Eq. (82)", "S_Asynch", vec![value(d, "P_a"), value(d, "Q_a")]),
+            (
+                "Eq. (82)",
+                "S_Asynch",
+                vec![value(d, "P_a"), value(d, "Q_a")],
+            ),
             ("Eq. (83)", "V_gen", volt()),
             // The apparent power of this example includes both margins.
             ("Eq. (84)", "S", s("S_c")),
@@ -715,7 +753,9 @@ fn printed_numbers(text: &str) -> Vec<String> {
 }
 
 fn decimals_printed(number: &str) -> usize {
-    number.split_once('.').map_or(0, |(_, fraction)| fraction.len())
+    number
+        .split_once('.')
+        .map_or(0, |(_, fraction)| fraction.len())
 }
 
 /// Every value that the worked examples of the standard print and that
@@ -835,7 +875,10 @@ fn the_worked_examples_of_the_standard() {
                 "{at}: {eq} {symbol} prints \"{text}\""
             );
             let matches = printed["matches_printed"] == json!(true);
-            let full = [&printed["recomputed_value"], &printed["recomputed_angle_deg"]];
+            let full = [
+                &printed["recomputed_value"],
+                &printed["recomputed_angle_deg"],
+            ];
             for (position, (stated, found)) in stated.iter().zip(found).enumerate() {
                 let decimals = decimals_printed(stated);
                 // The digits to reach: those printed, or those of the
@@ -857,7 +900,10 @@ fn the_worked_examples_of_the_standard() {
         }
         assert_eq!(
             used.len(),
-            rows.iter().map(|(e, s, _)| (*e, *s)).collect::<BTreeSet<_>>().len(),
+            rows.iter()
+                .map(|(e, s, _)| (*e, *s))
+                .collect::<BTreeSet<_>>()
+                .len(),
             "{at}: a row of the test names a step the example does not print"
         );
         reproduced.insert(example);
@@ -865,7 +911,10 @@ fn the_worked_examples_of_the_standard() {
     // Every example was reproduced through an option of a plant.
     for vector in &vectors {
         let id = vector["id"].as_str().unwrap();
-        assert!(reproduced.contains(id), "the example {id} is not reproduced");
+        assert!(
+            reproduced.contains(id),
+            "the example {id} is not reproduced"
+        );
     }
     println!(
         "worked examples: {} examples through {} options, {numbers} printed numbers reproduced \
@@ -940,14 +989,21 @@ fn every_option_of_table_1_is_calculated() {
                 if result.availability != Availability::Available {
                     continue;
                 }
-                let once = result.limit.as_ref().and_then(|limit| limit.primary.as_ref());
+                let once = result
+                    .limit
+                    .as_ref()
+                    .and_then(|limit| limit.primary.as_ref());
                 let with_limit = once.is_some()
                     || (!result.configurations.is_empty()
                         && result.configurations.iter().all(|c| c.limit.is_some()));
                 let with_voltage = result.voltage.is_some()
                     || (!result.configurations.is_empty()
                         && result.configurations.iter().all(|c| c.voltage_kv.is_some()));
-                assert!(with_voltage, "{name}, {}: {}", facts.element_id, result.option);
+                assert!(
+                    with_voltage,
+                    "{name}, {}: {}",
+                    facts.element_id, result.option
+                );
                 assert_eq!(
                     with_limit,
                     result.option != "5b",
@@ -956,8 +1012,16 @@ fn every_option_of_table_1_is_calculated() {
                     result.option
                 );
                 assert_eq!(
-                    result.rows.iter().map(|row| row.option.clone()).collect::<Vec<_>>(),
-                    result.option.split('+').map(str::to_string).collect::<Vec<_>>(),
+                    result
+                        .rows
+                        .iter()
+                        .map(|row| row.option.clone())
+                        .collect::<Vec<_>>(),
+                    result
+                        .option
+                        .split('+')
+                        .map(str::to_string)
+                        .collect::<Vec<_>>(),
                     "the rows of {}",
                     result.option
                 );
@@ -971,7 +1035,10 @@ fn every_option_of_table_1_is_calculated() {
         }
     }
     let found: BTreeSet<String> = calculated.keys().cloned().collect();
-    assert_eq!(found, rows, "the options calculated and the rows of Table 1");
+    assert_eq!(
+        found, rows,
+        "the options calculated and the rows of Table 1"
+    );
     for (row, places) in &calculated {
         println!("Option {row}: {}", places.join(", "));
     }
@@ -1030,7 +1097,10 @@ fn unit_plant() -> Value {
             relay(
                 "r",
                 &["h", "l"],
-                vec![e51("low", &["l"]), with_high_side_result(e51("high", &["h"]))],
+                vec![
+                    e51("low", &["l"]),
+                    with_high_side_result(e51("high", &["h"])),
+                ],
             ),
         ],
         "grid.t-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctl.a ctl.b-g1.t cth.s~r.h ctl.s~r.l",
@@ -1110,7 +1180,11 @@ fn the_plants_of_the_examples_raise_nothing() {
                 Vec::new()
             };
             assert_eq!(
-                facts.option_diagnostics.iter().map(|d| d.code).collect::<Vec<_>>(),
+                facts
+                    .option_diagnostics
+                    .iter()
+                    .map(|d| d.code)
+                    .collect::<Vec<_>>(),
                 expected,
                 "{name}, {}",
                 facts.element_id
@@ -1124,7 +1198,12 @@ fn the_plants_of_the_examples_raise_nothing() {
 /// of the unit are `invalidInputs`, and neither value is used.
 #[test]
 fn elected_below_reported() {
-    let found = located(&set(unit_plant(), "g1", &["component", "electedMw"], json!(650.0)));
+    let found = located(&set(
+        unit_plant(),
+        "g1",
+        &["component", "electedMw"],
+        json!(650.0),
+    ));
     for id in ["low", "high"] {
         assert_eq!(
             diagnostic(&found, id, D::ElectedBelowReported),
@@ -1134,14 +1213,28 @@ fn elected_below_reported() {
                 vec![at("g1", "component.grossMwReported")]
             )
         );
-        assert!(all(&found, id, Availability::InvalidInputs), "{:?}", states(&found, id));
+        assert!(
+            all(&found, id, Availability::InvalidInputs),
+            "{:?}",
+            states(&found, id)
+        );
     }
     // An elected value above the reported one is the basis.
-    let found = located(&set(unit_plant(), "g1", &["component", "electedMw"], json!(720.0)));
+    let found = located(&set(
+        unit_plant(),
+        "g1",
+        &["component", "electedMw"],
+        json!(720.0),
+    ));
     assert!(raised(element(&found, "low"), D::ElectedBelowReported).is_none());
     assert_eq!(value(&calculation(&found, "low", "2a"), "P_s"), 720.0);
     // Equal to it: no Error.
-    let found = located(&set(unit_plant(), "g1", &["component", "electedMw"], json!(700.0)));
+    let found = located(&set(
+        unit_plant(),
+        "g1",
+        &["component", "electedMw"],
+        json!(700.0),
+    ));
     assert!(raised(element(&found, "low"), D::ElectedBelowReported).is_none());
     assert_eq!(value(&calculation(&found, "low", "2a"), "P_s"), 700.0);
 }
@@ -1150,7 +1243,12 @@ fn elected_below_reported() {
 /// aggregate nameplate is used.
 #[test]
 fn reported_below_nameplate() {
-    let lower = set(asynchronous_plant(), "a1", &["component", "reportedMva"], json!(30.0));
+    let lower = set(
+        asynchronous_plant(),
+        "a1",
+        &["component", "reportedMva"],
+        json!(30.0),
+    );
     let found = located(&lower);
     assert_eq!(
         diagnostic(&found, "l51", D::ReportedBelowNameplate),
@@ -1162,7 +1260,12 @@ fn reported_below_nameplate() {
         calculation(&plain, "l51", "11").limit
     );
     // A reported value above the nameplate is the basis: 50 + 40 + 40 MVA.
-    let higher = set(asynchronous_plant(), "a1", &["component", "reportedMva"], json!(50.0));
+    let higher = set(
+        asynchronous_plant(),
+        "a1",
+        &["component", "reportedMva"],
+        json!(50.0),
+    );
     let found = located(&higher);
     assert!(raised(element(&found, "l51"), D::ReportedBelowNameplate).is_none());
     let detail = calculation(&found, "l51", "11");
@@ -1183,7 +1286,11 @@ fn associated_unit_invalid() {
         ));
         assert_eq!(
             diagnostic(&found, "u51", D::AssociatedUnitInvalid),
-            (Severity::Error, at("tu", "component.associatedUnits"), vec![]),
+            (
+                Severity::Error,
+                at("tu", "component.associatedUnits"),
+                vec![]
+            ),
             "{association}"
         );
         assert_eq!(
@@ -1427,7 +1534,12 @@ fn the_nominal_voltage() {
     assert_eq!(codes(element(&found, "high")), [D::NominalVoltageConflict]);
     // No nominal voltage at all: a missing input at the bus.
     let none = set(
-        set(unit_plant(), "grid", &["component", "nominalKv"], Value::Null),
+        set(
+            unit_plant(),
+            "grid",
+            &["component", "nominalKv"],
+            Value::Null,
+        ),
         "bh",
         &["component", "nominalKv"],
         Value::Null,
@@ -1451,14 +1563,24 @@ fn the_nominal_voltage() {
     );
     // The bus is named, the source that is read first.
     for id in ["low", "high"] {
-        assert_eq!(missing_places(element(&found, id)), [at("bh", "component.nominalKv")]);
+        assert_eq!(
+            missing_places(element(&found, id)),
+            [at("bh", "component.nominalKv")]
+        );
     }
     // No bus, line or grid symbol on the high side: a bus is asked for at
     // the GSU.
     let mut step_up = example_gsu("t2");
     step_up["component"]["role"] = json!("other");
     let bare = plant(
-        vec![grid("grid"), step_up, example_gsu("t1"), ct("ctl"), example_unit("g1"), relay("r", &["l"], vec![e51("low", &["l"])])],
+        vec![
+            grid("grid"),
+            step_up,
+            example_gsu("t1"),
+            ct("ctl"),
+            example_unit("g1"),
+            relay("r", &["l"], vec![e51("low", &["l"])]),
+        ],
         "grid.t-t2.hv t2.lv-t1.hv t1.lv-ctl.a ctl.b-g1.t ctl.s~r.l",
     );
     let found = located(&bare);
@@ -1531,20 +1653,57 @@ fn simulation_not_usable() {
         result
     };
     let not_usable: [(&str, Value, &str); 9] = [
-        ("taken at another place", entry(&[("location", json!("remoteEndOfLine"))]), "simulations[0]"),
-        ("started below the Real Power basis", entry(&[("initialMw", json!(699.0))]), "simulations[0]"),
-        ("no Reactive Power", entry(&[("maxMvar", json!(0.0))]), "simulations[0]"),
-        ("no voltage", entry(&[("coincidentKv", Value::Null)]), "simulations[0]"),
-        ("no place", entry(&[("location", Value::Null)]), "simulations[0]"),
-        ("no reference", entry(&[("reference", json!(" "))]), "simulations[0]"),
+        (
+            "taken at another place",
+            entry(&[("location", json!("remoteEndOfLine"))]),
+            "simulations[0]",
+        ),
+        (
+            "started below the Real Power basis",
+            entry(&[("initialMw", json!(699.0))]),
+            "simulations[0]",
+        ),
+        (
+            "no Reactive Power",
+            entry(&[("maxMvar", json!(0.0))]),
+            "simulations[0]",
+        ),
+        (
+            "no voltage",
+            entry(&[("coincidentKv", Value::Null)]),
+            "simulations[0]",
+        ),
+        (
+            "no place",
+            entry(&[("location", Value::Null)]),
+            "simulations[0]",
+        ),
+        (
+            "no reference",
+            entry(&[("reference", json!(" "))]),
+            "simulations[0]",
+        ),
         ("no date", entry(&[("date", json!(""))]), "simulations[0]"),
         ("no case", entry(&[("case", json!(""))]), "simulations[0]"),
-        ("no initial Real Power", entry(&[("initialMw", Value::Null)]), "simulations[0]"),
+        (
+            "no initial Real Power",
+            entry(&[("initialMw", Value::Null)]),
+            "simulations[0]",
+        ),
     ];
     for (what, result, path) in not_usable {
-        let found = located(&set_element(unit_plant(), "high", &["simulations"], json!([result])));
+        let found = located(&set_element(
+            unit_plant(),
+            "high",
+            &["simulations"],
+            json!([result]),
+        ));
         let (severity, place, _) = diagnostic(&found, "high", D::SimulationNotUsable);
-        assert_eq!((severity, place), (Severity::Warning, at("high", path)), "{what}");
+        assert_eq!(
+            (severity, place),
+            (Severity::Warning, at("high", path)),
+            "{what}"
+        );
         assert_eq!(
             states(&found, "high"),
             [
@@ -1557,24 +1716,51 @@ fn simulation_not_usable() {
     // An entry for a combination that is not generated is named, and it
     // is the result of no configuration: the option also lacks one.
     let stray = entry(&[("configurationId", json!("g2"))]);
-    let found = located(&set_element(unit_plant(), "high", &["simulations"], json!([stray])));
+    let found = located(&set_element(
+        unit_plant(),
+        "high",
+        &["simulations"],
+        json!([stray]),
+    ));
     assert_eq!(
         diagnostic(&found, "high", D::SimulationNotUsable).1,
         at("high", "simulations[0].configurationId")
     );
-    assert_eq!(availability(&found, "high", "15b"), Availability::MissingInputs);
-    assert_eq!(missing_places(element(&found, "high")), [at("high", "simulations")]);
+    assert_eq!(
+        availability(&found, "high", "15b"),
+        Availability::MissingInputs
+    );
+    assert_eq!(
+        missing_places(element(&found, "high")),
+        [at("high", "simulations")]
+    );
     assert!(option(element(&found, "high"), "15b").details.is_empty());
     // For the configuration by its id: used.
     let named = entry(&[("configurationId", json!("g1"))]);
-    let found = located(&set_element(unit_plant(), "high", &["simulations"], json!([named])));
+    let found = located(&set_element(
+        unit_plant(),
+        "high",
+        &["simulations"],
+        json!([named]),
+    ));
     assert!(codes(element(&found, "high")).is_empty());
     assert_eq!(availability(&found, "high", "15b"), Availability::Available);
     // None: a missing input at the list of the element, needed by 15b.
-    let found = located(&set_element(unit_plant(), "high", &["simulations"], json!([])));
+    let found = located(&set_element(
+        unit_plant(),
+        "high",
+        &["simulations"],
+        json!([]),
+    ));
     assert!(codes(element(&found, "high")).is_empty());
-    assert_eq!(availability(&found, "high", "15b"), Availability::MissingInputs);
-    assert_eq!(missing_places(element(&found, "high")), [at("high", "simulations")]);
+    assert_eq!(
+        availability(&found, "high", "15b"),
+        Availability::MissingInputs
+    );
+    assert_eq!(
+        missing_places(element(&found, "high")),
+        [at("high", "simulations")]
+    );
     let input = &element(&found, "high").all_missing()[0];
     assert_eq!(input.needed_by, ["15b"]);
     assert!(!input.required);
@@ -1591,7 +1777,10 @@ fn simulation_not_usable() {
         diagnostic(&found, "low", D::SimulationNotUsable).1,
         at("g1", "component.fieldForcing")
     );
-    assert_eq!(availability(&found, "low", "2c"), Availability::InvalidInputs);
+    assert_eq!(
+        availability(&found, "low", "2c"),
+        Availability::InvalidInputs
+    );
     assert_eq!(availability(&found, "low", "2a"), Availability::Available);
 }
 
@@ -1612,12 +1801,19 @@ fn typical_xr_out_of_range() {
     let found = located(&typical(903.0));
     assert_eq!(
         diagnostic(&found, "low", D::TypicalXrOutOfRange),
-        (Severity::Warning, at("t1", "component.impedance.baseMva"), vec![])
+        (
+            Severity::Warning,
+            at("t1", "component.impedance.baseMva"),
+            vec![]
+        )
     );
     // The option is calculated, with the end value of the curve.
     assert_eq!(availability(&found, "low", "2b"), Availability::Available);
     let derivation = element(&found, "low").derivation.as_ref().unwrap();
-    let used = derivation.transformers[0].impedance.as_ref().expect("the impedance used");
+    let used = derivation.transformers[0]
+        .impedance
+        .as_ref()
+        .expect("the impedance used");
     assert!(used.out_of_range);
     assert_eq!(used.x_over_r.as_ref().unwrap().text, "48.4000");
     // An option that reads no impedance does not raise it.
@@ -1626,7 +1822,10 @@ fn typical_xr_out_of_range() {
     let found = located(&typical(100.0));
     assert!(codes(element(&found, "low")).is_empty());
     let derivation = element(&found, "low").derivation.as_ref().unwrap();
-    let used = derivation.transformers[0].impedance.as_ref().expect("the impedance used");
+    let used = derivation.transformers[0]
+        .impedance
+        .as_ref()
+        .expect("the impedance used");
     assert!(!used.out_of_range);
     assert!(used.lookup_mva.is_some() && used.x_over_r.is_some());
 }
@@ -1659,7 +1858,11 @@ fn voltage_solution_infeasible() {
     );
     let option = option(element(&found, "low"), "2b");
     assert!(option.result.limit.is_none() && option.details.is_empty());
-    assert!(option.result.configurations.iter().all(|c| !c.calculated && c.limit.is_none()));
+    assert!(option
+        .result
+        .configurations
+        .iter()
+        .all(|c| !c.calculated && c.limit.is_none()));
 }
 
 /// Two GSUs between one generator bus and the grid.
@@ -1717,7 +1920,11 @@ fn several_gsu_transformers_in_the_zone() {
     let found = located(&different);
     let facts = element(&found, "low");
     assert_eq!(
-        facts.not_supported.iter().map(|r| (r.code, r.lifted)).collect::<Vec<_>>(),
+        facts
+            .not_supported
+            .iter()
+            .map(|r| (r.code, r.lifted))
+            .collect::<Vec<_>>(),
         [(N::ParallelGsu, false)]
     );
     assert!(all(&found, "low", Availability::NotAvailable));
@@ -1735,7 +1942,11 @@ fn several_gsu_transformers_in_the_zone() {
     let found = located(&lifted);
     let facts = element(&found, "low");
     assert_eq!(
-        facts.not_supported.iter().map(|r| (r.code, r.lifted)).collect::<Vec<_>>(),
+        facts
+            .not_supported
+            .iter()
+            .map(|r| (r.code, r.lifted))
+            .collect::<Vec<_>>(),
         [(N::ParallelGsu, true)]
     );
     assert_eq!(
@@ -1764,8 +1975,10 @@ fn several_gsu_transformers_in_the_zone() {
 /// grid - bh - t1 (w1) ; t1 (w2) - ct1 - g1 ; t1 (w3) - ct2 - g2
 /// ```
 fn three_winding_plant(base: f64, z12: f64, z13: f64, z23: f64) -> Value {
-    let pair = |z: f64| json!({ "baseMva": base,
-        "entry": { "type": "zOnly", "zPercent": z, "resistance": { "type": "pureReactance" } } });
+    let pair = |z: f64| {
+        json!({ "baseMva": base,
+        "entry": { "type": "zOnly", "zPercent": z, "resistance": { "type": "pureReactance" } } })
+    };
     let gsu = node(
         "t1",
         json!({ "type": "transformer3W", "role": "gsu",
@@ -1798,10 +2011,17 @@ fn three_winding_plant(base: f64, z12: f64, z13: f64, z23: f64) -> Value {
 fn voltage_solution_not_converged() {
     let found = located(&three_winding_plant(903.0, 12.0, 12.0, 24.0));
     for id in ["first", "second"] {
-        assert!(codes(element(&found, id)).is_empty(), "{:?}", codes(element(&found, id)));
+        assert!(
+            codes(element(&found, id)).is_empty(),
+            "{:?}",
+            codes(element(&found, id))
+        );
         let detail = calculation(&found, id, "2b");
         let basis = detail.voltage.as_ref().unwrap();
-        assert_eq!(basis.kind, crate::result::VoltageKind::CalculatedThreeWinding);
+        assert_eq!(
+            basis.kind,
+            crate::result::VoltageKind::CalculatedThreeWinding
+        );
     }
     // The star of the kernel test (Z12 = Z13 = 22 %, Z23 = 40 %), entered
     // on a base of 100 MVA: 9 times as much for the units of 903 MVA.
@@ -1815,7 +2035,10 @@ fn voltage_solution_not_converged() {
             assert_eq!(diagnostic.code, D::VoltageSolutionNotConverged);
             assert_eq!(diagnostic.severity, Severity::Warning);
             assert_eq!(place(diagnostic.at.as_ref().unwrap()), at(id, ""));
-            assert_eq!(diagnostic.related.iter().map(place).collect::<Vec<_>>(), [at("t1", "")]);
+            assert_eq!(
+                diagnostic.related.iter().map(place).collect::<Vec<_>>(),
+                [at("t1", "")]
+            );
         }
         assert_ne!(raised[0].message, raised[1].message);
         assert_eq!(
@@ -1828,7 +2051,11 @@ fn voltage_solution_not_converged() {
         );
         let option = option(element(&found, id), "2b");
         assert!(option.result.limit.is_none() && option.details.is_empty());
-        assert!(option.result.configurations.iter().all(|c| !c.calculated && c.limit.is_none()));
+        assert!(option
+            .result
+            .configurations
+            .iter()
+            .all(|c| !c.calculated && c.limit.is_none()));
     }
 }
 
@@ -1838,27 +2065,102 @@ fn voltage_solution_not_converged() {
 #[test]
 fn a_value_out_of_its_hard_range() {
     let cases: [(&str, Value, &str, (&str, &str)); 7] = [
-        ("a power factor above 1", set(unit_plant(), "g1", &["component", "ratedPf"], json!(1.2)), "low", ("g1", "component.ratedPf")),
-        ("a nameplate of 0 MVA", set(unit_plant(), "g1", &["component", "nameplateMva"], json!(0.0)), "low", ("g1", "component.nameplateMva")),
-        ("a negative Real Power", set(unit_plant(), "g1", &["component", "grossMwReported"], json!(-700.0)), "low", ("g1", "component.grossMwReported")),
-        ("a rated voltage of 0 kV", set(unit_plant(), "t1", &["component", "lvKv"], json!(0.0)), "low", ("t1", "component.lvKv")),
-        ("a tap voltage of 0 kV", set(unit_plant(), "t1", &["component", "detc", "inServiceKv"], json!(0.0)), "low", ("t1", "component.detc.inServiceKv")),
-        ("a nominal voltage of 0 kV", set(unit_plant(), "grid", &["component", "nominalKv"], json!(0.0)), "high", ("grid", "component.nominalKv")),
-        ("an impedance of 0 %", set(unit_plant(), "t1", &["component", "impedance", "entry", "zPercent"], json!(0.0)), "low", ("t1", "component.impedance.entry.zPercent")),
+        (
+            "a power factor above 1",
+            set(unit_plant(), "g1", &["component", "ratedPf"], json!(1.2)),
+            "low",
+            ("g1", "component.ratedPf"),
+        ),
+        (
+            "a nameplate of 0 MVA",
+            set(
+                unit_plant(),
+                "g1",
+                &["component", "nameplateMva"],
+                json!(0.0),
+            ),
+            "low",
+            ("g1", "component.nameplateMva"),
+        ),
+        (
+            "a negative Real Power",
+            set(
+                unit_plant(),
+                "g1",
+                &["component", "grossMwReported"],
+                json!(-700.0),
+            ),
+            "low",
+            ("g1", "component.grossMwReported"),
+        ),
+        (
+            "a rated voltage of 0 kV",
+            set(unit_plant(), "t1", &["component", "lvKv"], json!(0.0)),
+            "low",
+            ("t1", "component.lvKv"),
+        ),
+        (
+            "a tap voltage of 0 kV",
+            set(
+                unit_plant(),
+                "t1",
+                &["component", "detc", "inServiceKv"],
+                json!(0.0),
+            ),
+            "low",
+            ("t1", "component.detc.inServiceKv"),
+        ),
+        (
+            "a nominal voltage of 0 kV",
+            set(
+                unit_plant(),
+                "grid",
+                &["component", "nominalKv"],
+                json!(0.0),
+            ),
+            "high",
+            ("grid", "component.nominalKv"),
+        ),
+        (
+            "an impedance of 0 %",
+            set(
+                unit_plant(),
+                "t1",
+                &["component", "impedance", "entry", "zPercent"],
+                json!(0.0),
+            ),
+            "low",
+            ("t1", "component.impedance.entry.zPercent"),
+        ),
     ];
     for (what, plant_json, element_id, (id, path)) in cases {
         let found = located(&plant_json);
         let facts = element(&found, element_id);
-        let diagnostic = raised(facts, D::ValueOutOfRange)
-            .unwrap_or_else(|| panic!("{what}: not raised on {element_id}: {:?}", states(&found, element_id)));
+        let diagnostic = raised(facts, D::ValueOutOfRange).unwrap_or_else(|| {
+            panic!(
+                "{what}: not raised on {element_id}: {:?}",
+                states(&found, element_id)
+            )
+        });
         assert_eq!(diagnostic.severity, Severity::Error, "{what}");
-        assert_eq!(place(diagnostic.at.as_ref().unwrap()), at(id, path), "{what}");
+        assert_eq!(
+            place(diagnostic.at.as_ref().unwrap()),
+            at(id, path),
+            "{what}"
+        );
         let invalid: Vec<_> = (facts.options.iter())
             .filter(|option| option.result.availability == Availability::InvalidInputs)
             .collect();
-        assert!(!invalid.is_empty(), "{what}: {:?}", states(&found, element_id));
+        assert!(
+            !invalid.is_empty(),
+            "{what}: {:?}",
+            states(&found, element_id)
+        );
         for option in invalid {
-            assert!(option.result.limit.is_none() && option.details.is_empty(), "{what}");
+            assert!(
+                option.result.limit.is_none() && option.details.is_empty(),
+                "{what}"
+            );
         }
         assert!(
             facts.options.iter().all(|option| matches!(
@@ -1881,7 +2183,10 @@ fn a_value_out_of_its_hard_range() {
         diagnostic(&found, "low", D::ValueOutOfRange).1,
         at("low", "elementOverride.load.criterionMw")
     );
-    assert_eq!(availability(&found, "low", "2a"), Availability::InvalidInputs);
+    assert_eq!(
+        availability(&found, "low", "2a"),
+        Availability::InvalidInputs
+    );
 }
 
 /// The reason `shared-uat-feeder` (architecture 9.4 and 16.3) is lifted
@@ -1891,14 +2196,22 @@ fn a_value_out_of_its_hard_range() {
 fn a_shared_uat_feeder_with_a_measurement() {
     // A load beside the UAT on the feeder.
     let mut shared = uat_plant();
-    shared["nodes"].as_array_mut().unwrap().extend([bus("bf"), load("lf")]);
-    let wires = "grid.t-t1.hv t1.lv-bg.p0 bg.p1-g1.t bg.p2-ctu.a ctu.b-bf.p0 bf.p1-tu.hv bf.p2-lf.t \
+    shared["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .extend([bus("bf"), load("lf")]);
+    let wires =
+        "grid.t-t1.hv t1.lv-bg.p0 bg.p1-g1.t bg.p2-ctu.a ctu.b-bf.p0 bf.p1-tu.hv bf.p2-lf.t \
                  tu.lv-ba.p0 ba.p1-la.t ctu.s~ru.i";
     shared["edges"] = plant(vec![], wires)["edges"].clone();
     let found = located(&shared);
     let facts = element(&found, "u51");
     assert_eq!(
-        facts.not_supported.iter().map(|r| (r.code, r.lifted)).collect::<Vec<_>>(),
+        facts
+            .not_supported
+            .iter()
+            .map(|r| (r.code, r.lifted))
+            .collect::<Vec<_>>(),
         [(N::SharedUatFeeder, false)]
     );
     assert!(all(&found, "u51", Availability::NotAvailable));
@@ -1916,7 +2229,11 @@ fn a_shared_uat_feeder_with_a_measurement() {
     let found = located(&named);
     let facts = element(&found, "u51");
     assert_eq!(
-        facts.not_supported.iter().map(|r| (r.code, r.lifted)).collect::<Vec<_>>(),
+        facts
+            .not_supported
+            .iter()
+            .map(|r| (r.code, r.lifted))
+            .collect::<Vec<_>>(),
         [(N::SharedUatFeeder, true)]
     );
     assert_eq!(
@@ -1936,7 +2253,11 @@ fn a_shared_uat_feeder_with_a_measurement() {
     let found = located(&below);
     let facts = element(&found, "u51");
     assert_eq!(
-        facts.not_supported.iter().map(|r| (r.code, r.lifted)).collect::<Vec<_>>(),
+        facts
+            .not_supported
+            .iter()
+            .map(|r| (r.code, r.lifted))
+            .collect::<Vec<_>>(),
         [(N::SharedUatFeeder, false)]
     );
     assert!(all(&found, "u51", Availability::NotAvailable));
@@ -1989,16 +2310,41 @@ impl Input {
 /// Keys that hold no input of a calculation: names, notes and the tags
 /// that make the file readable.
 const NO_INPUT: [&str; 10] = [
-    "type", "id", "label", "name", "notes", "note", "vectorGroup", "elements", "tripUnit", "symbol",
+    "type",
+    "id",
+    "label",
+    "name",
+    "notes",
+    "note",
+    "vectorGroup",
+    "elements",
+    "tripUnit",
+    "symbol",
 ];
 
 /// The objects and lists that are also taken out as a whole.
 const WHOLE: [&str; 11] = [
-    "detc", "ltc", "impedance", "z12", "z13", "z23", "fieldForcing", "uatMeasurement",
-    "associatedUnits", "simulations", "load",
+    "detc",
+    "ltc",
+    "impedance",
+    "z12",
+    "z13",
+    "z23",
+    "fieldForcing",
+    "uatMeasurement",
+    "associatedUnits",
+    "simulations",
+    "load",
 ];
 
-fn walk(value: &Value, pointer: &str, path: &str, owner: &Owner, kind: &str, list: &mut Vec<Input>) {
+fn walk(
+    value: &Value,
+    pointer: &str,
+    path: &str,
+    owner: &Owner,
+    kind: &str,
+    list: &mut Vec<Input>,
+) {
     let input = |pointer: &str, path: &str| Input {
         pointer: pointer.to_string(),
         owner: owner.clone(),
@@ -2012,7 +2358,11 @@ fn walk(value: &Value, pointer: &str, path: &str, owner: &Owner, kind: &str, lis
                     continue;
                 }
                 let pointer = format!("{pointer}/{key}");
-                let path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
+                let path = if path.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{path}.{key}")
+                };
                 if WHOLE.contains(&key.as_str()) {
                     list.push(input(&pointer, &path));
                 }
@@ -2021,7 +2371,14 @@ fn walk(value: &Value, pointer: &str, path: &str, owner: &Owner, kind: &str, lis
         }
         Value::Array(entries) => {
             for (index, child) in entries.iter().enumerate() {
-                walk(child, &format!("{pointer}/{index}"), &format!("{path}[{index}]"), owner, kind, list);
+                walk(
+                    child,
+                    &format!("{pointer}/{index}"),
+                    &format!("{path}[{index}]"),
+                    owner,
+                    kind,
+                    list,
+                );
             }
         }
         Value::Null => {}
@@ -2035,12 +2392,24 @@ fn walk(value: &Value, pointer: &str, path: &str, owner: &Owner, kind: &str, lis
 /// layers that compare (architecture 11 to 15).
 fn inputs_of(project: &Value) -> Vec<Input> {
     let mut list = Vec::new();
-    for (position, node) in project["nodes"].as_array().into_iter().flatten().enumerate() {
+    for (position, node) in project["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
         let id = node["id"].as_str().unwrap_or_default().to_string();
         let component = &node["component"];
         let kind = component["type"].as_str().unwrap_or_default();
         let at = format!("/nodes/{position}/component");
-        walk(component, &at, "component", &Owner::Node(id), kind, &mut list);
+        walk(
+            component,
+            &at,
+            "component",
+            &Owner::Node(id),
+            kind,
+            &mut list,
+        );
         for (key, elements) in [
             ("/elements", &component["elements"]),
             ("/tripUnit/elements", &component["tripUnit"]["elements"]),
@@ -2066,7 +2435,14 @@ fn inputs_of(project: &Value) -> Vec<Input> {
         }
     }
     for part in ["operatingConfigurations", "study"] {
-        walk(&project[part], &format!("/{part}"), part, &Owner::Project, "project", &mut list);
+        walk(
+            &project[part],
+            &format!("/{part}"),
+            part,
+            &Owner::Project,
+            "project",
+            &mut list,
+        );
     }
     list
 }
@@ -2100,7 +2476,7 @@ fn with_another_value(project: &Value, input: &Input) -> Option<Located> {
     let entered = project.pointer(&input.pointer)?;
     let other = match (entered.as_u64(), entered.as_f64()) {
         (Some(whole), _) => json!(whole + 1),
-        (None, Some(number)) if number == 0.0 => json!(1.0),
+        (None, Some(0.0)) => json!(1.0),
         (None, Some(number)) => json!(number * 1.01),
         _ => return None,
     };
@@ -2119,7 +2495,8 @@ fn at_input(at: &crate::result::InputRef, input: &Input) -> bool {
     };
     let within = |inner: &str, outer: &str| {
         inner == outer
-            || (inner.strip_prefix(outer)).is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
+            || (inner.strip_prefix(outer))
+                .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
     };
     owner == input.owner && (within(&at.path, &input.path) || within(&input.path, &at.path))
 }
@@ -2145,7 +2522,8 @@ fn no_number_without_it(with: &OptionLimits, without: &OptionLimits) -> bool {
         (outcome.limit.is_none() && !outcome.calculated)
             || with.result.configurations.iter().any(|before| {
                 before.in_service_behind == outcome.in_service_behind
-                    && before.in_service_through_transformer == outcome.in_service_through_transformer
+                    && before.in_service_through_transformer
+                        == outcome.in_service_through_transformer
                     && before.transformer_flows == outcome.transformer_flows
                     && before.load == outcome.load
                     && before.voltage_kv == outcome.voltage_kv
@@ -2170,7 +2548,11 @@ fn no_number_without_it(with: &OptionLimits, without: &OptionLimits) -> bool {
 fn new_diagnostics(base: &Located, after: &Located, element_id: &str) -> Vec<Diagnostic> {
     let of = |found: &Located| {
         let mut list = found.diagnostics.clone();
-        if let Some(facts) = found.elements.iter().find(|facts| facts.element_id == element_id) {
+        if let Some(facts) = found
+            .elements
+            .iter()
+            .find(|facts| facts.element_id == element_id)
+        {
             list.extend(facts.all_diagnostics());
         }
         list
@@ -2192,8 +2574,13 @@ fn raised_at(diagnostic: &Diagnostic, input: &Input) -> bool {
 struct SecondSource {
     pattern: &'static str,
     rule: &'static str,
-    holds: fn(&Value, &Input, &OptionLimits, Option<&OptionLimits>, &[Diagnostic], &ElementFacts) -> bool,
+    holds: Holds,
 }
+
+/// Whether a rule holds: the project, the input taken away, the option
+/// before and after, the diagnostics that are new, and the element after.
+type Holds =
+    fn(&Value, &Input, &OptionLimits, Option<&OptionLimits>, &[Diagnostic], &ElementFacts) -> bool;
 
 fn still_available(after: Option<&OptionLimits>) -> bool {
     after.is_some_and(|option| option.result.availability == Availability::Available)
@@ -2207,7 +2594,9 @@ fn raises(new: &[Diagnostic], code: D) -> bool {
 /// project state, without the one at `input`.
 fn other_nominal_voltages(project: &Value, input: &Input) -> Vec<f64> {
     (project["nodes"].as_array().into_iter().flatten())
-        .filter(|node| Owner::Node(node["id"].as_str().unwrap_or_default().to_string()) != input.owner)
+        .filter(|node| {
+            Owner::Node(node["id"].as_str().unwrap_or_default().to_string()) != input.owner
+        })
         .filter_map(|node| node["component"]["nominalKv"].as_f64())
         .collect()
 }
@@ -2237,7 +2626,9 @@ fn another_nominal_voltage(
 ) -> bool {
     let others = other_nominal_voltages(project, input);
     after.is_some_and(|option| match option.result.availability {
-        Availability::Available => nominal_voltages(option).iter().all(|kv| others.contains(kv)),
+        Availability::Available => nominal_voltages(option)
+            .iter()
+            .all(|kv| others.contains(kv)),
         Availability::MissingInputs => {
             (option.result.missing.iter()).any(|missing| missing.at.path == "component.nominalKv")
                 && no_number_without_it(with, option)
@@ -2420,7 +2811,11 @@ fn outcome_without(
     element_id: &str,
     input: &Input,
 ) -> Result<String, String> {
-    let Some(facts) = after.elements.iter().find(|facts| facts.element_id == element_id) else {
+    let Some(facts) = after
+        .elements
+        .iter()
+        .find(|facts| facts.element_id == element_id)
+    else {
         return Err("the element is gone".to_string());
     };
     let without = (facts.options.iter()).find(|other| other.result.option == with.result.option);
@@ -2429,7 +2824,11 @@ fn outcome_without(
     }
     if let Some(option) = without {
         if option.result.availability == Availability::MissingInputs
-            && option.result.missing.iter().any(|missing| names(missing, input))
+            && option
+                .result
+                .missing
+                .iter()
+                .any(|missing| names(missing, input))
         {
             return if no_number_without_it(with, option) {
                 Ok("missingInputs at the input".to_string())
@@ -2440,7 +2839,10 @@ fn outcome_without(
     }
     let new = new_diagnostics(base, after, element_id);
     let pattern = input.pattern();
-    if let Some(source) = SECOND_SOURCES.iter().find(|source| pattern.starts_with(source.pattern)) {
+    if let Some(source) = SECOND_SOURCES
+        .iter()
+        .find(|source| pattern.starts_with(source.pattern))
+    {
         return if (source.holds)(project, input, with, without, &new, facts) {
             Ok(format!("by rule {}", source.rule))
         } else {
@@ -2457,25 +2859,46 @@ fn outcome_without(
     let not_calculated = without.is_none_or(|option| {
         option.result.availability != Availability::Available && no_number_without_it(with, option)
     });
-    let named = facts.all_missing().iter().any(|missing| names(missing, input));
+    let named = facts
+        .all_missing()
+        .iter()
+        .any(|missing| names(missing, input));
     let error = (new.iter())
         .find(|diagnostic| diagnostic.severity == Severity::Error && raised_at(diagnostic, input));
     match (not_calculated, named, error) {
-        (true, true, _) => Ok("not calculated, the input named as missing on the element".to_string()),
-        (true, false, Some(error)) => Ok(format!("not calculated, Error {} at the input", error.code.as_str())),
+        (true, true, _) => {
+            Ok("not calculated, the input named as missing on the element".to_string())
+        }
+        (true, false, Some(error)) => Ok(format!(
+            "not calculated, Error {} at the input",
+            error.code.as_str()
+        )),
         _ => Err(format!(
             "{:?}{}; missing {:?}; new diagnostics {:?}",
             without.map(|option| option.result.availability),
-            if not_calculated { "" } else { ", with a number" },
-            facts.all_missing().iter().map(|m| m.at.path.clone()).collect::<BTreeSet<_>>(),
-            new.iter().map(|d| (d.code.as_str(), d.at.as_ref().map(|at| at.path.clone()))).collect::<Vec<_>>()
+            if not_calculated {
+                ""
+            } else {
+                ", with a number"
+            },
+            facts
+                .all_missing()
+                .iter()
+                .map(|m| m.at.path.clone())
+                .collect::<BTreeSet<_>>(),
+            new.iter()
+                .map(|d| (d.code.as_str(), d.at.as_ref().map(|at| at.path.clone())))
+                .collect::<Vec<_>>()
         )),
     }
 }
 
 /// What the inputs of one case do: the tally by kind, path and outcome,
 /// and what is not explained.
-fn without_each_input(name: &str, project: &Value) -> (BTreeMap<String, usize>, Vec<String>, usize) {
+fn without_each_input(
+    name: &str,
+    project: &Value,
+) -> (BTreeMap<String, usize>, Vec<String>, usize) {
     let mut tally: BTreeMap<String, usize> = BTreeMap::new();
     let mut unexplained = Vec::new();
     let mut runs = 1;
@@ -2491,13 +2914,19 @@ fn without_each_input(name: &str, project: &Value) -> (BTreeMap<String, usize>, 
         runs += 1;
         let pattern = input.pattern();
         let Some((_, after)) = without(project, &input) else {
-            *tally.entry(format!("{pattern}: the file is not read without it")).or_default() += 1;
+            *tally
+                .entry(format!("{pattern}: the file is not read without it"))
+                .or_default() += 1;
             continue;
         };
         let mut other: Option<Option<Located>> = None;
         for (facts, option) in &available {
-            let at = format!("{name}, {}, Option {}, {:?} {}", facts.element_id, option.result.option, input.owner, input.path);
-            let outcome = outcome_without(project, &base, option, &after, &facts.element_id, &input);
+            let at = format!(
+                "{name}, {}, Option {}, {:?} {}",
+                facts.element_id, option.result.option, input.owner, input.path
+            );
+            let outcome =
+                outcome_without(project, &base, option, &after, &facts.element_id, &input);
             let outcome = match outcome {
                 Ok(outcome) if outcome == "the same" => {
                     // Not read by the option: then no other value of it
@@ -2509,10 +2938,16 @@ fn without_each_input(name: &str, project: &Value) -> (BTreeMap<String, usize>, 
                     let same = other.as_ref().is_none_or(|other| {
                         (other.elements.iter())
                             .find(|other| other.element_id == facts.element_id)
-                            .and_then(|other| other.options.iter().find(|o| o.result.option == option.result.option))
+                            .and_then(|other| {
+                                other
+                                    .options
+                                    .iter()
+                                    .find(|o| o.result.option == option.result.option)
+                            })
                             == Some(*option)
                     });
-                    let explained = (SECOND_SOURCES.iter()).any(|source| pattern.starts_with(source.pattern));
+                    let explained =
+                        (SECOND_SOURCES.iter()).any(|source| pattern.starts_with(source.pattern));
                     if same {
                         "not read".to_string()
                     } else if explained {
@@ -2562,11 +2997,21 @@ fn no_default_stands_in_for_a_value() {
         ("the plant with a UAT", uat_plant()),
         (
             "the unit with an elected capability",
-            set(unit_plant(), "g1", &["component", "electedMw"], json!(720.0)),
+            set(
+                unit_plant(),
+                "g1",
+                &["component", "electedMw"],
+                json!(720.0),
+            ),
         ),
         (
             "the resources with a reported capability",
-            set(asynchronous_plant(), "a1", &["component", "reportedMva"], json!(50.0)),
+            set(
+                asynchronous_plant(),
+                "a1",
+                &["component", "reportedMva"],
+                json!(50.0),
+            ),
         ),
     ]);
     let results: Vec<(BTreeMap<String, usize>, Vec<String>, usize)> = std::thread::scope(|scope| {
@@ -2611,16 +3056,25 @@ fn no_default_stands_in_for_a_value() {
     for (outcome, count) in &by_outcome {
         println!("{count:6} {outcome}");
     }
-    assert!(unexplained.is_empty(), "{} not explained:\n{}", unexplained.len(), unexplained.join("\n"));
+    assert!(
+        unexplained.is_empty(),
+        "{} not explained:\n{}",
+        unexplained.len(),
+        unexplained.join("\n")
+    );
     // The table holds no rule that no case uses.
     for source in &SECOND_SOURCES {
         assert!(
-            tally.keys().any(|line| line.starts_with(source.pattern) && line.contains(source.rule)),
+            tally
+                .keys()
+                .any(|line| line.starts_with(source.pattern) && line.contains(source.rule)),
             "no case uses the rule for {}",
             source.pattern
         );
     }
-    assert!(by_outcome.get("missingInputs at the input").is_some_and(|count| *count > 1000));
+    assert!(by_outcome
+        .get("missingInputs at the input")
+        .is_some_and(|count| *count > 1000));
 }
 
 // ---------------------------------------------------------------------------
@@ -2636,29 +3090,126 @@ fn raising() -> Vec<(D, Value, &'static str)> {
     let beyond = json!({ "baseMva": 100.0,
         "entry": { "type": "zOnly", "zPercent": 20.0, "resistance": { "type": "pureReactance" } } });
     vec![
-        (D::ElectedBelowReported, set(unit_plant(), "g1", &["component", "electedMw"], json!(650.0)), "low"),
-        (D::ReportedBelowNameplate, set(asynchronous_plant(), "a1", &["component", "reportedMva"], json!(30.0)), "l51"),
-        (D::AssociatedUnitInvalid, set(uat_plant(), "tu", &["component", "associatedUnits"], json!(["la"])), "u51"),
-        (D::MeasurementNotUsable, set(uat_plant(), "tu", &["component", "uatMeasurement", "generatorMw"], json!(79.9)), "u51"),
-        (D::TapWindingInvalid, set(unit_plant(), "t1", &["component", "detc", "winding"], json!("w3")), "low"),
         (
-            D::DetcAndLtcSameWinding,
-            set(unit_plant(), "t1", &["component", "ltc"], json!({ "winding": "hv", "minKv": 330.0, "maxKv": 360.0 })),
+            D::ElectedBelowReported,
+            set(
+                unit_plant(),
+                "g1",
+                &["component", "electedMw"],
+                json!(650.0),
+            ),
             "low",
         ),
-        (D::VoltageLevelInconsistent, set(unit_plant(), "bh", &["component", "nominalKv"], json!(300.0)), "high"),
-        (D::NominalVoltageConflict, set(unit_plant(), "bh", &["component", "nominalKv"], json!(320.0)), "high"),
-        (D::ReactiveDeviceNotInSynchronousCriterion, hybrid_plant(), "l21"),
         (
-            D::SimulationNotUsable,
-            set_element(unit_plant(), "high", &["simulations"], json!([simulated(440.7, 351.9, "gsuHighSide", 699.0)])),
+            D::ReportedBelowNameplate,
+            set(
+                asynchronous_plant(),
+                "a1",
+                &["component", "reportedMva"],
+                json!(30.0),
+            ),
+            "l51",
+        ),
+        (
+            D::AssociatedUnitInvalid,
+            set(
+                uat_plant(),
+                "tu",
+                &["component", "associatedUnits"],
+                json!(["la"]),
+            ),
+            "u51",
+        ),
+        (
+            D::MeasurementNotUsable,
+            set(
+                uat_plant(),
+                "tu",
+                &["component", "uatMeasurement", "generatorMw"],
+                json!(79.9),
+            ),
+            "u51",
+        ),
+        (
+            D::TapWindingInvalid,
+            set(
+                unit_plant(),
+                "t1",
+                &["component", "detc", "winding"],
+                json!("w3"),
+            ),
+            "low",
+        ),
+        (
+            D::DetcAndLtcSameWinding,
+            set(
+                unit_plant(),
+                "t1",
+                &["component", "ltc"],
+                json!({ "winding": "hv", "minKv": 330.0, "maxKv": 360.0 }),
+            ),
+            "low",
+        ),
+        (
+            D::VoltageLevelInconsistent,
+            set(
+                unit_plant(),
+                "bh",
+                &["component", "nominalKv"],
+                json!(300.0),
+            ),
             "high",
         ),
-        (D::TypicalXrOutOfRange, set(unit_plant(), "t1", &["component", "impedance"], typical), "low"),
-        (D::VoltageSolutionInfeasible, set(unit_plant(), "t1", &["component", "impedance"], beyond), "low"),
-        (D::VoltageSolutionNotConverged, three_winding_plant(100.0, 22.0, 22.0, 40.0), "first"),
-        (D::ParallelFlowNotDetermined, two_gsu_plant(example_gsu("t2")), "low"),
-        (D::ValueOutOfRange, set(unit_plant(), "g1", &["component", "ratedPf"], json!(1.2)), "low"),
+        (
+            D::NominalVoltageConflict,
+            set(
+                unit_plant(),
+                "bh",
+                &["component", "nominalKv"],
+                json!(320.0),
+            ),
+            "high",
+        ),
+        (
+            D::ReactiveDeviceNotInSynchronousCriterion,
+            hybrid_plant(),
+            "l21",
+        ),
+        (
+            D::SimulationNotUsable,
+            set_element(
+                unit_plant(),
+                "high",
+                &["simulations"],
+                json!([simulated(440.7, 351.9, "gsuHighSide", 699.0)]),
+            ),
+            "high",
+        ),
+        (
+            D::TypicalXrOutOfRange,
+            set(unit_plant(), "t1", &["component", "impedance"], typical),
+            "low",
+        ),
+        (
+            D::VoltageSolutionInfeasible,
+            set(unit_plant(), "t1", &["component", "impedance"], beyond),
+            "low",
+        ),
+        (
+            D::VoltageSolutionNotConverged,
+            three_winding_plant(100.0, 22.0, 22.0, 40.0),
+            "first",
+        ),
+        (
+            D::ParallelFlowNotDetermined,
+            two_gsu_plant(example_gsu("t2")),
+            "low",
+        ),
+        (
+            D::ValueOutOfRange,
+            set(unit_plant(), "g1", &["component", "ratedPf"], json!(1.2)),
+            "low",
+        ),
     ]
 }
 
@@ -2677,25 +3228,37 @@ fn every_code_of_these_layers_is_raised() {
     let mut named: BTreeSet<String> = BTreeSet::new();
     for source in sources {
         for part in source.split("DiagnosticCode::").skip(1) {
-            let name: String = part.chars().take_while(char::is_ascii_alphanumeric).collect();
+            let name: String = part
+                .chars()
+                .take_while(char::is_ascii_alphanumeric)
+                .collect();
             if name.chars().next().is_some_and(char::is_uppercase) {
                 named.insert(name);
             }
         }
     }
     let plants = raising();
-    let raised: BTreeSet<String> = plants.iter().map(|(code, _, _)| format!("{code:?}")).collect();
+    let raised: BTreeSet<String> = plants
+        .iter()
+        .map(|(code, _, _)| format!("{code:?}"))
+        .collect();
     // `equipment.rs` also holds the checks of the location (sections 4.2
     // and 5), whose codes the tests of the location raise.
     let of_the_location: BTreeSet<String> = (named.difference(&raised).cloned()).collect();
     for name in &of_the_location {
         assert!(
-            !sources[..3].iter().any(|source| source.contains(&format!("DiagnosticCode::{name}"))),
+            !sources[..3]
+                .iter()
+                .any(|source| source.contains(&format!("DiagnosticCode::{name}"))),
             "no plant of this file raises {name}"
         );
-        let section = sources[3].split("// The values of a generating unit and of a reactive device (section 4.1)").nth(1);
+        let section = sources[3]
+            .split("// The values of a generating unit and of a reactive device (section 4.1)")
+            .nth(1);
         assert!(
-            !section.expect("the section of 4.1").contains(&format!("DiagnosticCode::{name}")),
+            !section
+                .expect("the section of 4.1")
+                .contains(&format!("DiagnosticCode::{name}")),
             "no plant of this file raises {name}"
         );
     }
@@ -2704,19 +3267,29 @@ fn every_code_of_these_layers_is_raised() {
         let found = located(plant_json);
         let facts = element(&found, element_id);
         assert!(
-            facts.option_diagnostics.iter().any(|diagnostic| diagnostic.code == *code),
+            facts
+                .option_diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == *code),
             "{code:?} on {element_id}: {:?}",
             codes(facts)
         );
     }
     // The two "not supported" reasons of these layers.
-    for (name, test) in [("ParallelGsu", "several_gsu_transformers_in_the_zone"), ("SharedUatFeeder", "a_shared_uat_feeder_with_a_measurement")] {
+    for (name, test) in [
+        ("ParallelGsu", "several_gsu_transformers_in_the_zone"),
+        ("SharedUatFeeder", "a_shared_uat_feeder_with_a_measurement"),
+    ] {
         assert!(sources[0].contains(&format!("NotSupportedCode::{name}")));
         assert!(include_str!("limits.rs").contains(&format!("fn {test}()")));
     }
     let reasons: BTreeSet<&str> = (sources[..2].iter())
         .flat_map(|source| source.split("NotSupportedCode::").skip(1))
-        .map(|part| part.split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap_or_default())
+        .map(|part| {
+            part.split(|c: char| !c.is_ascii_alphanumeric())
+                .next()
+                .unwrap_or_default()
+        })
         .collect();
     assert_eq!(reasons, BTreeSet::from(["ParallelGsu", "SharedUatFeeder"]));
 }
@@ -2798,7 +3371,11 @@ fn drawn_plant(drawn: &Drawn, synchronous: usize, resources: usize) -> Value {
         relay(
             "rl",
             &["i", "v"],
-            vec![e21("l21", &["i"], "v"), e51("l51", &["i"]), with(e67("l67", &["i"]), "voltageInput", json!("v"))],
+            vec![
+                e21("l21", &["i"], "v"),
+                e51("l51", &["i"]),
+                with(e67("l67", &["i"]), "voltageInput", json!("v")),
+            ],
         ),
         relay(
             "rh",
@@ -2814,9 +3391,14 @@ fn drawn_plant(drawn: &Drawn, synchronous: usize, resources: usize) -> Value {
         "grid.t-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctl.a ctl.b-bg.p0 vtg.p-bg.p1 vth.p-bh.p2 \
          ctl.s~rl.i vtg.s~rl.v cth.s~rh.i vth.s~rh.v",
     );
-    let units = (drawn.synchronous.iter().take(synchronous)).chain(drawn.resources.iter().take(resources));
+    let units =
+        (drawn.synchronous.iter().take(synchronous)).chain(drawn.resources.iter().take(resources));
     for (position, unit) in units.enumerate() {
-        wires.push_str(&format!(" bg.p{}-{}.t", position + 2, unit["id"].as_str().unwrap()));
+        wires.push_str(&format!(
+            " bg.p{}-{}.t",
+            position + 2,
+            unit["id"].as_str().unwrap()
+        ));
         nodes.push(unit.clone());
     }
     plant(nodes, &wires)
@@ -2849,9 +3431,15 @@ fn more_generation_never_makes_a_limit_less_restrictive() {
         };
         let another_synchronous = synchronous > 0 && (resources == 0 || rng.below(2) == 0);
         let (new, larger) = if another_synchronous {
-            (format!("s{}", synchronous + 1), drawn_plant(&drawn, synchronous + 1, resources))
+            (
+                format!("s{}", synchronous + 1),
+                drawn_plant(&drawn, synchronous + 1, resources),
+            )
         } else {
-            (format!("a{}", resources + 1), drawn_plant(&drawn, synchronous, resources + 1))
+            (
+                format!("a{}", resources + 1),
+                drawn_plant(&drawn, synchronous, resources + 1),
+            )
         };
         let before = located(&drawn_plant(&drawn, synchronous, resources));
         let after = located(&larger);
@@ -2868,14 +3456,19 @@ fn more_generation_never_makes_a_limit_less_restrictive() {
                     another_row += 1;
                     continue;
                 };
-                let at = format!("round {round}, {}, Option {}, with {new}", facts.element_id, option.result.option);
+                let at = format!(
+                    "round {round}, {}, Option {}, with {new}",
+                    facts.element_id, option.result.option
+                );
                 let configuration = |units: &BTreeSet<String>| {
                     (larger.result.configurations.iter())
                         .find(|other| in_service(other) == *units)
                         .unwrap_or_else(|| panic!("{at}: no configuration with {units:?}"))
                 };
                 for outcome in &option.result.configurations {
-                    let Some(limit) = &outcome.limit else { continue };
+                    let Some(limit) = &outcome.limit else {
+                        continue;
+                    };
                     let units = in_service(outcome);
                     let resources_in_service = units.iter().any(|unit| unit.starts_with('a'));
                     // The new unit out of service: the same numbers.
@@ -2893,14 +3486,26 @@ fn more_generation_never_makes_a_limit_less_restrictive() {
                     }
                     let mut with_it = units.clone();
                     with_it.insert(new.clone());
-                    let Some(other) = &configuration(&with_it).limit else { continue };
+                    let Some(other) = &configuration(&with_it).limit else {
+                        continue;
+                    };
                     assert_eq!(limit.unit, other.unit, "{at}");
                     match limit.unit {
                         crate::result::Unit::OhmPrimary => {
-                            assert!(other.value <= limit.value, "{at}: {units:?}: {} to {}", limit.text, other.text)
+                            assert!(
+                                other.value <= limit.value,
+                                "{at}: {units:?}: {} to {}",
+                                limit.text,
+                                other.text
+                            )
                         }
                         crate::result::Unit::APrimary => {
-                            assert!(other.value >= limit.value, "{at}: {units:?}: {} to {}", limit.text, other.text)
+                            assert!(
+                                other.value >= limit.value,
+                                "{at}: {units:?}: {} to {}",
+                                limit.text,
+                                other.text
+                            )
                         }
                         _ => panic!("{at}: a limit in {:?}", limit.unit),
                     }
@@ -2929,12 +3534,15 @@ fn with_a_state_deselected(project: &Value, rng: &mut Prng) -> Option<(Value, St
     let parsed = crate::parse_project(&project.to_string()).ok()?;
     let generated = crate::configurations::generate(&parsed);
     let states: Vec<(Vec<String>, Vec<String>)> = (generated.groups.iter())
-        .flat_map(|group| {
-            group.states.iter().map(move |state| (group, state))
-        })
+        .flat_map(|group| group.states.iter().map(move |state| (group, state)))
         .filter(|(_, state)| state.summary.evaluated && !state.summary.in_service.is_empty())
         .map(|(group, state)| {
-            let within: Vec<String> = state.summary.in_service.iter().map(|unit| unit.id.clone()).collect();
+            let within: Vec<String> = state
+                .summary
+                .in_service
+                .iter()
+                .map(|unit| unit.id.clone())
+                .collect();
             let out = (group.units.iter())
                 .map(|unit| unit.id.clone())
                 .filter(|id| !within.contains(id))
@@ -2963,8 +3571,10 @@ fn with_a_state_deselected(project: &Value, rng: &mut Prng) -> Option<(Value, St
             entry["evaluated"] = json!(false);
             entry["reason"] = json!("Not operated");
         }
-        None => changes.push(json!({ "inService": within, "outOfService": out, "evaluated": false,
-            "reason": "Not operated" })),
+        None => changes.push(
+            json!({ "inService": within, "outOfService": out, "evaluated": false,
+            "reason": "Not operated" }),
+        ),
     }
     Some((copy, within.join("+")))
 }
@@ -3007,15 +3617,25 @@ fn a_deselected_configuration_changes_no_other() {
                     .iter()
                     .any(|diagnostic| {
                         diagnostic.code == D::SimulationNotUsable
-                            && diagnostic.at.as_ref().is_some_and(|at| at.path.ends_with(".configurationId"))
+                            && diagnostic
+                                .at
+                                .as_ref()
+                                .is_some_and(|at| at.path.ends_with(".configurationId"))
                     });
                 for option in &facts.options {
-                    let at = format!("{name}, without {state}: {}, Option {}", facts.element_id, option.result.option);
-                    let Some(left) = (other.options.iter()).find(|left| left.result.option == option.result.option)
+                    let at = format!(
+                        "{name}, without {state}: {}, Option {}",
+                        facts.element_id, option.result.option
+                    );
+                    let Some(left) = (other.options.iter())
+                        .find(|left| left.result.option == option.result.option)
                     else {
                         panic!("{at}: the option is gone");
                     };
-                    assert!(left.result.configurations.len() <= option.result.configurations.len(), "{at}");
+                    assert!(
+                        left.result.configurations.len() <= option.result.configurations.len(),
+                        "{at}"
+                    );
                     for outcome in &left.result.configurations {
                         // The configuration it was: by its id or, where
                         // the configuration that stood for it is the one
@@ -3024,22 +3644,43 @@ fn a_deselected_configuration_changes_no_other() {
                             .find(|had| had.configuration_id == outcome.configuration_id)
                             .or_else(|| {
                                 option.result.configurations.iter().find(|had| {
-                                    in_service(had) == in_service(outcome) && had.limit == outcome.limit
+                                    in_service(had) == in_service(outcome)
+                                        && had.limit == outcome.limit
                                 })
                             })
                             .unwrap_or_else(|| panic!("{at}: {} is new", outcome.configuration_id));
                         assert_eq!(in_service(had), in_service(outcome), "{at}");
                         if !outcome.calculated && had.calculated {
                             // Not another number: none, by the rule of 8.7.
-                            assert!(stale_result, "{at}: {} is no longer calculated: {}", outcome.configuration_id, outcome.note);
-                            assert_eq!(left.result.availability, Availability::InvalidInputs, "{at}");
+                            assert!(
+                                stale_result,
+                                "{at}: {} is no longer calculated: {}",
+                                outcome.configuration_id, outcome.note
+                            );
+                            assert_eq!(
+                                left.result.availability,
+                                Availability::InvalidInputs,
+                                "{at}"
+                            );
                             assert!(outcome.limit.is_none() && outcome.load.is_none(), "{at}");
                             withheld += 1;
                             continue;
                         }
                         assert_eq!(
-                            (had.calculated, &had.voltage_kv, &had.voltage_pu, &had.load, &had.limit),
-                            (outcome.calculated, &outcome.voltage_kv, &outcome.voltage_pu, &outcome.load, &outcome.limit),
+                            (
+                                had.calculated,
+                                &had.voltage_kv,
+                                &had.voltage_pu,
+                                &had.load,
+                                &had.limit
+                            ),
+                            (
+                                outcome.calculated,
+                                &outcome.voltage_kv,
+                                &outcome.voltage_pu,
+                                &outcome.load,
+                                &outcome.limit
+                            ),
                             "{at}: {}",
                             outcome.configuration_id
                         );
@@ -3099,7 +3740,11 @@ const VALUES: [&str; 12] = [
 fn odd_value(project: &mut Value, kind: usize, rng: &mut Prng) {
     let mut places = Vec::new();
     numbers(&project["nodes"], "/nodes", &mut places);
-    numbers(&project["operatingConfigurations"], "/operatingConfigurations", &mut places);
+    numbers(
+        &project["operatingConfigurations"],
+        "/operatingConfigurations",
+        &mut places,
+    );
     if places.is_empty() {
         return;
     }
@@ -3130,7 +3775,9 @@ fn odd_value(project: &mut Value, kind: usize, rng: &mut Prng) {
 fn check_the_form(facts: &ElementFacts, at: &str) {
     let number = |quantity: &Option<crate::result::Quantity>, positive: bool| {
         quantity.as_ref().is_none_or(|quantity| {
-            quantity.value.is_finite() && (!positive || quantity.value > 0.0) && !quantity.text.is_empty()
+            quantity.value.is_finite()
+                && (!positive || quantity.value > 0.0)
+                && !quantity.text.is_empty()
         })
     };
     for option in &facts.options {
@@ -3145,19 +3792,34 @@ fn check_the_form(facts: &ElementFacts, at: &str) {
             result.availability
         );
         if !available {
-            assert!(result.limit.is_none() && result.voltage.is_none() && result.load.is_none(), "{at}");
+            assert!(
+                result.limit.is_none() && result.voltage.is_none() && result.load.is_none(),
+                "{at}"
+            );
             assert!(result.steps.is_empty(), "{at}");
         }
         if let Some(limit) = &result.limit {
             assert!(number(&limit.primary, true), "{at}: {:?}", limit.primary);
         }
         if let Some(voltage) = &result.voltage {
-            assert!(number(&voltage.voltage_kv, true), "{at}: {:?}", voltage.voltage_kv);
+            assert!(
+                number(&voltage.voltage_kv, true),
+                "{at}: {:?}",
+                voltage.voltage_kv
+            );
         }
         for outcome in &result.configurations {
             assert!(number(&outcome.limit, true), "{at}: {:?}", outcome.limit);
-            assert!(number(&outcome.voltage_kv, true), "{at}: {:?}", outcome.voltage_kv);
-            assert!(number(&outcome.voltage_pu, true), "{at}: {:?}", outcome.voltage_pu);
+            assert!(
+                number(&outcome.voltage_kv, true),
+                "{at}: {:?}",
+                outcome.voltage_kv
+            );
+            assert!(
+                number(&outcome.voltage_pu, true),
+                "{at}: {:?}",
+                outcome.voltage_pu
+            );
             if let Some(load) = &outcome.load {
                 for quantity in [&load.p_mw, &load.q_mvar, &load.s_mva, &load.angle_deg] {
                     assert!(quantity.value.is_finite(), "{at}: {quantity:?}");
@@ -3168,13 +3830,19 @@ fn check_the_form(facts: &ElementFacts, at: &str) {
             assert!(outcome.calculated || !outcome.note.is_empty(), "{at}");
             assert!(!available || outcome.calculated, "{at}");
             // The comparison is made by the layers after these.
-            assert!(outcome.pass.is_none() && outcome.margin_percent.is_none() && !outcome.governing, "{at}");
+            assert!(
+                outcome.pass.is_none() && outcome.margin_percent.is_none() && !outcome.governing,
+                "{at}"
+            );
         }
         for detail in &option.details {
             for step in &detail.steps {
                 assert!(step.value.is_none_or(f64::is_finite), "{at}: {step:?}");
                 assert!(step.angle_deg.is_none_or(f64::is_finite), "{at}: {step:?}");
-                assert!(!step.result.contains("NaN") && !step.result.contains("inf"), "{at}: {step:?}");
+                assert!(
+                    !step.result.contains("NaN") && !step.result.contains("inf"),
+                    "{at}: {step:?}"
+                );
             }
         }
     }
@@ -3204,7 +3872,11 @@ fn no_value_stops_the_layers() {
             let mut altered = project.clone();
             let mut steps = Vec::new();
             for _ in 0..1 + rng.below(3) {
-                let kind = if steps.is_empty() { round % VALUES.len() } else { rng.below(VALUES.len()) };
+                let kind = if steps.is_empty() {
+                    round % VALUES.len()
+                } else {
+                    rng.below(VALUES.len())
+                };
                 odd_value(&mut altered, kind, &mut rng);
                 applied[kind] += 1;
                 steps.push(VALUES[kind]);
@@ -3224,11 +3896,14 @@ fn no_value_stops_the_layers() {
                 check_the_form(facts, &at);
                 options += facts.options.len();
                 for option in &facts.options {
-                    *states.entry(format!("{:?}", option.result.availability)).or_default() += 1;
+                    *states
+                        .entry(format!("{:?}", option.result.availability))
+                        .or_default() += 1;
                 }
             }
             if round % 6 == 0 {
-                let again = crate::eval::element_facts(&parsed, &crate::configurations::generate(&parsed));
+                let again =
+                    crate::eval::element_facts(&parsed, &crate::configurations::generate(&parsed));
                 assert!(found == again, "{at}: a second run differs");
             }
         }
@@ -3239,8 +3914,14 @@ fn no_value_stops_the_layers() {
         started.elapsed().as_secs_f64()
     );
     assert_eq!(read + not_read, projects.len() * ROUNDS);
-    assert!(read * 2 > projects.len() * ROUNDS, "{read} projects were read");
-    assert!(applied.iter().all(|count| *count >= projects.len()), "{applied:?}");
+    assert!(
+        read * 2 > projects.len() * ROUNDS,
+        "{read} projects were read"
+    );
+    assert!(
+        applied.iter().all(|count| *count >= projects.len()),
+        "{applied:?}"
+    );
     assert!(states.len() == 4, "{states:?}");
 }
 
@@ -3253,9 +3934,172 @@ fn every_option_has_a_state_that_agrees_with_what_it_shows() {
             check_the_form(facts, name);
         }
     }
-    for plant_json in [synchronous_plant(), asynchronous_plant(), feeder_plant(), hybrid_plant(), uat_plant()] {
+    for plant_json in [
+        synchronous_plant(),
+        asynchronous_plant(),
+        feeder_plant(),
+        hybrid_plant(),
+        uat_plant(),
+    ] {
         for facts in &located(&plant_json).elements {
             check_the_form(facts, "a plant of this file");
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Time
+// ---------------------------------------------------------------------------
+
+/// A plant at the bounds of architecture 7 with every value of the limits
+/// entered: eight units of the examples, the most a group holds, on one
+/// generator bus behind one GSU of eight times the rating of the
+/// examples. A 21 and a 51 stand at every unit (`g1-21`, `g1-51`, ...),
+/// toward the GSU (`t-21`, `t-51`) and on its high side (`h-21`, `h-51`);
+/// the last four hold a simulation result that bounds every
+/// configuration. `dependent`: the last unit runs only with one of the
+/// others, which makes the eight one group.
+fn plant_at_the_bounds(dependent: bool) -> Value {
+    const UNITS: usize = 8;
+    let units = UNITS as f64;
+    let mut gsu = example_gsu("t1");
+    gsu["component"]["maxMva"] = json!(903.0 * units);
+    gsu["component"]["impedance"]["baseMva"] = json!(903.0 * units);
+    let at_the_bus = json!([simulated(
+        827.4 * units,
+        21.758,
+        "generatorBus",
+        700.0 * units
+    )]);
+    let on_the_high_side = json!([simulated(
+        440.7 * units,
+        351.9,
+        "gsuHighSide",
+        700.0 * units
+    )]);
+    let mut nodes = vec![
+        grid("grid"),
+        bus("bh"),
+        ct("cth"),
+        gsu,
+        ct("ctt"),
+        bus("bg"),
+        vt("vtg"),
+        vt("vth"),
+    ];
+    let mut wires = String::from(
+        "grid.t-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctt.a ctt.b-bg.p0 vtg.p-bg.p9 vth.p-bh.p2 \
+         cth.s~r.h ctt.s~r.t vtg.s~r.v vth.s~r.vh",
+    );
+    let mut inputs = vec!["h".to_string(), "t".to_string()];
+    let mut elements = vec![
+        with(e21("h-21", &["h"], "vh"), "simulations", on_the_high_side.clone()),
+        with(e51("h-51", &["h"]), "simulations", on_the_high_side),
+        with(e21("t-21", &["t"], "v"), "simulations", at_the_bus.clone()),
+        with(e51("t-51", &["t"]), "simulations", at_the_bus),
+    ];
+    for unit in 1..=UNITS {
+        nodes.push(ct(&format!("ct{unit}")));
+        nodes.push(example_unit(&format!("g{unit}")));
+        wires.push_str(&format!(
+            " bg.p{unit}-ct{unit}.a ct{unit}.b-g{unit}.t ct{unit}.s~r.i{unit}"
+        ));
+        let input = format!("i{unit}");
+        elements.push(e21(&format!("g{unit}-21"), &[&input], "v"));
+        elements.push(e51(&format!("g{unit}-51"), &[&input]));
+        inputs.push(input);
+    }
+    inputs.push("v".to_string());
+    inputs.push("vh".to_string());
+    let inputs: Vec<&str> = inputs.iter().map(String::as_str).collect();
+    nodes.push(relay("r", &inputs, elements));
+    let mut project = plant(nodes, &wires);
+    if dependent {
+        project["operatingConfigurations"] = json!({ "dependences": [{ "unit": "g8",
+            "runsOnlyWith": ["g1", "g2", "g3", "g4", "g5", "g6", "g7"] }] });
+    }
+    project
+}
+
+/// The time the layers take up to the limits, printed (`cargo test --
+/// --nocapture`): on the largest case and on the plants at the bounds of
+/// the operating configurations, where every option of every element is
+/// calculated in every configuration. The limit asserted is a guard
+/// against a calculation that grows with the square of the
+/// configurations, far above the times seen.
+#[test]
+fn the_time_the_limits_take() {
+    let count = |project: &Value, key: &str| project[key].as_array().map_or(0, Vec::len);
+    let (largest_name, largest) = (case_projects().into_iter())
+        .max_by_key(|(_, project)| (count(project, "nodes"), count(project, "edges")))
+        .expect("a case");
+    // An element toward the GSU or on its high side has the eight units
+    // behind it and is evaluated in every combination with a unit in
+    // service; an element at a unit in the combinations with its own unit
+    // in service (architecture 7, items 7 and 8).
+    let plants = [
+        (largest_name, largest, None),
+        (
+            "8 units in 8 groups",
+            plant_at_the_bounds(false),
+            Some((255, 128, 128)),
+        ),
+        (
+            "8 units in 1 group",
+            plant_at_the_bounds(true),
+            Some((254, 128, 127)),
+        ),
+    ];
+    for (name, stored, configurations) in plants {
+        let project = crate::parse_project(&stored.to_string()).unwrap();
+        let generated = crate::configurations::generate(&project);
+        const RUNS: u32 = 3;
+        let started = std::time::Instant::now();
+        let mut found = Located::default();
+        for _ in 0..RUNS {
+            found = crate::eval::element_facts(&project, &generated);
+        }
+        let taken = started.elapsed() / RUNS;
+        let options: usize = found.elements.iter().map(|facts| facts.options.len()).sum();
+        let outcomes = || {
+            (found.elements.iter())
+                .flat_map(|facts| &facts.options)
+                .flat_map(|option| &option.result.configurations)
+        };
+        let calculated = outcomes().filter(|outcome| outcome.calculated).count();
+        println!(
+            "{name}: {} nodes, {} elements, {options} options, {} outcomes of configurations \
+             ({calculated} calculated); element_facts with the limits {:.1} ms",
+            project.nodes.len(),
+            found.elements.len(),
+            outcomes().count(),
+            taken.as_secs_f64() * 1000.0
+        );
+        if let Some((all, at_a_unit, at_the_last)) = configurations {
+            assert_eq!(found.elements.len(), 20, "{name}");
+            for facts in &found.elements {
+                let expected = match facts.element_id.as_str() {
+                    "h-21" | "h-51" | "t-21" | "t-51" => all,
+                    "g8-21" | "g8-51" => at_the_last,
+                    _ => at_a_unit,
+                };
+                let at = format!("{name}: {}", facts.element_id);
+                assert!(facts.all_diagnostics().is_empty(), "{at}: {:?}", codes(facts));
+                assert!(facts.all_missing().is_empty(), "{at}: {:?}", missing_places(facts));
+                assert!(facts.options.len() >= 2, "{at}");
+                for option in &facts.options {
+                    let at = format!("{at}, Option {}", option.result.option);
+                    assert_eq!(option.result.availability, Availability::Available, "{at}");
+                    assert_eq!(option.result.configurations.len(), expected, "{at}");
+                    assert!(
+                        (option.result.configurations.iter())
+                            .all(|outcome| outcome.calculated && outcome.limit.is_some()),
+                        "{at}"
+                    );
+                    assert_eq!(option.details.len(), expected, "{at}");
+                }
+            }
+        }
+        assert!(taken.as_secs_f64() < 10.0, "{name}: {taken:?}");
     }
 }

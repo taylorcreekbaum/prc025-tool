@@ -340,9 +340,9 @@ fn missing_path_of_the_last_stage(path: &str) -> bool {
 fn left_to_the_last_stage(option: &str, expected: &Value) -> bool {
     option == "5b"
         || (expected.get("missing").and_then(Value::as_array)).is_some_and(|missing| {
-            missing.iter().any(|input| {
-                (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage)
-            })
+            missing
+                .iter()
+                .any(|input| (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage))
         })
 }
 
@@ -568,12 +568,22 @@ fn option_form(option: &eval::options::OptionLimits) -> Value {
     form.insert("availability".to_string(), json!(result.availability));
     let rows: Vec<&str> = result.rows.iter().map(|row| row.option.as_str()).collect();
     form.insert("rows".to_string(), json!(rows));
-    form.insert("enteredCriterion".to_string(), json!(result.entered_criterion));
-    form.insert("configurations".to_string(), json!(result.configurations.len()));
+    form.insert(
+        "enteredCriterion".to_string(),
+        json!(result.entered_criterion),
+    );
+    form.insert(
+        "configurations".to_string(),
+        json!(result.configurations.len()),
+    );
     if result.availability != Availability::Available {
         return Value::Object(form);
     }
-    if let Some(primary) = result.limit.as_ref().and_then(|limit| limit.primary.as_ref()) {
+    if let Some(primary) = result
+        .limit
+        .as_ref()
+        .and_then(|limit| limit.primary.as_ref())
+    {
         form.insert("limit".to_string(), printed(primary));
         form.insert("unit".to_string(), json!(primary.unit));
     }
@@ -583,7 +593,10 @@ fn option_form(option: &eval::options::OptionLimits) -> Value {
     let outcomes: Vec<Value> = (result.configurations.iter())
         .map(|outcome| {
             let mut entry = Map::new();
-            entry.insert("configurationId".to_string(), json!(outcome.configuration_id));
+            entry.insert(
+                "configurationId".to_string(),
+                json!(outcome.configuration_id),
+            );
             if let Some(voltage) = &outcome.voltage_kv {
                 entry.insert("voltageKv".to_string(), printed(voltage));
             }
@@ -797,8 +810,8 @@ fn compare_element(
                 };
                 let (stated, found_list) = (list(value), list(found_value));
                 for input in value.as_array().into_iter().flatten() {
-                    let later = (input["path"].as_str())
-                        .is_some_and(missing_path_of_the_last_stage);
+                    let later =
+                        (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage);
                     if !later && !found_list.contains(&place(input)) {
                         wrong.push(format!(
                             "{at}: missing: {} is expected and not found",
@@ -918,9 +931,13 @@ fn compare_options(
                     differences(&here, value, &written["configurations"], wrong);
                 }
                 "outcomes" => {
-                    let (Some(stated), Some(found)) = (value.as_array(), written["outcomes"].as_array())
+                    let (Some(stated), Some(found)) =
+                        (value.as_array(), written["outcomes"].as_array())
                     else {
-                        wrong.push(format!("{here}: expected {value}, found {}", written["outcomes"]));
+                        wrong.push(format!(
+                            "{here}: expected {value}, found {}",
+                            written["outcomes"]
+                        ));
                         continue;
                     };
                     if stated.len() != found.len() {
@@ -935,7 +952,9 @@ fn compare_options(
                         let here = format!("{here} of {}", stated["configurationId"]);
                         for (key, value) in stated.as_object().into_iter().flatten() {
                             let Some(stage) = stage_of(OUTCOME_KEYS, key) else {
-                                wrong.push(format!("{here}: the key {key} is in no table of the harness"));
+                                wrong.push(format!(
+                                    "{here}: the key {key} is in no table of the harness"
+                                ));
                                 continue;
                             };
                             tally.count(&format!("outcomes.{key}"), stage <= REACHED);
@@ -943,8 +962,11 @@ fn compare_options(
                                 continue;
                             }
                             match found.get(key) {
-                                Some(found) => differences(&format!("{here}: {key}"), value, found, wrong),
-                                None => wrong.push(format!("{here}: {key}: expected {value}, not found")),
+                                Some(found) => {
+                                    differences(&format!("{here}: {key}"), value, found, wrong)
+                                }
+                                None => wrong
+                                    .push(format!("{here}: {key}: expected {value}, not found")),
                             }
                         }
                         for (key, value) in found.as_object().into_iter().flatten() {
@@ -966,7 +988,9 @@ fn compare_options(
                         (outcomes.iter()).find(|outcome| outcome["configurationId"] == *id)
                     });
                     let first = outcomes.first().map(|outcome| &outcome["limit"]);
-                    let all_alike = outcomes.iter().all(|outcome| Some(&outcome["limit"]) == first);
+                    let all_alike = outcomes
+                        .iter()
+                        .all(|outcome| Some(&outcome["limit"]) == first);
                     match (of_named, first) {
                         (Some(outcome), _) => differences(&here, value, &outcome["limit"], wrong),
                         (None, Some(first)) if all_alike && named.is_none() => {
@@ -1006,7 +1030,9 @@ fn compare_options(
         // What is found and the case leaves out of an option it states in
         // full: a criterion that was entered, a voltage of an option
         // evaluated once.
-        if written["enteredCriterion"] == json!(true) && expectation.get("enteredCriterion").is_none() {
+        if written["enteredCriterion"] == json!(true)
+            && expectation.get("enteredCriterion").is_none()
+        {
             wrong.push(format!(
                 "{at}: the criterion is found entered, and the case does not state it"
             ));
@@ -1398,14 +1424,18 @@ fn altered(
             let next = |key: &str, step: f64| first[key].as_f64().map(|value| json!(value + step));
             put("another transformer", "transformer", Some(json!("zz")));
             put("another source", "source", {
-                let other = ["entered", "typicalCurve", "xOnly"]
+                let other = ["pureReactance", "typicalXOverR", "enteredRAndX"]
                     .into_iter()
                     .find(|name| json!(name) != first["source"]);
                 Some(json!(other))
             });
             put("another R", "rPu", next("rPu", 0.00001));
             put("another X", "xPu", next("xPu", 0.00001));
-            put("another MVA of the lookup", "lookupMva", next("lookupMva", 0.01));
+            put(
+                "another MVA of the lookup",
+                "lookupMva",
+                next("lookupMva", 0.01),
+            );
             put("another X/R", "xOverR", next("xOverR", 0.0001));
             put(
                 "the end value held or not",
@@ -1469,9 +1499,14 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
         let written = &found["options"][option];
         let calculated = written["availability"] == json!("available");
         if !(calculated && left_to_the_last_stage(option, expected)) {
-            let other = ["available", "missingInputs", "invalidInputs", "notAvailable"]
-                .into_iter()
-                .find(|state| json!(state) != expectation["availability"]);
+            let other = [
+                "available",
+                "missingInputs",
+                "invalidInputs",
+                "notAvailable",
+            ]
+            .into_iter()
+            .find(|state| json!(state) != expectation["availability"]);
             put("another state", "availability", Some(json!(other)));
         }
         if expectation["availability"] != written["availability"] {
@@ -1504,12 +1539,14 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
         put(
             "the criterion entered or not",
             "enteredCriterion",
-            (expectation.get("enteredCriterion").and_then(Value::as_bool)).map(|entered| json!(!entered)),
+            (expectation.get("enteredCriterion").and_then(Value::as_bool))
+                .map(|entered| json!(!entered)),
         );
         put(
             "another number of configurations",
             "configurations",
-            (expectation.get("configurations").and_then(Value::as_u64)).map(|count| json!(count + 1)),
+            (expectation.get("configurations").and_then(Value::as_u64))
+                .map(|count| json!(count + 1)),
         );
         let Some(outcomes) = expectation.get("outcomes").and_then(Value::as_array) else {
             continue;
@@ -1564,7 +1601,8 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
         in_last("a criterion that is not found", &|outcome| {
             let stated = outcome.get("load").is_some();
             if !stated {
-                outcome["load"] = json!({ "pMw": 1.0, "qMvar": 1.0, "sMva": 1.41, "angleDeg": 45.0 });
+                outcome["load"] =
+                    json!({ "pMw": 1.0, "qMvar": 1.0, "sMva": 1.41, "angleDeg": 45.0 });
             }
             !stated
         });

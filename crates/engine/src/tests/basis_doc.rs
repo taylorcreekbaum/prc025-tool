@@ -688,7 +688,10 @@ fn engineering_basis_quotes_the_architecture() {
         .collect();
     assert_eq!(laid_out, CONFIRMED);
     for item in CONFIRMED {
-        assert!(document.contains(&flat(item)), "the document does not hold: {item}");
+        assert!(
+            document.contains(&flat(item)),
+            "the document does not hold: {item}"
+        );
     }
     // An own evaluation is never shown as compliant (section 16.4).
     assert!(document.contains("never \"Compliant\"") && rules.contains("never `Compliant`"));
@@ -873,7 +876,10 @@ fn engineering_basis_prints_the_points_of_the_typical_curve() {
     // read to.
     let expected: Vec<String> = (points.iter())
         .map(|point| {
-            let (mva, x_over_r) = (point["mva"].as_f64().unwrap(), point["x_over_r"].as_f64().unwrap());
+            let (mva, x_over_r) = (
+                point["mva"].as_f64().unwrap(),
+                point["x_over_r"].as_f64().unwrap(),
+            );
             format!("| {mva} | {x_over_r:.1} |")
         })
         .collect();
@@ -882,8 +888,12 @@ fn engineering_basis_prints_the_points_of_the_typical_curve() {
     assert_eq!(rows.last().copied(), Some("| 500 | 48.4 |"));
     // The table stands nowhere else, and after the four lines of the entry.
     assert_eq!(document.matches("| 2.5 | 9.5 |").count(), 1);
-    let lead = below.iter().position(|line| *line == "**The points of the curve**");
-    let how = below.iter().position(|line| line.starts_with("- How to change:"));
+    let lead = below
+        .iter()
+        .position(|line| *line == "**The points of the curve**");
+    let how = below
+        .iter()
+        .position(|line| line.starts_with("- How to change:"));
     assert!(lead > how && how.is_some(), "{lead:?} {how:?}");
 
     // No marker of a check by the owner is left.

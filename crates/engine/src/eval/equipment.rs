@@ -427,7 +427,14 @@ pub(crate) fn real_power_basis(
     };
     let reported = generator.gross_mw_reported;
     if generator.elected_mw.is_none() {
-        return node_value(net, specs, unit, "component.grossMwReported", reported, raised);
+        return node_value(
+            net,
+            specs,
+            unit,
+            "component.grossMwReported",
+            reported,
+            raised,
+        );
     }
     let elected = node_value(
         net,
