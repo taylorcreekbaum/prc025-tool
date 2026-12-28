@@ -436,7 +436,13 @@ second keeps its terminals and is joined to nothing; the Error stands.
    unit of the project is a unit of the study: none is left out of a count.
 2. Synchronous unit: Real Power basis `MW_b` = `electedMw` when entered,
    otherwise `grossMwReported` [Std: 100 % of the gross MW capability
-   reported to the Transmission Planner]. Nameplate Real Power
+   reported to the Transmission Planner]. [Tool] `grossMwReported` is
+   needed in both cases: an elected value is the basis only when it is
+   held against the reported capability (`elected-below-reported`,
+   section 18). With `electedMw` entered and `grossMwReported` not
+   entered, no basis is formed, and `component.grossMwReported` is a
+   missing input of every option that reads the Real Power basis; the
+   elected value alone is never the basis. Nameplate Real Power
    `MW_n = nameplateMva x ratedPf` [Std]. An entered `electedMw` is listed
    in the basis record as a selection made through an input (section 22.3).
    In an operating configuration the unit is taken at `MW_b` unless the
@@ -688,7 +694,9 @@ them (section 20.3).
    converts a setting through one ratio; how a relay scales inputs of
    different ratios before it adds them is not modelled]. A ratio that
    cannot be formed because a rating is not entered is not compared
-   (section 16.3, rule 6). The first input
+   (section 16.3, rule 6); the ratios that can be formed are compared
+   with one another, so that two of them that differ raise the reason
+   whether or not a third is entered. The first input
    named is the *reference input* of the element; section 11.4 gives the
    conversion of its settings.
 5. The element of a trip unit measures the current through its own breaker.
@@ -1384,8 +1392,11 @@ for the element are one configuration.
      every option that reads the Real Power of the unit in a
      configuration formed with that state is `invalidInputs`, on every
      element that has the unit in `R` and the state among its
-     combinations (section 19.3). The tool does not put `MW_b` in its
-     place. [Tool] A unit that delivers more than its Real Power basis in
+     combinations (section 19.3). The Error is listed on each of these
+     elements (section 18, scope rule 2) and not in
+     `Evaluation.diagnostics`; it is listed there only where no option of
+     an enabled element reads the value. The tool does not put `MW_b` in
+     its place. [Tool] A unit that delivers more than its Real Power basis in
      some configuration has the wrong basis: the capability is entered on
      the unit (`grossMwReported`, `electedMw`), where the checks of a
      simulation result and of a UAT measurement read it. Where a value is
@@ -1830,7 +1841,11 @@ is referred through a ratio the tool had to pick.
 2. De-energised tap changer: `detc` not stated makes every voltage that uses
    the transformer's ratio `missingInputs`. `notFitted`: rated voltages.
    `fitted`: the winding has `inServiceKv` [Std: the actual tap in service];
-   not entered is `missingInputs`.
+   not entered is `missingInputs`. [Tool] The end of an on-load range
+   that the ratio reads (item 3) is needed whatever is stated for the
+   de-energised tap changer: where it is not entered it is a missing
+   input beside `component.detc`, so that the tap data of a transformer
+   are asked for at once (section 10.1, item 1).
 3. On-load tap changer: the end of the range that gives the lowest `N_i`,
    that is the lowest relay-side voltage: `minKv` when it acts on the
    relay-side winding, `maxKv` when it acts on the grid-side winding [Std:
@@ -3002,12 +3017,25 @@ reads it (section 21.4).
 `MissingInput.required` is true for the inputs whose absence leaves the
 element `Incomplete`, and false for inputs that only keep further options
 unavailable. [Tool] For the inputs of the voltage and of the load this is
-read from the options that need the input (`neededBy`): it is required
-when the option that the override or the election names needs it or,
-where none is named, when every option of the element needs it. The tap
-data of a GSU transformer of the zone whose ratio cannot be formed are
-always required (section 8.5). An input is listed once for an element,
-with every option that needs it.
+read from the options that need the input (`neededBy`):
+
+- an option is named by the override or by the election: the input is
+  required when that option needs it;
+- no option is named and `A` is empty: the input is required when an
+  option of the lowest `precisionRank` among the options of the element
+  needs it. Those options ask for the least (nameplate data and the tap
+  in service; no impedance, no simulation, no measurement), so their
+  inputs are the ones that give the element a verdict. An input that
+  only an option of a higher rank needs (a simulation result, a UAT
+  measurement, the impedance of the GSU) is not required: entering it is
+  another way to a verdict and is never demanded. An input that every
+  option needs is needed by those of the lowest rank and is required;
+- no option is named and `A` is not empty: no input is required, because
+  the element has a verdict.
+
+The tap data of a GSU transformer of the zone whose ratio cannot be
+formed are always required (section 8.5). An input is listed once for an
+element, with every option that needs it.
 
 *Compliance choices and the outcome of an option* (section 22.2). The
 verdict is formed with the option of each compliance choice that is in
@@ -4281,7 +4309,7 @@ word.
 | `parallel-paths` | The cut does not split (outcome `bothSidesReachGrid`) and section 5.3 does not evaluate the element: on one of several export paths under the option `notEvaluated`, and every other case without a split. | The devices of the cut (section 5.2), in file order. | `application` and `unitsBehind`; a generator-side application also needs `option` and `voltageKv` (section 8.1). Or a self-contained override. | true |
 | `parallel-gsu` | Class `generatorSide`, the set `G` of section 8.5 holds more than one transformer and their in-service ratios are not all equal (section 6, rule 5). | The transformers of `G`, in file order. | `option` and `voltageKv`. | true |
 | `no-table1-criterion` | The cell of section 9.2 is "none" for the relay type of the element and the application the tool derives (a 21 or a 51V-C at a UAT, a 51V-C at the interconnection), or for the application selected by an override. | The UATs of the element (section 5.4, item 6); none at the interconnection. | `application` and `option`, both entered and valid by rule 1 of section 16.4; generation and voltage as the stages of section 16.4 require. | false: a property of Table 1 |
-| `shared-uat-feeder` | Class `uat` and more than the UAT is supplied through the same CTs (section 6, rule 4): the part behind holds a load, a reactive device, or a transformer winding other than the high-voltage winding of a transformer of role `uat`. | The UATs of the element, then the other equipment of that test, in file order. | `option` = `13a` and `load`. Or `option` = `13b`, where every UAT of the element has a usable measurement (section 9.4); the reason of the override then states that the current was measured at the CTs of the element. | true |
+| `shared-uat-feeder` | Class `uat` and more than the UAT is supplied through the same CTs (section 6, rule 4): the part behind holds a load, a reactive device, or a transformer winding other than the high-voltage winding of a transformer of role `uat`. | The UATs of the element, then the other equipment of that test, in file order; a node is named once, also a UAT of the element with another winding in the part behind. | `option` = `13a` and `load`. Or `option` = `13b`, where every UAT of the element has a usable measurement (section 9.4); the reason of the override then states that the current was measured at the CTs of the element. | true |
 | `summed-inputs-different-ratio` | The element names several current inputs whose installed CT ratios differ or whose programmed CT ratios differ (section 5.1, item 4; the comparison of section 11.3, item 1). | The CTs wired to those inputs, in file order. | Nothing. The element is entered on one current input and this is recorded as an assumption (section 11.4), or an own evaluation is recorded. | true |
 | `generation-behind-uat` | A generating unit reaches a grid symbol only with the UATs joined (section 5.4, item 2). Raised on every enabled element, once for each such unit. | The unit and the transformers of role `uat` named in section 5.4, item 2. | A self-contained override. | true |
 
@@ -5135,10 +5163,10 @@ Scope of every code:
 | `element-kind-invalid-for-device` | Error | A trip unit carries an element that is not a trip unit overcurrent element, or a relay carries a trip unit element. |
 | `ct-not-in-series` | Error | A CT has a primary terminal that is not connected, or both primary terminals on the same electrical node, or is connected to the neutral port of a generating unit together with something other than CTs. A neutral-side CT of a generating unit may have one terminal that is not connected. |
 | `generating-unit-not-connected` | Error | A generating unit reaches no grid symbol, with the unit auxiliary transformers joined or not: it has no branch connected to its terminal port, or a device drawn open or a connection that is not drawn separates it from every grid symbol; raised on every enabled element, and the message names the devices drawn open and the ways out (take the unit out of service with an operating configuration, close the device, or remove the unit). |
-| `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in ratio or connection, or the CTs of the inputs summed by one element differ in connection. |
+| `summed-ct-ratio-mismatch` | Error | CTs wired to one current input differ in primary rating, secondary rating or connection, or the CTs of the inputs summed by one element differ in connection. |
 | `summed-cts-different-voltage-level` | Error | The CTs of the inputs summed by one element lie in different voltage levels (a transformer lies between them); their sum is not the current of any Element. |
-| `ct-vt-different-voltage-level` | Error | A transformer lies between the VT and the CTs of an element that uses voltage. |
-| `vt-on-other-bus` | Info | The VT of an element is at the same voltage level as its CTs but separated from them by a breaker or a line. |
+| `ct-vt-different-voltage-level` | Error | The VT of an element that uses voltage is not in the voltage level of its CTs: a transformer lies between them, or the primary of the VT is connected to nothing. |
+| `vt-on-other-bus` | Info | The VT of an element is in the voltage level of its CTs and not at a terminal of its CTs. |
 | `no-grid-node` | Error | The project has protective elements and no grid symbol. |
 | `no-path-to-transmission` | Error | Neither side of the element's current transformers reaches a grid symbol, with the unit auxiliary transformers joined or not. |
 | `no-gsu-on-path` | Error | Generating units behind the element reach the grid without passing a transformer of role GSU. |
@@ -6713,7 +6741,7 @@ an input like any other: it is reported with its provenance in
 | `transformer-role-uat` | Transformer entered as a unit auxiliary transformer | The user gave this transformer the role of a unit auxiliary transformer. The standard applies to a transformer whose loss takes one or more generating units out of service, directly or by a transfer trip; the user may also select this role where the standard does not decide. A relay at its high-voltage terminals is evaluated under Options 13a and 13b. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
 | `transformer-role-other` | Transformer that supplies load only | The user gave this transformer the role of a transformer that supplies load only: its loss takes no generating unit out of service. It is no unit auxiliary transformer and is no part of the path of a generating unit. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
 | `impedance-resistance` | Resistance of an impedance entered as Z only | For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. The typical X/R is a typical value that the tool read from a published curve and no data of the transformer: the user who selects it accepts it for the transformer. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation. | `component.impedance.entry.resistance`; for a three-winding transformer `component.z12.entry.resistance`, `component.z13.entry.resistance`, `component.z23.entry.resistance` | Design rules, section 8.4 (design decision D3) |
-| `elected-mw` | Real Power elected for a synchronous unit | The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error. | `component.electedMw` of a synchronous unit | Attachment 1, Generators; design rules, section 4.1, item 2 |
+| `elected-mw` | Real Power elected for a synchronous unit | The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error, and without the reported capability entered beside it no basis is formed. | `component.electedMw` of a synchronous unit | Attachment 1, Generators; design rules, section 4.1, item 2 |
 | `reported-mva` | Reported capability of an asynchronous resource | The user entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate. | `component.reportedMva` of an asynchronous resource | Attachment 1, Generators; design rules, section 4.1, item 3 |
 | `simulation-bounds-every-configuration` | Simulation result without a configuration | The user entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own. | `simulations[].configurationId` of an element | Design rules, section 8.7, rule 2 (design decision D7) |
 | `capability-curve-interpolation` | Interpolation of a capability curve | Between the entered points the capability of the resource is read as the user selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times. | `component.capabilityCurve.interpolation` of an asynchronous resource | Design rules, section 14.3, item 2 |

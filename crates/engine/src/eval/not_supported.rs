@@ -31,11 +31,16 @@ fn reason(
     let info = catalog::not_supported()
         .into_iter()
         .find(|info| info.code == code);
-    let mut text = info
-        .as_ref()
-        .map_or_else(String::new, |info| info.text.clone());
-    for name in names {
-        text = text.replacen("{name}", name, 1);
+    // The text is split at its placeholders once and joined with the
+    // names, so that a name is never searched for a placeholder.
+    let mut names = names.iter();
+    let mut text = String::new();
+    let template = info.as_ref().map_or("", |info| info.text.as_str());
+    for (position, part) in template.split("{name}").enumerate() {
+        if position > 0 {
+            text.push_str(names.next().map_or("{name}", String::as_str));
+        }
+        text.push_str(part);
     }
     NotSupportedReason {
         code,
@@ -121,8 +126,10 @@ pub(crate) fn reasons(
         ));
     }
     if decided.shared_uat_feeder {
+        // The UATs of the element, then the other equipment, each once: a
+        // UAT with another winding in the part behind is in both lists.
         let mut related = found.uats.clone();
-        related.extend(&found.beside_uat);
+        related.extend((found.beside_uat.iter()).filter(|node| !found.uats.contains(node)));
         // Lifted by Option 13a with the criterion. Option 13b lifts it
         // where every UAT of the element has a usable measurement (section
         // 9.4), which the layer of the limits decides.

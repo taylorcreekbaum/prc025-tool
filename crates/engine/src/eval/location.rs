@@ -499,10 +499,10 @@ fn current_inputs(
                 found.cut.iter().map(|ct| net.input_ref(*ct)).collect(),
             ));
         }
+        // A ratio that cannot be formed is not compared; the others are.
         let differ = |ratios: &[Option<f64>]| {
             let known: Vec<f64> = ratios.iter().flatten().copied().collect();
-            known.len() == ratios.len()
-                && (known.iter()).any(|a| known.iter().any(|b| !ratios_equal(*a, *b)))
+            (known.iter()).any(|a| known.iter().any(|b| !ratios_equal(*a, *b)))
         };
         if differ(&installed) || differ(&programmed) {
             found.ratios_differ = Some(found.cut.clone());
@@ -1167,7 +1167,7 @@ fn voltage_input(
                 severity: Severity::Info,
                 code: DiagnosticCode::VtOnOtherBus,
                 message: format!(
-                    "VT {} of element {} is in the voltage level of its CTs and not at one of their terminals: a breaker or a line lies between them.",
+                    "VT {} of element {} is in the voltage level of its CTs and not at one of their terminals.",
                     net.label(*vt),
                     name_or_id(&element.label, &element.id)
                 ),

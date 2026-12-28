@@ -821,22 +821,18 @@ fn calculated(
             "Several GSU transformers serve the generator bus, and the tool does not divide the flow between them (parallel-flow-not-determined).".to_string(),
         ));
     }
-    let (chain, nominal, product) = generator_basis(work)?;
-    let gsu_step = chain.steps.last().cloned();
-    let (Some(gsu_step), [gsu]) = (gsu_step, ask.calculation.gsus.as_slice()) else {
-        return Err(Lack::invalid(format!(
+    // The basis, the impedance and the flows are read each for itself, so
+    // that the option names everything it lacks (architecture 10.1, item
+    // 1).
+    let mut lack = Lack::default();
+    let basis = take(generator_basis(work), &mut lack);
+    let [gsu] = ask.calculation.gsus.as_slice() else {
+        lack.add(&Lack::invalid(format!(
             "Element {}: the transformer of the voltage calculation is not found.",
             work.name
         )));
+        return Err(lack);
     };
-    if gsu_step.transformer != *gsu {
-        return Err(Lack::invalid(format!(
-            "Element {}: the GSU of the voltage calculation, {}, is not the GSU on the path to the grid.",
-            work.name,
-            net.label(*gsu)
-        )));
-    }
-    let mut lack = Lack::default();
     let impedance = take(work.impedance(*gsu), &mut lack);
     let mut flows: Vec<(usize, f64, f64)> = Vec::new();
     for unit in &ask.calculation.units {
@@ -852,8 +848,18 @@ fn calculated(
             ));
         }
     }
-    let Some(impedance) = impedance.filter(|_| lack.is_empty()) else {
+    let (Some((chain, nominal, product)), Some(impedance), true) =
+        (basis, impedance, lack.is_empty())
+    else {
         return Err(lack);
+    };
+    let Some(gsu_step) = (chain.steps.last().cloned()).filter(|step| step.transformer == *gsu)
+    else {
+        return Err(Lack::invalid(format!(
+            "Element {}: the GSU of the voltage calculation, {}, is not the GSU on the path to the grid.",
+            work.name,
+            net.label(*gsu)
+        )));
     };
     let at = work.element_at("");
     let solved = calculated_voltage(

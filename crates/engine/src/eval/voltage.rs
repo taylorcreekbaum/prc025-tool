@@ -431,7 +431,8 @@ pub(crate) struct Ratio {
 ///
 /// 8.3: a winding is at its rated voltage unless a tap changer acts on it
 /// (item 1). `detc` not stated: the ratio is not formed, a missing input
-/// at `component.detc`; `fitted`: `inServiceKv` on its winding (item 2).
+/// at `component.detc`, listed beside the end of an on-load range that the
+/// ratio reads; `fitted`: `inServiceKv` on its winding (item 2).
 /// An on-load tap changer: the end of its range that gives the lowest
 /// ratio, `minKv` on the relay-side winding and `maxKv` on the grid-side
 /// winding (item 3); where both act on one winding the on-load range is
@@ -491,17 +492,8 @@ pub(crate) fn in_service_ratio(
         return Err(lack);
     }
 
-    let Some(detc) = detc else {
-        return Err(Lack::missing(missing_input(
-            node_ref(net, transformer, "component.detc"),
-            MissingKind::Choice,
-            "Fitted, with the tap voltage in service, or not fitted",
-            &name,
-            format!("Whether {name} has a de-energised tap changer is not stated. Its ratio in service is not formed until it is."),
-        )));
-    };
     let fitted_on = |port: Port| match detc {
-        DetcEntry::Fitted(fitted) if port_of(fitted.winding) == port => Some(fitted),
+        Some(DetcEntry::Fitted(fitted)) if port_of(fitted.winding) == port => Some(fitted),
         _ => None,
     };
     let ltc_on = |port: Port| ltc.as_ref().filter(|ltc| port_of(ltc.winding) == port);
@@ -556,6 +548,18 @@ pub(crate) fn in_service_ratio(
                 quantity(kv, Unit::Kv).text
             ));
             return Ok(kv);
+        }
+        // The end of an on-load range is needed whatever is stated for
+        // the de-energised tap changer, and is asked for beside it
+        // (architecture 8.3, items 2 and 4; 10.1, item 1).
+        if detc.is_none() {
+            return Err(Lack::missing(missing_input(
+                node_ref(net, transformer, "component.detc"),
+                MissingKind::Choice,
+                "Fitted, with the tap voltage in service, or not fitted",
+                &name,
+                format!("Whether {name} has a de-energised tap changer is not stated. Its ratio in service is not formed until it is."),
+            )));
         }
         if let Some(fitted) = fitted_on(port) {
             let kv = node_value(
@@ -1217,12 +1221,13 @@ fn location_text(location: SimulationLocation) -> &'static str {
 /// of the element without `configurationId`; for the options of a
 /// generating unit, `fieldForcing` of the one synchronous unit in effect in
 /// service, when no transformer lies between the relay and the unit. None:
-/// a missing input at `simulations` of the element. An entry that is found
-/// and not usable makes the option `invalidInputs` and raises
-/// `simulation-not-usable`: a value or the provenance not entered, another
-/// place than that of the relay, a Real Power before field forcing below
-/// the sum of `MW_c`, a Reactive Power of 0 with a synchronous unit in
-/// service.
+/// a missing input at `simulations` of the element. A member of the entry
+/// found that is not entered (a value, the place, the provenance) is a
+/// missing input at its own field. An entry whose entered members show
+/// that it cannot be used makes the option `invalidInputs` and raises
+/// `simulation-not-usable`: another place than that of the relay, a Real
+/// Power before field forcing below the sum of `MW_c`, a Reactive Power of
+/// 0 with a synchronous unit in service.
 pub(crate) fn simulation(
     net: &Net,
     specs: &[FieldSpec],
@@ -1296,50 +1301,42 @@ pub(crate) fn simulation(
         }
     };
 
+    // A member that is not entered is a missing input at its own field;
+    // what is entered and cannot be used is a problem of the entry.
     let mut lack = Lack::default();
     let mut problems: Vec<String> = Vec::new();
-    let mut number = |key: &str, what: &str, value: Option<f64>, raised: &mut Vec<Diagnostic>| {
+    let member = |key: &str| InputRef {
+        path: format!("{prefix}.{key}"),
+        ..at.clone()
+    };
+    let mut number = |key: &str, value: Option<f64>, raised: &mut Vec<Diagnostic>| {
         let field = Field {
-            at: InputRef {
-                path: format!("{prefix}.{key}"),
-                ..at.clone()
-            },
+            at: member(key),
             scope,
             kind,
             owner: &owner,
         };
-        match entered(specs, &field, value, raised) {
-            Ok(value) => Some(value),
-            Err(other) if other.missing.is_empty() => {
-                lack.add(&other);
-                None
-            }
-            Err(_) => {
-                problems.push(format!("{what} is not entered"));
-                None
-            }
-        }
+        take(entered(specs, &field, value, raised), &mut lack)
     };
-    let max_mvar = number(
-        "maxMvar",
-        "the highest Reactive Power",
-        entry.max_mvar,
-        raised,
-    );
-    let kv = number(
-        "coincidentKv",
-        "the coincident voltage",
-        entry.coincident_kv,
-        raised,
-    );
-    let initial_mw = number(
-        "initialMw",
-        "the Real Power before field forcing",
-        entry.initial_mw,
-        raised,
-    );
+    let max_mvar = number("maxMvar", entry.max_mvar, raised);
+    let kv = number("coincidentKv", entry.coincident_kv, raised);
+    let initial_mw = number("initialMw", entry.initial_mw, raised);
+    let mut not_entered = |key: &str, kind: MissingKind, expects: &str, what: &str| {
+        lack.add(&Lack::missing(missing_input(
+            member(key),
+            kind,
+            expects,
+            &owner,
+            format!("The {source} is not complete: {what} is not entered."),
+        )));
+    };
     match entry.location {
-        None => problems.push("its place is not entered".to_string()),
+        None => not_entered(
+            "location",
+            MissingKind::Choice,
+            "Where the result was taken: at the generator bus, at the high-voltage side of the GSU or at the remote end of the line",
+            "its place",
+        ),
         Some(place) if place != ask.required => problems.push(format!(
             "it was taken at {}, and the relay is at {}; a result taken at another place is neither converted nor used",
             location_text(place),
@@ -1347,13 +1344,23 @@ pub(crate) fn simulation(
         )),
         Some(_) => {}
     }
-    for (text, what) in [
-        (&entry.reference, "its reference"),
-        (&entry.date, "its date"),
-        (&entry.case, "the case that was simulated"),
+    for (text, key, expects, what) in [
+        (
+            &entry.reference,
+            "reference",
+            "The study or the document that holds the result",
+            "its reference",
+        ),
+        (&entry.date, "date", "Date of the simulation", "its date"),
+        (
+            &entry.case,
+            "case",
+            "The case and the configuration that were simulated",
+            "the case that was simulated",
+        ),
     ] {
         if text.trim().is_empty() {
-            problems.push(format!("{what} is not entered"));
+            not_entered(key, MissingKind::Value, expects, what);
         }
     }
     if let (Some(initial), Some(sum)) = (initial_mw, ask.sum_mw) {

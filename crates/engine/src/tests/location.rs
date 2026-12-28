@@ -1242,6 +1242,40 @@ fn generating_unit_not_connected() {
     assert!(study_has(&found, D::GeneratingUnitNotConnected));
 }
 
+/// The nodes of a unit behind its GSU with a second CT symbol `ctx` ahead
+/// of the CT `cth` and a VT `vth`, without the relay.
+fn found_nodes_with_a_second_ct() -> Vec<Value> {
+    vec![
+        grid("grid"),
+        bus("bh"),
+        ct("ctx"),
+        ct("cth"),
+        transformer("t1", "gsu"),
+        sync("g1"),
+        vt("vth"),
+    ]
+}
+
+/// The texts of the catalogue for three codes say what the rules of
+/// sections 5.1 and 5.7 raise them for (architecture 18).
+#[test]
+fn the_catalogue_says_what_the_location_rules_raise() {
+    let when = |code: D| {
+        (crate::catalog::diagnostics().into_iter())
+            .find(|info| info.code == code)
+            .map(|info| info.when)
+            .unwrap()
+    };
+    // 5.1, item 3: the ratings are compared as entered, so two CTs of one
+    // ratio and different ratings differ.
+    assert!(when(D::SummedCtRatioMismatch).contains("primary rating, secondary rating or connection"));
+    // 5.7, item 3: a VT whose primary is connected to nothing.
+    assert!(when(D::CtVtDifferentVoltageLevel).contains("connected to nothing"));
+    // 5.7, item 2: not in the node of a cut terminal, whatever lies
+    // between.
+    assert!(!when(D::VtOnOtherBus).contains("breaker"));
+}
+
 /// `summed-ct-ratio-mismatch` (architecture 5.1, items 3 and 4).
 #[test]
 fn summed_ct_ratio_mismatch() {
@@ -1361,6 +1395,21 @@ fn the_voltage_input() {
     assert_eq!(facts.diagnostics[0].severity, Severity::Info);
     // An element that uses no voltage is not held against the VT.
     assert!(codes(element(&found, "e51")).is_empty());
+    // A second CT symbol between the bus of the VT and the CT of the
+    // element is enough: the message says where the VT is not, and names
+    // nothing that lies between.
+    let mut nodes = found_nodes_with_a_second_ct();
+    nodes.push(relay("r", &["h", "v"], vec![e21("e", &["h"], "v")]));
+    let found = located(&plant(
+        nodes,
+        "grid.t-bh.p0 bh.p1-ctx.a ctx.b-cth.a cth.b-t1.hv t1.lv-g1.t vth.p-bh.p2 cth.s~r.h vth.s~r.v",
+    ));
+    let facts = element(&found, "e");
+    assert_eq!(codes(facts), vec![D::VtOnOtherBus]);
+    assert_eq!(
+        facts.diagnostics[0].message,
+        "VT VTH of element e is in the voltage level of its CTs and not at one of their terminals."
+    );
     // A VT that is needed and not wired: a missing connection.
     let found = located(&one_unit(sync("g1"), vec![e21("e", &["h"], "v")]));
     let facts = element(&found, "e");
@@ -1988,6 +2037,16 @@ fn shared_uat_feeder() {
     // The UAT alone behind its CTs.
     let found = located(&unit_with_uat(vec![e51("eu", &["u"])]));
     assert!(reasons(element(&found, "eu")).is_empty());
+    // A closed bypass around the UAT: its low-voltage winding lies in the
+    // part behind as well. The UAT is named once, then the other
+    // equipment.
+    let found = located(&with_wires(
+        with_nodes(unit_with_uat(vec![e51("eu", &["u"])]), vec![breaker("kb")]),
+        "kb.a-tu.hv kb.b-ba.p2",
+    ));
+    let facts = element(&found, "eu");
+    assert_eq!(reasons(facts), vec![(N::SharedUatFeeder, false)]);
+    assert_eq!(facts.not_supported[0].related, ["tu", "la"]);
 }
 
 /// `summed-inputs-different-ratio`: no override lifts it.
@@ -2019,6 +2078,20 @@ fn summed_inputs_different_ratio() {
         vec![e51("sum", &["a", "b"])],
     ));
     assert!(reasons(element(&found, "sum")).is_empty());
+    // A ratio that cannot be formed is not compared, and the others are
+    // (5.1, item 4): three inputs, the rating of the first CT not entered,
+    // the other two CTs 1000:5 and 2000:5.
+    let three = |second: f64| {
+        let mut plant = two_units(sync("g1"), sync("g2"), vec![e51("sum", &["t", "a", "b"])]);
+        plant["nodes"][2]["component"]["primaryA"] = Value::Null;
+        plant["nodes"][6] = ct_of("ct2", second);
+        located(&plant)
+    };
+    assert_eq!(
+        reasons(element(&three(2000.0), "sum")),
+        vec![(N::SummedInputsDifferentRatio, false)]
+    );
+    assert!(reasons(element(&three(1000.0), "sum")).is_empty());
     // The programmed ratios differ, the installed ones are equal.
     let mut programmed = two_units(sync("g1"), sync("g2"), vec![e51("sum", &["a", "b"])]);
     programmed["nodes"][8]["component"]["inputs"][2]["config"]["ctPrimaryA"] = json!(1200.0);
@@ -2072,6 +2145,18 @@ fn generation_behind_uat() {
     );
     let found = located(&unit_with_uat(vec![e51("et", &["t"])]));
     assert!(reasons(element(&found, "et")).is_empty());
+    // A name is put into the text as it is, also one that holds the
+    // placeholder of the catalogue.
+    let mut named = with_wires(
+        with_nodes(unit_with_uat(vec![e51("et", &["t"])]), vec![sync("gx")]),
+        "gx.t-ba.p2",
+    );
+    named["nodes"][11]["name"] = json!("G {name}");
+    let found = located(&named);
+    assert_eq!(
+        element(&found, "et").not_supported[0].text,
+        "Generating unit G {name} is connected on the low-voltage side of unit auxiliary transformer TU. The tool treats a unit auxiliary transformer as a load and does not place this unit."
+    );
 }
 
 /// The reasons stand in the order of the table of architecture 16.3, and a

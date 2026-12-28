@@ -1344,8 +1344,8 @@ fn the_inputs_required_for_a_verdict() {
             Value::Null,
         ),
         "low",
-        &["electedOption"],
-        json!("2c"),
+        &["elementOverride"],
+        json!({ "kind": "calculation", "option": "2c" }),
     );
     let found = located(&elected);
     assert_eq!(
@@ -1495,7 +1495,7 @@ fn option_13a_with_an_entered_criterion_and_no_voltage() {
             fields,
         ))
     };
-    let amperes = |kv: f64| 1000.0 * 50.0_f64.hypot(30.0) / (3.0_f64.sqrt() * kv);
+    let amperes = |kv: f64| 1000.0 * (50.0_f64 * 50.0 + 30.0 * 30.0).sqrt() / (3.0_f64.sqrt() * kv);
     let close = |limit: f64, expected: f64| ((limit - expected) / expected).abs() < 1e-9;
     // One rated voltage in common: the limit is formed at it.
     let found = entered(13.8, None);
@@ -1801,6 +1801,59 @@ fn tap_winding_invalid() {
     assert!((voltage(&detail) - 0.95 * 345.0 * 21.0 / 346.5).abs() < 1e-9);
 }
 
+/// Every tap input of a transformer is asked for at once (architecture
+/// 8.3 and 10.1, item 1): where the de-energised tap changer is not
+/// stated and the on-load range lacks the end the ratio reads, both are
+/// missing inputs; and an option with a calculated voltage names the
+/// impedance beside them.
+#[test]
+fn every_tap_input_is_asked_for_at_once() {
+    let mut plant_json = set(unit_plant(), "t1", &["component", "detc"], Value::Null);
+    plant_json = set(
+        plant_json,
+        "t1",
+        &["component", "ltc"],
+        json!({ "winding": "lv", "maxKv": 24.776 }),
+    );
+    for node in plant_json["nodes"].as_array_mut().unwrap() {
+        if node["id"] == json!("t1") {
+            node["component"].as_object_mut().unwrap().remove("impedance");
+        }
+    }
+    let found = located(&plant_json);
+    let lacking = |id: &str| -> Vec<(String, String)> {
+        (option(element(&found, "low"), id).result.missing.iter())
+            .map(|input| place(&input.at))
+            .collect()
+    };
+    let taps = [
+        at("t1", "component.ltc.minKv"),
+        at("t1", "component.detc"),
+    ];
+    assert_eq!(lacking("2a"), taps);
+    assert_eq!(
+        lacking("2b"),
+        [
+            taps[0].clone(),
+            taps[1].clone(),
+            at("t1", "component.impedance.baseMva"),
+            at("t1", "component.impedance.entry.zPercent"),
+            at("t1", "component.impedance.entry.resistance"),
+        ]
+    );
+    // With the end of the range entered, the choice alone is missing.
+    let found = located(&set(
+        plant_json,
+        "t1",
+        &["component", "ltc", "minKv"],
+        json!(20.9),
+    ));
+    let lacking: Vec<(String, String)> = (option(element(&found, "low"), "2a").result.missing.iter())
+        .map(|input| place(&input.at))
+        .collect();
+    assert_eq!(lacking, [at("t1", "component.detc")]);
+}
+
 /// `detc-and-ltc-same-winding` (architecture 8.3, item 4): an Info; the
 /// range of the on-load tap changer is used.
 #[test]
@@ -1994,9 +2047,19 @@ fn reactive_devices_with_synchronous_units() {
     assert!((load.q_mvar.value - (plain.q_mvar.value + 1.30 * 50.0)).abs() < 1e-9);
 }
 
-/// `simulation-not-usable` (architecture 8.7): every way in which an
-/// entry is not usable makes its option `invalidInputs`, each with the
-/// Warning at the entry; an entry that is lacking is a missing input.
+/// The value of a member of a simulation result that is not entered: no
+/// number, no place, an empty text.
+fn value_of(member: &str) -> Value {
+    match member {
+        "maxMvar" | "coincidentKv" | "initialMw" | "location" => Value::Null,
+        _ => json!(""),
+    }
+}
+
+/// `simulation-not-usable` (architecture 8.7): every way in which a
+/// complete entry is not usable makes its option `invalidInputs`, each
+/// with the Warning at the entry. A member that is not entered is a
+/// missing input at its own field, and so is an entry that is lacking.
 #[test]
 fn simulation_not_usable() {
     let entry = |keys: &[(&str, Value)]| {
@@ -2006,56 +2069,31 @@ fn simulation_not_usable() {
         }
         result
     };
-    let not_usable: [(&str, Value, &str); 9] = [
-        (
-            "taken at another place",
-            entry(&[("location", json!("remoteEndOfLine"))]),
-            "simulations[0]",
-        ),
-        (
-            "started below the Real Power basis",
-            entry(&[("initialMw", json!(699.0))]),
-            "simulations[0]",
-        ),
-        (
-            "no Reactive Power",
-            entry(&[("maxMvar", json!(0.0))]),
-            "simulations[0]",
-        ),
-        (
-            "no voltage",
-            entry(&[("coincidentKv", Value::Null)]),
-            "simulations[0]",
-        ),
-        (
-            "no place",
-            entry(&[("location", Value::Null)]),
-            "simulations[0]",
-        ),
-        (
-            "no reference",
-            entry(&[("reference", json!(" "))]),
-            "simulations[0]",
-        ),
-        ("no date", entry(&[("date", json!(""))]), "simulations[0]"),
-        ("no case", entry(&[("case", json!(""))]), "simulations[0]"),
-        (
-            "no initial Real Power",
-            entry(&[("initialMw", Value::Null)]),
-            "simulations[0]",
-        ),
-    ];
-    for (what, result, path) in not_usable {
-        let found = located(&set_element(
+    let on_the_high_side = |result: Value| {
+        located(&set_element(
             unit_plant(),
             "high",
             &["simulations"],
             json!([result]),
-        ));
+        ))
+    };
+    let not_usable: [(&str, Value); 3] = [
+        (
+            "taken at another place",
+            entry(&[("location", json!("remoteEndOfLine"))]),
+        ),
+        (
+            "started below the Real Power basis",
+            entry(&[("initialMw", json!(699.0))]),
+        ),
+        ("no Reactive Power", entry(&[("maxMvar", json!(0.0))])),
+    ];
+    for (what, result) in not_usable {
+        let found = on_the_high_side(result);
         let (severity, place, _) = diagnostic(&found, "high", D::SimulationNotUsable);
         assert_eq!(
             (severity, place),
-            (Severity::Warning, at("high", path)),
+            (Severity::Warning, at("high", "simulations[0]")),
             "{what}"
         );
         assert_eq!(
@@ -2066,7 +2104,74 @@ fn simulation_not_usable() {
             ],
             "{what}"
         );
+        assert!(missing_places(element(&found, "high")).is_empty(), "{what}");
     }
+    // A member that is not entered: a missing input at the member, as for
+    // a UAT measurement, and no Warning.
+    let not_entered: [(&str, Value); 7] = [
+        ("maxMvar", Value::Null),
+        ("coincidentKv", Value::Null),
+        ("initialMw", Value::Null),
+        ("location", Value::Null),
+        ("reference", json!(" ")),
+        ("date", json!("")),
+        ("case", json!("")),
+    ];
+    for (member, value) in not_entered {
+        let found = on_the_high_side(entry(&[(member, value)]));
+        assert_eq!(
+            states(&found, "high"),
+            [
+                ("15a".to_string(), Availability::Available),
+                ("15b".to_string(), Availability::MissingInputs)
+            ],
+            "{member}"
+        );
+        assert_eq!(
+            missing_places(element(&found, "high")),
+            [at("high", &format!("simulations[0].{member}"))],
+            "{member}"
+        );
+        assert!(
+            raised(element(&found, "high"), D::SimulationNotUsable).is_none(),
+            "{member}"
+        );
+        let input = &element(&found, "high").all_missing()[0];
+        assert_eq!(input.needed_by, ["15b"], "{member}");
+        assert!(!input.description.is_empty() && !input.expects.is_empty());
+        // The same at the result of the unit.
+        let found = located(&set(
+            unit_plant(),
+            "g1",
+            &["component", "fieldForcing", member],
+            entry(&[(member, value_of(member))])[member].clone(),
+        ));
+        assert_eq!(
+            availability(&found, "low", "2c"),
+            Availability::MissingInputs,
+            "{member}"
+        );
+        assert_eq!(
+            missing_places(element(&found, "low")),
+            [at("g1", &format!("component.fieldForcing.{member}"))],
+            "{member}"
+        );
+    }
+    // A member that is not entered beside one that cannot be used: both
+    // are shown, and the state is `missingInputs` (10.1, item 1).
+    let found = on_the_high_side(entry(&[
+        ("date", json!("")),
+        ("location", json!("remoteEndOfLine")),
+    ]));
+    assert_eq!(
+        availability(&found, "high", "15b"),
+        Availability::MissingInputs
+    );
+    assert_eq!(
+        missing_places(element(&found, "high")),
+        [at("high", "simulations[0].date")]
+    );
+    assert!(raised(element(&found, "high"), D::SimulationNotUsable).is_some());
     // An entry for a combination that is not generated is named, and it
     // is the result of no configuration: the option also lacks one.
     let stray = entry(&[("configurationId", json!("g2"))]);

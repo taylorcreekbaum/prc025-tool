@@ -159,7 +159,8 @@ Units of generation:
 - `MW_b`: Real Power basis of a synchronous unit, MW. It is the capability
   the Generator Owner elected (`electedMw`) when one is entered, otherwise
   the maximum gross Real Power capability reported to the Transmission
-  Planner (`grossMwReported`).
+  Planner (`grossMwReported`). The reported capability is entered in both
+  cases: the elected value is used only when it is not below it.
 - `MW_c`: Real Power of a synchronous unit in one operating configuration,
   MW. It equals `MW_b` unless the user entered a lower value for that
   configuration (section 6.6).
@@ -608,7 +609,10 @@ Sources:
 - If different seasonal capabilities are reported, the maximum is used; the
   Generator Owner may use a higher capability than reported (Att. 1, p. 6)
   [Std]. The tool takes the higher capability where the user entered one
-  (`electedMw`), otherwise the reported one.
+  (`electedMw`), otherwise the reported one. It asks for the reported
+  capability beside an elected one and forms no basis without it, so that
+  an elected value below the reported capability cannot pass unseen
+  [Tool].
 - Summation over several units follows from the words "aggregate
   generation" [Std]; every worked example has one synchronous unit, so the
   summation itself is [Derived].
