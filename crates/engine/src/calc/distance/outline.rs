@@ -875,6 +875,10 @@ impl Characteristic {
     /// there and stays in the study. The origin is no such point: a mho
     /// through the origin has none.
     ///
+    /// The answer is for the characteristic turned by 180 degrees and by
+    /// nothing else: the turn of a delta CT conversion (architecture 11.2)
+    /// is not applied here.
+    ///
     /// Method: as entered, the question is for a point with `R < 0` and
     /// `X <= 0`, which is a point other than the origin on a ray from the
     /// origin into that quarter, the negative R axis included and the
