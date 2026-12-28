@@ -169,7 +169,9 @@ pub(crate) fn classify(
         }
         let series = (found.gsus_to_cut.iter()).any(|gsus| gsus.is_some_and(|gsus| gsus >= 2));
         if series {
-            decided.diagnostics.push(two_gsu_in_series(name, &behind_names(), at()));
+            decided
+                .diagnostics
+                .push(two_gsu_in_series(name, &behind_names(), at()));
         }
         return decided;
     }
@@ -207,7 +209,9 @@ pub(crate) fn classify(
     let series = (found.gsus_to_cut.iter()).any(|gsus| gsus.is_some_and(|gsus| gsus >= 1))
         || found.gsus_to_grid.is_some_and(|gsus| gsus >= 2);
     if series {
-        decided.diagnostics.push(two_gsu_in_series(name, &behind_names(), at()));
+        decided
+            .diagnostics
+            .push(two_gsu_in_series(name, &behind_names(), at()));
     }
     decided
 }

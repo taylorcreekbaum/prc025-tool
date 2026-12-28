@@ -215,7 +215,12 @@ fn with_new_ids(project: &Value, rng: &mut Prng) -> (Value, Vec<(String, String)
             None => ("", id),
         };
         let units: Vec<String> = (units.split('+'))
-            .map(|unit| new_of.get(unit).cloned().unwrap_or_else(|| unit.to_string()))
+            .map(|unit| {
+                new_of
+                    .get(unit)
+                    .cloned()
+                    .unwrap_or_else(|| unit.to_string())
+            })
             .collect();
         *value = json!(format!("{prefix}{}", units.join("+")));
     };
@@ -248,7 +253,10 @@ fn with_new_ids(project: &Value, rng: &mut Prng) -> (Value, Vec<(String, String)
             }
         }
     }
-    if renamed.get("operatingConfigurations").is_some_and(Value::is_object) {
+    if renamed
+        .get("operatingConfigurations")
+        .is_some_and(Value::is_object)
+    {
         let stored = &mut renamed["operatingConfigurations"];
         for dependence in stored["dependences"].as_array_mut().into_iter().flatten() {
             one(&mut dependence["unit"]);
@@ -280,7 +288,10 @@ fn order_free(found: &Located) -> BTreeMap<String, Vec<String>> {
             .map(|d| {
                 let related: BTreeSet<String> =
                     d.related.iter().map(|at| format!("{at:?}")).collect();
-                format!("{:?} {:?} at {:?} with {related:?}", d.severity, d.code, d.at)
+                format!(
+                    "{:?} {:?} at {:?} with {related:?}",
+                    d.severity, d.code, d.at
+                )
             })
             .collect();
         format!("{lines:#?}")
@@ -289,11 +300,17 @@ fn order_free(found: &Located) -> BTreeMap<String, Vec<String>> {
     for facts in &found.elements {
         let mut lines = vec![
             format!("enabled {} type {:?}", facts.enabled, facts.function),
-            format!("application {:?} derived {:?}", facts.application, facts.derived_application),
+            format!(
+                "application {:?} derived {:?}",
+                facts.application, facts.derived_application
+            ),
             format!("B {:?}", ids(&facts.units_behind)),
             format!("units in effect {:?}", ids(&facts.units_in_effect)),
             format!("R {:?}", ids(&facts.relevant_units)),
-            format!("units of the calculation {:?}", ids(&facts.calculation_units)),
+            format!(
+                "units of the calculation {:?}",
+                ids(&facts.calculation_units)
+            ),
             format!("G {:?}", ids(&facts.calculation_gsus)),
             format!("UATs {:?}", ids(&facts.uats)),
             format!("reactive devices {:?}", ids(&facts.reactive_devices)),
@@ -315,8 +332,16 @@ fn order_free(found: &Located) -> BTreeMap<String, Vec<String>> {
         }
         let configurations: BTreeSet<String> = (facts.configurations.iter())
             .map(|configuration| {
+                // Of the combinations a configuration stands for, the
+                // first in the order of the states gives the entry that
+                // is named (architecture 7, item 8): the value and its
+                // reference are compared, not which entry held them.
                 let power: BTreeSet<String> = (configuration.real_power.iter())
-                    .map(|power| format!("{power:?}"))
+                    .map(|power| {
+                        let entered = (power.entered.as_ref())
+                            .map(|entered| (entered.mw, entered.reference.as_str()));
+                        format!("{} {:?} {entered:?}", power.unit.id, power.basis_mw)
+                    })
                     .collect();
                 format!(
                     "{:?} for {} with {power:?}",
@@ -329,7 +354,14 @@ fn order_free(found: &Located) -> BTreeMap<String, Vec<String>> {
         // Within one code the reasons stand in the file order of their
         // units (architecture 16.3).
         let mut reasons: Vec<String> = (facts.not_supported.iter())
-            .map(|reason| format!("{:?} lifted {} {}", reason.code, reason.lifted, set(&reason.related)))
+            .map(|reason| {
+                format!(
+                    "{:?} lifted {} {}",
+                    reason.code,
+                    reason.lifted,
+                    set(&reason.related)
+                )
+            })
             .collect();
         reasons.sort();
         lines.push(format!("not supported {reasons:?}"));
@@ -389,9 +421,10 @@ fn has_behind(facts: &ElementFacts) -> bool {
     };
     match derivation.split {
         Some(SplitOutcome::Split) => true,
-        Some(SplitOutcome::BothSidesReachGrid) => {
-            facts.not_supported.iter().all(|reason| reason.code != N::ParallelPaths)
-        }
+        Some(SplitOutcome::BothSidesReachGrid) => facts
+            .not_supported
+            .iter()
+            .all(|reason| reason.code != N::ParallelPaths),
         _ => false,
     }
 }
@@ -436,7 +469,10 @@ fn opening_a_device_never_adds_a_unit_behind() {
                 "from": { "node": "opened", "port": "b" }, "to": far }));
             list_mut(&mut altered, "nodes").push(json!({ "id": "opened", "name": "OPENED",
                 "component": { "type": "breaker", "normallyOpen": true } }));
-            alterations.push((format!("edge {}", text(&project["edges"][position]["id"])), altered));
+            alterations.push((
+                format!("edge {}", text(&project["edges"][position]["id"])),
+                altered,
+            ));
         }
         for (device, altered) in alterations {
             let after = found(&altered);
@@ -459,7 +495,9 @@ fn opening_a_device_never_adds_a_unit_behind() {
                     // Nothing was behind for want of a *behind*.
                     assert!(units_before.is_empty(), "{name}: {}", was.element_id);
                     assert!(
-                        was.not_supported.iter().any(|reason| reason.code == N::ParallelPaths),
+                        was.not_supported
+                            .iter()
+                            .any(|reason| reason.code == N::ParallelPaths),
                         "{name}: {} with {device} opened",
                         was.element_id
                     );
@@ -472,7 +510,10 @@ fn opening_a_device_never_adds_a_unit_behind() {
         "devices opened {opened}, elements compared {compared}, with fewer units behind {smaller}, \
          with units found once the other path was open {found_for_the_first_time}"
     );
-    assert!(opened > 600 && compared > 1500 && smaller > 300, "too little was compared");
+    assert!(
+        opened > 600 && compared > 1500 && smaller > 300,
+        "too little was compared"
+    );
     assert!(found_for_the_first_time > 0, "the exception is not reached");
 }
 
@@ -488,7 +529,9 @@ fn an_element_whose_ct_is_removed_is_still_reported() {
     for (name, project) in case_projects() {
         let before = found(&project);
         for (position, was) in before.elements.iter().enumerate() {
-            let Some(derivation) = &was.derivation else { continue };
+            let Some(derivation) = &was.derivation else {
+                continue;
+            };
             if was.device_kind != DeviceKind::Relay || derivation.cut_device_ids.is_empty() {
                 continue;
             }
@@ -501,11 +544,21 @@ fn an_element_whose_ct_is_removed_is_still_reported() {
             assert_eq!(listed(&before), listed(&after), "{name}: {ct}");
             let is = &after.elements[position];
             let what = format!("{name}: {} without {ct}", was.element_id);
-            assert!(is.diagnostics.iter().any(|d| d.code == D::EdgeDangling), "{what}");
+            assert!(
+                is.diagnostics.iter().any(|d| d.code == D::EdgeDangling),
+                "{what}"
+            );
             let found_now = is.derivation.as_ref().expect("an enabled element");
-            let left: Vec<&String> =
-                derivation.cut_device_ids.iter().filter(|id| *id != ct).collect();
-            assert_eq!(found_now.cut_device_ids.iter().collect::<Vec<_>>(), left, "{what}");
+            let left: Vec<&String> = derivation
+                .cut_device_ids
+                .iter()
+                .filter(|id| *id != ct)
+                .collect();
+            assert_eq!(
+                found_now.cut_device_ids.iter().collect::<Vec<_>>(),
+                left,
+                "{what}"
+            );
             let emptied: Vec<usize> = (derivation.current_inputs.iter())
                 .filter(|input| input.sources.iter().all(|source| &source.id == ct))
                 .map(|input| {
@@ -513,7 +566,10 @@ fn an_element_whose_ct_is_removed_is_still_reported() {
                         .find(|node| node["id"] == json!(was.device_id))
                         .and_then(|node| node["component"]["inputs"].as_array())
                         .unwrap();
-                    inputs.iter().position(|entry| entry["id"] == json!(input.input_id)).unwrap()
+                    inputs
+                        .iter()
+                        .position(|entry| entry["id"] == json!(input.input_id))
+                        .unwrap()
                 })
                 .collect();
             if emptied.is_empty() {
@@ -523,23 +579,38 @@ fn an_element_whose_ct_is_removed_is_still_reported() {
             for input in emptied {
                 let path = format!("component.inputs[{input}]");
                 assert!(
-                    is.missing.iter().any(|missing| missing.kind == MissingKind::Connection
-                        && missing.at.node_id.as_deref() == Some(was.device_id.as_str())
-                        && missing.at.path == path),
+                    is.missing
+                        .iter()
+                        .any(|missing| missing.kind == MissingKind::Connection
+                            && missing.at.node_id.as_deref() == Some(was.device_id.as_str())
+                            && missing.at.path == path),
                     "{what}: {:?}",
                     is.missing
                 );
             }
             assert_eq!(
-                (found_now.split, found_now.location_class, found_now.application_rule),
+                (
+                    found_now.split,
+                    found_now.location_class,
+                    found_now.application_rule
+                ),
                 (None, None, None),
                 "{what}"
             );
-            assert!(is.derived_application.is_none() && is.units_behind.is_empty(), "{what}");
-            assert!(is.not_supported.iter().all(|r| r.code != N::ParallelPaths), "{what}");
+            assert!(
+                is.derived_application.is_none() && is.units_behind.is_empty(),
+                "{what}"
+            );
+            assert!(
+                is.not_supported.iter().all(|r| r.code != N::ParallelPaths),
+                "{what}"
+            );
             // No configuration is formed, unless an applied override names
             // the units of the criterion (architecture 16.4).
-            assert!(is.configurations.is_empty() || is.determined.units.is_some(), "{what}");
+            assert!(
+                is.configurations.is_empty() || is.determined.units.is_some(),
+                "{what}"
+            );
         }
     }
     println!("CTs removed {removed}, of them the only CT of an input {without_input}");
@@ -564,10 +635,18 @@ fn ends(project: &Value, kind: &str) -> Vec<(String, String)> {
 }
 
 fn positions_of(project: &Value, types: &[&str]) -> Vec<usize> {
-    (project["nodes"].as_array().into_iter().flatten().enumerate())
-        .filter(|(_, node)| types.iter().any(|kind| node["component"]["type"] == json!(kind)))
-        .map(|(position, _)| position)
-        .collect()
+    (project["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate())
+    .filter(|(_, node)| {
+        types
+            .iter()
+            .any(|kind| node["component"]["type"] == json!(kind))
+    })
+    .map(|(position, _)| position)
+    .collect()
 }
 
 const ALTERATIONS: [&str; 24] = [
@@ -629,7 +708,10 @@ fn alter(project: &mut Value, kind: usize, rng: &mut Prng) {
         6 => {
             let power = ends(project, "power");
             if power.len() > 1 {
-                let (a, b) = (&power[rng.below(power.len())], &power[rng.below(power.len())]);
+                let (a, b) = (
+                    &power[rng.below(power.len())],
+                    &power[rng.below(power.len())],
+                );
                 let edge = json!({ "id": format!("loop{}", rng.below(1000)), "kind": "power",
                     "from": { "node": a.0, "port": a.1 }, "to": { "node": b.0, "port": b.1 } });
                 list_mut(project, "edges").push(edge);
@@ -661,11 +743,10 @@ fn alter(project: &mut Value, kind: usize, rng: &mut Prng) {
                 });
             }
         }
-        11 | 12 | 13 => {
+        11..=13 => {
             let relays = positions_of(project, &["relay"]);
             if !relays.is_empty() {
-                let component =
-                    &mut project["nodes"][relays[rng.below(relays.len())]]["component"];
+                let component = &mut project["nodes"][relays[rng.below(relays.len())]]["component"];
                 match kind {
                     11 => component["inputs"] = json!([]),
                     12 => component["elements"] = json!([]),
@@ -698,7 +779,11 @@ fn alter(project: &mut Value, kind: usize, rng: &mut Prng) {
         }
         16 if edge_count > 0 => {
             let edge = &mut project["edges"][rng.below(edge_count)];
-            edge["kind"] = if edge["kind"] == "power" { json!("signal") } else { json!("power") };
+            edge["kind"] = if edge["kind"] == "power" {
+                json!("signal")
+            } else {
+                json!("power")
+            };
         }
         17 => {
             for position in positions_of(project, &["breaker"]) {
@@ -717,19 +802,27 @@ fn alter(project: &mut Value, kind: usize, rng: &mut Prng) {
                         }
                     }
                     role => {
-                        component["role"] =
-                            json!(["gsu", "uat", "collector", "interconnection", "other"][role - 1]);
+                        component["role"] = json!(
+                            ["gsu", "uat", "collector", "interconnection", "other"][role - 1]
+                        );
                     }
                 }
             }
         }
         19 => {
-            let signals: Vec<usize> = (project["edges"].as_array().into_iter().flatten().enumerate())
-                .filter(|(_, edge)| edge["kind"] == "signal")
-                .map(|(position, _)| position)
-                .collect();
+            let signals: Vec<usize> = (project["edges"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate())
+            .filter(|(_, edge)| edge["kind"] == "signal")
+            .map(|(position, _)| position)
+            .collect();
             if signals.len() > 1 {
-                let (a, b) = (signals[rng.below(signals.len())], signals[rng.below(signals.len())]);
+                let (a, b) = (
+                    signals[rng.below(signals.len())],
+                    signals[rng.below(signals.len())],
+                );
                 let from = project["edges"][a]["from"].clone();
                 project["edges"][a]["from"] = project["edges"][b]["to"].clone();
                 project["edges"][b]["to"] = from;
@@ -777,13 +870,21 @@ fn alter(project: &mut Value, kind: usize, rng: &mut Prng) {
                 });
                 let mut entered = entered;
                 if let Some(fields) = entered.as_object_mut() {
-                    for key in ["application", "option", "unitsBehind", "voltageKv", "load", "reference"] {
+                    for key in [
+                        "application",
+                        "option",
+                        "unitsBehind",
+                        "voltageKv",
+                        "load",
+                        "reference",
+                    ] {
                         if rng.below(2) == 1 {
                             fields.remove(key);
                         }
                     }
                 }
-                let component = &mut project["nodes"][devices[rng.below(devices.len())]]["component"];
+                let component =
+                    &mut project["nodes"][devices[rng.below(devices.len())]]["component"];
                 let elements = if component.get("tripUnit").is_some_and(Value::is_object) {
                     &mut component["tripUnit"]["elements"]
                 } else {
@@ -846,9 +947,17 @@ fn no_alteration_of_a_plant_stops_the_layers() {
             };
             read += 1;
             elements += found.elements.len();
-            assert_eq!(protective_elements(&parsed), listed(&found), "{name}: {steps:?}");
+            assert_eq!(
+                protective_elements(&parsed),
+                listed(&found),
+                "{name}: {steps:?}"
+            );
             for facts in &found.elements {
-                assert_eq!(facts.enabled, facts.derivation.is_some(), "{name}: {steps:?}");
+                assert_eq!(
+                    facts.enabled,
+                    facts.derivation.is_some(),
+                    "{name}: {steps:?}"
+                );
             }
             if round % 6 == 0 {
                 assert!(
@@ -863,8 +972,15 @@ fn no_alteration_of_a_plant_stops_the_layers() {
         started.elapsed().as_secs_f64()
     );
     assert_eq!(read + not_read, CASES.len() * ROUNDS);
-    assert!(read > 2500, "{read} of {} projects were read", read + not_read);
-    assert!(applied.iter().all(|count| *count >= CASES.len()), "{applied:?}");
+    assert!(
+        read > 2500,
+        "{read} of {} projects were read",
+        read + not_read
+    );
+    assert!(
+        applied.iter().all(|count| *count >= CASES.len()),
+        "{applied:?}"
+    );
 }
 
 /// The smallest diagrams: nothing, one symbol of every kind alone, and a
@@ -896,7 +1012,10 @@ fn the_smallest_diagrams() {
         relay("a", &[], vec![e51("e", &["i"]), e51("f", &[])]),
     ];
     for symbol in alone {
-        let project = plant(vec![symbol.clone()], "a.t-a.t a.s~a.i a.a-a.b nowhere.t-a.zz");
+        let project = plant(
+            vec![symbol.clone()],
+            "a.t-a.t a.s~a.i a.a-a.b nowhere.t-a.zz",
+        );
         let (parsed, found) = found_in(&project).unwrap();
         assert_eq!(protective_elements(&parsed), listed(&found), "{symbol}");
         let project = plant(vec![symbol.clone()], "");
@@ -917,7 +1036,13 @@ fn the_smallest_diagrams() {
 /// it they are eight groups and 255 combinations with a unit in service,
 /// 256 with the one in which none is.
 fn plant_at_the_bounds(dependent: bool) -> Value {
-    let mut nodes = vec![grid("grid"), ct("cth"), transformer("t1", "gsu"), ct("ctt"), bus("bg")];
+    let mut nodes = vec![
+        grid("grid"),
+        ct("cth"),
+        transformer("t1", "gsu"),
+        ct("ctt"),
+        bus("bg"),
+    ];
     let mut wires =
         String::from("grid.t-cth.a cth.b-t1.hv t1.lv-ctt.a ctt.b-bg.p0 cth.s~r.h ctt.s~r.t");
     let mut inputs = vec!["h".to_string(), "t".to_string()];
@@ -959,8 +1084,16 @@ fn the_time_the_layers_take() {
     // one fewer for the unit that does not run alone.
     let plants = [
         ("scope-f-2x1", largest, None),
-        ("8 units in 8 groups", plant_at_the_bounds(false), Some((255, 128, 128))),
-        ("8 units in 1 group", plant_at_the_bounds(true), Some((254, 128, 127))),
+        (
+            "8 units in 8 groups",
+            plant_at_the_bounds(false),
+            Some((255, 128, 128)),
+        ),
+        (
+            "8 units in 1 group",
+            plant_at_the_bounds(true),
+            Some((254, 128, 127)),
+        ),
     ];
     for (name, stored, configurations) in plants {
         let project = crate::parse_project(&stored.to_string()).unwrap();
@@ -974,7 +1107,11 @@ fn the_time_the_layers_take() {
             found = element_facts(&project, &generated);
         }
         let locating = started.elapsed() / RUNS;
-        let formed: usize = found.elements.iter().map(|facts| facts.configurations.len()).sum();
+        let formed: usize = found
+            .elements
+            .iter()
+            .map(|facts| facts.configurations.len())
+            .sum();
         println!(
             "{name}: {} nodes, {} edges, {} elements, {formed} configurations of elements; \
              generate {:.2} ms, element_facts {:.2} ms",
@@ -991,8 +1128,18 @@ fn the_time_the_layers_take() {
                     "e8" => at_the_last,
                     _ => at_a_unit,
                 };
-                assert_eq!(facts.configurations.len(), expected, "{name}: {}", facts.element_id);
-                assert_eq!(facts.relevant_units.len(), 8, "{name}: {}", facts.element_id);
+                assert_eq!(
+                    facts.configurations.len(),
+                    expected,
+                    "{name}: {}",
+                    facts.element_id
+                );
+                assert_eq!(
+                    facts.relevant_units.len(),
+                    8,
+                    "{name}: {}",
+                    facts.element_id
+                );
                 assert!(!facts.above_bound && facts.diagnostics.is_empty());
             }
         }

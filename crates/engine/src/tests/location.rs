@@ -78,7 +78,10 @@ pub(super) fn ct_of(id: &str, primary: f64) -> Value {
 }
 
 pub(super) fn vt(id: &str) -> Value {
-    node(id, json!({ "type": "vt", "ratioPrimary": 14400.0, "ratioSecondary": 120.0 }))
+    node(
+        id,
+        json!({ "type": "vt", "ratioPrimary": 14400.0, "ratioSecondary": 120.0 }),
+    )
 }
 
 /// A two-winding transformer 345/13.8 kV; `role` empty: no role.
@@ -111,7 +114,10 @@ pub(super) fn relay(id: &str, inputs: &[&str], elements: Vec<Value>) -> Value {
             json!({ "id": input, "label": input.to_uppercase(), "config": config })
         })
         .collect();
-    node(id, json!({ "type": "relay", "inputs": inputs, "elements": elements }))
+    node(
+        id,
+        json!({ "type": "relay", "inputs": inputs, "elements": elements }),
+    )
 }
 
 /// A 51 on these current inputs.
@@ -350,7 +356,11 @@ fn row_3_one_of_several_export_paths() {
     let facts = element(&found, "e");
     assert_eq!(
         row(facts),
-        (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync))
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
     );
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.split, Some(S::BothSidesReachGrid));
@@ -358,7 +368,10 @@ fn row_3_one_of_several_export_paths() {
     assert!(reasons(facts).is_empty());
     // The first node of `T` in file order: the node of `l1.b` and `ct1.a`.
     assert_eq!(derivation.relay_location_node_ids, ["l1", "ct1"]);
-    assert_eq!(derivation.simulation_location, Some(SimulationLocation::GsuHighSide));
+    assert_eq!(
+        derivation.simulation_location,
+        Some(SimulationLocation::GsuHighSide)
+    );
     // The grid symbol and its bus are not behind.
     assert!(!derivation.behind_node_ids.contains(&"grid".to_string()));
     assert!(!derivation.behind_node_ids.contains(&"bs".to_string()));
@@ -430,7 +443,10 @@ fn row_3_without_generation_is_row_5() {
     ));
     let facts = element(&found, "e");
     assert_eq!(row(facts), (Some(5), Some(C::NoGeneration), None));
-    assert_eq!(facts.derivation.as_ref().unwrap().split, Some(S::BothSidesReachGrid));
+    assert_eq!(
+        facts.derivation.as_ref().unwrap().split,
+        Some(S::BothSidesReachGrid)
+    );
     assert!(facts.uats.is_empty() && reasons(facts).is_empty());
 }
 
@@ -461,7 +477,10 @@ fn row_5_no_generating_unit_behind() {
         load("la"),
         relay("r", &["i"], vec![e51("e", &["i"])]),
     ];
-    let found = located(&plant(nodes, "grid.t-bh.p0 bh.p1-cf.a cf.b-ts.hv ts.lv-la.t cf.s~r.i"));
+    let found = located(&plant(
+        nodes,
+        "grid.t-bh.p0 bh.p1-cf.a cf.b-ts.hv ts.lv-la.t cf.s~r.i",
+    ));
     let facts = element(&found, "e");
     assert_eq!(row(facts), (Some(5), Some(C::NoGeneration), None));
     assert_eq!(facts.derivation.as_ref().unwrap().split, Some(S::Split));
@@ -476,7 +495,11 @@ fn row_6_interconnection_by_generation_type() {
     let facts = element(&found, "eh");
     assert_eq!(
         row(facts),
-        (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync))
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
     );
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.split, Some(S::Split));
@@ -484,7 +507,10 @@ fn row_6_interconnection_by_generation_type() {
     assert_eq!(derivation.relay_location_node_ids, ["grid", "bh", "cth"]);
     assert_eq!(derivation.grid_node_ids, ["grid"]);
     assert_eq!(derivation.behind_node_ids, ["cth", "t1", "ctl", "g1"]);
-    assert_eq!(derivation.simulation_location, Some(SimulationLocation::GsuHighSide));
+    assert_eq!(
+        derivation.simulation_location,
+        Some(SimulationLocation::GsuHighSide)
+    );
     assert_eq!(ids(&facts.units_behind), ["g1"]);
     assert_eq!(ids(&facts.relevant_units), ["g1"]);
     assert_eq!(facts.configurations.len(), 1);
@@ -493,7 +519,11 @@ fn row_6_interconnection_by_generation_type() {
     let found = located(&one_unit(resource("g1"), vec![e51("eh", &["h"])]));
     assert_eq!(
         row(element(&found, "eh")),
-        (Some(6), Some(C::Interconnection), Some(A::InterconnectionAsync))
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionAsync)
+        )
     );
 
     // Both types behind the high side of one GSU.
@@ -506,10 +536,17 @@ fn row_6_interconnection_by_generation_type() {
         resource("w1"),
         relay("r", &["h"], vec![e51("eh", &["h"])]),
     ];
-    let found = located(&plant(nodes, "grid.t-cth.a cth.b-t1.hv t1.lv-bg.p0 bg.p1-g1.t bg.p2-w1.t cth.s~r.h"));
+    let found = located(&plant(
+        nodes,
+        "grid.t-cth.a cth.b-t1.hv t1.lv-bg.p0 bg.p1-g1.t bg.p2-w1.t cth.s~r.h",
+    ));
     assert_eq!(
         row(element(&found, "eh")),
-        (Some(6), Some(C::Interconnection), Some(A::InterconnectionHybrid))
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionHybrid)
+        )
     );
 }
 
@@ -525,11 +562,18 @@ fn row_6_remote_end_of_the_line() {
         sync("g1"),
         relay("r", &["i"], vec![e51("e", &["i"])]),
     ];
-    let found = located(&plant(nodes, "grid.t-cr.a cr.b-l1.a l1.b-t1.hv t1.lv-g1.t cr.s~r.i"));
+    let found = located(&plant(
+        nodes,
+        "grid.t-cr.a cr.b-l1.a l1.b-t1.hv t1.lv-g1.t cr.s~r.i",
+    ));
     let facts = element(&found, "e");
     assert_eq!(
         row(facts),
-        (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync))
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
     );
     assert_eq!(
         facts.derivation.as_ref().unwrap().simulation_location,
@@ -540,11 +584,21 @@ fn row_6_remote_end_of_the_line() {
 /// Row 7: generator side, `B` holds both types. `gsuHybrid`.
 #[test]
 fn row_7_both_types_on_the_generator_side() {
-    let found = located(&two_units(sync("g1"), resource("g2"), vec![e51("et", &["t"])]));
+    let found = located(&two_units(
+        sync("g1"),
+        resource("g2"),
+        vec![e51("et", &["t"])],
+    ));
     let facts = element(&found, "et");
-    assert_eq!(row(facts), (Some(7), Some(C::GeneratorSide), Some(A::GsuHybrid)));
+    assert_eq!(
+        row(facts),
+        (Some(7), Some(C::GeneratorSide), Some(A::GsuHybrid))
+    );
     assert_eq!(ids(&facts.units_behind), ["g1", "g2"]);
-    assert_eq!(facts.derivation.as_ref().unwrap().zone_unit_ids, ["g1", "g2"]);
+    assert_eq!(
+        facts.derivation.as_ref().unwrap().zone_unit_ids,
+        ["g1", "g2"]
+    );
 }
 
 /// Row 8: generator side, `B` synchronous, with each of its three tests:
@@ -553,13 +607,22 @@ fn row_7_both_types_on_the_generator_side() {
 #[test]
 fn row_8_at_the_synchronous_unit() {
     // The unit alone.
-    let found = located(&one_unit(sync("g1"), vec![e51("el", &["l"]), e67("el67", &["l"])]));
+    let found = located(&one_unit(
+        sync("g1"),
+        vec![e51("el", &["l"]), e67("el67", &["l"])],
+    ));
     let facts = element(&found, "el");
-    assert_eq!(row(facts), (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator)));
+    assert_eq!(
+        row(facts),
+        (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator))
+    );
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.zone_unit_ids, ["g1"]);
     assert_eq!(derivation.relay_location_node_ids, ["t1", "ctl"]);
-    assert_eq!(derivation.simulation_location, Some(SimulationLocation::GeneratorBus));
+    assert_eq!(
+        derivation.simulation_location,
+        Some(SimulationLocation::GeneratorBus)
+    );
     // Rule 2: the 67 between one unit and its GSU.
     assert_eq!(
         row(element(&found, "el67")),
@@ -568,15 +631,28 @@ fn row_8_at_the_synchronous_unit() {
 
     // `B` smaller than `Z`: the unit with a load beside it, so that it is
     // not alone, on a bus with a second unit.
-    let mut smaller = two_units(sync("g1"), sync("g2"), vec![e51("ea", &["a"]), e67("ea67", &["a"])]);
+    let mut smaller = two_units(
+        sync("g1"),
+        sync("g2"),
+        vec![e51("ea", &["a"]), e67("ea67", &["a"])],
+    );
     smaller["nodes"].as_array_mut().unwrap().push(load("la"));
-    smaller["edges"].as_array_mut().unwrap().push(json!({ "id": "x1", "kind": "power",
+    smaller["edges"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "id": "x1", "kind": "power",
         "from": { "node": "la", "port": "t" }, "to": { "node": "g1", "port": "t" } }));
     let found = located(&smaller);
     let facts = element(&found, "ea");
-    assert_eq!(row(facts), (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator)));
+    assert_eq!(
+        row(facts),
+        (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator))
+    );
     assert_eq!(ids(&facts.units_behind), ["g1"]);
-    assert_eq!(facts.derivation.as_ref().unwrap().zone_unit_ids, ["g1", "g2"]);
+    assert_eq!(
+        facts.derivation.as_ref().unwrap().zone_unit_ids,
+        ["g1", "g2"]
+    );
     // The relevant units hold the units of the calculation: the cell has an
     // option with a calculated voltage (architecture 7, item 7).
     assert_eq!(ids(&facts.relevant_units), ["g1", "g2"]);
@@ -597,9 +673,15 @@ fn row_8_at_the_synchronous_unit() {
         ct("cn"),
         relay("r", &["i"], vec![e51("en", &["i"]), e67("en67", &["i"])]),
     ];
-    let found = located(&plant(nodes, "grid.t-t1.hv t1.lv-bg.p0 bg.p1-la.t bg.p2-g1.t g1.n-cn.a cn.s~r.i"));
+    let found = located(&plant(
+        nodes,
+        "grid.t-t1.hv t1.lv-bg.p0 bg.p1-la.t bg.p2-g1.t g1.n-cn.a cn.s~r.i",
+    ));
     let facts = element(&found, "en");
-    assert_eq!(row(facts), (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator)));
+    assert_eq!(
+        row(facts),
+        (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator))
+    );
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.split, Some(S::Split));
     assert_eq!(derivation.behind_node_ids, ["g1"]);
@@ -615,17 +697,31 @@ fn row_8_at_the_synchronous_unit() {
 /// the tests of row 8 holds. `gsuSync`, whatever the relay type.
 #[test]
 fn row_9_everything_that_enters_the_gsu() {
-    let found = located(&two_units(sync("g1"), sync("g2"), vec![e51("et", &["t"]), e67("et67", &["t"])]));
+    let found = located(&two_units(
+        sync("g1"),
+        sync("g2"),
+        vec![e51("et", &["t"]), e67("et67", &["t"])],
+    ));
     for id in ["et", "et67"] {
         let facts = element(&found, id);
-        assert_eq!(row(facts), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)), "{id}");
+        assert_eq!(
+            row(facts),
+            (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)),
+            "{id}"
+        );
         assert_eq!(ids(&facts.units_behind), ["g1", "g2"]);
     }
     // One unit with the winding of its UAT in the part behind (Figure 5).
     let found = located(&unit_with_uat(vec![e51("et", &["t"])]));
     let facts = element(&found, "et");
-    assert_eq!(row(facts), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)));
-    assert!(facts.uats.is_empty(), "the UATs are listed for the class uat only");
+    assert_eq!(
+        row(facts),
+        (Some(9), Some(C::GeneratorSide), Some(A::GsuSync))
+    );
+    assert!(
+        facts.uats.is_empty(),
+        "the UATs are listed for the class uat only"
+    );
 }
 
 /// Rows 10 and 11: asynchronous generation is decided by the comparison of
@@ -638,10 +734,16 @@ fn rows_10_and_11_asynchronous_by_b_and_z() {
         vec![e51("ea", &["a"]), e51("et", &["t"])],
     ));
     let feeder = element(&found, "ea");
-    assert_eq!(row(feeder), (Some(10), Some(C::GeneratorSide), Some(A::AsyncGenerator)));
+    assert_eq!(
+        row(feeder),
+        (Some(10), Some(C::GeneratorSide), Some(A::AsyncGenerator))
+    );
     assert_eq!(ids(&feeder.units_behind), ["g1"]);
     let main = element(&found, "et");
-    assert_eq!(row(main), (Some(11), Some(C::GeneratorSide), Some(A::GsuAsync)));
+    assert_eq!(
+        row(main),
+        (Some(11), Some(C::GeneratorSide), Some(A::GsuAsync))
+    );
     // One resource alone behind its CT: `B` equals `Z`, row 11; the tests
     // "the unit alone" and "neutral-side CTs" are for synchronous units.
     let found = located(&one_unit(resource("g1"), vec![e51("el", &["l"])]));
@@ -669,9 +771,15 @@ fn a_trip_unit_cuts_at_its_breaker() {
         resource("w1"),
         resource("w2"),
     ];
-    let found = located(&plant(nodes, "grid.t-t1.hv t1.lv-bc.p0 bc.p1-52f.a 52f.b-w1.t bc.p2-w2.t"));
+    let found = located(&plant(
+        nodes,
+        "grid.t-t1.hv t1.lv-bc.p0 bc.p1-52f.a 52f.b-w1.t bc.p2-w2.t",
+    ));
     let facts = element(&found, "tl");
-    assert_eq!(row(facts), (Some(10), Some(C::GeneratorSide), Some(A::AsyncGenerator)));
+    assert_eq!(
+        row(facts),
+        (Some(10), Some(C::GeneratorSide), Some(A::AsyncGenerator))
+    );
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.cut_device_ids, ["52f"]);
     assert_eq!(derivation.current_inputs.len(), 1);
@@ -698,7 +806,13 @@ fn study_has(found: &Located, code: D) -> bool {
 fn with_wires(mut plant_json: Value, wires: &str) -> Value {
     let more = plant(Vec::new(), wires);
     let edges = plant_json["edges"].as_array_mut().unwrap();
-    for (position, mut edge) in more["edges"].as_array().unwrap().iter().cloned().enumerate() {
+    for (position, mut edge) in more["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .cloned()
+        .enumerate()
+    {
         edge["id"] = json!(format!("x{}", position + 1));
         edges.push(edge);
     }
@@ -720,8 +834,16 @@ fn both_sides() -> Value {
 fn the_plain_plants_raise_nothing() {
     for plant in [
         both_sides(),
-        two_units(sync("g1"), sync("g2"), vec![e51("ea", &["a"]), e51("et", &["t"])]),
-        unit_with_uat(vec![e51("et", &["t"]), e51("eu", &["u"]), e51("ex", &["x"])]),
+        two_units(
+            sync("g1"),
+            sync("g2"),
+            vec![e51("ea", &["a"]), e51("et", &["t"])],
+        ),
+        unit_with_uat(vec![
+            e51("et", &["t"]),
+            e51("eu", &["u"]),
+            e51("ex", &["x"]),
+        ]),
         two_lines(vec![e51("e", &["i"])]),
     ] {
         let found = located(&plant);
@@ -745,9 +867,15 @@ fn edge_dangling() {
         .collect();
     assert_eq!(raised.len(), 1);
     let at = raised[0].at.as_ref().unwrap();
-    assert_eq!((at.target, at.edge_id.as_deref()), (RefTarget::Edge, Some("x1")));
+    assert_eq!(
+        (at.target, at.edge_id.as_deref()),
+        (RefTarget::Edge, Some("x1"))
+    );
     assert_eq!(raised[0].severity, Severity::Error);
-    assert!(found.elements.iter().all(|facts| !has(facts, D::EdgeDangling)));
+    assert!(found
+        .elements
+        .iter()
+        .all(|facts| !has(facts, D::EdgeDangling)));
     // A port the relay does not have, from the CT of one element: every
     // element of the relay, and no entry for the study.
     let found = located(&with_wires(both_sides(), "cth.s~r.zz"));
@@ -768,7 +896,10 @@ fn edge_kind_mismatch() {
     // A signal edge between two power ports, at no element's own record.
     let found = located(&with_wires(both_sides(), "bh.p2~t1.hv"));
     assert!(study_has(&found, D::EdgeKindMismatch));
-    assert!(found.elements.iter().all(|facts| !has(facts, D::EdgeKindMismatch)));
+    assert!(found
+        .elements
+        .iter()
+        .all(|facts| !has(facts, D::EdgeKindMismatch)));
     // A power edge from a CT secondary to a relay input: the element that
     // reads the input, and not the other element of the relay.
     let nodes = vec![
@@ -821,9 +952,16 @@ fn signal_wiring_invalid() {
     let found = located(&two_vts);
     let facts = element(&found, "e21");
     assert!(has(facts, D::SignalWiringInvalid));
-    let raised = facts.diagnostics.iter().find(|d| d.code == D::SignalWiringInvalid).unwrap();
+    let raised = facts
+        .diagnostics
+        .iter()
+        .find(|d| d.code == D::SignalWiringInvalid)
+        .unwrap();
     let at = raised.at.as_ref().unwrap();
-    assert_eq!((at.node_id.as_deref(), at.path.as_str()), (Some("r"), "component.inputs[2]"));
+    assert_eq!(
+        (at.node_id.as_deref(), at.path.as_str()),
+        (Some("r"), "component.inputs[2]")
+    );
     assert!(!has(element(&found, "eh"), D::SignalWiringInvalid));
     // One VT: nothing.
     let mut one_vt = two_vts.clone();
@@ -857,7 +995,10 @@ fn relay_input_unknown() {
             .collect();
         assert_eq!(raised.len(), 1, "{id}");
         assert_eq!(raised[0].at.as_ref().unwrap().path, path, "{id}");
-        assert_eq!(raised[0].at.as_ref().unwrap().element_id.as_deref(), Some(id));
+        assert_eq!(
+            raised[0].at.as_ref().unwrap().element_id.as_deref(),
+            Some(id)
+        );
     }
     // Without its inputs an element has no cut and no row.
     assert_eq!(row(element(&found, "none")), (None, None, None));
@@ -884,7 +1025,10 @@ fn the_only_current_input_is_used() {
         sync("g1"),
         relay("r", &["h", "v"], vec![e51("e", &[])]),
     ];
-    let found = located(&plant(nodes, "grid.t-cth.a cth.b-t1.hv t1.lv-g1.t cth.s~r.h"));
+    let found = located(&plant(
+        nodes,
+        "grid.t-cth.a cth.b-t1.hv t1.lv-g1.t cth.s~r.h",
+    ));
     let facts = element(&found, "e");
     assert!(facts.missing.is_empty());
     assert_eq!(row(facts).0, Some(6));
@@ -903,13 +1047,23 @@ fn ct_not_in_series() {
             bus("bn"),
             relay("r", &["i"], vec![e51("e", &["i"])]),
         ];
-        located(&plant(nodes, &format!("grid.t-bh.p0 bh.p1-t1.hv t1.lv-g1.t cx.s~r.i {wires}")))
+        located(&plant(
+            nodes,
+            &format!("grid.t-bh.p0 bh.p1-t1.hv t1.lv-g1.t cx.s~r.i {wires}"),
+        ))
     };
     // A primary terminal that is not connected.
     let found = feeder("bh.p2-cx.a");
     assert_eq!(codes(element(&found, "e")), vec![D::CtNotInSeries]);
     assert_eq!(row(element(&found, "e")), (None, None, None));
-    assert_eq!(element(&found, "e").derivation.as_ref().unwrap().cut_device_ids, ["cx"]);
+    assert_eq!(
+        element(&found, "e")
+            .derivation
+            .as_ref()
+            .unwrap()
+            .cut_device_ids,
+        ["cx"]
+    );
     // Both primary terminals on one electrical node.
     let found = feeder("bh.p2-cx.a bh.p3-cx.b");
     assert_eq!(codes(element(&found, "e")), vec![D::CtNotInSeries]);
@@ -935,7 +1089,10 @@ fn generating_unit_not_connected() {
             .filter(|d| d.code == D::GeneratingUnitNotConnected)
             .collect();
         assert_eq!(raised.len(), 1, "{id}");
-        assert_eq!(raised[0].at.as_ref().unwrap().node_id.as_deref(), Some("g9"));
+        assert_eq!(
+            raised[0].at.as_ref().unwrap().node_id.as_deref(),
+            Some("g9")
+        );
         assert!(raised[0].message.contains(
             "Take a unit out of service with an operating configuration, close the device, or remove the unit."
         ));
@@ -960,7 +1117,10 @@ fn generating_unit_not_connected() {
         with_nodes(both_sides(), vec![breaker("52x"), sync("g9")]),
         "bh.p2-52x.a 52x.b-g9.t",
     ));
-    assert!(found.elements.iter().all(|f| !has(f, D::GeneratingUnitNotConnected)));
+    assert!(found
+        .elements
+        .iter()
+        .all(|f| !has(f, D::GeneratingUnitNotConnected)));
     // Without an enabled element it is listed once for the study.
     let found = located(&plant(vec![grid("grid"), sync("g9")], ""));
     assert!(study_has(&found, D::GeneratingUnitNotConnected));
@@ -987,8 +1147,14 @@ fn summed_ct_ratio_mismatch() {
     let found = paralleled(ct_of("ctb", 2000.0));
     let facts = element(&found, "e");
     assert_eq!(codes(facts), vec![D::SummedCtRatioMismatch]);
-    assert_eq!(facts.diagnostics[0].at.as_ref().unwrap().path, "component.inputs[0]");
-    assert_eq!(facts.derivation.as_ref().unwrap().cut_device_ids, ["cta", "ctb"]);
+    assert_eq!(
+        facts.diagnostics[0].at.as_ref().unwrap().path,
+        "component.inputs[0]"
+    );
+    assert_eq!(
+        facts.derivation.as_ref().unwrap().cut_device_ids,
+        ["cta", "ctb"]
+    );
     let found = paralleled(ct("ctb"));
     assert!(codes(element(&found, "e")).is_empty());
     assert_eq!(row(element(&found, "e")).0, Some(6));
@@ -996,8 +1162,15 @@ fn summed_ct_ratio_mismatch() {
     let mut delta = two_units(sync("g1"), sync("g2"), vec![e51("sum", &["a", "b"])]);
     delta["nodes"][6]["component"]["connection"] = json!("delta");
     let found = located(&delta);
-    assert_eq!(codes(element(&found, "sum")), vec![D::SummedCtRatioMismatch]);
-    let found = located(&two_units(sync("g1"), sync("g2"), vec![e51("sum", &["a", "b"])]));
+    assert_eq!(
+        codes(element(&found, "sum")),
+        vec![D::SummedCtRatioMismatch]
+    );
+    let found = located(&two_units(
+        sync("g1"),
+        sync("g2"),
+        vec![e51("sum", &["a", "b"])],
+    ));
     let facts = element(&found, "sum");
     assert!(codes(facts).is_empty());
     assert_eq!(ids(&facts.units_behind), ["g1", "g2"]);
@@ -1006,13 +1179,22 @@ fn summed_ct_ratio_mismatch() {
 /// `summed-cts-different-voltage-level` (architecture 5.1, item 6).
 #[test]
 fn summed_cts_different_voltage_level() {
-    let found = located(&one_unit(sync("g1"), vec![e51("sum", &["h", "l"]), e51("eh", &["h"])]));
+    let found = located(&one_unit(
+        sync("g1"),
+        vec![e51("sum", &["h", "l"]), e51("eh", &["h"])],
+    ));
     let facts = element(&found, "sum");
     assert_eq!(codes(facts), vec![D::SummedCtsDifferentVoltageLevel]);
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.cut_device_ids, ["cth", "ctl"]);
-    assert_eq!((derivation.split, derivation.application_rule), (None, None));
-    assert!(!has(element(&found, "eh"), D::SummedCtsDifferentVoltageLevel));
+    assert_eq!(
+        (derivation.split, derivation.application_rule),
+        (None, None)
+    );
+    assert!(!has(
+        element(&found, "eh"),
+        D::SummedCtsDifferentVoltageLevel
+    ));
 }
 
 /// `ct-vt-different-voltage-level` and `vt-on-other-bus` (architecture
@@ -1022,14 +1204,20 @@ fn the_voltage_input() {
     // The VT on the high-voltage bus, at a terminal of the high-side CT.
     let base = with_wires(
         with_nodes(
-            one_unit(sync("g1"), vec![e21("high", &["h"], "v"), e21("low", &["l"], "v")]),
+            one_unit(
+                sync("g1"),
+                vec![e21("high", &["h"], "v"), e21("low", &["l"], "v")],
+            ),
             vec![vt("vth")],
         ),
         "vth.p-bh.p2 vth.s~r.v",
     );
     let found = located(&base);
     assert!(codes(element(&found, "high")).is_empty());
-    assert_eq!(codes(element(&found, "low")), vec![D::CtVtDifferentVoltageLevel]);
+    assert_eq!(
+        codes(element(&found, "low")),
+        vec![D::CtVtDifferentVoltageLevel]
+    );
     // The element is located; the Error is on its own record.
     assert_eq!(row(element(&found, "low")).0, Some(8));
 
@@ -1042,7 +1230,11 @@ fn the_voltage_input() {
         transformer("t1", "gsu"),
         sync("g1"),
         vt("vth"),
-        relay("r", &["h", "v"], vec![e21("e", &["h"], "v"), e51("e51", &["h"])]),
+        relay(
+            "r",
+            &["h", "v"],
+            vec![e21("e", &["h"], "v"), e51("e51", &["h"])],
+        ),
     ];
     let found = located(&plant(
         nodes,
@@ -1071,7 +1263,11 @@ fn no_gsu_on_path() {
     // The class and the application are still derived.
     assert_eq!(
         row(facts),
-        (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync))
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
     );
     assert!(!has(element(&located(&both_sides()), "eh"), D::NoGsuOnPath));
 }
@@ -1125,7 +1321,10 @@ fn transformer_role_missing() {
         let facts = element(&found, id);
         assert_eq!(codes(facts), vec![D::TransformerRoleMissing], "{id}");
         let at = facts.diagnostics[0].at.as_ref().unwrap();
-        assert_eq!((at.node_id.as_deref(), at.path.as_str()), (Some("tx"), "component.role"));
+        assert_eq!(
+            (at.node_id.as_deref(), at.path.as_str()),
+            (Some("tx"), "component.role")
+        );
     }
     assert!(!study_has(&found, D::TransformerRoleMissing));
     let found = beside("other");
@@ -1186,7 +1385,11 @@ fn transformer_winding_order() {
     plant_json["nodes"][3]["component"]["lvKv"] = json!(345.0);
     let found = located(&plant_json);
     for id in ["eh", "el"] {
-        assert_eq!(codes(element(&found, id)), vec![D::TransformerWindingOrder], "{id}");
+        assert_eq!(
+            codes(element(&found, id)),
+            vec![D::TransformerWindingOrder],
+            "{id}"
+        );
     }
     assert!(!study_has(&found, D::TransformerWindingOrder));
     // Equal voltages raise nothing.
@@ -1200,8 +1403,14 @@ fn transformer_winding_order() {
     uat["nodes"][6]["component"]["hvKv"] = json!(4.16);
     uat["nodes"][6]["component"]["lvKv"] = json!(13.8);
     let found = located(&uat);
-    assert_eq!(codes(element(&found, "ex")), vec![D::TransformerWindingOrder]);
-    assert_eq!(codes(element(&found, "eu")), vec![D::TransformerWindingOrder]);
+    assert_eq!(
+        codes(element(&found, "ex")),
+        vec![D::TransformerWindingOrder]
+    );
+    assert_eq!(
+        codes(element(&found, "eu")),
+        vec![D::TransformerWindingOrder]
+    );
     // A transformer that no element depends on: once for the study.
     let mut apart = with_nodes(both_sides(), vec![transformer("tx", "other")]);
     apart["nodes"][7]["component"]["hvKv"] = json!(1.0);
@@ -1224,7 +1433,10 @@ fn open_device_bounds_element() {
         let facts = element(&found, id);
         assert_eq!(codes(facts), vec![D::OpenDeviceBoundsElement], "{id}");
         assert_eq!(facts.diagnostics[0].severity, Severity::Warning);
-        assert_eq!(facts.diagnostics[0].related[0].node_id.as_deref(), Some("52x"));
+        assert_eq!(
+            facts.diagnostics[0].related[0].node_id.as_deref(),
+            Some("52x")
+        );
     }
     let found = tie(breaker("52x"));
     assert!(found.elements.iter().all(|f| f.diagnostics.is_empty()));
@@ -1284,7 +1496,13 @@ fn operating_configurations_on_the_elements() {
 /// de-selection, and by an entered Real Power.
 #[test]
 fn aggregate_configuration_not_evaluated() {
-    let base = || two_units(sync("g1"), sync("g2"), vec![e51("et", &["t"]), e51("ea", &["a"])]);
+    let base = || {
+        two_units(
+            sync("g1"),
+            sync("g2"),
+            vec![e51("et", &["t"]), e51("ea", &["a"])],
+        )
+    };
     let found = located(&base());
     assert_eq!(element(&found, "et").configurations.len(), 3);
     assert!(found.elements.iter().all(|f| f.diagnostics.is_empty()));
@@ -1310,9 +1528,15 @@ fn aggregate_configuration_not_evaluated() {
     entered["operatingConfigurations"] = json!({ "changes": [{ "inService": ["g1"],
         "realPower": [{ "unit": "g1", "mw": 60.0, "reference": "test" }] }] });
     let found = located(&entered);
-    assert_eq!(codes(element(&found, "ea")), vec![D::AggregateConfigurationNotEvaluated]);
+    assert_eq!(
+        codes(element(&found, "ea")),
+        vec![D::AggregateConfigurationNotEvaluated]
+    );
     assert!(element(&found, "ea").diagnostics[0].message.contains("G1"));
-    assert_eq!(codes(element(&found, "et")), vec![D::AggregateConfigurationNotEvaluated]);
+    assert_eq!(
+        codes(element(&found, "et")),
+        vec![D::AggregateConfigurationNotEvaluated]
+    );
 }
 
 /// Above the bound of combinations nothing is formed and no reduced set is
@@ -1342,7 +1566,10 @@ fn above_the_bound_of_combinations() {
     assert!(facts.above_bound && facts.configurations.is_empty());
     assert_eq!(facts.missing.len(), 1);
     let missing = &facts.missing[0];
-    assert_eq!((missing.at.target, missing.at.path.as_str()), (RefTarget::Project, "operatingConfigurations"));
+    assert_eq!(
+        (missing.at.target, missing.at.path.as_str()),
+        (RefTarget::Project, "operatingConfigurations")
+    );
     assert_eq!(missing.kind, crate::result::MissingKind::Choice);
     assert_eq!(
         missing.expects,
@@ -1359,15 +1586,30 @@ fn statement_on_only_path() {
             "reason": "Line of the Transmission system", "reference": "Record 1", "by": "A. Reviewer", "date": "2026-01-01" });
         element
     };
-    let found = located(&one_unit(sync("g1"), vec![stated(e51("eh", &["h"])), e51("el", &["l"])]));
+    let found = located(&one_unit(
+        sync("g1"),
+        vec![stated(e51("eh", &["h"])), e51("el", &["l"])],
+    ));
     let facts = element(&found, "eh");
     assert_eq!(codes(facts), vec![D::StatementOnOnlyPath]);
     let raised = &facts.diagnostics[0];
-    assert_eq!(raised.at.as_ref().unwrap().path, "elementOverride.statementType");
+    assert_eq!(
+        raised.at.as_ref().unwrap().path,
+        "elementOverride.statementType"
+    );
     assert_eq!(raised.related[0].node_id.as_deref(), Some("g1"));
-    assert!(raised.message.contains("this element is the only connection of G1 to the Transmission system"));
+    assert!(raised
+        .message
+        .contains("this element is the only connection of G1 to the Transmission system"));
     // The statement changes nothing of the derivation.
-    assert_eq!(row(facts), (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync)));
+    assert_eq!(
+        row(facts),
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
+    );
     assert!(codes(element(&found, "el")).is_empty());
     // On one of two lines the cut does not split: no Warning.
     let found = located(&two_lines(vec![stated(e51("e", &["i"]))]));
@@ -1414,7 +1656,11 @@ fn parallel_paths_and_what_lifts_it() {
     // first node of `T`, and no place for a simulation.
     assert_eq!(
         row(facts),
-        (Some(3), Some(C::Interconnection), Some(A::InterconnectionSync))
+        (
+            Some(3),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
     );
     let derivation = facts.derivation.as_ref().unwrap();
     assert_eq!(derivation.relay_location_node_ids, ["l1", "ct1"]);
@@ -1425,18 +1671,31 @@ fn parallel_paths_and_what_lifts_it() {
     assert_eq!(facts.configurations.len(), 1);
     // A generator-side application without the option and the voltage.
     let found = on_line(json!({ "application": "gsuSync", "unitsBehind": ["g1"] }));
-    assert_eq!(reasons(element(&found, "e")), vec![(N::ParallelPaths, false)]);
+    assert_eq!(
+        reasons(element(&found, "e")),
+        vec![(N::ParallelPaths, false)]
+    );
     assert_eq!(row(element(&found, "e")), (Some(3), None, Some(A::GsuSync)));
-    let found = on_line(json!({ "application": "gsuSync", "unitsBehind": ["g1"], "option": "8a", "voltageKv": 13.8 }));
-    assert_eq!(reasons(element(&found, "e")), vec![(N::ParallelPaths, true)]);
+    let found = on_line(
+        json!({ "application": "gsuSync", "unitsBehind": ["g1"], "option": "8a", "voltageKv": 13.8 }),
+    );
+    assert_eq!(
+        reasons(element(&found, "e")),
+        vec![(N::ParallelPaths, true)]
+    );
     assert_eq!(row(element(&found, "e")).1, Some(C::GeneratorSide));
     // The application alone does not lift it.
     let found = on_line(json!({ "application": "interconnectionSync" }));
-    assert_eq!(reasons(element(&found, "e")), vec![(N::ParallelPaths, false)]);
+    assert_eq!(
+        reasons(element(&found, "e")),
+        vec![(N::ParallelPaths, false)]
+    );
     // A self-contained override lifts it; nothing of the topology is used
     // and the element has no class of the tool's own.
-    let found = on_line(json!({ "application": "interconnectionSync", "option": "15a",
-        "load": { "criterionMw": 92.0, "criterionMvar": 127.5 }, "voltageKv": 293.25 }));
+    let found = on_line(
+        json!({ "application": "interconnectionSync", "option": "15a",
+        "load": { "criterionMw": 92.0, "criterionMvar": 127.5 }, "voltageKv": 293.25 }),
+    );
     let facts = element(&found, "e");
     assert_eq!(reasons(facts), vec![(N::ParallelPaths, true)]);
     assert!(facts.determined.self_contained);
@@ -1445,8 +1704,7 @@ fn parallel_paths_and_what_lifts_it() {
     // and the missing input names the field.
     let mut plant = two_lines(vec![e51("e", &["i"])]);
     plant["study"] = json!({ "parallelExportPaths": "notEvaluated" });
-    plant["nodes"][8]["component"]["elements"][0]["elementOverride"] =
-        json!({ "kind": "calculation", "application": "interconnectionSync", "unitsBehind": ["g1"], "by": "A. Reviewer", "date": "2026-01-01" });
+    plant["nodes"][8]["component"]["elements"][0]["elementOverride"] = json!({ "kind": "calculation", "application": "interconnectionSync", "unitsBehind": ["g1"], "by": "A. Reviewer", "date": "2026-01-01" });
     let found = located(&plant);
     let facts = element(&found, "e");
     assert_eq!(reasons(facts), vec![(N::ParallelPaths, false)]);
@@ -1463,8 +1721,14 @@ fn no_table1_criterion() {
         e21("e21", &["u"], "v"),
         e51vc("e51vc", &["u"], "v"),
         e51("e51", &["u"]),
-        overridden(e21("lifted", &["u"], "v"), json!({ "application": "syncGenerator", "option": "1a" })),
-        overridden(e21("application", &["u"], "v"), json!({ "application": "syncGenerator" })),
+        overridden(
+            e21("lifted", &["u"], "v"),
+            json!({ "application": "syncGenerator", "option": "1a" }),
+        ),
+        overridden(
+            e21("application", &["u"], "v"),
+            json!({ "application": "syncGenerator" }),
+        ),
         overridden(e21("stays", &["u"], "v"), json!({ "application": "uat" })),
     ]));
     for id in ["e21", "e51vc"] {
@@ -1478,25 +1742,46 @@ fn no_table1_criterion() {
     assert_eq!(reasons(facts), vec![(N::NoTable1Criterion, true)]);
     assert_eq!(row(facts), (Some(4), Some(C::Uat), Some(A::SyncGenerator)));
     // The application alone: the reason stands until the option is entered.
-    assert_eq!(reasons(element(&found, "application")), vec![(N::NoTable1Criterion, false)]);
-    assert_eq!(reasons(element(&found, "stays")), vec![(N::NoTable1Criterion, false)]);
+    assert_eq!(
+        reasons(element(&found, "application")),
+        vec![(N::NoTable1Criterion, false)]
+    );
+    assert_eq!(
+        reasons(element(&found, "stays")),
+        vec![(N::NoTable1Criterion, false)]
+    );
     // A 51V-C at the interconnection; none of its UATs to name.
     let found = located(&one_unit(
         sync("g1"),
         vec![
             e51vc("e51vc", &["h"], "v"),
-            overridden(e51vc("lifted", &["h"], "v"), json!({ "application": "interconnectionSync", "option": "15a" })),
+            overridden(
+                e51vc("lifted", &["h"], "v"),
+                json!({ "application": "interconnectionSync", "option": "15a" }),
+            ),
             // A cell "none" selected on an element whose derived cell is not.
-            overridden(e51("selected", &["l"]), json!({ "application": "interconnectionSync" })),
-            overridden(e51vc("selected-none", &["l"], "v"), json!({ "application": "interconnectionSync" })),
+            overridden(
+                e51("selected", &["l"]),
+                json!({ "application": "interconnectionSync" }),
+            ),
+            overridden(
+                e51vc("selected-none", &["l"], "v"),
+                json!({ "application": "interconnectionSync" }),
+            ),
         ],
     ));
     let facts = element(&found, "e51vc");
     assert_eq!(reasons(facts), vec![(N::NoTable1Criterion, false)]);
     assert!(facts.not_supported[0].related.is_empty());
-    assert_eq!(reasons(element(&found, "lifted")), vec![(N::NoTable1Criterion, true)]);
+    assert_eq!(
+        reasons(element(&found, "lifted")),
+        vec![(N::NoTable1Criterion, true)]
+    );
     assert!(reasons(element(&found, "selected")).is_empty());
-    assert_eq!(reasons(element(&found, "selected-none")), vec![(N::NoTable1Criterion, false)]);
+    assert_eq!(
+        reasons(element(&found, "selected-none")),
+        vec![(N::NoTable1Criterion, false)]
+    );
 }
 
 /// `shared-uat-feeder`: more than the UAT is supplied through the same
@@ -1518,7 +1803,10 @@ fn shared_uat_feeder() {
         e51("eu", &["u"]),
         json!({ "option": "13a", "load": { "criterionMw": 5.0, "criterionMvar": 3.0 } }),
     ));
-    assert_eq!(reasons(element(&found, "eu")), vec![(N::SharedUatFeeder, true)]);
+    assert_eq!(
+        reasons(element(&found, "eu")),
+        vec![(N::SharedUatFeeder, true)]
+    );
     // Option 13a alone names an option on an element that carries the
     // reason: no election, and the reason stands.
     let found = shared(overridden(e51("eu", &["u"]), json!({ "option": "13a" })));
@@ -1553,13 +1841,20 @@ fn summed_inputs_different_ratio() {
     assert!(facts.determined.self_contained);
     assert_eq!(reasons(facts), vec![(N::SummedInputsDifferentRatio, false)]);
     // Equal ratios: evaluated on the sum.
-    let found = located(&two_units(sync("g1"), sync("g2"), vec![e51("sum", &["a", "b"])]));
+    let found = located(&two_units(
+        sync("g1"),
+        sync("g2"),
+        vec![e51("sum", &["a", "b"])],
+    ));
     assert!(reasons(element(&found, "sum")).is_empty());
     // The programmed ratios differ, the installed ones are equal.
     let mut programmed = two_units(sync("g1"), sync("g2"), vec![e51("sum", &["a", "b"])]);
     programmed["nodes"][8]["component"]["inputs"][2]["config"]["ctPrimaryA"] = json!(1200.0);
     let found = located(&programmed);
-    assert_eq!(reasons(element(&found, "sum")), vec![(N::SummedInputsDifferentRatio, false)]);
+    assert_eq!(
+        reasons(element(&found, "sum")),
+        vec![(N::SummedInputsDifferentRatio, false)]
+    );
 }
 
 /// `generation-behind-uat`: on every enabled element, once for each such
@@ -1575,13 +1870,23 @@ fn generation_behind_uat() {
     let found = behind(vec![
         e51("et", &["t"]),
         e51("ex", &["x"]),
-        overridden(e51("own", &["t"]), json!({ "application": "gsuSync", "option": "8a",
-            "load": { "criterionMw": 92.0, "criterionMvar": 127.5 }, "voltageKv": 13.1 })),
-        overridden(e51("units", &["t"]), json!({ "application": "gsuSync", "unitsBehind": ["g1"] })),
+        overridden(
+            e51("own", &["t"]),
+            json!({ "application": "gsuSync", "option": "8a",
+            "load": { "criterionMw": 92.0, "criterionMvar": 127.5 }, "voltageKv": 13.1 }),
+        ),
+        overridden(
+            e51("units", &["t"]),
+            json!({ "application": "gsuSync", "unitsBehind": ["g1"] }),
+        ),
     ]);
     for id in ["et", "ex", "units"] {
         let facts = element(&found, id);
-        assert_eq!(reasons(facts), vec![(N::GenerationBehindUat, false)], "{id}");
+        assert_eq!(
+            reasons(facts),
+            vec![(N::GenerationBehindUat, false)],
+            "{id}"
+        );
         assert_eq!(facts.not_supported[0].related, ["gx", "tu"]);
         assert_eq!(
             facts.not_supported[0].text,
@@ -1589,7 +1894,10 @@ fn generation_behind_uat() {
         );
         assert!(!has(facts, D::GeneratingUnitNotConnected));
     }
-    assert_eq!(reasons(element(&found, "own")), vec![(N::GenerationBehindUat, true)]);
+    assert_eq!(
+        reasons(element(&found, "own")),
+        vec![(N::GenerationBehindUat, true)]
+    );
     let found = located(&unit_with_uat(vec![e51("et", &["t"])]));
     assert!(reasons(element(&found, "et")).is_empty());
 }
@@ -1624,13 +1932,22 @@ fn the_reasons_stand_in_the_order_of_the_table() {
     let order: Vec<N> = list.iter().map(|reason| reason.code).collect();
     assert_eq!(
         order,
-        [N::ParallelGsu, N::NoTable1Criterion, N::SharedUatFeeder, N::GenerationBehindUat]
+        [
+            N::ParallelGsu,
+            N::NoTable1Criterion,
+            N::SharedUatFeeder,
+            N::GenerationBehindUat
+        ]
     );
     assert!(!list[0].text.is_empty() && !list[0].way_forward.is_empty());
     // No message of the engine holds the feature-request contact.
     for reason in &list {
-        assert!(!reason.text.contains(crate::catalog::FEATURE_REQUEST_CONTACT));
-        assert!(!reason.way_forward.contains(crate::catalog::FEATURE_REQUEST_CONTACT));
+        assert!(!reason
+            .text
+            .contains(crate::catalog::FEATURE_REQUEST_CONTACT));
+        assert!(!reason
+            .way_forward
+            .contains(crate::catalog::FEATURE_REQUEST_CONTACT));
     }
 }
 
@@ -1656,7 +1973,10 @@ fn the_override_as_the_location_reads_it() {
             // An application for the other generation type.
             overridden(e51("type", &["t"]), json!({ "application": "gsuAsync" })),
             // A unit that is none, and one named twice.
-            overridden(e51("unit", &["t"]), json!({ "unitsBehind": ["bg", "g1", "g1"] })),
+            overridden(
+                e51("unit", &["t"]),
+                json!({ "unitsBehind": ["bg", "g1", "g1"] }),
+            ),
             // An own evaluation and a statement change nothing here.
             json!({ "id": "own", "function": { "type": "overcurrent" }, "currentInputs": ["t"],
                 "elementOverride": { "kind": "ownEvaluation", "reason": "r", "reference": "x", "by": "A. Reviewer", "date": "2026-01-01" } }),
@@ -1665,7 +1985,10 @@ fn the_override_as_the_location_reads_it() {
     let facts = element(&found, "elected");
     assert!(facts.determined.applied && facts.determined.election);
     assert!(facts.missing.is_empty() && facts.diagnostics.is_empty());
-    assert_eq!(row(facts), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)));
+    assert_eq!(
+        row(facts),
+        (Some(9), Some(C::GeneratorSide), Some(A::GsuSync))
+    );
 
     let facts = element(&found, "units");
     assert!(facts.determined.applied && !facts.determined.election);
@@ -1673,7 +1996,10 @@ fn the_override_as_the_location_reads_it() {
     assert_eq!(ids(&facts.units_in_effect), ["g2"]);
     // The units of the calculation stay those of the zone (item 17).
     assert_eq!(ids(&facts.relevant_units), ["g1", "g2"]);
-    assert!(facts.configurations.iter().all(|c| c.summary.in_service.iter().any(|u| u.id == "g2")));
+    assert!(facts
+        .configurations
+        .iter()
+        .all(|c| c.summary.in_service.iter().any(|u| u.id == "g2")));
 
     for (id, path) in [
         ("family", "elementOverride.option"),
@@ -1681,7 +2007,9 @@ fn the_override_as_the_location_reads_it() {
     ] {
         let facts = element(&found, id);
         assert!(!facts.determined.applied, "{id}");
-        let raised: Vec<_> = (facts.diagnostics.iter()).filter(|d| d.code == D::OverrideInvalid).collect();
+        let raised: Vec<_> = (facts.diagnostics.iter())
+            .filter(|d| d.code == D::OverrideInvalid)
+            .collect();
         assert_eq!(raised.len(), 1, "{id}");
         assert_eq!(raised[0].at.as_ref().unwrap().path, path, "{id}");
         // Not applied: the application the tool derives.
@@ -1693,11 +2021,20 @@ fn the_override_as_the_location_reads_it() {
         .filter(|d| d.code == D::OverrideInvalid)
         .map(|d| d.at.as_ref().unwrap().path.as_str())
         .collect();
-    assert_eq!(paths, ["elementOverride.unitsBehind[0]", "elementOverride.unitsBehind[2]"]);
+    assert_eq!(
+        paths,
+        [
+            "elementOverride.unitsBehind[0]",
+            "elementOverride.unitsBehind[2]"
+        ]
+    );
 
     let facts = element(&found, "own");
     assert!(!facts.determined.applied && facts.diagnostics.is_empty() && facts.missing.is_empty());
-    assert_eq!(row(facts), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)));
+    assert_eq!(
+        row(facts),
+        (Some(9), Some(C::GeneratorSide), Some(A::GsuSync))
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1718,23 +2055,44 @@ fn the_zones_at_a_three_winding_gsu() {
         sync("g1"),
         ct("ct2"),
         sync("g2"),
-        relay("r", &["h", "a", "b"], vec![e51("eh", &["h"]), e51("ea", &["a"]), e51("sum", &["a", "b"])]),
+        relay(
+            "r",
+            &["h", "a", "b"],
+            vec![
+                e51("eh", &["h"]),
+                e51("ea", &["a"]),
+                e51("sum", &["a", "b"]),
+            ],
+        ),
     ];
     let found = located(&plant(
         nodes,
         "grid.t-cth.a cth.b-t3.w1 t3.w2-ct1.a ct1.b-g1.t t3.w3-ct2.a ct2.b-g2.t cth.s~r.h ct1.s~r.a ct2.s~r.b",
     ));
     let high = element(&found, "eh");
-    assert_eq!(row(high), (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync)));
+    assert_eq!(
+        row(high),
+        (
+            Some(6),
+            Some(C::Interconnection),
+            Some(A::InterconnectionSync)
+        )
+    );
     assert_eq!(ids(&high.units_behind), ["g1", "g2"]);
     // The cell of the interconnection holds no option with a calculated
     // voltage: the relevant units are the units behind.
     assert_eq!(ids(&high.relevant_units), ["g1", "g2"]);
     let transformers = &high.derivation.as_ref().unwrap().transformers;
-    assert!(transformers.is_empty(), "no transformer between the high side and the grid");
+    assert!(
+        transformers.is_empty(),
+        "no transformer between the high side and the grid"
+    );
 
     let low = element(&found, "ea");
-    assert_eq!(row(low), (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator)));
+    assert_eq!(
+        row(low),
+        (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator))
+    );
     let derivation = low.derivation.as_ref().unwrap();
     assert_eq!(derivation.zone_unit_ids, ["g1"]);
     assert_eq!(ids(&low.units_behind), ["g1"]);
@@ -1744,14 +2102,25 @@ fn the_zones_at_a_three_winding_gsu() {
     assert_eq!(derivation.transformers.len(), 1);
     let on_path = &derivation.transformers[0];
     assert_eq!(
-        (on_path.id.as_str(), on_path.relay_side_port.as_str(), on_path.grid_side_port.as_str()),
+        (
+            on_path.id.as_str(),
+            on_path.relay_side_port.as_str(),
+            on_path.grid_side_port.as_str()
+        ),
         ("t3", "w2", "w1")
     );
-    let path: Vec<&str> = derivation.path_to_grid.iter().map(|n| n.id.as_str()).collect();
+    let path: Vec<&str> = derivation
+        .path_to_grid
+        .iter()
+        .map(|n| n.id.as_str())
+        .collect();
     assert_eq!(path, ["t3", "cth", "grid"]);
     // The CTs of two windings of one transformer lie in two voltage
     // levels: the windings are not joined.
-    assert_eq!(codes(element(&found, "sum")), vec![D::SummedCtsDifferentVoltageLevel]);
+    assert_eq!(
+        codes(element(&found, "sum")),
+        vec![D::SummedCtsDifferentVoltageLevel]
+    );
 }
 
 /// The reactive devices in the part behind are listed with the generation
@@ -1765,7 +2134,10 @@ fn reactive_devices_in_the_part_behind() {
     ));
     let low = element(&found, "el");
     assert_eq!(ids(&low.reactive_devices), ["rx"]);
-    assert_eq!(row(low), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)));
+    assert_eq!(
+        row(low),
+        (Some(9), Some(C::GeneratorSide), Some(A::GsuSync))
+    );
     assert_eq!(ids(&element(&found, "eh").reactive_devices), ["rx"]);
     // On the high-voltage bus it is behind neither element.
     let found = located(&with_wires(
@@ -1784,12 +2156,20 @@ fn the_inputs_as_reported() {
     let mut plant_json = both_sides();
     plant_json["nodes"][2] = ct_of("cth", 1200.0);
     let found = located(&plant_json);
-    let high = &element(&found, "eh").derivation.as_ref().unwrap().current_inputs;
+    let high = &element(&found, "eh")
+        .derivation
+        .as_ref()
+        .unwrap()
+        .current_inputs;
     assert_eq!(high.len(), 1);
     assert_eq!(high[0].input_id, "h");
     assert_eq!(high[0].sources.len(), 1);
     assert_eq!(high[0].sources[0].id, "cth");
     assert!(high[0].mismatch);
-    let low = &element(&found, "el").derivation.as_ref().unwrap().current_inputs;
+    let low = &element(&found, "el")
+        .derivation
+        .as_ref()
+        .unwrap()
+        .current_inputs;
     assert!(!low[0].mismatch);
 }

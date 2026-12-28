@@ -375,7 +375,10 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
     missing.extend(operated.missing.iter().cloned());
 
     let refs = |positions: &[usize]| -> Vec<NodeRef> {
-        positions.iter().map(|position| net.node_ref(*position)).collect()
+        positions
+            .iter()
+            .map(|position| net.node_ref(*position))
+            .collect()
     };
     let is_uat = class == Some(LocationClass::Uat);
     ElementFacts {
@@ -394,7 +397,11 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
         relevant_units: refs(&relevant),
         calculation_units: refs(&calculation.units),
         calculation_gsus: refs(&calculation.gsus),
-        uats: if is_uat { refs(&found.uats) } else { Vec::new() },
+        uats: if is_uat {
+            refs(&found.uats)
+        } else {
+            Vec::new()
+        },
         reactive_devices: refs(&found.reactive_devices),
         configurations: operated.configurations,
         above_bound: operated.above_bound,
@@ -422,9 +429,7 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
 fn defect_concerns(defect: &Defect, device: &Device, found: &Location) -> bool {
     let at_device = defect.nodes.contains(&device.position)
         && match defect.input {
-            Some((relay, input)) if relay == device.position => {
-                found.inputs_read.contains(&input)
-            }
+            Some((relay, input)) if relay == device.position => found.inputs_read.contains(&input),
             _ => true,
         };
     at_device
@@ -464,9 +469,10 @@ fn order_concerns(
     }
     // On the path to the grid, or among the transformers of the voltage
     // calculation.
-    let on_path = found.path.iter().any(|(step, _, _)| {
-        net.branches.get(*step).map(|branch| branch.node) == Some(transformer)
-    });
+    let on_path = found
+        .path
+        .iter()
+        .any(|(step, _, _)| net.branches.get(*step).map(|branch| branch.node) == Some(transformer));
     if on_path || calculation.gsus.contains(&transformer) {
         return true;
     }
@@ -554,7 +560,9 @@ fn derivation(
         if let BranchKind::Transformer { role } = branch.kind {
             let port_at = |node: usize| {
                 (net.node(branch.node))
-                    .map_or(&[][..], |component| equipment::winding_ports(&component.component))
+                    .map_or(&[][..], |component| {
+                        equipment::winding_ports(&component.component)
+                    })
                     .iter()
                     .find(|port| net.node_at(branch.node, **port) == Some(node))
                     .map_or_else(String::new, |port| port.name().to_string())
@@ -616,7 +624,8 @@ fn derivation(
 fn description(net: &Net, found: &Location, decided: &Classified) -> String {
     let mut sentences: Vec<String> = Vec::new();
     if found.cut.is_empty() {
-        sentences.push("No current transformer of the element is found, so no cut is made.".to_string());
+        sentences
+            .push("No current transformer of the element is found, so no cut is made.".to_string());
     } else if !found.cut_made {
         sentences.push(format!(
             "The cut at {} is not made: the current inputs of the element are not in order.",
@@ -643,7 +652,10 @@ fn description(net: &Net, found: &Location, decided: &Classified) -> String {
         sentences.push(if found.units_behind.is_empty() {
             "No generating unit is behind the element.".to_string()
         } else {
-            format!("Generating units behind the element: {}.", net.labels(&found.units_behind))
+            format!(
+                "Generating units behind the element: {}.",
+                net.labels(&found.units_behind)
+            )
         });
     }
     if let Some(rule) = decided.rule {

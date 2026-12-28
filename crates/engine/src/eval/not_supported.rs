@@ -22,11 +22,18 @@ use super::network::Net;
 
 /// A reason with the texts of the catalogue. `names` take the place of the
 /// placeholders `{name}` of the text, in their order.
-fn reason(code: NotSupportedCode, names: &[String], related: Vec<String>, lifted: bool) -> NotSupportedReason {
+fn reason(
+    code: NotSupportedCode,
+    names: &[String],
+    related: Vec<String>,
+    lifted: bool,
+) -> NotSupportedReason {
     let info = catalog::not_supported()
         .into_iter()
         .find(|info| info.code == code);
-    let mut text = info.as_ref().map_or_else(String::new, |info| info.text.clone());
+    let mut text = info
+        .as_ref()
+        .map_or_else(String::new, |info| info.text.clone());
     for name in names {
         text = text.replacen("{name}", name, 1);
     }

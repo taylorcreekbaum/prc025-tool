@@ -14,9 +14,7 @@ use crate::catalog::{self, DiagnosticCode};
 use crate::model::{
     Application, Component, ElementOverride, OverrideKind, ProtectionElement, StatementType,
 };
-use crate::result::{
-    Diagnostic, FunctionCode, MissingInput, MissingKind, Severity, SplitOutcome,
-};
+use crate::result::{Diagnostic, FunctionCode, MissingInput, MissingKind, Severity, SplitOutcome};
 
 use super::location::{element_ref, Device};
 use super::network::Net;
@@ -139,7 +137,11 @@ pub(crate) fn determine(
             severity: Severity::Error,
             code: DiagnosticCode::OverrideInvalid,
             message: format!("The override of element {name} cannot be applied: {message}"),
-            at: Some(element_ref(device, element, &format!("elementOverride.{field}"))),
+            at: Some(element_ref(
+                device,
+                element,
+                &format!("elementOverride.{field}"),
+            )),
             related: Vec::new(),
         });
     };
@@ -217,7 +219,8 @@ pub(crate) fn determine(
         if entered.voltage_kv.is_some() && option.is_none() {
             invalid(
                 "voltageKv",
-                "a voltage is entered without the option it is the voltage of. Name the option.".to_string(),
+                "a voltage is entered without the option it is the voltage of. Name the option."
+                    .to_string(),
             );
         }
         if entered.load.is_some() && entered.units_behind.is_some() {
@@ -236,7 +239,9 @@ pub(crate) fn determine(
             if entered.voltage_kv.is_some() && matches!(option, "5b" | "13b") {
                 invalid(
                     "voltageKv",
-                    format!("the limit of Option {option} uses no entered voltage, and one is entered."),
+                    format!(
+                        "the limit of Option {option} uses no entered voltage, and one is entered."
+                    ),
                 );
             }
         }
@@ -286,12 +291,15 @@ pub(crate) fn determine(
                     Application::SyncGenerator
                     | Application::GsuSync
                     | Application::InterconnectionSync,
-                ) => wrong(true).map(|unit| (unit, "synchronous generation", "an asynchronous resource")),
+                ) => wrong(true)
+                    .map(|unit| (unit, "synchronous generation", "an asynchronous resource")),
                 Some(
                     Application::AsyncGenerator
                     | Application::GsuAsync
                     | Application::InterconnectionAsync,
-                ) => wrong(false).map(|unit| (unit, "asynchronous generation", "a synchronous unit")),
+                ) => {
+                    wrong(false).map(|unit| (unit, "asynchronous generation", "a synchronous unit"))
+                }
                 _ => None,
             };
             // The check concerns the override: where it enters neither the
@@ -323,9 +331,9 @@ pub(crate) fn determine(
             && entered.load.is_none()
             && entered.voltage_kv.is_none();
         let in_derived_cell = match (option, derived) {
-            (Some(option), Some(derived)) => {
-                cell(derived, function).iter().any(|own| named(own) == option)
-            }
+            (Some(option), Some(derived)) => cell(derived, function)
+                .iter()
+                .any(|own| named(own) == option),
             _ => false,
         };
         read.election = option_alone && in_derived_cell && !shared_uat_feeder;
@@ -366,14 +374,24 @@ fn required_fields(
     missing: &mut Vec<MissingInput>,
 ) {
     let fields = [
-        ("reason", &entered.reason, true, "why the user determines this"),
+        (
+            "reason",
+            &entered.reason,
+            true,
+            "why the user determines this",
+        ),
         (
             "reference",
             &entered.reference,
             reference_required,
             "the evidence: a document, a study or a record",
         ),
-        ("by", &entered.by, true, "the name of the person who determines this"),
+        (
+            "by",
+            &entered.by,
+            true,
+            "the name of the person who determines this",
+        ),
         ("date", &entered.date, true, "the date of the determination"),
     ];
     for (field, value, required, expects) in fields {

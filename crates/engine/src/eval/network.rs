@@ -14,9 +14,7 @@ use std::collections::BTreeMap;
 
 use crate::basis_record::name_or_id;
 use crate::catalog::DiagnosticCode;
-use crate::model::{
-    Component, EdgeKind, InputConfig, Node, PortRef, Project, TransformerRole,
-};
+use crate::model::{Component, EdgeKind, InputConfig, Node, PortRef, Project, TransformerRole};
 use crate::result::{Diagnostic, InputRef, NodeRef, RefTarget, Severity};
 
 /// A power port of a component, in the order of the component table of
@@ -283,10 +281,11 @@ impl<'a> Net<'a> {
 
     /// Id and name of the node at a position, for a result.
     pub(crate) fn node_ref(&self, position: usize) -> NodeRef {
-        self.node(position).map_or_else(NodeRef::default, |node| NodeRef {
-            id: node.id.clone(),
-            name: node.name.clone(),
-        })
+        self.node(position)
+            .map_or_else(NodeRef::default, |node| NodeRef {
+                id: node.id.clone(),
+                name: node.name.clone(),
+            })
     }
 
     /// The id of the node at a position; empty for no node.
@@ -333,7 +332,8 @@ impl<'a> Net<'a> {
 
     /// Every terminal with its electrical node, in file order.
     pub(crate) fn all_terminals(&self) -> impl Iterator<Item = (usize, Port, usize)> + '_ {
-        (self.terminals.iter().zip(&self.node_of)).map(|((position, port), node)| (*position, *port, *node))
+        (self.terminals.iter().zip(&self.node_of))
+            .map(|((position, port), node)| (*position, *port, *node))
     }
 
     /// Whether an electrical node holds a grid symbol.

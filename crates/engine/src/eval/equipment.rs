@@ -241,9 +241,15 @@ pub(crate) fn winding_order(net: &Net, transformer: usize) -> Diagnostic {
         Some(Component::Transformer3W(_))
     );
     let (ports, path) = if three {
-        ("winding w1 does not have the highest rated voltage", "component.w1.ratedKv")
+        (
+            "winding w1 does not have the highest rated voltage",
+            "component.w1.ratedKv",
+        )
     } else {
-        ("the rated voltage of port hv is lower than that of port lv", "component.hvKv")
+        (
+            "the rated voltage of port hv is lower than that of port lv",
+            "component.hvKv",
+        )
     };
     Diagnostic {
         severity: Severity::Error,

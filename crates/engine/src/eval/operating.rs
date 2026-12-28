@@ -9,9 +9,7 @@ use crate::configurations::{
     ElementConfigurations, Generated,
 };
 use crate::model::ProtectionElement;
-use crate::result::{
-    Diagnostic, InputRef, MissingInput, MissingKind, RefTarget, Severity,
-};
+use crate::result::{Diagnostic, InputRef, MissingInput, MissingKind, RefTarget, Severity};
 
 use super::location::{element_ref, Device};
 use super::network::Net;

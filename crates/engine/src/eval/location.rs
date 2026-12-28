@@ -230,7 +230,12 @@ fn node_ref(net: &Net, position: usize, path: &str) -> InputRef {
     }
 }
 
-fn error(code: DiagnosticCode, message: String, at: InputRef, related: Vec<InputRef>) -> Diagnostic {
+fn error(
+    code: DiagnosticCode,
+    message: String,
+    at: InputRef,
+    related: Vec<InputRef>,
+) -> Diagnostic {
     Diagnostic {
         severity: Severity::Error,
         code,
@@ -292,7 +297,8 @@ pub(crate) fn locate(
         }
     };
     let in_series = cts_in_series(net, leads, device, element, &mut found);
-    let one_level = resolved && in_series && one_voltage_level(net, leads, device, element, &mut found);
+    let one_level =
+        resolved && in_series && one_voltage_level(net, leads, device, element, &mut found);
     found.cut_made = resolved && in_series && one_level && !found.cut.is_empty();
     if found.cut_made {
         make_cut(net, leads, &mut found);
@@ -632,8 +638,8 @@ fn make_cut(net: &Net, leads: &NeutralLeads, found: &mut Location) {
     t_nodes.sort_unstable();
     t_nodes.dedup();
     neutral_units.sort_unstable();
-    found.neutral_only = !found.cut.is_empty()
-        && (found.cut.iter()).all(|device| leads.unit_of(*device).is_some());
+    found.neutral_only =
+        !found.cut.is_empty() && (found.cut.iter()).all(|device| leads.unit_of(*device).is_some());
     found.t_nodes = t_nodes;
     found.neutral_units = neutral_units;
 }
@@ -683,10 +689,10 @@ fn two_sides(net: &Net, found: &mut Location) {
                     ..Walk::default()
                 },
             );
-            found.on_export_path = (found.t_nodes.iter())
-                .all(|node| without_gsu.get(*node).copied().unwrap_or(false));
-            let all_connected = net.project.study.parallel_export_paths
-                != Some(ParallelExportPaths::NotEvaluated);
+            found.on_export_path =
+                (found.t_nodes.iter()).all(|node| without_gsu.get(*node).copied().unwrap_or(false));
+            let all_connected =
+                net.project.study.parallel_export_paths != Some(ParallelExportPaths::NotEvaluated);
             found.evaluated_without_split = found.on_export_path && all_connected;
             if found.evaluated_without_split {
                 let starts: Vec<usize> = (found.t_nodes.iter().copied())
@@ -715,8 +721,8 @@ fn two_sides(net: &Net, found: &mut Location) {
                     ..Walk::default()
                 },
             );
-            found.reaches_grid_with_uats = (found.t_nodes.iter())
-                .any(|node| with_uats.get(*node).copied().unwrap_or(false));
+            found.reaches_grid_with_uats =
+                (found.t_nodes.iter()).any(|node| with_uats.get(*node).copied().unwrap_or(false));
         }
     }
 
@@ -774,8 +780,8 @@ fn two_sides(net: &Net, found: &mut Location) {
                 ..Walk::default()
             },
         );
-        found.reaches_grid_without_gsu = (grids.iter())
-            .any(|grid| without_gsu.get(*grid).copied().unwrap_or(false));
+        found.reaches_grid_without_gsu =
+            (grids.iter()).any(|grid| without_gsu.get(*grid).copied().unwrap_or(false));
     }
 }
 
@@ -905,8 +911,8 @@ fn gsu_levels(
             if !gsu || cut.contains(&branch.node) {
                 continue;
             }
-            let touched = (branch.ends.iter())
-                .any(|end| levels.get(*end).copied().flatten() == Some(level));
+            let touched =
+                (branch.ends.iter()).any(|end| levels.get(*end).copied().flatten() == Some(level));
             if !touched {
                 continue;
             }
@@ -1055,7 +1061,8 @@ fn voltage_input(
                     found.missing.push(MissingInput {
                         at: element_ref(device, element, "voltageInput"),
                         kind: MissingKind::Choice,
-                        expects: "the voltage input of the relay that the element measures".to_string(),
+                        expects: "the voltage input of the relay that the element measures"
+                            .to_string(),
                         node_name: device.node.name.clone(),
                         description: format!(
                             "Voltage input of element {}",
