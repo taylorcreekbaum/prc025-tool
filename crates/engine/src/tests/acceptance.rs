@@ -604,13 +604,22 @@ fn option_form(option: &eval::options::OptionLimits) -> Value {
                 entry.insert("voltagePu".to_string(), printed(per_unit));
             }
             if let Some(load) = &outcome.load {
+                // A limit in ohms is given along the load angle (9.4). The
+                // case states the angle once, with the load: it is read
+                // here from the limit where the limit has one, so that the
+                // angle of the limit is held too. That the two agree is
+                // held for every case by the tests of the limits.
+                let of_the_limit = (option.details.iter())
+                    .find(|detail| detail.configuration_id == outcome.configuration_id)
+                    .and_then(|detail| detail.limit.as_ref())
+                    .and_then(|limit| limit.load_angle_deg.as_ref());
                 entry.insert(
                     "load".to_string(),
                     json!({
                         "pMw": printed(&load.p_mw),
                         "qMvar": printed(&load.q_mvar),
                         "sMva": printed(&load.s_mva),
-                        "angleDeg": printed(&load.angle_deg),
+                        "angleDeg": printed(of_the_limit.unwrap_or(&load.angle_deg)),
                     }),
                 );
             }

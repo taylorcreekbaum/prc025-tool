@@ -3836,6 +3836,19 @@ fn check_the_form(facts: &ElementFacts, at: &str) {
             );
         }
         for detail in &option.details {
+            // A limit in ohms is given along the angle of the load it is
+            // formed from, and no other limit has an angle.
+            if let Some(limit) = &detail.limit {
+                let angle = limit.load_angle_deg.as_ref();
+                let in_ohms = limit.kind == crate::result::LimitKind::MaxImpedance;
+                assert_eq!(angle.is_some(), in_ohms, "{at}");
+                let of_the_load = detail.load.as_ref().map(|load| &load.angle_deg);
+                assert!(angle.is_none() || angle == of_the_load, "{at}: {angle:?}");
+                let of_the_step = (detail.steps.iter())
+                    .find(|step| step.symbol == "Z_lim")
+                    .and_then(|step| step.angle_deg);
+                assert_eq!(angle.map(|angle| angle.value), of_the_step, "{at}");
+            }
             for step in &detail.steps {
                 assert!(step.value.is_none_or(f64::is_finite), "{at}: {step:?}");
                 assert!(step.angle_deg.is_none_or(f64::is_finite), "{at}: {step:?}");
@@ -3993,7 +4006,11 @@ fn plant_at_the_bounds(dependent: bool) -> Value {
     );
     let mut inputs = vec!["h".to_string(), "t".to_string()];
     let mut elements = vec![
-        with(e21("h-21", &["h"], "vh"), "simulations", on_the_high_side.clone()),
+        with(
+            e21("h-21", &["h"], "vh"),
+            "simulations",
+            on_the_high_side.clone(),
+        ),
         with(e51("h-51", &["h"]), "simulations", on_the_high_side),
         with(e21("t-21", &["t"], "v"), "simulations", at_the_bus.clone()),
         with(e51("t-51", &["t"]), "simulations", at_the_bus),
@@ -4084,8 +4101,16 @@ fn the_time_the_limits_take() {
                     _ => at_a_unit,
                 };
                 let at = format!("{name}: {}", facts.element_id);
-                assert!(facts.all_diagnostics().is_empty(), "{at}: {:?}", codes(facts));
-                assert!(facts.all_missing().is_empty(), "{at}: {:?}", missing_places(facts));
+                assert!(
+                    facts.all_diagnostics().is_empty(),
+                    "{at}: {:?}",
+                    codes(facts)
+                );
+                assert!(
+                    facts.all_missing().is_empty(),
+                    "{at}: {:?}",
+                    missing_places(facts)
+                );
                 assert!(facts.options.len() >= 2, "{at}");
                 for option in &facts.options {
                     let at = format!("{at}, Option {}", option.result.option);
