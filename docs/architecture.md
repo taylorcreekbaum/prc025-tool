@@ -3494,7 +3494,7 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   Where the reach compared differs from `reachAtLoadAngle` in a digit
   that is shown, the calculation steps of the option give both.
   Against exact arithmetic on the entered values (100-digit decimals;
-  18 million rays as entered, reversed, turned by the angle of a
+  25 million rays as entered, reversed, turned by the angle of a
   delta CT conversion and both, on shapes of ordinary proportions and on
   shapes built to put a crossing where double precision is weakest: an
   end of a diameter next to the origin, rays down to `10^-12` degree from

@@ -85,7 +85,7 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// without rounding (`geom::RayAngle`).
 ///
 /// Compared with exact arithmetic on the entered values (100-digit
-/// decimals; 18 million rays as entered, reversed, turned by the angle
+/// decimals; 25 million rays as entered, reversed, turned by the angle
 /// of delta CTs and both, on shapes of ordinary proportions and on shapes
 /// built to put a crossing where double precision is weakest), the most
 /// by which a computed reach was short of the exact one was 3.8 units in
