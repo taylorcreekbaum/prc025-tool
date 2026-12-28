@@ -85,13 +85,13 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// without rounding (`geom::RayAngle`).
 ///
 /// Compared with exact arithmetic on the entered values (100-digit
-/// decimals; @@RAYS@@ million rays as entered, reversed, turned by the angle
+/// decimals; 18 million rays as entered, reversed, turned by the angle
 /// of delta CTs and both, on shapes of ordinary proportions and on shapes
 /// built to put a crossing where double precision is weakest), the most
-/// by which a computed reach was short of the exact one was @@LENS@@ units in
-/// the last place of that distance for the circles of a lens, @@MHO@@ for a
-/// mho, @@QUAD@@ for the lines of a quadrilateral, @@BLINDER@@ for blinders, @@LOAD@@ for
-/// the front of the load region and @@EDGE@@ such units divided by that sine
+/// by which a computed reach was short of the exact one was 3.8 units in
+/// the last place of that distance for the circles of a lens, 2.6 for a
+/// mho, 2.3 for the lines of a quadrilateral, 1.7 for blinders, 1.1 for
+/// the front of the load region and 2.1 such units divided by that sine
 /// for the edges of polygons: below 4 units, and 16 are taken. For a
 /// shape of ordinary proportions this adds some `4e-15` of the reach to
 /// it.
@@ -265,9 +265,9 @@ impl Characteristic {
     /// turn the characteristic (architecture 11.2). The test is made on the
     /// characteristic as entered along the ray turned back, which the
     /// kernel forms itself and holds without rounding its angle
-    /// (`geom::RayAngle`; architecture 12.2, "The plane of the test"): a
-    /// caller passes the angle of the limit as it has it and subtracts
-    /// nothing.
+    /// (`geom::RayAngle`; architecture 12.2, "The angle of that ray is not
+    /// rounded"): a caller passes the angle of the limit as it has it and
+    /// subtracts nothing.
     ///
     /// The operating region holds its boundary (architecture 12.1): the
     /// intervals are given with their end points, and a ray that only

@@ -1172,7 +1172,7 @@ met when  rho_max < abs(Z_lim)
   parts in 10^7 less. Whether the ray of a characteristic turned by a
   delta CT angle lies between the angle limits of a load encroachment
   region is decided on the double nearest to its angle: a ray that
-  cannot be told from one on a limit, within 3e-14 degree, is not
+  cannot be told from one on a limit, within 5e-14 degree, is not
   blocked. A part of the ray that blinders or the load region cut off by
   rounding alone counts in the same way. For a shape of ordinary
   proportions the bound is some 4 parts in `10^15` of the reach and

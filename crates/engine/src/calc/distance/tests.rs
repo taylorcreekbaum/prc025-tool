@@ -5490,6 +5490,24 @@ fn results_are_the_same_bits_on_every_platform() {
     let p = limit_point(58.700_602_135, 6.986_544_585_6).unwrap();
     assert_eq!(p.r, 6.986_544_585_6 * f64::from_bits(0x3fe0_9fd3_b66f_55af));
     assert_eq!(p.x, 6.986_544_585_6 * f64::from_bits(0x3feb_57c5_7e8e_392f));
+    // The ray of a reversed and of a turned characteristic is formed with
+    // additions, multiplications and the same sine and cosine (the
+    // examples of `ray_of_a_turned_characteristic_keeps_its_angle`). The
+    // patterns are the doubles nearest to the reaches of a calculation
+    // with 100-digit decimals, 572961.41174590432710 ohm and
+    // 572957.79513082324691 ohm.
+    let c = built(&with_blinders(
+        mho(900_000.0, 0.0, 30.0),
+        0.001,
+        30.0,
+        BlinderMeasure::Perpendicular,
+    ));
+    let reversed = c
+        .ray_test(TestRay::on_reversed(-149.999_999_900_000_63))
+        .unwrap();
+    assert_eq!(reversed.reach.to_bits(), 0x4121_7c42_d2d0_5bf3);
+    let turned = c.ray_test(at(1.0e-7).turned_by(-30.0)).unwrap();
+    assert_eq!(turned.reach.to_bits(), 0x4121_7c3b_971b_6324);
 }
 
 // ---------------------------------------------------------------------------
@@ -6063,11 +6081,12 @@ fn forward_end_next_to_the_origin_is_formed_from_the_entered_sum() {
 
 #[test]
 fn ray_of_a_turned_characteristic_keeps_its_angle() {
-    // Architecture 12.2, "The plane of the test": the kernel is given the
-    // angle of the limit, the orientation and the angle of the delta CTs
-    // and forms the ray on the characteristic as entered itself, with
-    // nothing of its angle rounded away. A caller that formed `theta -
-    // 180` rounded the angle by up to 1.5e-14 degree; next to the
+    // Architecture 12.2, "The angle of that ray is not rounded": the
+    // kernel is given the angle of the limit, the orientation and the
+    // angle of the delta CTs and forms the ray on the characteristic as
+    // entered itself, with nothing of its angle rounded away. A caller
+    // that formed `theta - 180` rounded the angle by up to 3e-14
+    // degree; next to the
     // direction of a blinder or of a side of a quadrilateral the distance
     // to that line moves by the rounding over the angle between the two,
     // and no bound of the kernel covers what its caller rounded.

@@ -48,12 +48,12 @@
 //!   and the kernel forms that ray, with nothing of its angle rounded
 //!   away: the opposite ray is taken with the opposite unit vector, and
 //!   what the difference of two angles is more than the nearest double is
-//!   kept beside it (architecture 12.2, "The plane of the test"). A caller
-//!   that formed `theta - 180` itself would round the angle by up to
-//!   `1.5e-14` degree, and the distance to a blinder or to a side of a
-//!   quadrilateral next to the direction of the ray moves by that rounding
-//!   over the angle between the two. Plot geometry is turned with
-//!   [`CharacteristicPlot::turned`].
+//!   kept beside it (architecture 12.2, "The angle of that ray is not
+//!   rounded"). A caller that formed `theta - 180` itself would round the
+//!   angle by up to `3e-14` degree, and the distance to a blinder or to
+//!   a side of a quadrilateral next to the direction of the ray moves by
+//!   that rounding over the angle between the two. Plot geometry is
+//!   turned with [`CharacteristicPlot::turned`].
 //! - **Boundaries.** The operating region holds its boundary (architecture
 //!   12.1): the element operates on the outline of its shape and on its
 //!   blinders, and the load region holds none of its own boundary, neither

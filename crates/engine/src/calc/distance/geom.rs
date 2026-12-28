@@ -161,7 +161,7 @@ fn two_sum(a: f64, b: f64) -> (f64, f64) {
 
 /// The angle of a ray of the test in the plane of the characteristic as
 /// entered, with nothing of it rounded away (architecture 12.2, "The
-/// plane of the test").
+/// angle of that ray is not rounded").
 ///
 /// A characteristic that is turned in the plane of the test, by the angle
 /// of a delta CT conversion or by the half turn of the orientation

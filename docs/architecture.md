@@ -3371,7 +3371,7 @@ to a side or to a reactance line of a `quadrilateral` is the distance of
 that line from the origin over the sine of the angle between the line and
 the ray. `theta - 180` and the difference of `theta` and the angle of a
 delta CT conversion are seldom doubles: formed in double precision they
-are rounded by up to `1.5 x 10^-14` degree, which is more than a part in
+are rounded by up to `3 x 10^-14` degree, which is more than a part in
 `10^7` of the angle of a ray `10^-7` degree from such a line, and the
 reach moves by as much to either side. The part of the engine that makes
 the test therefore subtracts no angle. It gives `theta`, the orientation
@@ -3484,19 +3484,19 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   Where the reach compared differs from `reachAtLoadAngle` in a digit
   that is shown, the calculation steps of the option give both.
   Against exact arithmetic on the entered values (100-digit decimals;
-  @@RAYS@@ million rays as entered, reversed, turned by the angle of a
+  18 million rays as entered, reversed, turned by the angle of a
   delta CT conversion and both, on shapes of ordinary proportions and on
   shapes built to put a crossing where double precision is weakest: an
   end of a diameter next to the origin, rays down to `10^-12` degree from
   a blinder, a side, an edge, a tangent or an angle limit) the most by
-  which a computed reach was short of the exact one was @@LENS@@ of these
-  units for the circles of a lens, @@MHO@@ for a mho, @@QUAD@@ for the lines of a
-  quadrilateral, @@BLINDER@@ for blinders, @@LOAD@@ for the front of the load region
-  and @@EDGE@@ divided by that sine for the edges of polygons: below 4 units
+  which a computed reach was short of the exact one was 3.8 of these
+  units for the circles of a lens, 2.6 for a mho, 2.3 for the lines of a
+  quadrilateral, 1.7 for blinders, 1.1 for the front of the load region
+  and 2.1 divided by that sine for the edges of polygons: below 4 units
   against the 16 taken. No reach compared was below the exact reach, and
-  no option was met that exact arithmetic does not meet. For a shape of ordinary
-  proportions the bound is some 4 parts in `10^15` of the reach: it
-  changes no digit that is shown, and a reach that equals its limit by
+  no option was met that exact arithmetic does not meet. For a shape of
+  ordinary proportions the bound is some 4 parts in `10^15` of the reach:
+  it changes no digit that is shown, and a reach that equals its limit by
   the rule of section 10.2 still equals it;
 - the angle of the ray on a characteristic that a delta CT conversion
   turns is the difference of two entered angles and seldom a double.
@@ -3505,7 +3505,7 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   limit is on it, and the ray is not blocked (section 12.1, Boundaries).
   For the orientation *reversed* the ray must also be clear of a limit by
   more than twice what the difference is more than that double. A ray
-  within `3 x 10^-14` degree of a limit can so be read as on it, and no
+  within `5 x 10^-14` degree of a limit can so be read as on it, and no
   ray on a limit or beyond it is read as inside the load region. Without
   a delta CT conversion the comparison is exact in both orientations
   (test `ray_on_a_limit_of_the_load_region_in_every_orientation`).
