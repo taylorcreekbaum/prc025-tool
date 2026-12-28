@@ -9,15 +9,18 @@
 //! | [`location`] | section 5: the current inputs, the cut, the two sides, the part behind, the voltage input |
 //! | [`application`] | section 6: the table of rows 1 to 11 and the classes of 5.5 |
 //! | [`operating`] | section 7, items 7 to 14: the configurations of an element |
-//! | [`voltage`] | section 8: the transformers and units of the calculation (8.5), the place of a simulation (8.7) |
+//! | [`voltage`] | section 8: the nominal voltage, the ratio chain and the taps, the impedance of the GSU, the calculated and the simulated voltage |
+//! | [`options`] | sections 8.8, 9.2, 9.4 and 10.1: the options of the cell with their voltage, criterion, limit and availability |
+//! | [`fields`] | sections 10.1 and 19.3: a value under its field rule, a missing input, what an option lacks |
 //! | [`not_supported`] | section 16.3: the reasons the diagram alone shows |
 //! | [`determination`] | section 16.4: the override of an element, as far as the location needs it |
 //!
 //! [`element_facts`] is the one entry point: for a project and its
 //! generated configurations it returns one [`ElementFacts`] for every
-//! protective element, enabled or not, with the diagnostics raised. A layer
-//! reads the layers before it and nothing after it; every rule is
-//! implemented once, in the function whose comment names it.
+//! protective element, enabled or not, with the diagnostics raised and, for
+//! every option of its cell, the availability and the limit in primary
+//! quantities. A layer reads the layers before it and nothing after it;
+//! every rule is implemented once, in the function whose comment names it.
 
 // `evaluate` does not call the layers until the calculation is complete;
 // until then the tests are their only caller.
@@ -26,10 +29,12 @@
 pub(crate) mod application;
 pub(crate) mod determination;
 pub(crate) mod equipment;
+pub(crate) mod fields;
 pub(crate) mod location;
 pub(crate) mod network;
 pub(crate) mod not_supported;
 pub(crate) mod operating;
+pub(crate) mod options;
 pub(crate) mod voltage;
 
 use crate::basis_record::name_or_id;
@@ -39,9 +44,11 @@ use crate::model::{
     Application, Component, Direction, ElementFunction, OvercurrentKind, Project,
     ProtectionElement, TransformerRole,
 };
+use crate::configurations::quantity;
 use crate::result::{
-    Derivation, DeviceKind, Diagnostic, FunctionCode, InputRef, LocationClass, MissingInput,
-    NodeRef, NotSupportedReason, RefTarget, Severity, SplitOutcome, TransformerOnPath,
+    Derivation, DeviceKind, Diagnostic, FunctionCode, GenerationBehind, InputRef, LocationClass,
+    MissingInput, NodeRef, NotSupportedReason, RefTarget, Severity, SplitOutcome,
+    TransformerOnPath, UatUse, Unit,
 };
 
 use application::Classified;
@@ -49,6 +56,7 @@ use determination::Determined;
 use equipment::Equipment;
 use location::{Device, Location, NeutralLeads};
 use network::{BranchKind, Defect, Net, Walk};
+use options::{ElementLimits, OptionLimits, Tables};
 use voltage::CalculationZone;
 
 /// What the layers find for a project (architecture 3 to 7 and 16.3).
@@ -114,6 +122,16 @@ pub(crate) struct ElementFacts {
     pub diagnostics: Vec<Diagnostic>,
     /// The override of the element as read (architecture 16.4).
     pub determined: Determined,
+    /// Every option of the cell of the element, in the order of the cell,
+    /// then an option an override elects outside it (architecture 9.2 and
+    /// 10.1), each with its availability and, where it is calculated, the
+    /// voltage, the criterion and the limit of every configuration.
+    pub options: Vec<OptionLimits>,
+    /// The generation in effect with its values (architecture 5.6).
+    pub generation: Option<GenerationBehind>,
+    /// The UATs of the element with the rating, the measurement and the
+    /// associated units that Options 13a and 13b use (architecture 9.4).
+    pub uat_uses: Vec<UatUse>,
 }
 
 /// The element type as reported (architecture 9.1).
@@ -152,6 +170,7 @@ fn by_severity(diagnostics: &mut [Diagnostic]) {
 /// (architecture 18).
 struct Study<'a> {
     net: Net<'a>,
+    tables: Tables,
     equipment: Equipment,
     leads: NeutralLeads,
     generated: &'a Generated,
@@ -189,6 +208,7 @@ pub(crate) fn element_facts(project: &Project, generated: &Generated) -> Located
         enabled_elements: 0,
         all_elements: 0,
         net,
+        tables: Tables::new(),
         equipment,
         leads,
         generated,
@@ -252,12 +272,16 @@ fn listed(device: &Device, element: &ProtectionElement) -> ElementFacts {
         missing: Vec::new(),
         diagnostics: Vec::new(),
         determined: Determined::default(),
+        options: Vec::new(),
+        generation: None,
+        uat_uses: Vec::new(),
     }
 }
 
 /// The facts of one enabled element: sections 5, 6, 7, 16.3 and 16.4 in
-/// that order, then the diagnostics of the project that concern it
-/// (architecture 18, scope).
+/// that order, then the options with their limits (sections 8 and 9), then
+/// the diagnostics of the project that concern it (architecture 18,
+/// scope).
 fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -> ElementFacts {
     let net = &study.net;
     let function = function_code(element);
@@ -322,6 +346,43 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
         relevant.clear();
     }
 
+    // The options with their limits (sections 8 and 9). The reasons the
+    // diagram alone shows come first: an option of an arrangement that is
+    // not supported is not calculated (architecture 10.1).
+    let mut reasons = not_supported::reasons(
+        net,
+        &study.equipment,
+        &found,
+        &decided,
+        &read,
+        no_criterion,
+    );
+    let simulation_location = if lifted_without_split {
+        None
+    } else {
+        voltage::simulation_location(net, &found, class)
+    };
+    let limits = options::limits(
+        &options::Ask {
+            net,
+            tables: &study.tables,
+            device,
+            element,
+            function,
+            found: &found,
+            class,
+            application: in_effect,
+            read: &read,
+            units: &units,
+            calculation: &calculation,
+            operated: &operated,
+            location_node,
+            lifted_without_split,
+            simulation_location,
+        },
+        &mut reasons,
+    );
+
     // The diagnostics, in the order raised.
     let mut diagnostics = found.diagnostics.clone();
     for (defect, used) in net.defects.iter().zip(study.defect_used.iter_mut()) {
@@ -368,11 +429,23 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
         &found.units_behind,
     ));
     diagnostics.extend(read.diagnostics.iter().cloned());
+    for diagnostic in &limits.diagnostics {
+        fields::raise(&mut diagnostics, diagnostic.clone());
+    }
     by_severity(&mut diagnostics);
 
     let mut missing = found.missing.clone();
     missing.extend(read.missing.iter().cloned());
     missing.extend(operated.missing.iter().cloned());
+    for input in &limits.missing {
+        match missing.iter_mut().find(|other| other.at == input.at) {
+            Some(other) => {
+                other.needed_by = input.needed_by.clone();
+                other.required = other.required || input.required;
+            }
+            None => missing.push(input.clone()),
+        }
+    }
 
     let refs = |positions: &[usize]| -> Vec<NodeRef> {
         positions
@@ -388,7 +461,8 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
             &decided,
             class,
             location_node,
-            lifted_without_split,
+            simulation_location,
+            &limits,
         )),
         derived_application: decided.application,
         application: in_effect,
@@ -405,17 +479,13 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
         reactive_devices: refs(&found.reactive_devices),
         configurations: operated.configurations,
         above_bound: operated.above_bound,
-        not_supported: not_supported::reasons(
-            net,
-            &study.equipment,
-            &found,
-            &decided,
-            &read,
-            no_criterion,
-        ),
+        not_supported: reasons,
         missing,
         diagnostics,
         determined: read,
+        options: limits.options,
+        generation: limits.generation,
+        uat_uses: limits.uats,
         ..listed(device, element)
     }
 }
@@ -517,15 +587,17 @@ fn open_device_bounds_element(
 }
 
 /// `Derivation` of an element (architecture 5.3, 5.4, item 7, and 17.1).
-/// The nominal voltage and the voltages of the transformers on the path
-/// are filled in by the layer of the limits (section 8).
+/// The nominal voltage, the voltages and ratios of the transformers of the
+/// ratio chain and the impedance of the GSU are those the options of the
+/// element read (section 8); what no option read stays empty.
 fn derivation(
     net: &Net,
     found: &Location,
     decided: &Classified,
     class: Option<LocationClass>,
     location_node: Option<usize>,
-    lifted_without_split: bool,
+    simulation_location: Option<crate::model::SimulationLocation>,
+    limits: &ElementLimits,
 ) -> Derivation {
     let ids = |positions: &[usize]| -> Vec<String> {
         positions.iter().map(|position| net.id(*position)).collect()
@@ -568,18 +640,31 @@ fn derivation(
                     .map_or_else(String::new, |port| port.name().to_string())
             };
             let reference = net.node_ref(branch.node);
+            // The transformer in the ratio chain of the element, with its
+            // ratio in service where that could be formed (8.2, 8.3).
+            let in_chain = (limits.chain.as_ref())
+                .and_then(|chain| (chain.steps.iter()).find(|step| step.transformer == branch.node));
+            let ratio = in_chain.and_then(|step| step.ratio.as_ref().ok());
+            let is_gsu = (limits.chain.as_ref())
+                .and_then(|chain| chain.steps.last())
+                .is_some_and(|step| step.transformer == branch.node);
             transformers.push(TransformerOnPath {
                 id: reference.id,
                 name: reference.name,
                 role,
                 relay_side_port: port_at(*from),
                 grid_side_port: port_at(*to),
-                relay_side_kv: None,
-                grid_side_kv: None,
-                ratio: None,
-                tap_basis: String::new(),
-                in_ratio_chain: false,
-                impedance: None,
+                relay_side_kv: ratio.map(|ratio| quantity(ratio.relay_kv, Unit::Kv)),
+                grid_side_kv: ratio.map(|ratio| quantity(ratio.grid_kv, Unit::Kv)),
+                ratio: ratio.map(|ratio| quantity(ratio.value, Unit::Dimensionless)),
+                tap_basis: ratio.map_or_else(String::new, |ratio| ratio.basis.clone()),
+                in_ratio_chain: in_chain.is_some(),
+                impedance: match (in_chain, &limits.impedance) {
+                    (Some(step), Some(impedance)) if is_gsu => {
+                        voltage::impedance_on_path(impedance, step.relay_port, step.grid_port)
+                    }
+                    _ => None,
+                },
             });
         }
     }
@@ -607,13 +692,9 @@ fn derivation(
         generation_type: decided.generation_type,
         zone_unit_ids: ids(&found.zone_units),
         application_rule: decided.rule,
-        simulation_location: if lifted_without_split {
-            None
-        } else {
-            voltage::simulation_location(net, found, class)
-        },
-        nominal_kv: None,
-        nominal_source: None,
+        simulation_location,
+        nominal_kv: (limits.nominal.as_ref()).map(|nominal| quantity(nominal.kv, Unit::Kv)),
+        nominal_source: (limits.nominal.as_ref()).map(|nominal| net.node_ref(nominal.at)),
         path_to_grid: path,
         transformers,
         description: description(net, found, decided),
