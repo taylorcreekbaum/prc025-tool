@@ -188,6 +188,53 @@ impl Generated {
         }
     }
 
+    /// The states that the id of a combination names (item 8: the ids of
+    /// its states with units in service, joined by `+` in the order of the
+    /// groups), each as the position of its group and of the state in it.
+    /// `None` where the id names no combination that is generated. The id
+    /// is compared as a text and is not taken apart at its `+`: an id of a
+    /// unit may hold one.
+    pub(crate) fn combination(&self, id: &str) -> Option<Vec<(usize, usize)>> {
+        // Every length of `id` that the states of the groups so far can
+        // spell, each with the states that spell it.
+        let mut spelled: Vec<(usize, Vec<(usize, usize)>)> = vec![(0, Vec::new())];
+        for (group_index, group) in self.groups.iter().enumerate() {
+            let mut next = spelled.clone();
+            for (end, states) in &spelled {
+                let Some(rest) = id.get(*end..) else {
+                    continue;
+                };
+                let rest = if *end == 0 {
+                    Some(rest)
+                } else {
+                    rest.strip_prefix('+')
+                };
+                let Some(rest) = rest else {
+                    continue;
+                };
+                for (state_index, state) in group.states.iter().enumerate() {
+                    let own = state.summary.id.as_str();
+                    if state.summary.in_service.is_empty()
+                        || own.is_empty()
+                        || !rest.starts_with(own)
+                    {
+                        continue;
+                    }
+                    let reached = id.len() - rest.len() + own.len();
+                    if !next.iter().any(|(other, _)| *other == reached) {
+                        let mut with = states.clone();
+                        with.push((group_index, state_index));
+                        next.push((reached, with));
+                    }
+                }
+            }
+            spelled = next;
+        }
+        (spelled.into_iter())
+            .find(|(end, states)| *end == id.len() && !states.is_empty())
+            .map(|(_, states)| states)
+    }
+
     /// The units that are in service in no evaluated state of their group,
     /// in file order (item 13). Formed from the states alone.
     pub(crate) fn never_in_service(&self) -> Vec<&NodeRef> {

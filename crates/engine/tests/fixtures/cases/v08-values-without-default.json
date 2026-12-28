@@ -388,6 +388,10 @@
           {
             "at": "ct-x",
             "path": "component.connection"
+          },
+          {
+            "at": "rx-51",
+            "path": "simulations"
           }
         ],
         "basis": [
@@ -416,6 +420,10 @@
           {
             "at": "ry-21",
             "path": "function.offset"
+          },
+          {
+            "at": "ry-21",
+            "path": "simulations"
           }
         ],
         "basis": [
@@ -469,6 +477,10 @@
           {
             "at": "ry",
             "path": "component.inputs[1].config.nominalVoltageBasis"
+          },
+          {
+            "at": "ry-51vr",
+            "path": "simulations"
           }
         ],
         "basis": [

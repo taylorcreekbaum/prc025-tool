@@ -525,6 +525,10 @@
           {
             "at": "rg-21",
             "path": "deltaCtConversion.reference"
+          },
+          {
+            "at": "rg-21",
+            "path": "simulations"
           }
         ],
         "notSupported": [],

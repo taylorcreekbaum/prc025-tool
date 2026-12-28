@@ -18,6 +18,29 @@
 //! cannot be reached in name only. At the last stage [`left_for_later`] is
 //! empty: no key and no code is left out.
 //!
+//! The options of an element are compared key by key as well
+//! ([`OPTION_KEYS`], [`OUTCOME_KEYS`], [`compare_options`]): what the
+//! layers of the limits decide is held, and what depends on the setting
+//! and on the installed ratios waits for the last stage. Where the two
+//! meet in one value, the table says which part is held:
+//!
+//! - `availability`: an option that the limits cannot calculate is in the
+//!   state the case states. An option that they can calculate may still
+//!   lack an input of its setting or of its ratios, or be Option 5b, whose
+//!   test reads the capability of the resources and the tolerances of the
+//!   relay (section 14): the case then states another state, and the
+//!   harness holds that the reason is one the last stage decides
+//!   ([`left_to_the_last_stage`]).
+//! - `limit` of an option that is evaluated per configuration is the limit
+//!   of its governing configuration, which the comparison with the setting
+//!   decides. It is held through the configuration the case names
+//!   (`governingConfigurationId`), or where every configuration has the
+//!   same limit; the limit of every configuration is held in `outcomes`.
+//! - `missing`: the inputs of the settings and of the ratios are not
+//!   looked for yet ([`missing_path_of_the_last_stage`]).
+//! - `value-out-of-range` is raised here for the values the limits read
+//!   and by the last stage for every other field ([`RAISED_IN_PART`]).
+//!
 //! The harness calls nothing of the derivation that the contract tests
 //! keep of their own (`branches`, `grid_terminals`, `reached_from`,
 //! `part_behind`, `unplaced_units`, `neutral_side_cts` in `tests/mod.rs`):
@@ -31,7 +54,7 @@ use serde_json::{json, Map, Value};
 use super::{loaded_case, stated_configurations, strings, CASES};
 use crate::catalog::{DiagnosticCode, NotSupportedCode};
 use crate::model::Project;
-use crate::result::{Diagnostic, RefTarget};
+use crate::result::{Availability, Diagnostic, Quantity, RefTarget, Unit};
 use crate::{basis_record, configurations, eval};
 
 /// The stages in which the calculation is built.
@@ -50,7 +73,7 @@ pub(super) enum Stage {
 
 /// The stage the calculation has reached. Every key and every code held by
 /// this stage or an earlier one is compared.
-pub(super) const REACHED: Stage = Stage::Location;
+pub(super) const REACHED: Stage = Stage::Limits;
 
 use Stage::{Limits, Location, WorkflowB};
 
@@ -85,13 +108,16 @@ pub(super) const ELEMENT_KEYS: &[(&str, Stage)] = &[
     ("diagnosticsAbsent", Location),
     ("diagnosticsAt", Location),
     ("diagnosticsComplete", Location),
-    // The voltage, the load and the limit of every option (8 and 9).
-    ("inputs", Limits),
+    // The voltage, the load and the limit of every option (8 and 9), the
+    // measurement of the UATs (9.4) and the missing inputs (10.1).
     ("options", Limits),
     ("impedanceUsed", Limits),
     ("measurement", Limits),
-    ("capabilityCurrent", Limits),
     ("missing", Limits),
+    // The current inputs with their installed and programmed ratios (11)
+    // and the capability of Option 5b (14).
+    ("inputs", WorkflowB),
+    ("capabilityCurrent", WorkflowB),
     // Settings, tests, verdict and status (10 to 17).
     ("settings", WorkflowB),
     ("orientation", WorkflowB),
@@ -182,7 +208,8 @@ pub(super) const DIAGNOSTIC_CODES: &[(DiagnosticCode, Stage)] = {
         (D::VoltageSolutionInfeasible, Limits),
         (D::ParallelFlowNotDetermined, Limits),
         (D::VoltageSolutionNotConverged, Limits),
-        (D::CapabilityCurveInvalid, Limits),
+        // Section 14: the capability curve of Option 5b.
+        (D::CapabilityCurveInvalid, WorkflowB),
         // Identity, ranges, settings, tests, verdict and status.
         (D::EngineNotImplemented, WorkflowB),
         (D::DuplicateId, WorkflowB),
@@ -240,6 +267,85 @@ pub(super) const NOT_SUPPORTED_CODES: &[(NotSupportedCode, Stage, Stage)] = {
     ]
 };
 
+/// The codes that a stage before the one that holds them raises in part.
+/// `value-out-of-range` is raised by the limits for every value they read
+/// (architecture 19.3, item 1: "a calculation examines the values it
+/// reads") and by the validation of all fields at the last stage. Until
+/// then such a code that is raised on an element must be stated by its
+/// case, and one that is stated need not be raised yet.
+pub(super) const RAISED_IN_PART: &[DiagnosticCode] = &[DiagnosticCode::ValueOutOfRange];
+
+/// Every key of `expected.elements.<id>.options.<option>` of the case form
+/// with the stage that holds it (the module comment says how
+/// `availability` and `limit` are shared with the last stage).
+pub(super) const OPTION_KEYS: &[(&str, Stage)] = &[
+    // The option, its rows of Table 1 and its state (9.2, 10.1).
+    ("availability", Limits),
+    ("rows", Limits),
+    // The limit in primary quantities with its unit (9.4).
+    ("limit", Limits),
+    ("unit", Limits),
+    // An option evaluated once: its voltage (8.8) and whether its
+    // criterion was entered (9.4).
+    ("voltageKv", Limits),
+    ("enteredCriterion", Limits),
+    // The configurations it is calculated for (7, item 10).
+    ("configurations", Limits),
+    ("outcomes", Limits),
+    // The limit at the relay, the comparison and the verdict (10 to 14).
+    ("limitSecondary", WorkflowB),
+    ("limitInSettingUnit", WorkflowB),
+    ("met", WorkflowB),
+    ("marginPercent", WorkflowB),
+    ("clearancePercent", WorkflowB),
+    ("restraintVoltagePu", WorkflowB),
+    ("restraintMultiplier", WorkflowB),
+    ("effectivePickup", WorkflowB),
+    ("governing", WorkflowB),
+    ("leastRestrictive", WorkflowB),
+    ("governingConfigurationId", WorkflowB),
+];
+
+/// Every key of an entry of `outcomes` of an option with the stage that
+/// holds it.
+pub(super) const OUTCOME_KEYS: &[(&str, Stage)] = &[
+    ("configurationId", Limits),
+    ("voltageKv", Limits),
+    ("voltagePu", Limits),
+    ("load", Limits),
+    ("limit", Limits),
+    ("met", WorkflowB),
+    ("marginPercent", WorkflowB),
+    ("clearancePercent", WorkflowB),
+    ("governing", WorkflowB),
+];
+
+/// True for the path of a missing input that the last stage looks for: a
+/// setting of the element (`function`), its tolerances, the conversion of
+/// delta CTs, the connection of a CT, the configuration of a relay input
+/// and the capability curve of a resource (sections 11 to 14).
+fn missing_path_of_the_last_stage(path: &str) -> bool {
+    path.starts_with("function.")
+        || path.starts_with("deltaCtConversion")
+        || path.starts_with("pickupTolerance")
+        || path.starts_with("timeTolerance")
+        || path == "component.capabilityCurve"
+        || path == "component.connection"
+        || path.contains(".config.")
+}
+
+/// Whether the last stage can take an option that the limits calculate out
+/// of the state `available`: Option 5b (section 14), or an element whose
+/// case names a missing input of that stage.
+fn left_to_the_last_stage(option: &str, expected: &Value) -> bool {
+    option == "5b"
+        || (expected.get("missing").and_then(Value::as_array)).is_some_and(|missing| {
+            missing.iter().any(|input| {
+                (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage)
+            })
+        })
+}
+
 /// The stage of a key of a table; a key the table does not name is an
 /// error of the case or of the table.
 fn stage_of(table: &[(&str, Stage)], key: &str) -> Option<Stage> {
@@ -282,6 +388,13 @@ pub(super) fn left_for_later() -> Vec<String> {
     };
     let mut left = keys(ELEMENT_KEYS, "element key");
     left.extend(keys(TOP_KEYS, "key"));
+    left.extend(keys(OPTION_KEYS, "option key"));
+    left.extend(keys(OUTCOME_KEYS, "outcome key"));
+    if REACHED < Stage::WorkflowB {
+        left.extend(
+            (RAISED_IN_PART.iter()).map(|code| format!("diagnostic {} in part", text_of(code))),
+        );
+    }
     left.extend(
         (DIAGNOSTIC_CODES.iter())
             .filter(|(_, stage)| *stage > REACHED)
@@ -371,10 +484,11 @@ fn element_form(facts: &eval::ElementFacts) -> Value {
     };
     put("notSupported", json!(reasons(false)));
     put("notSupportedLifted", json!(reasons(true)));
-    put("diagnostics", json!(codes_of(&facts.diagnostics)));
+    let diagnostics = facts.all_diagnostics();
+    put("diagnostics", json!(codes_of(&diagnostics)));
     // The paths of the diagnostics located at fields of the element.
     let mut located: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for diagnostic in &facts.diagnostics {
+    for diagnostic in &diagnostics {
         let Some(at) = &diagnostic.at else {
             continue;
         };
@@ -386,7 +500,118 @@ fn element_form(facts: &eval::ElementFacts) -> Value {
         }
     }
     put("diagnosticsAt", json!(located));
+    let options: Map<String, Value> = (facts.options.iter())
+        .map(|option| (option.result.option.clone(), option_form(option)))
+        .collect();
+    put("options", Value::Object(options));
+    // `ImpedanceUsed` of the transformers on the path (8.4).
+    let impedances: Vec<Value> = (derivation.into_iter())
+        .flat_map(|derivation| &derivation.transformers)
+        .filter_map(|transformer| {
+            let used = transformer.impedance.as_ref()?;
+            let mut form = Map::new();
+            form.insert("transformer".to_string(), json!(transformer.id));
+            form.insert("source".to_string(), json!(used.source));
+            form.insert("rPu".to_string(), printed(&used.r_pu));
+            form.insert("xPu".to_string(), printed(&used.x_pu));
+            form.insert("outOfRange".to_string(), json!(used.out_of_range));
+            if let Some(lookup) = &used.lookup_mva {
+                form.insert("lookupMva".to_string(), printed(lookup));
+            }
+            if let Some(x_over_r) = &used.x_over_r {
+                form.insert("xOverR".to_string(), printed(x_over_r));
+            }
+            Some(Value::Object(form))
+        })
+        .collect();
+    put("impedanceUsed", json!(impedances));
+    // The measurement of the UATs of the element (9.4): the state they
+    // share, or the first that is not usable.
+    let states: Vec<Value> = (facts.uat_uses.iter())
+        .map(|uat| json!(uat.measurement))
+        .collect();
+    if let Some(first) = states.first() {
+        let state = (states.iter())
+            .find(|state| **state != json!("usable"))
+            .unwrap_or(first);
+        put("measurement", state.clone());
+    }
+    let missing: Vec<Value> = (facts.all_missing().iter())
+        .map(|input| {
+            let at = match input.at.target {
+                RefTarget::Element => input.at.element_id.clone(),
+                RefTarget::Node => input.at.node_id.clone(),
+                _ => Some("project".to_string()),
+            };
+            json!({ "at": at, "path": input.at.path })
+        })
+        .collect();
+    put("missing", json!(missing));
     Value::Object(found)
+}
+
+/// The number that a `Quantity` prints (architecture 17.4): the case form
+/// states a number as the result prints it.
+fn printed(quantity: &Quantity) -> Value {
+    let number = quantity.text.split(' ').next().unwrap_or_default();
+    json!(number
+        .parse::<f64>()
+        .unwrap_or_else(|_| panic!("\"{}\" does not start with a number", quantity.text)))
+}
+
+/// `expected.elements.<id>.options.<option>` as the layers of the limits
+/// find it. An option evaluated once carries its limit and its voltage; an
+/// option evaluated per configuration carries them in `outcomes`.
+fn option_form(option: &eval::options::OptionLimits) -> Value {
+    let result = &option.result;
+    let mut form = Map::new();
+    form.insert("availability".to_string(), json!(result.availability));
+    let rows: Vec<&str> = result.rows.iter().map(|row| row.option.as_str()).collect();
+    form.insert("rows".to_string(), json!(rows));
+    form.insert("enteredCriterion".to_string(), json!(result.entered_criterion));
+    form.insert("configurations".to_string(), json!(result.configurations.len()));
+    if result.availability != Availability::Available {
+        return Value::Object(form);
+    }
+    if let Some(primary) = result.limit.as_ref().and_then(|limit| limit.primary.as_ref()) {
+        form.insert("limit".to_string(), printed(primary));
+        form.insert("unit".to_string(), json!(primary.unit));
+    }
+    if let Some(voltage) = result.voltage.as_ref().and_then(|v| v.voltage_kv.as_ref()) {
+        form.insert("voltageKv".to_string(), printed(voltage));
+    }
+    let outcomes: Vec<Value> = (result.configurations.iter())
+        .map(|outcome| {
+            let mut entry = Map::new();
+            entry.insert("configurationId".to_string(), json!(outcome.configuration_id));
+            if let Some(voltage) = &outcome.voltage_kv {
+                entry.insert("voltageKv".to_string(), printed(voltage));
+            }
+            if let Some(per_unit) = &outcome.voltage_pu {
+                entry.insert("voltagePu".to_string(), printed(per_unit));
+            }
+            if let Some(load) = &outcome.load {
+                entry.insert(
+                    "load".to_string(),
+                    json!({
+                        "pMw": printed(&load.p_mw),
+                        "qMvar": printed(&load.q_mvar),
+                        "sMva": printed(&load.s_mva),
+                        "angleDeg": printed(&load.angle_deg),
+                    }),
+                );
+            }
+            if let Some(limit) = &outcome.limit {
+                entry.insert("limit".to_string(), printed(limit));
+                form.insert("unit".to_string(), json!(limit.unit));
+            }
+            Value::Object(entry)
+        })
+        .collect();
+    if !outcomes.is_empty() {
+        form.insert("outcomes".to_string(), json!(outcomes));
+    }
+    Value::Object(form)
 }
 
 /// The block `expected` of a case as the layers find it for its project.
@@ -545,6 +770,49 @@ fn compare_element(
                         ));
                     }
                 }
+                // A code raised in part: what is raised is stated.
+                if REACHED < Stage::WorkflowB {
+                    let all_stated = strings(value);
+                    for code in strings(found_value) {
+                        let in_part = RAISED_IN_PART.iter().any(|part| text_of(part) == code);
+                        if in_part && !all_stated.contains(&code) {
+                            wrong.push(format!(
+                                "{at}: diagnostic {code} is raised and the case does not state it"
+                            ));
+                        }
+                    }
+                }
+            }
+            "options" => compare_options(at, value, found_value, expected, tally, wrong),
+            "missing" => {
+                let place = |input: &Value| {
+                    format!(
+                        "{} {}",
+                        input["at"].as_str().unwrap_or_default(),
+                        input["path"].as_str().unwrap_or_default()
+                    )
+                };
+                let list = |value: &Value| -> Vec<String> {
+                    value.as_array().into_iter().flatten().map(place).collect()
+                };
+                let (stated, found_list) = (list(value), list(found_value));
+                for input in value.as_array().into_iter().flatten() {
+                    let later = (input["path"].as_str())
+                        .is_some_and(missing_path_of_the_last_stage);
+                    if !later && !found_list.contains(&place(input)) {
+                        wrong.push(format!(
+                            "{at}: missing: {} is expected and not found",
+                            place(input)
+                        ));
+                    }
+                }
+                for input in &found_list {
+                    if !stated.contains(input) {
+                        wrong.push(format!(
+                            "{at}: missing: {input} is found, and the case does not state it"
+                        ));
+                    }
+                }
             }
             "diagnosticsAt" => {
                 for (code, paths) in value.as_object().into_iter().flatten() {
@@ -597,6 +865,150 @@ fn compare_element(
         if !lifted.is_empty() {
             wrong.push(format!(
                 "{at}: {lifted:?} found lifted, and the case states no lifted reason"
+            ));
+        }
+    }
+}
+
+/// The options that a case states for an element against those found
+/// ([`OPTION_KEYS`], [`OUTCOME_KEYS`]). A case need not state every option
+/// of the cell; an option it states is found, and every key of it that
+/// this stage holds is compared.
+fn compare_options(
+    at: &str,
+    stated: &Value,
+    found: &Value,
+    expected: &Value,
+    tally: &mut Tally,
+    wrong: &mut Vec<String>,
+) {
+    for (option, expectation) in stated.as_object().into_iter().flatten() {
+        let at = format!("{at}: option {option}");
+        let Some(written) = found.get(option) else {
+            wrong.push(format!("{at}: the layers return no such option"));
+            continue;
+        };
+        // The state. An option that is calculated here may be taken out of
+        // the state `available` by the last stage; nothing else differs.
+        let available_here = written["availability"] == json!("available");
+        let same_state = written["availability"] == expectation["availability"];
+        let later = !same_state && available_here && left_to_the_last_stage(option, expected);
+        for (key, value) in expectation.as_object().into_iter().flatten() {
+            let Some(stage) = stage_of(OPTION_KEYS, key) else {
+                wrong.push(format!("{at}: the key {key} is in no table of the harness"));
+                continue;
+            };
+            tally.count(&format!("options.{key}"), stage <= REACHED);
+            if stage > REACHED {
+                continue;
+            }
+            let here = format!("{at}: {key}");
+            match key.as_str() {
+                "availability" => {
+                    if later {
+                        tally.count("options.availability left to the last stage", true);
+                    } else if !same_state {
+                        wrong.push(format!(
+                            "{here}: expected {value}, found {}",
+                            written["availability"]
+                        ));
+                    }
+                }
+                "configurations" => {
+                    differences(&here, value, &written["configurations"], wrong);
+                }
+                "outcomes" => {
+                    let (Some(stated), Some(found)) = (value.as_array(), written["outcomes"].as_array())
+                    else {
+                        wrong.push(format!("{here}: expected {value}, found {}", written["outcomes"]));
+                        continue;
+                    };
+                    if stated.len() != found.len() {
+                        wrong.push(format!(
+                            "{here}: {} outcomes are expected and {} found",
+                            stated.len(),
+                            found.len()
+                        ));
+                        continue;
+                    }
+                    for (stated, found) in stated.iter().zip(found) {
+                        let here = format!("{here} of {}", stated["configurationId"]);
+                        for (key, value) in stated.as_object().into_iter().flatten() {
+                            let Some(stage) = stage_of(OUTCOME_KEYS, key) else {
+                                wrong.push(format!("{here}: the key {key} is in no table of the harness"));
+                                continue;
+                            };
+                            tally.count(&format!("outcomes.{key}"), stage <= REACHED);
+                            if stage > REACHED {
+                                continue;
+                            }
+                            match found.get(key) {
+                                Some(found) => differences(&format!("{here}: {key}"), value, found, wrong),
+                                None => wrong.push(format!("{here}: {key}: expected {value}, not found")),
+                            }
+                        }
+                        for (key, value) in found.as_object().into_iter().flatten() {
+                            if stated.get(key).is_none() {
+                                wrong.push(format!(
+                                    "{here}: {key}: found {value}, and the case does not state it"
+                                ));
+                            }
+                        }
+                    }
+                }
+                // The limit of the governing configuration: held through
+                // the configuration the case names, or where every
+                // configuration has the same limit.
+                "limit" if written.get("limit").is_none() && written.get("outcomes").is_some() => {
+                    let outcomes = written["outcomes"].as_array().cloned().unwrap_or_default();
+                    let named = expectation.get("governingConfigurationId");
+                    let of_named = named.and_then(|id| {
+                        (outcomes.iter()).find(|outcome| outcome["configurationId"] == *id)
+                    });
+                    let first = outcomes.first().map(|outcome| &outcome["limit"]);
+                    let all_alike = outcomes.iter().all(|outcome| Some(&outcome["limit"]) == first);
+                    match (of_named, first) {
+                        (Some(outcome), _) => differences(&here, value, &outcome["limit"], wrong),
+                        (None, Some(first)) if all_alike && named.is_none() => {
+                            differences(&here, value, first, wrong);
+                        }
+                        (None, _) if named.is_some() => wrong.push(format!(
+                            "{here}: the governing configuration {} is not among the outcomes found",
+                            named.unwrap_or(&Value::Null)
+                        )),
+                        // Several limits and no configuration named: one
+                        // of them is the limit of the option.
+                        _ => {
+                            let mut none = vec![String::new()];
+                            for outcome in &outcomes {
+                                let mut own = Vec::new();
+                                differences(&here, value, &outcome["limit"], &mut own);
+                                if own.is_empty() {
+                                    none.clear();
+                                }
+                            }
+                            if !none.is_empty() {
+                                wrong.push(format!(
+                                    "{here}: expected {value}, and no configuration found has that limit"
+                                ));
+                            }
+                            tally.count("options.limit among the outcomes", true);
+                        }
+                    }
+                }
+                _ => match written.get(key) {
+                    Some(found) => differences(&here, value, found, wrong),
+                    None if later => {}
+                    None => wrong.push(format!("{here}: expected {value}, not found")),
+                },
+            }
+        }
+        // What is found and the case leaves out of an option it states in
+        // full: a criterion that was entered, a voltage of an option
+        // evaluated once.
+        if written["enteredCriterion"] == json!(true) && expectation.get("enteredCriterion").is_none() {
+            wrong.push(format!(
+                "{at}: the criterion is found entered, and the case does not state it"
             ));
         }
     }
@@ -703,6 +1115,13 @@ fn every_case_agrees_with_the_layers() {
         wrong.join("\n")
     );
     assert_eq!(CASES.len(), 84, "the number of cases");
+    // What was compared and what waits, by key (shown with `--nocapture`).
+    for (key, count) in &tally.compared {
+        println!("compared {count:5}  {key}");
+    }
+    for (key, count) in &tally.skipped {
+        println!("left     {count:5}  {key}");
+    }
     // No key of this stage went through all cases without a comparison.
     for (key, stage) in ELEMENT_KEYS {
         if *stage <= REACHED {
@@ -965,7 +1384,190 @@ fn altered(
                 list.push(("another path", Value::Object(places)));
             }
         }
+        "options" => list.extend(altered_options(value, expected, found)),
+        "impedanceUsed" => {
+            let entries = value.as_array().cloned().unwrap_or_default();
+            let mut put = |what: &'static str, key: &str, other: Option<Value>| {
+                let mut changed = entries.clone();
+                if let (Some(first), Some(other)) = (changed.first_mut(), other) {
+                    first[key] = other;
+                    list.push((what, json!(changed)));
+                }
+            };
+            let first = entries.first().cloned().unwrap_or_default();
+            let next = |key: &str, step: f64| first[key].as_f64().map(|value| json!(value + step));
+            put("another transformer", "transformer", Some(json!("zz")));
+            put("another source", "source", {
+                let other = ["entered", "typicalCurve", "xOnly"]
+                    .into_iter()
+                    .find(|name| json!(name) != first["source"]);
+                Some(json!(other))
+            });
+            put("another R", "rPu", next("rPu", 0.00001));
+            put("another X", "xPu", next("xPu", 0.00001));
+            put("another MVA of the lookup", "lookupMva", next("lookupMva", 0.01));
+            put("another X/R", "xOverR", next("xOverR", 0.0001));
+            put(
+                "the end value held or not",
+                "outOfRange",
+                first["outOfRange"].as_bool().map(|held| json!(!held)),
+            );
+            list.extend(without_last().map(|shorter| ("a transformer fewer", shorter)));
+        }
+        "measurement" => list.push((
+            "another state",
+            other_of(&["usable", "notEntered", "incomplete", "notUsable"]),
+        )),
+        "missing" => {
+            list.push((
+                "an input more",
+                with(json!({ "at": "zz", "path": "component.zz" })),
+            ));
+            // Without an input that is found: the list no longer holds it.
+            let kept: Vec<Value> = (value.as_array().into_iter().flatten())
+                .filter(|input| {
+                    (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage)
+                })
+                .cloned()
+                .collect();
+            if kept.len() < value.as_array().map_or(0, Vec::len) {
+                list.push(("without the inputs of this stage", json!(kept)));
+            }
+        }
         _ => {}
+    }
+    list
+}
+
+/// The step in the last decimal of a number of a unit of the case form
+/// (architecture 17.4): the smallest change a case can state.
+fn last_decimal(unit: &Value, value: f64) -> f64 {
+    let decimals = (serde_json::from_value::<Unit>(unit.clone()).ok())
+        .map_or(5, |unit| super::decimals_of(unit, value));
+    (0..decimals).fold(1.0, |step, _| step / 10.0)
+}
+
+/// Other values for the options an element states ([`OPTION_KEYS`],
+/// [`OUTCOME_KEYS`]): every key of this stage of every option, one at a
+/// time, each by the smallest change the case form can state. The state
+/// of an option that the last stage may still take out of `available` is
+/// not altered: the module comment says why the harness cannot hold it
+/// yet.
+fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'static str, Value)> {
+    let mut list: Vec<(&'static str, Value)> = Vec::new();
+    let mut more = stated.clone();
+    more["zz"] = json!({ "availability": "available" });
+    list.push(("an option the cell does not have", more));
+    for (option, expectation) in stated.as_object().into_iter().flatten() {
+        let mut put = |what: &'static str, key: &str, other: Option<Value>| {
+            if let Some(other) = other {
+                let mut changed = stated.clone();
+                changed[option][key] = other;
+                list.push((what, changed));
+            }
+        };
+        let written = &found["options"][option];
+        let calculated = written["availability"] == json!("available");
+        if !(calculated && left_to_the_last_stage(option, expected)) {
+            let other = ["available", "missingInputs", "invalidInputs", "notAvailable"]
+                .into_iter()
+                .find(|state| json!(state) != expectation["availability"]);
+            put("another state", "availability", Some(json!(other)));
+        }
+        if expectation["availability"] != written["availability"] {
+            continue;
+        }
+        let number = |key: &str| expectation.get(key).and_then(Value::as_f64);
+        let unit = expectation.get("unit").cloned().unwrap_or_default();
+        if let Some(rows) = expectation.get("rows").and_then(Value::as_array) {
+            let mut longer = rows.clone();
+            longer.push(json!("zz"));
+            put("a row more", "rows", Some(json!(longer)));
+            put("no row", "rows", Some(json!([])));
+        }
+        put(
+            "another limit",
+            "limit",
+            number("limit").map(|limit| json!(limit + last_decimal(&unit, limit))),
+        );
+        if expectation.get("unit").is_some() {
+            let other = ["ohmPrimary", "aPrimary", "kv"]
+                .into_iter()
+                .find(|name| json!(name) != unit);
+            put("another unit", "unit", Some(json!(other)));
+        }
+        put(
+            "another voltage",
+            "voltageKv",
+            number("voltageKv").map(|voltage| json!(voltage + 0.001)),
+        );
+        put(
+            "the criterion entered or not",
+            "enteredCriterion",
+            (expectation.get("enteredCriterion").and_then(Value::as_bool)).map(|entered| json!(!entered)),
+        );
+        put(
+            "another number of configurations",
+            "configurations",
+            (expectation.get("configurations").and_then(Value::as_u64)).map(|count| json!(count + 1)),
+        );
+        let Some(outcomes) = expectation.get("outcomes").and_then(Value::as_array) else {
+            continue;
+        };
+        let mut shorter = outcomes.clone();
+        shorter.pop();
+        put("an outcome fewer", "outcomes", Some(json!(shorter)));
+        let mut longer = outcomes.clone();
+        longer.push(json!({ "configurationId": "zz" }));
+        put("an outcome more", "outcomes", Some(json!(longer)));
+        let Some(last) = outcomes.len().checked_sub(1) else {
+            continue;
+        };
+        let mut in_last = |what: &'static str, change: &dyn Fn(&mut Value) -> bool| {
+            let mut changed = outcomes.clone();
+            if changed.get_mut(last).is_some_and(change) {
+                put(what, "outcomes", Some(json!(changed)));
+            }
+        };
+        let step = |outcome: &mut Value, key: &str, step: f64| -> bool {
+            let Some(value) = outcome.get(key).and_then(Value::as_f64) else {
+                return false;
+            };
+            outcome[key] = json!(value + step);
+            true
+        };
+        in_last("another configuration", &|outcome| {
+            outcome["configurationId"] = json!("zz");
+            true
+        });
+        in_last("another voltage of a configuration", &|outcome| {
+            step(outcome, "voltageKv", 0.001)
+        });
+        in_last("another voltage in per unit", &|outcome| {
+            step(outcome, "voltagePu", 0.00001)
+        });
+        in_last("another limit of a configuration", &|outcome| {
+            let size = outcome["limit"].as_f64().unwrap_or_default();
+            step(outcome, "limit", last_decimal(&unit, size))
+        });
+        for (what, part) in [
+            ("another Real Power of the criterion", "pMw"),
+            ("another Reactive Power of the criterion", "qMvar"),
+            ("another apparent power of the criterion", "sMva"),
+            ("another angle of the criterion", "angleDeg"),
+        ] {
+            in_last(what, &|outcome| match outcome.get_mut("load") {
+                Some(load) => step(load, part, 0.01),
+                None => false,
+            });
+        }
+        in_last("a criterion that is not found", &|outcome| {
+            let stated = outcome.get("load").is_some();
+            if !stated {
+                outcome["load"] = json!({ "pMw": 1.0, "qMvar": 1.0, "sMva": 1.41, "angleDeg": 45.0 });
+            }
+            !stated
+        });
     }
     list
 }
@@ -1178,6 +1780,37 @@ fn an_altered_case_does_not_pass() {
         "expected.anywhere: a code that is raised nowhere",
         "expected.anywhere: a code that is raised, expected nowhere",
         "the plant without its signal wires",
+        "options: an option the cell does not have",
+        "options: another state",
+        "options: a row more",
+        "options: no row",
+        "options: another limit",
+        "options: another unit",
+        "options: another voltage",
+        "options: the criterion entered or not",
+        "options: another number of configurations",
+        "options: an outcome fewer",
+        "options: an outcome more",
+        "options: another configuration",
+        "options: another voltage of a configuration",
+        "options: another voltage in per unit",
+        "options: another limit of a configuration",
+        "options: another Real Power of the criterion",
+        "options: another Reactive Power of the criterion",
+        "options: another apparent power of the criterion",
+        "options: another angle of the criterion",
+        "options: a criterion that is not found",
+        "impedanceUsed: another transformer",
+        "impedanceUsed: another source",
+        "impedanceUsed: another R",
+        "impedanceUsed: another X",
+        "impedanceUsed: another MVA of the lookup",
+        "impedanceUsed: another X/R",
+        "impedanceUsed: the end value held or not",
+        "impedanceUsed: a transformer fewer",
+        "measurement: another state",
+        "missing: an input more",
+        "missing: without the inputs of this stage",
     ] {
         assert!(made.contains_key(what), "no alteration: {what}");
     }

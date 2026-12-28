@@ -116,9 +116,14 @@ pub(crate) struct ElementFacts {
     /// The "not supported" reasons the diagram alone shows, in the order
     /// of the table of architecture 16.3.
     pub not_supported: Vec<NotSupportedReason>,
+    /// The inputs that the derivation of the element lacks (sections 5 to
+    /// 7 and 16.4). Those of the options are in `option_missing`;
+    /// [`ElementFacts::all_missing`] gives both.
     pub missing: Vec<MissingInput>,
-    /// Every diagnostic that concerns the element, once: Errors, then
-    /// Warnings, then Infos, each in the order raised.
+    /// Every diagnostic of sections 3 to 7, 16.3 and 16.4 that concerns
+    /// the element, once: Errors, then Warnings, then Infos, each in the
+    /// order raised. Those of the options are in `option_diagnostics`;
+    /// [`ElementFacts::all_diagnostics`] gives both.
     pub diagnostics: Vec<Diagnostic>,
     /// The override of the element as read (architecture 16.4).
     pub determined: Determined,
@@ -127,11 +132,47 @@ pub(crate) struct ElementFacts {
     /// 10.1), each with its availability and, where it is calculated, the
     /// voltage, the criterion and the limit of every configuration.
     pub options: Vec<OptionLimits>,
+    /// Every missing input of an option, once, with the options that need
+    /// it and whether the element has no verdict without it (architecture
+    /// 10.1 and 17.3, item 1).
+    pub option_missing: Vec<MissingInput>,
+    /// The diagnostics that the options raise (sections 4.1, 5.6, 8 and
+    /// 9), once, in the order raised (architecture 17.3, item 2).
+    pub option_diagnostics: Vec<Diagnostic>,
     /// The generation in effect with its values (architecture 5.6).
     pub generation: Option<GenerationBehind>,
     /// The UATs of the element with the rating, the measurement and the
     /// associated units that Options 13a and 13b use (architecture 9.4).
     pub uat_uses: Vec<UatUse>,
+}
+
+impl ElementFacts {
+    /// Every diagnostic that concerns the element, once (architecture
+    /// 17.3, item 2): those of the derivation, then those of the options,
+    /// Errors first, then Warnings, then Infos, each in the order raised.
+    pub(crate) fn all_diagnostics(&self) -> Vec<Diagnostic> {
+        let mut all = self.diagnostics.clone();
+        for diagnostic in &self.option_diagnostics {
+            fields::raise(&mut all, diagnostic.clone());
+        }
+        by_severity(&mut all);
+        all
+    }
+
+    /// Every missing input of the element, once by its place (architecture
+    /// 17.3, item 1): those of the derivation, then those of the options.
+    /// An input that the derivation lacks is required whatever the options
+    /// say.
+    pub(crate) fn all_missing(&self) -> Vec<MissingInput> {
+        let mut all = self.missing.clone();
+        for input in &self.option_missing {
+            match all.iter_mut().find(|other| other.at == input.at) {
+                Some(other) => other.needed_by = input.needed_by.clone(),
+                None => all.push(input.clone()),
+            }
+        }
+        all
+    }
 }
 
 /// The element type as reported (architecture 9.1).
@@ -273,6 +314,8 @@ fn listed(device: &Device, element: &ProtectionElement) -> ElementFacts {
         diagnostics: Vec::new(),
         determined: Determined::default(),
         options: Vec::new(),
+        option_missing: Vec::new(),
+        option_diagnostics: Vec::new(),
         generation: None,
         uat_uses: Vec::new(),
     }
@@ -376,6 +419,7 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
             units: &units,
             calculation: &calculation,
             operated: &operated,
+            generated: study.generated,
             location_node,
             lifted_without_split,
             simulation_location,
@@ -429,23 +473,11 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
         &found.units_behind,
     ));
     diagnostics.extend(read.diagnostics.iter().cloned());
-    for diagnostic in &limits.diagnostics {
-        fields::raise(&mut diagnostics, diagnostic.clone());
-    }
     by_severity(&mut diagnostics);
 
     let mut missing = found.missing.clone();
     missing.extend(read.missing.iter().cloned());
     missing.extend(operated.missing.iter().cloned());
-    for input in &limits.missing {
-        match missing.iter_mut().find(|other| other.at == input.at) {
-            Some(other) => {
-                other.needed_by = input.needed_by.clone();
-                other.required = other.required || input.required;
-            }
-            None => missing.push(input.clone()),
-        }
-    }
 
     let refs = |positions: &[usize]| -> Vec<NodeRef> {
         positions
@@ -484,6 +516,8 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
         diagnostics,
         determined: read,
         options: limits.options,
+        option_missing: limits.missing,
+        option_diagnostics: limits.diagnostics,
         generation: limits.generation,
         uat_uses: limits.uats,
         ..listed(device, element)

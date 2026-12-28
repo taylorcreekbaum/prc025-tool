@@ -22,7 +22,7 @@ use crate::calc::xfmr::{
     TransformerImpedance, WindingPair,
 };
 use crate::catalog::{DiagnosticCode, FieldScope, FieldSpec};
-use crate::configurations::{quantity, ElementConfiguration};
+use crate::configurations::{quantity, ElementConfiguration, Generated};
 use crate::model::{
     Component, DetcEntry, Ltc, ProtectionElement, SimulationLocation,
     SimulationResult, TransformerRole, WindingPort,
@@ -1369,10 +1369,12 @@ pub(crate) fn simulation(
 /// raises `simulation-not-usable`, and the options with a simulated
 /// voltage are `invalidInputs` while such an entry stands. `evaluated`
 /// holds the ids of the configurations of the element and of the
-/// combinations they stand for.
+/// combinations they stand for. The message says whether the id names no
+/// generated combination or one that is not evaluated for the element.
 pub(crate) fn stray_simulations(
     device: &Device,
     element: &ProtectionElement,
+    generated: &Generated,
     evaluated: &[String],
     raised: &mut Vec<Diagnostic>,
 ) -> Lack {
@@ -1385,13 +1387,18 @@ pub(crate) fn stray_simulations(
         if evaluated.iter().any(|known| known == id) {
             continue;
         }
+        let which = if generated.combination(id).is_some() {
+            "is not evaluated for the element: a state of it is de-selected, or no unit behind the element is in service in it"
+        } else {
+            "names no operating configuration that is generated for the plant"
+        };
         raise(
             raised,
             Diagnostic {
                 severity: Severity::Warning,
                 code: DiagnosticCode::SimulationNotUsable,
                 message: format!(
-                    "The simulation result {} of element {name} cannot be used: its configuration \"{id}\" is unknown or is not evaluated for the element (not generated, de-selected, or with no unit behind the element in service). The options with a simulated voltage are not calculated while it stands.",
+                    "The simulation result {} of element {name} cannot be used: its configuration \"{id}\" {which}. The options with a simulated voltage are not calculated while it stands.",
                     index + 1
                 ),
                 at: Some(element_ref(

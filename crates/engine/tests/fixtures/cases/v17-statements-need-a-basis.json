@@ -541,6 +541,10 @@
           {
             "at": "r0-claimed-no-evidence",
             "path": "elementOverride.reference"
+          },
+          {
+            "at": "r0-claimed-no-evidence",
+            "path": "simulations"
           }
         ],
         "overrideResult": {
@@ -623,6 +627,10 @@
           {
             "at": "r2-51",
             "path": "elementOverride.reason"
+          },
+          {
+            "at": "r2-51",
+            "path": "simulations"
           }
         ],
         "overrideResult": {

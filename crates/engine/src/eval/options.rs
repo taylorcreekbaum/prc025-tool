@@ -21,7 +21,7 @@ use crate::catalog::{
     self, DiagnosticCode, FamilyInfo, FieldScope, FieldSpec, NotSupportedCode, OptionFamily,
     OptionInfo,
 };
-use crate::configurations::{quantity, ElementConfiguration, RealPower};
+use crate::configurations::{quantity, ElementConfiguration, Generated, RealPower};
 use crate::model::{
     Application, Component, ElementOverride, ProtectionElement, ReactiveWithSynchronous,
     SimulationLocation,
@@ -97,6 +97,8 @@ pub(crate) struct Ask<'a> {
     pub units: &'a [usize],
     pub calculation: &'a CalculationZone,
     pub operated: &'a Operating,
+    /// The operating configurations of the project.
+    pub generated: &'a Generated,
     /// The relay location node.
     pub location_node: Option<usize>,
     /// The reason `parallel-paths` lifted by an override that is not
@@ -361,7 +363,13 @@ impl Work<'_> {
                     (configuration.summary.also_stands_for.iter()).map(|other| other.id.clone()),
                 );
             }
-            let lack = stray_simulations(ask.device, ask.element, &evaluated, &mut self.raised);
+            let lack = stray_simulations(
+                ask.device,
+                ask.element,
+                ask.generated,
+                &evaluated,
+                &mut self.raised,
+            );
             self.stray = Some(lack);
         }
         self.stray.clone().unwrap_or_default()
