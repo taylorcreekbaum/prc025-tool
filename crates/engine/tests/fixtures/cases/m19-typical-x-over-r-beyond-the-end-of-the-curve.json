@@ -2,7 +2,7 @@
  "id": "m19-typical-x-over-r-beyond-the-end-of-the-curve",
  "title": "An impedance entered without its resistance, typical X/R selected for a transformer larger than the curve reaches: the end value is held and a Warning says so",
  "source": "Architecture 8.4 (typical X/R, steps 1 to 3) and 8.5; IEEE C37.010-2016, Figure 30 and Table 25; PRC-025-2, Table 1, Options 2a and 2b",
- "notes": "The unit and the GSU of the standard's examples, 903 MVA. The impedance of the GSU is entered as 12.14 % on 903 MVA without its resistance, and the user selected the typical X/R with the cooling class to which that MVA belongs, the self-cooled rating. The MVA of the lookup, the base multiplied by the factor of the cooling class, is beyond the last point of the curve: the X/R of that point is held and typical-xr-out-of-range (Warning) says so (architecture 8.4). The calculated voltage of Option 2b is 1.00159 per unit, 21.94 kV. A resistance raises the calculated voltage and lowers the limit: the voltage and the limit of this case are those of the impedance with the X/R of the curve, and with a pure reactance the voltage would be lower and the limit higher. Option 2b gives 40777.0 A primary; Option 2a, at 20.81 kV, gives 42991.0 A. The pickup of 40800 A meets Option 2b and does not meet Option 2a; with a pure reactance it would meet neither. The element lists the register entry typical-x-over-r-curve, because the medium curve of the figure is a choice of the tool, and the input impedance-resistance, because the typical X/R is a selection of the user. Option 2c is missingInputs: no simulation result is entered.",
+ "notes": "The unit and the GSU of the standard's examples, 903 MVA. The impedance of the GSU is entered as 12.14 % on 903 MVA without its resistance, and the user selected the typical X/R with the cooling class to which that MVA belongs, the self-cooled rating. The MVA of the lookup, the base multiplied by the factor of the cooling class, is beyond the last point of the curve: the X/R of that point is held and typical-xr-out-of-range (Warning) says so (architecture 8.4). The lookup is at 1508.01 MVA and the X/R used is 48.4, which gives R = 0.00251 and X = 0.12137 per unit; the case states them as the impedance used. The calculated voltage of Option 2b is 1.00159 per unit, 21.94 kV. A resistance raises the calculated voltage and lowers the limit: the voltage and the limit of this case are those of the impedance with the X/R of the curve, and with a pure reactance the voltage would be lower and the limit higher. Option 2b gives 40777.0 A primary; Option 2a, at 20.81 kV, gives 42991.0 A. The pickup of 40800 A meets Option 2b and does not meet Option 2a; with a pure reactance it would meet neither. The element lists the register entry typical-x-over-r-curve, because the medium curve of the figure is a choice of the tool, and the input impedance-resistance, because the typical X/R is a selection of the user. Option 2c is missingInputs: no simulation result is entered.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -413,6 +413,17 @@
        "g1"
       ],
       "alsoStandsFor": []
+     }
+    ],
+    "impedanceUsed": [
+     {
+      "transformer": "gsu",
+      "source": "typicalXOverR",
+      "lookupMva": 1508.01,
+      "xOverR": 48.4,
+      "rPu": 0.00251,
+      "xPu": 0.12137,
+      "outOfRange": true
      }
     ],
     "settings": {

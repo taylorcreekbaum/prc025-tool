@@ -240,6 +240,45 @@ mod tests {
     }
 
     #[test]
+    fn an_excess_of_exactly_the_band_is_not_equal() {
+        // Section 10.2: a margin whose magnitude is smaller than 1e-10 %
+        // is 0. A margin of exactly 1e-10 % is not smaller: the two
+        // values differ. Three pairs for which the excess, formed as this
+        // module forms it, is the double 1e-10 bit for bit, found by
+        // search (script excess_equal_band.py of the stage that added
+        // this test): value - limit is exact for each.
+        for (value, limit) in [
+            (1.000_088_900_583_341_f64, 1.000_088_900_582_341_f64),
+            (1.000_310_945_188_266_4, 1.000_310_945_187_266),
+            (1.000_532_989_793_191_6, 1.000_532_989_792_191),
+        ] {
+            assert_eq!(100.0 * ((value - limit) / limit), 1.0e-10);
+            assert_eq!(excess_percent(value, limit), EQUAL_BELOW_PERCENT);
+            assert_eq!(standing(value, limit), Standing::Above);
+            assert!(is_above(value, limit) && !is_below(value, limit));
+            // A reach that must be below its limit: not met, by -1e-10 %.
+            let outcome = compare(Requirement::Below, value, limit).unwrap();
+            assert_eq!(outcome.margin_percent, -1.0e-10);
+            assert!(!outcome.met);
+            // A pickup that must be above its limit: met, by +1e-10 %.
+            let outcome = compare(Requirement::Above, value, limit).unwrap();
+            assert_eq!(outcome.margin_percent, 1.0e-10);
+            assert!(outcome.met);
+            // One unit in the last place less in the value: the excess is
+            // 9.9978e-11 %, below the band, and the two are equal.
+            let nearer = f64::from_bits(value.to_bits() - 1);
+            assert_eq!(standing(nearer, limit), Standing::Equal);
+            assert!(!met(Requirement::Above, nearer, limit));
+            assert_eq!(
+                compare(Requirement::Above, nearer, limit)
+                    .unwrap()
+                    .margin_percent,
+                0.0
+            );
+        }
+    }
+
+    #[test]
     fn a_setting_equal_to_its_limit() {
         // Section 10.2, the example of fixture
         // `m12-setting-equal-to-its-limit`: 86.25 V x 120 = 10.35 kV against

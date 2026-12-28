@@ -3163,7 +3163,11 @@ fn every_field_has_both_bounds_and_is_in_a_table_of_the_rules() {
         .collect();
     assert_eq!(written.len(), expected.len());
     let key = |entry: &(FieldScope, String, String)| {
-        (entry.0 == FieldScope::Element, entry.1.clone(), entry.2.clone())
+        (
+            entry.0 == FieldScope::Element,
+            entry.1.clone(),
+            entry.2.clone(),
+        )
     };
     written.sort_by_key(key);
     expected.sort_by_key(key);
@@ -3205,7 +3209,10 @@ fn the_factor_of_values_in_range_is_an_argument_the_kernel_accepts() {
             .find(|f| f.kind == kind && f.path == path)
             .unwrap_or_else(|| panic!("no field rule for {kind} {path}"));
         if rule.allowed.is_empty() {
-            (rule.min.expect("a lower bound"), rule.max.expect("an upper bound"))
+            (
+                rule.min.expect("a lower bound"),
+                rule.max.expect("an upper bound"),
+            )
         } else {
             let least = rule.allowed.iter().copied().fold(f64::INFINITY, f64::min);
             let most = rule.allowed.iter().copied().fold(0.0, f64::max);
@@ -3218,7 +3225,10 @@ fn the_factor_of_values_in_range_is_an_argument_the_kernel_accepts() {
     let input = |name: &str| ends("relay", &format!("component.inputs[].config.{name}"));
 
     // The symbols of architecture 11.1.
-    let ctr_i = over(ends("ct", "component.primaryA"), ends("ct", "component.secondaryA"));
+    let ctr_i = over(
+        ends("ct", "component.primaryA"),
+        ends("ct", "component.secondaryA"),
+    );
     let vtr_i = over(
         ends("vt", "component.ratioPrimary"),
         ends("vt", "component.ratioSecondary"),
@@ -3940,6 +3950,85 @@ fn decimals_of(unit: crate::result::Unit, value: f64) -> usize {
 
 /// The decimals of a margin or a clearance (architecture 17.4).
 const MARGIN_DECIMALS: usize = 1;
+
+/// The role of a transformer, as entered.
+fn transformer_role(node: &Node) -> Option<TransformerRole> {
+    match &node.component {
+        Component::Transformer2W(transformer) => transformer.role,
+        Component::Transformer3W(transformer) => transformer.role,
+        _ => None,
+    }
+}
+
+/// A stated `ImpedanceUsed` of a two-winding transformer (architecture 8.4
+/// and 17): the transformer by its id, and of the impedance that the
+/// kernel `calc::xfmr::transformer_impedance` gives for its entry the
+/// source, the MVA of the lookup, the X/R, R and X in per unit and whether
+/// the end value of the typical curve was held. Every number has the
+/// decimals of its unit and is the number of the kernel, rounded; a number
+/// that the kernel does not give (no lookup, no X/R) is not stated.
+fn check_impedance_used(at: &str, project: &Project, used: &Value) {
+    use crate::calc::xfmr::transformer_impedance;
+    use crate::result::Unit;
+    const KEYS: [&str; 7] = [
+        "transformer",
+        "source",
+        "lookupMva",
+        "xOverR",
+        "rPu",
+        "xPu",
+        "outOfRange",
+    ];
+    for stated in used.as_object().unwrap().keys() {
+        assert!(
+            KEYS.contains(&stated.as_str()),
+            "{at}: impedanceUsed.{stated}"
+        );
+    }
+    let id = used["transformer"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{at}: impedanceUsed names no transformer"));
+    let entry = (project.nodes.iter())
+        .find_map(|node| match &node.component {
+            Component::Transformer2W(transformer) if node.id == id => Some(&transformer.impedance),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{at}: impedanceUsed: {id} is no two-winding transformer"));
+    let kernel = transformer_impedance(entry)
+        .unwrap_or_else(|error| panic!("{at}: impedanceUsed of {id}: {error}"));
+    assert_eq!(
+        used["source"],
+        serde_json::to_value(kernel.source).unwrap(),
+        "{at}: impedanceUsed.source of {id}"
+    );
+    assert_eq!(
+        used["outOfRange"],
+        json!(kernel.out_of_range()),
+        "{at}: impedanceUsed.outOfRange of {id}"
+    );
+    let number = |key: &str, unit: Unit, value: Option<f64>| {
+        let what = format!("impedanceUsed.{key} of {id}");
+        match (used.get(key), value) {
+            (None, None) => {}
+            (Some(stated), Some(value)) => {
+                let decimals = decimals_of(unit, value);
+                let stated = stated_number(at, &what, stated, decimals);
+                assert_eq!(
+                    format!("{stated:.decimals$}"),
+                    format!("{value:.decimals$}"),
+                    "{at}: {what} is not the value of the kernel, {value}"
+                );
+            }
+            (stated, value) => {
+                panic!("{at}: {what}: stated {stated:?}, and the kernel gives {value:?}")
+            }
+        }
+    };
+    number("lookupMva", Unit::Mva, kernel.lookup_mva());
+    number("xOverR", Unit::Dimensionless, kernel.x_over_r);
+    number("rPu", Unit::PerUnit, Some(kernel.r_pu));
+    number("xPu", Unit::PerUnit, Some(kernel.x_pu));
+}
 
 /// A number that a fixture states for a `Quantity` of the result. It is
 /// written as the engine prints that quantity: rounded half away from zero
@@ -5192,7 +5281,9 @@ fn check_summary(
 ///   (`NotSupportedReason.lifted`);
 /// - of `Derivation`: `split`, `locationClass`, `applicationRule`,
 ///   `zoneUnitIds`, `cutDeviceIds`, `relayLocationNodeIds`,
-///   `simulationLocation`, `inputs`;
+///   `simulationLocation`, `inputs`; `impedanceUsed`, the
+///   `TransformerOnPath.impedance` of a two-winding transformer named by
+///   its id (`check_impedance_used`);
 /// - `application`, `unitsBehind`, `uats`, `measurement`, `options` by
 ///   option id (with `enteredCriterion` on an option whose criterion an
 ///   override enters), `orientation`, `reachAtLoadAngle`,
@@ -5544,6 +5635,46 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                         "{at}: no input of the list of architecture 22.3"
                     );
                     assert_eq!(source, BasisSource::UserSelected, "{at}: source");
+                    // The role of a transformer: one item for each
+                    // transformer of the role that an element uses, its
+                    // id, `=` and the role, in file order (architecture
+                    // 22.3, rule 2, and the table of the inputs). Role
+                    // `uat`: the UATs of the elements that list the entry.
+                    // Role `other`: the transformers of that role with a
+                    // winding in the part behind of such an element.
+                    let role = match id {
+                        "transformer-role-uat" => Some(TransformerRole::Uat),
+                        "transformer-role-other" => Some(TransformerRole::Other),
+                        _ => None,
+                    };
+                    if let Some(role) = role {
+                        let mut used = BTreeSet::new();
+                        for element in case["expected"]["elements"].as_object().unwrap().values() {
+                            let lists = (element["basis"].as_array()).is_some_and(|keys| {
+                                keys.iter().any(|listed| listed.as_str() == Some(key))
+                            });
+                            if !lists {
+                                continue;
+                            }
+                            if role == TransformerRole::Uat {
+                                used.extend(element.get("uats").map_or(Vec::new(), strings));
+                            } else if let Some(part) = (element.get("cutDeviceIds"))
+                                .and_then(|cut| part_behind(project, &strings(cut)))
+                            {
+                                used.extend(part.into_iter().map(|(node, _)| node));
+                            }
+                        }
+                        let value = serde_json::to_value(role).unwrap();
+                        let items: Vec<String> = (project.nodes.iter())
+                            .filter(|n| transformer_role(n) == Some(role) && used.contains(&n.id))
+                            .map(|n| format!("{}={}", n.id, value.as_str().unwrap()))
+                            .collect();
+                        assert_eq!(
+                            state,
+                            Some(items.join("; ").as_str()),
+                            "{at}: state: one item for each transformer of the role that an element uses, in file order (architecture 22.3, rule 2)"
+                        );
+                    }
                     // The stated source of an installed ratio: one item for
                     // each CT or VT, its id, `=` and the source as the
                     // project holds it (architecture 22.3, rule 2).
@@ -5906,6 +6037,15 @@ fn check_case(name: &str, case: &Value, paths: &WrittenPaths) {
                 "uats" | "cutDeviceIds" | "relayLocationNodeIds" => {
                     for id in strings(value) {
                         assert!(node_ids.contains(id.as_str()), "{at}: node {id}");
+                    }
+                }
+                // The impedance that a calculated voltage used, held
+                // against the kernel (architecture 8.4).
+                "impedanceUsed" => {
+                    let used = value.as_array().unwrap();
+                    assert!(!used.is_empty(), "{at}: impedanceUsed is empty");
+                    for used in used {
+                        check_impedance_used(&at, project, used);
                     }
                 }
                 // `Derivation.currentInputs`, with the keys of the contract.
@@ -7913,6 +8053,53 @@ fn check_basis_keys(
             "of the location class uat",
         );
     }
+    // The role other is on record on the elements with a winding of such
+    // a transformer in their part behind (architecture 22.3).
+    if let Some(part) = units_of("cutDeviceIds").and_then(|cut| part_behind(project, &cut)) {
+        let other_behind = project.nodes.iter().any(|n| {
+            transformer_role(n) == Some(TransformerRole::Other)
+                && part.iter().any(|(node, _)| *node == n.id)
+        });
+        exactly(
+            &input("transformer-role-other"),
+            other_behind,
+            "with a winding of a transformer of role other in its part behind",
+        );
+    }
+    // The voltage of the synchronous option in a configuration without a
+    // synchronous unit (register entry
+    // `hybrid-voltage-of-synchronous-option`).
+    let hybrid_voltage = entry("hybrid-voltage-of-synchronous-option");
+    let hybrid = matches!(
+        application,
+        Some(A::GsuHybrid | A::InterconnectionHybrid)
+    );
+    let synchronous = |id: &str| {
+        (project.nodes.iter())
+            .any(|n| n.id == id && matches!(n.component, Component::SyncGenerator(_)))
+    };
+    let stated_configurations = expectation
+        .get("configurations")
+        .and_then(Value::as_array);
+    if let (Some(configurations), Some(behind)) = (stated_configurations, &behind) {
+        let without_synchronous = configurations.iter().any(|configuration| {
+            !strings(&configuration["inService"])
+                .iter()
+                .any(|unit| behind.contains(unit) && synchronous(unit))
+        });
+        if hybrid && !available.is_empty() && !voltage_entered {
+            exactly(
+                &hybrid_voltage,
+                without_synchronous,
+                "under a hybrid application for which a configuration with no synchronous unit of the criterion in service is evaluated",
+            );
+        }
+    }
+    refused(
+        &hybrid_voltage,
+        application.is_some() && !hybrid,
+        "the application of the element is not hybrid",
+    );
     let uats = units_of("uats");
     if let Some(uats) = &uats {
         exactly(
@@ -10745,6 +10932,73 @@ fn case_fixture_check_finds_stale_and_wrong_expectations() {
                     json!(0.9)
             },
             "overrideResult.compared.voltageKv.ratio",
+        ),
+        // The role of a transformer: listed by the part behind, and the
+        // state by the role that the project holds (architecture 22.3).
+        (
+            "m15-auxiliary-transformer-of-a-synchronous-condenser",
+            |case| list(case, "r-aux-a-51", "input:transformer-role-other"),
+            "input:transformer-role-other is listed on an element with a winding of a transformer of role other in its part behind, and on no other",
+        ),
+        (
+            "m15-auxiliary-transformer-of-a-synchronous-condenser",
+            |case| unlist(case, "r-sst-51", "input:transformer-role-other"),
+            "input:transformer-role-other is listed on an element with a winding of a transformer of role other in its part behind, and on no other",
+        ),
+        (
+            "m15-auxiliary-transformer-of-a-synchronous-condenser",
+            |case| {
+                case["expected"]["basis"]["input:transformer-role-uat"]["state"] = json!("sst=uat")
+            },
+            "state: one item for each transformer of the role that an element uses",
+        ),
+        (
+            "scope-a-single-unit",
+            |case| remove(&mut case["expected"]["basis"]["input:transformer-role-uat"], "state"),
+            "state: one item for each transformer of the role that an element uses",
+        ),
+        // The voltage of the synchronous option where no synchronous unit
+        // is in service (architecture 9.4).
+        (
+            "m16-hybrid-pairs-with-a-simulated-option",
+            |case| unlist(case, "r-gsu-l-51", "assumption:hybrid-voltage-of-synchronous-option"),
+            "assumption:hybrid-voltage-of-synchronous-option is listed on an element under a hybrid application",
+        ),
+        (
+            "m01-two-export-lines-all-generation",
+            |case| list(case, "r-l2-51", "assumption:hybrid-voltage-of-synchronous-option"),
+            "the application of the element is not hybrid",
+        ),
+        // The impedance used: the X/R of a reading that is linear in the
+        // MVA, the 100 MVA point without a reading between two points, a
+        // pure reactance, and the end of the curve not reported.
+        (
+            "m18-typical-x-over-r-read-from-the-curve",
+            |case| element(case, "r-g1-51")["impedanceUsed"][0]["xOverR"] = json!(32.3176),
+            "impedanceUsed.xOverR of gsu is not the value of the kernel",
+        ),
+        (
+            "m18-typical-x-over-r-read-from-the-curve",
+            |case| element(case, "r-g1-51")["impedanceUsed"][0]["xOverR"] = json!(32.3),
+            "impedanceUsed.xOverR of gsu is not the value of the kernel",
+        ),
+        (
+            "m18-typical-x-over-r-read-from-the-curve",
+            |case| element(case, "r-g1-51")["impedanceUsed"][0]["source"] = json!("pureReactance"),
+            "impedanceUsed.source of gsu",
+        ),
+        (
+            "m19-typical-x-over-r-beyond-the-end-of-the-curve",
+            |case| element(case, "r-g1-51")["impedanceUsed"][0]["outOfRange"] = json!(false),
+            "impedanceUsed.outOfRange of gsu",
+        ),
+        (
+            "m18-typical-x-over-r-read-from-the-curve",
+            |case| {
+                let entry = &mut case["project"]["nodes"][2]["component"]["impedance"]["entry"];
+                entry["resistance"]["coolingClass"] = json!("ofaf");
+            },
+            "impedanceUsed.lookupMva of gsu is not the value of the kernel",
         ),
     ];
     let paths = written_paths();

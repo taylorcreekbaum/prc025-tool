@@ -139,6 +139,11 @@ def expected_of(project, register, inputs, report=False):
                                else {"source": "softwareDefault", "state": "generated"})
     for key in sorted(used_inputs, key=lambda k: inputs.index(k[6:])):
         basis[key] = {"source": "userSelected"}
+        if key == "input:transformer-role-uat":
+            # One item for each UAT that an element uses, in file order
+            # (section 22.3, rule 2).
+            used = {uat for out in elements.values() if key in out["basis"] for uat in out["uats"]}
+            basis[key]["state"] = "; ".join(f"{n['id']}=uat" for n in project["nodes"] if n["id"] in used)
     return {
         "summary": summary,
         "configurations": {"dependences": dependences, "groups": groups},

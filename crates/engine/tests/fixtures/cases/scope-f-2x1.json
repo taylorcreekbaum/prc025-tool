@@ -2248,7 +2248,8 @@
     "state": "dep:stg=ctg1+ctg2"
    },
    "input:transformer-role-uat": {
-    "source": "userSelected"
+    "source": "userSelected",
+    "state": "uat=uat"
    }
   },
   "diagnostics": [],

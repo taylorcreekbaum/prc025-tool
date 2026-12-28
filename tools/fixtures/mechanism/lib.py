@@ -170,7 +170,9 @@ def closed_form_voltage(p_mw, q_mvar, base_mva, z_percent, v_hs=0.85, x_over_r=N
     a = s * z.conjugate()
     b = 2.0 * a.real + v_hs * v_hs
     disc = b * b - 4.0 * abs(a) ** 2
-    if disc < 0:
+    # A voltage only when the value under the square root exceeds one part
+    # in a million of the first square (rules 8.5).
+    if not disc > 1.0e-6 * b * b:
         raise ValueError("voltage solution infeasible")
     return math.sqrt((b + math.sqrt(disc)) / 2.0)
 

@@ -468,7 +468,7 @@ The 115 % or 130 % margin is not applied. Reactive devices and loads are not cre
 
 The calculated voltage of a two-winding GSU is the exact solution of the voltage equation, in closed form. The iteration of the standard's own example is not used. That iteration starts at 0.95 per unit and stops below 1 % change. On the Option 1b example of the standard the closed form gives 0.999615 per unit and that iteration gives 0.999610 per unit.
 
-The standard prints 0.9998 per unit there, from rounded intermediate values. At the largest load the transformer can carry the two solutions of the equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or so close below it that rounding of the computer arithmetic would decide: the value under the square root must be more than one part in a million million of the square it is taken from. The option is then not available.
+The standard prints 0.9998 per unit there, from rounded intermediate values. At the largest load the transformer can carry the two solutions of the equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or within about one part in a million below it, where the computer arithmetic no longer gives the voltage reliably. The option is then not available.
 
 - Basis: engineering judgement
 - Reference: Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65 (the iteration); design rules, section 8.5 (method and limiting load; design decision D5)
@@ -793,7 +793,7 @@ An input that is not on the list is an input like any other. The report gives it
 
 **Transformer entered as a unit auxiliary transformer**
 
-The user gave this transformer the role of a unit auxiliary transformer: its loss takes one or more generating units out of service, directly or by a transfer trip. A relay at its high-voltage terminals is evaluated under Options 13a and 13b.
+The user gave this transformer the role of a unit auxiliary transformer. The standard applies to a transformer whose loss takes one or more generating units out of service, directly or by a transfer trip; the user may also select this role where the standard does not decide. A relay at its high-voltage terminals is evaluated under Options 13a and 13b.
 
 - Reference: PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2
 

@@ -1005,17 +1005,24 @@ standard give 0.9996104 at full precision, and the standard prints 0.9998.
   between the two voltages and `abs(V_ls) = V_hs / sqrt(2)` = 0.60104 per
   unit. Beyond it `disc < 0` and the model has no solution.
 - The tool gives a voltage only when `disc` is greater than one part in
-  10^12 of `b^2` [Tool: register entry "Closed form of the calculated
+  a million of `b^2` [Tool: register entry "Closed form of the calculated
   voltage"; Rules 8.5]. At or below that, zero and every negative value
   included, the option is not available and says so. No value is put in
-  its place. The reason is the arithmetic: next to the limit the sign of
-  the computed `disc` is decided by its last binary places, and read by
-  its sign alone a flow just beyond the limit could be given a voltage.
-  The computed `disc` differs from its true value by less than two parts
-  in 10^15 of `b^2`, so that with one part in 10^12 no flow at or beyond
-  the limit is given a voltage. What is withheld is the voltage of a flow
-  next to the limit: within 5 parts in 10^13 of it for Real Power through
-  a reactance.
+  its place. The reason is the arithmetic. `disc` is a difference, and
+  its computed value differs from the true one by less than two parts in
+  10^15 of `b^2`, whatever its own size. Next to the limit its sign is
+  therefore decided by its last binary places, and read by its sign alone
+  a flow just beyond the limit could be given a voltage. And the root of
+  a small `disc` keeps few digits: at one part in 10^12 of `b^2` the
+  voltage is right to 3 parts in 10^10 only, more than the one part in
+  10^12 of section 2.6, so that rounding could decide an option whose
+  limit is formed from that voltage. With one part in a million no flow
+  at or beyond the limit is given a voltage, and a voltage that is given
+  is right to better than one part in 10^12 (calculated: 3.3 parts in
+  10^13 at most over 60 000 flows just above the bound, against exact
+  arithmetic). What is withheld is the voltage of a flow next to the
+  limit: within 5 parts in 10 million of it for Real Power through a
+  reactance.
 - `disc` is computed as `V_hs^4 + 4 x (Re(A) x V_hs^2 - Im(A)^2)`, the
   same value with the squares of `Re(A)` cancelled. Formed as
   `b^2 - 4 x abs(A)^2` it would lose its sign for a flow far beyond the
@@ -1116,9 +1123,17 @@ met when  rho_max < abs(Z_lim)
   touches a circle or passes it, has no reliable answer in the last
   binary place. A ray that cannot be told from one through the corner or
   along the tangent, within the rounding error of the arithmetic (about
-  one part in `10^15`), is read as meeting the characteristic. This is no
-  tolerance on a setting; section 2.6 stays the only rule for a setting
-  equal to its limit.
+  one part in `10^15`), is read as meeting the characteristic. A distance
+  along the ray is formed from the coordinates of the shape, and where
+  the reach is far smaller than the shape (a thin polygon through the
+  origin, a lens with a comparator angle next to 1 degree) its rounding
+  is more than the one part in `10^12` of section 2.6. The reach is
+  therefore compared with the limit at the upper end of its rounding: 16
+  units in the last binary place of the largest distance from the origin
+  of what the shape is drawn from. For a shape of ordinary proportions
+  that is some 4 parts in `10^15` of the reach and changes no digit that
+  is shown. This is no tolerance on a setting; section 2.6 stays the only
+  rule for a setting equal to its limit.
 
 Reason: the element must be set less than the impedance of the option's
 load [Std]. Every lighter load at the same power factor has a larger
@@ -1369,7 +1384,10 @@ parametric                t = TD x (a / (M^p - 1) + b)
 The delay of an I2t curve is greater than 0: a delay of 0 s is refused and
 is never read as an instantaneous element. Every value of a curve has a
 range with an upper bound far outside any relay (Rules 19.3, item 9), and
-inside the ranges every operating time is a finite number.
+inside the ranges every operating time is a finite number. A time dial of
+0 is a setting of some relays and a valid entry [Tool; Rules 14.1]: every
+curve with `TD` then gives 0 s, and the element is read as one that
+operates without delay above pickup.
 
 Curves of two manufacturer families are calculated from constants listed in
 Rules 14.1; those constants are manufacturer data [Tool: register entry

@@ -5431,7 +5431,11 @@ fn results_are_the_same_bits_on_every_platform() {
     assert_eq!(cmp.margin_percent, 0.002_713_031_342_348_568_6);
     assert_eq!(
         cmp.margin_percent,
-        margin_at_upper_end(&built(&mho(7.793, 0.0, 85.0)), cmp.ray.reach, 6.986_544_585_6)
+        margin_at_upper_end(
+            &built(&mho(7.793, 0.0, 85.0)),
+            cmp.ray.reach,
+            6.986_544_585_6
+        )
     );
     assert!(cmp.met);
     // Plot points are part of the evaluation too: the limit point.
@@ -5642,7 +5646,9 @@ fn reach_far_smaller_than_the_shape_is_compared_at_the_upper_end_of_its_rounding
     // 16 units in the last place of its size, and a margin that is not 0
     // moves by less than one part in 10^12 of the limit.
     let c = built(&mho(7.793, 0.0, 85.0));
-    let cmp = c.compare_with_limit(58.700_602_135, 6.986_544_585_6).unwrap();
+    let cmp = c
+        .compare_with_limit(58.700_602_135, 6.986_544_585_6)
+        .unwrap();
     assert!(cmp.met);
     let plain = compare(Requirement::Below, cmp.ray.reach, 6.986_544_585_6).unwrap();
     assert!(plain.margin_percent > cmp.margin_percent);
@@ -5791,7 +5797,13 @@ fn polygon_rule_is_decided_on_the_points_as_entered_whatever_the_factor() {
             (-0.075, 0.275),
             (0.225, -0.025),
         ],
-        &[(1.0, -3.3), (8.2, 12.0), (10.0, 10.5), (1.8, -1.6), (5.9, -5.0)],
+        &[
+            (1.0, -3.3),
+            (8.2, 12.0),
+            (10.0, 10.5),
+            (1.8, -1.6),
+            (5.9, -5.0),
+        ],
         // The first of them 1000 ohm away from the origin.
         &[
             (1000.0, 1000.0),
@@ -5830,7 +5842,10 @@ fn polygon_rule_is_decided_on_the_points_as_entered_whatever_the_factor() {
         };
         assert_eq!(corners.len(), 6);
         for (corner, entered) in corners.iter().zip(simple) {
-            assert_eq!((corner.r, corner.x), (entered.0 * factor, entered.1 * factor));
+            assert_eq!(
+                (corner.r, corner.x),
+                (entered.0 * factor, entered.1 * factor)
+            );
         }
     }
     // The edges of the reason are counted by the points as entered, also
@@ -5858,7 +5873,10 @@ fn polygon_rule_is_decided_on_the_points_as_entered_whatever_the_factor() {
         (0.0, 2.0),
     ];
     for factor in factors {
-        assert!(characteristic(&polygon(&comb), factor).is_ok(), "{factor:e}");
+        assert!(
+            characteristic(&polygon(&comb), factor).is_ok(),
+            "{factor:e}"
+        );
     }
     // Coordinates whose products leave double precision when they are
     // multiplied by the smallest factor (4e-190 ohm, 1.6e-379 square ohm):

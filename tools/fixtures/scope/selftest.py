@@ -240,7 +240,8 @@ close(e[1]["voltageKv"], closed_form(flow / 45.0, z12) * 230 * 13.8 / 230, 5e-4)
 # m16, the hybrid plant with a field-forcing simulation (rules 8.7 and
 # 9.4; owner, 2026-12-24). G1 62 MVA 0.85 pf 50 MW and the storage 8 x
 # 2.5 MVA at 0.9 on one generator bus; results on the generator bus of
-# 46 Mvar at 13.25 kV for both in service and of 13.1 kV for every other
+# 46 Mvar at 13.25 kV for both in service, of 12.42 kV with 0 Mvar and
+# 0 MW for the storage alone, and of 13.1 kV for every other
 # configuration.
 m = load("m16-hybrid-pairs-with-a-simulated-option")
 rows = {r["configurationId"]: r for r in element(m, "r-gsu-l-51")["options"]["8c+11"]["outcomes"]}
@@ -253,7 +254,13 @@ close(rows["g1+bess"]["limit"], 1000 * abs(s_c) / (SQ3 * 13.25), 5e-2)
 # the simulated Mvar is not added.
 close(rows["bess"]["load"]["pMw"], part.real, 5e-3)
 close(rows["bess"]["load"]["qMvar"], part.imag, 5e-3)
-close(rows["bess"]["limit"], 1000 * abs(part) / (SQ3 * 13.1), 5e-2)
+close(rows["bess"]["limit"], 1000 * abs(part) / (SQ3 * 12.42), 5e-2)
+# The result used for the storage alone started from 0 MW, below the
+# Real Power of G1: it is checked against the sum of the configuration.
+for node in m["project"]["nodes"]:
+    for stated in node["component"].get("elements", []):
+        alone = [s for s in stated["simulations"] if s["configurationId"] == "bess"]
+        assert [(s["maxMvar"], s["initialMw"]) for s in alone] == [(0.0, 0.0)], stated["id"]
 assert rows["g1+bess"]["governing"] and not rows["bess"]["governing"]
 for pair in ("7c+10", "8c+11", "9c+12", "14b+17", "15b+18", "16b+19"):
     assert any(pair in e["options"] and e["options"][pair]["availability"] == "available"

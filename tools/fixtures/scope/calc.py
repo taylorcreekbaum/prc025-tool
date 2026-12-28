@@ -143,7 +143,9 @@ def closed_form(s_pu, z_pu, v_hs=0.85):
     a = s_pu * z_pu.conjugate()
     t = 2.0 * a.real + v_hs ** 2
     under = t * t - 4.0 * abs(a) ** 2
-    assert under >= 0.0, "voltage solution infeasible"
+    # A voltage only when the value under the square root exceeds one part
+    # in a million of the first square (section 8.5).
+    assert under > 1.0e-6 * t * t, "voltage solution infeasible"
     return math.sqrt((t + math.sqrt(under)) / 2.0)
 
 
@@ -503,6 +505,10 @@ def evaluate_element(net, generated, relay_id, element, register_order, input_or
             assert chosen[key] not in (None, ""), f"{element['id']}: simulation {key}"
         assert chosen["location"] == d["simulationLocation"], f"{element['id']}: place"
         assert chosen["initialMw"] >= needed
+        # A Reactive Power of 0 is that of a simulation in which no
+        # synchronous unit ran: not usable where one is in service
+        # (section 8.7).
+        assert chosen["maxMvar"] > 0.0 or not in_b_sync, f"{element['id']}: 0 Mvar with a synchronous unit"
         flags["simulation"] = True
         return chosen["maxMvar"], chosen["coincidentKv"]
 

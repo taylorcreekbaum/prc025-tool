@@ -2073,7 +2073,8 @@
     "state": "generated"
    },
    "input:transformer-role-uat": {
-    "source": "userSelected"
+    "source": "userSelected",
+    "state": "uat1=uat"
    }
   },
   "diagnostics": [],

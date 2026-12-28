@@ -1592,7 +1592,8 @@
     "state": "generated"
    },
    "input:transformer-role-uat": {
-    "source": "userSelected"
+    "source": "userSelected",
+    "state": "uat=uat"
    },
    "input:capability-curve-interpolation": {
     "source": "userSelected"

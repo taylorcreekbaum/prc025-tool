@@ -6,6 +6,8 @@ design rules (docs/architecture.md), cited beside each case.
 
 Run: python3 -I gen.py <checkout>
 """
+import json
+import math
 import os
 import sys
 
@@ -21,7 +23,8 @@ BASIS = lib.Basis(ROOT + "/docs/architecture.md")
 ORDER = ["status", "statusCode", "statusText", "byOverride", "extendsTable1", "notSupported",
          "notSupportedLifted", "split", "locationClass", "applicationRule", "application",
          "cutDeviceIds", "zoneUnitIds", "unitsBehind", "relevantUnits", "configurations",
-         "simulationLocation", "uats", "measurement", "settings", "options", "governingOption",
+         "simulationLocation", "uats", "measurement", "impedanceUsed", "settings", "options",
+         "governingOption",
          "governingBasis",
          "optionsMet", "missing", "overrideResult", "diagnostics", "diagnosticsAt",
          "diagnosticsComplete", "basis"]
@@ -915,6 +918,15 @@ def m11():
     b.nodes[-1]["component"]["elements"][1]["simulations"] = [
         lib.simulation(mvar, kv, "gsuHighSide", mw, text, conf)
         for conf, (mvar, kv, mw, text) in sims.items()]
+    # A second relay at the same CT. Its 51 holds the result of the 1x1
+    # for the 1x1 and, a second time, for the 2x1: started from 95 MW, it
+    # is not usable for a configuration with 190 MW behind the element.
+    misused = [lib.simulation(*sims["ctg1+stg"][:2], "gsuHighSide", *sims["ctg1+stg"][2:], conf)
+               for conf in ("ctg1+stg", "ctg1+ctg2+stg")]
+    b.add("r-gsub-hb", "R-GSUB-HB", lib.relay("Transformer backup protection", [lib.current_input(800.0)], [
+        dict(lib.element("r-gsub-hb-51", "51", lib.overcurrent(8.0, "secondaryAmps"), "nonDirectional"),
+             simulations=misused)]), x=560.0)
+    b.sense("ct-gsub-h", "r-gsub-hb", "i")
     project = b.project()
     plant = Plant(project)
     units = {}
@@ -951,6 +963,13 @@ def m11():
                          kv, None))
     o_51 = {"15a": option_result("15a", cur_stg, rows_stg),
             "15b": option_result("15b", cur_stg, rows_sim)}
+    # Not usable: the result entered for the 2x1 started below the sum of
+    # MW_c of that configuration. One entry that is not usable makes the
+    # option invalidInputs (rules 8.7).
+    started = {s["configurationId"]: s["initialMw"] for s in misused}
+    needed = {c["id"]: sum(c["mw"].values()) for c in conf_stg}
+    assert started["ctg1+stg"] >= needed["ctg1+stg"] and started["ctg1+ctg2+stg"] < needed["ctg1+ctg2+stg"]
+    o_51b = {"15a": option_result("15a", cur_stg, rows_stg), "15b": unavailable("15b", "invalidInputs")}
     common = dict(locationClass="interconnection", applicationRule=6, application="interconnectionSync",
                   simulationLocation="gsuHighSide")
     e_tie = expect(cutDeviceIds=["ct-tie"], unitsBehind=all_units, relevantUnits=all_units,
@@ -963,6 +982,11 @@ def m11():
                   configurations=Plant.stated(conf_stg), settings=cur_stg.settings(), **verdict(o_51),
                   **common, basis=BASIS.keys("r-gsub-h-51", (), True, CUT + CALCULATED + [
                       "simulation-at-real-power-basis", "simulation-place-of-the-relay"]))
+    e_51b = expect(cutDeviceIds=["ct-gsub-h"], unitsBehind=["stg"], relevantUnits=["stg"],
+                   configurations=Plant.stated(conf_stg), settings=cur_stg.settings(), **verdict(o_51b),
+                   **common, diagnostics=["simulation-not-usable"],
+                   basis=BASIS.keys("r-gsub-hb-51", (), True, CUT + CALCULATED))
+    assert e_51b["governingOption"] == "15a"
     t = {r["configurationId"]: r for r in o_tie["15a"]["outcomes"]}
     b15 = {r["configurationId"]: r for r in o_51["15b"]["outcomes"]}
     s = {r["configurationId"]: r for r in o_51["15a"]["outcomes"]}
@@ -999,14 +1023,18 @@ def m11():
         "from is not below the Real Power of the criterion there. Option 15b is calculated in both: "
         f"{b15['ctg1+stg']['limit']} A at {b15['ctg1+stg']['voltageKv']} kV in the 1x1 and "
         f"{b15['ctg1+ctg2+stg']['limit']} A at {b15['ctg1+ctg2+stg']['voltageKv']} kV in the 2x1, which governs. The same "
-        "result entered for the 2x1 would not be usable there. Where the result records the entries: the list of configurations shows the "
+        "result entered for the 2x1 is not usable there: the 51 of the relay R-GSUB-HB at the same CT holds it "
+        f"for both configurations, {started['ctg1+ctg2+stg']} MW against the {needed['ctg1+ctg2+stg']} MW of the 2x1. One entry "
+        "that is not usable makes the option invalidInputs: Option 15b of that element is not calculated "
+        "in any configuration, simulation-not-usable (Warning) says why, and Option 15a decides it, "
+        f"with {o_51b['15a']['marginPercent']} %. Where the result records the entries: the list of configurations shows the "
         "entered Real Power with its reference in both 1x1 states, and the entry configurations of the basis "
         "record is marked as selected by the user, with the dependence and both entries in its state."
     )
     case("m11-lower-real-power-in-the-1x1-states",
          "A 2x1 combined cycle with a lower Real Power entered for the steam turbine in the 1x1 states: used in the configurations that hold those states, the 2x1 at the full basis governs",
          "Owner's additions of 2026-12-20 (Real Power of a unit in a configuration) and answers of 2026-12-24 (a simulation started from that Real Power); architecture 7 (items 6, 8, 10, 14 to 16 and the worked example) and 8.7",
-         notes, b, {"r-tie-51": e_tie, "r-gsub-h-21": e_21, "r-gsub-h-51": e_51},
+         notes, b, {"r-tie-51": e_tie, "r-gsub-h-21": e_21, "r-gsub-h-51": e_51, "r-gsub-hb-51": e_51b},
          {"configurations": {"source": "userSelected",
                              "state": "dep:stg=ctg1+ctg2; mw:ctg1+stg:stg=95.00 MW; mw:ctg2+stg:stg=95.00 MW"}})
 
@@ -1132,7 +1160,13 @@ def m15():
     b.add("sc", "Synchronous condenser", lib.reactive("synchronousCondenser", 30.0), x=-160.0)
     aux_mva, sst_mva, kv = 2.5, 1.5, 34.5
     b.add("ct-aux", "CT-AUX", lib.ct(100.0), x=160.0)
-    b.add("aux-sc", "Condenser auxiliary transformer", lib.auxiliary("uat", aux_mva, kv, 0.48), x=160.0)
+    # A complete measurement and no unit named (rules 9.4): the current at
+    # the high-voltage terminals with the plant at its full output.
+    measured_a, plant_mw = 25.0, 114.0
+    measurement = {"currentA": measured_a, "busKv": kv, "generatorMw": plant_mw,
+                   "reference": "Historian tag AUX-SC.IA", "date": "2025-07-21"}
+    b.add("aux-sc", "Condenser auxiliary transformer",
+          dict(lib.auxiliary("uat", aux_mva, kv, 0.48), uatMeasurement=measurement), x=160.0)
     b.add("bus-aux", "480 V condenser auxiliary bus", lib.bus(0.48), x=160.0)
     b.add("aux", "Condenser auxiliaries", lib.load(1.5), x=160.0)
     b.add("ct-sst", "CT-SST", lib.ct(50.0), x=320.0)
@@ -1171,7 +1205,8 @@ def m15():
     at_uat = CUT + ["uat-is-a-load", "loads-not-subtracted", "strict-comparison",
                     "time-delay-not-credited", "verdict-by-any-met-option", "setting-compared-as-set"]
     derived = dict(locationClass="uat", applicationRule=4, application="uat", cutDeviceIds=["ct-aux"],
-                   unitsBehind=[], uats=["aux-sc"], measurement="notEntered")
+                   unitsBehind=[], uats=["aux-sc"], measurement="incomplete",
+                   missing=[{"at": "aux-sc", "path": "component.associatedUnits"}])
     elements, shown = {}, {}
     for element_id, pickup in (("r-aux-a-51", met), ("r-aux-b-51", not_met)):
         cur = Current(pickup[0], pickup[1], 100.0, 5.0, 100.0, 5.0)
@@ -1181,6 +1216,11 @@ def m15():
                                       basis=BASIS.keys(element_id, (), False, at_uat, inputs=ROLE_UAT))
     assert elements["r-aux-a-51"]["status"] == "compliant"
     assert elements["r-aux-b-51"]["status"] == "nonCompliant"
+    # The case tells the rule from a calculation of Option 13b without a
+    # named unit: 150 % of the measured current is below both pickups, so
+    # that calculation would make R-AUX-B Compliant.
+    would_be_13b = 1.5 * measured_a
+    assert all(shown[e][0]["actualPrimary"] > would_be_13b for e in shown)
     elements["r-sst-51"] = expect(
         status="notApplicable", statusCode="no-generating-unit-behind", locationClass="noGeneration",
         applicationRule=5, cutDeviceIds=["ct-sst"], unitsBehind=[],
@@ -1204,11 +1244,16 @@ def m15():
         f"relay. The 51 of R-AUX-A, set at {set_a['relaySecondary']} A ({set_a['actualPrimary']} A primary), meets it by "
         f"{o_a['marginPercent']} % and is Compliant. The 51 of R-AUX-B, set at {set_b['relaySecondary']} A "
         f"({set_b['actualPrimary']} A primary), does not ({o_b['marginPercent']} %) and is NonCompliant; the smallest "
-        f"setting that meets the option is {o_b['limitInSettingUnit']} A. Option 13b compares the measured current "
-        "with the output of the generating units named for the transformer. No generating unit is named: a "
-        "synchronous condenser is a reactive device and no generating unit (architecture 4.1, item 6), and "
-        "the tool introduces no other kind of association. Option 13b is therefore missingInputs and "
-        "Option 13a decides (architecture 9.4). The relay R-SST has no generating unit and no "
+        f"setting that meets the option is {o_b['limitInSettingUnit']} A. A measurement is entered for the "
+        f"transformer: {measured_a} A at its high-voltage terminals with the plant at {plant_mw} MW. Option 13b uses "
+        "the measured current only when the generating units named for the transformer ran at their Real "
+        "Power basis when it was measured. No generating unit is named: a synchronous condenser is a "
+        "reactive device and no generating unit (architecture 4.1, item 6), and the tool introduces no "
+        "other kind of association. The measurement is therefore incomplete, Option 13b is missingInputs "
+        "with the missing input component.associatedUnits of the transformer, and Option 13a decides "
+        "(architecture 9.4). The tool does not calculate Option 13b from the measurement alone: 150 % of "
+        "the measured current is below both pickups, so that calculation would make R-AUX-B Compliant. The "
+        "relay R-SST has no generating unit and no "
         "high-voltage terminal of a UAT behind its CTs: row 5, NotApplicable with the code "
         "no-generating-unit-behind, nothing is calculated, and the register entry "
         "outside-table-1-by-location is listed. No relay is drawn at the main transformer or on the line; "
@@ -1328,6 +1373,21 @@ def typical(case_id, title, lead, tail, unit, gsu_mva, hv, in_service, z_percent
     v_pure = lib.closed_form_voltage(p, q, gsu_mva, z_percent)
     assert v_pu > v_pure
     v_a, v_b = 0.95 * hv * ratio, v_pu * hv * ratio
+    # The impedance used (rules 8.4 and 17.4): the MVA of the lookup with
+    # the decimals of an MVA, the X/R with those of a number without unit,
+    # R and X with those of a per-unit value.
+    r_pu = z_percent / 100.0 / math.sqrt(1.0 + x_over_r ** 2)
+    used = {"transformer": "gsu", "source": "typicalXOverR", "lookupMva": lib.rnd(lookup, 2),
+            "xOverR": lib.rnd(x_over_r, 4), "rPu": lib.rnd(r_pu, 5), "xPu": lib.rnd(r_pu * x_over_r, 5),
+            "outOfRange": outside}
+    if not outside:
+        # The X/R tells the reading in the logarithm of the MVA from a
+        # reading that is linear in the MVA and from the nearest point.
+        with open(ROOT + "/spec/typical-xr.json", encoding="utf-8") as source:
+            points = [(p["mva"], p["x_over_r"]) for p in json.load(source)["medium_curve"]]
+        (m0, x0), (m1, x1) = next(pair for pair in zip(points, points[1:]) if pair[0][0] <= lookup <= pair[1][0])
+        linear = x0 + (x1 - x0) * (lookup - m0) / (m1 - m0)
+        assert len({used["xOverR"], lib.rnd(linear, 4), x0, x1}) == 4, (used, linear)
     cur = Current(pickup, "secondaryAmps", ct, 5.0, ct, 5.0)
     o = {"2a": option_result("2a", cur, [("g1", s_c, v_a, 0.95)]),
          "2b": option_result("2b", cur, [("g1", s_c, v_b, v_pu)]),
@@ -1336,7 +1396,7 @@ def typical(case_id, title, lead, tail, unit, gsu_mva, hv, in_service, z_percent
     assert pure["limit"] > o["2b"]["limit"]
     e = expect(split="split", locationClass="generatorSide", applicationRule=8, application="syncGenerator",
                cutDeviceIds=["ct-g1"], zoneUnitIds=["g1"], unitsBehind=["g1"], relevantUnits=["g1"],
-               configurations=CONF1, settings=cur.settings(), **verdict(o),
+               configurations=CONF1, impedanceUsed=[used], settings=cur.settings(), **verdict(o),
                diagnostics=["typical-xr-out-of-range"] if outside else [],
                basis=BASIS.keys("r-g1-51", (), True,
                                 CUT + ["application-by-ct-position"] + CALCULATED
@@ -1352,7 +1412,9 @@ def typical(case_id, title, lead, tail, unit, gsu_mva, hv, in_service, z_percent
     notes = (
         f"{lead} The impedance of the GSU is entered as {z_percent} % on {gsu_mva:g} MVA without its "
         "resistance, and the user selected the typical X/R with the cooling class to which that MVA "
-        f"belongs, the self-cooled rating. {read} (architecture 8.4). The calculated voltage of Option 2b is "
+        f"belongs, the self-cooled rating. {read} (architecture 8.4). The lookup is at {used['lookupMva']} MVA "
+        f"and the X/R used is {used['xOverR']}, which gives R = {used['rPu']} and X = {used['xPu']} per unit; the "
+        "case states them as the impedance used. The calculated voltage of Option 2b is "
         f"{o['2b']['outcomes'][0]['voltagePu']} per unit, {o['2b']['outcomes'][0]['voltageKv']} kV. A "
         "resistance raises the calculated voltage and lowers the limit: the voltage and the limit of this "
         "case are those of the impedance with the X/R of the curve, and with a pure reactance the voltage "

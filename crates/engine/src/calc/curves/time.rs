@@ -1197,10 +1197,7 @@ pub(super) mod tests {
             let [issue] = error.issues() else {
                 panic!("one issue expected: {error}");
             };
-            assert_eq!(
-                issue.path().as_deref(),
-                Some("function.curve.pointsLower")
-            );
+            assert_eq!(issue.path().as_deref(), Some("function.curve.pointsLower"));
             match issue.defect {
                 Defect::SlowerThanPoints { multiple } => multiple,
                 other => panic!("unexpected defect {other:?}"),
@@ -1241,11 +1238,9 @@ pub(super) mod tests {
             refused_at(&with_lower(&short, &[(1.1, 50.0), (2.0, 9.0), (10.0, 0.9)])),
             1.1
         );
-        assert!(resolve_curve(&with_lower(
-            &short,
-            &[(1.1, 42.0), (1.5, 3.9), (10.0, 0.9)]
-        ))
-        .is_ok());
+        assert!(
+            resolve_curve(&with_lower(&short, &[(1.1, 42.0), (1.5, 3.9), (10.0, 0.9)])).is_ok()
+        );
         // Lists without a common multiple: nothing can be compared, and
         // each list is read as entered.
         assert!(resolve_curve(&with_lower(&short, &[(2.0, 9.0), (10.0, 0.9)])).is_ok());
@@ -1254,6 +1249,58 @@ pub(super) mod tests {
             .unwrap()
             .custom_points_lower()
             .is_none());
+    }
+
+    #[test]
+    fn lower_points_equal_to_the_points_by_the_rule_of_equality_are_not_slower() {
+        // Architecture 10.2, table of the other comparisons: the time of
+        // `pointsLower` with the time of `points` is compared by the rule
+        // of equality, and at equality the list is not slower. A time
+        // one unit in the last place above the time of the points is
+        // equal to it; read with a plain "greater than" it would be
+        // refused.
+        let with_lower = |points: &[(f64, f64)], lower: &[(f64, f64)]| -> TimeCurve {
+            let mut curve = custom(points);
+            curve.points_lower = lower
+                .iter()
+                .map(|&(multiple, time_s)| CurvePoint { time_s, multiple })
+                .collect();
+            curve
+        };
+        let next = |value: f64| f64::from_bits(value.to_bits() + 1);
+        // At a point of both lists.
+        let points = [(2.0, 8.0), (4.0, 2.0)];
+        assert!(next(8.0) > 8.0);
+        let resolved = resolve_curve(&with_lower(&points, &[(2.0, next(8.0)), (4.0, 2.0)]))
+            .expect("equal is not slower");
+        assert_eq!(
+            resolved.custom_points_lower().map(|c| c.points().len()),
+            Some(2)
+        );
+        // Between two points of `points`: the line t = 40 / M^2 through
+        // (2, 10 s) and (4, 2.5 s) is read at M = 3, and the lower list
+        // states one unit in the last place more than that reading.
+        let line = [(2.0, 10.0), (4.0, 2.5)];
+        let read = match reading(&custom(&line), 3.0).operation {
+            Operation::Operates { time_s } => time_s,
+            other => panic!("{other:?}"),
+        };
+        assert!((read - 40.0 / 9.0).abs() < 1e-14, "{read}");
+        assert!(resolve_curve(&with_lower(
+            &line,
+            &[(2.0, 9.0), (3.0, next(read)), (4.0, 2.4)]
+        ))
+        .is_ok());
+        // One part in 10^9 more is slower, and is refused at that multiple.
+        let error = resolve_curve(&with_lower(
+            &line,
+            &[(2.0, 9.0), (3.0, read * (1.0 + 1e-9)), (4.0, 2.4)],
+        ))
+        .unwrap_err();
+        let [issue] = error.issues() else {
+            panic!("one issue expected: {error}");
+        };
+        assert_eq!(issue.defect, Defect::SlowerThanPoints { multiple: 3.0 });
     }
 
     #[test]
@@ -1488,7 +1535,10 @@ pub(super) mod tests {
             }
         };
         assert_eq!(range_of("function.curve.timeDial"), TIME_DIAL_RANGE);
-        assert_eq!(range_of("function.curve.definiteTimeS"), DEFINITE_TIME_RANGE);
+        assert_eq!(
+            range_of("function.curve.definiteTimeS"),
+            DEFINITE_TIME_RANGE
+        );
         assert_eq!(
             I2T_TIME_RANGE,
             ValueRange {

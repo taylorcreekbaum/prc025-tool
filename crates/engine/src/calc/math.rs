@@ -415,6 +415,8 @@ mod tests {
         let rules = flat(include_str!("../../../../docs/architecture.md"));
         for sentence in [
             "The four operations and the square root are those of IEEE 754",
+            "The remainder of a division and the rounding down to a whole number are exact operations of IEEE 754: they round nothing, so no platform can differ in them",
+            "the four operations and the square root of IEEE 754 with its exact operations (the remainder of a division, the rounding down to a whole number)",
             "is taken from the crate `libm` at the version pinned in `Cargo.lock`, through the one module `calc/math.rs` of the engine",
             "Nothing is taken from the mathematics library of the platform",
             "the test `no_function_of_the_platform_library_is_called` reads the source files of the engine",
@@ -451,6 +453,16 @@ mod tests {
 
     /// The methods of `f64` that go to the mathematics library of the
     /// platform.
+    ///
+    /// Not in the list, and used by the engine beside the four operations
+    /// and the square root (rules, sections 2 and 9.4): the remainder
+    /// (`%`, and `rem_euclid`, which is a remainder and one addition) and
+    /// `floor`. They are exact operations of IEEE 754: the result is a
+    /// double without any rounding, so no platform can give another one
+    /// (the test `the_exact_operations_round_nothing` shows values). The
+    /// same holds for what only reads or sets a sign or picks one of two
+    /// numbers: `abs`, `copysign`, `min`, `max`, `clamp`. `to_radians` is
+    /// one multiplication.
     const PLATFORM_FUNCTIONS: [&str; 31] = [
         "powf", "powi", "ln", "ln_1p", "log", "log2", "log10", "exp", "exp2", "exp_m1", "sin",
         "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh",
@@ -476,6 +488,27 @@ mod tests {
                     || by_path(&format!("f32::{name}"))
             })
             .collect()
+    }
+
+    /// Rules, sections 2 and 9.4: the remainder of a division and the
+    /// rounding down to a whole number round nothing. The values here are
+    /// exact: `10^17` is a whole number that `f64` holds, and its
+    /// remainder by 360 is 280 (it is 0 modulo 40 and 1 modulo 9); the
+    /// doubles nearest to 0.3 and 0.1 differ from three times the second
+    /// by a number that `f64` holds exactly.
+    #[test]
+    fn the_exact_operations_round_nothing() {
+        assert_eq!(1.0e17_f64 % 360.0, 280.0);
+        assert_eq!(-1.0e17_f64 % 360.0, -280.0);
+        assert_eq!((-1.0e17_f64).rem_euclid(360.0), 80.0);
+        assert_eq!(
+            0.3_f64 % 0.1,
+            0.099_999_999_999_999_977_795_539_507_496_869_191_527_366_638_183_593_75
+        );
+        assert_eq!(725.5_f64 % 360.0, 5.5);
+        assert_eq!(1.0e17_f64.floor(), 1.0e17);
+        assert_eq!((-0.5_f64).floor(), -1.0);
+        assert_eq!(4_503_599_627_370_495.5_f64.floor(), 4_503_599_627_370_495.0);
     }
 
     /// Rules, sections 2 and 9.4: nothing comes from the mathematics

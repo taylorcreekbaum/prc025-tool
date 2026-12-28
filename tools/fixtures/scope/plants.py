@@ -845,10 +845,10 @@ def mech_wrong_reach():
 def mech_hybrid_simulated():
     """The hybrid plant of scope-h-hybrid-shared-bus with a field-forcing
     simulation: the relays that carry both types of generation, each with
-    a result for the configuration with all units in service and a result
+    a result for the configuration with all units in service, a result
+    for the storage alone, in which no synchronous unit ran, and a result
     without a configuration, which the user states to bound every other
-    configuration, the one with the storage alone included (architecture
-    8.7 and 9.4)."""
+    configuration (architecture 8.7 and 9.4)."""
     p = scope_h_shared()
     p.facility = "Mechanism plant: hybrid plant with a field-forcing simulation"
     keep = ("r-gsu-l", "r-gsu-h", "r-line")
@@ -860,9 +860,16 @@ def mech_hybrid_simulated():
     before = "0.85 per unit at the remote end of Line 1 before field-forcing; values during field-forcing"
     both = "G1 at 50 MW and the battery storage at its capability, " + before
     alone = "G1 at 50 MW, the battery storage out of service, " + before
+    # The storage alone: no synchronous unit ran, so the result holds no
+    # Reactive Power of synchronous units and started from 0 MW of them
+    # (architecture 8.7).
+    storage = ("G1 out of service, the battery storage at its capability, 0.85 per unit at the remote "
+               "end of Line 1; no synchronous unit in service and no field-forcing")
     bus = [simulation(46.0, 13.25, "generatorBus", 50, "remoteEndOfLine", study, date, both, "g1+bess"),
+           simulation(0.0, 12.42, "generatorBus", 0, "remoteEndOfLine", study, date, storage, "bess"),
            simulation(48.0, 13.1, "generatorBus", 50, "remoteEndOfLine", study, date, alone, None)]
     high = [simulation(41.0, 121.4, "gsuHighSide", 50, "remoteEndOfLine", study, date, both, "g1+bess"),
+            simulation(0.0, 118.2, "gsuHighSide", 0, "remoteEndOfLine", study, date, storage, "bess"),
             simulation(43.0, 120.6, "gsuHighSide", 50, "remoteEndOfLine", study, date, alone, None)]
     for node in p.nodes:
         if node["id"] not in keep:
