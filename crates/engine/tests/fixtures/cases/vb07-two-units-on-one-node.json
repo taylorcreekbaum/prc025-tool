@@ -251,7 +251,7 @@
                 "kind": "calculation",
                 "application": "syncGenerator",
                 "reason": "Cross-compound unit: both generators are one machine set and the relay is the generator backup protection (fixture).",
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01"
               }
             }

@@ -2644,7 +2644,7 @@ fn evaluate_lists_the_configurations_and_their_diagnostics() {
     // `evaluate` does not read the record of the confirmation.
     let mut confirmed = project.clone();
     confirmed.confirmation = Some(Confirmation {
-        by: s("A. Engineer"),
+        by: s("A. Reviewer"),
         date: s("2026-12-21"),
         fingerprint: evaluation.input_fingerprint.clone(),
         engine_version: evaluation.engine_version.clone(),

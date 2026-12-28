@@ -79,7 +79,7 @@ fn determination(kind: OverrideKind, reason: &str, reference: &str) -> ElementOv
         statement_type: None,
         reason: s(reason),
         reference: s(reference),
-        by: s("A. Engineer"),
+        by: s("A. Reviewer"),
         date: s("2026-01-15"),
     }
 }
@@ -427,7 +427,7 @@ pub fn full_project() -> Project {
             revision: s("B"),
             study_date: s("2026-01-15"),
             prepared_by: Signatory {
-                name: s("A. Engineer"),
+                name: s("A. Reviewer"),
                 title: s("Protection Engineer"),
                 date: s("2026-01-15"),
             },
@@ -441,7 +441,7 @@ pub fn full_project() -> Project {
                 revision: s("A"),
                 date: s("2025-06-01"),
                 description: s("First issue"),
-                by: s("A. Engineer"),
+                by: s("A. Reviewer"),
             }],
             notes: s("Sample data."),
         },
@@ -492,13 +492,13 @@ pub fn full_project() -> Project {
                 ),
                 applies_to: vec![s("sst"), s("e51u")],
                 reference: s("One-line E-001, sheet 3"),
-                by: s("A. Engineer"),
+                by: s("A. Reviewer"),
                 date: s("2026-01-15"),
             },
             UserAssumption {
                 id: s("ua-2"),
                 statement: s("The capabilities are those of the 2025 submission."),
-                by: s("A. Engineer"),
+                by: s("A. Reviewer"),
                 date: s("2026-01-15"),
                 ..UserAssumption::default()
             },
@@ -750,7 +750,7 @@ pub fn full_project() -> Project {
     // not before any date of the inputs it covers: a later input would
     // lapse it (architecture 21.3, item 2).
     project.confirmation = Some(Confirmation {
-        by: s("A. Engineer"),
+        by: s("A. Reviewer"),
         date: s("2026-01-20"),
         fingerprint: crate::study_fingerprint(&project),
         engine_version: s("0.1.0"),
@@ -1965,7 +1965,7 @@ fn determination_result(
         without_override,
         reason: s(reason),
         reference: s(reference),
-        by: s("A. Engineer"),
+        by: s("A. Reviewer"),
         date: s("2026-02-03"),
     }
 }
@@ -2050,7 +2050,7 @@ pub fn sample_study() -> Project {
             revision: s("B"),
             study_date: s("2026-02-10"),
             prepared_by: Signatory {
-                name: s("A. Engineer"),
+                name: s("A. Reviewer"),
                 title: s("Protection engineer"),
                 date: s("2026-02-10"),
             },
@@ -2096,7 +2096,7 @@ pub fn sample_study() -> Project {
                 statement: s("The feeder of 51U2 supplies UAT2A, UAT2B, UAT2C and load LD2. The criterion entered for it is 150 % of the three nameplate ratings plus the rating of LD2."),
                 applies_to: ids(&["u2-51"]),
                 reference: s("Calc sheet CS-U2 rev 1"),
-                by: s("A. Engineer"),
+                by: s("A. Reviewer"),
                 date: s("2026-02-03"),
             },
             UserAssumption {
@@ -2105,7 +2105,7 @@ pub fn sample_study() -> Project {
                 statement: s("The capabilities are those reported to the Transmission Planner for 2026."),
                 applies_to: Vec::new(),
                 reference: s("Capability report CR-7"),
-                by: s("A. Engineer"),
+                by: s("A. Reviewer"),
                 date: s("2026-02-03"),
             },
         ],
@@ -5517,7 +5517,7 @@ fn determination_entries(element: &ElementResult) -> Vec<BasisEntry> {
         // The election of 51T carries no reason; its author and date are
         // those of the record.
         entries.push(BasisEntry {
-            by: s("A. Engineer"),
+            by: s("A. Reviewer"),
             date: s("2026-02-03"),
             ..user_entry(
                 format!("elected:{id}"),

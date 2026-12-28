@@ -2498,6 +2498,57 @@ fn the_formula_of_a_limit_names_the_factor_used() {
     }
 }
 
+/// A self-contained override names its option (architecture 10.1, item
+/// 4, and 16.4): nothing of the topology is used, the other options of
+/// the element are `notAvailable` with the reason, and none of them asks
+/// for a field of the override that is entered for the named option.
+#[test]
+fn the_options_a_self_contained_override_does_not_name() {
+    let entered = json!({ "kind": "calculation", "application": "syncGenerator", "option": "2a",
+        "load": { "criterionMw": 805.0, "criterionMvar": 1324.0 }, "voltageKv": 20.8,
+        "reason": "Limit taken from the study", "reference": "Study 12",
+        "by": "A. Reviewer", "date": "2026-03-01" });
+    // With and without a GSU on the path (`no-gsu-on-path` is set aside).
+    let without_gsu = plant(
+        vec![
+            grid("grid"),
+            bus("bh"),
+            ct("ctl"),
+            example_unit("g1"),
+            relay("r", &["l"], vec![e51("low", &["l"])]),
+        ],
+        "grid.t-bh.p0 bh.p1-ctl.a ctl.b-g1.t ctl.s~r.l",
+    );
+    for plant_json in [unit_plant(), without_gsu] {
+        let found = located(&set_element(
+            plant_json,
+            "low",
+            &["elementOverride"],
+            entered.clone(),
+        ));
+        let facts = element(&found, "low");
+        assert!(facts.determined.self_contained);
+        assert_eq!(
+            states(&found, "low"),
+            [
+                ("2a".to_string(), Availability::Available),
+                ("2b".to_string(), Availability::NotAvailable),
+                ("2c".to_string(), Availability::NotAvailable),
+            ]
+        );
+        assert!(facts.all_missing().is_empty(), "{:?}", facts.all_missing());
+        for id in ["2b", "2c"] {
+            let other = &option(facts, id).result;
+            assert!(
+                other.availability_reason.contains("Option 2a only"),
+                "{}",
+                other.availability_reason
+            );
+            assert!(other.configurations.is_empty());
+        }
+    }
+}
+
 /// `typical-xr-out-of-range` (architecture 8.4): the typical X/R of a
 /// transformer beyond the end of the curve; the end value is held and the
 /// Warning says so. The GSU of the examples has 903 MVA.

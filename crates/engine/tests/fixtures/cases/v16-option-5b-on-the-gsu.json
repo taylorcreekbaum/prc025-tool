@@ -236,7 +236,7 @@
                 "kind": "calculation",
                 "application": "asyncGenerator",
                 "reason": "Fixture: the entity evaluates this relay as a relay of the aggregation Element",
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01"
               },
               "pickupTolerance": {
@@ -267,7 +267,7 @@
                 "kind": "calculation",
                 "application": "asyncGenerator",
                 "reason": "",
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01"
               },
               "pickupTolerance": {

@@ -17,7 +17,7 @@ use crate::{
 fn record_of(project: &Project) -> Confirmation {
     let evaluation = evaluate(project);
     Confirmation {
-        by: "A. Engineer".to_string(),
+        by: "A. Reviewer".to_string(),
         date: "2026-12-21".to_string(),
         fingerprint: evaluation.input_fingerprint,
         engine_version: evaluation.engine_version,
@@ -65,7 +65,7 @@ fn confirmation_has_three_states() {
     assert_eq!(confirmation_state(&confirmed), Confirmed);
     // A name with white space around it is not empty.
     let mut padded = written.clone();
-    padded.by = " A. Engineer ".to_string();
+    padded.by = " A. Reviewer ".to_string();
     assert_eq!(
         confirmation_state(&with_record(project.clone(), padded)),
         Confirmed

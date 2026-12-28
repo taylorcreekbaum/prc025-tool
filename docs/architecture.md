@@ -737,6 +737,18 @@ them (section 20.3).
    CT of the chain is a neutral-side CT and every one of them raises
    `ct-not-in-series`. The elements they feed are `Incomplete`; they are
    not `NotApplicable` for want of generation behind them (section 3.3).
+5. [Tool] *When no cut is made.* The cut is made only when every current
+   input of the element is decided (section 5.1, item 1: none unknown,
+   none named twice, and no choice between several inputs left open),
+   every one of them has a CT wired (item 2), no CT of the element raises
+   `ct-not-in-series` and all its CTs lie in one voltage level (item 6).
+   Otherwise no cut is made: the element has no outcome of section 5.3,
+   no *behind*, no class and no application, and it is `Incomplete` by
+   the Error or the missing input that says why. The tool does not cut at
+   the CTs that are in order: the element measures the sum over all its
+   inputs, and a part of that sum is not its current.
+   `Derivation.cutDeviceIds` still lists the CTs that are found, so that
+   the user sees what the element reads.
 
 ### 5.3 The two sides
 
@@ -754,7 +766,12 @@ unit itself as a part of its own).
 
 `Derivation.split` reports the outcome, `Derivation.behindNodeIds` the
 diagram nodes with a terminal in *behind*, and `Derivation.gridNodeIds` the
-grid symbols reached from the other side.
+grid symbols reached from the other side: those reached, the cut in
+place, from the nodes of `T` that lie in a grid part. In the outcome
+`bothSidesReachGrid` there is no other side and every node of `T` lies in
+a grid part, so the list holds every grid symbol reached from the cut; in
+the outcome `neitherSideReachesGrid`, and where no cut is made (section
+5.2, item 5), it is empty.
 
 *Relay location node.* In the outcome `split` it is the grid-side node of
 the cut; where the cut has several grid-side nodes, the first of them in
@@ -1420,7 +1437,13 @@ for the element are one configuration.
    with a calculated ("b") voltage, the units of the calculation of
    section 8.5: every generating unit in the calculation zone of the GSU
    between the element and the grid, whether it is behind the element or
-   not. For a load the tool takes the units of `B` that are in service;
+   not. The cell is that of the application in effect: the one an
+   override selects (section 16.4), otherwise the derived one; an option
+   with a calculated voltage that an override names outside the cell
+   (section 10.3) counts as well. It is the whole cell also where the
+   override names one option of it that has no calculated voltage: the
+   configurations of the element are those of its application, whichever
+   option decides. For a load the tool takes the units of `B` that are in service;
    for a calculated voltage it takes the flow of all in-service units of
    the calculation zone. `R` is formed for each element. The number of
    unit symbols of the project plays no part: a project with 12 units, 3
@@ -2879,7 +2902,13 @@ configuration; a configuration that cannot be calculated is listed with
    for that option. The other options of the element stay `notAvailable`,
    with the reason that the override supplies the value for the named
    option only: the tool has no value of its own for them. A
-   self-contained override names its option in the same way.
+   self-contained override names its option in the same way, also where
+   the arrangement is one the tool evaluates: nothing of the topology is
+   used (section 16.4), so the other options of the element are
+   `notAvailable` with the reason that the override enters every value
+   of the limit for the named option only. None of them lists a missing
+   input: a field of the override that is entered for the named option
+   is not asked for again.
 5. No configuration is formed for an element whose derivation ended in
    an Error (section 7, item 2 or 8). Its options that are evaluated for
    the configurations are then `invalidInputs`, and the reason names the

@@ -2,7 +2,7 @@
  "id": "m03-self-contained-override-without-gsu",
  "title": "A unit with no transformer of role gsu on its path: Incomplete without an override, 'Compliant (override)' with a self-contained override",
  "source": "Simplification plan 6.2, mechanism m03; architecture 5.5 (further rule 2), 9.4 (entered by an override), 16.1 (rule 6) and 16.4 (self-contained, rule 7)",
- "notes": "Unit 1 is drawn connected at generator voltage: the grid symbol stands at the 13.8 kV bus and the project holds no transformer of role gsu. The CTs at the unit carry Unit 1 and their grid-side node reaches the grid symbol without passing a GSU: row 6 of architecture 6, class interconnection, and a unit behind the cut that reaches it without passing a transformer of role gsu raises no-gsu-on-path, an Error of the derivation (architecture 5.5, further rule 2). r-g1-51 has no override: it is Incomplete with the code model-error, and no option is calculated for it. r-g1-21 carries an override of kind calculation that enters every quantity of the limit of its option: application = syncGenerator, option = 1a, the criterion 23.0 MW and 36.66 Mvar with the margin of the row included, and the voltage 13.11 kV, with reason, reference, author and date. The override is self-contained (architecture 16.4): nothing of the topology is used, the Error of the derivation is set aside and stays in the diagnostics of the element, and the limit comes from the entered values alone, Z = V x V / S = 3.9714 ohm primary at the angle of the entered criterion. The setting is converted through the element's own CT and VT ratios: the reach of 2.3958 ohm primary meets the limit along the load ray by 44.1 %. The option is evaluated once, without an operating configuration, because neither its criterion nor its voltage depends on the units in service (architecture 7, item 17), and it is labelled as a criterion entered by the user (enteredCriterion). Where the result records the override: the status reads 'Compliant (override)', the summary counts it in compliantByOverride, overrideResult states selfContained, the four entered fields and the outcome without the override (Incomplete, model-error, with the Error no-gsu-on-path), and the element lists override:r-g1-21. The tool has no value of its own for the criterion or the voltage here, so nothing is compared with the entered values and override-less-restrictive is not raised. The same relay without the override is the Incomplete of r-g1-51.",
+ "notes": "Unit 1 is drawn connected at generator voltage: the grid symbol stands at the 13.8 kV bus and the project holds no transformer of role gsu. The CTs at the unit carry Unit 1 and their grid-side node reaches the grid symbol without passing a GSU: row 6 of architecture 6, class interconnection, and a unit behind the cut that reaches it without passing a transformer of role gsu raises no-gsu-on-path, an Error of the derivation (architecture 5.5, further rule 2). r-g1-51 has no override: it is Incomplete with the code model-error, and no option is calculated for it. r-g1-21 carries an override of kind calculation that enters every quantity of the limit of its option: application = syncGenerator, option = 1a, the criterion 23.0 MW and 36.66 Mvar with the margin of the row included, and the voltage 13.11 kV, with reason, reference, author and date. The override is self-contained (architecture 16.4): nothing of the topology is used, the Error of the derivation is set aside and stays in the diagnostics of the element, and the limit comes from the entered values alone, Z = V x V / S = 3.9714 ohm primary at the angle of the entered criterion. The setting is converted through the element's own CT and VT ratios: the reach of 2.3958 ohm primary meets the limit along the load ray by 44.1 %. The option is evaluated once, without an operating configuration, because neither its criterion nor its voltage depends on the units in service (architecture 7, item 17), and it is labelled as a criterion entered by the user (enteredCriterion). Where the result records the override: the status reads 'Compliant (override)', the summary counts it in compliantByOverride, overrideResult states selfContained, the four entered fields and the outcome without the override (Incomplete, model-error, with the Error no-gsu-on-path), and the element lists override:r-g1-21. The tool has no value of its own for the criterion or the voltage here, so nothing is compared with the entered values and override-less-restrictive is not raised. Options 1b and 1c, which the override does not name, are notAvailable with the reason that the override enters every value of the limit for Option 1a only (architecture 10.1, item 4); the element has no missing input, and the voltage entered for Option 1a is not asked for again. The same relay without the override is the Incomplete of r-g1-51.",
  "project": {
   "schemaVersion": 2,
   "savedBy": null,
@@ -447,6 +447,18 @@
       "enteredCriterion": true,
       "governing": true,
       "leastRestrictive": true
+     },
+     "1b": {
+      "availability": "notAvailable",
+      "rows": [
+       "1b"
+      ]
+     },
+     "1c": {
+      "availability": "notAvailable",
+      "rows": [
+       "1c"
+      ]
      }
     },
     "governingOption": "1a",
@@ -454,6 +466,7 @@
     "optionsMet": [
      "1a"
     ],
+    "missing": [],
     "overrideResult": {
      "kind": "calculation",
      "selfContained": true,

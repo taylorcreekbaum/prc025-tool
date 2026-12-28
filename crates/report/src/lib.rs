@@ -374,7 +374,7 @@ mod contract_tests {
     /// information laid out from `evaluation` (architecture 21.3, item 1).
     fn confirmed(mut project: Project, evaluation: &Evaluation) -> Project {
         project.confirmation = Some(Confirmation {
-            by: "A. Engineer".to_string(),
+            by: "A. Reviewer".to_string(),
             date: "2026-12-21".to_string(),
             fingerprint: evaluation.input_fingerprint.clone(),
             engine_version: evaluation.engine_version.clone(),

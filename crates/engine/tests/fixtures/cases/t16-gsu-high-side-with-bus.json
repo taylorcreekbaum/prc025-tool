@@ -218,7 +218,7 @@
                 "statementType": "transmissionLine",
                 "reason": "Fixture: L1 is a Transmission line that is not used exclusively to export energy from the plant",
                 "reference": "Fixture one-line diagram",
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01"
               }
             }

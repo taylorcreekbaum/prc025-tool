@@ -1685,7 +1685,7 @@ fn assumed(id: &str, applies_to: &[&str]) -> UserAssumption {
         statement: format!("Statement of {id}."),
         applies_to: applies_to.iter().map(|id| id.to_string()).collect(),
         reference: format!("Reference of {id}"),
-        by: "A. Engineer".to_string(),
+        by: "A. Reviewer".to_string(),
         date: "2026-02-03".to_string(),
     }
 }

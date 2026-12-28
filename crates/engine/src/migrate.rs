@@ -462,6 +462,43 @@ fn with_first_parts(root: &Value, path: &[Segment], keep: usize) -> Value {
     copy
 }
 
+/// A copy of `root` in which the list at `path` keeps only its first
+/// `keep` items.
+fn with_first_items(root: &Value, path: &[Segment], keep: usize) -> Value {
+    let mut copy = root.clone();
+    let mut target = Some(&mut copy);
+    for step in path {
+        target = target.and_then(|value| child_mut(value, step));
+    }
+    if let Some(Value::Array(items)) = target {
+        items.truncate(keep);
+    }
+    copy
+}
+
+/// The smallest number of leading parts, of `count`, with which the
+/// failure is the one reported (`same`). serde reads the parts in the
+/// order of the file and reports the first failure, so the failure is
+/// there with every number of parts from that one on, and the number is
+/// found by halving: the file is read again about ten times for a list of
+/// 500 items, not once for each item. `None` where the failure is not
+/// there with all the parts.
+pub(crate) fn parts_needed(count: usize, same: impl Fn(usize) -> bool) -> Option<usize> {
+    if !same(count) {
+        return None;
+    }
+    let (mut low, mut high) = (0, count);
+    while low < high {
+        let middle = low + (high - low) / 2;
+        if same(middle) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    Some(low)
+}
+
 /// The object that lacks a required key, below the position serde reports.
 /// It is found on the way down: it is the first object in which the key,
 /// once added, changes the failure (a key the object does not know is not
@@ -506,9 +543,10 @@ fn locate_missing(root: &Value, mut path: Vec<Segment>, key: &str, message: &str
         // With every part the failure is the one reported. The smallest
         // number of parts with which it is there ends at the part that
         // holds it; with no part at all it lies in none of them.
-        let needed = (0..parts.len())
-            .find(|keep| same(with_first_parts(root, &path, *keep)))
-            .unwrap_or(parts.len());
+        let needed = parts_needed(parts.len(), |keep| {
+            same(with_first_parts(root, &path, keep))
+        })
+        .unwrap_or(parts.len());
         match needed.checked_sub(1) {
             Some(holder) => path.push(parts[holder].clone()),
             None => return path,
@@ -518,9 +556,10 @@ fn locate_missing(root: &Value, mut path: Vec<Segment>, key: &str, message: &str
 
 /// Follow a refused value below the position serde reports. serde reads an
 /// object with a `type` tag as a whole and reports every failure inside it
-/// at the object. The refused value is found by leaving out one key (or one
-/// item) at a time: the failure stays the same unless the part left out
-/// caused it. The one exception is the tag itself, without which the object
+/// at the object. In an object the refused value is found by leaving out
+/// one key at a time: the failure stays the same unless the part left out
+/// caused it. In a list it is in the first item with which the failure is
+/// there (`parts_needed`). The one exception is the tag itself, without which the object
 /// always fails; it is told apart from a required key by leaving out both,
 /// because the missing tag is then reported first.
 fn locate(root: &Value, mut path: Vec<Segment>, message: &str) -> Vec<Segment> {
@@ -538,21 +577,38 @@ fn locate(root: &Value, mut path: Vec<Segment>, message: &str) -> Vec<Segment> {
         Segment::Key(key) => format!("missing field `{key}`"),
         Segment::Index(_) => String::new(),
     };
+    // The document in which the value is looked for: the lists on the way
+    // down end at the item that holds it.
+    let mut root = root.clone();
     loop {
-        let mut here = Some(root);
+        let mut here = Some(&root);
         for step in &path {
             here = here.and_then(|value| child(value, step));
         }
         let children: Vec<Segment> = match here {
             Some(Value::Object(object)) => object.keys().cloned().map(Segment::Key).collect(),
-            Some(Value::Array(items)) => (0..items.len()).map(Segment::Index).collect(),
+            Some(Value::Array(items)) => {
+                // The first item with which the failure is there. The
+                // items after it are left out from here on: one of them
+                // with the same refused value would hide this one.
+                let needed = parts_needed(items.len(), |keep| {
+                    (try_typed(&with_first_items(&root, &path, keep)).err())
+                        .is_some_and(|(at, text)| at == reported && text == message)
+                });
+                let Some(holder) = needed.and_then(|needed| needed.checked_sub(1)) else {
+                    return path;
+                };
+                root = with_first_items(&root, &path, holder + 1);
+                path.push(Segment::Index(holder));
+                continue;
+            }
             _ => return path,
         };
         // The children whose absence changes the failure, each with whether
         // the new failure is nothing but its own absence.
         let mut changed: Vec<(Segment, bool)> = Vec::new();
         for candidate in children {
-            let outcome = try_typed(&without(root, &path, &[&candidate])).err();
+            let outcome = try_typed(&without(&root, &path, &[&candidate])).err();
             let unchanged = outcome
                 .as_ref()
                 .is_some_and(|(at, text)| *at == reported && text == message);
@@ -567,7 +623,7 @@ fn locate(root: &Value, mut path: Vec<Segment>, message: &str) -> Vec<Segment> {
             match changed.as_slice() {
                 [(only, _)] => Some(only.clone()),
                 [(first, _), (second, _)] => {
-                    let both = try_typed(&without(root, &path, &[first, second])).err();
+                    let both = try_typed(&without(&root, &path, &[first, second])).err();
                     match both {
                         Some((_, text)) if text == absence(first) => Some(second.clone()),
                         Some((_, text)) if text == absence(second) => Some(first.clone()),

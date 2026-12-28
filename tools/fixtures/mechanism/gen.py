@@ -300,11 +300,14 @@ def m03():
     s_c = complex(load["criterionMw"], load["criterionMvar"])
     o = {"1a": option_result("1a", mho, None, entered_once=(s_c, v_entered))}
     o["1a"]["enteredCriterion"] = True
+    # The options the override does not name (architecture 10.1, item 4).
+    o["1b"] = unavailable("1b", "notAvailable")
+    o["1c"] = unavailable("1c", "notAvailable")
     run = verdict(o, elected="1a")
     derived = dict(locationClass="interconnection", applicationRule=6, cutDeviceIds=["ct-g1"],
                    unitsBehind=["g1"])
     e21 = expect(statusText="Compliant (override)", byOverride=True, application="syncGenerator",
-                 settings=mho.settings(), **run, **derived,
+                 settings=mho.settings(), missing=[], **run, **derived,
                  overrideResult={"kind": "calculation", "selfContained": True,
                                  "fields": ["application", "option", "load", "voltageKv"],
                                  "withoutOverride": {"status": "incomplete", "statusCode": "model-error",
@@ -339,7 +342,10 @@ def m03():
         "selfContained, the four entered fields and the outcome without the override (Incomplete, model-error, "
         "with the Error no-gsu-on-path), and the element lists override:r-g1-21. The tool has no value of its "
         "own for the criterion or the voltage here, so nothing is compared with the entered values and "
-        "override-less-restrictive is not raised. The same relay without the override is the Incomplete of r-g1-51."
+        "override-less-restrictive is not raised. Options 1b and 1c, which the override does not name, are "
+        "notAvailable with the reason that the override enters every value of the limit for Option 1a only "
+        "(architecture 10.1, item 4); the element has no missing input, and the voltage entered for Option 1a "
+        "is not asked for again. The same relay without the override is the Incomplete of r-g1-51."
     )
     case("m03-self-contained-override-without-gsu",
          "A unit with no transformer of role gsu on its path: Incomplete without an override, 'Compliant (override)' with a self-contained override",

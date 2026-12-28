@@ -178,7 +178,7 @@
                 "kind": "calculation",
                 "application": "asyncGenerator",
                 "reason": "Fixture: rows of the generating unit chosen by the entity.",
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01"
               }
             }

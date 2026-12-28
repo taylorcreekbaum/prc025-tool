@@ -19,7 +19,7 @@
     "revision": "B",
     "studyDate": "2026-01-15",
     "preparedBy": {
-      "name": "A. Engineer",
+      "name": "A. Reviewer",
       "title": "Protection Engineer",
       "date": "2026-01-15"
     },
@@ -38,7 +38,7 @@
         "revision": "A",
         "date": "2025-06-01",
         "description": "First issue",
-        "by": "A. Engineer"
+        "by": "A. Reviewer"
       }
     ],
     "notes": "Sample data."
@@ -98,7 +98,7 @@
         "e51u"
       ],
       "reference": "One-line E-001, sheet 3",
-      "by": "A. Engineer",
+      "by": "A. Reviewer",
       "date": "2026-01-15"
     },
     {
@@ -107,7 +107,7 @@
       "statement": "The capabilities are those of the 2025 submission.",
       "appliesTo": [],
       "reference": "",
-      "by": "A. Engineer",
+      "by": "A. Reviewer",
       "date": "2026-01-15"
     }
   ],
@@ -121,9 +121,9 @@
     }
   ],
   "confirmation": {
-    "by": "A. Engineer",
+    "by": "A. Reviewer",
     "date": "2026-01-20",
-    "fingerprint": "542de87e0d7917a790290e86608796ea35710e12734e772410d4238ffc664e1f",
+    "fingerprint": "95041939290db589e1c623e1f90e177f66e15564f82b464d4fd7fda1e91fd68e",
     "engineVersion": "0.1.0",
     "states": [
       "g1",
@@ -866,7 +866,7 @@
               "statementType": null,
               "reason": "Relay 21G of the unit protection: the unit rows apply.",
               "reference": "Drawing E-110",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [
@@ -972,7 +972,7 @@
               "statementType": null,
               "reason": "Transformer backup protection; criterion from the planning study.",
               "reference": "Calculation C-204",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],
@@ -1031,7 +1031,7 @@
               "statementType": null,
               "reason": "Reshaped characteristic evaluated with the relay manufacturer's tool.",
               "reference": "Calculation C-311",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],
@@ -1112,7 +1112,7 @@
               "statementType": "schemeCannotTripOnLossOfComms",
               "reason": "Supervisory element of a blocking scheme that cannot trip for loss of the channel.",
               "reference": "Logic diagram L-20",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],
@@ -1232,7 +1232,7 @@
               "statementType": "doesNotTripGenerator",
               "reason": "Trips the auxiliary bus feeder only.",
               "reference": "Logic diagram L-12",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],
@@ -1293,7 +1293,7 @@
               "statementType": "notLoadResponsive",
               "reason": "Entered for the time-current plot only; ground element.",
               "reference": "Settings file R1-2025-06, group 1",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],
@@ -1360,7 +1360,7 @@
               "statementType": null,
               "reason": "Out of service since the relay replacement; kept for the record.",
               "reference": "Work order WO-5120",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],
@@ -1434,7 +1434,7 @@
               "statementType": "transmissionLine",
               "reason": "Relay of the networked line L1, which is not used exclusively to export energy.",
               "reference": "One-line E-001",
-              "by": "A. Engineer",
+              "by": "A. Reviewer",
               "date": "2026-01-15"
             },
             "simulations": [],

@@ -200,7 +200,7 @@
                 "kind": "ownEvaluation",
                 "reason": "Fixture: reach of the element checked against the auxiliary load by the entity",
                 "reference": "Fixture calculation C-1",
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01"
               }
             }

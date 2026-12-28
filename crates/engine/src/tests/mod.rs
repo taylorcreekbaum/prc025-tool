@@ -1699,6 +1699,69 @@ fn invalid_project(text: &str) -> String {
     }
 }
 
+/// A refused value in a long list is found by halving the list
+/// (architecture 20.2, the path of a refused value): the file is read
+/// again about ten times for 500 elements, not once for every element,
+/// and the first of two elements with the same wrong value is the one
+/// named.
+#[test]
+fn a_refused_value_in_a_long_list_is_found_by_halving() {
+    // The number of readings.
+    for (count, holder) in [(500, 499), (500, 0), (1, 0), (7, 3)] {
+        let readings = std::cell::Cell::new(0);
+        let needed = crate::migrate::parts_needed(count, |keep| {
+            readings.set(readings.get() + 1);
+            keep > holder
+        });
+        assert_eq!(needed, Some(holder + 1));
+        assert!(readings.get() <= 11, "{count}: {} readings", readings.get());
+    }
+    // The failure is not in the parts, or not there at all.
+    assert_eq!(crate::migrate::parts_needed(5, |_| true), Some(0));
+    assert_eq!(crate::migrate::parts_needed(5, |_| false), None);
+
+    // A relay of 500 elements with a wrong value in the last, and in the
+    // last two.
+    let mut project = serde_json::to_value(samples::full_project()).unwrap();
+    let relay = (project["nodes"].as_array().unwrap().iter())
+        .position(|node| node["component"]["type"] == json!("relay"))
+        .expect("a relay");
+    let element = project["nodes"][relay]["component"]["elements"][0].clone();
+    let many: Vec<Value> = (0..500)
+        .map(|index| {
+            let mut copy = element.clone();
+            copy["id"] = json!(format!("e{index}"));
+            copy
+        })
+        .collect();
+    project["nodes"][relay]["component"]["elements"] = json!(many);
+    for first in [499, 498] {
+        for index in first..500 {
+            project["nodes"][relay]["component"]["elements"][index]["direction"] = json!("upward");
+        }
+        let message = invalid_project(&project.to_string());
+        assert!(
+            message.starts_with(&format!(
+                "nodes[{relay}].component.elements[{first}].direction: unknown variant `upward`"
+            )),
+            "{message}"
+        );
+    }
+    // A missing key in the last of them.
+    let mut lacking = project.clone();
+    for index in 498..500 {
+        lacking["nodes"][relay]["component"]["elements"][index]["direction"] =
+            element["direction"].clone();
+    }
+    (lacking["nodes"][relay]["component"]["elements"][499].as_object_mut())
+        .unwrap()
+        .remove("function");
+    assert_eq!(
+        invalid_project(&lacking.to_string()),
+        format!("nodes[{relay}].component.elements[499]: missing field `function`")
+    );
+}
+
 /// Architecture 20.2, step 4: an object is read by its keys. The typed
 /// parser would read one from a list, by the position of the values, and a
 /// value of an enumeration from an object; the loader refuses both, in a
@@ -1819,7 +1882,7 @@ fn a_list_is_not_read_as_an_object() {
         ),
         (
             "confirmation",
-            json!(["A. Engineer", "2026-02-01", "", "", []]),
+            json!(["A. Reviewer", "2026-02-01", "", "", []]),
             "confirmation",
         ),
         (
@@ -13451,7 +13514,7 @@ fn configuration_entries_are_read_as_the_file_states_them() {
             "schemaVersion": 2,
             "operatingConfigurations": configurations,
             "confirmation": {
-                "by": "A. Engineer",
+                "by": "A. Reviewer",
                 "date": "2026-02-01",
                 "fingerprint": "0f",
                 "engineVersion": "0.1.0",
@@ -13509,7 +13572,7 @@ fn configuration_entries_are_read_as_the_file_states_them() {
     assert_eq!(
         loaded.project.confirmation,
         Some(Confirmation {
-            by: "A. Engineer".to_string(),
+            by: "A. Reviewer".to_string(),
             date: "2026-02-01".to_string(),
             fingerprint: "0f".to_string(),
             engine_version: "0.1.0".to_string(),

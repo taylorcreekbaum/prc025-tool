@@ -2436,8 +2436,13 @@ fn option_limits(
     let mut lack = blocked.clone();
     if lack.is_empty() && only_named && !named_by_override {
         lack = Lack::not_available(format!(
-            "Element {}: the arrangement is not supported, and the override supplies what was left open for Option {} only.",
+            "Element {}: {} Option {} only; the tool forms no value of its own for another option.",
             work.name,
+            if ask.read.self_contained {
+                "the override enters every value of the limit, for"
+            } else {
+                "the arrangement is not supported, and the override supplies what was left open for"
+            },
             ask.read.option.as_deref().unwrap_or_default()
         ));
     }
@@ -2766,8 +2771,11 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
         required_everywhere = false;
     }
     // A reason lifted by an override that names an option: the override
-    // supplies what was left open for that option, and for no other.
-    let only_named = names_option && reasons.iter().any(|reason| reason.lifted);
+    // supplies what was left open for that option, and for no other. A
+    // self-contained override names its option in the same way: nothing
+    // of the topology is used (architecture 10.1, item 4, and 16.4).
+    let only_named =
+        names_option && (ask.read.self_contained || reasons.iter().any(|reason| reason.lifted));
 
     let mut options: Vec<OptionLimits> = Vec::new();
     for rows in &rows {
