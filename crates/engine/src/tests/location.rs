@@ -126,19 +126,19 @@ pub(super) fn e51(id: &str, inputs: &[&str]) -> Value {
 }
 
 /// A 67 (time) toward the Transmission system.
-fn e67(id: &str, inputs: &[&str]) -> Value {
+pub(super) fn e67(id: &str, inputs: &[&str]) -> Value {
     let mut element = e51(id, inputs);
     element["direction"] = json!("towardTransmission");
     element
 }
 
 /// A 21 on these current inputs and this voltage input.
-fn e21(id: &str, inputs: &[&str], voltage: &str) -> Value {
+pub(super) fn e21(id: &str, inputs: &[&str], voltage: &str) -> Value {
     json!({ "id": id, "label": id, "function": { "type": "distance" },
         "currentInputs": inputs, "voltageInput": voltage })
 }
 
-fn e51vc(id: &str, inputs: &[&str], voltage: &str) -> Value {
+pub(super) fn e51vc(id: &str, inputs: &[&str], voltage: &str) -> Value {
     json!({ "id": id, "label": id, "function": { "type": "voltageControlled" },
         "currentInputs": inputs, "voltageInput": voltage })
 }

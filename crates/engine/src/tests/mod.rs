@@ -8,6 +8,7 @@ mod basis_doc;
 mod configurations;
 mod confirmation;
 mod contract;
+mod limits;
 mod location;
 mod samples;
 

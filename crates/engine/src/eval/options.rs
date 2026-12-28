@@ -134,7 +134,9 @@ pub(crate) struct OptionLimits {
     /// are those of the governing configuration and are left empty here.
     pub result: OptionResult,
     /// The calculation behind `result.configurations`, one entry for every
-    /// configuration that was calculated, in the same order.
+    /// configuration that was calculated, in the same order; for an
+    /// option evaluated once, its one calculation, with no configuration
+    /// id.
     pub details: Vec<Detail>,
 }
 
