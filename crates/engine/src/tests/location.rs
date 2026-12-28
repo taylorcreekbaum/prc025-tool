@@ -1699,3 +1699,97 @@ fn the_override_as_the_location_reads_it() {
     assert!(!facts.determined.applied && facts.diagnostics.is_empty() && facts.missing.is_empty());
     assert_eq!(row(facts), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)));
 }
+
+// ---------------------------------------------------------------------------
+// The zones and what is listed with the generation behind
+// ---------------------------------------------------------------------------
+
+/// A three-winding GSU with a unit on each low-voltage winding: the
+/// generator zone of an element at one unit ends at the transformer, the
+/// calculation zone holds the zones of both low-voltage windings
+/// (architecture 5.4, item 5, and 8.5).
+#[test]
+fn the_zones_at_a_three_winding_gsu() {
+    let nodes = vec![
+        grid("grid"),
+        ct("cth"),
+        transformer3("t3", "gsu"),
+        ct("ct1"),
+        sync("g1"),
+        ct("ct2"),
+        sync("g2"),
+        relay("r", &["h", "a", "b"], vec![e51("eh", &["h"]), e51("ea", &["a"]), e51("sum", &["a", "b"])]),
+    ];
+    let found = located(&plant(
+        nodes,
+        "grid.t-cth.a cth.b-t3.w1 t3.w2-ct1.a ct1.b-g1.t t3.w3-ct2.a ct2.b-g2.t cth.s~r.h ct1.s~r.a ct2.s~r.b",
+    ));
+    let high = element(&found, "eh");
+    assert_eq!(row(high), (Some(6), Some(C::Interconnection), Some(A::InterconnectionSync)));
+    assert_eq!(ids(&high.units_behind), ["g1", "g2"]);
+    // The cell of the interconnection holds no option with a calculated
+    // voltage: the relevant units are the units behind.
+    assert_eq!(ids(&high.relevant_units), ["g1", "g2"]);
+    let transformers = &high.derivation.as_ref().unwrap().transformers;
+    assert!(transformers.is_empty(), "no transformer between the high side and the grid");
+
+    let low = element(&found, "ea");
+    assert_eq!(row(low), (Some(8), Some(C::GeneratorSide), Some(A::SyncGenerator)));
+    let derivation = low.derivation.as_ref().unwrap();
+    assert_eq!(derivation.zone_unit_ids, ["g1"]);
+    assert_eq!(ids(&low.units_behind), ["g1"]);
+    assert_eq!(ids(&low.calculation_gsus), ["t3"]);
+    assert_eq!(ids(&low.calculation_units), ["g1", "g2"]);
+    assert_eq!(ids(&low.relevant_units), ["g1", "g2"]);
+    assert_eq!(derivation.transformers.len(), 1);
+    let on_path = &derivation.transformers[0];
+    assert_eq!(
+        (on_path.id.as_str(), on_path.relay_side_port.as_str(), on_path.grid_side_port.as_str()),
+        ("t3", "w2", "w1")
+    );
+    let path: Vec<&str> = derivation.path_to_grid.iter().map(|n| n.id.as_str()).collect();
+    assert_eq!(path, ["t3", "cth", "grid"]);
+    // The CTs of two windings of one transformer lie in two voltage
+    // levels: the windings are not joined.
+    assert_eq!(codes(element(&found, "sum")), vec![D::SummedCtsDifferentVoltageLevel]);
+}
+
+/// The reactive devices in the part behind are listed with the generation
+/// behind (architecture 5.6, item 1), and a reactive device beside the
+/// unit ends "the unit alone" (5.4, item 6).
+#[test]
+fn reactive_devices_in_the_part_behind() {
+    let found = located(&with_wires(
+        with_nodes(both_sides(), vec![reactive("rx")]),
+        "rx.t-g1.t",
+    ));
+    let low = element(&found, "el");
+    assert_eq!(ids(&low.reactive_devices), ["rx"]);
+    assert_eq!(row(low), (Some(9), Some(C::GeneratorSide), Some(A::GsuSync)));
+    assert_eq!(ids(&element(&found, "eh").reactive_devices), ["rx"]);
+    // On the high-voltage bus it is behind neither element.
+    let found = located(&with_wires(
+        with_nodes(both_sides(), vec![reactive("rx")]),
+        "rx.t-bh.p2",
+    ));
+    assert!(element(&found, "el").reactive_devices.is_empty());
+    assert!(element(&found, "eh").reactive_devices.is_empty());
+    assert_eq!(row(element(&found, "el")).0, Some(8));
+}
+
+/// What the inputs of an element report: the CTs wired, the ratio as
+/// installed and as programmed, and whether the two differ.
+#[test]
+fn the_inputs_as_reported() {
+    let mut plant_json = both_sides();
+    plant_json["nodes"][2] = ct_of("cth", 1200.0);
+    let found = located(&plant_json);
+    let high = &element(&found, "eh").derivation.as_ref().unwrap().current_inputs;
+    assert_eq!(high.len(), 1);
+    assert_eq!(high[0].input_id, "h");
+    assert_eq!(high[0].sources.len(), 1);
+    assert_eq!(high[0].sources[0].id, "cth");
+    assert!(high[0].mismatch);
+    let low = &element(&found, "el").derivation.as_ref().unwrap().current_inputs;
+    assert!(!low[0].mismatch);
+}

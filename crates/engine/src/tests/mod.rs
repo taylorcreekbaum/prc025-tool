@@ -2,6 +2,7 @@
 //! keys, fingerprint, catalogue consistency and TypeScript export.
 
 mod acceptance;
+mod alterations;
 mod basis;
 mod basis_doc;
 mod configurations;
