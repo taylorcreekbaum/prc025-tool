@@ -221,18 +221,25 @@ fn rated_at(component: &Component, port: Port) -> Option<f64> {
     }
 }
 
-/// The part of the rated voltage by which a bus nominal voltage may differ
+/// The part of the rated voltage by which a nominal voltage may differ
 /// from it before `voltage-level-inconsistent` is raised (architecture
 /// 8.1): 10 %.
 const LEVEL_TOLERANCE: f64 = 0.10;
 
 /// `voltage-level-inconsistent` (architecture 8.1): the nominal voltage of
-/// the bus that gives the nominal voltage of the element differs by more
-/// than 10 % from the rated voltage of a transformer winding or of a
-/// generating unit in its voltage level (section 3.1, item 6). The level
-/// and not the electrical node of the bus is searched: a CT or a breaker
-/// between the bus and the winding is a branch, and ends the node.
-fn level_inconsistent(net: &Net, bus: usize, node: usize, kv: f64, raised: &mut Vec<Diagnostic>) {
+/// the source that gives the nominal voltage of the element, a bus, a line
+/// or a grid symbol, differs by more than 10 % from the rated voltage of a
+/// transformer winding or of a generating unit in its voltage level
+/// (section 3.1, item 6). The level and not the electrical node of the
+/// source is searched: a CT or a breaker between it and the winding is a
+/// branch, and ends the node.
+fn level_inconsistent(
+    net: &Net,
+    source: usize,
+    node: usize,
+    kv: f64,
+    raised: &mut Vec<Diagnostic>,
+) {
     let level = net.reach(&[node], &LEVEL);
     let mut differing: Vec<usize> = Vec::new();
     for (other, _) in level.iter().enumerate().filter(|(_, within)| **within) {
@@ -258,12 +265,12 @@ fn level_inconsistent(net: &Net, bus: usize, node: usize, kv: f64, raised: &mut 
             severity: Severity::Warning,
             code: DiagnosticCode::VoltageLevelInconsistent,
             message: format!(
-                "The nominal voltage of {}, {}, differs by more than 10 % from the rated voltage of {}, at the same voltage level. Check the nominal voltage of the bus and the rated voltages.",
-                net.label(bus),
+                "The nominal voltage of {}, {}, differs by more than 10 % from the rated voltage of {}, at the same voltage level. Check the nominal voltage entered there and the rated voltages.",
+                net.label(source),
                 quantity(kv, Unit::Kv).text,
                 net.labels(&differing)
             ),
-            at: Some(node_ref(net, bus, "component.nominalKv")),
+            at: Some(node_ref(net, source, "component.nominalKv")),
             related: (differing.iter())
                 .map(|position| net.input_ref(*position))
                 .collect(),
@@ -331,9 +338,7 @@ pub(crate) fn nominal_voltage(
                 },
             );
         }
-        if kind == NominalSource::Bus {
-            level_inconsistent(net, position, *node, kv, raised);
-        }
+        level_inconsistent(net, position, *node, kv, raised);
         return Ok(Nominal {
             kv,
             source: kind,
@@ -612,7 +617,7 @@ pub(crate) enum Parallel {
     One,
     /// All ratios are equal by the comparison of section 11.3, item 1: the
     /// smallest of them is the ratio of the GSU in every chain.
-    Equal { smallest: f64 },
+    Equal { smallest: Ratio },
     /// Not all equal: the reason `parallel-gsu`.
     Different,
     /// A ratio cannot be formed: every option lacks what it lacks.
@@ -635,7 +640,7 @@ pub(crate) fn parallel_ratios(
         return Parallel::One;
     }
     let mut lack = Lack::default();
-    let mut ratios: Vec<f64> = Vec::new();
+    let mut ratios: Vec<Ratio> = Vec::new();
     for transformer in gsus {
         let high = net
             .node(*transformer)
@@ -648,16 +653,25 @@ pub(crate) fn parallel_ratios(
                 continue;
             }
             let ratio = in_service_ratio(net, specs, *transformer, port, high, raised);
-            ratios.extend(take(ratio, &mut lack).map(|ratio| ratio.value));
+            ratios.extend(take(ratio, &mut lack));
         }
     }
     if !lack.is_empty() {
         return Parallel::NotFormed(lack);
     }
-    if !ratios_all_equal(&ratios) {
+    let values: Vec<f64> = ratios.iter().map(|ratio| ratio.value).collect();
+    if !ratios_all_equal(&values) {
         return Parallel::Different;
     }
-    match ratios.iter().copied().reduce(f64::min) {
+    // The first of the smallest, in file order.
+    let smallest = (ratios.into_iter()).reduce(|least, ratio| {
+        if ratio.value < least.value {
+            ratio
+        } else {
+            least
+        }
+    });
+    match smallest {
         Some(smallest) => Parallel::Equal { smallest },
         None => Parallel::One,
     }
@@ -738,16 +752,34 @@ pub(crate) fn ratio_chain(
 /// The product of the ratios of a chain (architecture 8.2). Where several
 /// GSU transformers with equal ratios serve the zone, the ratio of the GSU
 /// is the smallest of them (8.5).
-pub(crate) fn chain_product(chain: &Chain, smallest_of_parallel: Option<f64>) -> Result<f64, Lack> {
+///
+/// With the product comes its text for the steps (architecture 9.4, "The
+/// steps shown"): every ratio as its two voltages in service, so that the
+/// product can be followed by hand; a ratio printed with the four
+/// decimals of a number without unit could not.
+pub(crate) fn chain_product(
+    chain: &Chain,
+    smallest_of_parallel: Option<&Ratio>,
+) -> Result<(f64, String), Lack> {
     let mut lack = Lack::default();
     let mut product = 1.0;
+    let mut texts: Vec<String> = Vec::new();
     let last = chain.steps.len().saturating_sub(1);
     for (index, step) in chain.steps.iter().enumerate() {
-        match (&step.ratio, smallest_of_parallel) {
-            (Ok(_), Some(smallest)) if index == last => product *= smallest,
-            (Ok(ratio), _) => product *= ratio.value,
-            (Err(other), _) => lack.add(other),
-        }
+        let used = match (&step.ratio, smallest_of_parallel) {
+            (Ok(_), Some(smallest)) if index == last => smallest,
+            (Ok(ratio), _) => ratio,
+            (Err(other), _) => {
+                lack.add(other);
+                continue;
+            }
+        };
+        product *= used.value;
+        texts.push(format!(
+            "({} / {})",
+            quantity(used.relay_kv, Unit::Kv).text,
+            quantity(used.grid_kv, Unit::Kv).text
+        ));
     }
     if !lack.is_empty() {
         return Err(lack);
@@ -757,7 +789,7 @@ pub(crate) fn chain_product(chain: &Chain, smallest_of_parallel: Option<f64>) ->
             "The product of the ratios in service cannot be represented.".to_string(),
         ));
     }
-    Ok(product)
+    Ok((product, texts.join(" x ")))
 }
 
 // ---------------------------------------------------------------------------
@@ -1013,6 +1045,28 @@ pub(crate) struct Calculated {
     pub flow: (f64, f64),
     /// The power base of the calculation.
     pub base_mva: f64,
+    /// What entered the calculation, for the step `V_ls` (architecture
+    /// 9.4, "The steps shown"): the flow, the impedance on its base and
+    /// the voltage at the high-voltage terminals.
+    pub substitution: String,
+}
+
+/// A per-unit impedance as a step prints it.
+fn impedance_text(z_pu: Complex) -> String {
+    format!(
+        "{} + j {}",
+        quantity(z_pu.re, Unit::PerUnit).text,
+        quantity(z_pu.im, Unit::PerUnit).text
+    )
+}
+
+/// A flow as a step prints it.
+fn flow_text((mw, mvar): (f64, f64)) -> String {
+    format!(
+        "{} + j {}",
+        quantity(mw, Unit::Mw).text,
+        quantity(mvar, Unit::Mvar).text
+    )
 }
 
 /// The calculated voltage at the low-voltage side of the one transformer
@@ -1077,6 +1131,13 @@ pub(crate) fn calculated_voltage(
                     iterations: 0,
                     flow: total,
                     base_mva: two.base_mva,
+                    substitution: format!(
+                        "S = {} on {}, Z = {}, V_hs = {}",
+                        flow_text(total),
+                        quantity(two.base_mva, Unit::Mva).text,
+                        impedance_text(two.z_pu()),
+                        quantity(HIGH_SIDE_PU, Unit::PerUnit).text
+                    ),
                 }),
                 Err(error) => Err(infeasible(raised, format!("{error}."))),
             }
@@ -1143,6 +1204,24 @@ pub(crate) fn calculated_voltage(
                 let (mw, mvar) = flow_of(port);
                 per_unit_power(mw, mvar, base).map(|s_pu| StarBranch { z_pu, s_pu })
             };
+            let substitution = |passes: u32| {
+                format!(
+                    "on {}: Z_{} = {}, Z_{} = {}, Z_{} = {}; S_{} = {}, S_{} = {}; V at {} = {}; {passes} passes",
+                    quantity(base, Unit::Mva).text,
+                    grid_port.name(),
+                    impedance_text(z_g),
+                    relay_port.name(),
+                    impedance_text(z_a),
+                    other.name(),
+                    impedance_text(z_b),
+                    relay_port.name(),
+                    flow_text(flow_of(relay_port)),
+                    other.name(),
+                    flow_text(flow_of(other)),
+                    grid_port.name(),
+                    quantity(HIGH_SIDE_PU, Unit::PerUnit).text
+                )
+            };
             let (a, b) = match (branch(relay_port, z_a), branch(other, z_b)) {
                 (Ok(a), Ok(b)) => (a, b),
                 (Err(error), _) | (_, Err(error)) => {
@@ -1164,6 +1243,7 @@ pub(crate) fn calculated_voltage(
                         iterations: voltages.passes,
                         flow: total,
                         base_mva: base,
+                        substitution: substitution(voltages.passes),
                     })
                 }
                 Err(error) => Err(not_converged(raised, format!("{error}."))),

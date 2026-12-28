@@ -466,6 +466,19 @@ fn table_factor(percent: Option<f64>, what: &str, option: &str) -> Result<f64, L
     table_value(percent, what, option).map(|percent| percent / 100.0)
 }
 
+/// The margin of the asynchronous part of a criterion (architecture 9.4,
+/// "The values of a row"): that of the asynchronous row of the option,
+/// which is refused where the row holds none. Only where the option has
+/// no asynchronous row, for the reactive devices beside synchronous units
+/// under `addAt130Percent` (section 5.6, item 3), it is the 130 % of the
+/// constant.
+pub(crate) fn asynchronous_margin(row: Option<&OptionInfo>) -> Result<f64, Lack> {
+    match row {
+        Some(row) => table_factor(row.margin_percent, "margin", &row.id),
+        None => Ok(ASYNCHRONOUS_MARGIN_PERCENT / 100.0),
+    }
+}
+
 fn mw(value: f64) -> String {
     quantity(value, Unit::Mw).text
 }
@@ -1305,12 +1318,10 @@ fn criterion(
                 net.labels(asynchronous)
             )));
         }
-        let margin = row
-            .and_then(|row| row.margin_percent)
-            .unwrap_or(ASYNCHRONOUS_MARGIN_PERCENT)
-            / 100.0;
+        let margin = take(asynchronous_margin(row), &mut lack);
         let (mut p_a, mut q_a) = (0.0, 0.0);
-        let mut known = true;
+        let mut known = margin.is_some();
+        let margin = margin.unwrap_or_default();
         for unit in asynchronous {
             let value = resource_power(net, &ask.tables.specs, *unit, &mut work.raised);
             match take(value, &mut lack) {

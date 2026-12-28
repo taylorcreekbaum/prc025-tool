@@ -1781,15 +1781,19 @@ same node states another; the two then raise `nominal-voltage-conflict`
 Two sources at one node that differ raise `nominal-voltage-conflict`; the
 order above decides, and among sources of one kind the first in file
 order (section 5.3). `voltage-level-inconsistent` is raised when the
-nominal voltage of the bus that gives the nominal voltage of an element
-differs by more than 10 % of the rated voltage from the rated voltage of a
-transformer winding or of a generating unit in the voltage level of the
-bus (section 3.1, item 6). [Tool] The level is searched and not the
-electrical node of the bus: a CT, a breaker or a line between the bus and
-the winding is a branch and ends the node (section 3.1), so that the node
-alone holds the winding in few drawings. The Warning is raised on every
-element whose nominal voltage is taken from that bus, and names every
-winding and unit that differs. The two codes are raised where an option
+nominal voltage of the source that gives the nominal voltage of an
+element, a bus, a line or a grid symbol, differs by more than 10 % of the
+rated voltage from the rated voltage of a transformer winding or of a
+generating unit in the voltage level of that source (section 3.1, item
+6). [Tool] The value is checked whichever symbol states it: a relay on a
+line usually takes its nominal voltage from the line or from the grid
+symbol, and a wrong value there forms the limit as one on a bus does.
+The level is searched and not the electrical node of the source: a CT, a
+breaker or a line between it and the winding is a branch and ends the
+node (section 3.1), so that the node alone holds the winding in few
+drawings. The Warning is at `component.nominalKv` of the source, is
+raised on every element whose nominal voltage is taken from it, and
+names every winding and unit that differs. The two codes are raised where an option
 of the element reads the nominal voltage (section 17.3, item 2).
 
 *An element evaluated without a split* (outcome `bothSidesReachGrid`,
@@ -2074,7 +2078,14 @@ between transformers.
    - A ratio cannot be formed because an input of section 8.3 is not
      entered. Every option of the element is `missingInputs`, with a
      required missing input at the tap data of that transformer, and the
-     element is `Incomplete` (section 6, rule 5).
+     element is `Incomplete` (section 6, rule 5). No option is examined
+     and none lists a configuration: until the ratios are compared the
+     tool does not know whether it evaluates the arrangement at all (the
+     reason `parallel-gsu`), as with a "not supported" reason that stands
+     (section 10.1, item 1). The ratio of a single GSU that cannot be
+     formed is another case: only the options that read the ratio lack
+     it, and each lists its configurations with `calculated = false`
+     (section 10.1, item 2).
 
 The way forward in both cases is given with the messages of section 1.3:
 one equivalent transformer drawn by the user and recorded as an
@@ -2242,10 +2253,16 @@ and 2); until then the option is `missingInputs`.
 
 None: `missingInputs`; the missing input is at `simulations` of the
 element, whichever of the three would have supplied the result, and
-names the configuration. An entry is usable only when: `maxMvar`,
-`coincidentKv`, `location`, `initialMw`, `reference`, `date` and `case` are
-entered (D7: the provenance includes the case and configuration
-simulated); `location` is the place of the relay (below); `initialMw` is
+names the configuration. An entry that is found for a configuration is
+complete when `maxMvar`, `coincidentKv`, `location`, `initialMw`,
+`reference`, `date` and `case` are entered (D7: the provenance includes
+the case and configuration simulated). A member that is not entered
+makes the option `missingInputs`, and the missing input is at the member
+itself (`simulations[n].maxMvar` of the element,
+`component.fieldForcing.coincidentKv` of the unit), as for a member of a
+UAT measurement (section 9.4): a value that is not entered is never
+reported as a value that cannot be used. A complete entry is usable only
+when: `location` is the place of the relay (below); `initialMw` is
 at least the sum of `MW_c` (section 7, item 6) of the in-service
 synchronous units behind in the configuration (for rule 3: of the unit
 itself); `maxMvar` is above 0 where a synchronous unit behind is in
@@ -2277,11 +2294,13 @@ result of every configuration: an entry of the project that nothing can
 use is not passed over in silence. Where it leaves a configuration
 without a result, the option holds both the missing input at
 `simulations` and this reason, and its state is `missingInputs` by the
-order of section 10.1. An entry that is found for a configuration and
-is not entered completely is not usable either: the Warning is at the
-entry (`simulations[n]` of the element, `component.fieldForcing` of the
-unit) and names what is not entered; a value of it outside its range
-raises `value-out-of-range` at its field (section 19.3). [Tool] The id of a combination is formed from the ids
+order of section 10.1. The Warning of an entry that is found for a
+configuration and cannot be used is at the entry (`simulations[n]` of
+the element, `component.fieldForcing` of the unit) and says why; a value
+of it outside its range raises `value-out-of-range` at its field
+(section 19.3). Where a member is not entered and another shows that
+the entry cannot be used, the option holds both, and its state is
+`missingInputs` by the order of section 10.1. [Tool] The id of a combination is formed from the ids
 of the units in service (section 7, item 8), and an entry is matched
 through every combination a configuration stands for. A stored
 `configurationId` therefore stays valid while the plant has that
@@ -2298,10 +2317,10 @@ of the GSU transformer and remote end of the line are determined by
 simulation" (guidelines, example for Option 14b): the two places have
 different values.
 
-| Options | Required `location` |
+| Options, at a location of the class their application is derived for | Required `location` |
 | --- | --- |
-| 1c, 2c, 7c, 8c, 9c | `generatorBus` |
-| 14b, 15b, 16b | `gsuHighSide` when the high-voltage terminal of a GSU is reached from the cut without passing through a line (below); `remoteEndOfLine` otherwise [Tool] |
+| 1c, 2c, 7c, 8c, 9c (class `generatorSide`) | `generatorBus` |
+| 14b, 15b, 16b (class `interconnection`) | `gsuHighSide` when the high-voltage terminal of a GSU is reached from the cut without passing through a line (below); `remoteEndOfLine` otherwise [Tool] |
 
 [Tool] `Derivation.simulationLocation` follows the class of the location
 and not the options of the cell: `generatorBus` for every element of class
@@ -2309,7 +2328,14 @@ and not the options of the cell: `generatorBus` for every element of class
 class `interconnection`, also where the application has no option with a
 simulated voltage (`interconnectionAsync`, `asyncGenerator`, `gsuAsync`).
 It is empty for every other class and for an element without a *behind*
-(section 8.1; section 16.4, rule 8).
+(section 8.1; section 16.4, rule 8). Where an override selects an
+application of the other side (section 16.4), the required `location` of
+every option of its cell is still that of the class of the location: the
+voltage and the Reactive Power of the criterion are those at the relay,
+so a generator-side option named for a relay on the high side of the GSU
+or on a line takes a result of that place, and a result taken at the
+generator bus, `fieldForcing` of a unit included, is not used for it
+(rule 3 asks for the unit in the voltage level of the relay).
 
 *Reached without passing through a line.* The test is made on *behind*
 (section 5.3), the cut in place, with the branch of every `line` removed.
@@ -2820,7 +2846,11 @@ configuration; a configuration that cannot be calculated is listed with
    with `calculated = true`; one that could not is listed with
    `calculated = false`, without numbers and with the reason in `note`.
    `inServiceBehind` is filled for every configuration that is listed,
-   also one that is not calculated.
+   also one that is not calculated. An option that is not examined lists
+   no configuration: every option of an element with a "not supported"
+   reason that stands, and every option of an element with several GSU
+   transformers in its zone of which a ratio cannot be formed (section
+   8.5); the reason and the missing input are on the option itself.
 3. For an option that is evaluated for the configurations, the numbers
    stand in `configurations`, one outcome for each, and the numbers of the
    `OptionResult` itself are those of the governing configuration (section
@@ -5177,7 +5207,7 @@ Scope of every code:
 | `associated-unit-invalid` | Error | A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice. |
 | `tap-winding-invalid` | Error | A tap changer names a winding port that the transformer does not have. |
 | `detc-and-ltc-same-winding` | Info | A de-energised and an on-load tap changer act on the same winding; the on-load range is used. |
-| `voltage-level-inconsistent` | Warning | The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit at its voltage level. |
+| `voltage-level-inconsistent` | Warning | The nominal voltage of the bus, the line or the grid symbol that gives the nominal voltage of an element differs by more than 10 % from the rated voltage of a transformer winding or generating unit at its voltage level. |
 | `nominal-voltage-conflict` | Warning | Two sources of nominal voltage at one electrical node differ; the order of precedence decides. |
 | `open-device-bounds-element` | Warning | A breaker drawn open that is not a device of the element's own cut has one terminal in the part behind the element and the other outside it; the state with that device closed is not evaluated. |
 | `aggregate-exceeds-device-rating` | Warning | The current of the generation behind a trip unit, without margin, exceeds its sensor rating. |
@@ -5222,7 +5252,7 @@ Scope of every code:
 | `elected-option-not-met-other-option-met` | Warning | The elected option is not met while another available option is met. |
 | `choice-changes-outcome` | Warning | The outcome of an available option of the element, met or not met, differs between the two readings of a compliance choice (the voltage at which a 51V-R pickup is compared; the sum of the capability under Option 5b); the verdict is that of the reading in effect and the message gives the outcome under each. |
 | `restraint-data-not-entered` | Info | A 51V-R element is compared at full restraint voltage and its full restraint voltage or its restraint characteristic is not entered; it is evaluated like a 51 and its pickup at the voltage of the option was not checked. |
-| `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, its Reactive Power is 0 while a synchronous unit is in service, or it names a configuration that is unknown or that is not evaluated for the element. |
+| `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the initial MW is below the Real Power of the configuration, its Reactive Power is 0 while a synchronous unit is in service, or it names a configuration that is unknown or that is not evaluated for the element. |
 | `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
 | `voltage-solution-infeasible` | Warning | The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side, or so close to it that the voltage cannot be calculated reliably. The option is not available. |
@@ -5275,7 +5305,7 @@ item 2).
 | the code `reported-below-nameplate` | `component.reportedMva` of the resource | none |
 | the code `reactive-device-not-in-synchronous-criterion` | the element | the devices left out |
 | the code `nominal-voltage-conflict` | `component.nominalKv` of the source that is used | `component.nominalKv` of the sources that differ |
-| the code `voltage-level-inconsistent` | `component.nominalKv` of the bus | the transformers and units whose rated voltage differs |
+| the code `voltage-level-inconsistent` | `component.nominalKv` of the bus, the line or the grid symbol that gives the nominal voltage | the transformers and units whose rated voltage differs |
 | the code `tap-winding-invalid` | `component.detc.winding` or `component.ltc.winding` of the transformer | none |
 | the code `detc-and-ltc-same-winding` | `component.ltc` of the transformer | `component.detc` of the transformer |
 | the code `typical-xr-out-of-range` | `baseMva` of the impedance: `component.impedance.baseMva`, or `component.z12.baseMva`, `.z13.baseMva`, `.z23.baseMva` | none |

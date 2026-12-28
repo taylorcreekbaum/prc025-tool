@@ -699,7 +699,9 @@ A result is used only when all of this holds:
    de-selected, or one with no unit behind the element in service.
 
 A result that fails one of these is not used and not converted; the option
-then has no result and says why.
+then has no result and says why. A member of item 1 that is not entered
+is asked for as a missing input at that member; a complete result that
+fails item 2, 3 or 4 is reported as entered and not usable.
 
 [Tool; decided by the owner on 2026-12-24] A hybrid element in a
 configuration with the asynchronous resources alone in service (section

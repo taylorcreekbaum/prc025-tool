@@ -1939,6 +1939,44 @@ fn the_nominal_voltage() {
         json!(320.0),
     ));
     assert_eq!(codes(element(&found, "high")), [D::NominalVoltageConflict]);
+    // The same where the nominal voltage comes from a grid symbol or from
+    // a line: the Warning is at the source that is used, whichever symbol
+    // it is.
+    let found = located(&set(
+        unit_plant(),
+        "grid",
+        &["component", "nominalKv"],
+        json!(396.75),
+    ));
+    for id in ["low", "high"] {
+        assert_eq!(
+            diagnostic(&found, id, D::VoltageLevelInconsistent),
+            (
+                Severity::Warning,
+                at("grid", "component.nominalKv"),
+                vec![at("t1", "")]
+            ),
+            "{id}"
+        );
+    }
+    assert!(
+        (voltage(&calculation(&found, "high", "15a")) - 0.85 * 396.75).abs() < 1e-9,
+        "the value entered is used"
+    );
+    let mut on_a_line = synchronous_plant();
+    on_a_line = set(on_a_line, "grid", &["component", "nominalKv"], Value::Null);
+    on_a_line = set(on_a_line, "l1", &["component", "nominalKv"], json!(396.75));
+    let found = located(&on_a_line);
+    assert_eq!(
+        diagnostic(&found, "h51", D::VoltageLevelInconsistent),
+        (
+            Severity::Warning,
+            at("l1", "component.nominalKv"),
+            vec![at("t1", "")]
+        )
+    );
+    let found = located(&set(on_a_line, "l1", &["component", "nominalKv"], json!(345.0)));
+    assert!(raised(element(&found, "h51"), D::VoltageLevelInconsistent).is_none());
     // No nominal voltage at all: a missing input at the bus.
     let none = set(
         set(
@@ -2243,6 +2281,94 @@ fn simulation_not_usable() {
     assert_eq!(availability(&found, "low", "2a"), Availability::Available);
 }
 
+/// The place of a simulation result follows the class of the location
+/// (architecture 8.7), also where an override selects an application of
+/// the other side: the voltage and the Reactive Power of the criterion
+/// are those at the relay. On the high side of the GSU an option of a
+/// generator-side cell takes the result of the high side and refuses one
+/// taken at the generator bus.
+#[test]
+fn the_place_of_a_simulation_under_an_application_of_the_other_side() {
+    let selected = |result: Value| {
+        let plant_json = set_element(
+            unit_plant(),
+            "high",
+            &["elementOverride"],
+            json!({ "kind": "calculation", "application": "gsuSync",
+                "reason": "Relay applied as a GSU relay", "reference": "Record 7",
+                "by": "A. Reviewer", "date": "2026-03-01" }),
+        );
+        located(&set_element(
+            plant_json,
+            "high",
+            &["simulations"],
+            json!([result]),
+        ))
+    };
+    // The result of the high side: used, at its voltage.
+    let found = selected(simulated(440.7, 351.9, "gsuHighSide", 700.0));
+    let facts = element(&found, "high");
+    assert_eq!(
+        facts.derivation.as_ref().unwrap().simulation_location,
+        Some(crate::model::SimulationLocation::GsuHighSide)
+    );
+    let detail = calculation(&found, "high", "8c");
+    assert_eq!(voltage(&detail), 351.9);
+    assert_eq!(value(&detail, "Q_s"), 440.7);
+    // A result taken at the generator bus is at another place.
+    let found = selected(simulated(827.4, 21.758, "generatorBus", 700.0));
+    assert_eq!(
+        availability(&found, "high", "8c"),
+        Availability::InvalidInputs
+    );
+    assert_eq!(
+        diagnostic(&found, "high", D::SimulationNotUsable).1,
+        at("high", "simulations[0]")
+    );
+    // The field-forcing result of the unit is no result for this place:
+    // without an entry on the element the option lacks one.
+    let found = located(&set_element(
+        set_element(
+            unit_plant(),
+            "high",
+            &["elementOverride"],
+            json!({ "kind": "calculation", "application": "gsuSync",
+                "reason": "Relay applied as a GSU relay", "reference": "Record 7",
+                "by": "A. Reviewer", "date": "2026-03-01" }),
+        ),
+        "high",
+        &["simulations"],
+        json!([]),
+    ));
+    assert_eq!(
+        availability(&found, "high", "8c"),
+        Availability::MissingInputs
+    );
+}
+
+/// The margin of the asynchronous part is read from the asynchronous row
+/// of the option (architecture 9.4, "The values of a row"): a row that
+/// holds none is refused, and 130 % stands in for nothing but the missing
+/// row of the reactive devices beside synchronous units.
+#[test]
+fn the_margin_of_the_asynchronous_part_is_read_from_its_row() {
+    let margin = crate::eval::options::asynchronous_margin;
+    let mut row = (crate::catalog::catalog().options.into_iter())
+        .find(|info| info.id == "11")
+        .expect("Option 11");
+    assert_eq!(row.margin_percent, Some(130.0));
+    assert_eq!(margin(Some(&row)).ok(), Some(1.3));
+    row.margin_percent = Some(125.0);
+    assert_eq!(margin(Some(&row)).ok(), Some(1.25));
+    row.margin_percent = None;
+    let refused = margin(Some(&row)).expect_err("a row without a margin");
+    assert_eq!(refused.invalid.len(), 1, "{refused:?}");
+    assert!(refused.invalid[0].contains("Option 11"));
+    assert!(refused.missing.is_empty() && refused.not_available.is_empty());
+    // No asynchronous row: the reactive devices under `addAt130Percent`.
+    assert_eq!(margin(None).ok(), Some(1.3));
+}
+
 /// `typical-xr-out-of-range` (architecture 8.4): the typical X/R of a
 /// transformer beyond the end of the curve; the end value is held and the
 /// Warning says so. The GSU of the examples has 903 MVA.
@@ -2426,6 +2552,21 @@ fn several_gsu_transformers_in_the_zone() {
     let missing = element(&found, "low").all_missing();
     assert_eq!(place(&missing[0].at), at("t2", "component.detc"));
     assert!(missing[0].required);
+    // No option is examined, and none lists a configuration (8.5; 10.1,
+    // item 2): the reason and the missing input are on the option.
+    for option in &element(&found, "low").options {
+        assert!(option.result.configurations.is_empty());
+        assert!(option.details.is_empty());
+        assert!(!option.result.availability_reason.is_empty());
+        assert_eq!(option.result.missing.len(), 1);
+    }
+    // The ratio of a single GSU that cannot be formed: the options that
+    // read it list their configuration, not calculated, with the reason.
+    let found = located(&set(unit_plant(), "t1", &["component", "detc"], Value::Null));
+    let lacking = option(element(&found, "low"), "2a");
+    assert_eq!(lacking.result.configurations.len(), 1);
+    assert!(!lacking.result.configurations[0].calculated);
+    assert!(!lacking.result.configurations[0].note.is_empty());
 }
 
 /// A three-winding GSU with a unit on each low-voltage winding.
@@ -3105,7 +3246,7 @@ fn total(option: &OptionLimits, symbol: &str) -> f64 {
         .sum()
 }
 
-const SECOND_SOURCES: [SecondSource; 20] = [
+const SECOND_SOURCES: [SecondSource; 18] = [
     SecondSource {
         pattern: "syncGenerator component.electedMw",
         rule: "4.1, item 2: without an elected capability the Real Power basis is the reported gross capability, which is never above it",
@@ -3152,28 +3293,6 @@ const SECOND_SOURCES: [SecondSource; 20] = [
                         && raises(new, D::SimulationNotUsable)
                         && no_number_without_it(with, option)
                 })
-        },
-    },
-    SecondSource {
-        pattern: "element simulations[].",
-        rule: "8.7: an entry that is not entered completely is not usable; the option is invalidInputs with simulation-not-usable",
-        holds: |_, _, with, after, new, _| {
-            after.is_some_and(|option| {
-                option.result.availability == Availability::InvalidInputs
-                    && raises(new, D::SimulationNotUsable)
-                    && no_number_without_it(with, option)
-            })
-        },
-    },
-    SecondSource {
-        pattern: "syncGenerator component.fieldForcing.",
-        rule: "8.7: an entry that is not entered completely is not usable; the option is invalidInputs with simulation-not-usable",
-        holds: |_, _, with, after, new, _| {
-            after.is_some_and(|option| {
-                option.result.availability == Availability::InvalidInputs
-                    && raises(new, D::SimulationNotUsable)
-                    && no_number_without_it(with, option)
-            })
         },
     },
     SecondSource {
