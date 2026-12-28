@@ -5,7 +5,8 @@ use crate::basis_record::name_or_id;
 use crate::catalog::DiagnosticCode;
 use crate::model::{Application, Component, ProtectionElement};
 use crate::result::{
-    Diagnostic, FunctionCode, GenerationType, LocationClass, Severity, SplitOutcome,
+    Diagnostic, FunctionCode, GenerationType, InputRef, LocationClass, RefTarget, Severity,
+    SplitOutcome,
 };
 
 use super::location::{element_ref, Device, Location};
@@ -30,6 +31,10 @@ pub(crate) struct Classified {
     /// `two-gsu-in-series`, in the order raised.
     pub diagnostics: Vec<Diagnostic>,
 }
+
+/// The message of `no-grid-node` (architecture 6, row 2): the same on every
+/// element it concerns and for the study.
+pub(crate) const NO_GRID_NODE: &str = "The project has protective elements and no grid symbol. Place a grid symbol where the plant meets the Transmission system.";
 
 /// The generation type of a set of units (architecture 5.6, item 2).
 pub(crate) fn generation_type(net: &Net, units: &[usize]) -> Option<GenerationType> {
@@ -91,16 +96,21 @@ pub(crate) fn classify(
                         ),
                     )
                 } else {
-                    (
-                        DiagnosticCode::NoGridNode,
-                        "The project has protective elements and no grid symbol. Place a grid symbol where the plant meets the Transmission system.".to_string(),
-                    )
+                    (DiagnosticCode::NoGridNode, NO_GRID_NODE.to_string())
                 };
                 decided.diagnostics.push(Diagnostic {
                     severity: Severity::Error,
                     code,
                     message,
-                    at: (code == DiagnosticCode::NoPathToTransmission).then(at),
+                    at: Some(if code == DiagnosticCode::NoGridNode {
+                        InputRef {
+                            target: RefTarget::Project,
+                            path: "nodes".to_string(),
+                            ..InputRef::default()
+                        }
+                    } else {
+                        at()
+                    }),
                     related: Vec::new(),
                 });
             }
@@ -203,11 +213,7 @@ pub(crate) fn classify(
 }
 
 /// `two-gsu-in-series` (architecture 5.5, further rule 3).
-fn two_gsu_in_series(
-    element: &str,
-    units: &str,
-    at: crate::result::InputRef,
-) -> Diagnostic {
+fn two_gsu_in_series(element: &str, units: &str, at: InputRef) -> Diagnostic {
     Diagnostic {
         severity: Severity::Error,
         code: DiagnosticCode::TwoGsuInSeries,

@@ -109,6 +109,11 @@ pub(crate) struct Location {
     /// The voltage input with its VT (5.7), where the element names one or
     /// needs one.
     pub voltage_input: Option<InputUse>,
+    /// The inputs of the relay that the element reads, by their positions
+    /// in `Relay.inputs`: its current inputs, then its voltage input.
+    pub inputs_read: Vec<usize>,
+    /// The VTs wired to its voltage input, by position.
+    pub vts: Vec<usize>,
     /// The devices of the cut (5.2), in file order: the CTs of the inputs,
     /// or the breaker of a trip unit. Listed also where the cut could not
     /// be made.
@@ -267,7 +272,6 @@ fn connection_text(connection: Option<CtConnection>) -> &'static str {
 /// The section 5 facts of one element (architecture 5.1 to 5.7).
 pub(crate) fn locate(
     net: &Net,
-    equipment: &Equipment,
     leads: &NeutralLeads,
     device: &Device,
     element: &ProtectionElement,
@@ -293,7 +297,7 @@ pub(crate) fn locate(
     if found.cut_made {
         make_cut(net, leads, &mut found);
         two_sides(net, &mut found);
-        part_behind(net, equipment, &mut found);
+        part_behind(net, &mut found);
         paths(net, &mut found);
     }
     if let Some(relay) = device.relay {
@@ -368,6 +372,8 @@ fn current_inputs(
             }
         }
     }
+
+    found.inputs_read = inputs.clone();
 
     // Items 2 and 3: the CTs of every input.
     let mut connections: Vec<CtConnection> = Vec::new();
@@ -775,7 +781,7 @@ fn two_sides(net: &Net, found: &mut Location) {
 
 /// 5.4, items 3 and 6: the part behind with its three tests, the reactive
 /// devices in it, and the breakers drawn open on its boundary.
-fn part_behind(net: &Net, equipment: &Equipment, found: &mut Location) {
+fn part_behind(net: &Net, found: &mut Location) {
     if !found.has_behind {
         return;
     }
@@ -845,7 +851,6 @@ fn part_behind(net: &Net, equipment: &Equipment, found: &mut Location) {
             levels.get(node).copied().flatten()
         })
         .collect();
-    let _ = equipment;
 }
 
 fn push_once(list: &mut Vec<usize>, position: usize) {
@@ -1075,6 +1080,8 @@ fn voltage_input(
         return;
     };
     let vts = net.sources(device.position, input);
+    found.inputs_read.push(input);
+    found.vts = vts.clone();
     let first = (vts.first()).and_then(|vt| match net.node(*vt).map(|node| &node.component) {
         Some(Component::Vt(vt)) => Some(vt),
         _ => None,

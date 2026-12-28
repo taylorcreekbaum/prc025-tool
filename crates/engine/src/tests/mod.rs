@@ -1,6 +1,7 @@
 //! Contract tests: defaults, serde round trips, file migration, unknown
 //! keys, fingerprint, catalogue consistency and TypeScript export.
 
+mod acceptance;
 mod basis;
 mod basis_doc;
 mod configurations;

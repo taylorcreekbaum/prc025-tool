@@ -34,6 +34,7 @@ pub mod catalog;
 mod catalog_basis;
 mod configurations;
 mod confirmation;
+mod eval;
 mod fingerprint;
 pub mod migrate;
 pub mod model;

@@ -227,8 +227,9 @@ pub(crate) struct Net<'a> {
 
 /// One end of an edge as the diagram resolves it.
 enum End {
-    /// The node or the port does not exist.
-    Dangling(String),
+    /// The node or the port does not exist: what is named, and the node
+    /// where it exists and only the port does not.
+    Dangling(String, Option<usize>),
     /// A terminal, by its index.
     Power(usize, usize),
     /// A signal port of the node at this position.
@@ -443,11 +444,12 @@ impl<'a> Net<'a> {
     /// One end of an edge (architecture 3.3, row 1): the terminal or the
     /// signal port it names, or what does not exist.
     fn end(&self, end: &PortRef) -> End {
+        let missing = || format!("node \"{}\", which does not exist", end.node);
         let Some(position) = self.position(&end.node) else {
-            return End::Dangling(format!("node \"{}\", which does not exist", end.node));
+            return End::Dangling(missing(), None);
         };
         let Some(node) = self.node(position) else {
-            return End::Dangling(format!("node \"{}\", which does not exist", end.node));
+            return End::Dangling(missing(), None);
         };
         if let Some(port) = power_port(&node.component, &end.port) {
             if let Some(terminal) = self.terminal(position, port) {
@@ -457,11 +459,14 @@ impl<'a> Net<'a> {
         if let Some(port) = signal_port(&node.component, &end.port) {
             return End::Signal(position, port);
         }
-        End::Dangling(format!(
-            "port \"{}\", which {} does not have",
-            end.port,
-            name_or_id(&node.name, &node.id)
-        ))
+        End::Dangling(
+            format!(
+                "port \"{}\", which {} does not have",
+                end.port,
+                name_or_id(&node.name, &node.id)
+            ),
+            Some(position),
+        )
     }
 
     /// Reads the edges in file order: joins the terminals of the power
@@ -478,7 +483,7 @@ impl<'a> Net<'a> {
                 ..InputRef::default()
             });
             let position_of = |end: &End| match end {
-                End::Dangling(_) => None,
+                End::Dangling(_, position) => *position,
                 End::Power(position, _) | End::Signal(position, _) => Some(*position),
             };
             let nodes: Vec<usize> = [&from, &to].into_iter().filter_map(position_of).collect();
@@ -504,7 +509,7 @@ impl<'a> Net<'a> {
                 });
             };
             match (&from, &to) {
-                (End::Dangling(what), _) | (_, End::Dangling(what)) => defect(
+                (End::Dangling(what, _), _) | (_, End::Dangling(what, _)) => defect(
                     DiagnosticCode::EdgeDangling,
                     format!("Edge \"{}\" names {what}. It joins nothing.", edge.id),
                 ),
