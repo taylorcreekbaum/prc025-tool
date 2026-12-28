@@ -5931,6 +5931,511 @@ fn ray_next_to_a_side_of_a_quadrilateral_or_a_blinder_keeps_its_digits() {
 }
 
 #[test]
+fn forward_end_next_to_the_origin_is_formed_from_the_entered_sum() {
+    // Architecture 12.1 and 12.2: in the form `diameterAndOffset` the
+    // forward end Z_F is the sum of the two entered numbers, converted
+    // once. Where the offset nearly cancels the diameter, Z_F lies next to
+    // the origin, and a ray that leaves the circle there has a reach of
+    // sqrt(Z_F x |Z_R|) and less. Formed as the sum of the two converted
+    // lengths, Z_F carried their rounding, some `1e-9` of itself in these
+    // examples, and the reach half of it: more than the one part in
+    // `10^12` of architecture 10.2, with no bound of the kernel over it.
+    //
+    // Expected values: own calculation with 100-digit decimals on the
+    // entered doubles (the doubles as they are, the factor included).
+
+    // A mho of 12.000001 with the offset -12 and the factor 1/3: Z_F is
+    // 3.3333333308386650e-7 ohm in front of the origin. Along the line at
+    // the maximum torque angle the reach is Z_F itself; the sum of the two
+    // converted lengths gave 3.3333333249174757e-7.
+    let s = mho_diameter(12.000_001, -12.0, 85.0);
+    let c = characteristic(&s, 0.333_333_333_333_333_3).unwrap();
+    let zf = 3.333_333_330_838_665e-7;
+    assert_close(c.ray_test(at(85.0)).unwrap().reach, zf, 2.0e-22);
+    // At -5 degrees, a right angle to that line: exact reach
+    // 0.001154700537947162 ohm. 0.001154700536921582 was computed, and the
+    // limit 0.0011547005375 ohm, below the exact reach, was met.
+    let exact = 1.154_700_537_947_162e-3;
+    let cmp = c.compare_with_limit(at(-5.0), 1.154_700_537_5e-3).unwrap();
+    assert_close(cmp.ray.reach, exact, 4.0 * f64::EPSILON * 4.0);
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    assert!(cmp.margin_percent < -3.0e-8, "{cmp:?}");
+    // The plain circle of architecture 12.3 is drawn from the same Z_F: a
+    // limit 4 parts in 10^10 below Z_F is not met by it, one as far above
+    // is.
+    assert!(c.is_reshaped(at(85.0), zf * (1.0 - 4.0e-10)).unwrap());
+    assert!(!c.is_reshaped(at(85.0), zf * (1.0 + 4.0e-10)).unwrap());
+
+    // A lens with its tip next to the origin: diameter 3.20005, offset
+    // -3.2, comparator angle 45 degrees, factor 1.5. Exact reach at -150
+    // degrees 0.018920707068137202 ohm; 0.018920707068025483 was computed
+    // and the limit 0.0189207070681372 ohm met.
+    let s = lens_diameter(3.200_05, -3.2, 75.0, 45.0);
+    let c = characteristic(&s, 1.5).unwrap();
+    let cmp = c
+        .compare_with_limit(at(-150.0), 0.018_920_707_068_137_2)
+        .unwrap();
+    assert_close(cmp.ray.reach, 0.018_920_707_068_137_202, 2.0e-15);
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+
+    // Z_F just behind the origin: diameter 351.590915193916, offset
+    // -351.59091519687996, factor 0.3, with the load region beyond R =
+    // 2.845e-6 x 0.3 ohm. On the ray at -0.0597 degrees the element
+    // operates, in exact arithmetic, from 8.5348611750e-7 ohm to the
+    // front of the load region at 8.5348622739e-7 ohm. With the rounded
+    // Z_F the circle ended before the front, no interval was found, the
+    // reach was 0 and the limit 8.534862273900316e-7 ohm, one part in
+    // 10^12 above the exact reach, was met with a margin of 100 %.
+    let s = with_resistive(
+        mho_diameter(351.590_915_193_916, -351.590_915_196_879_96, 90.0),
+        2.844_952_547_272_973_5e-6,
+        34.737_2,
+    );
+    let c = characteristic(&s, 0.3).unwrap();
+    let cmp = c
+        .compare_with_limit(at(-0.059_693_505_332_688_8), 8.534_862_273_900_316e-7)
+        .unwrap();
+    assert_eq!(cmp.ray.intervals.len(), 1, "{cmp:?}");
+    // The near end is a crossing with the circle, right to the bound of
+    // 16 units in the last place of the 105.5 ohm of the diameter; the far
+    // end is the front of the load region.
+    let bound = 16.0 * f64::EPSILON * 105.477_274_558_174_8;
+    assert_close(cmp.ray.intervals[0][0], 8.534_861_174_995_953e-7, bound);
+    assert_close(cmp.ray.reach, 8.534_862_273_891_784e-7, 1.0e-21);
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+
+    // The form with the forward reach has no such sum: Z_F is the reach.
+    // Both forms of one circle still agree where the entered numbers are
+    // the same circle exactly.
+    let forward = characteristic(&mho(0.25, 1.75, 85.0), 3.0).unwrap();
+    let diameter = characteristic(&mho_diameter(2.0, -1.75, 85.0), 3.0).unwrap();
+    for theta in [-5.0, 0.0, 58.7, 85.0, 170.0, -95.0] {
+        assert_eq!(
+            forward.ray_test(at(theta)).unwrap(),
+            diameter.ray_test(at(theta)).unwrap(),
+            "{theta}"
+        );
+    }
+}
+
+#[test]
+fn ray_of_a_turned_characteristic_keeps_its_angle() {
+    // Architecture 12.2, "The plane of the test": the kernel is given the
+    // angle of the limit, the orientation and the angle of the delta CTs
+    // and forms the ray on the characteristic as entered itself, with
+    // nothing of its angle rounded away. A caller that formed `theta -
+    // 180` rounded the angle by up to 1.5e-14 degree; next to the
+    // direction of a blinder or of a side of a quadrilateral the distance
+    // to that line moves by the rounding over the angle between the two,
+    // and no bound of the kernel covers what its caller rounded.
+    //
+    // Expected values: own calculation with 100-digit decimals on the
+    // entered doubles; the ray is the angle of the limit as a double,
+    // minus the turn as a double, and half a turn, all exact.
+
+    // Blinders 0.001 ohm on either side of the origin at 30 degrees,
+    // around a mho of 900 000 ohm. Reversed, with the limit at
+    // -149.9999999 degrees: the ray lies 1e-7 degree from the blinders
+    // and runs into one at 572 961.4117459043 ohm. The angle
+    // -149.99999990000063 - 180 is no double; rounded, it gives
+    // 572 961.2489 ohm, 2.8 parts in 10^7 less.
+    let s = with_blinders(
+        mho(900_000.0, 0.0, 30.0),
+        0.001,
+        30.0,
+        BlinderMeasure::Perpendicular,
+    );
+    let c = built(&s);
+    let theta = -149.999_999_900_000_63;
+    let exact = 572_961.411_745_904_3;
+    let reversed = TestRay::on_reversed(theta);
+    assert_close(c.ray_test(reversed).unwrap().reach, exact, 1.0e-9);
+    let cmp = c
+        .compare_with_limit(reversed, exact * (1.0 - 1.0e-9))
+        .unwrap();
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    assert!(
+        c.compare_with_limit(reversed, exact * (1.0 + 1.0e-9))
+            .unwrap()
+            .met
+    );
+    // The ray at the rounded angle is another ray.
+    let rounded = c.ray_test(at(theta - 180.0)).unwrap().reach;
+    assert!(rounded < exact * (1.0 - 2.0e-7), "{rounded}");
+    // The same blinders under a turn of -30 degrees (delta CTs,
+    // architecture 11.2), as entered, the limit at 1e-7 degree: the ray
+    // at 1e-7 + 30 degrees, exact reach 572 957.7951308232 ohm. The
+    // rounded sum of the two angles gives 572 957.7884 ohm.
+    let theta = 1.0e-7;
+    let exact = 572_957.795_130_823_2;
+    let turned = TestRay::as_entered(theta).turned_by(-30.0);
+    assert_close(c.ray_test(turned).unwrap().reach, exact, 1.0e-9);
+    let cmp = c
+        .compare_with_limit(turned, exact * (1.0 - 1.0e-9))
+        .unwrap();
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    let rounded = c.ray_test(at(theta + 30.0)).unwrap().reach;
+    assert!(rounded < exact * (1.0 - 1.0e-8), "{rounded}");
+
+    // A quadrilateral with sides inclined at 5 degrees, 0.001 ohm of
+    // resistive reach, 8000 ohm of reverse reactive reach. Reversed, with
+    // the limit at 5.0000001 degrees, the ray runs 1e-7 degree from the
+    // sides into the third quadrant and leaves through a side at
+    // 49 936.55806591812 ohm; with the rounded angle 49 936.55097 ohm,
+    // 1.4 parts in 10^7 less.
+    let c = built(&quad(2.0, 8000.0, 0.001, 5.0));
+    let theta = 5.000_000_100_000_008;
+    let exact = 49_936.558_065_918_12;
+    let reversed = TestRay::on_reversed(theta);
+    assert_close(c.ray_test(reversed).unwrap().reach, exact, 1.0e-10);
+    let cmp = c
+        .compare_with_limit(reversed, exact * (1.0 - 1.0e-9))
+        .unwrap();
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    assert!(
+        c.compare_with_limit(reversed, exact * (1.0 + 1.0e-9))
+            .unwrap()
+            .met
+    );
+    let rounded = c.ray_test(at(theta - 180.0)).unwrap().reach;
+    assert!(rounded < exact * (1.0 - 1.0e-7), "{rounded}");
+    // Reversed and turned by 30 degrees, the limit at 35.0000001
+    // degrees: exact reach 49 936.64322299689 ohm; 49 936.63613 ohm with
+    // the angle formed in double precision.
+    let theta = 35.000_000_099_999_84;
+    let exact = 49_936.643_222_996_89;
+    let both = TestRay::on_reversed(theta).turned_by(30.0);
+    assert_close(c.ray_test(both).unwrap().reach, exact, 1.0e-10);
+    let cmp = c.compare_with_limit(both, exact * (1.0 - 1.0e-9)).unwrap();
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    let rounded = c.ray_test(at(theta - 30.0 - 180.0)).unwrap().reach;
+    assert!(rounded < exact * (1.0 - 1.0e-7), "{rounded}");
+
+    // The angle as the kernel holds it: the double nearest to the
+    // difference, what the difference is more than that double, and the
+    // half turn as a fact. 1e-7 + 30 is no double; the two parts give it
+    // back exactly.
+    let ray = super::geom::Ray::of(1.0e-7, -30.0, false);
+    let angle = ray.angle.unwrap();
+    assert_eq!(angle.deg, 30.000_000_1);
+    assert!(angle.rest != 0.0 && angle.rest.abs() <= 16.0 * f64::EPSILON);
+    assert_eq!((angle.deg - 30.0) + angle.rest, 1.0e-7);
+    // Without a turn nothing is left over, and the opposite ray is the
+    // same vector with the other sign.
+    for theta in [58.7, -149.999_999_9, 5.000_000_1, 180.0, 0.0, -90.0, 725.3] {
+        let entered = super::geom::Ray::of(theta, 0.0, false);
+        let opposite = super::geom::Ray::of(theta, 0.0, true);
+        assert_eq!(entered.angle.unwrap().rest, 0.0);
+        assert_eq!(opposite.angle.unwrap().deg, entered.angle.unwrap().deg);
+        assert_eq!(opposite.u.r, -entered.u.r + 0.0, "{theta}");
+        assert_eq!(opposite.u.x, -entered.u.x + 0.0, "{theta}");
+    }
+    // A difference beyond half a turn comes back into (-180, 180].
+    for (theta, turn, expected) in [
+        (170.0, -30.0, -160.0),
+        (-170.0, 30.0, 160.0),
+        (180.0, 180.0, 0.0),
+        (-10.0, 170.0, 180.0),
+        (540.0, -90.0, -90.0),
+    ] {
+        let angle = super::geom::Ray::of(theta, turn, false).angle.unwrap();
+        assert_eq!((angle.deg, angle.rest), (expected, 0.0), "{theta} {turn}");
+    }
+
+    // An angle that is not finite is an error that names it.
+    let not_finite = |argument| DistanceError::Argument {
+        argument,
+        problem: ArgumentProblem::NotFinite,
+    };
+    assert_eq!(
+        c.ray_test(at(f64::NAN)).unwrap_err(),
+        not_finite(Argument::ThetaDeg)
+    );
+    assert_eq!(
+        c.ray_test(at(10.0).turned_by(f64::INFINITY)).unwrap_err(),
+        not_finite(Argument::RotationDeg)
+    );
+    assert_eq!(
+        c.is_reshaped(TestRay::on_reversed(10.0).turned_by(f64::NAN), 1.0)
+            .unwrap_err(),
+        not_finite(Argument::RotationDeg)
+    );
+    assert_eq!(
+        c.compare_with_limit(TestRay::on_reversed(f64::NEG_INFINITY), 1.0)
+            .unwrap_err(),
+        not_finite(Argument::ThetaDeg)
+    );
+}
+
+#[test]
+fn reversed_and_turned_rays_agree_with_the_rule_as_written() {
+    // Architecture 12.1, 11.2 and 12.2: a characteristic turned by the
+    // angle of delta CTs (counter-clockwise) and, reversed, by half a turn
+    // operates at a point of the plane of the test where the
+    // characteristic as entered operates at that point turned back.
+    // Sample points on random rays, as in
+    // `random_valid_characteristics_agree_with_the_rule_as_written`; the
+    // point is turned back here with the sine and cosine of the platform.
+    let mut rng = Lcg(77123);
+    let mut tested = 0;
+    for _ in 0..30000 {
+        let s = random_valid_settings(&mut rng);
+        if s.mta_deg.unwrap() <= 1.0
+            || s.comparator_angle_deg.unwrap() <= 1.0
+            || s.blinders
+                .as_ref()
+                .is_some_and(|b| b.angle_deg.unwrap() <= 1.0)
+        {
+            continue;
+        }
+        let Ok(c) = characteristic(&s, 1.0) else {
+            continue;
+        };
+        tested += 1;
+        for round in 0..8 {
+            let theta = 360.0 * rng.next() - 180.0;
+            let turn_deg = match round % 4 {
+                0 => 0.0,
+                1 => 30.0,
+                2 => -30.0,
+                _ => 360.0 * rng.next() - 180.0,
+            };
+            let reversed = round >= 4;
+            let t = c
+                .ray_test(TestRay {
+                    theta_deg: theta,
+                    reversed,
+                    turn_deg,
+                })
+                .unwrap();
+            let back = theta - turn_deg - if reversed { 180.0 } else { 0.0 };
+            let (sin, cos) = sin_cos(back.to_radians());
+            let margin = 1.0e-7 * c.extent;
+            for _ in 0..40 {
+                let rho = 1.1 * c.extent * rng.next();
+                if t.intervals
+                    .iter()
+                    .flatten()
+                    .any(|e| (rho - e).abs() <= margin)
+                {
+                    continue;
+                }
+                let analytic = t.intervals.iter().any(|i| i[0] <= rho && rho <= i[1]);
+                assert_eq!(
+                    analytic,
+                    as_written(&s, rho * cos, rho * sin),
+                    "{s:?} theta {theta} turn {turn_deg} reversed {reversed} rho {rho}: {t:?}"
+                );
+            }
+        }
+    }
+    assert!(tested > 350, "tested {tested}");
+}
+
+#[test]
+fn ray_on_a_limit_of_the_load_region_in_every_orientation() {
+    // Architecture 12.1 and 12.2: a ray on an angle limit of the load
+    // region is not in it, and the load region turns with the
+    // characteristic. The kernel holds the angle of the ray without
+    // rounding, so the question is answered for the ray itself.
+    //
+    // A mho of 10 ohm with 2 ohm of reverse offset at 85 degrees, the
+    // load region beyond 3 ohm between -20 and 30 degrees. Along the ray
+    // at 30 degrees, 55 degrees from the line of the diameter, the circle
+    // reaches 4 cos(55 deg) + sqrt(16 cos^2(55 deg) + 20) = 7.32 ohm.
+    // Blocked, the reach is 3 ohm.
+    let c = built(&with_arc(mho(10.0, 2.0, 85.0), 3.0, 30.0, -20.0));
+    let open = c.ray_test(at(30.0)).unwrap().reach;
+    assert_close(open, 7.320_62, 1.0e-5);
+    let step = 128.0 * f64::EPSILON; // the last place of 150 degrees
+    let reach = |ray: TestRay| c.ray_test(ray).unwrap().reach;
+    // Reversed: the limit at -150 degrees is on the ray at 30 degrees.
+    assert_eq!(reach(TestRay::on_reversed(-150.0)), open);
+    // One step of the angle outside the limit the ray is not blocked, one
+    // step inside it is. `theta - 180` is no double for either.
+    assert_close(reach(TestRay::on_reversed(-150.0 + step)), open, 1.0e-12);
+    assert_eq!(reach(TestRay::on_reversed(-150.0 - step)), 3.0);
+    // The other limit, at -20 degrees: 160 degrees reversed. The circle
+    // reaches 3.555 ohm there.
+    assert!(reach(TestRay::on_reversed(160.0)) > 3.5);
+    assert!(reach(TestRay::on_reversed(160.0 - step)) > 3.5);
+    assert_eq!(reach(TestRay::on_reversed(160.0 + step)), 3.0);
+
+    // Turned by the angle of delta CTs. 60 - 30 is the limit.
+    assert_eq!(reach(at(60.0).turned_by(30.0)), open);
+    assert_eq!(reach(at(59.0).turned_by(30.0)), 3.0);
+    // 30.1 - 0.1 in doubles is 1.4e-15 degree beyond the limit: not
+    // blocked.
+    assert_close(reach(at(30.1).turned_by(0.1)), open, 1.0e-12);
+    // 29.9 + 0.1 in doubles is 1.4e-15 degree inside the limit, less than
+    // half a unit in the last place of 30 degrees: the angle rounds onto
+    // the limit and is read as on it, the side that cannot make a setting
+    // pass.
+    assert_close(reach(at(29.9).turned_by(-0.1)), open, 1.0e-12);
+    // Clearly inside, it is blocked.
+    assert_eq!(reach(at(29.9).turned_by(-0.099_999_9)), 3.0);
+
+    // Reversed and turned: -150.1 + 0.1 in doubles is 5.7e-15 degree
+    // beyond the limit, -149.9 - 0.1 as much inside it. Reversed, the
+    // rest of the angle is not below the last place of the direction of
+    // the ray, and a ray that is not clear of a limit by more than that
+    // rest is read as on it.
+    assert!(reach(TestRay::on_reversed(-150.1).turned_by(-0.1)) > 6.5);
+    assert!(reach(TestRay::on_reversed(-149.9).turned_by(0.1)) > 6.5);
+    assert_eq!(reach(TestRay::on_reversed(-149.9).turned_by(0.100_000_1)), 3.0);
+    // With the limit one step of its own angle above 30 degrees (3.6e-15
+    // degree), the double the angle of the ray rounds to, turned by half
+    // a turn, is 30 degrees and lies below the limit; the ray itself, at
+    // 30 degrees and 5.7e-15 more, lies beyond it and is not blocked.
+    let above = 30.0 + 16.0 * f64::EPSILON;
+    let c = built(&with_arc(mho(10.0, 2.0, 85.0), 3.0, above, -20.0));
+    let beyond = c
+        .ray_test(TestRay::on_reversed(-150.1).turned_by(-0.1))
+        .unwrap();
+    assert_close(beyond.reach, open, 1.0e-12);
+    // As entered that double is the nearest to the angle of the ray, and
+    // the two doubles are compared as they are: 29.9 + 0.1 rounds to 30
+    // degrees, below this limit, and the ray, 1.4e-15 degree below 30
+    // degrees, is blocked as it is in exact arithmetic.
+    assert_eq!(c.ray_test(at(29.9).turned_by(-0.1)).unwrap().reach, 3.0);
+
+    // The front of a region with a resistive reach is met at
+    // `resistiveReach / cos(angle)` in every orientation: 4 / cos(20 deg).
+    let c = built(&with_resistive(mho(10.0, 2.0, 85.0), 4.0, 30.0));
+    let front = 4.256_711_089_903_648;
+    assert_close(c.ray_test(at(20.0)).unwrap().reach, front, 1.0e-12);
+    assert_close(
+        c.ray_test(TestRay::on_reversed(-160.0)).unwrap().reach,
+        front,
+        1.0e-12,
+    );
+    assert_close(
+        c.ray_test(TestRay::on_reversed(-130.0).turned_by(30.0))
+            .unwrap()
+            .reach,
+        front,
+        1.0e-12,
+    );
+}
+
+#[test]
+fn end_that_a_blinder_or_the_load_region_cuts_is_compared_at_its_outer_end() {
+    // Architecture 12.2, "What double precision cannot tell": every
+    // crossing is moved outward by the bound on its rounding, the end at
+    // which a blinder or the front of the load region cuts the ray
+    // included. A mho of 1 000 000 ohm at 85 degrees: the bound is 16
+    // units in the last place of 1 000 000 ohm, 3.55e-9 ohm, whatever the
+    // reach on the ray.
+    let bound = 16.0 * f64::EPSILON * 1.0e6;
+    let circle = mho(1.0e6, 0.0, 85.0);
+    let cut_at_a_thousandth = [
+        // Blinders upright, 0.001 ohm on either side, the ray along +R.
+        (
+            with_blinders(circle.clone(), 0.001, 90.0, BlinderMeasure::RAxisIntercept),
+            0.0,
+        ),
+        // The load region beyond 0.001 ohm, the ray between its limits.
+        (with_arc(circle.clone(), 0.001, 30.0, -30.0), 10.0),
+        // The load region beyond R = 0.001 ohm, the ray along +R.
+        (with_resistive(circle.clone(), 0.001, 30.0), 0.0),
+    ];
+    for (s, theta) in cut_at_a_thousandth {
+        let c = built(&s);
+        // A limit between the cut as computed and the cut with its bound:
+        // not met, and the element operates at the limit.
+        let cmp = c
+            .compare_with_limit(at(theta), 0.001 + 0.5 * bound)
+            .unwrap();
+        assert_eq!(cmp.ray.reach, 0.001, "{s:?}");
+        assert_eq!(cmp.ray.intervals, vec![[0.0, 0.001]]);
+        assert_eq!(cmp.reach_compared, 0.001 + bound);
+        assert!(!cmp.met && cmp.operates_at_limit, "{s:?} {cmp:?}");
+        assert!(cmp.margin_percent < -1.0e-4, "{cmp:?}");
+        // A limit beyond the bound is met, and the element does not
+        // operate there.
+        let cmp = c
+            .compare_with_limit(at(theta), 0.001 + 3.0 * bound)
+            .unwrap();
+        assert!(cmp.met && !cmp.operates_at_limit, "{s:?} {cmp:?}");
+    }
+}
+
+#[test]
+fn ray_that_meets_nothing_is_compared_at_the_bound_of_a_crossing() {
+    // Architecture 12.2: the reach is compared at the upper end of its
+    // rounding also where the ray meets nothing and `rho_max` is 0. A
+    // circle from 100 000 to 1 000 000 ohm along the line at 85 degrees
+    // and the ray away from it: no interval, and a limit below the 16
+    // units in the last place of 1 000 000 ohm is not met.
+    let bound = 16.0 * f64::EPSILON * 1.0e6;
+    let c = built(&mho_diameter(900_000.0, 100_000.0, 85.0));
+    let cmp = c.compare_with_limit(at(-95.0), 0.5 * bound).unwrap();
+    assert!(cmp.ray.intervals.is_empty() && cmp.ray.reach == 0.0);
+    assert_eq!(cmp.reach_compared, bound);
+    assert!(!cmp.met, "{cmp:?}");
+    assert_eq!(cmp.margin_percent, -100.0);
+    // No part of the ray is in the set the comparison is made on: the
+    // element does not operate at the limit.
+    assert!(!cmp.operates_at_limit, "{cmp:?}");
+    let cmp = c.compare_with_limit(at(-95.0), 3.0 * bound).unwrap();
+    assert!(cmp.met && !cmp.operates_at_limit, "{cmp:?}");
+    assert_eq!(cmp.reach_compared, bound);
+
+    // The same for a quadrilateral and a polygon that the ray misses.
+    for s in [
+        quad(1.0e6, 0.0, 10.0, 90.0),
+        polygon(&[(-10.0, 0.0), (10.0, 0.0), (0.0, 1.0e6)]),
+    ] {
+        let c = built(&s);
+        let bound = 16.0 * f64::EPSILON * c.extent;
+        let cmp = c.compare_with_limit(at(-90.0), 0.5 * bound).unwrap();
+        assert!(cmp.ray.intervals.is_empty(), "{s:?} {cmp:?}");
+        assert!(!cmp.met && cmp.reach_compared >= bound, "{s:?} {cmp:?}");
+        assert!(
+            c.compare_with_limit(at(-90.0), 1.0e-3).unwrap().met,
+            "{s:?}"
+        );
+    }
+}
+
+#[test]
+fn limit_within_the_rounding_of_an_end_is_one_at_which_the_element_operates() {
+    // Architecture 12.2 and 17.5: the comparison and `RxLoadPoint.operates`
+    // read the set of distances with every crossing moved outward by the
+    // bound on its rounding. A limit just beyond the end of an interval
+    // as computed, within that bound, is not met, and the element
+    // operates at it.
+    //
+    // The end of a part of the ray in a circle: a mho of 1 000 000 ohm at
+    // 85 degrees and the ray 0.00001 degree from a right angle to it.
+    // Exact reach 0.17453292519 ohm; the bound is 3.55e-9 ohm.
+    let c = built(&mho(1.0e6, 0.0, 85.0));
+    let bound = 16.0 * f64::EPSILON * 1.0e6;
+    let reach = c.ray_test(at(-4.999_99)).unwrap().reach;
+    assert_close(reach, 0.174_532_925_192_824_65, 0.1 * bound);
+    let cmp = c
+        .compare_with_limit(at(-4.999_99), reach + 0.5 * bound)
+        .unwrap();
+    assert_eq!(cmp.reach_compared, reach + bound);
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    let cmp = c
+        .compare_with_limit(at(-4.999_99), reach + 3.0 * bound)
+        .unwrap();
+    assert!(cmp.met && !cmp.operates_at_limit, "{cmp:?}");
+
+    // The end at a side of a quadrilateral: sides upright, 0.001 ohm on
+    // either side, 1000 ohm high, the ray along +R.
+    let c = built(&quad(1000.0, 0.0, 0.001, 90.0));
+    let bound = 16.0 * f64::EPSILON * c.extent;
+    let cmp = c.compare_with_limit(at(0.0), 0.001 + 0.5 * bound).unwrap();
+    assert_eq!(cmp.ray.reach, 0.001);
+    assert_eq!(cmp.reach_compared, 0.001 + bound);
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    let cmp = c.compare_with_limit(at(0.0), 0.001 + 3.0 * bound).unwrap();
+    assert!(cmp.met && !cmp.operates_at_limit, "{cmp:?}");
+}
+
+#[test]
 fn part_of_a_ray_that_only_rounding_cuts_off_counts_against_the_limit() {
     // A polygon of some 10 ohm that the ray at -14.4044 degrees leaves at
     // 3.0000 ohm and enters again through an edge it meets at 0.003
