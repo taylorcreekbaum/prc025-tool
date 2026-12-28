@@ -15,7 +15,7 @@
 use crate::calc::math;
 
 /// Radians per degree, the double nearest to pi / 180.
-const RAD_PER_DEG: f64 = 0.017453292519943295;
+pub(super) const RAD_PER_DEG: f64 = 0.017453292519943295;
 
 /// `(sin, cos)` of `deg` degrees. `deg` must be finite.
 pub(super) fn sin_cos_deg(deg: f64) -> (f64, f64) {

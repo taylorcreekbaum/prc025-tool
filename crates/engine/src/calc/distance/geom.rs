@@ -14,7 +14,7 @@
 //! every part of a ray is kept twice ([`OnRay`]): as it is computed, and
 //! with every crossing moved outward by the bound on its rounding.
 
-use super::trig::sin_cos_deg;
+use super::trig::{sin_cos_deg, RAD_PER_DEG};
 use super::Point;
 
 /// A closed interval `[lo, hi]` of distances along a ray, `lo <= hi`. `hi`
@@ -147,22 +147,149 @@ impl Axis {
     }
 }
 
+/// The sum of two doubles without its rounding: the double nearest to
+/// `a + b`, and what the sum is more than that double, which is a double
+/// itself (the error-free sum of Knuth: six additions and subtractions, no
+/// condition on the two numbers). Both must be finite and the sum must
+/// not overflow.
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let sum = a + b;
+    let of_b = sum - a;
+    let of_a = sum - of_b;
+    (sum, (a - of_a) + (b - of_b))
+}
+
+/// The angle of a ray of the test in the plane of the characteristic as
+/// entered, with nothing of it rounded away (architecture 12.2, "The
+/// plane of the test").
+///
+/// A characteristic that is turned in the plane of the test, by the angle
+/// of a delta CT conversion or by the half turn of the orientation
+/// *reversed*, is tested as entered along the ray turned back. The angle
+/// of that ray, `theta - turn` and 180 degrees more or less, is seldom a
+/// double. Next to the direction of a blinder, of a side or of a
+/// reactance line the distance to the line is the distance of the line
+/// from the origin over the sine of the small angle between the two, and
+/// the rounding of the angle of the ray, half a unit in the last place of
+/// up to 360 degrees, is any multiple of that small angle. The angle is
+/// therefore held as it is: the double nearest to `theta - turn`, what the
+/// difference is more than that double, and the half turn as a fact.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct RayAngle {
+    /// The double nearest to `theta - turn`, in (-180, 180].
+    pub deg: f64,
+    /// What `theta - turn` is more than `deg`, degrees: itself a double,
+    /// at most half a unit in the last place of `deg` in magnitude, and 0
+    /// where the difference is a double, as it always is without a turn.
+    pub rest: f64,
+    /// The ray points the opposite way: the orientation *reversed* of
+    /// architecture 12.1. The opposite of a direction is exact, so no
+    /// angle is formed for it.
+    pub reversed: bool,
+}
+
+impl RayAngle {
+    /// The angle `theta_deg - turn_deg` and, for `reversed`, the opposite
+    /// direction. Both angles must be finite.
+    fn of(theta_deg: f64, turn_deg: f64, reversed: bool) -> Self {
+        // Each angle is first brought into (-180, 180], which is exact, so
+        // that the rounding of the difference is at most half a unit in the
+        // last place of 360 degrees.
+        let (difference, rest) = two_sum(norm_deg(theta_deg), -norm_deg(turn_deg));
+        // Into (-180, 180] again. The double has become smaller where the
+        // difference was beyond 180 degrees: the rest is added to it and
+        // what that addition rounds away is the rest that is kept, at most
+        // half a unit in the last place of the angle.
+        let (deg, rest) = two_sum(norm_deg(difference), rest);
+        Self {
+            deg: norm_deg(deg),
+            rest,
+            reversed,
+        }
+    }
+
+    /// `rest` in radians: what a sine or a cosine of `deg` is corrected
+    /// with, to first order. The second order is below `1e-31`.
+    fn rest_rad(&self) -> f64 {
+        self.rest * RAD_PER_DEG
+    }
+
+    /// Whether the direction in which the ray points lies strictly between
+    /// the angles `low` and `high`, the two limits of the load region,
+    /// both from -90 to 90 degrees (architecture 12.1: a ray on a limit is
+    /// not between them).
+    ///
+    /// Without a turn and as entered the angle of the ray is the double
+    /// `deg` and the comparison is exact. For the orientation *reversed*
+    /// the half turn is added to `deg` and rounded to the nearest double;
+    /// rounding keeps the order of two numbers, so a double beyond a limit
+    /// comes from an angle beyond it, and an angle that rounds onto the
+    /// limit is read as on it. Where the difference `theta - turn` has a
+    /// rest, the ray must be clear of a limit by more than the rest and
+    /// that rounding together (`slack`: twice the larger of the two, which
+    /// is not less than their sum). Every case errs to the side on which
+    /// the load region does not block.
+    pub(super) fn strictly_between(&self, low: f64, high: f64) -> bool {
+        let pointing = if !self.reversed {
+            self.deg
+        } else if self.deg > 0.0 {
+            self.deg - 180.0
+        } else {
+            self.deg + 180.0
+        };
+        let slack = if self.rest == 0.0 {
+            0.0
+        } else if self.reversed {
+            2.0 * self.rest.abs().max(f64::EPSILON * pointing.abs())
+        } else {
+            2.0 * self.rest.abs()
+        };
+        pointing - low > slack && high - pointing > slack
+    }
+}
+
 /// A ray from the origin.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Ray {
     /// Unit vector along the ray.
     pub u: Point,
-    /// Angle of the ray in (-180, 180], when the ray was given by its angle.
-    pub theta: Option<f64>,
+    /// The angle of the ray, when the ray was given by its angle.
+    pub angle: Option<RayAngle>,
 }
 
 impl Ray {
-    /// The ray at `theta_deg` degrees, which must be finite.
+    /// The ray at `theta_deg` degrees, which must be finite, on the
+    /// characteristic as entered.
     pub(super) fn at(theta_deg: f64) -> Self {
-        let theta = norm_deg(theta_deg);
+        Self::of(theta_deg, 0.0, false)
+    }
+
+    /// The ray on which a characteristic is tested that is turned by
+    /// `turn_deg` degrees counter-clockwise in the plane of the test and,
+    /// for `reversed`, by half a turn more, when the limit lies at
+    /// `theta_deg` degrees in that plane (architecture 12.1, 11.2 and
+    /// 12.2): the ray at `theta_deg - turn_deg` on the characteristic as
+    /// entered, and the opposite ray for `reversed`. Both angles must be
+    /// finite.
+    ///
+    /// The unit vector is that of the double `deg`, turned by the rest of
+    /// the difference to first order and negated for `reversed`. Without
+    /// a turn the rest is 0 and the vector is that of `theta_deg`; the
+    /// opposite vector has the same digits.
+    pub(super) fn of(theta_deg: f64, turn_deg: f64, reversed: bool) -> Self {
+        let angle = RayAngle::of(theta_deg, turn_deg, reversed);
+        let (sin, cos) = sin_cos_deg(angle.deg);
+        let more = angle.rest_rad();
+        let (sin, cos) = (sin + cos * more, cos - sin * more);
+        let u = if reversed {
+            // Adding zero turns a negative zero into a positive one.
+            Point::new(-cos + 0.0, -sin + 0.0)
+        } else {
+            Point::new(cos + 0.0, sin + 0.0)
+        };
         Self {
-            u: unit(theta),
-            theta: Some(theta),
+            u,
+            angle: Some(angle),
         }
     }
 
@@ -170,17 +297,28 @@ impl Ray {
     pub(super) fn along(v: Point) -> Self {
         Self {
             u: v.scaled(1.0 / v.norm()),
-            theta: None,
+            angle: None,
         }
     }
 
     /// `(sin, cos)` of the angle from the ray to `axis`. For a ray given by
     /// its angle they are taken of the difference of the two angles, so
     /// that the reach of a mho through the origin is
-    /// `reach x cos(MTA - theta)` as architecture 12.2 writes it.
+    /// `reach x cos(MTA - theta)` as architecture 12.2 writes it. The rest
+    /// of a turn is taken off to first order, and the opposite ray has
+    /// both with the other sign: `MTA - theta + 180` degrees.
     pub(super) fn angle_to(&self, axis: &Axis) -> (f64, f64) {
-        match self.theta {
-            Some(theta) => sin_cos_deg(axis.deg - theta),
+        match self.angle {
+            Some(angle) => {
+                let (sin, cos) = sin_cos_deg(axis.deg - angle.deg);
+                let more = angle.rest_rad();
+                let (sin, cos) = (sin - cos * more, cos + sin * more);
+                if angle.reversed {
+                    (-sin + 0.0, -cos + 0.0)
+                } else {
+                    (sin, cos)
+                }
+            }
             None => (self.u.cross(axis.e), self.u.dot(axis.e)),
         }
     }
@@ -425,9 +563,10 @@ impl Strip {
     /// an angle of at least 26 degrees. The sine is right to a few units
     /// in its own last place either way.
     fn sine_to(&self, ray: &Ray) -> f64 {
-        let Some(theta) = ray.theta else {
+        let Some(angle) = ray.angle else {
             return self.n.dot(ray.u).abs();
         };
+        let theta = angle.deg;
         let turned = self.deg - theta;
         let toward = if turned > 90.0 {
             theta + 180.0
@@ -436,7 +575,7 @@ impl Strip {
         } else {
             theta
         };
-        sin_cos_deg(self.deg - toward).0.abs()
+        sin_cos_deg((self.deg - toward) - angle.rest).0.abs()
     }
 
     /// The part of a ray in the strip: from the origin to the line the ray

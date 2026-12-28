@@ -112,8 +112,8 @@ impl LoadRegion {
     /// not in the load region, and a ray at the angle of a limit is not in
     /// it anywhere (architecture 12.1: a boundary counts as operating).
     pub(super) fn blocks_from(&self, ray: &Ray) -> Option<f64> {
-        let between = match ray.theta {
-            Some(theta) => self.negative_deg < theta && theta < self.positive_deg,
+        let between = match ray.angle {
+            Some(angle) => angle.strictly_between(self.negative_deg, self.positive_deg),
             None => self.between_limits(ray.u),
         };
         if !between {
@@ -349,12 +349,12 @@ type BuiltShape = (Shape, f64);
 
 /// `mho` and `lens` (architecture 12.1).
 fn round(settings: &DistanceSettings, lens: bool, problems: &mut Problems) -> Option<BuiltShape> {
-    let reach = problems.length(settings.reach, DistanceField::Reach, REACH);
+    let reach = problems.value(settings.reach, DistanceField::Reach, REACH);
     let offset_range = match settings.offset_form {
         OffsetForm::ForwardReachAndReverseOffset => REVERSE_REACH,
         OffsetForm::DiameterAndOffset => SIGNED_LENGTH,
     };
-    let offset = problems.length(settings.offset, DistanceField::Offset, offset_range);
+    let offset = problems.value(settings.offset, DistanceField::Offset, offset_range);
     let mta = problems.angle(settings.mta_deg, DistanceField::MtaDeg, LINE_ANGLE);
     let comparator = if lens {
         problems.angle(
@@ -368,12 +368,28 @@ fn round(settings: &DistanceSettings, lens: bool, problems: &mut Problems) -> Op
     let (reach, offset, mta_deg, comparator_deg) = (reach?, offset?, mta?, comparator?);
 
     // Signed positions of Z_R and Z_F along the line at MTA, and the length
-    // of the diameter between them. The length is taken from the entered
-    // values without a detour through a difference, so that it is exact
-    // when the diameter itself is entered.
+    // of the diameter between them, each formed from the values as entered
+    // and converted to the ohms of the test once (architecture 12.1). The
+    // length is taken without a detour through a difference, so that it is
+    // exact when the diameter itself is entered.
+    //
+    // In the form `diameterAndOffset` Z_F is the sum of the two entered
+    // numbers. It is added before the conversion: where the offset nearly
+    // cancels the diameter, Z_F lies next to the origin, the sum of the two
+    // doubles is exact, and Z_F keeps all its digits. Added after the
+    // conversion it would carry the rounding of the two products, a unit in
+    // the last place of the diameter, which is any multiple of a Z_F that
+    // small; the crossing of a ray that meets the circle next to the origin
+    // moves with the square root of that error (architecture 12.2).
+    let factor = problems.factor;
     let (zr, zf, chord) = match settings.offset_form {
-        OffsetForm::ForwardReachAndReverseOffset => (-offset, reach, reach + offset),
-        OffsetForm::DiameterAndOffset => (offset, offset + reach, reach),
+        OffsetForm::ForwardReachAndReverseOffset => {
+            let (reach, offset) = (reach * factor, offset * factor);
+            (-offset, reach, reach + offset)
+        }
+        OffsetForm::DiameterAndOffset => {
+            (offset * factor, (offset + reach) * factor, reach * factor)
+        }
     };
     let axis = Axis::at(mta_deg);
     let sum = zf + zr;
