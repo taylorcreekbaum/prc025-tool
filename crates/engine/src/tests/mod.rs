@@ -2641,8 +2641,9 @@ fn codes_are_unique_kebab_case_and_documented() {
 
 /// Hard ranges that keep a value from producing a pass (architecture 14.3,
 /// 11.2 and 16.4, rule 9): a capability multiple is never below 1.0, the
-/// factor of a delta CT conversion is greater than 0, and the numbers of
-/// an override have the ranges of architecture 19.3, item 6.
+/// factor of a delta CT conversion is greater than 0 (from 0.001), and
+/// the numbers of an override have the ranges of architecture 19.3,
+/// item 6.
 #[test]
 fn hard_ranges_exclude_values_that_would_pass() {
     let fields = catalog().fields;
@@ -2655,7 +2656,11 @@ fn hard_ranges_exclude_values_that_would_pass() {
     let multiple = spec("component.capabilityCurve.points[].multiple");
     assert_eq!((multiple.min, multiple.min_inclusive), (Some(1.0), true));
     let factor = spec("deltaCtConversion.factor");
-    assert_eq!((factor.min, factor.min_inclusive), (Some(0.0), false));
+    assert_eq!(
+        (factor.min, factor.min_inclusive, factor.max),
+        (Some(0.001), true, Some(1000.0))
+    );
+    assert!(factor.min.unwrap() > 0.0);
     let angle = spec("deltaCtConversion.angleDeg");
     assert_eq!((angle.min, angle.max), (Some(-180.0), Some(180.0)));
     assert!(angle.min_inclusive && angle.max_inclusive);
@@ -2681,21 +2686,38 @@ fn hard_ranges_exclude_values_that_would_pass() {
         assert_eq!(rule.scope, FieldScope::Element, "{}", rule.path);
         assert_eq!(rule.kind, "", "{}", rule.path);
         assert_eq!(rule.unit, row[1], "{}", rule.path);
-        let range = (rule.min, rule.min_inclusive, rule.max);
-        let written = match row[2] {
-            "not below 0" => (Some(0.0), true, None),
-            "above 0" => (Some(0.0), false, None),
-            "none: either sign" => (None, false, None),
-            other => panic!(
-                "{}: the test does not know the range \"{other}\"",
-                rule.path
-            ),
+        // "A to B": both bounds allowed.
+        let (min, max) = row[2]
+            .split_once(" to ")
+            .unwrap_or_else(|| panic!("{}: the range \"{}\"", rule.path, row[2]));
+        let number = |text: &str| -> f64 {
+            text.parse()
+                .unwrap_or_else(|_| panic!("\"{text}\" is not a number"))
         };
-        assert_eq!(range, written, "{}", rule.path);
+        assert_eq!(
+            (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive),
+            (Some(number(min)), true, Some(number(max)), true),
+            "{}",
+            rule.path
+        );
         assert_eq!(row[3], "none", "{}", rule.path);
         assert_eq!((rule.usual_min, rule.usual_max), (None, None));
         assert!(rule.allowed.is_empty());
     }
+    // The bounds of an override are those of every power and every
+    // voltage of the plant (item 6), and the Real Power of a criterion is
+    // not below 0, its Reactive Power of either sign (16.4, rule 9).
+    let range = |path: &str| (spec(path).min.unwrap(), spec(path).max.unwrap());
+    assert_eq!(range("elementOverride.load.criterionMw"), (0.0, 100_000.0));
+    assert_eq!(
+        range("elementOverride.load.criterionMvar"),
+        (-100_000.0, 100_000.0)
+    );
+    assert_eq!(
+        range("elementOverride.voltageKv"),
+        range("component.baseKv")
+    );
+    assert_eq!(range("component.nameplateMva").1, 100_000.0);
 }
 
 /// The field rules of an impedance entry are those of the table of
@@ -2930,13 +2952,13 @@ fn distance_field_rules_are_those_of_the_rules() {
         text.parse()
             .unwrap_or_else(|_| panic!("\"{text}\" is not a number"))
     };
-    // "A to B": both bounds allowed. "above A, below B": neither allowed.
+    // "A to B": both bounds allowed. "above A, at most B": A not allowed.
     let hard = |text: &str| -> (f64, bool, f64, bool) {
         if let Some(rest) = text.strip_prefix("above ") {
             let (min, max) = rest
-                .split_once(", below ")
+                .split_once(", at most ")
                 .unwrap_or_else(|| panic!("the test does not know the range \"{text}\""));
-            (number(min), false, number(max), false)
+            (number(min), false, number(max), true)
         } else {
             let (min, max) = text
                 .split_once(" to ")
@@ -2982,7 +3004,9 @@ fn distance_field_rules_are_those_of_the_rules() {
         assert!(rule.allowed.is_empty(), "{path}");
     }
     // What the text of item 10 says of the ranges: every reach is greater
-    // than 0, and no line of a characteristic is parallel to the R axis.
+    // than 0, no inclined side and no blinder is parallel to the R axis,
+    // and the load region holds the R axis, with 90 degrees a setting of
+    // its upper limits.
     for rule in fields.iter().filter(|f| f.kind == "distance") {
         if rule.path.ends_with("each") {
             assert!(rule.min.unwrap() > 0.0, "{}", rule.path);
@@ -2995,7 +3019,262 @@ fn distance_field_rules_are_those_of_the_rules() {
             .unwrap_or_else(|| panic!("no field rule for {path}"));
         assert_eq!((rule.min, rule.max), (Some(1.0), Some(90.0)), "{path}");
     }
-    assert!(flat(section).contains("between `10^-100` and `10^100`"));
+    let range = |path: &str| {
+        let rule = fields
+            .iter()
+            .find(|f| f.path == path)
+            .unwrap_or_else(|| panic!("no field rule for {path}"));
+        (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive)
+    };
+    for path in [
+        "function.loadEncroachment.positiveAngleDeg",
+        "function.loadEncroachment.angleDeg",
+    ] {
+        assert_eq!(range(path), (Some(0.0), false, Some(90.0), true), "{path}");
+    }
+    assert_eq!(
+        range("function.loadEncroachment.negativeAngleDeg"),
+        (Some(-90.0), true, Some(0.0), true)
+    );
+    let text = flat(section);
+    assert!(text.contains("no inclined side and no blinder is parallel to the R axis"));
+    // The range the kernel calculates a characteristic in is the one the
+    // rules name.
+    assert!(text.contains("it lies within `10^-50` to `10^50`"));
+    assert_eq!(crate::calc::distance::MAGNITUDE_RANGE, (1.0e-50, 1.0e50));
+}
+
+/// Every numeric field of the catalogue has both bounds of a hard range,
+/// or a list of its only values, and is in one of the tables of
+/// architecture 19.3: items 6, 8, 9 and 10 (held by the four tests
+/// above) or item 11, whose table this test holds against the catalogue
+/// row by row: scope, type, path, unit, hard range and usual range, in
+/// the order of the catalogue.
+#[test]
+fn every_field_has_both_bounds_and_is_in_a_table_of_the_rules() {
+    let fields = catalog().fields;
+    for rule in &fields {
+        let both = rule.min.is_some() && rule.max.is_some();
+        assert!(
+            both != !rule.allowed.is_empty(),
+            "{} {}: both bounds or a list of the only values",
+            rule.kind,
+            rule.path
+        );
+        if both {
+            assert!(rule.min.unwrap() < rule.max.unwrap(), "{}", rule.path);
+            assert!(rule.min.unwrap().is_finite() && rule.max.unwrap().is_finite());
+        }
+    }
+
+    // The fields of the other tables.
+    let in_another_table = |f: &crate::catalog::FieldSpec| {
+        let path = f.path.as_str();
+        path.starts_with("elementOverride.")
+            || (f.scope == FieldScope::Node
+                && [".impedance.", ".z12.", ".z13.", ".z23."]
+                    .iter()
+                    .any(|entry| path.contains(entry)))
+            || (f.scope == FieldScope::Element
+                && (path == "function.pickup"
+                    || ["function.curve.", "pickupTolerance.", "timeTolerance."]
+                        .iter()
+                        .any(|prefix| path.starts_with(prefix))))
+            || f.kind == "distance"
+    };
+
+    let section = rules_between("### 19.3 Field rules", "## 20. File format and migration");
+    let rows: Vec<Vec<&str>> = section
+        .lines()
+        .filter(|line| line.starts_with("| `node` | ") || line.starts_with("| `element` | "))
+        .map(cells)
+        .collect();
+    assert_eq!(rows.len(), 60);
+    let number = |text: &str| -> f64 {
+        text.parse()
+            .unwrap_or_else(|_| panic!("\"{text}\" is not a number"))
+    };
+    // One row of the table for each field of the catalogue it names: a
+    // row with several types stands for the same rule in each.
+    let mut written: Vec<(FieldScope, String, String)> = Vec::new();
+    for row in &rows {
+        assert_eq!(row.len(), 6, "{row:?}");
+        let scope = match code_names(row[0])[0] {
+            "node" => FieldScope::Node,
+            "element" => FieldScope::Element,
+            other => panic!("scope {other}"),
+        };
+        let kinds: Vec<&str> = if row[1] == "every type" {
+            vec![""]
+        } else {
+            code_names(row[1])
+        };
+        assert!(!kinds.is_empty(), "{row:?}");
+        let path = code_names(row[2])[0];
+        for kind in kinds {
+            let rule = fields
+                .iter()
+                .find(|f| f.scope == scope && f.kind == kind && f.path == path)
+                .unwrap_or_else(|| panic!("no field rule for {kind} {path}"));
+            assert_eq!(
+                rule.unit,
+                if row[3] == "none" { "" } else { row[3] },
+                "{kind} {path}"
+            );
+            // "A or B": the only values. "A to B": both bounds allowed.
+            // "above A, at most B": A not allowed.
+            if let Some((first, second)) = row[4].split_once(" or ") {
+                assert_eq!(rule.allowed, [number(first), number(second)], "{path}");
+                assert_eq!((rule.min, rule.max), (None, None), "{path}");
+            } else {
+                let (min, min_inclusive, max) = match row[4].strip_prefix("above ") {
+                    Some(rest) => {
+                        let (min, max) = rest.split_once(", at most ").expect("range");
+                        (number(min), false, number(max))
+                    }
+                    None => {
+                        let (min, max) = row[4].split_once(" to ").expect("range");
+                        (number(min), true, number(max))
+                    }
+                };
+                assert_eq!(
+                    (rule.min, rule.min_inclusive, rule.max, rule.max_inclusive),
+                    (Some(min), min_inclusive, Some(max), true),
+                    "{kind} {path}"
+                );
+            }
+            let usual = match row[5] {
+                "none" => (None, None),
+                text => {
+                    let (low, high) = text.split_once(" to ").expect("usual range");
+                    (Some(number(low)), Some(number(high)))
+                }
+            };
+            assert_eq!((rule.usual_min, rule.usual_max), usual, "{kind} {path}");
+            written.push((scope, kind.to_string(), path.to_string()));
+        }
+    }
+    // The table names every field that no other table holds, each once,
+    // and no field of another table.
+    let mut expected: Vec<(FieldScope, String, String)> = fields
+        .iter()
+        .filter(|f| !in_another_table(f))
+        .map(|f| (f.scope, f.kind.clone(), f.path.clone()))
+        .collect();
+    assert_eq!(written.len(), expected.len());
+    let key = |entry: &(FieldScope, String, String)| {
+        (entry.0 == FieldScope::Element, entry.1.clone(), entry.2.clone())
+    };
+    written.sort_by_key(key);
+    expected.sort_by_key(key);
+    assert_eq!(written, expected);
+    // The rows follow the order of the catalogue: each row stands where
+    // the first of its fields stands.
+    let position = |row: &Vec<&str>| {
+        let kind = if row[1] == "every type" {
+            ""
+        } else {
+            code_names(row[1])[0]
+        };
+        let path = code_names(row[2])[0];
+        fields
+            .iter()
+            .position(|f| f.kind == kind && f.path == path)
+            .expect("a field of the catalogue")
+    };
+    let positions: Vec<usize> = rows.iter().map(position).collect();
+    assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+}
+
+/// The factor that converts a distance setting to primary ohms
+/// (architecture 11.2) is formed from ratios and bases whose fields have
+/// hard ranges (architecture 19.3, item 11). Whatever is entered inside
+/// those ranges, in every unit of the settings, the factor is an argument
+/// the distance kernel accepts: it lies between `10^-44` and
+/// `5 x 10^42`, inside the range `10^-50` to `10^50` of the kernel, and a
+/// characteristic is built with both ends.
+#[test]
+fn the_factor_of_values_in_range_is_an_argument_the_kernel_accepts() {
+    use crate::calc::distance::{characteristic, MAGNITUDE_RANGE};
+    let fields = catalog().fields;
+    // Smallest and largest value of a field: the ends of its hard range
+    // or of its list of values.
+    let ends = |kind: &str, path: &str| -> (f64, f64) {
+        let rule = fields
+            .iter()
+            .find(|f| f.kind == kind && f.path == path)
+            .unwrap_or_else(|| panic!("no field rule for {kind} {path}"));
+        if rule.allowed.is_empty() {
+            (rule.min.expect("a lower bound"), rule.max.expect("an upper bound"))
+        } else {
+            let least = rule.allowed.iter().copied().fold(f64::INFINITY, f64::min);
+            let most = rule.allowed.iter().copied().fold(0.0, f64::max);
+            (least, most)
+        }
+    };
+    // Quotient and product of two ranges of numbers greater than 0.
+    let over = |a: (f64, f64), b: (f64, f64)| (a.0 / b.1, a.1 / b.0);
+    let times = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0, a.1 * b.1);
+    let input = |name: &str| ends("relay", &format!("component.inputs[].config.{name}"));
+
+    // The symbols of architecture 11.1.
+    let ctr_i = over(ends("ct", "component.primaryA"), ends("ct", "component.secondaryA"));
+    let vtr_i = over(
+        ends("vt", "component.ratioPrimary"),
+        ends("vt", "component.ratioSecondary"),
+    );
+    let ctr_p = over(input("ctPrimaryA"), input("ctSecondaryA"));
+    let vtr_p = input("vtRatio");
+    let base_kv = ends("relay", "component.baseKv");
+    let z_base = over(times(base_kv, base_kv), ends("relay", "component.baseMva"));
+    let k = ends("", "deltaCtConversion.factor");
+    for range in [ctr_i, vtr_i, ctr_p, vtr_p, z_base, k] {
+        assert!(range.0 > 0.0 && range.1.is_finite() && range.0 <= range.1);
+    }
+
+    // Architecture 11.2: relay ohms to primary ohms, then each unit of
+    // the settings to relay ohms.
+    let secondary_ohms = times(k, over(vtr_i, ctr_i));
+    let primary_ohms = times(over(ctr_p, vtr_p), secondary_ohms);
+    let per_unit = times(z_base, primary_ohms);
+    let percent = (per_unit.0 / 100.0, per_unit.1 / 100.0);
+    let close = |value: f64, expected: f64| (value / expected - 1.0).abs() < 1e-9;
+    assert!(close(secondary_ohms.0, 1e-19) && close(secondary_ohms.1, 5e16));
+    assert!(close(primary_ohms.0, 1e-31) && close(primary_ohms.1, 5e28));
+    assert!(close(per_unit.0, 1e-42) && close(per_unit.1, 5e42));
+    assert!(close(percent.0, 1e-44) && close(percent.1, 5e40));
+    let least = percent.0;
+    let most = per_unit.1;
+    assert!(MAGNITUDE_RANGE.0 < least && most < MAGNITUDE_RANGE.1);
+    let text = flat(rules_between(
+        "### 19.3 Field rules",
+        "## 20. File format and migration",
+    ));
+    assert!(text.contains("(between `10^-44` and `5 x 10^42`)"));
+
+    // The kernel builds a characteristic with either end, at both ends of
+    // the range of a reach.
+    let reach = ends("distance", "function.reach");
+    for factor in [least, most, 1.0] {
+        for reach in [reach.0, reach.1] {
+            let settings = DistanceSettings {
+                shape: DistanceShape::Mho,
+                offset_form: OffsetForm::ForwardReachAndReverseOffset,
+                reach: Some(reach),
+                offset: Some(0.0),
+                mta_deg: Some(85.0),
+                ..Default::default()
+            };
+            let built = characteristic(&settings, factor)
+                .unwrap_or_else(|error| panic!("factor {factor}, reach {reach}: {error:?}"));
+            let ray = built.ray_test(85.0).expect("a ray");
+            assert!(
+                (ray.reach / (reach * factor) - 1.0).abs() < 1e-12,
+                "factor {factor}, reach {reach}: {}",
+                ray.reach
+            );
+        }
+    }
 }
 
 #[test]

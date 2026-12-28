@@ -22,11 +22,15 @@ const MAX_DECIMALS: u32 = 6;
 /// in the catalogue: they are formed from ratios, bases, voltages and
 /// ratings, every one of which has a hard range (architecture 19.3, item
 /// 11). A factor formed from values inside those ranges lies between
-/// `1e-48` and `5e42`, a limit between `1e-13` and `1e15` ohms (the test
-/// `the_factor_and_the_limit_of_values_in_range_are_arguments_the_kernel_accepts`
-/// holds this), so no entry in range gives an argument outside this
-/// range. With it and the ranges of architecture 19.3 no product the
-/// kernel forms leaves double precision, a length to the fourth power
+/// `1e-44` and `5e42` (the test
+/// `the_factor_of_values_in_range_is_an_argument_the_kernel_accepts`
+/// holds this), so no entry in range gives a factor outside this range.
+/// A limit is formed along the path, with the ratio of every transformer
+/// on it, and no range of a field bounds it for every plant: a limit
+/// outside this range is refused as [`ArgumentProblem::NotRepresentable`]
+/// and the option is `invalidInputs` (architecture 19.3, item 11). With
+/// this range and the ranges of architecture 19.3 no product the kernel
+/// forms leaves double precision, a length to the fourth power
 /// included.
 pub const MAGNITUDE_RANGE: (f64, f64) = (1.0e-50, 1.0e50);
 
@@ -60,7 +64,8 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// upper end of this bound, and two intervals nearer to each other than
 /// the bound are one (architecture 12.2). Compared with exact arithmetic
 /// on the entered values, the largest error of a reach found was below
-/// two units in the last place of that distance; 16 are taken. For a
+/// three units in the last place of that distance (2.4, over 36 000
+/// reaches with and without a conversion factor); 16 are taken. For a
 /// shape of ordinary proportions this adds some `4e-15` of the reach to
 /// it.
 pub(super) const REACH_ROUNDING: f64 = 16.0 * f64::EPSILON;

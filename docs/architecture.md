@@ -178,9 +178,9 @@ shows says "the user" (owner's addition of 2026-12-20).
 two-winding or three-winding GSU, and relays at the generator terminals, on
 either side of the GSU, on the high-voltage side of a UAT and on the
 Elements that connect the GSU to the Transmission system. An asynchronous
-plant has no UAT unless the user enters one: the loss of its station
-service transformer takes no generating unit out of service, and that
-transformer has the role `other` (section 4.2; owner, 2026-12-24).
+plant has no UAT unless the user enters one: its station service
+transformer normally takes no generating unit out of service when it is
+lost and then has the role `other` (section 4.2; owner, 2026-12-24).
 
 | | Arrangement | Drawn as |
 | --- | --- | --- |
@@ -301,7 +301,9 @@ types are generated from the Rust types with ts-rs):
 
 `evaluate` is deterministic: the same project gives the same evaluation,
 byte for byte, on every platform. The arithmetic that makes this hold is
-that of section 9.4: the four operations and the square root of IEEE 754,
+that of section 9.4: the four operations and the square root of IEEE 754
+with its exact operations (the remainder of a division, the rounding down
+to a whole number),
 every other function from the crate `libm` at the version pinned in
 `Cargo.lock`, and nothing from the mathematics library of the platform.
 
@@ -510,11 +512,11 @@ service, the role is `uat`. Where the loss removes only the reactive
 capability of the station, the standard does not decide, and the user
 selects `uat` or `other`. With the role `uat` the relay at the
 high-voltage terminals is evaluated under Option 13a. Option 13b needs
-generating units named in `associatedUnits` (section 9.4), and a
-condenser is no generating unit (section 4.1, item 6). The user names
-there the generating units that the loss takes out of service, with a
-measurement taken while they ran at their Real Power basis; with no
-unit named Option 13b is `missingInputs` and Option 13a decides.
+the generating units whose auxiliaries the transformer supplies, named
+in `associatedUnits` (section 9.4). A condenser is no generating unit
+(section 4.1, item 6), and its auxiliary transformer supplies the
+auxiliaries of none: Option 13b is `missingInputs` and Option 13a
+decides.
 
 Checks: `two-gsu-in-series`, `no-gsu-on-path` (section 5.5, further rules 2
 and 3), `transformer-role-suspect`
@@ -1967,20 +1969,32 @@ voltage. `VoltageBasis.method` is `exactClosedForm` and
 square root is greater than zero. At zero the two solutions coincide: the
 load is the largest the transformer can carry at that voltage. Beyond it
 the value is negative and there is no solution. [Tool] A voltage is given
-only when the value under the square root is greater than one part in
-`10^12` of `(2 Re A + V_hs^2)^2`. A value at or below that, zero and every
+only when the value under the square root is greater than one part in a
+million of `(2 Re A + V_hs^2)^2`. A value at or below that, zero and every
 negative value included, gives no voltage: `voltage-solution-infeasible`,
 the option is `notAvailable` (fixture
 `m17-load-beyond-the-largest-load-of-the-gsu`). The reason lies in the
-arithmetic (section 9.4). Next to the limit the sign of the computed value is decided by its
-last binary places, and read by its sign alone a load just beyond the
-limit could be given a voltage, and with it an option. The computed value
-differs from the true one by less than two parts in `10^15` of that
-square. With one part in `10^12` no load at or beyond the limit is given
-a voltage, and rounding decides nothing. What is withheld is the voltage
-of a load next to the limit: within 5 parts in `10^13` of it for Real
-Power through a reactance, within a larger part where most of the load is
-Reactive Power toward the system, which supports the voltage.
+arithmetic (section 9.4). The value under the square root is a
+difference, and its computed value differs from the true one by less
+than two parts in `10^15` of that square, whatever its own size. Next to
+the limit two things follow. The sign of the computed value is decided
+by its last binary places, and read by its sign alone a load just beyond
+the limit could be given a voltage, and with it an option. And the root
+of a small value keeps few digits: where the value is one part in
+`10^12` of the square, the voltage is right to 3 parts in `10^10` only,
+which is more than the one part in `10^12` below which section 10.2
+calls two numbers equal, so that rounding could decide an option whose
+limit is formed from that voltage. With one part in a million no load at
+or beyond the limit is given a voltage, and a voltage that is given is
+right to better than one part in `10^12` (3.3 parts in `10^13` at most,
+against exact arithmetic on 60 000 loads just above the bound): rounding
+decides nothing. What is withheld is the voltage of a load next to the
+limit: within 5 parts in 10 million of it for Real Power through a
+reactance, within a larger part where most of the load is Reactive Power
+toward the system, which supports the voltage. For Reactive Power alone
+toward the system the equation has a solution at every load, and no
+voltage is given from about `7 x 10^5 / X` per unit on, a million times
+the rating of the transformer and more, where no plant is.
 
 The value under the square root is computed as
 `V_hs^4 + 4 (Re A x V_hs^2 - (Im A)^2)`. This is the same value, with the
@@ -2499,10 +2513,10 @@ Option 13b is available only when every UAT of the element has
    `missingInputs` (an empty `associatedUnits` is a missing input of kind
    `value` at `component.associatedUnits` of the transformer, needed by
    Option 13b only and therefore not required for a verdict). `expects`
-   reads: "The generating units that the loss of this transformer takes
-   out of service. Option 13b compares the measured current with the
-   output of these units when it was measured. Without a unit named here
-   Option 13b is not calculated and Option 13a decides.";
+   reads: "The generating units whose auxiliaries this transformer
+   supplies. Option 13b uses the measured current only when these units
+   ran at their Real Power basis when it was measured. Without a unit
+   named here Option 13b is not calculated and Option 13a decides.";
 2. `generatorMw >= sum(MW_b of the associated synchronous units) +
    sum(MVA_b x pf of the associated asynchronous resources)`; otherwise
    `invalidInputs` with `measurement-not-usable`.
@@ -2520,9 +2534,7 @@ needs no association. The auxiliary transformer of a synchronous
 condenser that the user entered with the role `uat` (section 4.2) has no
 generating unit of its own: a condenser is a reactive device (section
 4.1, item 6) and cannot be named. `associatedUnits` then stays empty,
-Option 13b is `missingInputs` and Option 13a decides, unless the user
-names the generating units that the loss of the transformer takes out of
-service and enters a measurement taken at their Real Power basis. No
+Option 13b is `missingInputs` and Option 13a decides. No
 other kind of association is introduced (fixture
 `m15-auxiliary-transformer-of-a-synchronous-condenser`). `ElementResult.uats` reports, for every UAT of the
 element, the rating, the measurement, the associated units, their Real
@@ -2539,7 +2551,11 @@ value is not accepted. For an asynchronous resource the basis is
 Numerical policy: IEEE 754 double precision from inputs to limits; exact
 `sqrt(3)`; angles by `atan2`; nothing is rounded before the comparison.
 The four operations and the square root are those of IEEE 754, which every
-platform rounds in the same way. Every other function (logarithm,
+platform rounds in the same way. The remainder of a division and the
+rounding down to a whole number are exact operations of IEEE 754: they
+round nothing, so no platform can differ in them. The engine uses them
+to bring an angle into its range and to count the steps of an outline.
+Every other function (logarithm,
 exponential, sine, cosine, arctangent, hypotenuse) is taken from the crate
 `libm` at the version pinned in `Cargo.lock`, through the one module
 `calc/math.rs` of the engine. Nothing is taken from the mathematics library
@@ -2552,12 +2568,14 @@ is read back unchanged.
 Double precision leaves an error in the last binary place of a value.
 Section 10.2 says when a setting and its limit are equal, section 8.5 when
 the voltage equation has no solution, and section 11.3, item 1, when two
-ratios are equal, so that this error never decides an option.
+ratios are equal, so that this error never decides an option. A voltage
+that section 8.5 gives is right to better than the one part in `10^12`
+of section 10.2.
 Section 12.2 says how the questions of the geometry of a distance
 characteristic are decided that double precision cannot answer: a ray at
 a corner of a polygon, a ray at a tangent of a circle, a polygon without
-area. Each is decided to the side on which the element operates or the
-input is refused.
+area, a reach far smaller than the shape it is cut from. Each is decided
+to the side on which the element operates or the input is refused.
 
 ## 10. Option availability and verdict
 
@@ -2571,8 +2589,8 @@ with them an option that an override elects outside the cell (section
 | --- | --- |
 | `available` | Calculated in every configuration evaluated. |
 | `missingInputs` | At least one input is not entered or one connection is not drawn. `missing` lists each with its field path: a field of the model or, where an override must supply the value, the field of the override (`elementOverride.unitsBehind`, `elementOverride.load`, `elementOverride.voltageKv`; sections 8.8 and 9.4). Every option of an element that is evaluated per configuration is in this state when its relevant groups give more than 256 combinations (section 7, item 9: the missing input is at `operatingConfigurations`), and when an in-service ratio of a GSU transformer of its zone cannot be formed (section 8.5). |
-| `invalidInputs` | The inputs are entered but cannot be used (value out of range, simulation or measurement not usable). `availabilityReason` says which. |
-| `notAvailable` | The option cannot be carried out for this arrangement: no solution of the voltage equations (sections 8.5 and 8.6); a calculated voltage where several GSU transformers serve the generator zone (`parallel-flow-not-determined`, section 8.5); Option 13b on an element without a UAT of its own (section 9.4). Every option of an element is in this state, and none is calculated, while the element has a "not supported" reason that is not lifted (section 16.3): the tool shows no number for an arrangement it does not support. `availabilityReason` says which case applies. |
+| `invalidInputs` | The inputs are entered but cannot be used (value out of range, simulation or measurement not usable, a value formed from entries in range that cannot be represented: section 19.3, item 11). `availabilityReason` says which. |
+| `notAvailable` | The option cannot be carried out for this arrangement: no solution of the voltage equations (sections 8.5 and 8.6); a calculated voltage where several GSU transformers serve the generator zone (`parallel-flow-not-determined`, section 8.5); Option 13b on an element without a UAT of its own (section 9.4); Option 5b in a configuration in which no asynchronous resource behind the element is in service (section 14.4). Every option of an element is in this state, and none is calculated, while the element has a "not supported" reason that is not lifted (section 16.3): the tool shows no number for an arrangement it does not support. `availabilityReason` says which case applies. |
 
 An option is `available` only when it could be calculated for every
 configuration; a configuration that cannot be calculated is listed with
@@ -3083,7 +3101,9 @@ angle `theta`, section 9.4):
    lies in the operating region, its boundary included (section 12.1). It
    is reported as intervals with their end points (`operatingIntervals`).
    Where the ray only touches the region, at a corner of a polygon or as a
-   tangent of a circle, the interval is that one point. A ray that meets
+   tangent of a circle, the interval is that one point. A ray that passes
+   through a corner into the region gives the one interval that ends in
+   the corner, and no point of its own beside it. A ray that meets
    the region in the origin alone gives no interval; `rho_max` is 0 either
    way.
 2. `rho_max` = the largest value of `O`, or 0 when `O` is empty
@@ -3114,13 +3134,17 @@ For a mho through the origin `rho_max = reach x cos(MTA - theta)`, and the
 test is the standard's own [Ex]: `reach < |Z_lim| / cos(MTA - theta)`. The
 worked examples are reproduced.
 
-*What double precision cannot tell.* [Tool; owner, 2026-12-24: the more
-conservative reading] Three questions of the geometry have no reliable
-answer in the last binary place: whether a ray passes through a corner of
-a polygon or beside it, whether a ray touches a circle or passes it, and
-whether the points of a polygon enclose an area. Each is decided with the
-bound on the rounding error of the number that is read, and to the side
-that cannot turn a setting that is not met into one that is met:
+*What double precision cannot tell.* [Tool] Four questions of the
+geometry have no reliable answer in the last binary place: whether a ray
+passes through a corner of a polygon or beside it, whether a ray touches a
+circle or passes it, whether the points of a polygon enclose an area, and
+on which side of its limit a reach lies that is far smaller than the shape
+it is cut from. Each is decided with the bound on the rounding error of
+the number that is read, and to the side that cannot turn a setting that
+is not met into one that is met. The reason is the safety property of the
+tool: a boundary counts on the unfavourable side, as in section 12.1 and
+as in the rule of section 10.2 for a setting equal to its limit (section
+23, point 28).
 
 - a corner whose computed distance from the line of the ray is within the
   rounding of that distance (4 units in the last place of the two products
@@ -3137,12 +3161,39 @@ that cannot turn a setting that is not met into one that is met:
   the magnitudes of its products) encloses no area and is refused (section
   19.3, item 4): the points (0.1, 0.3), (0.2, 0.6) and (0.3, 0.9) lie on
   one line as entered and enclose `7 x 10^-18` square ohms as doubles.
+  The question is asked of the points as entered, in the unit of the
+  settings, and so is the rule that no two edges cross or touch: a corner
+  whose triangle with an edge encloses no area by the same bound lies on
+  the line of that edge. The same points are therefore accepted or
+  refused whatever the ratios of the instrument transformers. A polygon
+  whose points fall together when they are converted to primary ohms is
+  refused in the same way;
+- a distance along the ray is formed from the coordinates of the shape,
+  and its rounding is a few units in the last place of those coordinates,
+  not of the distance. Where the reach is far smaller than the shape (a
+  thin polygon through the origin, a lens with a comparator angle next to
+  1 degree, a ray almost at a right angle to the maximum torque angle of
+  a mho) that is more than the one part in `10^12` of section 10.2, and
+  the computed reach can lie on either side of the limit. The reach is
+  therefore compared at the upper end of its rounding: for the comparison
+  and for the margin, `rho_max` is taken larger by 16 units in the last
+  place of the largest distance from the origin of what the shape is
+  drawn from, which is a point of the shape as set and, for a lens, a
+  point of the two circles it is cut from. The same bound decides where
+  the element operates at the limit itself, and two intervals of `O`
+  nearer to each other than the bound are one interval.
+  `reachAtLoadAngle` and `operatingIntervals` are reported as computed.
+  Against exact arithmetic on the entered values the largest error of a
+  reach found was below 3 of these units. For a shape of ordinary
+  proportions the bound is some 4 parts in `10^15` of the reach: it
+  changes no digit that is shown, and a reach that equals its limit by
+  the rule of section 10.2 still equals it.
 
 These bounds are those of the arithmetic of the engine, about one part in
-`10^15`. They are no tolerance on a setting or on a limit: a ray that
-passes a corner or a circle by more than the bound does not meet it, and
-the rule of section 10.2 stays the only one for a setting equal to its
-limit.
+`10^15` of the numbers the shape is entered with. They are no tolerance
+on a setting or on a limit: a ray that passes a corner or a circle by
+more than the bound does not meet it, and the rule of section 10.2 stays
+the only one for a setting equal to its limit.
 
 `Limit.maxReachAtMta` is reported for a `mho` whose circle contains the
 origin (`Z_R` not in front of the origin and `Z_F` not behind it; a circle
@@ -3297,6 +3348,11 @@ reported as informational.
 equal to 1 by the rule of section 10.2 is at pickup. `TD` is `timeDial`.
 Every field of a curve has a hard range (section 19.3, item 9), and inside
 the ranges every operating time of this section is a finite number.
+[Tool] A time dial of 0 is a setting of some relays and a valid entry.
+Every formula with `TD` then gives 0 s: the element operates without delay
+at every current above pickup, the faster side. It is read like an element
+with a definite time of 0 s: it is not time-delayed, and its time
+tolerance is not read (sections 14.2 and 14.4).
 
 | Family | Operating time in seconds |
 | --- | --- |
@@ -3520,9 +3576,13 @@ never counts as zero: the option is then `missingInputs`. [Tool] A
 configuration is evaluated only with a unit behind the element in service
 (section 7, item 8). Where none of the units in service is an asynchronous
 resource, as can happen under an override, there is no capability to test
-against. The option is `missingInputs` there as well, and is never met
-against the reactive devices alone or against nothing: that would be a
-test which almost every setting passes.
+against, and no field in which the user could enter one. The option is
+then `notAvailable`, whatever else is missing: that configuration is
+listed with `calculated = false`, and `availabilityReason` says that no
+asynchronous resource behind the element is in service in it
+(section 10.1). The option is never met against the reactive devices
+alone or against nothing: that would be a test which almost every
+setting passes.
 A 51V-R is tested with its pickup setting; the choice
 `restrained-overcurrent-voltage` does not act on Option 5b (section 13.1).
 
@@ -4115,9 +4175,10 @@ Rules:
    because its place cannot be checked, so that Options 1c, 2c, 7c, 8c,
    9c, 14b, 15b and 16b are evaluated from an entered `load` and
    `voltageKv` only.
-9. *Hard ranges* (section 19.3): `criterionMw` not below 0;
-   `criterionMvar` of either sign; the two not both 0; `voltageKv` above
-   0. A value outside its range raises `value-out-of-range`, an Error on
+9. *Hard ranges* (section 19.3, item 6): `criterionMw` from 0 to
+   100 000 MW; `criterionMvar` of either sign, from -100 000 to
+   100 000 Mvar; the two not both 0; `voltageKv` from 0.001 to
+   10 000 kV. A value outside its range raises `value-out-of-range`, an Error on
    the element's own record (rule 5 of section 16.1). A component of
    `load` that is not entered is a missing input and is never read as 0
    (section 9.4).
@@ -4682,7 +4743,7 @@ Scope of every code:
 | --- | --- | --- |
 | The element's own record (rule 1a) | `relay-input-unknown`, `element-kind-invalid-for-device`, `ct-not-in-series`, `summed-ct-ratio-mismatch`, `summed-cts-different-voltage-level`, `ct-vt-different-voltage-level`, `voltage-basis-inconsistent`, `direction-invalid-for-location`, `overcurrent-kind-contradicts-curve`, `override-invalid`, `supervised-element-invalid`, `exclusion-8-not-claimable`, `exclusion-not-applicable-to-element` | Every element that has the object in its record is `Incomplete`, `model-error` (rule 5 of section 16.1; `override-invalid`: rule 2). |
 | The derivation (rule 1b) | `generating-unit-not-connected`, `no-grid-node`, `no-path-to-transmission`, `no-gsu-on-path`, `two-gsu-in-series`, `transformer-role-missing`, `transformer-winding-order`, `unit-dependence-invalid`, `no-configuration-with-unit-behind` | The elements of the table above are `Incomplete`, `model-error` (rule 6 of section 16.1), unless a self-contained override sets the Error aside. |
-| A value that only some options use (rule 2) | `elected-below-reported`, `associated-unit-invalid`, `tap-winding-invalid`, `capability-curve-invalid`, `voltage-solution-not-converged` | The options that read the value are `invalidInputs` or `notAvailable`. |
+| A value that only some options use (rule 2) | `elected-below-reported`, `associated-unit-invalid`, `tap-winding-invalid`, `capability-curve-invalid` | The options that read the value are `invalidInputs` or `notAvailable`. |
 | By the place of the input named in `at` | `duplicate-id`, `value-out-of-range`, `edge-dangling`, `edge-kind-mismatch`, `signal-wiring-invalid` | The first of rules 1(a), 2 and 3 that fits the place. A value of an override is on the element's own record. |
 | Warnings and Infos | every other code of the table below | None on a status. |
 
@@ -4767,9 +4828,9 @@ Scope of every code:
 | `simulation-not-usable` | Warning | A simulation result is entered but cannot be used: its location is not the place of the relay, the case is not described, the initial MW is below the Real Power of the configuration, or it names a configuration that is unknown or that is not evaluated for the element. |
 | `measurement-not-usable` | Warning | A unit auxiliary transformer measurement is entered but was taken below the Real Power basis of the associated units. |
 | `typical-xr-out-of-range` | Warning | The MVA used to read the typical X/R curve is outside 2.5 to 500 MVA; the end value is held. |
-| `voltage-solution-infeasible` | Warning | The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side. The option is not available. |
+| `voltage-solution-infeasible` | Warning | The calculated-voltage equations give no voltage for the load of the option: the load is at or beyond the largest the transformer can carry at 0.85 per unit on its high-voltage side, or so close to it that the voltage cannot be calculated reliably. The option is not available. |
 | `parallel-flow-not-determined` | Warning | Several GSU transformers with equal in-service ratios serve the generator bus of the element; the options with a calculated voltage are not evaluated, because the tool does not divide the flow between the transformers, and the other options are. |
-| `voltage-solution-not-converged` | Error | The three-winding voltage iteration did not converge within 200 iterations. |
+| `voltage-solution-not-converged` | Warning | The voltage calculation for the three-winding transformer did not reach a result: the load is at or beyond the largest the transformer can carry at 0.85 per unit at its terminals toward the grid, or close to it. The option is not available. |
 | **Basis record** | | |
 | `basis-note-stale` | Warning | A note of the user on an entry of the basis record was written for another state of that entry, or its entry is no longer in effect; the note is kept and is printed with what it was written for, never as current. |
 | `user-assumption-incomplete` | Warning | An assumption of the user has no statement, no author or no date; it is printed as incomplete. |
@@ -4913,12 +4974,12 @@ of the only allowed values where there is one.
 | custom curve: multiples greater than 1 and strictly increasing, times positive and not increasing; the same for `pointsLower`. A first multiple above 1.1 is allowed and raises `custom-curve-starts-above-pickup` (section 14.1) | `function.curve.points`, `function.curve.pointsLower` |
 | custom curve: `pointsLower` nowhere slower than `points` over the multiples that both lists cover (section 14.1, rule 3) | `function.curve.pointsLower` |
 | `i2t` curve: `definiteTimeS` greater than 0 (section 14.1) | `function.curve.definiteTimeS` |
-| polygon: at least three points; the points enclose an area (section 12.2); no two edges cross, touch or lie on each other, neighbouring edges meeting in their corner only. A point entered again directly after itself, the first point entered again at the end included, is read once | `function.polygon` |
+| polygon: at least three points; the points enclose an area (section 12.2); no two edges cross, touch or lie on each other, neighbouring edges meeting in their corner only. A point entered again directly after itself, the first point entered again at the end included, is read once. The rule is decided on the points as entered, in the unit of the settings, so that the same points are accepted or refused whatever the ratios of the instrument transformers (section 12.2) | `function.polygon` |
 | distance `offset`: not negative for a `quadrilateral` and for a `mho` or `lens` with `offsetForm = forwardReachAndReverseOffset`; signed with `offsetForm = diameterAndOffset` (section 12.1) | `function.offset` |
 | pickup band: `noTripMultiple` not greater than `mustTripMultiple` | `pickupTolerance.noTripMultiple` |
 | load encroachment and blinders: every reach greater than 0, the angles of the load region on either side of the R axis | covered by the field ranges (item 10) |
-| capability curve: no multiple below 1.0 (section 14.3) | covered by the field range; the curve is then also `capability-curve-invalid` |
-| `deltaCtConversion`: `factor` greater than 0, `angleDeg` from -180 to 180 | covered by the field ranges |
+| capability curve: no multiple below 1.0 (section 14.3) | covered by the field range (item 11); the curve is then also `capability-curve-invalid` |
+| `deltaCtConversion`: `factor` greater than 0, `angleDeg` from -180 to 180 | covered by the field ranges (item 11) |
 | entered criterion of an override: `criterionMw` and `criterionMvar` not both 0 (a criterion of 0 MVA gives no limit) | `elementOverride.load.criterionMw` |
 | Real Power of a unit in a configuration: above 0 and not above the Real Power basis `MW_b` of the unit; checked where `MW_b` is entered (section 7, item 6) | `operatingConfigurations.changes[n].realPower[m].mw` |
 
@@ -4931,9 +4992,12 @@ of the only allowed values where there is one.
 
 | Path | Unit | Hard range | Usual range |
 | --- | --- | --- | --- |
-| `elementOverride.load.criterionMw` | MW | not below 0 | none |
-| `elementOverride.load.criterionMvar` | Mvar | none: either sign | none |
-| `elementOverride.voltageKv` | kV | above 0 | none |
+| `elementOverride.load.criterionMw` | MW | 0 to 100000 | none |
+| `elementOverride.load.criterionMvar` | Mvar | -100000 to 100000 | none |
+| `elementOverride.voltageKv` | kV | 0.001 to 10000 | none |
+
+   The bounds are those of every power and every voltage of the plant
+   (item 11); the Reactive Power of a criterion has either sign.
 
    The other fields of an override are no numbers and have no field rule:
    the lists of allowed values are the enumerations `OverrideKind`,
@@ -4954,8 +5018,8 @@ of the only allowed values where there is one.
 | Path below the entry | Unit | Hard range | Usual range |
 | --- | --- | --- | --- |
 | `baseMva` | MVA | 0.001 to 100000 | none |
-| `entry.zPercent` | % | above 0, at most 50 | 2 to 25 |
-| `entry.xPercent` | % | above 0, at most 50 | 2 to 25 |
+| `entry.zPercent` | % | above 0, at most 200 | 2 to 25 |
+| `entry.xPercent` | % | above 0, at most 200 | 2 to 25 |
 | `entry.rPercent` | % | 0 to 10 | none |
 | `entry.xOverR` | none | above 0, at most 10000 | 3 to 100 |
 
@@ -4964,7 +5028,12 @@ of the only allowed values where there is one.
    transformer: the base runs from 1 kVA to 100 000 MVA, where the largest
    generator step-up banks are of the order of 2000 MVA, and the X/R of a
    power transformer stays below 100 (the high curve of the figure of
-   section 8.4 reads 57 at 400 MVA). Their purpose is the arithmetic.
+   section 8.4 reads 57 at 400 MVA). The impedance of a transformer on
+   its own rating stays below 25 %, the usual range. A pair impedance of
+   a three-winding transformer is often stated on the rating of the
+   largest winding and is then a multiple of that: 30 % between two
+   windings of 100 MVA is 60 % on 200 MVA. The bound of 200 % leaves room
+   for every such entry. The purpose of the bounds is the arithmetic.
    With them every value that sections 8.4 and 8.6 form from the impedance
    entries alone is a finite number in double precision: `R` and `X`, the
    lookup MVA, a pair impedance on the common base (the factor of a change
@@ -4984,7 +5053,7 @@ of the only allowed values where there is one.
 | Path | Unit | Hard range | Usual range |
 | --- | --- | --- | --- |
 | `function.pickup` | none | above 0, at most 1000000 | none |
-| `function.curve.timeDial` | none | above 0, at most 10000 | none |
+| `function.curve.timeDial` | none | 0 to 10000 | none |
 | `function.curve.definiteTimeS` | s | 0 to 1000000 | none |
 | `function.curve.referenceMultiple` | x | above 0, at most 1000 | none |
 | `function.curve.equation.a` | s | above 0, at most 100000 | none |
@@ -5002,12 +5071,16 @@ of the only allowed values where there is one.
 | `timeTolerance.minusSeconds` | s | 0 to 1000000 | none |
 
    [Tool] Every one of these ranges has an upper bound, and the exponent
-   `p` has a lower one. The bounds lie far outside any relay. The largest
-   constant of the families of section 14.1 is 120 and their exponents
-   lie between 0.02 and 2; the time dial ranges of relays end at a few
-   hundred; 1 000 000 s is more than eleven days, where the test of
-   Option 5b ends at 900 s; a pickup band lies within a few tenths of the
-   setting. Their purpose is the arithmetic. With them the operating time
+   `p` has a lower one. The upper bounds lie far outside any relay. The
+   largest constant of the families of section 14.1 is 120 and their
+   exponents lie between 0.02 and 2; the time dial ranges of relays end
+   at a few hundred; 1 000 000 s is more than eleven days, where the test
+   of Option 5b ends at 900 s; a pickup band lies within a few tenths of
+   the setting. The time dial begins at 0 because relays do: the time
+   dial multiplier of a GE G60 is set from 0.00 to 600.00 (instruction
+   manual 1601-0110-AE4, PDF page 407). A time dial of 0 gives 0 s at
+   every multiple above pickup (section 14.1). The purpose of the upper
+   bounds is the arithmetic. With them the operating time
    of every curve of section 14.1 is a finite number in double precision
    at every multiple above pickup. The largest is that of a `parametric`
    curve at the first multiple above 1:
@@ -5018,8 +5091,8 @@ of the only allowed values where there is one.
    for the same purpose: a time too short to be represented is read as
    0 s, the faster side. The pickup in primary amperes, the capability
    and the full-load current are formed with ratios and ratings of the
-   plant, which this item does not bound; a value formed from them that
-   is no finite number is refused by name and never used. That
+   plant; their ranges, and what holds for a value formed from them, are
+   in item 11. That
    `definiteTimeS` of an `i2t` curve is greater than 0 is the rule
    between fields of item 4. The test
    `curve_field_rules_are_those_of_the_rules` holds this table against
@@ -5041,34 +5114,154 @@ of the only allowed values where there is one.
 | `function.blinders.resistiveReach` | none | 0.000001 to 1000000 | none |
 | `function.blinders.angleDeg` | deg | 1 to 90 | none |
 | `function.loadEncroachment.reach` | none | 0.000001 to 1000000 | none |
-| `function.loadEncroachment.positiveAngleDeg` | deg | above 0, below 90 | none |
+| `function.loadEncroachment.positiveAngleDeg` | deg | above 0, at most 90 | none |
 | `function.loadEncroachment.negativeAngleDeg` | deg | -90 to 0 | none |
 | `function.loadEncroachment.resistiveReach` | none | 0.000001 to 1000000 | none |
-| `function.loadEncroachment.angleDeg` | deg | above 0, below 90 | none |
+| `function.loadEncroachment.angleDeg` | deg | above 0, at most 90 | none |
 
-    [Tool] Every one of these ranges has both bounds, and they lie far
-    outside any relay. The reach settings of distance relays run from
-    hundredths of an ohm to some hundreds of ohms at the relay; in primary
-    ohms, per unit or percent a reach stays within some thousands, and no
-    relay sets six decimals. A maximum torque angle or a blinder angle
-    below 1 degree would be a line along the R axis. A comparator angle is
+    [Tool] Every one of these ranges has both bounds. Those of the
+    reaches lie far outside any relay: the reach settings of distance
+    relays run from hundredths of an ohm to some hundreds of ohms at the
+    relay; in primary ohms, per unit or percent a reach stays within some
+    thousands, and no relay sets six decimals. A comparator angle is
     90 degrees for the circle and lies well inside 1 to 179 degrees for a
-    lens or a tomato. The load region lies in the right half-plane: its
-    lower angle limit is not above the R axis and not below -90 degrees,
-    its upper one above the R axis and below 90 degrees. Their purpose is
-    the arithmetic. With them every centre, radius, width and corner of a
-    characteristic is a finite number in double precision, in the unit of
-    the settings and in primary ohms, every reach with all its digits, and
-    no line of a characteristic is parallel to the R axis. The engine therefore holds no path of its own
-    for a distance setting that is entered but cannot be represented, and
-    reads no setting by a convention of its own: a value outside its range
-    is refused at its own field by item 1. The factor that converts the
-    unit of the settings to primary ohms is formed with ratios and bases
-    of the plant, which this item does not bound; a factor that is not
-    between `10^-100` and `10^100` is refused by name and never used. The
+    lens or a tomato. The other angle ranges are narrower than the
+    setting ranges of some relays, in two places, and what they leave
+    out is refused by item 1 and never evaluated by a convention:
+    - A maximum torque angle or a blinder angle below 1 degree. A relay
+      may offer 0 degrees (impedance angle 0 to 90 degrees, Beckwith
+      M-3425A instruction book, PDF page 6). The inclined sides of a
+      quadrilateral and a blinder would then lie along the R axis and
+      bound no region.
+    - A load region that lies wholly above or wholly below the R axis. A
+      relay may allow it: both forward load angles of an SEL-351S are set
+      from -90 to +90 degrees (instruction manual, PDF pages 157 and
+      436). Here the region holds the R axis: its lower angle limit is
+      from -90 to 0 degrees, its upper one above 0 and at most 90
+      degrees, and 90 degrees is a setting (load encroachment angle 1 to
+      90 degrees, Beckwith M-3425A instruction book, PDF page 6). The
+      load of a generator lies around the R axis, from unity power factor
+      to the angle of the option's load, and a region to one side of it
+      is not built. The limit itself is not blocked (section 12.1), so an
+      upper limit of 90 degrees blocks nothing on the X axis.
+    The purpose of the bounds is the arithmetic. With them every centre,
+    radius, width and corner of a characteristic is a finite number in
+    double precision, in the unit of the settings and in primary ohms,
+    every reach with all its digits, and no inclined side and no blinder
+    is parallel to the R axis. The engine therefore holds no path of its
+    own for a distance setting that is entered but cannot be represented,
+    and reads no setting by a convention of its own: a value outside its
+    range is refused at its own field by item 1. The factor that converts
+    the unit of the settings to primary ohms (section 11.2) is formed
+    with ratios and bases of the plant, whose ranges are in item 11: it
+    lies within `10^-50` to `10^50`, the range the engine calculates a
+    characteristic in, for every entry in range. The
     sign of `offset` and the polygon are rules between fields of item 4.
     The test `distance_field_rules_are_those_of_the_rules` holds this
     table against the catalogue.
+11. Every other numeric field of a node or of an element has these
+    rules. A voltage setting of a 51V-R or 51V-C element is in the unit
+    of its setting (section 11.2), and the two numbers of a VT ratio are
+    in volts or are the ratio itself.
+
+| Scope | Type | Path | Unit | Hard range | Usual range |
+| --- | --- | --- | --- | --- | --- |
+| `node` | `bus` | `component.nominalKv` | kV | 0.001 to 10000 | 0.2 to 800 |
+| `node` | `grid` | `component.nominalKv` | kV | 0.001 to 10000 | 34.5 to 800 |
+| `node` | `syncGenerator` | `component.nameplateMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `syncGenerator`, `asyncResource` | `component.ratedPf` | none | 0.01 to 1 | 0.8 to 1 |
+| `node` | `syncGenerator` | `component.ratedKv` | kV | 0.001 to 10000 | 0.4 to 30 |
+| `node` | `syncGenerator` | `component.grossMwReported` | MW | 0.000001 to 100000 | none |
+| `node` | `syncGenerator` | `component.electedMw` | MW | 0.000001 to 100000 | none |
+| `node` | `syncGenerator` | `component.fieldForcing.maxMvar` | Mvar | 0.000001 to 100000 | none |
+| `node` | `syncGenerator` | `component.fieldForcing.coincidentKv` | kV | 0.001 to 10000 | none |
+| `node` | `syncGenerator` | `component.fieldForcing.initialMw` | MW | 0.000001 to 100000 | none |
+| `node` | `asyncResource` | `component.unitMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `asyncResource` | `component.unitCount` | none | 1 to 10000000 | none |
+| `node` | `asyncResource` | `component.ratedKv` | kV | 0.001 to 10000 | 0.2 to 36 |
+| `node` | `asyncResource` | `component.reportedMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `asyncResource` | `component.capabilityCurve.points[].timeS` | s | 0 to 1000000 | none |
+| `node` | `asyncResource` | `component.capabilityCurve.points[].multiple` | x | 1 to 1000 | 1 to 3 |
+| `node` | `reactiveDevice` | `component.ratedMvar` | Mvar | 0 to 100000 | none |
+| `node` | `load` | `component.mva` | MVA | 0 to 100000 | none |
+| `node` | `transformer2W` | `component.maxMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `transformer2W` | `component.hvKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer2W` | `component.lvKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer2W`, `transformer3W` | `component.detc.inServiceKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer2W`, `transformer3W` | `component.ltc.minKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer2W`, `transformer3W` | `component.ltc.maxKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer2W`, `transformer3W` | `component.uatMeasurement.currentA` | A | 0.001 to 1000000 | none |
+| `node` | `transformer2W`, `transformer3W` | `component.uatMeasurement.busKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer2W`, `transformer3W` | `component.uatMeasurement.generatorMw` | MW | 0.000001 to 100000 | none |
+| `node` | `line` | `component.nominalKv` | kV | 0.001 to 10000 | 0.4 to 800 |
+| `node` | `breaker` | `component.tripUnit.sensorA` | A | 0.001 to 1000000 | none |
+| `node` | `breaker` | `component.tripUnit.plugA` | A | 0.001 to 1000000 | none |
+| `node` | `breaker` | `component.tripUnit.longTimePickupA` | A | 0.001 to 1000000 | none |
+| `node` | `ct` | `component.primaryA` | A | 0.001 to 1000000 | none |
+| `node` | `ct` | `component.secondaryA` | A | 1 or 5 | none |
+| `node` | `ct` | `component.fullRatioPrimaryA` | A | 0.001 to 1000000 | none |
+| `node` | `vt` | `component.ratioPrimary` | none | 0.001 to 10000000 | none |
+| `node` | `vt` | `component.ratioSecondary` | none | 0.001 to 10000000 | none |
+| `node` | `relay` | `component.inputs[].config.ctPrimaryA` | A | 0.001 to 1000000 | none |
+| `node` | `relay` | `component.inputs[].config.ctSecondaryA` | A | 0.001 to 1000 | none |
+| `node` | `relay` | `component.inputs[].config.ratedCurrentA` | A | 1 or 5 | none |
+| `node` | `relay` | `component.inputs[].config.nominalCurrentA` | A sec | 0.001 to 1000 | none |
+| `node` | `relay` | `component.inputs[].config.vtRatio` | none | 0.001 to 1000000 | none |
+| `node` | `relay` | `component.inputs[].config.nominalVoltage` | V or kV | 0.001 to 10000000 | none |
+| `node` | `relay` | `component.baseMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `relay` | `component.baseKv` | kV | 0.001 to 10000 | none |
+| `node` | `relay` | `component.baseCurrentA` | A | 0.001 to 1000000 | none |
+| `element` | `voltageRestrained` | `function.fullRestraintVoltage` | none | 0.001 to 10000000 | none |
+| `element` | `voltageRestrained` | `function.restraint.points[].voltagePu` | pu | 0 to 1.5 | none |
+| `element` | `voltageRestrained` | `function.restraint.points[].multiple` | none | above 0, at most 1 | none |
+| `element` | `voltageControlled` | `function.controlVoltage` | none | 0.001 to 10000000 | none |
+| `element` | every type | `deltaCtConversion.factor` | none | 0.001 to 1000 | 0.5 to 2 |
+| `element` | every type | `deltaCtConversion.angleDeg` | deg | -180 to 180 | none |
+| `element` | every type | `simulations[].maxMvar` | Mvar | 0.000001 to 100000 | none |
+| `element` | every type | `simulations[].coincidentKv` | kV | 0.001 to 10000 | none |
+| `element` | every type | `simulations[].initialMw` | MW | 0.000001 to 100000 | none |
+| `node` | `transformer3W` | `component.w1.ratedKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer3W` | `component.w1.maxMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `transformer3W` | `component.w2.ratedKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer3W` | `component.w2.maxMva` | MVA | 0.000001 to 100000 | none |
+| `node` | `transformer3W` | `component.w3.ratedKv` | kV | 0.001 to 10000 | none |
+| `node` | `transformer3W` | `component.w3.maxMva` | MVA | 0.000001 to 100000 | none |
+
+    [Tool] Every numeric field of the catalogue is in one of the tables
+    of items 6 and 8 to 11, and every one of them has both bounds of a
+    hard range or a list of its only values (the test
+    `every_field_has_both_bounds_and_is_in_a_table_of_the_rules` holds
+    this, and this table against the catalogue). The bounds lie far
+    outside any plant: a voltage from 1 V to 10 000 kV, where the highest
+    system voltages are about 1200 kV; a power from 1 VA to 100 000 MVA,
+    where the largest generating units are below 2000 MVA; a current from
+    1 mA to 1 000 000 A, where the current of the largest generator bus
+    is some tens of kiloamperes; up to ten million units in one
+    asynchronous resource. The Reactive Power of a reactive device and
+    the power of a load may be 0, which states that there is none. The
+    purpose of the bounds is to refuse a slip of the keyboard at its own
+    field, and the arithmetic: the ratios `CTR_p`, `VTR_p`, `CTR_i` and
+    `VTR_i` of section 11.1, a base impedance and base current of a
+    relay, the factor of section 11.2 that converts a distance setting
+    to primary ohms (between `10^-44` and `5 x 10^42`) and a pickup in
+    primary amperes are finite numbers greater than 0 for every entry in
+    range (the test
+    `the_factor_of_values_in_range_is_an_argument_the_kernel_accepts`
+    holds the bounds of the factor).
+
+    *A value formed from many fields.* A limit, a current of the plant
+    or a capability is formed along the path: from a voltage, the ratio
+    of every transformer on it and the ratings of every unit behind. No
+    range of a field bounds such a value for every plant, however many
+    transformers it has in series. Where a value of an option is no
+    finite number in double precision, or the limit of a distance
+    element in primary ohms is not within `10^-50` to `10^50`, the
+    option is `invalidInputs` and its `availabilityReason` says that the
+    value cannot be represented with the voltages, ratios and ratings
+    entered (section 10.1). Nothing is put in its place and nothing is
+    compared. It takes values at the very ends of several ranges at
+    once: a limit above `10^50` ohms needs three transformers in series,
+    each of 10 000 kV to 1 V.
 
 The user interface may use the same table to mark a field while it is
 edited; the engine is the authority.
@@ -5935,7 +6128,7 @@ its own (table at the end of section 23).
 | `no-ltc-unless-entered` | `voltage` | No on-load tap changer unless entered | A transformer for which no on-load tap changer is entered is taken to have none. Its ratio is formed from the rated voltages, or from the in-service tap voltage of a stated de-energised tap changer. | `engineeringJudgement` | Design rules, section 8.3, items 1, 2 and 5 | `neutral` | false | The on-load tap changer data and the de-energised tap changer data of the transformer. | whose ratio chain holds a transformer without `ltc` | 20 |
 | `calculated-voltage-per-unit-convention` | `voltage` | Per-unit convention of the calculated voltage | For a calculated voltage the impedance of the GSU is used as entered, on its own MVA base. The voltage bases are the system nominal voltage on the high side and that voltage times the in-service ratio on the low side. No correction is made for the difference between winding voltage and nominal voltage. | `standardWorkedExample` | Attachment 1, Transformers (the nameplate impedance at the nominal turns ratio); Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65; design rules, section 8.5 (per-unit system) | `neutral` | false | Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | with an option whose voltage is calculated (`VoltageBasis.kind` is `calculatedTwoWinding` or `calculatedThreeWinding`) | 21 |
 | `calculated-voltage-flow-of-the-zone` | `voltage` | Flow for the calculated voltage | The flow through the GSU for a calculated voltage is that of every unit in service whose output leaves the plant through that transformer, whether the unit is behind the element or not. Synchronous units enter at their Real Power basis, with 150 % of their nameplate MW as Reactive Power. Asynchronous resources enter at their MVA basis and rated power factor. The 115 % or 130 % margin is not applied. Reactive devices and loads are not credited. | `engineeringJudgement` | Table 1, Options 1b, 2b, 7b, 8b and 9b (the calculated generator bus voltage; the method of the standard is written for one unit behind one transformer); design rules, section 8.5 (flow; transformers and units of the calculation), and section 7, item 7 (design decision D2) | `neutral` | false | The operating configurations of the study. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | with an option whose voltage is calculated, as in the row above | 22, 58 |
-| `closed-form-calculated-voltage` | `voltage` | Closed form of the calculated voltage | The calculated voltage of a two-winding GSU is the exact solution of the voltage equation, in closed form. The iteration of the standard's own example is not used. That iteration starts at 0.95 per unit and stops below 1 % change. On the Option 1b example of the standard the closed form gives 0.999615 per unit and that iteration gives 0.999610 per unit. The standard prints 0.9998 per unit there, from rounded intermediate values. At the largest load the transformer can carry the two solutions of the equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or so close below it that rounding of the computer arithmetic would decide: the value under the square root must be more than one part in a million million of the square it is taken from. The option is then not available. | `engineeringJudgement` | Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65 (the iteration); design rules, section 8.5 (method and limiting load; design decision D5) | `neutral` | false | Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | with an option calculated by the closed form (`VoltageBasis.method` is `exactClosedForm`, section 8.5) | (23), 86 |
+| `closed-form-calculated-voltage` | `voltage` | Closed form of the calculated voltage | The calculated voltage of a two-winding GSU is the exact solution of the voltage equation, in closed form. The iteration of the standard's own example is not used. That iteration starts at 0.95 per unit and stops below 1 % change. On the Option 1b example of the standard the closed form gives 0.999615 per unit and that iteration gives 0.999610 per unit. The standard prints 0.9998 per unit there, from rounded intermediate values. At the largest load the transformer can carry the two solutions of the equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or within about one part in a million below it, where the computer arithmetic no longer gives the voltage reliably. The option is then not available. | `engineeringJudgement` | Application Guidelines, example calculations for Options 1b and 7b, pages 61 to 65 (the iteration); design rules, section 8.5 (method and limiting load; design decision D5) | `neutral` | false | Fixed. A hand value is entered as the voltage in the override of the element (design rules, section 16.4). | with an option calculated by the closed form (`VoltageBasis.method` is `exactClosedForm`, section 8.5) | (23), 86 |
 | `three-winding-star-equivalent` | `voltage` | Three-winding GSU or collector transformer | A three-winding GSU or collector transformer between the relay and the Transmission system enters the voltages of the element by its in-service ratio. For a calculated voltage it enters by its star equivalent, with the winding toward the Transmission system held at 0.85 per unit. Attachment 1 states that a multiple-winding transformer is "not directly addressed by the criteria in Table 1". | `engineeringJudgement` | Attachment 1, Transformers (generators connected to a multiple-winding transformer); design rules, sections 8.2 and 8.6 (design decision D4) | `neutral` | true | An override of the element with the option and the voltage at the relay location (design rules, section 16.4). | that has a three-winding transformer of role `gsu` or `collector` on the path from its relay location node to the grid and whose application is not `uat` (section 8.6, item 7) | 25, (72) |
 | `typical-x-over-r-curve` | `voltage` | Typical X/R of a transformer | Where the user selects the typical X/R for an impedance entered as Z only, the ratio is read from the medium curve of IEEE C37.010-2016, Figure 30. That figure shows a band between a low and a high curve, and the IEEE standard names no typical value within it. Reading the medium curve is a choice of the tool. At 5, 20, 100 and 400 MVA the low curve reads about 5.3, 8.6, 20.7 and 35.3, the medium curve 11.0, 18.0, 32.3 and 46.7, and the high curve about 17.0, 25.3, 43.9 and 57.0. A lower X/R gives a higher calculated voltage. The curve is read at the MVA base times a multiplier for the cooling class, by linear interpolation in the logarithm of the MVA. The multiplier is 1.67 for the cooling class ONAN, 1.33 for ONAF below 16 MVA and 1.25 from 16 MVA, and 1.00 for OFAF. It refers the base to the forced-oil-and-air rating of the transformer, which is 1.67 times its self-cooled rating. The class to select is the one to which the MVA base belongs. That is ONAN for the self-cooled rating and ONAF for the first forced-cooled rating. It is OFAF for the highest rating of a transformer with two forced-cooled stages, whatever the nameplate calls that stage, and for a transformer that has forced cooling only, such as ODAF or OFWF. The curve is not meant for a dry-type transformer or for one built with a special impedance. For these the resistance is entered, or pure reactance is selected. Outside 2.5 to 500 MVA the end value is held. The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R. The figure was read twice, independently, and the two readings agree within 0.12. The owner of the tool has not yet checked the points against the figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher. | `engineeringJudgement` | Attachment 1, Transformers (the nameplate impedance); Application Guidelines, example calculations for Options 1b and 7b, page 62 (Eq. 13, the impedance used as a reactance); IEEE Std C37.010-2016, clause 5.3.2, Table 23 (page 87), Table 25 (page 88) and Figure 30 (page 89); design rules, section 8.4 (design decision D3) | `lessConservative` | false | The impedance of the transformer: the resistance and the reactance, or the impedance and the X/R ratio, are entered. Pure reactance gives the lowest calculated voltage. | with a calculated voltage that uses an impedance entered as `zOnly` with `typicalXOverR` | 24 |
 | `simulation-at-real-power-basis` | `voltage` | Simulation result and the Real Power basis | A simulation result is used only when the Real Power before field forcing entered with it is at or above the Real Power basis of the synchronous units in service behind the element. For a synchronous unit that basis is the elected capability where one is entered, otherwise the reported gross capability; where the user entered a Real Power for the unit in an operating configuration, it is that value in that configuration. The Application Guidelines name the capability reported to the Transmission Planner as the initial condition. A result taken at a lower Real Power is not used, and the option is not calculated. | `engineeringJudgement` | Application Guidelines, Synchronous Generator Simulation Criteria, page 32; design rules, section 8.7 | `conservative` | false | The simulation result and its Real Power before field forcing. | with an option for which a simulation result was compared with the Real Power basis (section 8.7) | 27, 83 |
@@ -6090,7 +6283,7 @@ an input like any other: it is reported with its provenance in
 
 | `id` | `title` | `statement` | `fields` | `reference` |
 | --- | --- | --- | --- | --- |
-| `transformer-role-uat` | Transformer entered as a unit auxiliary transformer | The user gave this transformer the role of a unit auxiliary transformer: its loss takes one or more generating units out of service, directly or by a transfer trip. A relay at its high-voltage terminals is evaluated under Options 13a and 13b. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
+| `transformer-role-uat` | Transformer entered as a unit auxiliary transformer | The user gave this transformer the role of a unit auxiliary transformer. The standard applies to a transformer whose loss takes one or more generating units out of service, directly or by a transfer trip; the user may also select this role where the standard does not decide. A relay at its high-voltage terminals is evaluated under Options 13a and 13b. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
 | `transformer-role-other` | Transformer that supplies load only | The user gave this transformer the role of a transformer that supplies load only: its loss takes no generating unit out of service. It is no unit auxiliary transformer and is no part of the path of a generating unit. | `component.role` of a transformer | PRC-025-2, Applicability 4.2.3 and its footnote; design rules, section 4.2 |
 | `impedance-resistance` | Resistance of an impedance entered as Z only | For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation. | `component.impedance.entry.resistance`; for a three-winding transformer `component.z12.entry.resistance`, `component.z13.entry.resistance`, `component.z23.entry.resistance` | Design rules, section 8.4 (design decision D3) |
 | `elected-mw` | Real Power elected for a synchronous unit | The user entered an elected Real Power for the unit. It is the Real Power basis in place of the gross MW capability reported to the Transmission Planner. It is never below the reported capability: a lower value is an error. | `component.electedMw` of a synchronous unit | Attachment 1, Generators; design rules, section 4.1, item 2 |
@@ -6379,9 +6572,9 @@ by a point that stays or in the table of the points that left.
 | 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). A setting within `1e-10` % of its limit is equal to it, so that the last binary place of the arithmetic never decides an option (10.2). The same rule decides the other comparisons of calculated values in sections 13 to 15, and the table of 10.2 says what each gives at equality. | `strict-comparison` |
 | 29 | Largest margin governs among met options; ties go to the more precise option. Where an option is elected, that option alone decides, also when another option is met (10.3, D1). | `verdict-by-any-met-option` |
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the user enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
-| 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic (12.1, 12.2). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
+| 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic, and a reach is compared with its limit at the upper end of its rounding (12.1, 12.2). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
 | 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used, and a characteristic has at least two points: a single point is refused, never read as a constant multiplier (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
-| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; a pickup band above the setting leaves the time curve in multiples of the setting, the faster of the two readings (14.2); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option has a missing input (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
+| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; a pickup band above the setting leaves the time curve in multiples of the setting, the faster of the two readings (14.2); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option is not available (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
 | 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). A time check at a current equal to the lowest pickup does not hold (15, rule 5). A claim of Exclusion 6 on a curve that is not extremely inverse is a claim on the wrong element, not a failed check (15, rule 2). | `exclusion-6-check`, `exclusion-7-check` |
 | 36 | SEL and GE curve constants and all relay presets are to be verified against the instruction manuals (14.1, D9). | `manufacturer-curve-constants` |
 | 37 | Settings in multiples of the CT rating refer to the rated current of the relay input when it is entered, otherwise to the programmed CT secondary (11.1). | `ct-rating-multiple-of-programmed-secondary` |
@@ -6425,7 +6618,7 @@ the result contract*
 | 64 | Distance offset: in the form "forward reach and reverse offset" and for a quadrilateral a negative offset is an error and the element is `Incomplete`; it is not read as an offset on the forward side, which would shorten the tested reach. In the form "diameter and offset" the offset is signed (12.1). | none: check |
 | 65 | A transformer without a role makes `Incomplete` every element whose cut is connected to that transformer through any equipment, other transformers included, until the role is entered: no part of the connected network is taken to be independent of the role (4.2). This is wider than "behind the element, on its path to the grid or at the voltage level of its cut". An entered role `uat` or `other` is listed as a selection made through an input (point 87). | none: check; input `transformer-role-uat`, `transformer-role-other` |
 | 67 | The study fingerprint does not change when the two ends of a connection are swapped or when a connection is moved to another port of the same bus: neither has a meaning in the model (3.1), so an evaluation stays valid for the report after such a redrawing. The ids and the order of the connections, and every port of any other component, remain part of the fingerprint (21.2). | none: contract |
-| 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constant `a` above 0, exponent `p` from 0.001 to 100 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; the time of an `i2t` curve above 0; upper bounds far outside any relay for the pickup and for every field of a time curve and of the tolerances, so that every operating time is a finite number (19.3, item 9); simulated Reactive Power, coincident voltage and initial Real Power above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; the settings of a distance element with both bounds, every reach from 0.000001 to 1000000 in the unit of the settings, every signed length within the same magnitude and every angle of a line at least 1 degree from the R axis, so that every characteristic can be built (19.3, item 10); a polygon that encloses no area or whose edges touch is refused (19.3, item 4); the sign of the distance offset is the rule of point 64. The numeric fields of an override: `criterionMw` not below 0, `criterionMvar` of either sign, the two not both 0, `voltageKv` above 0 (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
+| 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constant `a` above 0, exponent `p` from 0.001 to 100 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; the time of an `i2t` curve above 0; upper bounds far outside any relay for the pickup and for every field of a time curve and of the tolerances, so that every operating time is a finite number, and a time dial from 0, which is a setting of some relays and gives an element without delay (14.1; 19.3, item 9); simulated Reactive Power, coincident voltage and initial Real Power above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; the settings of a distance element with both bounds, every reach from 0.000001 to 1000000 in the unit of the settings, every signed length within the same magnitude and every angle of a line at least 1 degree from the R axis, so that every characteristic can be built, and a load region that holds the R axis, with an upper angle limit of up to 90 degrees (19.3, item 10); a polygon that encloses no area or whose edges touch is refused, decided on the points as entered (19.3, item 4); Z % and X % of an impedance entry up to 200 %, which leaves room for a pair impedance of a three-winding transformer on the rating of its largest winding (19.3, item 8); every other numeric field with both bounds of a hard range, far outside any plant (19.3, item 11), so that no field is left in which a slip of the keyboard is used as entered, and a value formed from entries in range that cannot be represented makes the option `invalidInputs`; the sign of the distance offset is the rule of point 64. The numeric fields of an override: `criterionMw` from 0 to 100 000 MW, `criterionMvar` of either sign within 100 000 Mvar, the two not both 0, `voltageKv` from 0.001 to 10 000 kV (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
 
 *Further points put to the owner, and choices of the contract*
 
@@ -6463,13 +6656,13 @@ rules*
 
 | # | Point | Basis record |
 | --- | --- | --- |
-| 86 | Calculated voltage at the largest load the transformer can carry. There the two solutions of the voltage equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or so close below it that rounding would decide: the value under the square root must exceed one part in `10^12` of the square it is taken from (8.5). The option is `notAvailable`, with `voltage-solution-infeasible`. The alternative, to read the sign of the computed value, could give a load just beyond the limit a voltage, and with it an available option. For a three-winding GSU the iteration does not converge at that load or next to it, and the outcome is the same (8.6). | `closed-form-calculated-voltage` |
+| 86 | Calculated voltage at the largest load the transformer can carry. There the two solutions of the voltage equation fall together, and beyond it there is none. The tool gives no voltage at that load, beyond it, or so close below it that the voltage would not keep the digits of the comparison: the value under the square root must exceed one part in a million of `(2 Re A + V_hs^2)^2` (8.5). The option is `notAvailable`, with `voltage-solution-infeasible`. The alternatives were to read the sign of the computed value, which could give a load just beyond the limit a voltage, and with it an available option, and a bound of one part in `10^12`, next to which the voltage is right to 3 parts in `10^10` only. For a three-winding GSU the iteration does not converge at that load or next to it, and the outcome is the same (8.6). | `closed-form-calculated-voltage` |
 
 *Added with the owner's answers of 2026-12-24*
 
 | # | Point | Basis record |
 | --- | --- | --- |
-| 87 | Which auxiliary transformer is a UAT. The standard names the transformers that supply the auxiliary power needed to keep generating units online, and says that their loss removes the generator from service (Applicability 4.2.3 and its footnote). The role is therefore entered by the consequence of a loss: `uat` where the loss takes one or more generating units out of service, directly or by a transfer trip; `other` where it takes none out of service, which is the normal case of the station service transformer of a wind or solar plant. The standard does not mention synchronous condensers. Their auxiliary transformer has the role `uat` where its loss takes the generation offline; where the loss removes only the reactive capability the standard does not decide and the user selects. The selection is on record in both directions, and a reason is a note of the user on the entry. At such a transformer Option 13b is calculated only when generating units are named in `associatedUnits`; a condenser is none, and Option 13a decides (4.2, 9.4, 22.3). The earlier scope plants of arrangement (g), which held a station service transformer of role `uat`, are changed: they have no UAT (1.3). | input `transformer-role-uat`, `transformer-role-other` |
+| 87 | Which auxiliary transformer is a UAT. The standard names the transformers that supply the auxiliary power needed to keep generating units online, and says that their loss removes the generator from service (Applicability 4.2.3 and its footnote). The role is therefore entered by the consequence of a loss: `uat` where the loss takes one or more generating units out of service, directly or by a transfer trip; `other` where it takes none out of service, which is the normal case of the station service transformer of a wind or solar plant. The standard does not mention synchronous condensers. Their auxiliary transformer has the role `uat` where its loss takes the generation offline; where the loss removes only the reactive capability the standard does not decide and the user selects. The selection is on record in both directions, and a reason is a note of the user on the entry. At such a transformer Option 13b is not calculated: `associatedUnits` names the generating units whose auxiliaries the transformer supplies, a condenser is none, and Option 13a decides (4.2, 9.4, 22.3). The earlier scope plants of arrangement (g), which held a station service transformer of role `uat`, are changed: they have no UAT (1.3). | input `transformer-role-uat`, `transformer-role-other` |
 
 *The points that left.* These 21 points are no longer rules of their own:
 7 are removed, 9 are merged into another rule and 5 name an arrangement

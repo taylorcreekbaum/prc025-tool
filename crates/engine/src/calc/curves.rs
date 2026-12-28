@@ -51,8 +51,11 @@
 //!   above pickup, so that no function here holds a path for a time that
 //!   cannot be represented. The pickup, the currents, the voltages and
 //!   the ratings are arguments formed outside this kernel, in primary
-//!   quantities: a product or a quotient of them that is not a finite
-//!   number is refused by name, never used.
+//!   quantities, from fields that have hard ranges as well (architecture
+//!   19.3, item 11). A product or a quotient of them that is not a
+//!   finite number all the same is an error that names the argument
+//!   ([`Defect::NotRepresentable`]): the option is then `invalidInputs`
+//!   and nothing is compared (architecture 19.3, item 11).
 //! - Nothing is rounded here: rounding for display is the business of
 //!   architecture 17.4.
 //! - Logarithms and exponentials are those of `calc::math`, which the
