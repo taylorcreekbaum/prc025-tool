@@ -4,7 +4,7 @@
 //! and the comparison with the plain circle (architecture 12.3).
 
 use super::build::{characteristic, Round, Shape, REACH_RANGE};
-use super::geom::{intersect, polygon_on_ray, union, Axis, Ray, Span};
+use super::geom::{intersect, polygon_on_ray, union, Axis, OnRay, Ray, Span};
 use super::{
     Argument, ArgumentProblem, Characteristic, DistanceError, LimitComparison, LimitOnRay, RayTest,
 };
@@ -60,12 +60,23 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// torque angle of a mho) it exceeds the one part in `10^12` of
 /// architecture 10.2 and can fall on either side of a limit.
 ///
-/// The comparison with a limit is therefore made with the reach at the
-/// upper end of this bound, and two intervals nearer to each other than
-/// the bound are one (architecture 12.2). Compared with exact arithmetic
-/// on the entered values, the largest error of a reach found was below
-/// three units in the last place of that distance (2.4, over 36 000
-/// reaches with and without a conversion factor); 16 are taken. For a
+/// The comparison with a limit is therefore made on the set of distances
+/// with every crossing moved outward by this bound (`geom::OnRay`,
+/// architecture 12.2). The bound is that of a crossing with a circle, with
+/// a line of a quadrilateral, with a blinder and with the front of the
+/// load region: each is formed from the angle of the ray and one angle or
+/// length of the settings, and is right to a few units in its own last
+/// place or in that of the shape. The crossing with an edge of a polygon
+/// is formed from two corners and the direction of the ray, and its
+/// rounding grows as the ray comes near the direction of the edge: there
+/// the bound is divided by the sine of the angle between the two, up to
+/// the end of the edge (`geom::polygon_on_ray`).
+///
+/// Compared with exact arithmetic on the entered values (80-digit
+/// decimals), the largest error of a reach found was 2.9 units in the last
+/// place of that distance for circles, quadrilaterals and blinders, and 2.4
+/// such units divided by that sine for the edges of polygons, rays within
+/// a ten-millionth of a degree of an edge included; 16 are taken. For a
 /// shape of ordinary proportions this adds some `4e-15` of the reach to
 /// it.
 pub(super) const REACH_ROUNDING: f64 = 16.0 * f64::EPSILON;
@@ -121,8 +132,11 @@ impl From<crate::calc::compare::CompareError> for DistanceError {
 }
 
 impl Characteristic {
-    /// The part of the ray in the shape as set, its boundary included.
-    pub(super) fn shape_spans(&self, ray: &Ray) -> Vec<Span> {
+    /// The part of the ray in the shape as set, its boundary included: as
+    /// computed, and with every crossing moved outward by the bound on its
+    /// rounding.
+    fn shape_on_ray(&self, ray: &Ray) -> OnRay {
+        let rounding = self.reach_rounding();
         match &self.shape {
             Shape::Round {
                 kind, discs, axis, ..
@@ -137,7 +151,7 @@ impl Characteristic {
                         Some(so_far) => intersect(&so_far, &one),
                     });
                 }
-                spans.unwrap_or_default()
+                OnRay::padded(spans.unwrap_or_default(), rounding)
             }
             Shape::Quadrilateral {
                 reach,
@@ -154,23 +168,59 @@ impl Characteristic {
                 } else {
                     (0.0, f64::INFINITY)
                 };
-                intersect(&[band], &[sides.on_ray(ray.u)])
+                OnRay::padded(intersect(&[band], &[sides.on_ray(ray)]), rounding)
             }
-            Shape::Polygon(pts) => polygon_on_ray(pts, ray.u),
+            Shape::Polygon(pts) => polygon_on_ray(pts, ray.u, rounding),
         }
     }
 
     /// The part of the ray on which the element operates: in the shape,
-    /// between the blinders, not in the load region.
-    pub(super) fn spans(&self, ray: &Ray) -> Vec<Span> {
-        let mut spans = self.shape_spans(ray);
+    /// between the blinders, not in the load region. As computed, and with
+    /// every crossing moved outward by the bound on its rounding
+    /// ([`REACH_ROUNDING`]).
+    pub(super) fn on_ray(&self, ray: &Ray) -> OnRay {
+        let rounding = self.reach_rounding();
+        let mut met = self.shape_on_ray(ray);
         if let Some(strip) = &self.blinders {
-            spans = intersect(&spans, &[strip.on_ray(ray.u)]);
+            met = met.up_to(strip.on_ray(ray).1, rounding);
         }
         if let Some(from) = self.load.as_ref().and_then(|load| load.blocks_from(ray)) {
-            spans = intersect(&spans, &[(0.0, from)]);
+            met = met.up_to(from, rounding);
         }
-        spans
+        met
+    }
+
+    /// The part of the ray on which the element operates, as computed.
+    pub(super) fn spans(&self, ray: &Ray) -> Vec<Span> {
+        self.on_ray(ray).spans
+    }
+
+    /// The test of [`Characteristic::ray_test`] and, for the comparison
+    /// with a limit, the same set with every crossing moved outward by the
+    /// bound on its rounding.
+    fn tested(&self, theta_deg: f64) -> Result<(RayTest, Vec<Span>), DistanceError> {
+        let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
+        let met = self.on_ray(&Ray::at(theta));
+        // Two intervals that cannot be told apart within the rounding of
+        // their ends are one (architecture 12.2): a ray through a corner
+        // of a polygon finds the corner and, a few units in the last place
+        // beside it, the crossing of the edge that ends there. They are
+        // the intervals that lie in one span of the outer set.
+        let within = |span: &Span| (met.outer.iter()).position(|o| o.0 <= span.0 && span.1 <= o.1);
+        let mut intervals: Vec<[f64; 2]> = Vec::with_capacity(met.spans.len());
+        let mut last_within = None;
+        for span in met.spans.iter().filter(|s| s.1 > 0.0) {
+            let this_within = within(span);
+            match intervals.last_mut() {
+                Some(last) if this_within.is_some() && this_within == last_within => {
+                    last[1] = last[1].max(span.1);
+                }
+                _ => intervals.push([span.0, span.1]),
+            }
+            last_within = this_within;
+        }
+        let reach = intervals.last().map_or(0.0, |last| last[1]);
+        Ok((RayTest { intervals, reach }, met.outer))
     }
 
     /// The test of architecture 12.2, steps 1 and 2, along the ray at
@@ -191,7 +241,9 @@ impl Characteristic {
     /// intervals are given with their end points, and a ray that only
     /// touches the region has an interval of one point. The origin alone
     /// is no interval: a characteristic that the ray leaves at the origin
-    /// has `rho_max` = 0 and no interval.
+    /// has `rho_max` = 0 and no interval. Two intervals that the rounding
+    /// of their ends cannot tell apart are given as one (architecture
+    /// 12.2).
     ///
     /// Every distance is a finite number: each shape that
     /// [`characteristic`] accepts is bounded, with corners, centres and
@@ -199,23 +251,7 @@ impl Characteristic {
     ///
     /// Errors: [`Argument::ThetaDeg`] when `theta_deg` is not finite.
     pub fn ray_test(&self, theta_deg: f64) -> Result<RayTest, DistanceError> {
-        let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
-        let spans = self.spans(&Ray::at(theta));
-        // Two intervals nearer to each other than the rounding of a
-        // distance along the ray cannot be told apart and are one
-        // (architecture 12.2): a ray through a corner of a polygon finds
-        // the corner and, a few units in the last place beside it, the
-        // crossing of the edge that ends there.
-        let rounding = self.reach_rounding();
-        let mut intervals: Vec<[f64; 2]> = Vec::with_capacity(spans.len());
-        for span in spans.iter().filter(|s| s.1 > 0.0) {
-            match intervals.last_mut() {
-                Some(last) if span.0 - last[1] <= rounding => last[1] = last[1].max(span.1),
-                _ => intervals.push([span.0, span.1]),
-            }
-        }
-        let reach = intervals.last().map_or(0.0, |last| last[1]);
-        Ok(RayTest { intervals, reach })
+        Ok(self.tested(theta_deg)?.0)
     }
 
     /// The bound on the rounding of a distance along a ray
@@ -224,7 +260,9 @@ impl Characteristic {
     /// shape is drawn from. That is the extent of the shape as set; for a
     /// lens it is the farthest point of its two circles, whose centres and
     /// radii a crossing is formed from and which are 29 times the length
-    /// of the lens at a comparator angle of 1 degree.
+    /// of the lens at a comparator angle of 1 degree. For the crossing
+    /// with an edge of a polygon it is divided by the sine of the angle
+    /// between ray and edge (`geom::polygon_on_ray`).
     pub(super) fn reach_rounding(&self) -> f64 {
         let drawn_from = match &self.shape {
             Shape::Round {
@@ -245,9 +283,13 @@ impl Characteristic {
     /// `theta_deg` (degrees), by the rule of architecture 10.2:
     ///
     /// ```text
-    /// rho_upper      = rho_max + 16 units in the last place of the largest
-    ///                  distance from the origin of the shape as set (for a
-    ///                  lens: of the two circles it is cut from)
+    /// rho_upper      = the largest distance of the set `O` with every
+    ///                  crossing moved outward by the bound on its rounding:
+    ///                  16 units in the last place of the largest distance
+    ///                  from the origin of the shape as set (for a lens: of
+    ///                  the two circles it is cut from), divided for an edge
+    ///                  of a polygon by the sine of the angle between ray
+    ///                  and edge, up to the end of the edge
     /// margin_percent = 100 x (|Z_lim| - rho_upper) / |Z_lim|,
     ///                  0 when smaller than 1e-10 in magnitude
     /// met            = margin_percent > 0
@@ -264,7 +306,8 @@ impl Characteristic {
     /// "What double precision cannot tell"), also where the ray meets
     /// nothing and `rho_max` is 0: the rounding of the coordinates of the
     /// shape cannot make a reach pass that exact arithmetic on the entered
-    /// values would not. `ray.reach` stays the distance as computed.
+    /// values would not. `rho_upper` is never less than `rho_max` with the
+    /// plain bound added. `ray.reach` stays the distance as computed.
     ///
     /// Errors: [`Argument::ThetaDeg`] as for [`Characteristic::ray_test`];
     /// [`Argument::Limit`] when the limit is not finite, not greater than
@@ -275,14 +318,14 @@ impl Characteristic {
         limit: f64,
     ) -> Result<LimitComparison, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
-        let ray = self.ray_test(theta_deg)?;
-        let rounding = self.reach_rounding();
-        let outcome = compare(Requirement::Below, ray.reach + rounding, limit)?;
+        let (ray, outer) = self.tested(theta_deg)?;
+        let farthest = outer.last().map_or(0.0, |span| span.1);
+        let upper = farthest.max(ray.reach + self.reach_rounding());
+        let outcome = compare(Requirement::Below, upper, limit)?;
         // from <= limit <= to, with "equal" as architecture 10.2 has it and
         // each end taken as far out as its rounding allows.
-        let operates_at_limit = (ray.intervals.iter()).any(|[from, to]| {
-            !is_above(*from - rounding, limit) && is_at_least(*to + rounding, limit)
-        });
+        let operates_at_limit =
+            (outer.iter()).any(|(from, to)| !is_above(*from, limit) && is_at_least(*to, limit));
         Ok(LimitComparison {
             ray,
             margin_percent: outcome.margin_percent,

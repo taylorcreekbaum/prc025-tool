@@ -149,10 +149,24 @@ fn with_resistive(mut s: DistanceSettings, reach: f64, angle: f64) -> DistanceSe
 /// from the origin are added before the comparison. Written out here with
 /// its own number, not with the constant of the kernel.
 fn margin_at_upper_end(c: &Characteristic, reach: f64, limit: f64) -> f64 {
-    let upper = reach + 16.0 * f64::EPSILON * c.extent;
+    margin_over_sine(c, reach, limit, 1.0)
+}
+
+/// The same where the reach is the crossing with an edge of a polygon: the
+/// 16 units are divided by the sine of the angle between the ray and the
+/// edge (architecture 12.2). `over_sine` is 1 over that sine, 1 for an
+/// edge the ray meets at a right angle.
+fn margin_over_sine(c: &Characteristic, reach: f64, limit: f64, over_sine: f64) -> f64 {
+    let upper = reach + 16.0 * f64::EPSILON * c.extent * over_sine;
     compare(Requirement::Below, upper, limit)
         .unwrap()
         .margin_percent
+}
+
+/// What a comparison added to the reach before it compared: read back from
+/// the margin, `limit x (1 - margin / 100) - reach`.
+fn bound_added(cmp: &LimitComparison, limit: f64) -> f64 {
+    limit - cmp.margin_percent / 100.0 * limit - cmp.ray.reach
 }
 
 fn built(s: &DistanceSettings) -> Characteristic {
@@ -1273,9 +1287,14 @@ fn ray_through_a_corner_of_a_polygon() {
     assert_eq!(t.reach, 5.0);
     // A limit of 4 ohm lies between the two: not met, and the element does
     // not operate at the limit point.
+    // The two edges of the tip run at 45 degrees to the ray: the bound on
+    // the rounding of the point of contact is 16 units over sin(45 deg).
     let cmp = c.compare_with_limit(0.0, 4.0).unwrap();
     assert!(!cmp.met && !cmp.operates_at_limit);
-    assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 5.0, 4.0));
+    assert_eq!(
+        cmp.margin_percent,
+        margin_over_sine(&c, 5.0, 4.0, 2.0_f64.sqrt())
+    );
     assert_close(cmp.margin_percent, -25.0, 1.0e-11);
     // A limit equal to the point of contact: not met, margin 0.
     let cmp = c.compare_with_limit(0.0, 5.0).unwrap();
@@ -5609,14 +5628,17 @@ fn reach_far_smaller_than_the_shape_is_compared_at_the_upper_end_of_its_rounding
     assert!(cmp.operates_at_limit, "{cmp:?}");
     // The reach at the upper end of its rounding is not below the reach
     // of exact arithmetic, and the margin is formed with it: 16 units in
-    // the last place of 50000 ohm are 1.8e-10 ohm, 0.015 % of this limit.
+    // the last place of 50000 ohm are 1.8e-10 ohm, and the ray meets the
+    // long side, which rises 4 in 5, at an angle whose sine is 0.6:
+    // 3.0e-10 ohm, 0.025 % of this limit.
     assert_close(c.extent, 50_000.0, 1.0e-5);
     assert!(cmp.ray.reach + 16.0 * f64::EPSILON * c.extent >= exact);
-    assert_eq!(
+    assert_close(
         cmp.margin_percent,
-        margin_at_upper_end(&c, cmp.ray.reach, limit)
+        margin_over_sine(&c, cmp.ray.reach, limit, 1.0 / 0.6),
+        1.0e-9,
     );
-    assert_close(cmp.margin_percent, -0.015_178, 1.0e-5);
+    assert_close(cmp.margin_percent, -0.025_329, 1.0e-5);
     // A limit clear of the rounding is met.
     assert!(c.compare_with_limit(90.0, 1.2e-6).unwrap().met);
 
@@ -5656,6 +5678,246 @@ fn reach_far_smaller_than_the_shape_is_compared_at_the_upper_end_of_its_rounding
 }
 
 #[test]
+fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_rounding() {
+    // The crossing of the ray with an edge is (a x b) / (u x (b - a)); the
+    // divisor is the length of the edge times the sine of the angle
+    // between ray and edge, and the rounding of the sine and cosine of the
+    // ray is that much of it divided by this sine. 16 units in the last
+    // place of the shape hold a crossing at a right angle and not one at
+    // a fraction of a degree. Exact values: own calculation with 80-digit
+    // decimals on the doubles of the corners and of the angle.
+    //
+    // The polygon of the test before, 100000 ohm long and 2e-6 ohm wide,
+    // on a ray 0.19 degrees from its long side: exact reach
+    // 2.0804314027843957e-4 ohm, computed 2.0804257803937255e-4 ohm, 2.7
+    // parts in a million less. A limit one unit in the last place below
+    // the exact reach was met with a margin of +1.8e-4 %.
+    let sliver = polygon(&[
+        (-30_000.0, -40_000.000_001),
+        (30_000.000_001, 40_000.0),
+        (30_000.0, 40_000.000_001),
+        (-30_000.000_001, -40_000.0),
+    ]);
+    let c = built(&sliver);
+    let exact = 2.080_431_402_784_395_7e-4;
+    let limit = 2.080_431_402_784_395_4e-4;
+    let cmp = c.compare_with_limit(53.322_885_133_9, limit).unwrap();
+    assert!(cmp.ray.reach < limit && limit < exact, "{cmp:?}");
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    // The long side lies at atan(4 / 3) = 53.1301 degrees, 0.1928 degrees
+    // from the ray: 16 units in the last place of 50000 ohm, 1.8e-10 ohm,
+    // over sin(0.1928 deg) = 0.003365 are 5.3e-8 ohm.
+    let pad = bound_added(&cmp, limit);
+    assert!(cmp.ray.reach + pad >= exact, "{cmp:?}");
+    assert_close(pad, 5.28e-8, 0.02e-8);
+    // A limit clear of that bound is met.
+    assert!(c.compare_with_limit(53.322_885_133_9, 2.09e-4).unwrap().met);
+
+    // A rectangle 20 ohm long and 0.2 milliohm wide, the ray 0.3 degrees
+    // from its long side: exact reach 0.017970602425610712 ohm, computed
+    // 0.01797060242555425 ohm; a limit at the exact reach was met with a
+    // margin of +1.2e-10 %.
+    let rectangle = polygon(&[
+        (8.182_762_197_05, 5.748_252_154_92),
+        (-8.182_877_160_46, -5.748_088_498_52),
+        (-8.182_762_197_05, -5.748_252_154_92),
+        (8.182_877_160_46, 5.748_088_498_52),
+    ]);
+    let exact = 0.017_970_602_425_610_712;
+    let cmp = built(&rectangle)
+        .compare_with_limit(35.405_652_145_988, exact)
+        .unwrap();
+    assert!(cmp.ray.reach < exact, "{cmp:?}");
+    assert!(!cmp.met && cmp.margin_percent < 0.0, "{cmp:?}");
+    assert!(cmp.ray.reach + bound_added(&cmp, exact) >= exact, "{cmp:?}");
+
+    // Three points next to one line through the origin, the ray along
+    // them: the triangle is 2.5 ohm long on the ray, from 778.861 to
+    // 781.40982629335 ohm in exact arithmetic. The kernel finds one point
+    // at 780.766 ohm. Limits of 781.0 and 780.8 ohm were met.
+    let triangle = polygon(&[
+        (123.45, 370.349_999_999_999_97),
+        (246.9, 740.700_000_000_012_3),
+        (370.349_999_999_999_97, 1_111.05),
+    ]);
+    let c = built(&triangle);
+    let exact = 781.409_826_293_350_8;
+    for limit in [781.0, 780.8, exact] {
+        let cmp = c.compare_with_limit(71.565_051_177_078_27, limit).unwrap();
+        assert!(cmp.ray.reach < exact, "{cmp:?}");
+        assert!(!cmp.met, "limit {limit}: {cmp:?}");
+        assert!(cmp.ray.reach + bound_added(&cmp, limit) >= exact, "{cmp:?}");
+    }
+    // No point of the triangle lies farther out than its last corner, at
+    // 1171.15 ohm: a limit beyond it is met.
+    assert!(c.compare_with_limit(71.565_051_177_078_27, 1_172.0).unwrap().met);
+}
+
+#[test]
+fn bound_of_a_crossing_follows_the_angle_between_ray_and_edge() {
+    // A square of 2 ohm about the origin. The ray along the R axis leaves
+    // through the side at R = 1 at a right angle: the bound is the plain
+    // one, 16 units in the last place of the farthest corner.
+    let c = built(&polygon(&[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]));
+    let cmp = c.compare_with_limit(0.0, 0.9).unwrap();
+    assert_eq!(cmp.ray.reach, 1.0);
+    assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 1.0, 0.9));
+    assert_eq!(bound_added(&cmp, 0.9), 16.0 * f64::EPSILON * c.extent);
+    // At 30 degrees it meets the same side at 60 degrees: the bound over
+    // sin(60 deg), 1.1547 times as much.
+    let cmp = c.compare_with_limit(30.0, 0.9).unwrap();
+    let plain = 16.0 * f64::EPSILON * c.extent;
+    assert_close(bound_added(&cmp, 0.9) / plain, 2.0 / 3.0_f64.sqrt(), 1.0e-3);
+
+    // The bound never goes beyond the end of the edge. The edge from
+    // (1, 1e-15) to (3, -1e-15) crosses the R axis at 2 ohm at an angle of
+    // 1e-15 radian: the bound over that sine would be 11 ohm, and no
+    // crossing with this edge lies beyond its end at 3 ohm. The region is
+    // below the edge, so the ray along the axis is in it from 1 to 2 ohm.
+    let c = built(&polygon(&[
+        (1.0, 1.0e-15),
+        (3.0, -1.0e-15),
+        (3.0, -2.0),
+        (1.0, -2.0),
+    ]));
+    let t = c.ray_test(0.0).unwrap();
+    assert_eq!(t.intervals, vec![[1.0, 2.0]]);
+    let cmp = c.compare_with_limit(0.0, 2.5).unwrap();
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    let plain = 16.0 * f64::EPSILON * c.extent;
+    assert_close(bound_added(&cmp, 2.5), 1.0 + plain, 1.0e-14);
+    assert!(c.compare_with_limit(0.0, 3.1).unwrap().met);
+    // The distance toward the origin is bounded in the same way, by the
+    // near end of the edge at 1 ohm: the element may operate at a limit
+    // of 1.5 ohm, and does not at 0.9 ohm.
+    assert!(c.compare_with_limit(0.0, 1.5).unwrap().operates_at_limit);
+    assert!(!c.compare_with_limit(0.0, 0.9).unwrap().operates_at_limit);
+}
+
+#[test]
+fn ray_next_to_a_side_of_a_quadrilateral_or_a_blinder_keeps_its_digits() {
+    // The distance at which a ray runs into a line inclined at `a` degrees
+    // is the distance of the line from the origin over sin(a - theta).
+    // Formed from the two unit vectors that sine is all rounding where the
+    // ray is next to the direction of the line; it is taken of the
+    // difference of the two angles, which is exact there. Exact values:
+    // own calculation with 80-digit decimals.
+    //
+    // A quadrilateral 229.508 ohm high with sides 0.000864 ohm from the
+    // origin at 45 degrees, the ray 0.00066 degrees from them: exact reach
+    // 53.236870007435634 ohm; the kernel computed 53.23687000695163 ohm,
+    // 9 parts in 10^12 less, and a limit at the exact reach was met.
+    let c = built(&quad(229.508, 0.0, 0.000_864_037, 45.0));
+    let exact = 53.236_870_007_435_634;
+    let cmp = c.compare_with_limit(45.000_657_548, exact).unwrap();
+    assert_close(cmp.ray.reach, exact, 8.0 * f64::EPSILON * exact);
+    assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
+    assert_eq!(cmp.margin_percent, 0.0);
+    // Behind the origin, with a conversion factor: exact reach
+    // 14.875992616078781 ohm, computed 14.87599261596402 ohm before.
+    let s = quad(0.000_725_468, 181.124, 7.690_66e-5, 5.0);
+    let c = characteristic(&s, 1.102_29).unwrap();
+    let exact = 14.875_992_616_078_781;
+    let cmp = c.compare_with_limit(185.000_028_457_2, exact).unwrap();
+    assert_close(cmp.ray.reach, exact, 8.0 * f64::EPSILON * exact);
+    assert!(!cmp.met, "{cmp:?}");
+
+    // Blinders at 30 degrees, 0.0000584 ohm from the origin, around a
+    // polygon of some 100 ohm; the ray 0.0034 degrees from them, behind
+    // the origin. Exact reach 0.976453715730911 ohm, computed
+    // 0.9764537157289682 ohm before, 2 parts in 10^12 less: met.
+    let s = with_blinders(
+        polygon(&[
+            (-39.445_8, 92.913_7),
+            (-24.008_1, -114.614),
+            (-12.852_2, -112.793),
+            (127.814, 35.555_6),
+        ]),
+        0.000_116_740_658_104,
+        30.0,
+        BlinderMeasure::RAxisIntercept,
+    );
+    let exact = 0.976_453_715_730_911;
+    let cmp = built(&s).compare_with_limit(210.003_425_02, exact).unwrap();
+    assert_close(cmp.ray.reach, exact, 8.0 * f64::EPSILON * exact);
+    assert!(!cmp.met, "{cmp:?}");
+
+    // The sine itself. One step of the angle of the ray beside the line
+    // (2^-47 degree at 30 degrees) is a sine of that step in radians, and
+    // the ray turned by half a turn gives the same; along the line the ray
+    // never meets it.
+    let strip = super::geom::Strip::inclined(30.0, 1.0);
+    let step = 30.0 * f64::EPSILON / 4.0;
+    let radians_per_degree = 0.017_453_292_519_943_295;
+    for theta in [30.0 + step, 30.0 - step, -150.0 + step, -150.0 - step] {
+        let end = strip.on_ray(&super::geom::Ray::at(theta)).1;
+        let expected = 1.0 / (step * radians_per_degree);
+        assert_close(end, expected, 4.0 * f64::EPSILON * expected);
+    }
+    for theta in [30.0, -150.0, 390.0] {
+        assert_eq!(
+            strip.on_ray(&super::geom::Ray::at(theta)).1,
+            f64::INFINITY,
+            "{theta}"
+        );
+    }
+    // At a right angle to the line the ray meets it at its distance from
+    // the origin.
+    for theta in [120.0, -60.0] {
+        assert_eq!(strip.on_ray(&super::geom::Ray::at(theta)).1, 1.0);
+    }
+}
+
+#[test]
+fn part_of_a_ray_that_only_rounding_cuts_off_counts_against_the_limit() {
+    // A polygon of some 10 ohm that the ray at -14.4044 degrees leaves at
+    // 3.0000 ohm and enters again through an edge it meets at 0.003
+    // degrees. In exact arithmetic (80-digit decimals on the doubles) it
+    // enters at 7.5777123669145 ohm; the kernel computes 7.5777123676426
+    // ohm, 7e-10 ohm farther out.
+    let points = [
+        (-2.185_89, -0.471_035),
+        (2.656_93, -1.714_86),
+        (3.154_46, 0.222_271),
+        (4.842_82, -1.243_82),
+        (8.717_08, -2.238_88),
+        (9.463_37, 0.666_813),
+        (-1.190_83, 3.403_22),
+    ];
+    let theta = -14.404_4;
+    let t = ray(&polygon(&points), theta);
+    assert_intervals(
+        &t.intervals,
+        &[(0.0, 3.000_003_152_291), (7.577_712_367_642_6, 9.000_003_743_376)],
+        1.0e-12,
+    );
+    // A load region that begins at 7.577712367 ohm, between the two: in
+    // exact arithmetic the element operates from 7.5777123669145 ohm to
+    // that front, and its reach is 7.577712367 ohm. As computed, the
+    // second part of the ray begins beyond the front and is dropped: the
+    // reach is 3.0000 ohm, and a limit of 5 ohm was met with a margin of
+    // +40 %. The comparison is made on the set with every crossing moved
+    // outward by the bound on its rounding, in which the entry lies
+    // before the front.
+    let c = built(&with_arc(polygon(&points), 7.577_712_367, 90.0, -90.0));
+    let t = c.ray_test(theta).unwrap();
+    assert_intervals(&t.intervals, &[(0.0, 3.000_003_152_291)], 1.0e-12);
+    for limit in [5.0, 7.5, 7.577_712_367] {
+        let cmp = c.compare_with_limit(theta, limit).unwrap();
+        assert!(!cmp.met, "limit {limit}: {cmp:?}");
+        assert!(cmp.ray.reach + bound_added(&cmp, limit) >= 7.577_712_367);
+    }
+    // Nothing lies beyond the front: a limit beyond it is met.
+    let cmp = c.compare_with_limit(theta, 7.6).unwrap();
+    assert!(cmp.met, "{cmp:?}");
+    assert_close(cmp.margin_percent, 100.0 * (7.6 - 7.577_712_367) / 7.6, 1.0e-9);
+    // The element may operate at a limit on the front, and does not at a
+    // limit between the two parts.
+    assert!(c.compare_with_limit(theta, 7.577_712_367).unwrap().operates_at_limit);
+    assert!(!c.compare_with_limit(theta, 5.0).unwrap().operates_at_limit);
+}
+
+#[test]
 fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
     // Architecture 12.2 step 1: where the ray leaves a convex polygon
     // through a corner there is one interval. The corner and the crossing
@@ -5691,6 +5953,41 @@ fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
         assert_eq!(t.intervals.len(), 1, "{points:?}: {t:?}");
         assert_eq!(t.intervals[0][0], 0.0);
         assert_close(t.reach, distance, 4.0 * f64::EPSILON * distance);
+    }
+    // The edge beyond the corner can lie at a small angle to the ray: the
+    // crossing with it is then computed farther from the corner, as far as
+    // the rounding of a crossing at that angle goes, and is still the
+    // same point. Corner (-0.287989, -0.31757), next edge at 5 degrees to
+    // the ray: [0, 0.42870545718593084] and the point 0.4287054571859332,
+    // 2.4e-15 apart where 16 units in the last place are 1.5e-15. The
+    // second triangle: 4.4e-14 apart at 1.9 degrees.
+    for (points, theta, corner) in [
+        (
+            &[
+                (0.428_15, 0.021_836_4),
+                (0.424_717, 0.058_343_8),
+                (0.226_507, 0.363_983),
+                (-0.287_989, -0.317_57),
+                (-0.010_045_4, -0.428_588),
+            ][..],
+            -132.203_376_936_943_47,
+            (-0.287_989, -0.317_57),
+        ),
+        (
+            &[
+                (1.632_97, -11.263_1),
+                (6.010_45, -9.264_03),
+                (-2.630_89, 11.487_9),
+            ][..],
+            102.899_098_024_289_24,
+            (-2.630_89, 11.487_9),
+        ),
+    ] {
+        let t = ray(&polygon(points), theta);
+        let distance = Point::new(corner.0, corner.1).norm();
+        assert_eq!(t.intervals.len(), 1, "{points:?}: {t:?}");
+        assert_eq!(t.intervals[0][0], 0.0);
+        assert_close(t.reach, distance, 1.0e-13 * distance);
     }
     // Intervals that are apart stay apart: the tooth of
     // `ray_through_a_corner_of_a_polygon`, whose tip the ray touches 3 ohm

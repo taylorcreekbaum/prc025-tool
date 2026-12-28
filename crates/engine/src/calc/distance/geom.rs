@@ -10,7 +10,9 @@
 //! circle it does not start in ([`TANGENT_ROUNDING`]). The two other
 //! questions of that rule are answered where they arise: the area of a
 //! polygon and the side of an edge on which a corner lies in `build`, the
-//! rounding of a reach against a limit in `ray`.
+//! rounding of a reach against a limit in `ray`. For that last question
+//! every part of a ray is kept twice ([`OnRay`]): as it is computed, and
+//! with every crossing moved outward by the bound on its rounding.
 
 use super::trig::sin_cos_deg;
 use super::Point;
@@ -230,6 +232,47 @@ pub(super) fn intersect(a: &[Span], b: &[Span]) -> Vec<Span> {
     normalise(out)
 }
 
+/// The part of a ray in a region, twice: as it is computed, and with every
+/// crossing moved outward by the bound on its rounding (architecture 12.2,
+/// "What double precision cannot tell").
+///
+/// `spans` is what the kernel reports. `outer` holds the set that exact
+/// arithmetic on the entered values would give: every end of a span lies
+/// in it together with the distances its rounding can have come from. The
+/// comparison with a limit reads `outer`, so that the rounding of a
+/// crossing cannot make a reach pass.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct OnRay {
+    /// As computed, sorted and apart from each other.
+    pub spans: Vec<Span>,
+    /// With every end moved outward by its bound, sorted and apart from
+    /// each other. Every span of `spans` lies in one of these.
+    pub outer: Vec<Span>,
+}
+
+impl OnRay {
+    /// Spans whose ends all have the same bound `rounding`.
+    pub(super) fn padded(spans: Vec<Span>, rounding: f64) -> Self {
+        let outer = spans
+            .iter()
+            .map(|s| ((s.0 - rounding).max(0.0), s.1 + rounding))
+            .collect();
+        Self {
+            spans,
+            outer: normalise(outer),
+        }
+    }
+
+    /// The part from the origin up to the distance `end`, which is known
+    /// to within `rounding`.
+    pub(super) fn up_to(&self, end: f64, rounding: f64) -> Self {
+        Self {
+            spans: intersect(&self.spans, &[(0.0, end)]),
+            outer: intersect(&self.outer, &[(0.0, end + rounding)]),
+        }
+    }
+}
+
 /// The part of the span `[lo, hi]` at `rho >= 0`.
 fn forward_part(lo: f64, hi: f64) -> Option<Span> {
     if hi < 0.0 {
@@ -346,6 +389,9 @@ impl Disc {
 /// distance on either side of the origin; `n` is a unit normal, `half > 0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Strip {
+    /// Inclination of the two lines, degrees from the +R axis: from 1 to
+    /// 90 (architecture 19.3).
+    pub deg: f64,
     pub n: Point,
     pub half: f64,
 }
@@ -356,15 +402,47 @@ impl Strip {
     pub(super) fn inclined(deg: f64, half: f64) -> Self {
         let e = unit(deg);
         Self {
+            deg,
             n: Point::new(e.x, -e.r),
             half,
         }
     }
 
+    /// The sine of the angle between the ray and the two lines, never
+    /// negative.
+    ///
+    /// For a ray given by its angle it is taken of the difference of the
+    /// two angles, like the cosine of a mho ([`Ray::angle_to`]). The
+    /// distance at which the ray runs into a line is `half` divided by
+    /// this sine; formed from the two unit vectors, `n . u`, the sine of a
+    /// ray next to the direction of the lines is all rounding and the
+    /// distance with it. A line has no direction, so the ray is first
+    /// turned by half a turn where that brings it within 90 degrees of
+    /// the line. Where the ray is next to the direction of the line the
+    /// half turn and the difference are both exact (the angle of the line
+    /// is from 1 to 90 degrees, that of the ray above -180 and at most
+    /// 180); elsewhere they are right to half a unit in the last place of
+    /// an angle of at least 26 degrees. The sine is right to a few units
+    /// in its own last place either way.
+    fn sine_to(&self, ray: &Ray) -> f64 {
+        let Some(theta) = ray.theta else {
+            return self.n.dot(ray.u).abs();
+        };
+        let turned = self.deg - theta;
+        let toward = if turned > 90.0 {
+            theta + 180.0
+        } else if turned < -90.0 {
+            theta - 180.0
+        } else {
+            theta
+        };
+        sin_cos_deg(self.deg - toward).0.abs()
+    }
+
     /// The part of a ray in the strip: from the origin to the line the ray
     /// runs into, without end for a ray parallel to the lines.
-    pub(super) fn on_ray(&self, u: Point) -> Span {
-        let p = self.n.dot(u).abs();
+    pub(super) fn on_ray(&self, ray: &Ray) -> Span {
+        let p = self.sine_to(ray);
         if p == 0.0 {
             (0.0, f64::INFINITY)
         } else {
@@ -408,42 +486,75 @@ fn on_line_within_rounding(u: Point, p: Point) -> bool {
     (first - second).abs() <= CORNER_ROUNDING * (first.abs() + second.abs())
 }
 
+/// A point at which a ray meets an edge of a polygon: its distance from the
+/// origin as computed, and the bound on the rounding of that distance
+/// toward the origin (`down`) and away from it (`up`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Cut {
+    at: f64,
+    down: f64,
+    up: f64,
+}
+
 /// Where the ray along the unit vector `u` meets the edges of a polygon:
-/// the distances of the single meeting points, and the parts of the ray
-/// along which an edge lies.
-fn polygon_meets(pts: &[Point], u: Point) -> (Vec<f64>, Vec<Span>) {
-    let mut cuts: Vec<f64> = Vec::new();
+/// the single meeting points, and the parts of the ray along which an edge
+/// lies.
+///
+/// `rounding` is the bound on the rounding of a distance along a ray that
+/// meets a boundary at a right angle (`Characteristic::reach_rounding`).
+/// The crossing with an edge is `(a x b) / (u x (b - a))`, and its divisor
+/// is the length of the edge times the sine of the angle between ray and
+/// edge: the rounding of the sine and cosine of the ray, some `1e-16`, is
+/// that much of the divisor divided by this sine. The bound of a crossing
+/// is therefore `rounding` divided by the sine of the angle between the
+/// ray and the edge, and never more than the distance to the end of the
+/// edge, beyond which no crossing with this edge lies (the ends
+/// themselves are right to `rounding`). A corner that cannot be told from
+/// a point of the line has the same bound for each of its two edges: the
+/// exact ray may cross the edge that far from the corner.
+fn polygon_meets(pts: &[Point], u: Point, rounding: f64) -> (Vec<Cut>, Vec<Span>) {
+    let mut cuts: Vec<Cut> = Vec::new();
     let mut along: Vec<Span> = Vec::new();
     for (a, b) in edges(pts) {
         // Signed distances of the two ends from the line of the ray, and
         // their positions along it.
         let (sa, sb) = (u.cross(a), u.cross(b));
         let (ta, tb) = (u.dot(a), u.dot(b));
+        // `rounding` over the sine of the angle between ray and edge:
+        // `|sb - sa|` is the length of the edge times that sine. Without
+        // end where the two are equal, and not below `rounding` itself.
+        let across = (sb - sa).abs();
+        let slant = if across > 0.0 {
+            (rounding * (b.minus(a).norm() / across)).max(rounding)
+        } else {
+            f64::INFINITY
+        };
+        let (near, far) = (ta.min(tb), ta.max(tb));
+        let cut = |at: f64| Cut {
+            at,
+            down: slant.min((at - near).max(0.0) + rounding),
+            up: slant.min((far - at).max(0.0) + rounding),
+        };
         // A corner that cannot be told from a point of the line is met, and
         // an edge between two such corners lies on the ray. This only adds
         // to what the ray meets: the crossings below are found as if the
         // bound did not exist.
         match (on_line_within_rounding(u, a), on_line_within_rounding(u, b)) {
             (true, true) => {
-                if let Some(span) = forward_part(ta.min(tb), ta.max(tb)) {
+                if let Some(span) = forward_part(near, far) {
                     along.push(span);
                 }
             }
-            (true, false) => cuts.push(ta),
-            (false, true) => cuts.push(tb),
+            (true, false) => cuts.push(cut(ta)),
+            (false, true) => cuts.push(cut(tb)),
             (false, false) => {}
         }
         if sa != 0.0 && sb != 0.0 && (sa > 0.0) != (sb > 0.0) {
             // Each end weighted by the distance of the other from the
             // line. Written so, an end far out does not blur a crossing
             // next to the origin.
-            cuts.push((ta * sb - tb * sa) / (sb - sa));
+            cuts.push(cut((ta * sb - tb * sa) / (sb - sa)));
         }
-    }
-    cuts.retain(|t| *t >= 0.0);
-    for t in &mut cuts {
-        // Adding zero turns a negative zero into a positive one.
-        *t += 0.0;
     }
     (cuts, along)
 }
@@ -470,11 +581,34 @@ fn polygon_pieces(pts: &[Point], u: Point, cuts: &[f64], along: &[Span]) -> Vec<
 
 /// The part of the ray along the unit vector `u` in the closed polygon:
 /// inside it or on one of its edges, the points where the ray only meets
-/// an edge included.
-pub(super) fn polygon_on_ray(pts: &[Point], u: Point) -> Vec<Span> {
-    let (cuts, along) = polygon_meets(pts, u);
-    let mut spans = polygon_pieces(pts, u, &cuts, &along);
-    spans.extend(cuts.iter().map(|t| (*t, *t)));
-    spans.extend(along);
-    normalise(spans)
+/// an edge included. `rounding` as for [`polygon_meets`].
+///
+/// The outer set holds every piece, every meeting point with its bound on
+/// either side, and every edge along the ray: a piece ends in two meeting
+/// points and is so moved outward with them. A meeting point computed
+/// just behind the origin belongs to it as far as its bound reaches in
+/// front of the origin.
+pub(super) fn polygon_on_ray(pts: &[Point], u: Point, rounding: f64) -> OnRay {
+    let (cuts, along) = polygon_meets(pts, u, rounding);
+    // Adding zero turns a negative zero into a positive one.
+    let met: Vec<f64> = (cuts.iter().filter(|cut| cut.at >= 0.0))
+        .map(|cut| cut.at + 0.0)
+        .collect();
+    let mut spans = polygon_pieces(pts, u, &met, &along);
+    let mut outer = spans.clone();
+    spans.extend(met.iter().map(|t| (*t, *t)));
+    spans.extend(along.iter().copied());
+    outer.extend(
+        (cuts.iter().filter(|cut| cut.at + cut.up >= 0.0))
+            .map(|cut| ((cut.at - cut.down).max(0.0), cut.at + cut.up)),
+    );
+    outer.extend(
+        along
+            .iter()
+            .map(|s| ((s.0 - rounding).max(0.0), s.1 + rounding)),
+    );
+    OnRay {
+        spans: normalise(spans),
+        outer: normalise(outer),
+    }
 }
