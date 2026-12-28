@@ -286,67 +286,68 @@ impl Work<'_> {
     /// The nominal voltage of a generator-side option (architecture 8.1):
     /// from `N_hs` on.
     fn generator_nominal(&mut self, chain: &Chain) -> Result<Nominal, Lack> {
-        if self.generator_nominal.is_none() {
-            let ask = self.ask;
-            let gsu = chain.steps.last().map(|step| step.transformer);
-            let anchor = gsu.map_or_else(|| self.element_at(""), |gsu| ask.net.input_ref(gsu));
-            let place = format!(
-                "at the high-voltage terminals of {}",
-                gsu.map_or_else(String::new, |gsu| ask.net.label(gsu))
-            );
-            let nominal = nominal_voltage(
-                ask.net,
-                &ask.tables.specs,
-                chain.high_side,
-                &chain.onward,
-                (&anchor, &place),
-                &mut self.raised,
-            );
-            self.generator_nominal = Some(nominal);
+        if let Some(known) = &self.generator_nominal {
+            return known.clone();
         }
-        (self.generator_nominal.clone())
-            .unwrap_or_else(|| Err(Lack::invalid("No nominal voltage.".to_string())))
+        let ask = self.ask;
+        let gsu = chain.steps.last().map(|step| step.transformer);
+        let anchor = gsu.map_or_else(|| self.element_at(""), |gsu| ask.net.input_ref(gsu));
+        let place = format!(
+            "at the high-voltage terminals of {}",
+            gsu.map_or_else(String::new, |gsu| ask.net.label(gsu))
+        );
+        let nominal = nominal_voltage(
+            ask.net,
+            &ask.tables.specs,
+            chain.high_side,
+            &chain.onward,
+            (&anchor, &place),
+            &mut self.raised,
+        );
+        self.generator_nominal = Some(nominal.clone());
+        nominal
     }
 
     /// The nominal voltage at the relay location (architecture 8.1).
     fn line_nominal(&mut self) -> Result<Nominal, Lack> {
-        if self.line_nominal.is_none() {
-            let ask = self.ask;
-            let nominal = match ask.location_node {
-                Some(node) => {
-                    let onward: &[(usize, usize, usize)] = if ask.lifted_without_split {
-                        &[]
-                    } else {
-                        &ask.found.path
-                    };
-                    let anchor = self.element_at("");
-                    nominal_voltage(
-                        ask.net,
-                        &ask.tables.specs,
-                        node,
-                        onward,
-                        (&anchor, "at the relay location"),
-                        &mut self.raised,
-                    )
-                }
-                None => Err(self.voltage_missing(
-                    "the element has no relay location, so the tool derives no voltage for it.",
-                )),
-            };
-            self.line_nominal = Some(nominal);
+        if let Some(known) = &self.line_nominal {
+            return known.clone();
         }
-        (self.line_nominal.clone())
-            .unwrap_or_else(|| Err(Lack::invalid("No nominal voltage.".to_string())))
+        let ask = self.ask;
+        let nominal = match ask.location_node {
+            Some(node) => {
+                let onward: &[(usize, usize, usize)] = if ask.lifted_without_split {
+                    &[]
+                } else {
+                    &ask.found.path
+                };
+                let anchor = self.element_at("");
+                nominal_voltage(
+                    ask.net,
+                    &ask.tables.specs,
+                    node,
+                    onward,
+                    (&anchor, "at the relay location"),
+                    &mut self.raised,
+                )
+            }
+            None => Err(self.voltage_missing(
+                "the element has no relay location, so the tool derives no voltage for it.",
+            )),
+        };
+        self.line_nominal = Some(nominal.clone());
+        nominal
     }
 
     /// The impedance of the GSU of the calculation (architecture 8.4),
     /// formed once.
     fn impedance(&mut self, gsu: usize) -> Result<GsuImpedance, Lack> {
-        if self.impedance.is_none() {
-            let impedance = gsu_impedance(self.ask.net, gsu, &mut self.raised);
-            self.impedance = Some(impedance);
+        if let Some(known) = &self.impedance {
+            return known.clone();
         }
-        (self.impedance.clone()).unwrap_or_else(|| Err(Lack::invalid("No impedance.".to_string())))
+        let impedance = gsu_impedance(self.ask.net, gsu, &mut self.raised);
+        self.impedance = Some(impedance.clone());
+        impedance
     }
 
     /// The entries of `simulations` that name a configuration that is not
@@ -571,7 +572,9 @@ fn entered_voltage(work: &mut Work, value: Option<f64>) -> Result<Volt, Lack> {
 /// (architecture 8.1 and 8.2), or what the option lacks. Without a split,
 /// and where the path passes no GSU, the tool derives no ratio chain and
 /// the voltage is a missing input at `elementOverride.voltageKv` (8.8).
-fn generator_basis(work: &mut Work) -> Result<(Chain, Nominal, f64), Lack> {
+/// With the product of the ratios comes its text for the steps
+/// (`chain_product`).
+fn generator_basis(work: &mut Work) -> Result<(Chain, Nominal, f64, String), Lack> {
     let ask = work.ask;
     if ask.lifted_without_split {
         return Err(work.voltage_missing(
@@ -592,13 +595,13 @@ fn generator_basis(work: &mut Work) -> Result<(Chain, Nominal, f64), Lack> {
     };
     let mut lack = Lack::default();
     let smallest = match &work.parallel {
-        Parallel::Equal { smallest } => Some(*smallest),
+        Parallel::Equal { smallest } => Some(smallest),
         _ => None,
     };
     let product = take(chain_product(&chain, smallest), &mut lack);
     let nominal = take(work.generator_nominal(&chain), &mut lack);
     match (product, nominal) {
-        (Some(product), Some(nominal)) => Ok((chain, nominal, product)),
+        (Some((product, ratios)), Some(nominal)) => Ok((chain, nominal, product, ratios)),
         _ => Err(lack),
     }
 }
@@ -628,15 +631,14 @@ fn referred_basis(
 /// Options with a fixed per-unit voltage on the generator side
 /// (architecture 8.8): `pu x V_nom x ratio chain`.
 fn turns_ratio_voltage(work: &mut Work, rows: &Rows) -> Result<Volt, Lack> {
-    let (chain, nominal, product) = generator_basis(work)?;
+    let (chain, nominal, product, ratios) = generator_basis(work)?;
     let pu = table_value(rows.first.voltage_pu, "per-unit voltage", &rows.first.id)?;
     let value = usable_kv(pu * nominal.kv * product, "The voltage of the option")?;
     let net = work.ask.net;
     let text = format!(
-        "{pu} x {} ({}) x {} = {}",
+        "{pu} x {} ({}) x {ratios} = {}",
         kv(nominal.kv),
         net.label(nominal.at),
-        quantity(product, Unit::Dimensionless).text,
         kv(value)
     );
     Ok(Volt {
@@ -797,7 +799,7 @@ fn unit_flow(
         );
         let q = take(reactive, &mut lack);
         match (p, n, q) {
-            (Some(p), Some(n), Some(q)) => Ok((unit, p, q * n)),
+            (Some(p), Some(n), Some(q)) => Ok((unit, p, q * n.mw)),
             _ => Err(lack),
         }
     } else {
@@ -861,7 +863,7 @@ fn calculated(
             ));
         }
     }
-    let (Some((chain, nominal, product)), Some(impedance), true) =
+    let (Some((chain, nominal, product, ratios)), Some(impedance), true) =
         (basis, impedance, lack.is_empty())
     else {
         return Err(lack);
@@ -892,11 +894,10 @@ fn calculated(
     let (p, q) = solved.flow;
     let name = net.label(*gsu);
     let text = format!(
-        "{} x {} ({}) x {} = {}",
+        "{} x {} ({}) x {ratios} = {}",
         quantity(solved.v_pu, Unit::PerUnit).text,
         kv(nominal.kv),
         net.label(nominal.at),
-        quantity(product, Unit::Dimensionless).text,
         kv(value)
     );
     let steps = vec![
@@ -923,12 +924,7 @@ fn calculated(
                     }
                     _ => "|V_ls|^2 = [(2 Re A + V_hs^2) + sqrt((2 Re A + V_hs^2)^2 - 4 |A|^2)] / 2, A = S x conj(Z)",
                 },
-                format!(
-                    "S = {} + j {} on {}",
-                    mw(p),
-                    mvar(q),
-                    quantity(solved.base_mva, Unit::Mva).text
-                ),
+                solved.substitution.clone(),
                 solved.v_pu,
                 Unit::PerUnit,
                 "Design rules, sections 8.5 and 8.6",
@@ -1215,6 +1211,11 @@ fn criterion(
     let mut steps: Vec<CalcStep> = Vec::new();
     let reference = table_reference(rows);
     let mut total = Complex::ZERO;
+    // The parts with their margins, as the step `S_c` shows them.
+    let mut parts: Vec<String> = Vec::new();
+    let part_text = |margin: f64, part: Complex| {
+        format!("{margin} x ({} + j {})", mw(part.re), mvar(part.im))
+    };
 
     // The synchronous part.
     if !synchronous.is_empty() {
@@ -1242,10 +1243,19 @@ fn criterion(
                 let mut sum = 0.0;
                 let mut known = q.is_some();
                 let q = q.unwrap_or(f64::NAN);
+                let mut terms: Vec<String> = Vec::new();
                 for unit in synchronous {
                     let value = nameplate_mw(net, &ask.tables.specs, *unit, &mut work.raised);
                     match take(value, &mut lack) {
-                        Some(value) => sum += value,
+                        Some(value) => {
+                            sum += value.mw;
+                            terms.push(format!(
+                                "{} x {} ({})",
+                                quantity(value.mva, Unit::Mva).text,
+                                value.pf,
+                                net.label(*unit)
+                            ));
+                        }
                         None => known = false,
                     }
                 }
@@ -1254,7 +1264,7 @@ fn criterion(
                         "MW_n",
                         "Real Power at the nameplate rating of the synchronous units in service",
                         "MW_n = sum(nameplate MVA x rated power factor)",
-                        format!("{} ({})", mw(sum), net.labels(synchronous)),
+                        terms.join(" + "),
                         sum,
                         Unit::Mw,
                         &reference,
@@ -1299,6 +1309,7 @@ fn criterion(
                 part,
                 &reference,
             ));
+            parts.push(part_text(margin, part));
             total = Complex::new(total.re + margin * p_s, total.im + margin * q_s);
         }
     }
@@ -1369,6 +1380,7 @@ fn criterion(
                 part,
                 &reference,
             ));
+            parts.push(part_text(margin, part));
             total = Complex::new(total.re + margin * part.re, total.im + margin * part.im);
         }
     }
@@ -1390,7 +1402,12 @@ fn criterion(
         "S_c",
         "Criterion, margins of Table 1 included",
         "S_c = m_s x (P_s + j Q_s) + m_a x (P_a + j Q_a)",
-        format!("{} + j {}", mw(s_c.re), mvar(s_c.im)),
+        format!(
+            "{} = {} + j {}",
+            parts.join(" + "),
+            mw(s_c.re),
+            mvar(s_c.im)
+        ),
         s_c,
         &reference,
     ));
@@ -1516,7 +1533,7 @@ fn limit_of(
             let step = step(
                 "V_lim",
                 "Voltage the control voltage must stay below, primary",
-                "V_lim = 0.75 x V",
+                &format!("V_lim = {CONTROL_VOLTAGE_PART} x V"),
                 format!("{CONTROL_VOLTAGE_PART} x {}", kv(volt_kv)),
                 value,
                 Unit::Kv,
@@ -1848,7 +1865,6 @@ fn uat_rated(
     let mut lack = Lack::default();
     let mut sum = 0.0;
     let mut terms: Vec<String> = Vec::new();
-    let mut voltages: Vec<f64> = Vec::new();
     for uat in uats {
         let [(mva_path, mva), (kv_path, rated_kv)] = uat_rating(net, *uat);
         let mva = take(
@@ -1878,7 +1894,6 @@ fn uat_rated(
         };
         if let (Some(mva), Some(volt_kv)) = (mva, volt_kv) {
             sum += amperes(mva, volt_kv);
-            voltages.push(volt_kv);
             terms.push(format!(
                 "1000 x {} / (sqrt(3) x {}) ({})",
                 quantity(mva, Unit::Mva).text,
@@ -1915,18 +1930,18 @@ fn uat_rated(
     let limit_step = step(
         "I_lim",
         "Current the pickup must exceed, primary: 150 % of the rated current of the unit auxiliary transformers",
-        "I_lim = 1.50 x I_r",
+        &format!("I_lim = {factor} x I_r"),
         format!("{factor} x {}", quantity(sum, Unit::APrimary).text),
         value,
         Unit::APrimary,
         &reference,
     );
-    let common =
-        (voltages.first().copied()).filter(|first| voltages.iter().all(|other| other == first));
-    let volt = match (entered_volt, common) {
-        (Some(volt), _) => Some(volt),
-        (None, Some(common)) => Some(uat_winding_volt(common, rows)?),
-        (None, None) => None,
+    let volt = match entered_volt {
+        Some(volt) => Some(volt),
+        None => match common_uat_voltage(work)? {
+            Some(common) => Some(uat_winding_volt(common, rows)?),
+            None => None,
+        },
     };
     let mut found = point(volt, None, Some((limit, limit_step)));
     let before_limit = found.detail.steps.len().saturating_sub(1);
@@ -2271,7 +2286,7 @@ fn uat_measured(work: &mut Work, rows: &Rows, measured: &Measured) -> Result<Poi
         step(
             "I_lim",
             "Current the pickup must exceed, primary: 150 % of the measured current of the unit auxiliary transformers",
-            "I_lim = 1.50 x sum(measured current)",
+            &format!("I_lim = {factor} x sum(measured current)"),
             format!("{factor} x ({})", measured.terms.join(" + ")),
             value,
             Unit::APrimary,
@@ -2574,7 +2589,8 @@ fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
         match net.node(*unit).map(|node| &node.component) {
             Some(Component::SyncGenerator(generator)) => {
                 let basis = real_power_basis(net, specs, *unit, &mut unheard).ok();
-                let nameplate = nameplate_mw(net, specs, *unit, &mut unheard).ok();
+                let nameplate = (nameplate_mw(net, specs, *unit, &mut unheard).ok())
+                    .map(|nameplate| nameplate.mw);
                 add(&mut sync_mw, basis);
                 add(&mut sync_nameplate, nameplate);
                 behind.synchronous.push(SyncUnitSummary {

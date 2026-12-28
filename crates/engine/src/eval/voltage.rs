@@ -19,7 +19,7 @@ use crate::calc::ratio::ratios_all_equal;
 use crate::calc::xfmr::{
     low_side_voltage_exact, per_unit_power, three_winding_impedance, three_winding_voltages,
     transformer_impedance, ImpedanceError, ImpedanceField, StarBranch, ThreeWindingImpedance,
-    TransformerImpedance, WindingPair,
+    TransformerImpedance, WindingPair, HIGH_SIDE_VOLTAGE_PU,
 };
 use crate::catalog::{DiagnosticCode, FieldScope, FieldSpec};
 use crate::configurations::{quantity, ElementConfiguration, Generated};
@@ -1136,7 +1136,7 @@ pub(crate) fn calculated_voltage(
                         flow_text(total),
                         quantity(two.base_mva, Unit::Mva).text,
                         impedance_text(two.z_pu()),
-                        quantity(HIGH_SIDE_PU, Unit::PerUnit).text
+                        quantity(HIGH_SIDE_VOLTAGE_PU, Unit::PerUnit).text
                     ),
                 }),
                 Err(error) => Err(infeasible(raised, format!("{error}."))),
@@ -1219,7 +1219,7 @@ pub(crate) fn calculated_voltage(
                     other.name(),
                     flow_text(flow_of(other)),
                     grid_port.name(),
-                    quantity(HIGH_SIDE_PU, Unit::PerUnit).text
+                    quantity(HIGH_SIDE_VOLTAGE_PU, Unit::PerUnit).text
                 )
             };
             let (a, b) = match (branch(relay_port, z_a), branch(other, z_b)) {

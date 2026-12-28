@@ -2714,6 +2714,24 @@ synchronous units in service, before `Q_s`; `P_s`, `Q_s` and `S_s`;
 the winding before `I_lim`. A step that is the same for two options of
 an element is formed by the same function and printed alike.
 
+The substitution of a step holds every number that enters it, each in
+the form of section 17.4, so that the printed numbers give the printed
+result:
+
+- `V`: every ratio of the chain as its two voltages in service
+  (`(22.000 kV / 346.500 kV)`), not as one number without unit, whose
+  four decimals do not give the voltage back;
+- `V_ls`: the flow, the power base, the impedance `Z = R + j X` in per
+  unit on that base and the voltage held at the high-voltage terminals;
+  for a three-winding GSU the three impedances of the star equivalent on
+  the common base, the flow of each low-voltage winding, the voltage
+  held at the grid-side winding and the number of passes made;
+- `S_c`: each part with its margin as a number
+  (`1.15 x (700.00 MW + j 1151.32 Mvar) + 1.3 x (...)`);
+- `MW_n`: the rating and the rated power factor of each unit;
+- `I_lim` of Options 13a and 13b and `V_lim`: the factor in the formula
+  is the one the result was formed with.
+
 *The UATs of the element* (section 5.4, item 6). Options 13a and 13b are
 formed over them and over nothing else.
 

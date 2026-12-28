@@ -469,14 +469,24 @@ pub(crate) fn real_power_basis(
     Ok(elected)
 }
 
+/// The nameplate of a synchronous unit as `MW_n` is formed from it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Nameplate {
+    pub mva: f64,
+    pub pf: f64,
+    /// `MW_n = nameplateMva x ratedPf`.
+    pub mw: f64,
+}
+
 /// The nameplate Real Power `MW_n = nameplateMva x ratedPf` of a
-/// synchronous unit (architecture 4.1, item 2).
+/// synchronous unit (architecture 4.1, item 2), with the two values it is
+/// formed from for the step that shows it (9.4, "The steps shown").
 pub(crate) fn nameplate_mw(
     net: &Net,
     specs: &[FieldSpec],
     unit: usize,
     raised: &mut Vec<Diagnostic>,
-) -> Result<f64, Lack> {
+) -> Result<Nameplate, Lack> {
     let Some(Component::SyncGenerator(generator)) = net.node(unit).map(|node| &node.component)
     else {
         return Err(Lack::invalid(format!(
@@ -508,7 +518,11 @@ pub(crate) fn nameplate_mw(
         &mut lack,
     );
     match (mva, pf) {
-        (Some(mva), Some(pf)) => Ok(mva * pf),
+        (Some(mva), Some(pf)) => Ok(Nameplate {
+            mva,
+            pf,
+            mw: mva * pf,
+        }),
         _ => Err(lack),
     }
 }

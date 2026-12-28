@@ -2369,6 +2369,135 @@ fn the_margin_of_the_asynchronous_part_is_read_from_its_row() {
     assert_eq!(margin(None).ok(), Some(1.3));
 }
 
+/// The steps give every number that enters them (architecture 9.4, "The
+/// steps shown"): the ratio as its two voltages, the impedance and the
+/// high-side voltage of the calculated voltage, the margins of the
+/// criterion and the two factors of the nameplate Real Power.
+#[test]
+fn the_steps_can_be_followed_by_hand() {
+    let found = located(&unit_plant());
+    let text = |id: &str, symbol: &str| {
+        step(&calculation(&found, "low", id), symbol)
+            .substitution
+            .clone()
+    };
+    // The ratio is printed as its two voltages: 0.95 x 345 x 22 / 346.5
+    // is 20.8095, where the ratio with four decimals, 0.0635, gave 20.812.
+    assert_eq!(
+        text("2a", "V"),
+        "0.95 x 345.000 kV (GRID) x (22.000 kV / 346.500 kV) = 20.810 kV"
+    );
+    assert_eq!(
+        text("2b", "V"),
+        "0.99961 pu x 345.000 kV (GRID) x (22.000 kV / 346.500 kV) = 21.896 kV"
+    );
+    assert_eq!(
+        text("2b", "V_ls"),
+        "S = 700.00 MW + j 1151.32 Mvar on 903.00 MVA, Z = 0.00000 pu + j 0.12140 pu, V_hs = 0.85000 pu"
+    );
+    assert_eq!(text("2a", "MW_n"), "903.00 MVA x 0.85 (G1)");
+    assert_eq!(
+        text("2a", "S_c"),
+        "1.15 x (700.00 MW + j 1151.32 Mvar) = 805.00 MW + j 1324.02 Mvar"
+    );
+    // Both margins where both parts are in the criterion.
+    let found = located(&hybrid_plant());
+    let hybrid = step(&calculation(&found, "l51", "8a+11"), "S_c")
+        .substitution
+        .clone();
+    assert!(hybrid.starts_with("1.15 x ("), "{hybrid}");
+    assert!(hybrid.contains(") + 1.3 x ("), "{hybrid}");
+    // The star equivalent: its three impedances, the flow of each
+    // low-voltage winding, the voltage held and the passes made.
+    let found = located(&three_winding_plant(300.0, 12.0, 12.0, 24.0));
+    assert_eq!(
+        step(&calculation(&found, "first", "2b"), "V_ls")
+            .substitution
+            .as_str(),
+        "on 300.00 MVA: Z_w1 = 0.00000 pu + j 0.00000 pu, Z_w2 = 0.00000 pu + j 0.12000 pu, \
+         Z_w3 = 0.00000 pu + j 0.12000 pu; S_w2 = 700.00 MW + j 1151.32 Mvar, \
+         S_w3 = 700.00 MW + j 1151.32 Mvar; V at w1 = 0.85000 pu; 22 passes"
+    );
+}
+
+/// An entry of `simulations` for a configuration that is not evaluated
+/// (architecture 8.7): the message says which of the two it is, a
+/// combination that is generated and not evaluated for the element, or an
+/// id that names none.
+#[test]
+fn the_two_messages_of_a_simulation_for_no_evaluated_configuration() {
+    let message = |id: &str| {
+        let mut plant_json = set_element(
+            two_unit_plant(),
+            "high",
+            &["simulations"],
+            json!([with(
+                simulated(440.7, 351.9, "gsuHighSide", 700.0),
+                "configurationId",
+                json!(id)
+            )]),
+        );
+        plant_json["operatingConfigurations"] = json!({ "changes": [{
+            "inService": ["g1"], "evaluated": false, "reason": "Never run alone" }] });
+        let found = located(&plant_json);
+        let (_, place, _) = diagnostic(&found, "high", D::SimulationNotUsable);
+        assert_eq!(place, at("high", "simulations[0].configurationId"));
+        raised(element(&found, "high"), D::SimulationNotUsable)
+            .expect("the Warning")
+            .message
+    };
+    // Generated, and de-selected by the user.
+    let deselected = message("g1");
+    assert!(
+        deselected.contains("\"g1\" is not evaluated for the element: a state of it is de-selected"),
+        "{deselected}"
+    );
+    // No combination of the plant.
+    let unknown = message("g9");
+    assert!(
+        unknown.contains("\"g9\" names no operating configuration that is generated for the plant"),
+        "{unknown}"
+    );
+}
+
+/// The formula of a limit names the factor that was used (architecture
+/// 9.4, table of the limits): the margin of the row of Table 1 for
+/// Options 13a and 13b, the 75 % of the control voltage for Options 3
+/// and 6. The factor is the quotient of the result and the value it is
+/// applied to.
+#[test]
+fn the_formula_of_a_limit_names_the_factor_used() {
+    let margin_of = |id: &str| {
+        let row = (crate::catalog::catalog().options.into_iter())
+            .find(|info| info.id == id)
+            .expect("a row");
+        row.margin_percent.expect("a margin") / 100.0
+    };
+    let auxiliary = located(&uat_plant());
+    let detail = calculation(&auxiliary, "u51", "13a");
+    let factor = value(&detail, "I_lim") / value(&detail, "I_r");
+    assert!((factor - margin_of("13a")).abs() < 1e-12);
+    assert_eq!(
+        step(&detail, "I_lim").formula,
+        format!("I_lim = {} x I_r", margin_of("13a"))
+    );
+    assert_eq!(step(&detail, "I_lim").formula, "I_lim = 1.5 x I_r");
+    let detail = calculation(&auxiliary, "u51", "13b");
+    assert_eq!(
+        step(&detail, "I_lim").formula,
+        format!("I_lim = {} x sum(measured current)", margin_of("13b"))
+    );
+    assert!((limit(&detail) - margin_of("13b") * 1800.0).abs() < 1e-9);
+    let synchronous = located(&synchronous_plant());
+    let feeder = located(&feeder_plant());
+    for (found, element_id, id) in [(&synchronous, "g51vc", "3"), (&feeder, "f51vc", "6")] {
+        let detail = calculation(found, element_id, id);
+        assert_eq!(step(&detail, "V_lim").formula, "V_lim = 0.75 x V");
+        let factor = value(&detail, "V_lim") / voltage(&detail);
+        assert!((factor - 0.75).abs() < 1e-12, "{id}: {factor}");
+    }
+}
+
 /// `typical-xr-out-of-range` (architecture 8.4): the typical X/R of a
 /// transformer beyond the end of the curve; the end value is held and the
 /// Warning says so. The GSU of the examples has 903 MVA.
