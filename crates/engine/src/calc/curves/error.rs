@@ -388,6 +388,12 @@ pub enum Defect {
     /// The result of the calculation is not a finite number (overflow of
     /// the equation with the values entered).
     NotRepresentable,
+    /// No asynchronous resource behind the element is in service: there
+    /// is no capability to test against, and no field the user could
+    /// enter. Neither a missing nor an invalid input: Option 5b is
+    /// `notAvailable` for that configuration (architecture 10.1 and
+    /// 14.4).
+    NoneInService,
 }
 
 /// One input that is missing or not usable.
@@ -432,9 +438,16 @@ impl CurveIssue {
     }
 
     /// True for a missing input (architecture 17.3), false for an invalid
-    /// one.
+    /// one and for an arrangement the option cannot be carried out for.
     pub fn is_missing(&self) -> bool {
         matches!(self.defect, Defect::Missing)
+    }
+
+    /// True when the issue is no input at all but the arrangement: the
+    /// option cannot be carried out for it and is `notAvailable`
+    /// (architecture 10.1), with the text of the issue as its reason.
+    pub fn is_not_available(&self) -> bool {
+        matches!(self.defect, Defect::NoneInService)
     }
 
     /// Path of the input inside its target (architecture 19.1; see
@@ -514,6 +527,10 @@ impl fmt::Display for CurveIssue {
                 f,
                 "the calculation with {name} does not give a finite number"
             ),
+            Defect::NoneInService => write!(
+                f,
+                "No asynchronous resource behind the element is in service: there is no capability to test against"
+            ),
         }
     }
 }
@@ -545,9 +562,18 @@ impl CurveError {
 
     /// True when every issue is a missing input: entering the values
     /// named removes the error. False when at least one entered value is
-    /// not usable.
+    /// not usable, and when the option cannot be carried out for the
+    /// arrangement.
     pub fn is_missing_only(&self) -> bool {
         self.issues.iter().all(CurveIssue::is_missing)
+    }
+
+    /// The issue that makes the option `notAvailable` (architecture
+    /// 10.1), when there is one: the option cannot be carried out for the
+    /// arrangement, whatever else the error lists, and the text of the
+    /// issue is its `availabilityReason`.
+    pub fn not_available(&self) -> Option<&CurveIssue> {
+        self.issues.iter().find(|issue| issue.is_not_available())
     }
 
     /// The missing inputs among the issues.
@@ -555,9 +581,12 @@ impl CurveError {
         self.issues.iter().filter(|issue| issue.is_missing())
     }
 
-    /// The invalid inputs among the issues.
+    /// The invalid inputs among the issues: entered values that cannot be
+    /// used.
     pub fn invalid(&self) -> impl Iterator<Item = &CurveIssue> {
-        self.issues.iter().filter(|issue| !issue.is_missing())
+        self.issues
+            .iter()
+            .filter(|issue| !issue.is_missing() && !issue.is_not_available())
     }
 }
 

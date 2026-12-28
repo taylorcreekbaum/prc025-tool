@@ -476,7 +476,7 @@ pub struct ImpedanceData {
 #[ts(export)]
 pub enum ImpedanceEntry {
     /// Resistance and reactance. Hard ranges (architecture 19.3, item 8):
-    /// `R%` 0 to 10, `X%` above 0 and at most 50.
+    /// `R%` 0 to 10, `X%` above 0 and at most 200.
     #[serde(rename_all = "camelCase")]
     RAndX {
         #[serde(default)]
@@ -486,7 +486,7 @@ pub enum ImpedanceEntry {
     },
     /// Impedance magnitude and X/R ratio: `X = Z / sqrt(1 + 1/(X/R)^2)`,
     /// `R = X / (X/R)`. Hard ranges (architecture 19.3, item 8): `Z%` above
-    /// 0 and at most 50, X/R above 0 and at most 10 000.
+    /// 0 and at most 200, X/R above 0 and at most 10 000.
     #[serde(rename_all = "camelCase")]
     ZAndXOverR {
         #[serde(default)]

@@ -389,8 +389,10 @@ fn first_multiple_slower(nominal: &CustomCurve, lower: &CustomCurve) -> Option<f
         .find(|multiple| is_above(lower.read(*multiple).0, nominal.read(*multiple).0))
 }
 
-/// Range of `timeDial` (catalogue): greater than 0, at most 10 000.
-const TIME_DIAL_RANGE: ValueRange = ValueRange::POSITIVE.up_to(10_000.0);
+/// Range of `timeDial` (catalogue): 0 to 10 000. A time dial of 0 is a
+/// setting of relays whose dial is a multiplier (architecture 14.1): the
+/// time is 0 s at every multiple above pickup.
+const TIME_DIAL_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(10_000.0);
 /// Range of `definiteTimeS`, seconds (catalogue): 0 to 1 000 000.
 const DEFINITE_TIME_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1_000_000.0);
 /// Range of `definiteTimeS` of an `i2t` curve, seconds: the range of the
@@ -449,9 +451,16 @@ impl ResolvedCurve {
     }
 
     /// True when the element operates in 0 s at every multiple above
-    /// pickup: a definite time of 0 s.
+    /// pickup: a definite time of 0 s, or a time dial of 0, which
+    /// multiplies the whole time of its family (architecture 14.1).
     pub fn is_instantaneous(&self) -> bool {
-        matches!(self.law, CurveLaw::DefiniteTime { delay_s } if delay_s == 0.0)
+        match self.law {
+            CurveLaw::DefiniteTime { delay_s } => delay_s == 0.0,
+            CurveLaw::InversePower { time_dial, .. } | CurveLaw::Rational { time_dial, .. } => {
+                time_dial == 0.0
+            }
+            _ => false,
+        }
     }
 
     /// True when the nominal points or the fastest points of a `custom`
@@ -1106,11 +1115,23 @@ pub(super) mod tests {
             );
         };
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            invalid(&dial_curve(F::IeeeVeryInverse, bad), CurveInput::TimeDial);
-            invalid(&dial_curve(F::GeAnsiVeryInverse, bad), CurveInput::TimeDial);
             invalid(&i2t(1.0, bad), CurveInput::ReferenceMultiple);
             invalid(&parametric(1.0, bad, 0.0, 2.0), CurveInput::EquationA);
             invalid(&parametric(1.0, 1.0, 0.0, bad), CurveInput::EquationP);
+        }
+        // A time dial of 0 is a setting (architecture 19.3, item 9); one
+        // below 0 or above 10 000, or no number, is not.
+        for bad in [
+            -5e-324,
+            -1.0,
+            10_000.000_000_001,
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ] {
+            invalid(&dial_curve(F::IeeeVeryInverse, bad), CurveInput::TimeDial);
+            invalid(&dial_curve(F::GeAnsiVeryInverse, bad), CurveInput::TimeDial);
+            invalid(&parametric(bad, 1.0, 0.0, 2.0), CurveInput::TimeDial);
         }
         for bad in [-0.001, f64::NAN, f64::INFINITY] {
             invalid(&definite(bad), CurveInput::DefiniteTimeS);
@@ -1531,6 +1552,70 @@ pub(super) mod tests {
         assert_eq!(time_s.to_bits(), 0.0_f64.to_bits());
         let reading = resolved.time_at(-0.0).unwrap();
         assert_eq!(reading.multiple.to_bits(), 0.0_f64.to_bits());
+    }
+
+    /// Architecture 14.1 and 19.3, item 9: a time dial of 0 is a setting
+    /// of relays whose dial multiplies the time (0.00 to 600.00 on one
+    /// family of relays). The time of every family with a dial is then
+    /// 0 s at every multiple above pickup, the element operates without
+    /// delay, and at pickup and below it does not operate. The field rule
+    /// refused the setting before, and the element was `Incomplete`.
+    #[test]
+    fn a_time_dial_of_zero_operates_without_delay() {
+        let families = [
+            F::IeeeModeratelyInverse,
+            F::IeeeVeryInverse,
+            F::IeeeExtremelyInverse,
+            F::IecStandardInverse,
+            F::IecLongTimeInverse,
+            F::SelU1,
+            F::SelU5,
+            F::GeIacInverse,
+            F::GeIacVeryInverse,
+            F::GeAnsiNormallyInverse,
+            F::GeAnsiVeryInverse,
+        ];
+        let mut curves: Vec<TimeCurve> = Vec::new();
+        for zero in [0.0, -0.0] {
+            curves.extend(families.iter().map(|family| dial_curve(*family, zero)));
+            curves.push(parametric(zero, 100_000.0, 100_000.0, 0.001));
+            curves.push(parametric(zero, 28.2, 0.1217, 2.0));
+        }
+        for curve in &curves {
+            let resolved = resolve_curve(curve).unwrap_or_else(|e| panic!("{curve:?}: {e}"));
+            assert!(resolved.is_instantaneous(), "{curve:?}");
+            // From the first multiple that is above pickup by the rule of
+            // architecture 10.2 to the largest number.
+            for multiple in [1.000_000_000_01, 1.000_001, 1.5, 20.0, 1.0e300] {
+                let time_s = resolved.time_at(multiple).unwrap().operation.time_s();
+                assert_eq!(
+                    time_s.map(f64::to_bits),
+                    Some(0.0_f64.to_bits()),
+                    "{curve:?} at {multiple}"
+                );
+            }
+            // The equation itself gives 0 s at the first number above 1,
+            // where the time of the family without its dial is largest.
+            let (time_s, _) = resolved.time_above_pickup(FIRST_MULTIPLE_ABOVE_PICKUP);
+            assert_eq!(time_s.to_bits(), 0.0_f64.to_bits(), "{curve:?}");
+            for multiple in [1.0, 0.5, 0.0] {
+                assert_eq!(
+                    resolved.time_at(multiple).unwrap().operation,
+                    Operation::DoesNotOperate,
+                    "{curve:?} at {multiple}"
+                );
+            }
+        }
+        // The smallest dial above 0 is a delay.
+        for curve in [
+            dial_curve(F::IecLongTimeInverse, 5e-324),
+            dial_curve(F::IeeeVeryInverse, 0.01),
+            dial_curve(F::GeAnsiVeryInverse, 0.01),
+        ] {
+            assert!(!resolve_curve(&curve).unwrap().is_instantaneous());
+        }
+        // The range of the field is that of the catalogue, 0 included.
+        assert_eq!(TIME_DIAL_RANGE, ValueRange::NON_NEGATIVE.up_to(10_000.0));
     }
 
     /// A definite time of 0.001 s is a delay: only an entered 0 is

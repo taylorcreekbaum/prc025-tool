@@ -11,15 +11,17 @@ use super::error::{
 };
 use super::tolerance::{FastestBoundary, FastestCharacteristic};
 
-/// Range of the time of a capability point, seconds (catalogue): 0 or
-/// greater.
-const TIME_RANGE: ValueRange = ValueRange::NON_NEGATIVE;
+/// Range of the time of a capability point, seconds (catalogue): 0 to
+/// 1 000 000.
+const TIME_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(1_000_000.0);
 /// Range of the multiple of a capability point (catalogue and architecture
-/// 14.3, item 4): no multiple below 1.0.
-const MULTIPLE_RANGE: ValueRange = ValueRange::at_least(1.0);
-/// Range of the rated power factor of a resource (catalogue): greater
-/// than 0, up to 1 included.
-const POWER_FACTOR_RANGE: ValueRange = ValueRange::POSITIVE.up_to(1.0);
+/// 14.3, item 4): no multiple below 1.0, at most 1000.
+const MULTIPLE_RANGE: ValueRange = ValueRange::at_least(1.0).up_to(1000.0);
+/// Range of the rated power factor of a resource (catalogue): 0.01 to 1.
+const POWER_FACTOR_RANGE: ValueRange = ValueRange::at_least(0.01).up_to(1.0);
+/// Range of `ratedMvar` of a reactive device, Mvar (catalogue): 0 to
+/// 100 000.
+const REACTIVE_MVAR_RANGE: ValueRange = ValueRange::NON_NEGATIVE.up_to(100_000.0);
 /// The time at which the test of Option 5b ends, seconds (architecture
 /// 14.4).
 const TEST_END_S: f64 = 900.0;
@@ -270,8 +272,11 @@ pub(super) fn amperes(mva: f64, kv: f64) -> f64 {
 /// device carries its position in the list.
 ///
 /// With no in-service asynchronous resource behind the element there is
-/// no capability to test against (architecture 14.4): an empty list of
-/// resources is a missing input, and Option 5b is `missingInputs`. A
+/// no capability to test against (architecture 14.4). An empty list of
+/// resources is no missing input, because no field exists that the user
+/// could enter: the error holds [`Defect::NoneInService`]
+/// ([`CurveError::not_available`]), and Option 5b is `notAvailable` for
+/// that configuration, with the text of the issue as its reason. A
 /// capability of the reactive devices alone, or of nothing, would be a
 /// test that almost every setting passes.
 pub fn summed_capability(
@@ -282,7 +287,10 @@ pub fn summed_capability(
     let mut issues = Issues::new();
     let voltage = issues.checked(CurveInput::VoltageKv, voltage_kv, ValueRange::POSITIVE);
     if resources.is_empty() {
-        issues.push(CurveIssue::new(CurveInput::Resources, Defect::Missing));
+        issues.push(CurveIssue::new(
+            CurveInput::Resources,
+            Defect::NoneInService,
+        ));
     }
     let mut checked_at =
         |input: CurveInput, index: usize, value: f64, allowed: ValueRange| match check_value(
@@ -316,7 +324,7 @@ pub fn summed_capability(
             CurveInput::ReactiveMvar,
             index,
             *mvar,
-            ValueRange::NON_NEGATIVE,
+            REACTIVE_MVAR_RANGE,
         ));
     }
     let Some(voltage_kv) = voltage.filter(|_| issues.is_empty()) else {
@@ -799,7 +807,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             range_of("reactiveDevice", "component.ratedMvar"),
-            ValueRange::NON_NEGATIVE
+            REACTIVE_MVAR_RANGE
         );
     }
 
@@ -1340,10 +1348,33 @@ pub(crate) mod tests {
             rated_pf,
             capability: &flat,
         };
-        // No resource behind the element.
-        let error = summed_capability(21.9, &[], &[20.0]).unwrap_err();
-        assert!(error.is_missing_only());
-        assert_eq!(error.issues()[0].input, CurveInput::Resources);
+        // No resource behind the element in service (architecture 14.4
+        // and 10.1): the option cannot be carried out for the arrangement.
+        // It is no missing input, because there is no field to enter, and
+        // no invalid one; the text of the issue is the reason.
+        for reactive in [&[20.0][..], &[]] {
+            let error = summed_capability(21.9, &[], reactive).unwrap_err();
+            assert!(!error.is_missing_only());
+            assert_eq!(error.missing().count(), 0);
+            assert_eq!(error.invalid().count(), 0);
+            let issue = error.not_available().expect("not available");
+            assert_eq!(issue.input, CurveInput::Resources);
+            assert_eq!(issue.defect, Defect::NoneInService);
+            assert_eq!(issue.path(), None);
+            assert_eq!(
+                error.to_string(),
+                "No asynchronous resource behind the element is in service: there is no capability to test against"
+            );
+        }
+        // With a resource in service nothing says "not available", also
+        // where an input cannot be used.
+        let error = summed_capability(0.0, &[resource(40.0, 0.85)], &[]).unwrap_err();
+        assert!(error.not_available().is_none());
+        assert_eq!(error.invalid().count(), 1);
+        // Not available whatever else is wrong: no entry would give a
+        // capability.
+        let error = summed_capability(0.0, &[], &[-3.0]).unwrap_err();
+        assert!(error.not_available().is_some());
         // Every unusable number is named, with its place in the list.
         let error = summed_capability(
             0.0,

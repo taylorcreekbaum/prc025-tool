@@ -300,7 +300,7 @@ impl ImpedanceField {
     /// | Field | Hard range |
     /// | --- | --- |
     /// | `baseMva` | 0.001 to 100 000 MVA |
-    /// | `zPercent`, `xPercent` | above 0, at most 50 % |
+    /// | `zPercent`, `xPercent` | above 0, at most 200 % |
     /// | `rPercent` | 0 to 10 % |
     /// | `xOverR` | above 0, at most 10 000 |
     pub const fn range(self) -> Option<FieldRange> {
@@ -313,7 +313,7 @@ impl ImpedanceField {
             ImpedanceField::XPercent | ImpedanceField::ZPercent => Some(FieldRange {
                 min: 0.0,
                 min_inclusive: false,
-                max: 50.0,
+                max: 200.0,
             }),
             ImpedanceField::RPercent => Some(FieldRange {
                 min: 0.0,
@@ -521,7 +521,7 @@ impl Findings {
 /// ratio (section 8.4, entry `zAndXOverR`):
 /// `R = (Z%/100) / sqrt(1 + (X/R)^2)`, `X = R x (X/R)`.
 /// `z_percent` and `x_over_r` are within the hard ranges of their fields:
-/// greater than zero, `Z%` at most 50 and X/R at most 10 000, so that the
+/// greater than zero, `Z%` at most 200 and X/R at most 10 000, so that the
 /// square of the ratio is at most 1e8 and both results are finite.
 fn r_and_x_from_ratio(z_percent: f64, x_over_r: f64) -> (f64, f64) {
     let r_pu = (z_percent / 100.0) / (1.0 + x_over_r * x_over_r).sqrt();
@@ -551,7 +551,7 @@ fn r_and_x_from_ratio(z_percent: f64, x_over_r: f64) -> (f64, f64) {
 ///   `zOnly` (no default), the cooling class of `typicalXOverR`.
 /// - `invalid`: every entered value that is not finite or outside the hard
 ///   range of its field ([`ImpedanceField::range`]): base from 0.001 to
-///   100 000 MVA; `Z%` and `X%` greater than 0 and at most 50; `R%` from 0
+///   100 000 MVA; `Z%` and `X%` greater than 0 and at most 200; `R%` from 0
 ///   to 10; X/R greater than 0 and at most 10 000.
 pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedance, ImpedanceError> {
     let mut findings = Findings::default();
@@ -667,7 +667,7 @@ pub fn transformer_impedance(data: &ImpedanceData) -> Result<TransformerImpedanc
     };
 
     // `R` and `X` are finite and not negative for every usable entry: `R%`
-    // is at most 10, `X%` and `Z%` are at most 50, and an X/R ratio between
+    // is at most 10, `X%` and `Z%` are at most 200, and an X/R ratio between
     // zero and 10 000 only divides `Z%/100` between the two. Whatever is
     // not entered or cannot be used was noted above, so an error names an
     // input.
@@ -861,8 +861,8 @@ mod tests {
             (range.min, range.min_inclusive, range.max)
         };
         assert_eq!(range(ImpedanceField::BaseMva), (0.001, true, 100_000.0));
-        assert_eq!(range(ImpedanceField::ZPercent), (0.0, false, 50.0));
-        assert_eq!(range(ImpedanceField::XPercent), (0.0, false, 50.0));
+        assert_eq!(range(ImpedanceField::ZPercent), (0.0, false, 200.0));
+        assert_eq!(range(ImpedanceField::XPercent), (0.0, false, 200.0));
         assert_eq!(range(ImpedanceField::RPercent), (0.0, true, 10.0));
         assert_eq!(range(ImpedanceField::XOverR), (0.0, false, 10_000.0));
     }
@@ -1479,12 +1479,12 @@ mod tests {
             assert!(z.x_pu >= 0.0 && z.x_pu < 1e-8, "{x_over_r}: {}", z.x_pu);
         }
         // From end to end of both hard ranges (Z % from the smallest number
-        // above 0 to 50, X/R from the smallest number above 0 to 10 000), R
+        // above 0 to 200, X/R from the smallest number above 0 to 10 000), R
         // and X are finite, not negative and not above Z%/100:
         // `transformer_impedance` returns them without a further check. The
         // allowance of 1e-15 is for a resistance below the smallest normal
         // number, which f64 holds with few digits.
-        let ends = [5e-324, f64::MIN_POSITIVE, 1e-300, 1e-10, 12.14, 50.0];
+        let ends = [5e-324, f64::MIN_POSITIVE, 1e-300, 1e-10, 12.14, 50.0, 200.0];
         let ratios = [
             5e-324,
             f64::MIN_POSITIVE,
@@ -1773,8 +1773,11 @@ mod tests {
                 [(BaseMva, FieldProblem::NotFinite)]
             );
         }
-        // Z %: greater than 0, at most 50.
-        for z in [0.0, -8.0, 50.000_001, 1214.0] {
+        // Z %: greater than 0, at most 200. A pair impedance of a
+        // three-winding transformer stated on the base of its largest
+        // winding can be above 50 %: 30 % between two windings of 100 MVA
+        // is 60 % on 200 MVA.
+        for z in [0.0, -8.0, 200.000_001, 1214.0] {
             assert_eq!(
                 invalid_of(&z_and_ratio(100.0, z, 30.0)),
                 [out_of_range(ZPercent, z)]
@@ -1785,7 +1788,9 @@ mod tests {
                 [out_of_range(ZPercent, z)]
             );
         }
-        assert!(transformer_impedance(&z_and_ratio(100.0, 50.0, 30.0)).is_ok());
+        for z in [50.0, 50.000_001, 60.0, 200.0] {
+            assert!(transformer_impedance(&z_and_ratio(100.0, z, 30.0)).is_ok());
+        }
         // X/R: greater than 0, at most 10 000.
         for x_over_r in [0.0, -30.0, 10_000.01, 1e155, f64::MAX] {
             assert_eq!(
@@ -1798,14 +1803,14 @@ mod tests {
             invalid_of(&z_and_ratio(100.0, 8.0, f64::INFINITY)),
             [(XOverR, FieldProblem::NotFinite)]
         );
-        // R %: 0 to 10. X %: greater than 0, at most 50.
+        // R %: 0 to 10. X %: greater than 0, at most 200.
         for r in [-0.1, 10.000_001] {
             assert_eq!(
                 invalid_of(&r_and_x(100.0, r, 8.0)),
                 [out_of_range(RPercent, r)]
             );
         }
-        for x in [0.0, -8.0, 50.5] {
+        for x in [0.0, -8.0, 200.5] {
             assert_eq!(
                 invalid_of(&r_and_x(100.0, 0.3, x)),
                 [out_of_range(XPercent, x)]

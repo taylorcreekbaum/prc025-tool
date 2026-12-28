@@ -62,47 +62,63 @@
 //!   architecture 10.2 (a margin smaller than `1e-10` % is 0 and the option
 //!   is not met); it is applied in one function, `calc::compare`, which
 //!   every comparison of the kernel calls. Every other decision is taken on
-//!   the numbers as they are computed in double precision, with the three
+//!   the numbers as they are computed in double precision, with the
 //!   exceptions of the next point. The outline of a region that blinders or
 //!   load encroachment cut is put together at a resolution of a billionth
 //!   of the size of the shape ([`Characteristic::plot`]); no test reads an
 //!   outline.
-//! - **What double precision cannot tell** (architecture 12.2). Three
+//! - **What double precision cannot tell** (architecture 12.2). Four
 //!   questions are answered by the last binary place of a computed number,
 //!   and one of the two answers lets an element pass: whether the points of
-//!   a polygon enclose an area, whether a ray meets a corner of a polygon,
-//!   and whether a ray meets a circle it does not start in. Each is
-//!   answered with the bound on the rounding error of the number it reads,
-//!   some `1e-15` of the size of that number. Within the bound the answer
-//!   is the one that cannot make a setting pass: the polygon is refused
-//!   ([`InvalidReason::PolygonHasNoArea`]), the ray meets the corner, the
-//!   ray meets the circle. Beyond the bound a ray that passes a corner or
-//!   a circle does not meet it. The part of a ray in such a circle is
-//!   taken as long as the bound allows, because next to a tangent its
-//!   length is held to half the digits of a double only. The bounds on a
-//!   ray only add points of contact or move a crossing outward, so the
-//!   reach is never smaller with them than without. They are bounds on
-//!   the arithmetic of the kernel and not tolerances on a result.
+//!   a polygon enclose an area (and, decided in the same way, whether a
+//!   corner lies on another edge), whether a ray meets a corner of a
+//!   polygon, whether a ray meets a circle it does not start in, and
+//!   whether a reach that is far smaller than the shape lies below a limit.
+//!   Each is answered with the bound on the rounding error of the number
+//!   it reads, some `1e-15` of the size of that number. Within the bound
+//!   the answer is the one that cannot make a setting pass: the polygon is
+//!   refused ([`InvalidReason::PolygonHasNoArea`],
+//!   [`InvalidReason::PolygonEdgesTouch`]), the ray meets the corner, the
+//!   ray meets the circle, and the reach is compared at the upper end of
+//!   its rounding ([`Characteristic::compare_with_limit`]: 16 units in the
+//!   last place of the largest distance from the origin of what the shape
+//!   is drawn from). Beyond the bound a ray that passes a corner or a
+//!   circle does not meet it. The part of a ray in such a circle is taken
+//!   as long as the bound allows, because next to a tangent its length is
+//!   held to half the digits of a double only. Two intervals of a ray that
+//!   are nearer to each other than the rounding of a distance are one.
+//!   The bounds on a ray only add points of contact or move a crossing
+//!   outward, so the reach is never smaller with them than without. They
+//!   are bounds on the arithmetic of the kernel and not tolerances on a
+//!   result.
 //! - **Same result on every platform.** Sines and cosines are those of
 //!   `calc::math`, which the whole engine shares, taken at an angle that
 //!   the module `trig` has reduced in degrees. No function of the
 //!   platform's mathematical library is called; additions,
 //!   multiplications, divisions and square roots are the same everywhere
 //!   (architecture 2 and 9.4).
-//! - **Accuracy.** A distance along the ray is right to a few units in the
-//!   last place of double precision (a relative error of some `1e-15`),
-//!   also for a lens or tomato whose comparator angle is at an end of its
-//!   range. Two cases are worse by their nature, because the crossing
-//!   depends on the last place of the angle itself. A ray that is nearly
-//!   tangent to a circle it does not start in: the far crossing is not
-//!   nearer than the exact one and at most `1e-7` of the larger of the
-//!   radius and the distance of the centre farther. A ray that meets an
-//!   edge of a polygon or a side of a quadrilateral at a small angle `phi`:
-//!   the error of the crossing is some `1e-15 d / sin(phi)`, with `d` the
-//!   distance of the edge from the origin, which stays below the one part
-//!   in `10^12` of architecture 10.2 while `phi` is above a tenth of a
-//!   degree. A ray from inside a circle, as for every mho that contains the
-//!   origin, is in neither case.
+//! - **Accuracy.** A crossing of the ray with the outline is formed from
+//!   the coordinates of the shape, and it is right to a few units in the
+//!   last place of those coordinates: of the largest distance of the shape
+//!   from the origin and, for a lens, of its two circles, which are 29
+//!   times the length of the lens at a comparator angle of 1 degree. For a
+//!   reach of the size of the shape that is a relative error of some
+//!   `1e-15`. A reach far smaller than the shape (a thin polygon through
+//!   the origin, a lens with a comparator angle next to 1 degree, a ray
+//!   almost at a right angle to the maximum torque angle of a mho) keeps
+//!   fewer digits of its own, and the comparison with a limit is made at
+//!   the upper end of that rounding (the point before). Two cases are
+//!   worse by their nature, because the crossing depends on the last place
+//!   of the angle itself. A ray that is nearly tangent to a circle it does
+//!   not start in: the far crossing is not nearer than the exact one and
+//!   at most `1e-7` of the larger of the radius and the distance of the
+//!   centre farther. A ray that meets an edge of a polygon or a side of a
+//!   quadrilateral at a small angle `phi`: the error of the crossing is
+//!   some `1e-15 d / sin(phi)`, with `d` the distance of the edge from the
+//!   origin, which stays below the one part in `10^12` of architecture
+//!   10.2 while `phi` is above a tenth of a degree. A ray from inside a
+//!   circle, as for every mho that contains the origin, is in neither
+//!   case.
 //! - **Totality.** No function panics. An argument that cannot be used
 //!   gives [`DistanceError::Argument`]; no result holds a NaN or an
 //!   infinity. Nothing is rounded.

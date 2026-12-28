@@ -657,8 +657,10 @@ mod tests {
                                 time_s: t2,
                                 multiple: m2,
                             },
+                            // The largest time of the range
+                            // (architecture 19.3, item 11).
                             CurvePoint {
-                                time_s: f64::MAX,
+                                time_s: 1_000_000.0,
                                 multiple: 1.0,
                             },
                         ];

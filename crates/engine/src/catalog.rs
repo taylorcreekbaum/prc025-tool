@@ -1018,63 +1018,74 @@ impl Spec {
 }
 
 /// Rules for the numeric input fields (architecture 19.3).
+///
+/// Every field has both bounds of its hard range or a list of the only
+/// allowed values (architecture 19.3, item 11): a voltage of the plant
+/// from 1 V to 10 000 kV, a rating from 1 VA to 100 000 MVA, a primary
+/// current from 1 mA to 1 000 000 A. The bounds lie far outside any
+/// plant and any relay; their purpose is the arithmetic. With them every
+/// value the engine forms from entries alone (a ratio, a base, a factor
+/// to primary ohms, a full-load current, a limit) is a finite number
+/// greater than zero, and no calculation holds a path of its own for an
+/// entry that cannot be represented: a value outside its range is
+/// refused at its own field (`value-out-of-range`).
 pub fn field_specs() -> Vec<FieldSpec> {
     let n = Spec::node;
     let e = Spec::element;
     #[rustfmt::skip]
     let mut specs = vec![
-        n("bus", "component.nominalKv", "Nominal voltage", "kV").positive().usual(0.2, 800.0),
-        n("grid", "component.nominalKv", "Nominal voltage", "kV").positive().usual(34.5, 800.0),
-        n("syncGenerator", "component.nameplateMva", "Nameplate rating", "MVA").positive(),
-        n("syncGenerator", "component.ratedPf", "Rated power factor", "").positive().at_most(1.0).usual(0.8, 1.0),
-        n("syncGenerator", "component.ratedKv", "Rated voltage", "kV").positive().usual(0.4, 30.0),
-        n("syncGenerator", "component.grossMwReported", "Reported gross capability", "MW").positive(),
-        n("syncGenerator", "component.electedMw", "Elected capability", "MW").positive(),
-        n("syncGenerator", "component.fieldForcing.maxMvar", "Highest Reactive Power during field forcing", "Mvar").positive(),
-        n("syncGenerator", "component.fieldForcing.coincidentKv", "Coincident voltage", "kV").positive(),
-        n("syncGenerator", "component.fieldForcing.initialMw", "Real Power before field forcing", "MW").positive(),
-        n("asyncResource", "component.unitMva", "Unit nameplate rating", "MVA").positive(),
-        n("asyncResource", "component.unitCount", "Number of units", "").at_least(1.0),
-        n("asyncResource", "component.ratedPf", "Rated power factor", "").positive().at_most(1.0).usual(0.8, 1.0),
-        n("asyncResource", "component.ratedKv", "Rated voltage", "kV").positive().usual(0.2, 36.0),
-        n("asyncResource", "component.reportedMva", "Reported capability", "MVA").positive(),
-        n("asyncResource", "component.capabilityCurve.points[].timeS", "Time", "s").non_negative(),
-        n("asyncResource", "component.capabilityCurve.points[].multiple", "Current multiple", "x").at_least(1.0).usual(1.0, 3.0),
-        n("reactiveDevice", "component.ratedMvar", "Rated Reactive Power", "Mvar").non_negative(),
-        n("load", "component.mva", "Load", "MVA").non_negative(),
-        n("transformer2W", "component.maxMva", "Maximum nameplate rating", "MVA").positive(),
-        n("transformer2W", "component.hvKv", "HV rated voltage", "kV").positive(),
-        n("transformer2W", "component.lvKv", "LV rated voltage", "kV").positive(),
-        n("transformer2W", "component.detc.inServiceKv", "In-service tap voltage", "kV").positive(),
-        n("transformer2W", "component.ltc.minKv", "Lowest tap voltage", "kV").positive(),
-        n("transformer2W", "component.ltc.maxKv", "Highest tap voltage", "kV").positive(),
-        n("transformer2W", "component.uatMeasurement.currentA", "Measured current", "A").positive(),
-        n("transformer2W", "component.uatMeasurement.busKv", "Coincident bus voltage", "kV").positive(),
-        n("transformer2W", "component.uatMeasurement.generatorMw", "Output of the associated units at measurement", "MW").positive(),
-        n("transformer3W", "component.detc.inServiceKv", "In-service tap voltage", "kV").positive(),
-        n("transformer3W", "component.ltc.minKv", "Lowest tap voltage", "kV").positive(),
-        n("transformer3W", "component.ltc.maxKv", "Highest tap voltage", "kV").positive(),
-        n("transformer3W", "component.uatMeasurement.currentA", "Measured current", "A").positive(),
-        n("transformer3W", "component.uatMeasurement.busKv", "Coincident bus voltage", "kV").positive(),
-        n("transformer3W", "component.uatMeasurement.generatorMw", "Output of the associated units at measurement", "MW").positive(),
-        n("line", "component.nominalKv", "Nominal voltage", "kV").positive().usual(0.4, 800.0),
-        n("breaker", "component.tripUnit.sensorA", "Sensor rating", "A").positive(),
-        n("breaker", "component.tripUnit.plugA", "Rating plug", "A").positive(),
-        n("breaker", "component.tripUnit.longTimePickupA", "Long-time pickup", "A").positive(),
-        n("ct", "component.primaryA", "Connected primary rating", "A").positive(),
+        n("bus", "component.nominalKv", "Nominal voltage", "kV").at_least(0.001).at_most(10_000.0).usual(0.2, 800.0),
+        n("grid", "component.nominalKv", "Nominal voltage", "kV").at_least(0.001).at_most(10_000.0).usual(34.5, 800.0),
+        n("syncGenerator", "component.nameplateMva", "Nameplate rating", "MVA").at_least(0.000_001).at_most(100_000.0),
+        n("syncGenerator", "component.ratedPf", "Rated power factor", "").at_least(0.01).at_most(1.0).usual(0.8, 1.0),
+        n("syncGenerator", "component.ratedKv", "Rated voltage", "kV").at_least(0.001).at_most(10_000.0).usual(0.4, 30.0),
+        n("syncGenerator", "component.grossMwReported", "Reported gross capability", "MW").at_least(0.000_001).at_most(100_000.0),
+        n("syncGenerator", "component.electedMw", "Elected capability", "MW").at_least(0.000_001).at_most(100_000.0),
+        n("syncGenerator", "component.fieldForcing.maxMvar", "Highest Reactive Power during field forcing", "Mvar").at_least(0.000_001).at_most(100_000.0),
+        n("syncGenerator", "component.fieldForcing.coincidentKv", "Coincident voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("syncGenerator", "component.fieldForcing.initialMw", "Real Power before field forcing", "MW").at_least(0.000_001).at_most(100_000.0),
+        n("asyncResource", "component.unitMva", "Unit nameplate rating", "MVA").at_least(0.000_001).at_most(100_000.0),
+        n("asyncResource", "component.unitCount", "Number of units", "").at_least(1.0).at_most(10_000_000.0),
+        n("asyncResource", "component.ratedPf", "Rated power factor", "").at_least(0.01).at_most(1.0).usual(0.8, 1.0),
+        n("asyncResource", "component.ratedKv", "Rated voltage", "kV").at_least(0.001).at_most(10_000.0).usual(0.2, 36.0),
+        n("asyncResource", "component.reportedMva", "Reported capability", "MVA").at_least(0.000_001).at_most(100_000.0),
+        n("asyncResource", "component.capabilityCurve.points[].timeS", "Time", "s").non_negative().at_most(1_000_000.0),
+        n("asyncResource", "component.capabilityCurve.points[].multiple", "Current multiple", "x").at_least(1.0).at_most(1000.0).usual(1.0, 3.0),
+        n("reactiveDevice", "component.ratedMvar", "Rated Reactive Power", "Mvar").non_negative().at_most(100_000.0),
+        n("load", "component.mva", "Load", "MVA").non_negative().at_most(100_000.0),
+        n("transformer2W", "component.maxMva", "Maximum nameplate rating", "MVA").at_least(0.000_001).at_most(100_000.0),
+        n("transformer2W", "component.hvKv", "HV rated voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer2W", "component.lvKv", "LV rated voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer2W", "component.detc.inServiceKv", "In-service tap voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer2W", "component.ltc.minKv", "Lowest tap voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer2W", "component.ltc.maxKv", "Highest tap voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer2W", "component.uatMeasurement.currentA", "Measured current", "A").at_least(0.001).at_most(1_000_000.0),
+        n("transformer2W", "component.uatMeasurement.busKv", "Coincident bus voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer2W", "component.uatMeasurement.generatorMw", "Output of the associated units at measurement", "MW").at_least(0.000_001).at_most(100_000.0),
+        n("transformer3W", "component.detc.inServiceKv", "In-service tap voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer3W", "component.ltc.minKv", "Lowest tap voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer3W", "component.ltc.maxKv", "Highest tap voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer3W", "component.uatMeasurement.currentA", "Measured current", "A").at_least(0.001).at_most(1_000_000.0),
+        n("transformer3W", "component.uatMeasurement.busKv", "Coincident bus voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("transformer3W", "component.uatMeasurement.generatorMw", "Output of the associated units at measurement", "MW").at_least(0.000_001).at_most(100_000.0),
+        n("line", "component.nominalKv", "Nominal voltage", "kV").at_least(0.001).at_most(10_000.0).usual(0.4, 800.0),
+        n("breaker", "component.tripUnit.sensorA", "Sensor rating", "A").at_least(0.001).at_most(1_000_000.0),
+        n("breaker", "component.tripUnit.plugA", "Rating plug", "A").at_least(0.001).at_most(1_000_000.0),
+        n("breaker", "component.tripUnit.longTimePickupA", "Long-time pickup", "A").at_least(0.001).at_most(1_000_000.0),
+        n("ct", "component.primaryA", "Connected primary rating", "A").at_least(0.001).at_most(1_000_000.0),
         n("ct", "component.secondaryA", "Secondary rating", "A").allowed(&[1.0, 5.0]),
-        n("ct", "component.fullRatioPrimaryA", "Full-winding primary rating", "A").positive(),
-        n("vt", "component.ratioPrimary", "Ratio, primary", "").positive(),
-        n("vt", "component.ratioSecondary", "Ratio, secondary", "").positive(),
-        n("relay", "component.inputs[].config.ctPrimaryA", "Programmed CT primary", "A").positive(),
-        n("relay", "component.inputs[].config.ctSecondaryA", "Programmed CT secondary", "A").positive(),
+        n("ct", "component.fullRatioPrimaryA", "Full-winding primary rating", "A").at_least(0.001).at_most(1_000_000.0),
+        n("vt", "component.ratioPrimary", "Ratio, primary", "").at_least(0.001).at_most(10_000_000.0),
+        n("vt", "component.ratioSecondary", "Ratio, secondary", "").at_least(0.001).at_most(10_000_000.0),
+        n("relay", "component.inputs[].config.ctPrimaryA", "Programmed CT primary", "A").at_least(0.001).at_most(1_000_000.0),
+        n("relay", "component.inputs[].config.ctSecondaryA", "Programmed CT secondary", "A").at_least(0.001).at_most(1000.0),
         n("relay", "component.inputs[].config.ratedCurrentA", "Input rated current", "A").allowed(&[1.0, 5.0]),
-        n("relay", "component.inputs[].config.nominalCurrentA", "Nominal current", "A sec").positive(),
-        n("relay", "component.inputs[].config.vtRatio", "Programmed VT ratio", "").positive(),
-        n("relay", "component.inputs[].config.nominalVoltage", "Nominal voltage", "V or kV").positive(),
-        n("relay", "component.baseMva", "Base power", "MVA").positive(),
-        n("relay", "component.baseKv", "Base voltage", "kV").positive(),
-        n("relay", "component.baseCurrentA", "Base current", "A").positive(),
+        n("relay", "component.inputs[].config.nominalCurrentA", "Nominal current", "A sec").at_least(0.001).at_most(1000.0),
+        n("relay", "component.inputs[].config.vtRatio", "Programmed VT ratio", "").at_least(0.001).at_most(1_000_000.0),
+        n("relay", "component.inputs[].config.nominalVoltage", "Nominal voltage", "V or kV").at_least(0.001).at_most(10_000_000.0),
+        n("relay", "component.baseMva", "Base power", "MVA").at_least(0.000_001).at_most(100_000.0),
+        n("relay", "component.baseKv", "Base voltage", "kV").at_least(0.001).at_most(10_000.0),
+        n("relay", "component.baseCurrentA", "Base current", "A").at_least(0.001).at_most(1_000_000.0),
         // Hard ranges of the distance fields (architecture 19.3, item 10):
         // every reach from 0.000001 to 1000000 in the unit of the setting,
         // every signed length within the same magnitude, every angle of a
@@ -1099,12 +1110,12 @@ pub fn field_specs() -> Vec<FieldSpec> {
         e("distance", "function.loadEncroachment.angleDeg", "Load angle", "deg").positive().at_most(90.0),
         e("overcurrent", "function.pickup", "Pickup", "").positive().at_most(1_000_000.0),
         e("voltageRestrained", "function.pickup", "Pickup at full voltage", "").positive().at_most(1_000_000.0),
-        e("voltageRestrained", "function.fullRestraintVoltage", "Full restraint voltage", "").positive(),
+        e("voltageRestrained", "function.fullRestraintVoltage", "Full restraint voltage", "").at_least(0.001).at_most(10_000_000.0),
         e("voltageRestrained", "function.restraint.points[].voltagePu", "Voltage", "pu").non_negative().at_most(1.5),
         e("voltageRestrained", "function.restraint.points[].multiple", "Pickup multiplier", "").positive().at_most(1.0),
         e("voltageControlled", "function.pickup", "Pickup", "").positive().at_most(1_000_000.0),
-        e("voltageControlled", "function.controlVoltage", "Control voltage", "").positive(),
-        e("", "deltaCtConversion.factor", "Delta CT conversion factor", "").positive().usual(0.5, 2.0),
+        e("voltageControlled", "function.controlVoltage", "Control voltage", "").at_least(0.001).at_most(10_000_000.0),
+        e("", "deltaCtConversion.factor", "Delta CT conversion factor", "").at_least(0.001).at_most(1000.0).usual(0.5, 2.0),
         e("", "deltaCtConversion.angleDeg", "Delta CT conversion angle", "deg").at_least(-180.0).at_most(180.0),
         // Hard ranges of architecture 19.3, item 9: every field of a time
         // curve and of the tolerances has an upper bound far outside any
@@ -1112,7 +1123,7 @@ pub fn field_specs() -> Vec<FieldSpec> {
         // of every curve that is accepted is a finite number at every
         // current above pickup. That `definiteTimeS` of an `i2t` curve is
         // greater than 0 is a rule between fields (item 4).
-        e("", "function.curve.timeDial", "Time dial", "").positive().at_most(10_000.0),
+        e("", "function.curve.timeDial", "Time dial", "").non_negative().at_most(10_000.0),
         e("", "function.curve.definiteTimeS", "Time delay", "s").non_negative().at_most(1_000_000.0),
         e("", "function.curve.referenceMultiple", "Reference multiple", "x").positive().at_most(1000.0),
         e("", "function.curve.equation.a", "Curve constant a", "s").positive().at_most(100_000.0),
@@ -1122,9 +1133,9 @@ pub fn field_specs() -> Vec<FieldSpec> {
         e("", "function.curve.points[].multiple", "Multiple of pickup", "x").above(1.0).at_most(1000.0),
         e("", "function.curve.pointsLower[].timeS", "Fastest operating time", "s").positive().at_most(1_000_000.0),
         e("", "function.curve.pointsLower[].multiple", "Multiple of pickup", "x").above(1.0).at_most(1000.0),
-        e("", "simulations[].maxMvar", "Simulated highest Reactive Power", "Mvar").positive(),
-        e("", "simulations[].coincidentKv", "Simulated coincident voltage", "kV").positive(),
-        e("", "simulations[].initialMw", "Real Power before field forcing", "MW").positive(),
+        e("", "simulations[].maxMvar", "Simulated highest Reactive Power", "Mvar").at_least(0.000_001).at_most(100_000.0),
+        e("", "simulations[].coincidentKv", "Simulated coincident voltage", "kV").at_least(0.001).at_most(10_000.0),
+        e("", "simulations[].initialMw", "Real Power before field forcing", "MW").at_least(0.000_001).at_most(100_000.0),
         e("", "pickupTolerance.minusPercent", "Pickup tolerance, minus", "%").non_negative().below(50.0),
         e("", "pickupTolerance.plusPercent", "Pickup tolerance, plus", "%").non_negative().below(50.0),
         e("", "pickupTolerance.noTripMultiple", "No-trip multiple", "x").positive().at_most(10.0).usual(0.8, 1.2),
@@ -1132,12 +1143,12 @@ pub fn field_specs() -> Vec<FieldSpec> {
         e("", "timeTolerance.minusPercent", "Time tolerance, minus", "%").non_negative().below(50.0),
         e("", "timeTolerance.minusSeconds", "Time tolerance, minus", "s").non_negative().at_most(1_000_000.0),
         // The numbers of an override (architecture 16.4, rule 9, and 19.3,
-        // item 6). The Reactive Power of the criterion may have either sign
-        // and has no hard range; that the two components are not both 0 is
-        // a rule between fields.
-        e("", "elementOverride.load.criterionMw", "Criterion entered by the user, Real Power", "MW").non_negative(),
-        e("", "elementOverride.load.criterionMvar", "Criterion entered by the user, Reactive Power", "Mvar"),
-        e("", "elementOverride.voltageKv", "Voltage entered by the user", "kV").positive(),
+        // item 6). The Reactive Power of the criterion may have either
+        // sign; that the two components are not both 0 is a rule between
+        // fields.
+        e("", "elementOverride.load.criterionMw", "Criterion entered by the user, Real Power", "MW").non_negative().at_most(100_000.0),
+        e("", "elementOverride.load.criterionMvar", "Criterion entered by the user, Reactive Power", "Mvar").at_least(-100_000.0).at_most(100_000.0),
+        e("", "elementOverride.voltageKv", "Voltage entered by the user", "kV").at_least(0.001).at_most(10_000.0),
     ];
     // Impedance entry of two-winding transformers and of each winding pair.
     for (kind, prefix) in [
@@ -1158,13 +1169,13 @@ pub fn field_specs() -> Vec<FieldSpec> {
         specs.push(
             n(kind, &format!("{prefix}.entry.zPercent"), "Impedance", "%")
                 .positive()
-                .at_most(50.0)
+                .at_most(200.0)
                 .usual(2.0, 25.0),
         );
         specs.push(
             n(kind, &format!("{prefix}.entry.xPercent"), "Reactance", "%")
                 .positive()
-                .at_most(50.0)
+                .at_most(200.0)
                 .usual(2.0, 25.0),
         );
         specs.push(
@@ -1187,7 +1198,8 @@ pub fn field_specs() -> Vec<FieldSpec> {
                 "Rated voltage",
                 "kV",
             )
-            .positive(),
+            .at_least(0.001)
+            .at_most(10_000.0),
         );
         specs.push(
             n(
@@ -1196,7 +1208,8 @@ pub fn field_specs() -> Vec<FieldSpec> {
                 "Maximum nameplate rating",
                 "MVA",
             )
-            .positive(),
+            .at_least(0.000_001)
+            .at_most(100_000.0),
         );
     }
     specs.into_iter().map(|s| s.0).collect()

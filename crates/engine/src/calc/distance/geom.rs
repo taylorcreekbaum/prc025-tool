@@ -7,7 +7,10 @@
 //! bound on the rounding error of the number they read, to the side of the
 //! larger reach (architecture 12.2): whether a ray meets a corner of a
 //! polygon ([`CORNER_ROUNDING`]) and whether, and how far out, it meets a
-//! circle it does not start in ([`TANGENT_ROUNDING`]).
+//! circle it does not start in ([`TANGENT_ROUNDING`]). The two other
+//! questions of that rule are answered where they arise: the area of a
+//! polygon and the side of an edge on which a corner lies in `build`, the
+//! rounding of a reach against a limit in `ray`.
 
 use super::trig::sin_cos_deg;
 use super::Point;
