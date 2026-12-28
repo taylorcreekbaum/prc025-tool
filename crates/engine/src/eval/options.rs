@@ -728,10 +728,20 @@ fn unit_real_power(
     let entry = (configuration.real_power.iter()).find(|power| power.unit.id == id);
     match entry.map(|power| power.real_power()) {
         Some(RealPower::Mw(value)) => Ok(value),
-        Some(RealPower::OutOfRange { .. }) => Err(Lack::invalid(format!(
-            "The Real Power entered for {name} in \"{}\" is outside its range.",
-            configuration.summary.name
-        ))),
+        Some(RealPower::OutOfRange { change, item }) => {
+            // The Error of the configurations is on every element with an
+            // option that reads the value (architecture 18, scope rule 2).
+            let path = format!("operatingConfigurations.changes[{change}].realPower[{item}].mw");
+            for diagnostic in &ask.generated.diagnostics {
+                if (diagnostic.at.as_ref()).is_some_and(|at| at.path == path) {
+                    raise(&mut work.raised, diagnostic.clone());
+                }
+            }
+            Err(Lack::invalid(format!(
+                "The Real Power entered for {name} in \"{}\" is outside its range.",
+                configuration.summary.name
+            )))
+        }
         Some(RealPower::ReferenceMissing { change, item }) => Err(Lack::missing(missing_input(
             InputRef {
                 target: RefTarget::Project,
@@ -2511,14 +2521,19 @@ fn cell_of(ask: &Ask) -> Vec<String> {
     cell
 }
 
-/// The generation in effect with the values entered (architecture 5.6 and
-/// 17.1), as a record: nothing is examined here.
+/// The generation in effect (architecture 5.6 and 17.1), as a record: the
+/// values as entered, and the numbers formed from them by the functions
+/// of section 4.1 that the calculation uses. Where one of them refuses an
+/// entry the record holds no number, and the sum it enters holds none.
+/// What they raise is raised where an option reads the value, not here.
 fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
     let net = ask.net;
+    let specs = &ask.tables.specs;
     if ask.units.is_empty() {
         return None;
     }
     let optional = |value: Option<f64>, unit: Unit| value.map(|value| quantity(value, unit));
+    let mut unheard: Vec<Diagnostic> = Vec::new();
     let mut behind = GenerationBehind {
         generation_type: GenerationType::Synchronous,
         synchronous: Vec::new(),
@@ -2541,11 +2556,8 @@ fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
         let reference = net.node_ref(*unit);
         match net.node(*unit).map(|node| &node.component) {
             Some(Component::SyncGenerator(generator)) => {
-                let basis = generator.elected_mw.or(generator.gross_mw_reported);
-                let nameplate = match (generator.nameplate_mva, generator.rated_pf) {
-                    (Some(mva), Some(pf)) => Some(mva * pf),
-                    _ => None,
-                };
+                let basis = real_power_basis(net, specs, *unit, &mut unheard).ok();
+                let nameplate = nameplate_mw(net, specs, *unit, &mut unheard).ok();
                 add(&mut sync_mw, basis);
                 add(&mut sync_nameplate, nameplate);
                 behind.synchronous.push(SyncUnitSummary {
@@ -2564,14 +2576,9 @@ fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
                 });
             }
             Some(Component::AsyncResource(resource)) => {
-                let nameplate = match (resource.unit_mva, resource.unit_count) {
-                    (Some(mva), Some(count)) => Some(mva * f64::from(count)),
-                    _ => None,
-                };
-                let basis = nameplate.map(|nameplate| match resource.reported_mva {
-                    Some(reported) => reported.max(nameplate),
-                    None => nameplate,
-                });
+                let power = resource_power(net, specs, *unit, &mut unheard).ok();
+                let nameplate = power.map(|power| power.nameplate_mva);
+                let basis = power.map(|power| power.mva);
                 add(&mut async_mva, basis);
                 behind.asynchronous.push(AsyncUnitSummary {
                     node_id: reference.id,
@@ -2596,11 +2603,14 @@ fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
     } else {
         &ask.found.reactive_devices
     };
-    let mut device_mvar = Some(0.0);
+    let mut devices_mvar = Some(0.0);
     for device in devices {
         if let Some(Component::ReactiveDevice(reactive)) = net.node(*device).map(|n| &n.component) {
             let reference = net.node_ref(*device);
-            add(&mut device_mvar, reactive.rated_mvar);
+            add(
+                &mut devices_mvar,
+                device_mvar(net, specs, *device, &mut unheard).ok(),
+            );
             behind.reactive_devices.push(ReactiveSummary {
                 node_id: reference.id,
                 name: reference.name,
@@ -2630,7 +2640,7 @@ fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
         behind.async_mva = optional(async_mva, Unit::Mva);
     }
     if !behind.reactive_devices.is_empty() {
-        behind.reactive_device_mvar = optional(device_mvar, Unit::Mvar);
+        behind.reactive_device_mvar = optional(devices_mvar, Unit::Mvar);
     }
     Some(behind)
 }
@@ -2734,8 +2744,10 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
     }
 
     // Every missing input once, with the options that need it. It is
-    // required for a verdict when the option the override names needs it,
-    // or, without such an option, when every option of the element does.
+    // required for a verdict when the option that the override or the
+    // election names needs it. Where none is named and no option of the
+    // element is available, when an option of the lowest precision rank
+    // of the element needs it (architecture 10.3).
     let mut missing: Vec<MissingInput> = Vec::new();
     for option in &options {
         for input in &option.result.missing {
@@ -2751,11 +2763,21 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
     let elected: Option<&str> = (options.iter())
         .find(|option| option.result.elected)
         .map(|option| option.result.option.as_str());
+    let none_available = (options.iter())
+        .all(|option| option.result.availability != Availability::Available);
+    let lowest_rank = (options.iter())
+        .map(|option| option.result.precision_rank)
+        .min();
+    let asks_least: Vec<&str> = (options.iter())
+        .filter(|option| Some(option.result.precision_rank) == lowest_rank)
+        .map(|option| option.result.option.as_str())
+        .collect();
     for input in &mut missing {
+        let needs = |ids: &[&str]| (input.needed_by.iter()).any(|id| ids.contains(&id.as_str()));
         input.required = required_everywhere
             || match elected {
-                Some(elected) => input.needed_by.iter().any(|option| option == elected),
-                None => input.needed_by.len() == options.len(),
+                Some(elected) => needs(&[elected]),
+                None => none_available && needs(&asks_least),
             };
     }
     for option in &mut options {

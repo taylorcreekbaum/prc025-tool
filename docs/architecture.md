@@ -389,22 +389,39 @@ not of one edge.
 
 An edge that raises an edge diagnostic joins nothing and wires nothing.
 What the connection that is then missing does to the network is reported
-by the rules that read the network (`generating-unit-not-connected`,
-`ct-not-in-series`, a relay input without a CT or VT).
+by the rules that read the network only for a generating unit, a CT and a
+relay input (`generating-unit-not-connected`, `ct-not-in-series`, a relay
+input without a CT or VT). No rule reports a reactive device, a UAT or a
+bus that the edge leaves unconnected: it is absent from the part behind.
 
 *The elements an edge diagnostic concerns* [Tool] (section 18, "by the
-place of the input named in `at`"). An edge is on the record of an element
-when one of its ends that exists is
+place of the input named in `at`"). The rule reads the ends of the edge
+whose node exists, also where the node does not have the port named. Two
+kinds of edge are told apart.
 
-- the relay of the element or the breaker of its trip unit; where that end
-  is an input of the relay, only for the elements that read the input
-  (section 5.1, item 1);
+An edge *of the wiring* has such an end, and each such end is a signal
+port (the secondary of a CT or of a VT, an input of a relay) or names a
+relay. It is on the record of an element when one of these ends is
+
+- the relay of the element; where that end is an input of the relay, only
+  for the elements that read the input (section 5.1, item 1);
 - or a CT or a VT wired to an input that the element reads.
 
 The diagnostic is listed on every such element, which is `Incomplete`. An
-edge on the record of no element is listed once in
+edge of the wiring on the record of no element is listed once in
 `Evaluation.diagnostics`. A second VT on a voltage input concerns the
 elements that read that input.
+
+Every other edge that raises an edge diagnostic could have joined
+equipment of the primary network: an end of it is a terminal, or a port
+that a node other than a relay does not have, or neither end names a
+node that exists. What it would have joined is not known and could lie
+behind any relay or trip unit. The diagnostic therefore concerns every
+enabled element of the project, as
+`generating-unit-not-connected` does (section 4.1, item 5), and each is
+`Incomplete`: no element is calculated in silence without a reactive
+device or a UAT that the drawing was meant to hold. In a project without
+an enabled element it is listed once in `Evaluation.diagnostics`.
 
 Of two nodes with one id (`duplicate-id`, section 18) an edge names the
 first in file order, as section 7, item 1, reads the lists of units. The
@@ -5096,7 +5113,7 @@ Scope of every code:
 | The element's own record (rule 1a) | `relay-input-unknown`, `element-kind-invalid-for-device`, `ct-not-in-series`, `summed-ct-ratio-mismatch`, `summed-cts-different-voltage-level`, `ct-vt-different-voltage-level`, `voltage-basis-inconsistent`, `direction-invalid-for-location`, `overcurrent-kind-contradicts-curve`, `override-invalid`, `supervised-element-invalid`, `exclusion-8-not-claimable`, `exclusion-not-applicable-to-element` | Every element that has the object in its record is `Incomplete`, `model-error` (rule 5 of section 16.1; `override-invalid`: rule 2). |
 | The derivation (rule 1b) | `generating-unit-not-connected`, `no-grid-node`, `no-path-to-transmission`, `no-gsu-on-path`, `two-gsu-in-series`, `transformer-role-missing`, `transformer-winding-order`, `unit-dependence-invalid`, `no-configuration-with-unit-behind` | The elements of the table above are `Incomplete`, `model-error` (rule 6 of section 16.1), unless a self-contained override sets the Error aside. |
 | A value that only some options use (rule 2) | `elected-below-reported`, `associated-unit-invalid`, `tap-winding-invalid`, `capability-curve-invalid` | The options that read the value are `invalidInputs` or `notAvailable`. |
-| By the place of the input named in `at` | `duplicate-id`, `value-out-of-range`, `edge-dangling`, `edge-kind-mismatch`, `signal-wiring-invalid` | The first of rules 1(a), 2 and 3 that fits the place. A value of an override is on the element's own record. |
+| By the place of the input named in `at` | `duplicate-id`, `value-out-of-range`, `edge-dangling`, `edge-kind-mismatch`, `signal-wiring-invalid` | The first of rules 1(a), 2 and 3 that fits the place. A value of an override is on the element's own record. An edge that is not of the wiring (section 3.3) is on the record of every enabled element. |
 | Warnings and Infos | every other code of the table below | None on a status. |
 
 | Code | Severity | Raised when |

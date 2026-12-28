@@ -156,6 +156,11 @@ pub(crate) struct Defect {
     /// Where the defect is at an input of a relay: the relay and the
     /// position of the input.
     pub input: Option<(usize, usize)>,
+    /// Whether the defect is of the wiring (architecture 3.3): a second VT
+    /// on an input, or an edge with an end that exists whose every such
+    /// end is a signal port or a relay. Every other edge could have joined
+    /// equipment of the primary network.
+    pub wiring: bool,
 }
 
 /// The rule of one search on the network (architecture 3.1, item 7, and
@@ -495,6 +500,18 @@ impl<'a> Net<'a> {
                 _ => None,
             };
             let input = input_of(&from).or_else(|| input_of(&to));
+            let of_wiring = |end: &End| match end {
+                End::Signal(..) => Some(true),
+                End::Power(..) => Some(false),
+                End::Dangling(_, position) => position.map(|position| {
+                    matches!(
+                        self.node(position).map(|node| &node.component),
+                        Some(Component::Relay(_))
+                    )
+                }),
+            };
+            let ends: Vec<bool> = [&from, &to].into_iter().filter_map(of_wiring).collect();
+            let wiring = !ends.is_empty() && ends.iter().all(|end| *end);
             let mut defect = |code: DiagnosticCode, message: String| {
                 self.defects.push(Defect {
                     diagnostic: Diagnostic {
@@ -506,6 +523,7 @@ impl<'a> Net<'a> {
                     },
                     nodes: nodes.clone(),
                     input,
+                    wiring,
                 });
             };
             match (&from, &to) {
@@ -596,6 +614,7 @@ impl<'a> Net<'a> {
                 },
                 nodes: vec![relay],
                 input: Some((relay, input)),
+                wiring: true,
             });
         }
     }

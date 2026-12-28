@@ -856,28 +856,50 @@ fn the_plain_plants_raise_nothing() {
 }
 
 /// `edge-dangling` (architecture 3.3): an edge names a node or a port that
-/// does not exist. It concerns the elements that have an existing end of
-/// the edge on their own record, and the study when none has.
+/// does not exist. An edge of the wiring concerns the elements that have
+/// an existing end of it on their own record, and the study when none has;
+/// every other edge concerns every enabled element.
 #[test]
 fn edge_dangling() {
-    // A node that does not exist, from a bus: no element's own record.
+    // A node that does not exist, from a bus: the edge could have joined
+    // equipment behind any relay, so every enabled element holds it and
+    // the study does not.
     let found = located(&with_wires(both_sides(), "bh.p2-nowhere.a"));
-    let raised: Vec<_> = (found.diagnostics.iter())
-        .filter(|d| d.code == D::EdgeDangling)
-        .collect();
-    assert_eq!(raised.len(), 1);
-    let at = raised[0].at.as_ref().unwrap();
+    for id in ["eh", "el"] {
+        let raised: Vec<_> = (element(&found, id).diagnostics.iter())
+            .filter(|d| d.code == D::EdgeDangling)
+            .collect();
+        assert_eq!(raised.len(), 1, "{id}");
+        let at = raised[0].at.as_ref().unwrap();
+        assert_eq!(
+            (at.target, at.edge_id.as_deref()),
+            (RefTarget::Edge, Some("x1"))
+        );
+        assert_eq!(raised[0].severity, Severity::Error);
+    }
+    assert!(!study_has(&found, D::EdgeDangling));
+    // Without an enabled element it is listed once for the study.
+    let mut disabled = with_wires(both_sides(), "bh.p2-nowhere.a");
+    for element in disabled["nodes"][6]["component"]["elements"]
+        .as_array_mut()
+        .unwrap()
+    {
+        element["enabled"] = json!(false);
+    }
+    let found = located(&disabled);
     assert_eq!(
-        (at.target, at.edge_id.as_deref()),
-        (RefTarget::Edge, Some("x1"))
+        (found.diagnostics.iter())
+            .filter(|d| d.code == D::EdgeDangling)
+            .count(),
+        1
     );
-    assert_eq!(raised[0].severity, Severity::Error);
     assert!(found
         .elements
         .iter()
         .all(|facts| !has(facts, D::EdgeDangling)));
-    // A port the relay does not have, from the CT of one element: every
-    // element of the relay, and no entry for the study.
+    // A port the relay does not have, from the CT of one element: an edge
+    // of the wiring. Every element of the relay, and no entry for the
+    // study.
     let found = located(&with_wires(both_sides(), "cth.s~r.zz"));
     assert!(has(element(&found, "eh"), D::EdgeDangling));
     assert!(has(element(&found, "el"), D::EdgeDangling));
@@ -887,21 +909,110 @@ fn edge_dangling() {
     assert!(!has(element(&found, "eh"), D::SignalWiringInvalid));
     // The edge joins nothing, and the element is located as without it.
     assert_eq!(row(element(&found, "eh")).0, Some(6));
+    // An edge of the wiring on the record of no element: a CT that no
+    // relay reads, wired to a node that does not exist. Once for the
+    // study.
+    let found = located(&with_wires(
+        with_nodes(both_sides(), vec![ct("spare")]),
+        "spare.s~nowhere.i",
+    ));
+    assert!(study_has(&found, D::EdgeDangling));
+    assert!(found
+        .elements
+        .iter()
+        .all(|facts| !has(facts, D::EdgeDangling)));
+}
+
+/// An edge of the primary network that joins nothing leaves equipment out
+/// of the part behind that no other rule reports (architecture 3.3): a
+/// reactive device, a UAT. The Error stands on every enabled element.
+#[test]
+fn an_edge_of_the_primary_network_that_joins_nothing() {
+    // A reactive device at the generator: drawn whole it is behind both
+    // elements and nothing is raised.
+    let whole = located(&with_wires(
+        with_nodes(both_sides(), vec![reactive("rx")]),
+        "rx.t-g1.t",
+    ));
+    for id in ["eh", "el"] {
+        assert_eq!(ids(&element(&whole, id).reactive_devices), ["rx"]);
+        assert!(codes(element(&whole, id)).is_empty());
+    }
+    assert!(whole.diagnostics.is_empty());
+    // Its only edge names a port it does not have, or is drawn as a signal
+    // edge: the device is in no part behind, and every enabled element
+    // says so.
+    for (wire, code) in [
+        ("rx.zz-g1.t", D::EdgeDangling),
+        ("rx.t~g1.t", D::EdgeKindMismatch),
+    ] {
+        let found = located(&with_wires(
+            with_nodes(both_sides(), vec![reactive("rx")]),
+            wire,
+        ));
+        for id in ["eh", "el"] {
+            let facts = element(&found, id);
+            assert!(facts.reactive_devices.is_empty(), "{wire}, {id}");
+            assert_eq!(codes(facts), [code], "{wire}, {id}");
+        }
+        assert!(!study_has(&found, code), "{wire}");
+    }
+    // The UAT behind a breaker: drawn whole, the element at its CT is of
+    // class `uat` (row 4).
+    let nodes = || {
+        vec![
+            grid("grid"),
+            transformer("t1", "gsu"),
+            ct("ctt"),
+            bus("bg"),
+            sync("g1"),
+            ct("ctu"),
+            breaker("ku"),
+            transformer("tu", "uat"),
+            bus("ba"),
+            load("la"),
+            relay(
+                "r",
+                &["t", "u"],
+                vec![e51("et", &["t"]), e51("eu", &["u"])],
+            ),
+        ]
+    };
+    let wires = |last: &str| {
+        format!(
+            "grid.t-t1.hv t1.lv-ctt.a ctt.b-bg.p0 bg.p1-g1.t bg.p2-ctu.a ctu.b-ku.a {last} \
+             tu.lv-ba.p0 ba.p1-la.t ctt.s~r.t ctu.s~r.u"
+        )
+    };
+    let whole = located(&plant(nodes(), &wires("ku.b-tu.hv")));
+    assert_eq!(row(element(&whole, "eu")), (Some(4), Some(C::Uat), Some(A::Uat)));
+    assert!(codes(element(&whole, "eu")).is_empty());
+    assert!(codes(element(&whole, "et")).is_empty());
+    // The edge from the breaker names a port the UAT does not have: the
+    // element reaches no UAT (row 5), and the Error on it says why.
+    let found = located(&plant(nodes(), &wires("ku.b-tu.hx")));
+    assert_eq!(row(element(&found, "eu")).0, Some(5));
+    for id in ["eu", "et"] {
+        assert_eq!(codes(element(&found, id)), [D::EdgeDangling], "{id}");
+    }
+    assert!(!study_has(&found, D::EdgeDangling));
 }
 
 /// `edge-kind-mismatch` (architecture 3.3): both ends exist, and the kind
 /// of the edge differs from the kind of a port.
 #[test]
 fn edge_kind_mismatch() {
-    // A signal edge between two power ports, at no element's own record.
+    // A signal edge between two power ports: no edge of the wiring, every
+    // enabled element.
     let found = located(&with_wires(both_sides(), "bh.p2~t1.hv"));
-    assert!(study_has(&found, D::EdgeKindMismatch));
+    assert!(!study_has(&found, D::EdgeKindMismatch));
     assert!(found
         .elements
         .iter()
-        .all(|facts| !has(facts, D::EdgeKindMismatch)));
-    // A power edge from a CT secondary to a relay input: the element that
-    // reads the input, and not the other element of the relay.
+        .all(|facts| has(facts, D::EdgeKindMismatch)));
+    // A power edge from a CT secondary to a relay input, an edge of the
+    // wiring: the element that reads the input, and not the other element
+    // of the relay.
     let nodes = vec![
         grid("grid"),
         ct("cth"),
@@ -926,6 +1037,11 @@ fn edge_kind_mismatch() {
     assert_eq!(missing[0].kind, crate::result::MissingKind::Connection);
     assert_eq!(row(element(&found, "eh")), (None, None, None));
     assert_eq!(row(element(&found, "el")).0, Some(8));
+    // A power port wired to a CT secondary: one end is no signal port, so
+    // the edge is not of the wiring and concerns every enabled element.
+    let found = located(&with_wires(both_sides(), "bh.p2-cth.s"));
+    assert!(has(element(&found, "eh"), D::EdgeKindMismatch));
+    assert!(has(element(&found, "el"), D::EdgeKindMismatch));
 }
 
 /// `signal-wiring-invalid` (architecture 3.2 and 3.3): a signal edge

@@ -409,9 +409,11 @@ pub(crate) fn node_value(
 
 /// The Real Power basis `MW_b` of a synchronous unit (architecture 4.1,
 /// item 2): `electedMw` when it is entered, otherwise `grossMwReported`.
-/// An elected value below the reported one is `elected-below-reported`
-/// (Error, scope rule 2 of section 18): the basis is not usable, and
-/// neither value is put in its place.
+/// The reported capability is read in both cases: an elected value is the
+/// basis only when it is held against the reported one. An elected value
+/// below the reported one is `elected-below-reported` (Error, scope rule 2
+/// of section 18): the basis is not usable, and neither value is put in
+/// its place.
 pub(crate) fn real_power_basis(
     net: &Net,
     specs: &[FieldSpec],
@@ -425,54 +427,44 @@ pub(crate) fn real_power_basis(
             net.label(unit)
         )));
     };
-    let reported = generator.gross_mw_reported;
-    if generator.elected_mw.is_none() {
-        return node_value(
-            net,
-            specs,
-            unit,
-            "component.grossMwReported",
-            reported,
-            raised,
-        );
-    }
-    let elected = node_value(
-        net,
-        specs,
-        unit,
-        "component.electedMw",
-        generator.elected_mw,
+    let mut lack = Lack::default();
+    let mut read = |path: &str, value: Option<f64>, raised: &mut Vec<Diagnostic>| {
+        take(node_value(net, specs, unit, path, value, raised), &mut lack)
+    };
+    let reported = read(
+        "component.grossMwReported",
+        generator.gross_mw_reported,
         raised,
-    )?;
-    if let Some(reported) = reported {
-        let reported = node_value(
-            net,
-            specs,
-            unit,
-            "component.grossMwReported",
-            Some(reported),
+    );
+    let elected = match generator.elected_mw {
+        Some(elected) => read("component.electedMw", Some(elected), raised).map(Some),
+        None => Some(None),
+    };
+    let (Some(reported), Some(elected)) = (reported, elected) else {
+        return Err(lack);
+    };
+    let Some(elected) = elected else {
+        return Ok(reported);
+    };
+    if is_below(elected, reported) {
+        let name = net.label(unit);
+        raise(
             raised,
-        )?;
-        if is_below(elected, reported) {
-            let name = net.label(unit);
-            raise(
-                raised,
-                Diagnostic {
-                    severity: Severity::Error,
-                    code: DiagnosticCode::ElectedBelowReported,
-                    message: format!(
-                        "The elected capability of {name}, {}, is lower than its reported gross capability, {}. The standard asks for 100 % of the capability reported to the Transmission Planner: enter an elected value that is not below it, or none.",
-                        quantity(elected, Unit::Mw).text,
-                        quantity(reported, Unit::Mw).text
-                    ),
-                    at: Some(node_ref(net, unit, "component.electedMw")),
-                    related: vec![node_ref(net, unit, "component.grossMwReported")],
-                },
-            );
-            return Err(Lack::invalid(format!(
-                "The elected capability of {name} is lower than its reported gross capability."
-            )));
-        }
+            Diagnostic {
+                severity: Severity::Error,
+                code: DiagnosticCode::ElectedBelowReported,
+                message: format!(
+                    "The elected capability of {name}, {}, is lower than its reported gross capability, {}. The standard asks for 100 % of the capability reported to the Transmission Planner: enter an elected value that is not below it, or none.",
+                    quantity(elected, Unit::Mw).text,
+                    quantity(reported, Unit::Mw).text
+                ),
+                at: Some(node_ref(net, unit, "component.electedMw")),
+                related: vec![node_ref(net, unit, "component.grossMwReported")],
+            },
+        );
+        return Err(Lack::invalid(format!(
+            "The elected capability of {name} is lower than its reported gross capability."
+        )));
     }
     Ok(elected)
 }
@@ -524,6 +516,8 @@ pub(crate) fn nameplate_mw(
 /// The criterion of an asynchronous resource (architecture 4.1, item 3).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ResourcePower {
+    /// `MVA_n = unitMva x unitCount`.
+    pub nameplate_mva: f64,
     /// `MVA_b = max(MVA_n, reportedMva)`.
     pub mva: f64,
     pub power_factor: f64,
@@ -603,6 +597,7 @@ pub(crate) fn resource_power(
         )));
     }
     Ok(ResourcePower {
+        nameplate_mva: nameplate,
         mva,
         power_factor: pf,
         p_mw: mva * pf,

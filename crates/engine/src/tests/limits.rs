@@ -1239,6 +1239,360 @@ fn elected_below_reported() {
     assert_eq!(value(&calculation(&found, "low", "2a"), "P_s"), 700.0);
 }
 
+/// An elected capability without the reported one (architecture 4.1, item
+/// 2): the elected value cannot be held against the reported capability,
+/// so it is not the basis. The reported value is a required missing input
+/// of every option that reads the Real Power basis.
+#[test]
+fn elected_without_the_reported_capability() {
+    let alone = set(
+        set(
+            unit_plant(),
+            "g1",
+            &["component", "electedMw"],
+            json!(100.0),
+        ),
+        "g1",
+        &["component", "grossMwReported"],
+        Value::Null,
+    );
+    let found = located(&alone);
+    for id in ["low", "high"] {
+        assert!(
+            all(&found, id, Availability::MissingInputs),
+            "{id}: {:?}",
+            states(&found, id)
+        );
+        let missing = element(&found, id).all_missing();
+        let input = (missing.iter())
+            .find(|input| place(&input.at) == at("g1", "component.grossMwReported"))
+            .unwrap_or_else(|| panic!("{id}: {:?}", missing_places(element(&found, id))));
+        assert!(input.required, "{id}");
+        assert!(raised(element(&found, id), D::ElectedBelowReported).is_none());
+    }
+    // The record of the generation shows no basis either.
+    let generation = element(&found, "low").generation.as_ref().unwrap();
+    assert!(generation.synchronous[0].mw_basis.is_none());
+    assert!(generation.sync_mw.is_none());
+}
+
+/// `MissingInput.required` (architecture 10.3). No option is named: while
+/// no option of the element is available, the inputs of its options of
+/// the lowest precision rank are required, because those options ask for
+/// the least; the inputs of the other options only keep further options
+/// unavailable. Once an option is available, nothing is required.
+#[test]
+fn the_inputs_required_for_a_verdict() {
+    let required = |found: &Located, id: &str| -> Vec<((String, String), Vec<String>, bool)> {
+        (element(found, id).all_missing().iter())
+            .map(|input| (place(&input.at), input.needed_by.clone(), input.required))
+            .collect()
+    };
+    let options = |ids: &[&str]| -> Vec<String> { ids.iter().map(|id| id.to_string()).collect() };
+    // The tap changer of the GSU is not stated and no simulation is
+    // entered: Options 2a and 2b lack the tap, Option 2c the simulation.
+    let without_tap = set(unit_plant(), "t1", &["component", "detc"], Value::Null);
+    let neither = set(
+        without_tap.clone(),
+        "g1",
+        &["component", "fieldForcing"],
+        Value::Null,
+    );
+    let found = located(&neither);
+    assert!(all(&found, "low", Availability::MissingInputs));
+    assert_eq!(
+        required(&found, "low"),
+        [
+            (at("t1", "component.detc"), options(&["2a", "2b"]), true),
+            (at("low", "simulations"), options(&["2c"]), false),
+        ]
+    );
+    // With the simulation entered Option 2c gives a verdict: the tap only
+    // keeps two further options unavailable.
+    let found = located(&without_tap);
+    assert_eq!(availability(&found, "low", "2c"), Availability::Available);
+    assert_eq!(
+        required(&found, "low"),
+        [(at("t1", "component.detc"), options(&["2a", "2b"]), false)]
+    );
+    // An input that only an option of a higher rank needs is not required
+    // while the option of the lowest rank lacks another: the impedance of
+    // the GSU (Option 2b) beside the tap (Options 2a and 2b).
+    let mut no_impedance = neither;
+    for node in no_impedance["nodes"].as_array_mut().unwrap() {
+        if node["id"] == json!("t1") {
+            node["component"].as_object_mut().unwrap().remove("impedance");
+        }
+    }
+    let found = located(&no_impedance);
+    let listed = required(&found, "low");
+    assert!(listed.len() > 2, "{listed:?}");
+    assert!(listed.contains(&(at("t1", "component.detc"), options(&["2a", "2b"]), true)));
+    for (place, needed_by, required) in &listed {
+        assert_eq!(
+            *required,
+            needed_by.contains(&"2a".to_string()),
+            "{place:?}: {needed_by:?}"
+        );
+    }
+    // An election: the inputs of the elected option, and no other.
+    let elected = set_element(
+        set(
+            unit_plant(),
+            "g1",
+            &["component", "fieldForcing"],
+            Value::Null,
+        ),
+        "low",
+        &["electedOption"],
+        json!("2c"),
+    );
+    let found = located(&elected);
+    assert_eq!(
+        required(&found, "low"),
+        [(at("low", "simulations"), options(&["2c"]), true)]
+    );
+}
+
+/// The record of the generation behind an element (architecture 5.6 and
+/// 17.1) holds the numbers the calculation uses, formed by the functions
+/// of section 4.1, and no number where the rule refuses an entry.
+#[test]
+fn the_record_of_the_generation_behind() {
+    let number = |quantity: &Option<crate::result::Quantity>| quantity.as_ref().map(|q| q.value);
+    // An elected capability above the reported one is the basis.
+    let found = located(&set(
+        unit_plant(),
+        "g1",
+        &["component", "electedMw"],
+        json!(720.0),
+    ));
+    let generation = element(&found, "low").generation.as_ref().unwrap();
+    let unit = &generation.synchronous[0];
+    assert_eq!(number(&unit.reported_mw), Some(700.0));
+    assert_eq!(number(&unit.elected_mw), Some(720.0));
+    assert_eq!(number(&unit.mw_basis), Some(720.0));
+    assert_eq!(number(&unit.nameplate_mw), Some(903.0 * 0.85));
+    assert_eq!(number(&generation.sync_mw), Some(720.0));
+    assert_eq!(number(&generation.sync_nameplate_mw), Some(903.0 * 0.85));
+    assert_eq!(
+        value(&calculation(&found, "low", "2a"), "P_s"),
+        number(&generation.sync_mw).unwrap()
+    );
+    // Below the reported one it is refused: the entries are shown, and no
+    // basis.
+    let found = located(&set(
+        unit_plant(),
+        "g1",
+        &["component", "electedMw"],
+        json!(650.0),
+    ));
+    let generation = element(&found, "low").generation.as_ref().unwrap();
+    assert_eq!(number(&generation.synchronous[0].elected_mw), Some(650.0));
+    assert_eq!(number(&generation.synchronous[0].mw_basis), None);
+    assert_eq!(number(&generation.sync_mw), None);
+    assert_eq!(number(&generation.sync_nameplate_mw), Some(903.0 * 0.85));
+    // A power factor outside its range gives no nameplate Real Power, and
+    // no number that is none.
+    let found = located(&set(
+        unit_plant(),
+        "g1",
+        &["component", "ratedPf"],
+        json!(f64::MAX),
+    ));
+    let generation = element(&found, "low").generation.as_ref().unwrap();
+    assert_eq!(number(&generation.synchronous[0].nameplate_mw), None);
+    assert_eq!(number(&generation.sync_nameplate_mw), None);
+    assert_eq!(number(&generation.sync_mw), Some(700.0));
+
+    // A reported capability of a resource above its nameplate is its
+    // basis; the devices are summed.
+    let found = located(&set(
+        asynchronous_plant(),
+        "a1",
+        &["component", "reportedMva"],
+        json!(45.0),
+    ));
+    let generation = element(&found, "l51").generation.as_ref().unwrap();
+    let resource = &generation.asynchronous[0];
+    assert_eq!(number(&resource.nameplate_mva), Some(40.0));
+    assert_eq!(number(&resource.reported_mva), Some(45.0));
+    assert_eq!(number(&resource.mva_basis), Some(45.0));
+    assert_eq!(number(&generation.async_mva), Some(125.0));
+    assert_eq!(number(&generation.reactive_device_mvar), Some(20.0));
+    // A unit rating outside its range: no nameplate, no basis, no sum.
+    let found = located(&set(
+        set(
+            asynchronous_plant(),
+            "a1",
+            &["component", "unitMva"],
+            json!(f64::MAX),
+        ),
+        "d1",
+        &["component", "ratedMvar"],
+        json!(f64::MAX),
+    ));
+    let generation = element(&found, "l51").generation.as_ref().unwrap();
+    assert_eq!(number(&generation.asynchronous[0].nameplate_mva), None);
+    assert_eq!(number(&generation.asynchronous[0].mva_basis), None);
+    assert_eq!(number(&generation.asynchronous[1].mva_basis), Some(40.0));
+    assert_eq!(number(&generation.async_mva), None);
+    assert_eq!(number(&generation.reactive_device_mvar), None);
+    for facts in &found.elements {
+        check_the_form(facts, "a rating outside its range");
+    }
+}
+
+/// Two UATs behind one element, the second with its own high-voltage
+/// rating.
+///
+/// ```text
+/// grid - t1 - bg - g1
+///              |  - ctu - bf - tu - ba - la
+///                          |  - tv - bb - lb
+/// ```
+fn two_uat_plant(second_hv_kv: f64) -> Value {
+    plant(
+        vec![
+            grid("grid"),
+            transformer("t1", "gsu"),
+            bus("bg"),
+            sync("g1"),
+            ct("ctu"),
+            bus("bf"),
+            uat("tu", 60.0, 13.8, 4.16),
+            uat("tv", 30.0, second_hv_kv, 4.16),
+            bus("ba"),
+            load("la"),
+            bus("bb"),
+            load("lb"),
+            relay("ru", &["i"], vec![e51("u51", &["i"])]),
+        ],
+        "grid.t-t1.hv t1.lv-bg.p0 bg.p1-g1.t bg.p2-ctu.a ctu.b-bf.p0 bf.p1-tu.hv bf.p2-tv.hv \
+         tu.lv-ba.p0 ba.p1-la.t tv.lv-bb.p0 bb.p1-lb.t ctu.s~ru.i",
+    )
+}
+
+/// Option 13a with an entered criterion and no entered voltage
+/// (architecture 9.4, "Entered by the user", item 4): the voltage is the
+/// rated voltage of the high-voltage winding of the UATs of the element
+/// where they have one in common. Where they differ, none is picked: the
+/// voltage is a missing input at `elementOverride.voltageKv`.
+#[test]
+fn option_13a_with_an_entered_criterion_and_no_voltage() {
+    let entered = |second_hv_kv: f64, voltage: Option<f64>| {
+        let mut fields = json!({ "kind": "calculation", "option": "13a",
+            "load": { "criterionMw": 50.0, "criterionMvar": 30.0 },
+            "reason": "Auxiliary load study", "reference": "Study 12", "by": "A. Reviewer",
+            "date": "2026-03-01" });
+        if let Some(voltage) = voltage {
+            fields["voltageKv"] = json!(voltage);
+        }
+        located(&set_element(
+            two_uat_plant(second_hv_kv),
+            "u51",
+            &["elementOverride"],
+            fields,
+        ))
+    };
+    let amperes = |kv: f64| 1000.0 * 50.0_f64.hypot(30.0) / (3.0_f64.sqrt() * kv);
+    let close = |limit: f64, expected: f64| ((limit - expected) / expected).abs() < 1e-9;
+    // One rated voltage in common: the limit is formed at it.
+    let found = entered(13.8, None);
+    let detail = calculation(&found, "u51", "13a");
+    assert!(close(limit(&detail), amperes(13.8)), "{}", limit(&detail));
+    assert_eq!(voltage(&detail), 13.8);
+    // Two rated voltages: no limit at either.
+    let found = entered(13.2, None);
+    assert_eq!(
+        availability(&found, "u51", "13a"),
+        Availability::MissingInputs
+    );
+    let facts = element(&found, "u51");
+    let lacking: Vec<_> = (option(facts, "13a").result.missing.iter())
+        .map(|input| (place(&input.at), input.required))
+        .collect();
+    assert_eq!(lacking, [(at("u51", "elementOverride.voltageKv"), true)]);
+    assert!(option(facts, "13a").result.limit.is_none());
+    assert!(option(facts, "13a").details.is_empty());
+    check_the_form(facts, "two rated voltages");
+    // The entered voltage decides.
+    let found = entered(13.2, Some(13.5));
+    let detail = calculation(&found, "u51", "13a");
+    assert!(close(limit(&detail), amperes(13.5)), "{}", limit(&detail));
+}
+
+/// Two units of the examples on one generator bus behind the GSU of the
+/// examples, with a relay on each side of the transformer.
+///
+/// ```text
+/// grid - bh - cth - t1 - ctl - bg - g1, g2
+/// ```
+fn two_unit_plant() -> Value {
+    plant(
+        vec![
+            grid("grid"),
+            bus("bh"),
+            ct("cth"),
+            example_gsu("t1"),
+            ct("ctl"),
+            bus("bg"),
+            example_unit("g1"),
+            example_unit("g2"),
+            relay(
+                "r",
+                &["h", "l"],
+                vec![e51("low", &["l"]), e51("high", &["h"])],
+            ),
+        ],
+        "grid.t-bh.p0 bh.p1-cth.a cth.b-t1.hv t1.lv-ctl.a ctl.b-bg.p0 bg.p1-g1.t bg.p2-g2.t \
+         cth.s~r.h ctl.s~r.l",
+    )
+}
+
+/// A Real Power entered for a unit in a configuration, outside its range
+/// (architecture 7, item 6, and 18, scope rule 2): the Error is on every
+/// element with an option that reads the value, and on the study only
+/// where none reads it.
+#[test]
+fn a_real_power_outside_its_range_is_on_the_elements_that_read_it() {
+    let path = "operatingConfigurations.changes[0].realPower[0].mw";
+    let entered = |evaluated: bool| {
+        let mut plant_json = two_unit_plant();
+        plant_json["operatingConfigurations"] = json!({ "changes": [{
+            "inService": ["g1"], "evaluated": evaluated, "reason": "Outage plan",
+            "realPower": [{ "unit": "g1", "mw": 800.0, "reference": "Dispatch record" }] }] });
+        located(&plant_json)
+    };
+    let on_study = |found: &Located| {
+        (found.diagnostics.iter())
+            .filter(|d| d.code == D::ValueOutOfRange)
+            .map(|d| place(d.at.as_ref().unwrap()))
+            .collect::<Vec<_>>()
+    };
+    // The state is evaluated: both elements read the value.
+    let found = entered(true);
+    for id in ["low", "high"] {
+        assert_eq!(
+            diagnostic(&found, id, D::ValueOutOfRange),
+            (Severity::Error, at("", path), vec![at("g1", "")]),
+            "{id}"
+        );
+        assert_eq!(
+            availability(&found, id, if id == "low" { "8a" } else { "15a" }),
+            Availability::InvalidInputs
+        );
+    }
+    assert!(on_study(&found).is_empty(), "{:?}", found.diagnostics);
+    // The state is de-selected: no option reads the value, and the Error
+    // is listed once for the study.
+    let found = entered(false);
+    for id in ["low", "high"] {
+        assert!(raised(element(&found, id), D::ValueOutOfRange).is_none());
+    }
+    assert_eq!(on_study(&found), [at("", path)]);
+}
+
 /// `reported-below-nameplate` (architecture 4.1, item 3): an Info; the
 /// aggregate nameplate is used.
 #[test]
@@ -3861,6 +4215,36 @@ fn check_the_form(facts: &ElementFacts, at: &str) {
     }
     for missing in &facts.option_missing {
         assert!(!missing.needed_by.is_empty(), "{at}: {missing:?}");
+    }
+    // Every quantity of the records of the element is a number.
+    let records = [
+        serde_json::to_value(&facts.generation).expect("the generation behind"),
+        serde_json::to_value(&facts.derivation).expect("the derivation"),
+        serde_json::to_value(&facts.uat_uses).expect("the UATs"),
+    ];
+    for record in &records {
+        quantities_are_numbers(record, &format!("{at}: {}", facts.element_id));
+    }
+}
+
+/// Every displayed number below a value of the result is a number: a
+/// number that is none is written as `null` (architecture 17.4).
+fn quantities_are_numbers(value: &Value, at: &str) {
+    match value {
+        Value::Object(map) => {
+            if map.contains_key("unit") && map.contains_key("text") {
+                assert!(map["value"].is_number(), "{at}: {value}");
+            }
+            for child in map.values() {
+                quantities_are_numbers(child, at);
+            }
+        }
+        Value::Array(entries) => {
+            for child in entries {
+                quantities_are_numbers(child, at);
+            }
+        }
+        _ => {}
     }
 }
 

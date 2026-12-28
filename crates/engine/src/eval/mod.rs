@@ -223,7 +223,9 @@ struct Study<'a> {
     order_used: Vec<bool>,
     /// The ids of the units whose `unit-never-in-service` is on an element.
     never_used: Vec<String>,
-    dependence_used: bool,
+    /// One mark for every diagnostic of the configurations
+    /// (`Generated.diagnostics`): an element holds it.
+    generated_used: Vec<bool>,
     no_grid_used: bool,
     enabled_elements: usize,
     all_elements: usize,
@@ -244,7 +246,7 @@ pub(crate) fn element_facts(project: &Project, generated: &Generated) -> Located
         role_used: vec![false; equipment.role_missing.len()],
         order_used: vec![false; equipment.winding_order.len()],
         never_used: Vec::new(),
-        dependence_used: false,
+        generated_used: vec![false; generated.diagnostics.len()],
         no_grid_used: false,
         enabled_elements: 0,
         all_elements: 0,
@@ -447,7 +449,6 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
     for diagnostic in decided.diagnostics.iter().chain(&operated.diagnostics) {
         match diagnostic.code {
             DiagnosticCode::NoGridNode => study.no_grid_used = true,
-            DiagnosticCode::UnitDependenceInvalid => study.dependence_used = true,
             DiagnosticCode::UnitNeverInService => {
                 let id = (diagnostic.at.as_ref()).and_then(|at| at.node_id.clone());
                 study.never_used.extend(id);
@@ -455,6 +456,15 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
             _ => {}
         }
         diagnostics.push(diagnostic.clone());
+    }
+    // A diagnostic of the configurations that the element holds, among
+    // those of its derivation or of its options, is not listed again for
+    // the study (architecture 17.3, item 2).
+    let of_the_configurations = study.generated.diagnostics.iter();
+    for (diagnostic, used) in of_the_configurations.zip(&mut study.generated_used) {
+        if operated.diagnostics.contains(diagnostic) || limits.diagnostics.contains(diagnostic) {
+            *used = true;
+        }
     }
     if !found.open_on_boundary.is_empty() {
         diagnostics.push(open_device_bounds_element(net, device, element, &found));
@@ -518,13 +528,17 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
     }
 }
 
-/// The scope of an edge diagnostic (architecture 18, "by the place of the
-/// input named in `at`"): it concerns the element when an end of the edge
-/// that exists is on the element's own record. That is its relay or the
-/// breaker of its trip unit; where the edge ends at an input of the relay,
-/// only the elements that read that input; or a CT or VT wired to an input
-/// the element reads.
+/// The scope of an edge diagnostic (architecture 3.3 and 18, "by the place
+/// of the input named in `at`"). A defect of the wiring concerns the
+/// element when an end of the edge that exists is on the element's own
+/// record. That is its relay; where the edge ends at an input of the
+/// relay, only the elements that read that input; or a CT or VT wired to
+/// an input the element reads. Every other edge could have joined
+/// equipment behind any relay and concerns every enabled element.
 fn defect_concerns(defect: &Defect, device: &Device, found: &Location) -> bool {
+    if !defect.wiring {
+        return true;
+    }
     let at_device = defect.nodes.contains(&device.position)
         && match defect.input {
             Some((relay, input)) if relay == device.position => found.inputs_read.contains(&input),
@@ -818,9 +832,8 @@ fn study_diagnostics(study: &Study) -> Vec<Diagnostic> {
         }
     }
     diagnostics.extend(study.equipment.role_suspect.iter().cloned());
-    for diagnostic in &study.generated.diagnostics {
-        let dependence = diagnostic.code == DiagnosticCode::UnitDependenceInvalid;
-        if !(dependence && study.dependence_used) {
+    for (diagnostic, used) in (study.generated.diagnostics.iter()).zip(&study.generated_used) {
+        if !used {
             diagnostics.push(diagnostic.clone());
         }
     }
