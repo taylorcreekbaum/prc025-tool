@@ -1190,10 +1190,18 @@ fn criterion(
                     }
                 }
                 known.then(|| {
+                    steps.push(step(
+                        "MW_n",
+                        "Real Power at the nameplate rating of the synchronous units in service",
+                        "MW_n = sum(nameplate MVA x rated power factor)",
+                        format!("{} ({})", mw(sum), net.labels(synchronous)),
+                        sum,
+                        Unit::Mw,
+                        &reference,
+                    ));
                     (
                         q * sum,
-                        "Q_s = q x sum(MW_n), MW_n = nameplate MVA x rated power factor"
-                            .to_string(),
+                        "Q_s = q x MW_n".to_string(),
                         format!("{q} x {}", mw(sum)),
                     )
                 })
@@ -1805,11 +1813,20 @@ fn uat_rated(
         primary.clone(),
         format!("The pickup must be greater than {}.", primary.text),
     );
+    let rated_step = step(
+        "I_r",
+        "Rated current of the unit auxiliary transformers, primary",
+        "I_r = sum(1000 x maxMva / (sqrt(3) x rated kV of the high-voltage winding))",
+        terms.join(" + "),
+        sum,
+        Unit::APrimary,
+        &reference,
+    );
     let limit_step = step(
         "I_lim",
         "Current the pickup must exceed, primary: 150 % of the rated current of the unit auxiliary transformers",
-        "I_lim = 1.50 x sum(1000 x maxMva / (sqrt(3) x rated kV of the high-voltage winding))",
-        format!("{factor} x ({})", terms.join(" + ")),
+        "I_lim = 1.50 x I_r",
+        format!("{factor} x {}", quantity(sum, Unit::APrimary).text),
         value,
         Unit::APrimary,
         &reference,
@@ -1821,7 +1838,10 @@ fn uat_rated(
         (None, Some(common)) => Some(uat_winding_volt(common, rows)),
         (None, None) => None,
     };
-    Ok(point(volt, None, Some((limit, limit_step))))
+    let mut found = point(volt, None, Some((limit, limit_step)));
+    let before_limit = found.detail.steps.len().saturating_sub(1);
+    found.detail.steps.insert(before_limit, rated_step);
+    Ok(found)
 }
 
 /// The rated voltage of the high-voltage winding of the UATs as the
