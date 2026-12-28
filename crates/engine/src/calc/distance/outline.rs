@@ -877,7 +877,10 @@ impl Characteristic {
     ///
     /// The answer is for the characteristic turned by 180 degrees and by
     /// nothing else: the turn of a delta CT conversion (architecture 11.2)
-    /// is not applied here.
+    /// is not applied here. Architecture 12.1 asks the question only of a
+    /// characteristic that no such conversion turns; an element with a
+    /// turn other than 0 stays in the study and is tested with
+    /// [`TestRay`].
     ///
     /// Method: as entered, the question is for a point with `R < 0` and
     /// `X <= 0`, which is a point other than the origin on a ray from the

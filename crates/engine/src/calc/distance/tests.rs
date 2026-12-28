@@ -6309,6 +6309,44 @@ fn reversed_and_turned_rays_agree_with_the_rule_as_written() {
 }
 
 #[test]
+fn export_question_is_not_for_a_characteristic_that_delta_cts_turn() {
+    // Architecture 12.1: the question whether a reversed characteristic
+    // can operate for exported load is answered for the region turned by
+    // 180 degrees and by nothing else. A mho through the origin has,
+    // reversed, no point with R > 0 and X >= 0. Turned by 30 degrees as
+    // well, its diameter lies at 85 + 180 + 30 = 295 degrees, and along
+    // the ray at 10 degrees it reaches 10 x cos(75 degrees) =
+    // 2.5881904510252076 ohm (own calculation: (sqrt(6) - sqrt(2)) / 4 =
+    // 0.25881904510252076): it operates for exported load at a lagging
+    // power factor. The answer for the region that is not turned must not
+    // take such an element out of the study.
+    let c = built(&mho(10.0, 0.0, 85.0));
+    assert!(!c.operates_for_export_when_reversed());
+    assert_eq!(
+        c.ray_test(TestRay::on_reversed(10.0)).unwrap().reach,
+        0.0,
+        "reversed and not turned, nothing lies on the ray"
+    );
+    let turned = c
+        .ray_test(TestRay::on_reversed(10.0).turned_by(30.0))
+        .unwrap();
+    assert_close(turned.reach, 2.588_190_451_025_207_6, 1e-14);
+    assert!(
+        !c.compare_with_limit(TestRay::on_reversed(10.0).turned_by(30.0), 2.5)
+            .unwrap()
+            .met
+    );
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let rules = flat(include_str!("../../../../../docs/architecture.md"));
+    for sentence in [
+        "The question is asked only of a characteristic that no delta CT conversion turns",
+        "the element stays in the study and is tested reversed and turned",
+    ] {
+        assert!(rules.contains(sentence), "architecture 12.1: {sentence}");
+    }
+}
+
+#[test]
 fn ray_on_a_limit_of_the_load_region_in_every_orientation() {
     // Architecture 12.1 and 12.2: a ray on an angle limit of the load
     // region is not in it, and the load region turns with the
