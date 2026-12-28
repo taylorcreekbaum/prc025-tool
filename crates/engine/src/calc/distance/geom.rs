@@ -219,32 +219,34 @@ impl RayAngle {
     /// both from -90 to 90 degrees (architecture 12.1: a ray on a limit is
     /// not between them).
     ///
-    /// Without a turn and as entered the angle of the ray is the double
-    /// `deg` and the comparison is exact. For the orientation *reversed*
-    /// the half turn is added to `deg` and rounded to the nearest double;
-    /// rounding keeps the order of two numbers, so a double beyond a limit
-    /// comes from an angle beyond it, and an angle that rounds onto the
-    /// limit is read as on it. Where the difference `theta - turn` has a
-    /// rest, the ray must be clear of a limit by more than the rest and
-    /// that rounding together (`slack`: twice the larger of the two, which
-    /// is not less than their sum). Every case errs to the side on which
-    /// the load region does not block.
+    /// As entered the ray points at `deg + rest`, and `deg` is the double
+    /// nearest to that angle. Rounding keeps the order of two numbers and
+    /// a limit is a double, so `deg` beyond a limit or on it is all an
+    /// angle beyond the limit or on it can give: the two doubles are
+    /// compared as they are. An angle that rounds onto a limit is read as
+    /// on it.
+    ///
+    /// Reversed, the ray points half a turn from there. For a direction
+    /// between -90 and 90 degrees that half turn is exact (`deg` is then
+    /// at least 90 degrees from the +R axis), and for every other
+    /// direction its rounding stays on the far side of both limits. The
+    /// rest of the angle is no longer below the last place of the
+    /// direction, so the ray must be clear of a limit by more than the
+    /// rest (twice the rest is asked for, which covers the rounding of the
+    /// two differences below). Without a turn of the characteristic the
+    /// rest is 0 and the comparison is exact.
+    ///
+    /// Every case errs to the side on which the load region does not
+    /// block.
     pub(super) fn strictly_between(&self, low: f64, high: f64) -> bool {
-        let pointing = if !self.reversed {
-            self.deg
+        let (pointing, clear_by) = if !self.reversed {
+            (self.deg, 0.0)
         } else if self.deg > 0.0 {
-            self.deg - 180.0
+            (self.deg - 180.0, 2.0 * self.rest.abs())
         } else {
-            self.deg + 180.0
+            (self.deg + 180.0, 2.0 * self.rest.abs())
         };
-        let slack = if self.rest == 0.0 {
-            0.0
-        } else if self.reversed {
-            2.0 * self.rest.abs().max(f64::EPSILON * pointing.abs())
-        } else {
-            2.0 * self.rest.abs()
-        };
-        pointing - low > slack && high - pointing > slack
+        pointing - low > clear_by && high - pointing > clear_by
     }
 }
 
