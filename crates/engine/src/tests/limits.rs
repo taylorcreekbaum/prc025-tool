@@ -2549,6 +2549,66 @@ fn the_options_a_self_contained_override_does_not_name() {
     }
 }
 
+/// A voltage that an override enters is that of the option it names
+/// (architecture 8.8). Another option of the cell whose voltage the tool
+/// cannot derive is not asked for the field again: it is `notAvailable`
+/// with the reason. Without an entered voltage the field is the missing
+/// input of every such option.
+#[test]
+fn an_entered_voltage_is_not_asked_for_again() {
+    let without_gsu = |entered: Value| {
+        let plant_json = plant(
+            vec![
+                grid("grid"),
+                bus("bh"),
+                ct("ctl"),
+                example_unit("g1"),
+                relay("r", &["l"], vec![e51("low", &["l"])]),
+            ],
+            "grid.t-bh.p0 bh.p1-ctl.a ctl.b-g1.t ctl.s~r.l",
+        );
+        located(&set_element(
+            plant_json,
+            "low",
+            &["elementOverride"],
+            entered,
+        ))
+    };
+    let at_field = at("low", "elementOverride.voltageKv");
+    // The application alone: Options 2a and 2b lack the voltage.
+    let found = without_gsu(json!({ "kind": "calculation", "application": "syncGenerator",
+        "reason": "Relay applied as a generator relay", "by": "A. Reviewer", "date": "2026-03-01" }));
+    for id in ["2a", "2b"] {
+        let result = &option(element(&found, "low"), id).result;
+        assert_eq!(result.availability, Availability::MissingInputs, "{id}");
+        assert!(result.missing.iter().any(|input| place(&input.at) == at_field));
+    }
+    // Option 2a named with its voltage: used for 2a, and Option 2b is not
+    // asked for a field that is entered.
+    let found = without_gsu(json!({ "kind": "calculation", "application": "syncGenerator",
+        "option": "2a", "voltageKv": 13.11,
+        "reason": "Voltage taken from the study", "reference": "Study 12",
+        "by": "A. Reviewer", "date": "2026-03-01" }));
+    let facts = element(&found, "low");
+    assert!(facts.determined.applied && !facts.determined.self_contained);
+    assert_eq!(availability(&found, "low", "2a"), Availability::Available);
+    assert_eq!(voltage(&calculation(&found, "low", "2a")), 13.11);
+    // Without a GSU the calculation of Option 2b has no transformer
+    // either, which is an input that cannot be used (10.1, item 1).
+    let other = &option(facts, "2b").result;
+    assert_eq!(other.availability, Availability::InvalidInputs);
+    assert!(other.missing.is_empty());
+    assert!(
+        other.availability_reason.contains(
+            "the voltage entered with the override is that of Option 2a only, and the tool \
+             derives none for this option"
+        ),
+        "{}",
+        other.availability_reason
+    );
+    assert!((facts.all_missing().iter()).all(|input| place(&input.at) != at_field));
+}
+
 /// `typical-xr-out-of-range` (architecture 8.4): the typical X/R of a
 /// transformer beyond the end of the curve; the end value is held and the
 /// Warning says so. The GSU of the examples has 903 MVA.

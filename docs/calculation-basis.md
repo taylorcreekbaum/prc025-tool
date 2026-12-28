@@ -4121,7 +4121,11 @@ application -> options evaluated -> S_c -> V -> limit -> comparison
 An override that enters every quantity of the limit (application, option,
 criterion and voltage; for Options 3 and 6: application, option and
 voltage) uses nothing of the drawing. The limit then comes from the
-entered values and the formula of the option.
+entered values and the formula of the option. [Tool] The other options
+of the element are then shown as not available, with the reason that the
+override enters the values of the named option only: the tool forms no
+value of its own beside it, and it does not ask again for a value that
+is entered.
 
 **2. Not subject to the standard.** The user states that the element is
 not subject to PRC-025, with one of the four statements the standard

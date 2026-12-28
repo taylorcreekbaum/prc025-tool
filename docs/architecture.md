@@ -2439,6 +2439,12 @@ application was selected by an override and the tool cannot derive the
 voltage of an option (for example a generator-side option with no
 transformer of role `gsu` on the path to the grid), the option is
 `missingInputs` with a missing input at `elementOverride.voltageKv`.
+Where the override names an option and enters the voltage, the field is
+entered, and it is the voltage of the named option only: another option
+of the cell whose voltage the tool cannot derive is not asked for the
+field again. It lists no missing input there and gives the reason in
+words instead; with nothing else lacking its state is `notAvailable`
+(section 10.1, item 1).
 
 ## 9. Option mapping
 

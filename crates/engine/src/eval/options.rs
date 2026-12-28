@@ -2519,6 +2519,20 @@ fn option_limits(
             }
         }
     }
+    // A voltage that the override enters is that of the option it names
+    // (architecture 8.8): an option it does not name is not asked for the
+    // field again.
+    if ask.read.applied && ask.read.voltage && !named_by_override {
+        let asked = lack.missing.len();
+        (lack.missing).retain(|input| input.at.path != "elementOverride.voltageKv");
+        if lack.missing.len() < asked {
+            lack.add(&Lack::not_available(format!(
+                "Element {}: the voltage entered with the override is that of Option {} only, and the tool derives none for this option.",
+                work.name,
+                ask.read.option.as_deref().unwrap_or_default()
+            )));
+        }
+    }
     if !lack.is_empty() {
         // An option is available only when every configuration could be
         // calculated; no number of it is shown otherwise.
