@@ -229,20 +229,26 @@ const LEVEL_TOLERANCE: f64 = 0.10;
 /// `voltage-level-inconsistent` (architecture 8.1): the nominal voltage of
 /// the bus that gives the nominal voltage of the element differs by more
 /// than 10 % from the rated voltage of a transformer winding or of a
-/// generating unit at its electrical node.
+/// generating unit in its voltage level (section 3.1, item 6). The level
+/// and not the electrical node of the bus is searched: a CT or a breaker
+/// between the bus and the winding is a branch, and ends the node.
 fn level_inconsistent(net: &Net, bus: usize, node: usize, kv: f64, raised: &mut Vec<Diagnostic>) {
+    let level = net.reach(&[node], &LEVEL);
     let mut differing: Vec<usize> = Vec::new();
-    for (position, port) in net.terminals_in(node) {
-        let rated = net
-            .node(position)
-            .and_then(|node| rated_at(&node.component, port));
-        let differs = rated.is_some_and(|rated| {
-            rated.is_finite() && rated > 0.0 && (kv - rated).abs() > LEVEL_TOLERANCE * rated
-        });
-        if differs && !differing.contains(&position) {
-            differing.push(position);
+    for (other, _) in level.iter().enumerate().filter(|(_, within)| **within) {
+        for (position, port) in net.terminals_in(other) {
+            let rated = net
+                .node(position)
+                .and_then(|node| rated_at(&node.component, port));
+            let differs = rated.is_some_and(|rated| {
+                rated.is_finite() && rated > 0.0 && (kv - rated).abs() > LEVEL_TOLERANCE * rated
+            });
+            if differs && !differing.contains(&position) {
+                differing.push(position);
+            }
         }
     }
+    differing.sort_unstable();
     if differing.is_empty() {
         return;
     }
@@ -252,7 +258,7 @@ fn level_inconsistent(net: &Net, bus: usize, node: usize, kv: f64, raised: &mut 
             severity: Severity::Warning,
             code: DiagnosticCode::VoltageLevelInconsistent,
             message: format!(
-                "The nominal voltage of {}, {}, differs by more than 10 % from the rated voltage of {}, connected to it. Check the nominal voltage of the bus and the rated voltages.",
+                "The nominal voltage of {}, {}, differs by more than 10 % from the rated voltage of {}, at the same voltage level. Check the nominal voltage of the bus and the rated voltages.",
                 net.label(bus),
                 quantity(kv, Unit::Kv).text,
                 net.labels(&differing)
@@ -270,10 +276,12 @@ fn level_inconsistent(net: &Net, bus: usize, node: usize, kv: f64, raised: &mut 
 /// along `onward`, the rest of the path to the grid, as long as it stays in
 /// the voltage level. `start` is `N_hs` for a generator-side element and
 /// the relay location node at the interconnection. None entered: a missing
-/// input at the first bus of `start` or, where it holds none, at the first
-/// line or grid symbol there; where it holds none of them, at `anchor`
-/// (the GSU or the element) for a bus that is not drawn. Two sources at
-/// the node that differ raise `nominal-voltage-conflict`.
+/// input at the source that this order reads first, the first bus of the
+/// first of these nodes that holds a bus, a line or a grid symbol or,
+/// where it holds no bus, its first line or grid symbol; where none of
+/// the nodes holds one, at `anchor` (the GSU or the element) for a bus
+/// that is not drawn. Two sources at the node that differ raise
+/// `nominal-voltage-conflict`.
 pub(crate) fn nominal_voltage(
     net: &Net,
     specs: &[FieldSpec],
@@ -333,15 +341,18 @@ pub(crate) fn nominal_voltage(
         });
     }
     let (anchor, place) = anchor;
-    let input = match sources_at(net, start).first() {
+    // The source the order above reads first: a bus before a line before
+    // a grid symbol, at the first of the nodes that holds one of them.
+    let first = (nodes.iter()).find_map(|node| sources_at(net, *node).first().copied());
+    let input = match first {
         Some((position, _, _)) => missing_input(
-            node_ref(net, *position, "component.nominalKv"),
+            node_ref(net, position, "component.nominalKv"),
             MissingKind::Value,
             "Nominal voltage, kV",
-            &net.label(*position),
+            &net.label(position),
             format!(
                 "The nominal voltage of {} is not entered. It gives the system nominal voltage {place}.",
-                net.label(*position)
+                net.label(position)
             ),
         ),
         None => missing_input(

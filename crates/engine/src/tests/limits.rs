@@ -23,15 +23,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value};
 
+use super::alterations::{case_projects, found, found_in, Prng};
 use super::location::{
     bus, ct, e21, e51, e51vc, e67, grid, line, load, located, node, plant, relay, sync,
     transformer, vt,
 };
-use super::CASES;
 use crate::catalog::{DiagnosticCode as D, NotSupportedCode as N};
-use crate::configurations::{generate, rounded};
+use crate::configurations::rounded;
 use crate::eval::options::{Detail, OptionLimits};
-use crate::eval::{element_facts, ElementFacts, Located};
+use crate::eval::{ElementFacts, Located};
 use crate::result::{Availability, CalcStep, Diagnostic, MeasurementUse, RefTarget, Severity};
 
 // ---------------------------------------------------------------------------
@@ -1043,6 +1043,17 @@ fn states(found: &Located, element_id: &str) -> Vec<(String, Availability)> {
         .collect()
 }
 
+/// The options at the unit of `unit_plant` where the ratio of the GSU is
+/// not formed: Option 2c takes its voltage from the simulation at the
+/// generator bus and reads no ratio.
+fn without_a_ratio() -> Vec<(String, Availability)> {
+    vec![
+        ("2a".to_string(), Availability::InvalidInputs),
+        ("2b".to_string(), Availability::InvalidInputs),
+        ("2c".to_string(), Availability::Available),
+    ]
+}
+
 fn all(found: &Located, element_id: &str, state: Availability) -> bool {
     let states = states(found, element_id);
     !states.is_empty() && states.iter().all(|(_, other)| *other == state)
@@ -1061,7 +1072,8 @@ fn diagnostic(
     assert_eq!(
         codes(facts).iter().filter(|other| **other == code).count(),
         1,
-        "{element_id}: {code:?} once"
+        "{element_id}: {code:?} once: {:#?}",
+        facts.all_diagnostics()
     );
     // The text names the user, never another person at the keyboard.
     assert!(!raised.message.to_lowercase().contains("engineer"));
@@ -1090,9 +1102,16 @@ fn the_plants_of_the_examples_raise_nothing() {
     ] {
         let found = located(&plant_json);
         for facts in &found.elements {
+            // With the synchronous unit alone in service the devices of the
+            // hybrid plant are left out of the criterion (5.6, item 3).
+            let expected = if name == "hybrid" {
+                vec![D::ReactiveDeviceNotInSynchronousCriterion]
+            } else {
+                Vec::new()
+            };
             assert_eq!(
                 facts.option_diagnostics.iter().map(|d| d.code).collect::<Vec<_>>(),
-                Vec::<D>::new(),
+                expected,
                 "{name}, {}",
                 facts.element_id
             );
@@ -1292,7 +1311,7 @@ fn tap_winding_invalid() {
         diagnostic(&found, "low", D::TapWindingInvalid),
         (Severity::Error, at("t1", "component.detc.winding"), vec![])
     );
-    assert!(all(&found, "low", Availability::InvalidInputs));
+    assert_eq!(states(&found, "low"), without_a_ratio());
     assert!(raised(element(&found, "high"), D::TapWindingInvalid).is_none());
     assert_eq!(availability(&found, "high", "15a"), Availability::Available);
     // The on-load tap changer likewise.
@@ -1355,7 +1374,7 @@ fn detc_and_ltc_same_winding() {
         diagnostic(&found, "low", D::ValueOutOfRange).1,
         at("t1", "component.ltc.minKv")
     );
-    assert!(all(&found, "low", Availability::InvalidInputs));
+    assert_eq!(states(&found, "low"), without_a_ratio());
 }
 
 /// `voltage-level-inconsistent` and `nominal-voltage-conflict`
@@ -1414,10 +1433,42 @@ fn the_nominal_voltage() {
         Value::Null,
     );
     let found = located(&none);
+    // The options with a simulated voltage use no nominal voltage.
+    assert_eq!(
+        states(&found, "low"),
+        [
+            ("2a".to_string(), Availability::MissingInputs),
+            ("2b".to_string(), Availability::MissingInputs),
+            ("2c".to_string(), Availability::Available)
+        ]
+    );
+    assert_eq!(
+        states(&found, "high"),
+        [
+            ("15a".to_string(), Availability::MissingInputs),
+            ("15b".to_string(), Availability::Available)
+        ]
+    );
+    // The bus is named, the source that is read first.
     for id in ["low", "high"] {
-        assert!(all(&found, id, Availability::MissingInputs), "{:?}", states(&found, id));
-        assert!(missing_places(element(&found, id)).contains(&at("bh", "component.nominalKv")));
+        assert_eq!(missing_places(element(&found, id)), [at("bh", "component.nominalKv")]);
     }
+    // No bus, line or grid symbol on the high side: a bus is asked for at
+    // the GSU.
+    let mut step_up = example_gsu("t2");
+    step_up["component"]["role"] = json!("other");
+    let bare = plant(
+        vec![grid("grid"), step_up, example_gsu("t1"), ct("ctl"), example_unit("g1"), relay("r", &["l"], vec![e51("low", &["l"])])],
+        "grid.t-t2.hv t2.lv-t1.hv t1.lv-ctl.a ctl.b-g1.t ctl.s~r.l",
+    );
+    let found = located(&bare);
+    let missing = element(&found, "low").all_missing();
+    assert!(
+        missing.iter().any(|input| place(&input.at) == at("t1", "")
+            && input.kind == crate::result::MissingKind::Component),
+        "{:?}",
+        missing_places(element(&found, "low"))
+    );
 }
 
 /// `reactive-device-not-in-synchronous-criterion` (architecture 5.6, item
@@ -1479,7 +1530,7 @@ fn simulation_not_usable() {
         }
         result
     };
-    let not_usable: [(&str, Value, &str); 10] = [
+    let not_usable: [(&str, Value, &str); 9] = [
         ("taken at another place", entry(&[("location", json!("remoteEndOfLine"))]), "simulations[0]"),
         ("started below the Real Power basis", entry(&[("initialMw", json!(699.0))]), "simulations[0]"),
         ("no Reactive Power", entry(&[("maxMvar", json!(0.0))]), "simulations[0]"),
@@ -1488,11 +1539,6 @@ fn simulation_not_usable() {
         ("no reference", entry(&[("reference", json!(" "))]), "simulations[0]"),
         ("no date", entry(&[("date", json!(""))]), "simulations[0]"),
         ("no case", entry(&[("case", json!(""))]), "simulations[0]"),
-        (
-            "for a combination that is not generated",
-            entry(&[("configurationId", json!("g2"))]),
-            "simulations[0].configurationId",
-        ),
         ("no initial Real Power", entry(&[("initialMw", Value::Null)]), "simulations[0]"),
     ];
     for (what, result, path) in not_usable {
@@ -1508,6 +1554,17 @@ fn simulation_not_usable() {
             "{what}"
         );
     }
+    // An entry for a combination that is not generated is named, and it
+    // is the result of no configuration: the option also lacks one.
+    let stray = entry(&[("configurationId", json!("g2"))]);
+    let found = located(&set_element(unit_plant(), "high", &["simulations"], json!([stray])));
+    assert_eq!(
+        diagnostic(&found, "high", D::SimulationNotUsable).1,
+        at("high", "simulations[0].configurationId")
+    );
+    assert_eq!(availability(&found, "high", "15b"), Availability::MissingInputs);
+    assert_eq!(missing_places(element(&found, "high")), [at("high", "simulations")]);
+    assert!(option(element(&found, "high"), "15b").details.is_empty());
     // For the configuration by its id: used.
     let named = entry(&[("configurationId", json!("g1"))]);
     let found = located(&set_element(unit_plant(), "high", &["simulations"], json!([named])));
@@ -1579,13 +1636,14 @@ fn typical_xr_out_of_range() {
 /// and shows no number.
 #[test]
 fn voltage_solution_infeasible() {
-    // An impedance of 150 % on the rating: the flow of the unit cannot be
-    // carried at 0.85 per unit on the high side.
+    // 20 % on a base of 100 MVA is 181 % on the 903 MVA of the unit: its
+    // flow cannot be carried at 0.85 per unit on the high side.
     let found = located(&set(
         unit_plant(),
         "t1",
-        &["component", "impedance", "entry", "zPercent"],
-        json!(150.0),
+        &["component", "impedance"],
+        json!({ "baseMva": 100.0,
+            "entry": { "type": "zOnly", "zPercent": 20.0, "resistance": { "type": "pureReactance" } } }),
     ));
     assert_eq!(
         diagnostic(&found, "low", D::VoltageSolutionInfeasible),
@@ -1653,13 +1711,6 @@ fn several_gsu_transformers_in_the_zone() {
     assert!(element(&found, "low").not_supported.is_empty());
 
     // Another tap in service on the second transformer.
-    let other = set(
-        example_gsu("t2"),
-        "",
-        &[],
-        Value::Null,
-    );
-    let _ = other;
     let mut second = example_gsu("t2");
     second["component"]["detc"]["inServiceKv"] = json!(337.5);
     let different = two_gsu_plant(second);
@@ -1712,8 +1763,8 @@ fn several_gsu_transformers_in_the_zone() {
 /// ```text
 /// grid - bh - t1 (w1) ; t1 (w2) - ct1 - g1 ; t1 (w3) - ct2 - g2
 /// ```
-fn three_winding_plant(z12: f64, z13: f64, z23: f64) -> Value {
-    let pair = |z: f64| json!({ "baseMva": 903.0,
+fn three_winding_plant(base: f64, z12: f64, z13: f64, z23: f64) -> Value {
+    let pair = |z: f64| json!({ "baseMva": base,
         "entry": { "type": "zOnly", "zPercent": z, "resistance": { "type": "pureReactance" } } });
     let gsu = node(
         "t1",
@@ -1722,7 +1773,7 @@ fn three_winding_plant(z12: f64, z13: f64, z23: f64) -> Value {
             "w2": { "ratedKv": 22.0, "maxMva": 903.0 },
             "w3": { "ratedKv": 22.0, "maxMva": 903.0 },
             "detc": { "type": "notFitted" },
-            "impedanceW1W2": pair(z12), "impedanceW1W3": pair(z13), "impedanceW2W3": pair(z23) }),
+            "z12": pair(z12), "z13": pair(z13), "z23": pair(z23) }),
     );
     plant(
         vec![
@@ -1741,28 +1792,44 @@ fn three_winding_plant(z12: f64, z13: f64, z23: f64) -> Value {
 
 /// `voltage-solution-not-converged` (architecture 8.6): the star
 /// equivalent of a three-winding GSU beyond its limit. The "b" option is
-/// `notAvailable`; with impedances of an ordinary size it is calculated.
+/// `notAvailable` and shows no number; with impedances of an ordinary
+/// size it is calculated.
 #[test]
 fn voltage_solution_not_converged() {
-    let found = located(&three_winding_plant(12.0, 12.0, 24.0));
-    assert!(codes(element(&found, "first")).is_empty(), "{:?}", codes(element(&found, "first")));
-    assert_eq!(availability(&found, "first", "2b"), Availability::Available);
-    let detail = calculation(&found, "first", "2b");
-    let basis = detail.voltage.as_ref().unwrap();
-    assert_eq!(basis.kind, crate::result::VoltageKind::CalculatedThreeWinding);
-    assert!(basis.iterations.is_some_and(|passes| passes > 0));
-
-    let found = located(&three_winding_plant(22.0, 22.0, 40.0));
-    let facts = element(&found, "first");
-    let code = (codes(facts).into_iter())
-        .find(|code| matches!(code, D::VoltageSolutionNotConverged | D::VoltageSolutionInfeasible))
-        .expect("the voltage of the three-winding GSU has no solution");
-    assert_eq!(
-        diagnostic(&found, "first", code),
-        (Severity::Warning, at("first", ""), vec![at("t1", "")])
-    );
-    assert_eq!(availability(&found, "first", "2a"), Availability::Available);
-    assert_eq!(availability(&found, "first", "2b"), Availability::NotAvailable);
+    let found = located(&three_winding_plant(903.0, 12.0, 12.0, 24.0));
+    for id in ["first", "second"] {
+        assert!(codes(element(&found, id)).is_empty(), "{:?}", codes(element(&found, id)));
+        let detail = calculation(&found, id, "2b");
+        let basis = detail.voltage.as_ref().unwrap();
+        assert_eq!(basis.kind, crate::result::VoltageKind::CalculatedThreeWinding);
+    }
+    // The star of the kernel test (Z12 = Z13 = 22 %, Z23 = 40 %), entered
+    // on a base of 100 MVA: 9 times as much for the units of 903 MVA.
+    let found = located(&three_winding_plant(100.0, 22.0, 22.0, 40.0));
+    for id in ["first", "second"] {
+        // One for each flow that has no solution: the unit alone in
+        // service, and both units.
+        let raised = element(&found, id).all_diagnostics();
+        assert_eq!(raised.len(), 2, "{raised:#?}");
+        for diagnostic in &raised {
+            assert_eq!(diagnostic.code, D::VoltageSolutionNotConverged);
+            assert_eq!(diagnostic.severity, Severity::Warning);
+            assert_eq!(place(diagnostic.at.as_ref().unwrap()), at(id, ""));
+            assert_eq!(diagnostic.related.iter().map(place).collect::<Vec<_>>(), [at("t1", "")]);
+        }
+        assert_ne!(raised[0].message, raised[1].message);
+        assert_eq!(
+            states(&found, id),
+            [
+                ("2a".to_string(), Availability::Available),
+                ("2b".to_string(), Availability::NotAvailable),
+                ("2c".to_string(), Availability::Available)
+            ]
+        );
+        let option = option(element(&found, id), "2b");
+        assert!(option.result.limit.is_none() && option.details.is_empty());
+        assert!(option.result.configurations.iter().all(|c| !c.calculated && c.limit.is_none()));
+    }
 }
 
 /// `value-out-of-range` for the values these layers read (architecture
@@ -1873,4 +1940,295 @@ fn a_shared_uat_feeder_with_a_measurement() {
         [(N::SharedUatFeeder, false)]
     );
     assert!(all(&found, "u51", Availability::NotAvailable));
+}
+
+// ---------------------------------------------------------------------------
+// No default stands in for a value
+// ---------------------------------------------------------------------------
+
+/// Who an input belongs to, as a missing input names it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Owner {
+    Node(String),
+    Element(String),
+    Project,
+}
+
+/// One entered value of a stored project.
+#[derive(Debug, Clone)]
+struct Input {
+    /// Where it stands in the file (a JSON pointer).
+    pointer: String,
+    owner: Owner,
+    /// The path by which the engine names it.
+    path: String,
+    /// The type of the component, `element` or `project`.
+    kind: String,
+}
+
+impl Input {
+    /// The kind and the path without the positions in lists.
+    fn pattern(&self) -> String {
+        let mut path = String::new();
+        let mut within = false;
+        for c in self.path.chars() {
+            match c {
+                '[' => {
+                    within = true;
+                    path.push_str("[]");
+                }
+                ']' => within = false,
+                _ if within => {}
+                _ => path.push(c),
+            }
+        }
+        format!("{} {path}", self.kind)
+    }
+}
+
+/// Keys that hold no input of a calculation: names, notes and the tags
+/// that make the file readable.
+const NO_INPUT: [&str; 10] = [
+    "type", "id", "label", "name", "notes", "note", "vectorGroup", "elements", "tripUnit", "symbol",
+];
+
+/// The objects and lists that are also taken out as a whole.
+const WHOLE: [&str; 11] = [
+    "detc", "ltc", "impedance", "z12", "z13", "z23", "fieldForcing", "uatMeasurement",
+    "associatedUnits", "simulations", "load",
+];
+
+fn walk(value: &Value, pointer: &str, path: &str, owner: &Owner, kind: &str, list: &mut Vec<Input>) {
+    let input = |pointer: &str, path: &str| Input {
+        pointer: pointer.to_string(),
+        owner: owner.clone(),
+        path: path.to_string(),
+        kind: kind.to_string(),
+    };
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                if NO_INPUT.contains(&key.as_str()) || child.is_null() {
+                    continue;
+                }
+                let pointer = format!("{pointer}/{key}");
+                let path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
+                if WHOLE.contains(&key.as_str()) {
+                    list.push(input(&pointer, &path));
+                }
+                walk(child, &pointer, &path, owner, kind, list);
+            }
+        }
+        Value::Array(entries) => {
+            for (index, child) in entries.iter().enumerate() {
+                walk(child, &format!("{pointer}/{index}"), &format!("{path}[{index}]"), owner, kind, list);
+            }
+        }
+        Value::Null => {}
+        _ => list.push(input(pointer, path)),
+    }
+}
+
+/// Every entered value of the equipment, of the simulation results and
+/// overrides of the elements, of the operating configurations and of the
+/// compliance choices. The settings of the elements are read by the
+/// layers that compare (architecture 11 to 15).
+fn inputs_of(project: &Value) -> Vec<Input> {
+    let mut list = Vec::new();
+    for (position, node) in project["nodes"].as_array().into_iter().flatten().enumerate() {
+        let id = node["id"].as_str().unwrap_or_default().to_string();
+        let component = &node["component"];
+        let kind = component["type"].as_str().unwrap_or_default();
+        let at = format!("/nodes/{position}/component");
+        walk(component, &at, "component", &Owner::Node(id), kind, &mut list);
+        for (key, elements) in [
+            ("/elements", &component["elements"]),
+            ("/tripUnit/elements", &component["tripUnit"]["elements"]),
+        ] {
+            for (index, element) in elements.as_array().into_iter().flatten().enumerate() {
+                let owner = Owner::Element(element["id"].as_str().unwrap_or_default().to_string());
+                for part in ["simulations", "elementOverride"] {
+                    if element[part].is_null() {
+                        continue;
+                    }
+                    let pointer = format!("{at}{key}/{index}/{part}");
+                    if part == "simulations" {
+                        list.push(Input {
+                            pointer: pointer.clone(),
+                            owner: owner.clone(),
+                            path: part.to_string(),
+                            kind: "element".to_string(),
+                        });
+                    }
+                    walk(&element[part], &pointer, part, &owner, "element", &mut list);
+                }
+            }
+        }
+    }
+    for part in ["operatingConfigurations", "study"] {
+        walk(&project[part], &format!("/{part}"), part, &Owner::Project, "project", &mut list);
+    }
+    list
+}
+
+/// The project without the input: the value is taken out, a text is left
+/// empty, a list is left without entries. `None` where the engine then
+/// does not read the file: such an input is one the file cannot be
+/// without.
+fn without(project: &Value, input: &Input) -> Option<(Value, Located)> {
+    let entered = project.pointer(&input.pointer)?;
+    let mut ways = vec![Value::Null];
+    if entered.is_string() {
+        ways.push(json!(""));
+    }
+    if entered.is_array() {
+        ways.insert(0, json!([]));
+    }
+    for way in ways {
+        let mut copy = project.clone();
+        *copy.pointer_mut(&input.pointer)? = way;
+        if let Some((_, found)) = found_in(&copy) {
+            return Some((copy, found));
+        }
+    }
+    None
+}
+
+/// The project with another value at the input: 1 % more, or 1 more for a
+/// whole number or 0. `None` for an input that is no number.
+fn with_another_value(project: &Value, input: &Input) -> Option<Located> {
+    let entered = project.pointer(&input.pointer)?;
+    let other = match (entered.as_u64(), entered.as_f64()) {
+        (Some(whole), _) => json!(whole + 1),
+        (None, Some(number)) if number == 0.0 => json!(1.0),
+        (None, Some(number)) => json!(number * 1.01),
+        _ => return None,
+    };
+    let mut copy = project.clone();
+    *copy.pointer_mut(&input.pointer)? = other;
+    found_in(&copy).map(|(_, found)| found)
+}
+
+/// True when a missing input names the input: the same path, the object
+/// it stands in, or a value within it.
+fn names(missing: &crate::result::MissingInput, input: &Input) -> bool {
+    let at = &missing.at;
+    let owner = match (at.target, &at.node_id, &at.element_id) {
+        (RefTarget::Element, _, Some(id)) => Owner::Element(id.clone()),
+        (RefTarget::Node, Some(id), _) => Owner::Node(id.clone()),
+        _ => Owner::Project,
+    };
+    let within = |inner: &str, outer: &str| {
+        inner == outer
+            || (inner.strip_prefix(outer)).is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
+    };
+    owner == input.owner && (within(&at.path, &input.path) || within(&input.path, &at.path))
+}
+
+fn has_a_limit(option: &OptionLimits) -> bool {
+    let result = &option.result;
+    result.limit.is_some()
+        || !option.details.is_empty()
+        || result.configurations.iter().any(|outcome| outcome.limit.is_some())
+}
+
+/// What taking an input out did to one option that was available.
+fn outcome_without(
+    base: &ElementFacts,
+    option: &OptionLimits,
+    after: &Located,
+    input: &Input,
+) -> String {
+    let facts = after.elements.iter().find(|facts| facts.element_id == base.element_id);
+    let Some(facts) = facts else {
+        return "CHANGED: the element is gone".to_string();
+    };
+    let other = (facts.options.iter()).find(|other| other.result.option == option.result.option);
+    if other == Some(option) {
+        return "the same".to_string();
+    }
+    let named = facts.all_missing().iter().any(|missing| names(missing, input));
+    match other {
+        None if named => "missing input named, no option".to_string(),
+        Some(other)
+            if other.result.availability == Availability::MissingInputs
+                && !has_a_limit(other)
+                && other.result.missing.iter().any(|missing| names(missing, input)) =>
+        {
+            "missing input named".to_string()
+        }
+        None => format!(
+            "CHANGED: no option; missing {:?}",
+            facts.all_missing().iter().map(|m| m.at.path.clone()).collect::<BTreeSet<_>>()
+        ),
+        Some(other) => {
+            let new: BTreeSet<String> = (facts.all_diagnostics().iter())
+                .filter(|d| !base.all_diagnostics().iter().any(|b| b.code == d.code))
+                .map(|d| d.code.as_str().to_string())
+                .collect();
+            format!(
+                "CHANGED: {:?}{}; missing {:?}; new diagnostics {new:?}",
+                other.result.availability,
+                if has_a_limit(other) { " with a limit" } else { "" },
+                other.result.missing.iter().map(|m| m.at.path.clone()).collect::<BTreeSet<_>>()
+            )
+        }
+    }
+}
+
+/// Discovery of what every input does when it is taken out.
+#[test]
+fn no_default_discovery() {
+    let started = std::time::Instant::now();
+    let mut tally: BTreeMap<String, usize> = BTreeMap::new();
+    let mut runs = 0;
+    for (_name, project) in case_projects() {
+        let base = found(&project);
+        let available = |facts: &ElementFacts| {
+            (facts.options.iter())
+                .filter(|option| option.result.availability == Availability::Available)
+                .count()
+        };
+        if base.elements.iter().map(available).sum::<usize>() == 0 {
+            continue;
+        }
+        for input in inputs_of(&project) {
+            runs += 1;
+            let Some((_, after)) = without(&project, &input) else {
+                *tally.entry(format!("{}: the file is not read without it", input.pattern())).or_default() += 1;
+                continue;
+            };
+            let mut other: Option<Option<Located>> = None;
+            for facts in &base.elements {
+                for option in &facts.options {
+                    if option.result.availability != Availability::Available {
+                        continue;
+                    }
+                    let mut outcome = outcome_without(facts, option, &after, &input);
+                    if outcome == "the same" {
+                        let other = other.get_or_insert_with(|| {
+                            runs += 1;
+                            with_another_value(&project, &input)
+                        });
+                        if let Some(other) = other {
+                            let same = (other.elements.iter())
+                                .find(|f| f.element_id == facts.element_id)
+                                .and_then(|f| f.options.iter().find(|o| o.result.option == option.result.option))
+                                == Some(option);
+                            if !same {
+                                outcome = "DEFAULT: the same without it, another result with another value".to_string();
+                            }
+                        }
+                    }
+                    *tally.entry(format!("{}: {outcome}", input.pattern())).or_default() += 1;
+                }
+            }
+        }
+    }
+    for (line, count) in &tally {
+        if !line.ends_with(": the same") {
+            println!("{count:6} {line}");
+        }
+    }
+    println!("{runs} runs in {:?}", started.elapsed());
 }

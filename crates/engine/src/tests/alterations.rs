@@ -24,10 +24,10 @@ use crate::result::{DeviceKind, MissingKind, SplitOutcome};
 
 /// SplitMix64 (Steele, Lea and Flood, 2014): one 64-bit state, a full
 /// period, and no dependence on the platform.
-struct Prng(u64);
+pub(super) struct Prng(pub(super) u64);
 
 impl Prng {
-    fn next(&mut self) -> u64 {
+    pub(super) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -36,7 +36,7 @@ impl Prng {
     }
 
     /// A number below `bound`; 0 for a bound of 0.
-    fn below(&mut self, bound: usize) -> usize {
+    pub(super) fn below(&mut self, bound: usize) -> usize {
         if bound == 0 {
             0
         } else {
@@ -44,7 +44,7 @@ impl Prng {
         }
     }
 
-    fn shuffle<T>(&mut self, list: &mut [T]) {
+    pub(super) fn shuffle<T>(&mut self, list: &mut [T]) {
         for last in (1..list.len()).rev() {
             list.swap(last, self.below(last + 1));
         }
@@ -62,7 +62,7 @@ fn the_generator_is_the_one_it_says() {
 }
 
 /// The stored project of every case.
-fn case_projects() -> Vec<(&'static str, Value)> {
+pub(super) fn case_projects() -> Vec<(&'static str, Value)> {
     (CASES.iter())
         .map(|(name, text)| {
             let case: Value = serde_json::from_str(text).unwrap();
@@ -73,13 +73,13 @@ fn case_projects() -> Vec<(&'static str, Value)> {
 
 /// What the layers find for a stored project; `None` for a file the engine
 /// does not read.
-fn found_in(project: &Value) -> Option<(Project, Located)> {
+pub(super) fn found_in(project: &Value) -> Option<(Project, Located)> {
     let project = crate::parse_project(&project.to_string()).ok()?;
     let found = element_facts(&project, &generate(&project));
     Some((project, found))
 }
 
-fn found(project: &Value) -> Located {
+pub(super) fn found(project: &Value) -> Located {
     found_in(project).expect("a project the engine reads").1
 }
 
