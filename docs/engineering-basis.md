@@ -496,7 +496,7 @@ For these the resistance is entered, or pure reactance is selected. Outside 2.5 
 
 The figure was read twice, independently, and the two readings agree within 0.12. The points are typical values and not data of the transformer. The user who selects the typical X/R for a transformer accepts them for it.
 
-This document prints the points below, so that they can be checked against the figure, and the result shows the MVA at which the curve was read and the X/R used for every transformer that uses it. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
+The document of the engineering assumptions and compliance choices of the tool prints the points, so that they can be checked against the figure, and the result shows the MVA at which the curve was read and the X/R used for every transformer that uses it. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Transformers (the nameplate impedance); Application Guidelines, example calculations for Options 1b and 7b, page 62 (Eq. 13, the impedance used as a reactance); IEEE Std C37.010-2016, clause 5.3.2, Table 23 (page 87), Table 25 (page 88) and Figure 30 (page 89); design rules, section 8.4 (design decision D3)
