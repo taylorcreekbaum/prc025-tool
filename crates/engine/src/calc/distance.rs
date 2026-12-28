@@ -118,7 +118,7 @@ mod tests;
 
 pub use build::characteristic;
 pub use outline::{limit_arc, limit_point, load_ray};
-pub use ray::reach_bound;
+pub use ray::{reach_bound, MAGNITUDE_RANGE};
 
 // ---------------------------------------------------------------------------
 // Points
@@ -297,9 +297,9 @@ pub enum ArgumentProblem {
     NotFinite,
     /// Must be greater than zero.
     NotPositive,
-    /// A limit magnitude or a factor is outside `1e-100` to `1e100`, a
-    /// clip radius is outside `1e-150` to `1e150`, or a number of decimals
-    /// is above 6.
+    /// A limit magnitude or a factor is outside `1e-50` to `1e50`
+    /// ([`MAGNITUDE_RANGE`]), a clip radius is outside `1e-150` to
+    /// `1e150`, or a number of decimals is above 6.
     NotRepresentable,
     /// Clip radius of a load ray: not greater than the limit at which the
     /// ray starts.

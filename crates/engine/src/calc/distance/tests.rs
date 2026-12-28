@@ -143,6 +143,18 @@ fn with_resistive(mut s: DistanceSettings, reach: f64, angle: f64) -> DistanceSe
     s
 }
 
+/// The margin of architecture 10.2 for a reach that must be below its
+/// limit, with the reach at the upper end of its rounding (architecture
+/// 12.2): 16 units in the last place of the largest distance of the shape
+/// from the origin are added before the comparison. Written out here with
+/// its own number, not with the constant of the kernel.
+fn margin_at_upper_end(c: &Characteristic, reach: f64, limit: f64) -> f64 {
+    let upper = reach + 16.0 * f64::EPSILON * c.extent;
+    compare(Requirement::Below, upper, limit)
+        .unwrap()
+        .margin_percent
+}
+
 fn built(s: &DistanceSettings) -> Characteristic {
     characteristic(s, 1.0).expect("the settings of this test are complete and valid")
 }
@@ -1263,7 +1275,8 @@ fn ray_through_a_corner_of_a_polygon() {
     // not operate at the limit point.
     let cmp = c.compare_with_limit(0.0, 4.0).unwrap();
     assert!(!cmp.met && !cmp.operates_at_limit);
-    assert_eq!(cmp.margin_percent, -25.0);
+    assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 5.0, 4.0));
+    assert_close(cmp.margin_percent, -25.0, 1.0e-11);
     // A limit equal to the point of contact: not met, margin 0.
     let cmp = c.compare_with_limit(0.0, 5.0).unwrap();
     assert!(!cmp.met && cmp.operates_at_limit);
@@ -1676,20 +1689,27 @@ fn limit_comparison_is_strict_and_the_margin_follows_section_10_2() {
     assert!(!cmp.met, "a reach equal to the limit does not pass");
     assert_eq!(cmp.margin_percent, 0.0);
     assert!(cmp.operates_at_limit);
-    // Limit 8 ohm: margin 100 (8 - 5) / 8 = 37.5 %.
+    // Limit 8 ohm: margin 100 (8 - 5) / 8 = 37.5 %, with the reach at the
+    // upper end of its rounding (16 units in the last place of 5 ohm,
+    // 1.8e-14 ohm): 2.2e-13 % less.
     let cmp = c.compare_with_limit(90.0, 8.0).unwrap();
     assert!(cmp.met);
-    assert_eq!(cmp.margin_percent, 37.5);
+    assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 5.0, 8.0));
+    assert_eq!(cmp.margin_percent, 37.499_999_999_999_78);
     assert!(!cmp.operates_at_limit);
     // Limit 4 ohm: margin 100 (4 - 5) / 4 = -25 %.
     let cmp = c.compare_with_limit(90.0, 4.0).unwrap();
     assert!(!cmp.met);
-    assert_eq!(cmp.margin_percent, -25.0);
+    assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 5.0, 4.0));
+    assert_close(cmp.margin_percent, -25.0, 1.0e-11);
     assert!(cmp.operates_at_limit);
-    // No operation on the ray: rho_max = 0, margin 100 %.
+    // No operation on the ray: rho_max = 0, margin 100 % less the same
+    // rounding of the shape.
     let cmp = c.compare_with_limit(-90.0, 4.0).unwrap();
     assert!(cmp.met);
-    assert_eq!(cmp.margin_percent, 100.0);
+    assert_eq!(cmp.ray.reach, 0.0);
+    assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 0.0, 4.0));
+    assert_close(cmp.margin_percent, 100.0, 1.0e-11);
     assert!(!cmp.operates_at_limit);
 
     // The element does not operate at the limit point but beyond it: a
@@ -2705,18 +2725,18 @@ fn no_input_makes_a_function_panic_or_return_a_non_finite_number() {
             Err(other) => panic!("unexpected error {other:?}"),
         }
         // The same settings with a factor of any kind: built only with a
-        // factor from 1e-100 to 1e100, and then as large as the factor
+        // factor from 1e-50 to 1e50, and then as large as the factor
         // makes it.
         let factor = rng.awkward();
         match characteristic(&s, factor) {
             Ok(c) => {
-                assert!((1.0e-100..=1.0e100).contains(&factor), "{factor}");
+                assert!((1.0e-50..=1.0e50).contains(&factor), "{factor}");
                 assert!(c.extent.is_finite() && c.extent > 0.0);
                 assert_finite_ray(&c.ray_test(360.0 * rng.next()).unwrap());
             }
             Err(DistanceError::Argument { argument, .. }) => {
                 assert_eq!(argument, Argument::Factor);
-                assert!(!(1.0e-100..=1.0e100).contains(&factor), "{factor}");
+                assert!(!(1.0e-50..=1.0e50).contains(&factor), "{factor}");
             }
             Err(DistanceError::Settings(_)) => {}
         }
@@ -4168,7 +4188,7 @@ fn settings_out_of_range_are_invalid_inputs() {
     assert!(characteristic(&b(2.0, 90.0), 1.0).is_ok());
     assert!(characteristic(&b(2.0, 1.0), 1.0).is_ok());
     // Load encroachment: the reach as every reach; the positive angle
-    // above 0 and below 90 degrees; the negative angle -90 to 0 degrees.
+    // above 0 and at most 90 degrees; the negative angle -90 to 0 degrees.
     let arc = |reach: f64, pos: f64, neg: f64| with_arc(mho(8.0, 0.0, 85.0), reach, pos, neg);
     for reach in [0.0, 9.99e-7, 1.000_001e6, 1.0e200] {
         assert_eq!(
@@ -4177,13 +4197,13 @@ fn settings_out_of_range_are_invalid_inputs() {
             "{reach}"
         );
     }
-    for positive in [0.0, 90.0, -5.0, 120.0] {
+    for positive in [0.0, 90.000_000_000_000_01, -5.0, 120.0] {
         assert_eq!(
             invalid_reason(
                 &arc(4.0, positive, -10.0),
                 F::LoadEncroachmentPositiveAngleDeg
             ),
-            out_of(0.0, false, 90.0, false),
+            out_of(0.0, false, 90.0, true),
             "{positive}"
         );
     }
@@ -4292,15 +4312,15 @@ fn every_value_the_catalogue_admits_is_evaluated() {
         .intervals
         .is_empty());
 
-    // A limit from 1e-100 to 1e100 ohm.
+    // A limit from 1e-50 to 1e50 ohm.
     let c = built(&mho(8.0, 0.0, 85.0));
     assert!(c.compare_with_limit(55.0, 1.0e12).unwrap().met);
-    assert!(c.compare_with_limit(55.0, 1.0e100).unwrap().met);
+    assert!(c.compare_with_limit(55.0, 1.0e50).unwrap().met);
     assert!(!c.compare_with_limit(55.0, 1.0e-12).unwrap().met);
-    assert!(!c.compare_with_limit(55.0, 1.0e-100).unwrap().met);
+    assert!(!c.compare_with_limit(55.0, 1.0e-50).unwrap().met);
     assert_eq!(limit_arc(1.0e12).unwrap().points.len(), 31);
     let argument = |argument, problem| Err(DistanceError::Argument { argument, problem });
-    for limit in [5.0e-324, 1.0e-151, 9.9e-101, 1.1e100, 1.0e151, f64::MAX] {
+    for limit in [5.0e-324, 1.0e-151, 9.9e-51, 1.1e50, 1.0e151, f64::MAX] {
         assert_eq!(
             c.compare_with_limit(55.0, limit).map(|cmp| cmp.met),
             argument(Argument::Limit, ArgumentProblem::NotRepresentable),
@@ -4381,7 +4401,7 @@ fn every_value_the_catalogue_admits_is_evaluated() {
         tiny_corners,
         wide_corners,
     ] {
-        for factor in [1.0e-100, 1.0, 1.0e100] {
+        for factor in [1.0e-50, 1.0, 1.0e50] {
             let c = characteristic(&s, factor)
                 .unwrap_or_else(|e| panic!("factor {factor}, {s:?}: {e:?}"));
             assert!(c.extent.is_finite() && c.extent > 0.0);
@@ -4390,13 +4410,13 @@ fn every_value_the_catalogue_admits_is_evaluated() {
             }
             // The largest and the smallest limit give a margin that is a
             // finite number.
-            for limit in [1.0e-100, 1.0e100] {
+            for limit in [1.0e-50, 1.0e50] {
                 let cmp = c.compare_with_limit(30.0, limit).unwrap();
                 assert!(cmp.margin_percent.is_finite(), "{cmp:?}");
             }
             // Nothing operates beyond the largest distance of the shape.
             let beyond = 2.0 * c.extent;
-            if (1.0e-100..=1.0e100).contains(&beyond) {
+            if (1.0e-50..=1.0e50).contains(&beyond) {
                 let cmp = c.compare_with_limit(30.0, beyond).unwrap();
                 assert!(cmp.met, "factor {factor}, {s:?}: {cmp:?}");
             }
@@ -4427,10 +4447,19 @@ fn shape_far_larger_than_the_limit() {
         1.0e-12,
     );
     // Against a limit of 10 ohm: not met, margin
-    // 100 (10 - 20.64733760752069) / 10 = -106.47 %.
+    // 100 (10 - 20.64733760752069) / 10 = -106.47 %. The reach is compared
+    // at the upper end of its rounding, 16 units in the last place of the
+    // largest distance of the shape (5.7e7 ohm): 2.0e-7 ohm, which a shape
+    // of these proportions shows in the eighth digit of the margin.
     let cmp = c.compare_with_limit(58.7, 10.0).unwrap();
     assert!(!cmp.met);
-    assert_close(cmp.margin_percent, -106.473_376_075_206_9, 1.0e-10);
+    assert_close(c.extent, 57_299_869.0, 1.0);
+    assert_close(
+        cmp.margin_percent,
+        margin_at_upper_end(&c, 20.647_337_607_520_69, 10.0),
+        1.0e-10,
+    );
+    assert_close(cmp.margin_percent, -106.473_376_075_206_9, 3.0e-6);
     assert!(cmp.operates_at_limit);
     // A thousand times smaller in every length.
     let c = built(&quad(1.0e3, 0.0, 1.0, 1.0));
@@ -4749,8 +4778,8 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
         (0.0, P::NotPositive),
         (-3.0, P::NotPositive),
         (1.0e-200, P::NotRepresentable),
-        (9.9e-101, P::NotRepresentable),
-        (1.1e100, P::NotRepresentable),
+        (9.9e-51, P::NotRepresentable),
+        (1.1e50, P::NotRepresentable),
         (1.0e200, P::NotRepresentable),
     ] {
         assert_eq!(
@@ -4804,7 +4833,7 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
         );
     }
     assert!(c.plot(3.0e100).is_ok());
-    assert!(load_ray(58.7, 1.0e100, 3.0e100).is_ok());
+    assert!(load_ray(58.7, 1.0e50, 3.0e50).is_ok());
     // The load ray starts at the limit: the clip radius must lie beyond it.
     assert_eq!(
         argument(load_ray(58.7, 7.0, 7.0).unwrap_err()),
@@ -4822,15 +4851,15 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
         );
     }
     // The factor to primary ohms: a finite number greater than zero, from
-    // 1e-100 to 1e100.
+    // 1e-50 to 1e50.
     for (factor, problem) in [
         (0.0, P::NotPositive),
         (-2.0, P::NotPositive),
         (f64::NAN, P::NotFinite),
         (f64::INFINITY, P::NotFinite),
         (5.0e-324, P::NotRepresentable),
-        (9.9e-101, P::NotRepresentable),
-        (1.1e100, P::NotRepresentable),
+        (9.9e-51, P::NotRepresentable),
+        (1.1e50, P::NotRepresentable),
         (f64::MAX, P::NotRepresentable),
     ] {
         assert_eq!(
@@ -4845,9 +4874,10 @@ fn arguments_that_cannot_be_used_are_typed_errors() {
             "{factor}"
         );
     }
-    for factor in [1.0e-100, 1.0e100] {
+    for factor in [1.0e-50, 1.0e50] {
         assert!(characteristic(&mho(1.0, 0.0, 85.0), factor).is_ok());
     }
+    assert_eq!(MAGNITUDE_RANGE, (1.0e-50, 1.0e50));
     // Angles of any size are accepted and reduced.
     assert_eq!(c.ray_test(58.7 + 3600.0).unwrap().intervals.len(), 1);
     assert_close(
@@ -5376,7 +5406,12 @@ fn results_are_the_same_bits_on_every_platform() {
     }
     // The standard's Option 1a example: mho 7.793 ohm at 85 degrees, limit
     // 6.9865445856 ohm at 58.700602135 degrees. reach x cos(MTA - theta)
-    // with the cosine above (own calculation).
+    // with the cosine above (own calculation). The margin is formed with
+    // the reach at the upper end of its rounding, 16 units in the last
+    // place of 7.793 ohm above it (6.986355038455645 ohm): the pattern
+    // below is 100 x (limit - that) / limit in the operations of
+    // `calc::compare`, recalculated outside the kernel. With the reach as
+    // computed it was 0x3f66_39a3_9c7b_b8aa, 4e-13 % more.
     let cmp = built(&mho(7.793, 0.0, 85.0))
         .compare_with_limit(58.700_602_135, 6.986_544_585_6)
         .unwrap();
@@ -5388,12 +5423,16 @@ fn results_are_the_same_bits_on_every_platform() {
     );
     assert_eq!(
         cmp.margin_percent.to_bits(),
-        0x3f66_39a3_9c7b_b8aa,
+        0x3f66_39a3_9c6d_dafb,
         "{:?}",
         cmp.margin_percent
     );
     assert_eq!(cmp.ray.reach, 6.986_355_038_455_618);
-    assert_eq!(cmp.margin_percent, 0.002_713_031_342_742_662_7);
+    assert_eq!(cmp.margin_percent, 0.002_713_031_342_348_568_6);
+    assert_eq!(
+        cmp.margin_percent,
+        margin_at_upper_end(&built(&mho(7.793, 0.0, 85.0)), cmp.ray.reach, 6.986_544_585_6)
+    );
     assert!(cmp.met);
     // Plot points are part of the evaluation too: the limit point.
     let p = limit_point(58.700_602_135, 6.986_544_585_6).unwrap();

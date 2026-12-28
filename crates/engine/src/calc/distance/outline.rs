@@ -928,7 +928,7 @@ impl Characteristic {
     /// characteristic.
     ///
     /// Errors: [`Argument::Limit`] when a limit is not finite, not greater
-    /// than zero or outside `1e-100` to `1e100` ohms.
+    /// than zero or outside `1e-50` to `1e50` ohms.
     pub fn plot_clip_radius(&self, limits: &[f64]) -> Result<f64, DistanceError> {
         let mut largest = self.extent;
         for limit in limits {
@@ -1104,7 +1104,7 @@ impl CharacteristicPlot {
 /// characteristic.
 ///
 /// Errors: [`Argument::Limit`] when `limit` is not finite, not greater
-/// than zero or outside `1e-100` to `1e100` ohms.
+/// than zero or outside `1e-50` to `1e50` ohms.
 pub fn limit_arc(limit: f64) -> Result<Polyline, DistanceError> {
     let limit = checked_magnitude(limit, Argument::Limit)?;
     let (start, end) = LIMIT_ARC_DEG;

@@ -68,7 +68,7 @@ pub(super) enum Front {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct LoadRegion {
     pub front: Front,
-    /// Upper angle limit, degrees: above 0, below 90.
+    /// Upper angle limit, degrees: above 0, at most 90.
     pub positive_deg: f64,
     /// Lower angle limit, degrees: from -90 to 0.
     pub negative_deg: f64,
@@ -91,7 +91,7 @@ impl LoadRegion {
 
     /// `negativeAngleDeg < arg(Z) < positiveAngleDeg` for a point other
     /// than the origin, decided by the side of the two limits on which the
-    /// point lies. The two limits are less than 180 degrees apart (the
+    /// point lies. The two limits are at most 180 degrees apart (the
     /// ranges of architecture 19.3), so the points between them are those
     /// counter-clockwise of the lower limit and clockwise of the upper
     /// one. A point on a limit is not between them.
@@ -122,8 +122,8 @@ impl LoadRegion {
         Some(match self.front {
             Front::Arc(reach) => reach,
             // R > resistiveReach along the ray: rho cos(theta) >
-            // resistiveReach. cos(theta) > 0 because the limits lie within
-            // 90 degrees of the +R axis.
+            // resistiveReach. cos(theta) > 0 because the ray lies strictly
+            // between limits that are at most 90 degrees from the +R axis.
             Front::Line(resistive_reach) => resistive_reach / ray.u.r,
         })
     }
@@ -182,8 +182,8 @@ const LINE_ANGLE: Range = Range::new(Some(1.0), true, Some(90.0), true);
 /// `comparatorAngleDeg`: from 1 to 179.
 const COMPARATOR_ANGLE: Range = Range::new(Some(1.0), true, Some(179.0), true);
 /// `loadEncroachment.positiveAngleDeg`, `loadEncroachment.angleDeg`:
-/// greater than 0, less than 90.
-const POSITIVE_LOAD_ANGLE: Range = Range::new(Some(0.0), false, Some(90.0), false);
+/// greater than 0, at most 90.
+const POSITIVE_LOAD_ANGLE: Range = Range::new(Some(0.0), false, Some(90.0), true);
 /// `loadEncroachment.negativeAngleDeg`: from -90 to 0.
 const NEGATIVE_LOAD_ANGLE: Range = Range::new(Some(-90.0), true, Some(0.0), true);
 
@@ -273,8 +273,8 @@ impl Problems {
 /// | `quadrilateral` | `reach`, `offset`, `resistiveReach`, `mtaDeg` | `offset` from 0 to 1000000; `resistiveReach` as `reach` |
 /// | `polygon` | `polygon` | each coordinate from -1000000 to 1000000; the rule between fields below |
 /// | blinders, when present | `resistiveReach`, `angleDeg` | `resistiveReach` as `reach`; `angleDeg` from 1 to 90 |
-/// | `impedanceArc`, when present | `reach`, `positiveAngleDeg`, `negativeAngleDeg` | `reach` as above; `positiveAngleDeg` above 0 and below 90; `negativeAngleDeg` from -90 to 0 |
-/// | `resistiveReach`, when present | `resistiveReach`, `angleDeg` | `resistiveReach` as `reach`; `angleDeg` above 0 and below 90 |
+/// | `impedanceArc`, when present | `reach`, `positiveAngleDeg`, `negativeAngleDeg` | `reach` as above; `positiveAngleDeg` above 0, at most 90; `negativeAngleDeg` from -90 to 0 |
+/// | `resistiveReach`, when present | `resistiveReach`, `angleDeg` | `resistiveReach` as `reach`; `angleDeg` above 0, at most 90 |
 ///
 /// An `offset` that is not entered is a missing input and is never read as
 /// 0 (architecture 12.1). An empty `polygon` is a missing input. Settings
@@ -285,27 +285,32 @@ impl Problems {
 /// number, every reach with all its digits, and the kernel holds no path
 /// of its own for a setting that is in its range and cannot be
 /// represented. An offset or a polygon coordinate nearer to 0 than some
-/// `1e-200` can lose digits toward 0 in the multiplication by the factor;
+/// `1e-250` can lose digits toward 0 in the multiplication by the factor;
 /// no point moves by an amount that any comparison can see, and a polygon
-/// whose points fall together is refused.
+/// whose points fall together there is refused.
 ///
-/// Polygon (rule between fields of architecture 19.3, item 4): a point
-/// entered again right after itself, the first point entered again at the
-/// end included, is read once. A polygon is refused when it has fewer than
-/// three points, when two of its edges cross (each has its ends strictly
-/// on either side of the other), when its points enclose no area
-/// ([`InvalidReason::PolygonHasNoArea`]) and when two of its edges touch
-/// or lie on each other without crossing
+/// Polygon (rule between fields of architecture 19.3, item 4). The rule is
+/// decided on the points as they are entered, before the factor is
+/// applied, so that the same polygon is accepted or refused whatever the
+/// ratios of the plant are. A point entered again right after itself, the
+/// first point entered again at the end included, is read once. A polygon
+/// is refused when it has fewer than three points, when two of its edges
+/// cross (each has its ends strictly on either side of the other), when
+/// its points enclose no area ([`InvalidReason::PolygonHasNoArea`]) and
+/// when two of its edges touch or lie on each other without crossing
 /// ([`InvalidReason::PolygonEdgesTouch`]): what is inside such a polygon
 /// depends on a convention the rules do not give (a loop entered twice is
 /// empty by one and full by the other). Neighbouring edges meet in their
 /// corner. The area counts as none when double precision cannot tell it
 /// from zero (architecture 12.2), so that points entered on one line with
 /// decimal numbers are refused whether or not they are on one line as
-/// doubles.
+/// doubles. Which side of an edge a corner lies on is decided in the same
+/// way: a corner whose triangle with the edge encloses no area by that
+/// bound lies on the line of the edge, so that a corner entered on another
+/// edge touches it whether or not it does as a double.
 ///
 /// Errors: [`Argument::Factor`] when `factor` is not finite, not greater
-/// than zero or outside `1e-100` to `1e100`;
+/// than zero or outside `1e-50` to `1e50`;
 /// [`DistanceError::Settings`] with every setting that is not entered and
 /// every setting that cannot be used.
 pub fn characteristic(
@@ -468,11 +473,12 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
         problems.missing.push(DistanceField::Polygon);
         return None;
     }
+    // The points as entered, each coordinate held against its range.
     let mut pts: Vec<Point> = Vec::with_capacity(entered.len());
     for (index, p) in entered.iter().enumerate() {
         let field = |coordinate| DistanceField::PolygonPoint { index, coordinate };
-        let r = problems.length(Some(p.r), field(Coordinate::R), SIGNED_LENGTH);
-        let x = problems.length(Some(p.x), field(Coordinate::X), SIGNED_LENGTH);
+        let r = problems.value(Some(p.r), field(Coordinate::R), SIGNED_LENGTH);
+        let x = problems.value(Some(p.x), field(Coordinate::X), SIGNED_LENGTH);
         if let (Some(r), Some(x)) = (r, x) {
             pts.push(Point::new(r, x));
         }
@@ -492,6 +498,8 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
     if ring.len() > 1 && ring.first().map(|c| c.1) == ring.last().map(|c| c.1) {
         ring.pop();
     }
+    // The rule between fields is decided on the points as entered: the
+    // factor, which the ratios of the plant give, has no part in it.
     let corners: Vec<Point> = ring.iter().map(|corner| corner.1).collect();
     let entered_index = |pair: (usize, usize)| (ring[pair.0].0, ring[pair.1].0);
     let reason = if pts.len() < 3 {
@@ -517,9 +525,25 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
         problems.invalid(DistanceField::Polygon, reason);
         return None;
     }
+    // The corners in the ohms of the test. Coordinates next to the smallest
+    // double can fall together in the multiplication; what is left must
+    // still be a polygon.
+    let mut converted: Vec<Point> = Vec::with_capacity(corners.len());
+    for p in corners.iter().map(|p| p.scaled(problems.factor)) {
+        if converted.last().is_none_or(|last| *last != p) {
+            converted.push(p);
+        }
+    }
+    if converted.len() > 1 && converted.first() == converted.last() {
+        converted.pop();
+    }
+    if converted.len() < 3 || twice_area(&converted) == 0.0 {
+        problems.invalid(DistanceField::Polygon, InvalidReason::PolygonHasNoArea);
+        return None;
+    }
     // Greater than zero, because the corners enclose an area.
-    let extent = corners.iter().map(|p| p.norm()).fold(0.0, f64::max);
-    Some((Shape::Polygon(corners), extent))
+    let extent = converted.iter().map(|p| p.norm()).fold(0.0, f64::max);
+    Some((Shape::Polygon(converted), extent))
 }
 
 /// Whether the area the corners enclose cannot be told from zero.
@@ -530,17 +554,35 @@ fn polygon(entered: &[ImpedancePoint], problems: &mut Problems) -> Option<BuiltS
 /// doubles, where they enclose 7e-18 square ohms. The area is therefore
 /// compared with the bound on its own rounding error and not with zero.
 /// With `n` corners and `S` the sum of the magnitudes of the `2n` products
-/// the area is summed from, the entered numbers, one conversion to other
-/// ohms, the products and the sum leave an error of at most `(n + 5)` half
-/// units in the last place of `S`; `(n + 1)` whole units are not less for
-/// any polygon. This is the error bound of one sum and no tolerance on a
-/// result: some `1e-15` of the square of the size of the polygon.
+/// the area is summed from, the entered numbers, the products and the sum
+/// leave an error of at most `(n + 3)` half units in the last place of
+/// `S`; `(n + 1)` whole units are not less for any polygon. This is the
+/// error bound of one sum and no tolerance on a result: some `1e-15` of
+/// the square of the size of the polygon.
 fn encloses_no_area(corners: &[Point]) -> bool {
     let products: f64 = edges(corners)
         .map(|(a, b)| (a.r * b.x).abs() + (a.x * b.r).abs())
         .sum();
     let rounding = (corners.len() + 1) as f64 * f64::EPSILON * products;
     twice_area(corners).abs() <= rounding
+}
+
+/// The side of the line from `a` to `b` on which `c` lies: 1 on the left,
+/// -1 on the right, 0 when double precision cannot tell `c` from a point
+/// of the line. That is decided like the area of a polygon (architecture
+/// 12.2): the three points enclose no area by the bound of
+/// [`encloses_no_area`]. A corner entered on another edge with decimal
+/// numbers, (0.2, 0.6) on the edge from (0, 0) to (0.3, 0.9), is on its
+/// line whether or not it is as a double.
+fn side(a: Point, b: Point, c: Point) -> i8 {
+    let triangle = [a, b, c];
+    if encloses_no_area(&triangle) {
+        0
+    } else if twice_area(&triangle) > 0.0 {
+        1
+    } else {
+        -1
+    }
 }
 
 /// How two edges of a polygon meet.
@@ -581,7 +623,7 @@ fn edges_that(corners: &[Point], wanted: Meeting) -> Option<(usize, usize)> {
 fn neighbours(first: (Point, Point), second: (Point, Point)) -> Meeting {
     let along = first.1.minus(first.0);
     let next = second.1.minus(second.0);
-    if along.cross(next) == 0.0 && along.dot(next) < 0.0 {
+    if side(first.0, first.1, second.1) == 0 && along.dot(next) < 0.0 {
         Meeting::Touch
     } else {
         Meeting::Apart
@@ -590,27 +632,34 @@ fn neighbours(first: (Point, Point), second: (Point, Point)) -> Meeting {
 
 /// Two edges that are not neighbours.
 fn apart_edges((a, b): (Point, Point), (c, d): (Point, Point)) -> Meeting {
-    let ab = b.minus(a);
-    let cd = d.minus(c);
     // Sides of the ends of each edge from the line of the other.
-    let (sc, sd) = (ab.cross(c.minus(a)), ab.cross(d.minus(a)));
-    let (sa, sb) = (cd.cross(a.minus(c)), cd.cross(b.minus(c)));
-    let either_side = |s: f64, t: f64| (s > 0.0 && t < 0.0) || (s < 0.0 && t > 0.0);
-    let same_side = |s: f64, t: f64| (s > 0.0 && t > 0.0) || (s < 0.0 && t < 0.0);
-    if either_side(sc, sd) && either_side(sa, sb) {
+    let (sc, sd) = (side(a, b, c), side(a, b, d));
+    let (sa, sb) = (side(c, d, a), side(c, d, b));
+    if sc * sd < 0 && sa * sb < 0 {
         Meeting::Cross
-    } else if [sc, sd, sa, sb] == [0.0; 4] {
-        // On one line: they touch when their parts of the line overlap.
-        let (tc, td) = (ab.dot(c.minus(a)), ab.dot(d.minus(a)));
-        if tc.max(td) >= 0.0 && tc.min(td) <= ab.dot(ab) {
-            Meeting::Touch
-        } else {
-            Meeting::Apart
-        }
-    } else if same_side(sc, sd) || same_side(sa, sb) {
+    } else if sc == 0 && sd == 0 {
+        // The second edge lies on the line of the first.
+        on_one_line((a, b), (c, d))
+    } else if sa == 0 && sb == 0 {
+        on_one_line((c, d), (a, b))
+    } else if sc * sd > 0 || sa * sb > 0 {
+        // Both ends of one edge strictly on one side of the other.
         Meeting::Apart
     } else {
+        // An end of one edge on the line of the other, between its ends.
         Meeting::Touch
+    }
+}
+
+/// Two edges of which the second lies on the line of the first: they touch
+/// when their parts of the line overlap or meet.
+fn on_one_line((a, b): (Point, Point), (c, d): (Point, Point)) -> Meeting {
+    let ab = b.minus(a);
+    let (tc, td) = (ab.dot(c.minus(a)), ab.dot(d.minus(a)));
+    if tc.max(td) >= 0.0 && tc.min(td) <= ab.dot(ab) {
+        Meeting::Touch
+    } else {
+        Meeting::Apart
     }
 }
 

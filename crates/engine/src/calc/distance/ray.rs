@@ -18,18 +18,49 @@ use crate::model::DistanceSettings;
 const MAX_DECIMALS: u32 = 6;
 
 /// Smallest and largest value of a limit magnitude and of the factor of
-/// [`characteristic`]. They are no fields and have no range in the
-/// catalogue; a value outside this range is no impedance and no ratio of
-/// any plant and is refused by name. With it and the ranges of
-/// architecture 19.3 no product the kernel forms leaves double precision.
-const MAGNITUDE_RANGE: (f64, f64) = (1.0e-100, 1.0e100);
+/// [`characteristic`]. They are no fields and have no range of their own
+/// in the catalogue: they are formed from ratios, bases, voltages and
+/// ratings, every one of which has a hard range (architecture 19.3, item
+/// 11). A factor formed from values inside those ranges lies between
+/// `1e-48` and `5e42`, a limit between `1e-13` and `1e15` ohms (the test
+/// `the_factor_and_the_limit_of_values_in_range_are_arguments_the_kernel_accepts`
+/// holds this), so no entry in range gives an argument outside this
+/// range. With it and the ranges of architecture 19.3 no product the
+/// kernel forms leaves double precision, a length to the fourth power
+/// included.
+pub const MAGNITUDE_RANGE: (f64, f64) = (1.0e-50, 1.0e50);
 
 /// Smallest and largest clip radius. Three times the largest limit and
 /// three times the largest distance of a shape from the origin lie inside
 /// it: a reach of 1 000 000 with the largest factor under sides inclined
-/// by 1 degree gives `6e107`, the smallest reach with the smallest factor
-/// `1e-106`.
+/// by 1 degree gives `6e57`, the smallest reach with the smallest factor
+/// `1e-56`.
 const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
+
+/// Bound on the rounding of a distance along a ray, as a multiple of the
+/// largest distance of a point of the shape as set from the origin
+/// (`Characteristic::extent`).
+///
+/// A crossing of the ray with the outline is formed from the coordinates
+/// of the shape, and its error is a few units in the last place of those
+/// coordinates, not of the crossing: each entered number and its
+/// conversion to primary ohms are right to half a unit of their own last
+/// place, the difference of two angles to half a unit of up to 270
+/// degrees, and the products and differences they enter add as much
+/// again. Where the reach is of the size of the shape this is a relative
+/// error of some `1e-15` and nothing; where the reach is far smaller than
+/// the shape (a thin polygon through the origin, a lens with a comparator
+/// angle next to 1 or 179 degrees, a ray almost at a right angle to the
+/// maximum torque angle of a mho) it exceeds the one part in `10^12` of
+/// architecture 10.2 and can fall on either side of a limit.
+///
+/// The comparison with a limit is therefore made with the reach at the
+/// upper end of this bound, and two intervals nearer to each other than
+/// the bound are one (architecture 12.2). Compared with exact arithmetic
+/// on the entered values, the largest error of a reach found was below
+/// one unit in the last place of the extent; 16 are taken. For a shape of
+/// ordinary proportions this adds some `4e-15` of the reach to it.
+pub(super) const REACH_ROUNDING: f64 = 16.0 * f64::EPSILON;
 
 /// Checks an angle argument.
 pub(super) fn checked_angle(deg: f64, argument: Argument) -> Result<f64, DistanceError> {
@@ -162,13 +193,27 @@ impl Characteristic {
     pub fn ray_test(&self, theta_deg: f64) -> Result<RayTest, DistanceError> {
         let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
         let spans = self.spans(&Ray::at(theta));
-        let intervals: Vec<[f64; 2]> = spans
-            .iter()
-            .filter(|s| s.1 > 0.0)
-            .map(|s| [s.0, s.1])
-            .collect();
+        // Two intervals nearer to each other than the rounding of a
+        // distance along the ray cannot be told apart and are one
+        // (architecture 12.2): a ray through a corner of a polygon finds
+        // the corner and, a few units in the last place beside it, the
+        // crossing of the edge that ends there.
+        let rounding = self.reach_rounding();
+        let mut intervals: Vec<[f64; 2]> = Vec::with_capacity(spans.len());
+        for span in spans.iter().filter(|s| s.1 > 0.0) {
+            match intervals.last_mut() {
+                Some(last) if span.0 - last[1] <= rounding => last[1] = last[1].max(span.1),
+                _ => intervals.push([span.0, span.1]),
+            }
+        }
         let reach = intervals.last().map_or(0.0, |last| last[1]);
         Ok(RayTest { intervals, reach })
+    }
+
+    /// The bound on the rounding of a distance along a ray
+    /// ([`REACH_ROUNDING`]), in the ohms of the characteristic.
+    pub(super) fn reach_rounding(&self) -> f64 {
+        REACH_ROUNDING * self.extent
     }
 
     /// The comparison of architecture 12.2 step 3 for the limit `limit`
@@ -176,7 +221,9 @@ impl Characteristic {
     /// `theta_deg` (degrees), by the rule of architecture 10.2:
     ///
     /// ```text
-    /// margin_percent = 100 x (|Z_lim| - rho_max) / |Z_lim|,
+    /// rho_upper      = rho_max + 16 units in the last place of the largest
+    ///                  distance of the shape as set from the origin
+    /// margin_percent = 100 x (|Z_lim| - rho_upper) / |Z_lim|,
     ///                  0 when smaller than 1e-10 in magnitude
     /// met            = margin_percent > 0
     /// ```
@@ -187,9 +234,16 @@ impl Characteristic {
     /// the one place of the kernel where a reach and a limit are compared,
     /// and no other tolerance is applied anywhere.
     ///
+    /// The reach is compared at the upper end of the rounding of a
+    /// distance along the ray ([`REACH_ROUNDING`], architecture 12.2,
+    /// "What double precision cannot tell"), also where the ray meets
+    /// nothing and `rho_max` is 0: the rounding of the coordinates of the
+    /// shape cannot make a reach pass that exact arithmetic on the entered
+    /// values would not. `ray.reach` stays the distance as computed.
+    ///
     /// Errors: [`Argument::ThetaDeg`] as for [`Characteristic::ray_test`];
     /// [`Argument::Limit`] when the limit is not finite, not greater than
-    /// zero or outside `1e-100` to `1e100` ohms.
+    /// zero or outside `1e-50` to `1e50` ohms.
     pub fn compare_with_limit(
         &self,
         theta_deg: f64,
@@ -197,10 +251,13 @@ impl Characteristic {
     ) -> Result<LimitComparison, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
         let ray = self.ray_test(theta_deg)?;
-        let outcome = compare(Requirement::Below, ray.reach, limit)?;
-        // from <= limit <= to, with "equal" as architecture 10.2 has it.
-        let operates_at_limit = (ray.intervals.iter())
-            .any(|[from, to]| !is_above(*from, limit) && is_at_least(*to, limit));
+        let rounding = self.reach_rounding();
+        let outcome = compare(Requirement::Below, ray.reach + rounding, limit)?;
+        // from <= limit <= to, with "equal" as architecture 10.2 has it and
+        // each end taken as far out as its rounding allows.
+        let operates_at_limit = (ray.intervals.iter()).any(|[from, to]| {
+            !is_above(*from - rounding, limit) && is_at_least(*to + rounding, limit)
+        });
         Ok(LimitComparison {
             ray,
             margin_percent: outcome.margin_percent,
@@ -265,7 +322,7 @@ impl Characteristic {
     ///
     /// Errors: [`Argument::ThetaDeg`] when an angle is not finite;
     /// [`Argument::Limit`] when a limit is not finite, not greater than
-    /// zero or outside `1e-100` to `1e100` ohms.
+    /// zero or outside `1e-50` to `1e50` ohms.
     pub fn max_reach_at_mta(&self, limits: &[LimitOnRay]) -> Result<Option<f64>, DistanceError> {
         let mut rays = Vec::with_capacity(limits.len());
         for entry in limits {
@@ -307,7 +364,7 @@ impl Characteristic {
     ///
     /// Errors: [`Argument::ThetaDeg`] when the angle is not finite;
     /// [`Argument::Limit`] when the limit is not finite, not greater than
-    /// zero or outside `1e-100` to `1e100` ohms.
+    /// zero or outside `1e-50` to `1e50` ohms.
     pub fn is_reshaped(&self, theta_deg: f64, limit: f64) -> Result<bool, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
         let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
@@ -315,7 +372,9 @@ impl Characteristic {
             Shape::Quadrilateral { .. } | Shape::Polygon(_) => Ok(true),
             Shape::Round { axis, zf, .. } => {
                 let (_, cos_d) = Ray::at(theta).angle_to(axis);
-                let plain_reach = (zf * cos_d).max(0.0) + 0.0;
+                // At the upper end of its rounding, like the reach of the
+                // element itself.
+                let plain_reach = (zf * cos_d).max(0.0) + REACH_ROUNDING * zf.abs();
                 Ok(!is_below(plain_reach, limit))
             }
         }
