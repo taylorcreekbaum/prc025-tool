@@ -22,6 +22,7 @@ use crate::catalog::{
     catalog, Assumption, AssumptionEffect, AssumptionOrigin, AssumptionTopic, BasisOrigin, Catalog,
     ChoiceId, ChoiceInfo, ChoiceOption, DiagnosticCode, NotSupportedCode, OptionFamily,
 };
+use crate::calc::xfmr::TYPICAL_XR_CURVE;
 use crate::model::Application;
 use crate::result::FunctionCode;
 
@@ -316,6 +317,18 @@ impl Doc {
         for (index, item) in items.into_iter().enumerate() {
             self.out
                 .push_str(&format!("{}. {}\n", index + 1, item.as_ref()));
+        }
+        self.out.push('\n');
+    }
+
+    /// A table of two columns.
+    fn table<I>(&mut self, head: [&str; 2], rows: I)
+    where
+        I: IntoIterator<Item = [String; 2]>,
+    {
+        self.out.push_str(&format!("| {} | {} |\n| --- | --- |\n", head[0], head[1]));
+        for [first, second] in rows {
+            self.out.push_str(&format!("| {first} | {second} |\n"));
         }
         self.out.push('\n');
     }
@@ -737,8 +750,26 @@ fn register_part(doc: &mut Doc, catalog: &Catalog) {
                 format!("Effect: {}", effect_label(entry.effect)),
                 format!("How to change: {}", entry.how_to_change),
             ]);
+            if entry.id == TYPICAL_XR_ENTRY {
+                typical_xr_points(doc);
+            }
         }
     }
+}
+
+/// The register entry of the typical X/R curve (architecture 8.4).
+const TYPICAL_XR_ENTRY: &str = "typical-x-over-r-curve";
+
+/// The points of the typical X/R curve, below its register entry
+/// (architecture 8.4 and 22.6, item 1): the user who selects the typical
+/// X/R accepts these values, and checks them here against the figure.
+fn typical_xr_points(doc: &mut Doc) {
+    doc.lead("The points of the curve");
+    doc.para("These are the points that the tool read from the medium curve of the figure. A transformer is read at its MVA base times the multiplier of its cooling class, and between two points on a straight line in the logarithm of the MVA.");
+    doc.table(
+        ["MVA, forced-oil-and-air rating", "X/R at 60 Hz"],
+        TYPICAL_XR_CURVE.iter().map(|(mva, x_over_r)| [format!("{mva}"), format!("{x_over_r:.1}")]),
+    );
 }
 
 /// The entry "Operating configurations" of the basis record (architecture

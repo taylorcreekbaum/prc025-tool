@@ -679,7 +679,7 @@ code_table! {
     AssociatedUnitInvalid = "associated-unit-invalid", Severity::Error, "A unit auxiliary transformer names an associated unit that does not exist or is not a generating unit, or names one twice.";
     TapWindingInvalid = "tap-winding-invalid", Severity::Error, "A tap changer names a winding port that the transformer does not have.";
     DetcAndLtcSameWinding = "detc-and-ltc-same-winding", Severity::Info, "A de-energised and an on-load tap changer act on the same winding; the on-load range is used.";
-    VoltageLevelInconsistent = "voltage-level-inconsistent", Severity::Warning, "The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit connected to it.";
+    VoltageLevelInconsistent = "voltage-level-inconsistent", Severity::Warning, "The nominal voltage of a bus differs by more than 10 % from the rated voltage of a transformer winding or generating unit at its voltage level.";
     NominalVoltageConflict = "nominal-voltage-conflict", Severity::Warning, "Two sources of nominal voltage at one electrical node differ; the order of precedence decides.";
     OpenDeviceBoundsElement = "open-device-bounds-element", Severity::Warning, "A breaker drawn open that is not a device of the element's own cut has one terminal in the part behind the element and the other outside it; the state with that device closed is not evaluated.";
     AggregateExceedsDeviceRating = "aggregate-exceeds-device-rating", Severity::Warning, "The current of the generation behind a trip unit, without margin, exceeds its sensor rating.";

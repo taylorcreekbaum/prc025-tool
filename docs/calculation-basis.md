@@ -391,7 +391,10 @@ directional toward the generator is not required to meet the criteria
    trigonometric functions, the logarithm and the exponential are those of
    one library at a fixed version, so that every platform gives the same
    result to the last binary place (Rules 9.4).
-3. Angles are computed with `atan2(Q, P)`.
+3. Angles are computed with `atan2(Q, P)`. The sine of the angle of a
+   power factor, written `sin(acos(pf))` in this document, is evaluated
+   as `sqrt(1 - pf^2)`: the same number, formed by the square root of
+   IEEE 754 and by no function of a library.
 4. Numbers are rounded for display only, half away from zero:
    - kV: 3 decimals; secondary V: 2
    - primary A: 1 decimal below 10 000 A, none from 10 000 A
@@ -3177,8 +3180,16 @@ reactance:
 | 400 | 35.3 (+0.27 %) | 46.7 (+0.20 %) | 57.0 (+0.17 %) |
 
 The tool's table holds 24 points of the medium curve from 2.5 to 500 MVA
-(`spec/typical-xr.json`). They were read from the published figure twice,
-independently; the two readings differ by at most 0.12 in X/R.
+(`spec/typical-xr.json`). The tool read them from the published figure,
+twice and independently; the two readings differ by at most 0.12 in X/R.
+They are typical values and not data of a transformer. The person who
+answers for them is the user who selects the typical X/R for a
+transformer [decided by the owner on 2026-12-28: the tool waits for no
+check by its owner and records none]. For that user the document of the
+engineering basis prints the 24 points, to be checked against the
+figure; the result shows, for every transformer that uses the curve, the
+MVA the curve was read at and the X/R used; and the selection is listed
+in the basis of the result as a selection made through an input.
 
 Effect of the resistance, on the standard's example: with X/R = 40
 (R = 0.003034, X = 0.121362 per unit) the calculated voltage is
@@ -3624,7 +3635,10 @@ transformer of 2.5 MVA at 34.5 kV, entered as a UAT, CT 100/5:
 - A pickup of 3.5 A at the relay, 70 A primary, meets it with a margin of
   +11.5 %. A pickup of 3.0 A, 60 A primary, does not (-4.4 %).
 - Option 13b has no result: no generating unit is named for the
-  transformer (section 4.14).
+  transformer (section 4.14). The standard ties the measured current of
+  Option 13b to the maximum gross MW of the generator, and a condenser
+  has none; a measurement that is entered is kept and not used
+  [confirmed by the owner on 2026-12-28].
 
 ### 9.6 Exclusions (Att. 1, p. 7) [Std]
 
@@ -4646,6 +4660,13 @@ rules:
   service. The station service transformer of a wind or solar plant is
   none. The auxiliary transformer of a synchronous condenser is the
   selection of the user, and the selection is listed (section 9.5).
+  At such a transformer Option 13b has no result and Option 13a decides:
+  confirmed by the owner on 2026-12-28.
+- **The points of the typical X/R curve.** Decided by the owner on
+  2026-12-28: the tool waits for no check of the points by its owner.
+  The user who selects the typical X/R for a transformer accepts them;
+  the document of the engineering basis prints them and the result shows
+  the MVA and the X/R used (section 7).
 - **A hybrid element with the resources alone in service and a simulated
   option.** Confirmed by the owner on 2026-12-24: the asynchronous
   criterion alone at the simulated voltage (section 3.2).

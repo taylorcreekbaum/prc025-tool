@@ -1626,7 +1626,7 @@ fn in_configuration(
         )?),
         None => None,
     };
-    let mut point = point(Some(volt), found, limit);
+    let point = point(Some(volt), found, limit);
     Ok(point)
 }
 
@@ -2037,16 +2037,18 @@ fn measurements(ask: &Ask) -> Measured {
                     ),
                     &mut own,
                 );
-                for (text, path, expects) in [
+                for (text, path, expects, what) in [
                     (
                         &measurement.reference,
                         "component.uatMeasurement.reference",
                         "Source of the measurement",
+                        "its source",
                     ),
                     (
                         &measurement.date,
                         "component.uatMeasurement.date",
                         "Date of the measurement",
+                        "its date",
                     ),
                 ] {
                     if text.trim().is_empty() {
@@ -2055,7 +2057,7 @@ fn measurements(ask: &Ask) -> Measured {
                             MissingKind::Value,
                             expects,
                             &name,
-                            format!("The measurement of {name} is not complete: {path} is not entered."),
+                            format!("The measurement of {name} is not complete: {what} is not entered."),
                         )));
                     }
                 }

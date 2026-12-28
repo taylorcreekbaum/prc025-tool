@@ -492,14 +492,47 @@ A lower X/R gives a higher calculated voltage. The curve is read at the MVA base
 
 The class to select is the one to which the MVA base belongs. That is ONAN for the self-cooled rating and ONAF for the first forced-cooled rating. It is OFAF for the highest rating of a transformer with two forced-cooled stages, whatever the nameplate calls that stage, and for a transformer that has forced cooling only, such as ODAF or OFWF. The curve is not meant for a dry-type transformer or for one built with a special impedance.
 
-For these the resistance is entered, or pure reactance is selected. Outside 2.5 to 500 MVA the end value is held. The curve is for 60 Hz. It is a digitisation of the published figure, read with an accuracy of about 0.2 in X/R.
+For these the resistance is entered, or pure reactance is selected. Outside 2.5 to 500 MVA the end value is held. The curve is for 60 Hz. The tool read the 24 points of the curve from the published figure, with an accuracy of about 0.2 in X/R; the IEEE standard gives the curve as a figure and tabulates no values.
 
-The figure was read twice, independently, and the two readings agree within 0.12. The owner of the tool has not yet checked the points against the figure. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
+The figure was read twice, independently, and the two readings agree within 0.12. The points are typical values and not data of the transformer. The user who selects the typical X/R for a transformer accepts them for it.
+
+This document prints the points below, so that they can be checked against the figure, and the result shows the MVA at which the curve was read and the X/R used for every transformer that uses it. With a resistance the calculated voltage is higher than with a pure reactance, the method of the standard's example: by 0.2 % on that example. The current limit is then 0.2 % lower and the impedance limit 0.4 % higher.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Transformers (the nameplate impedance); Application Guidelines, example calculations for Options 1b and 7b, page 62 (Eq. 13, the impedance used as a reactance); IEEE Std C37.010-2016, clause 5.3.2, Table 23 (page 87), Table 25 (page 88) and Figure 30 (page 89); design rules, section 8.4 (design decision D3)
 - Effect: less conservative
 - How to change: The impedance of the transformer: the resistance and the reactance, or the impedance and the X/R ratio, are entered. Pure reactance gives the lowest calculated voltage.
+
+**The points of the curve**
+
+These are the points that the tool read from the medium curve of the figure. A transformer is read at its MVA base times the multiplier of its cooling class, and between two points on a straight line in the logarithm of the MVA.
+
+| MVA, forced-oil-and-air rating | X/R at 60 Hz |
+| --- | --- |
+| 2.5 | 9.5 |
+| 3 | 9.9 |
+| 4 | 10.3 |
+| 5 | 11.0 |
+| 6 | 11.5 |
+| 7.5 | 12.2 |
+| 10 | 13.6 |
+| 12 | 14.6 |
+| 15 | 16.1 |
+| 20 | 18.0 |
+| 25 | 19.8 |
+| 30 | 21.3 |
+| 40 | 23.7 |
+| 50 | 25.8 |
+| 60 | 27.5 |
+| 75 | 29.5 |
+| 100 | 32.3 |
+| 125 | 34.5 |
+| 150 | 36.4 |
+| 200 | 39.5 |
+| 250 | 41.9 |
+| 300 | 43.8 |
+| 400 | 46.7 |
+| 500 | 48.4 |
 
 #### 24. Simulation result and the Real Power basis
 
@@ -805,7 +838,7 @@ The user gave this transformer the role of a transformer that supplies load only
 
 **Resistance of an impedance entered as Z only**
 
-For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.
+For a transformer impedance entered as Z only the user selected how the resistance is obtained: the typical X/R for the cooling class, or a pure reactance. The typical X/R is a typical value that the tool read from a published curve and no data of the transformer: the user who selects it accepts it for the transformer. With a resistance the calculated voltage is higher than with a pure reactance. A pure reactance is the method of the standard's example calculation.
 
 - Reference: Design rules, section 8.4 (design decision D3)
 

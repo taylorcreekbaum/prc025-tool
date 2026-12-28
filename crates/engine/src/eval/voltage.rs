@@ -18,7 +18,7 @@ use crate::calc::complex::Complex;
 use crate::calc::ratio::ratios_all_equal;
 use crate::calc::xfmr::{
     low_side_voltage_exact, per_unit_power, three_winding_impedance, three_winding_voltages,
-    transformer_impedance, ImpedanceError, StarBranch, ThreeWindingImpedance,
+    transformer_impedance, ImpedanceError, ImpedanceField, StarBranch, ThreeWindingImpedance,
     TransformerImpedance, WindingPair,
 };
 use crate::catalog::{DiagnosticCode, FieldScope, FieldSpec};
@@ -762,6 +762,21 @@ pub(crate) enum GsuImpedance {
     Three(Box<ThreeWindingImpedance>),
 }
 
+/// A field of an impedance in the words of a message.
+fn impedance_field(field: ImpedanceField) -> &'static str {
+    match field {
+        ImpedanceField::BaseMva => "its MVA base",
+        ImpedanceField::RPercent => "the resistance in percent",
+        ImpedanceField::XPercent => "the reactance in percent",
+        ImpedanceField::ZPercent => "the impedance in percent",
+        ImpedanceField::XOverR => "the ratio X/R",
+        ImpedanceField::Resistance => {
+            "the selection between the typical X/R and a pure reactance"
+        }
+        ImpedanceField::CoolingClass => "the cooling class of its MVA base",
+    }
+}
+
 /// What an entry of an impedance lacks (architecture 8.4 and 19.3, item
 /// 8): every field of the kernel's refusal at its path below `prefix`. A
 /// field that is not entered is a missing input; a value outside its hard
@@ -774,6 +789,14 @@ fn impedance_lack(
     raised: &mut Vec<Diagnostic>,
 ) -> Lack {
     let name = net.label(transformer);
+    // The impedance in words: of a three-winding transformer, between
+    // which two windings.
+    let whose = match prefix {
+        "component.z12" => format!("The impedance of {name} between the windings w1 and w2"),
+        "component.z13" => format!("The impedance of {name} between the windings w1 and w3"),
+        "component.z23" => format!("The impedance of {name} between the windings w2 and w3"),
+        _ => format!("The impedance of {name}"),
+    };
     let mut lack = Lack::default();
     for field in &error.missing {
         let path = format!("{prefix}.{}", field.path());
@@ -782,13 +805,13 @@ fn impedance_lack(
             field.missing_kind(),
             field.expects(),
             &name,
-            format!("The impedance of {name} is not complete: {path} is not entered."),
+            format!("{whose} is not complete: {} is not entered.", impedance_field(*field)),
         )));
     }
     for invalid in &error.invalid {
         let path = format!("{prefix}.{}", invalid.field.path());
         let at = node_ref(net, transformer, &path);
-        let what = format!("The impedance entry {path} of {name}");
+        let what = format!("{whose}, {}", impedance_field(invalid.field));
         let (value, range) = match invalid.problem {
             crate::calc::xfmr::FieldProblem::OutOfRange { value, range } => (
                 value,

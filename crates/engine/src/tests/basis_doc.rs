@@ -844,3 +844,62 @@ fn engineering_basis_without_a_contact_names_no_request() {
         );
     }
 }
+
+/// Below the register entry of the typical X/R curve the document prints
+/// the 24 points of `spec/typical-xr.json`, MVA and X/R, in their order
+/// (architecture 8.4 and 22.6, item 1; decided by the owner on 2026-12-28:
+/// the user who selects the typical X/R accepts the points, and is given
+/// them to check against the figure). Neither the document nor the
+/// catalogue speaks of a check that is outstanding.
+#[test]
+fn engineering_basis_prints_the_points_of_the_typical_curve() {
+    let spec: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../spec/typical-xr.json")).unwrap();
+    let points = spec["medium_curve"].as_array().unwrap();
+    assert_eq!(points.len(), 24);
+    let document = engineering_basis_markdown();
+    let entry = (catalog().assumptions.into_iter())
+        .find(|entry| entry.id == "typical-x-over-r-curve")
+        .expect("the register entry of the curve");
+    let heading = (document.lines())
+        .find(|line| line.starts_with("#### ") && line.ends_with(&entry.title))
+        .expect("the heading of the entry");
+    let below = lines_under(&document, heading);
+    let rows: Vec<&str> = (below.iter().copied())
+        .filter(|line| line.starts_with('|'))
+        .skip(2)
+        .collect();
+    // The MVA as the file holds it, the X/R to the one decimal it was
+    // read to.
+    let expected: Vec<String> = (points.iter())
+        .map(|point| {
+            let (mva, x_over_r) = (point["mva"].as_f64().unwrap(), point["x_over_r"].as_f64().unwrap());
+            format!("| {mva} | {x_over_r:.1} |")
+        })
+        .collect();
+    assert_eq!(rows, expected);
+    assert_eq!(rows.first().copied(), Some("| 2.5 | 9.5 |"));
+    assert_eq!(rows.last().copied(), Some("| 500 | 48.4 |"));
+    // The table stands nowhere else, and after the four lines of the entry.
+    assert_eq!(document.matches("| 2.5 | 9.5 |").count(), 1);
+    let lead = below.iter().position(|line| *line == "**The points of the curve**");
+    let how = below.iter().position(|line| line.starts_with("- How to change:"));
+    assert!(lead > how && how.is_some(), "{lead:?} {how:?}");
+
+    // No marker of a check by the owner is left.
+    assert!(spec["source"].get("verified_by_user").is_none());
+    let source = spec["source"].to_string();
+    for text in [&entry.statement, &document, &source] {
+        assert!(!text.contains("not yet checked") && !text.contains("verified_by_user"));
+    }
+    for text in [&entry.statement, &source] {
+        assert!(!text.contains("owner"), "{text}");
+    }
+    for phrase in [
+        "The tool read the 24 points of the curve from the published figure",
+        "typical values and not data of the transformer",
+        "The user who selects the typical X/R for a transformer accepts them for it",
+    ] {
+        assert!(entry.statement.contains(phrase), "{phrase}");
+    }
+}
