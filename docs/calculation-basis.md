@@ -1149,7 +1149,7 @@ met when  rho_max < abs(Z_lim)
   rounding alone counts in the same way. For a shape of ordinary
   proportions the bound is some 4 parts in `10^15` of the reach and
   changes no digit that is shown. Worked number (calculated, against
-  80-digit arithmetic): a polygon 100000 ohm long and 0.000002 ohm wide
+  80-digit arithmetic): a polygon 100000 ohm long and 0.0000014 ohm wide
   along the line from (-30000, -40000) to (30000, 40000), on the ray at
   53.3228851339 degrees, 0.19 degrees from its long side. The exact
   reach is 0.000208043140 ohm and the computed one 0.000208042578 ohm, 2.7

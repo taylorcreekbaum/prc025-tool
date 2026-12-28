@@ -3205,7 +3205,7 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   edge. A ray at a right angle to the edge has the plain bound; a ray
   along a polygon as thin as a line is compared with a distance up to
   the far end of the polygon. Example: a polygon 100 000 ohm long and
-  0.000002 ohm wide through the origin, on a ray 0.19 degrees from its
+  0.0000014 ohm wide through the origin, on a ray 0.19 degrees from its
   long side. The exact reach is 0.000208043140 ohm and the computed one
   0.000208042578 ohm, 2.7 parts in a million less. The bound is 16 units
   in the last place of 50 000 ohm over `sin(0.19 deg)`, `5.3e-8` ohm: a

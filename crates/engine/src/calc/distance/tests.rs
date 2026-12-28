@@ -5603,7 +5603,7 @@ fn export_question_agrees_with_a_scan_of_the_quarter_plane() {
 
 #[test]
 fn reach_far_smaller_than_the_shape_is_compared_at_the_upper_end_of_its_rounding() {
-    // A polygon 100000 ohm long and 2e-6 ohm wide through the origin. The
+    // A polygon 100000 ohm long and 1.4e-6 ohm wide through the origin. The
     // ray at 90 degrees crosses it within 1.2e-6 ohm; the crossing is
     // formed from corners of 50000 ohm, whose last place is 7e-12 ohm. In
     // exact arithmetic on the doubles of the corners (Python fractions)
@@ -5686,7 +5686,7 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
     // a fraction of a degree. Exact values: own calculation with 80-digit
     // decimals on the doubles of the corners and of the angle.
     //
-    // The polygon of the test before, 100000 ohm long and 2e-6 ohm wide,
+    // The polygon of the test before, 100000 ohm long and 1.4e-6 ohm wide,
     // on a ray 0.19 degrees from its long side: exact reach
     // 2.0804314027843957e-4 ohm, computed 2.0804257803937255e-4 ohm, 2.7
     // parts in a million less. A limit one unit in the last place below
