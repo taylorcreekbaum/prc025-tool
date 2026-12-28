@@ -7,6 +7,7 @@ use super::build::{characteristic, Round, Shape, REACH_RANGE};
 use super::geom::{intersect, polygon_on_ray, union, Axis, OnRay, Ray, Span};
 use super::{
     Argument, ArgumentProblem, Characteristic, DistanceError, LimitComparison, LimitOnRay, RayTest,
+    TestRay,
 };
 use crate::calc::compare::{compare, is_above, is_at_least, is_below, Requirement};
 use crate::model::DistanceSettings;
@@ -94,6 +95,19 @@ pub(super) fn checked_angle(deg: f64, argument: Argument) -> Result<f64, Distanc
             problem: ArgumentProblem::NotFinite,
         })
     }
+}
+
+/// The ray of a test in the plane of the characteristic as entered
+/// (architecture 12.2, "The plane of the test"), formed from what the
+/// caller states: the angle of the limit, the orientation and the turn of
+/// the characteristic.
+///
+/// Errors: [`Argument::ThetaDeg`] when the angle of the limit is not
+/// finite, [`Argument::RotationDeg`] when the turn is not.
+fn checked_ray(ray: TestRay) -> Result<Ray, DistanceError> {
+    let theta = checked_angle(ray.theta_deg, Argument::ThetaDeg)?;
+    let turn = checked_angle(ray.turn_deg, Argument::RotationDeg)?;
+    Ok(Ray::of(theta, turn, ray.reversed))
 }
 
 /// Checks a magnitude or a factor that must be greater than zero.
@@ -201,9 +215,8 @@ impl Characteristic {
     /// The test of [`Characteristic::ray_test`] and, for the comparison
     /// with a limit, the same set with every crossing moved outward by the
     /// bound on its rounding.
-    fn tested(&self, theta_deg: f64) -> Result<(RayTest, Vec<Span>), DistanceError> {
-        let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
-        let met = self.on_ray(&Ray::at(theta));
+    fn tested(&self, ray: TestRay) -> Result<(RayTest, Vec<Span>), DistanceError> {
+        let met = self.on_ray(&checked_ray(ray)?);
         // Two intervals that cannot be told apart within the rounding of
         // their ends are one (architecture 12.2): a ray through a corner
         // of a polygon finds the corner and, a few units in the last place
@@ -226,19 +239,23 @@ impl Characteristic {
         Ok((RayTest { intervals, reach }, met.outer))
     }
 
-    /// The test of architecture 12.2, steps 1 and 2, along the ray at
-    /// `theta_deg` degrees from the +R axis: the set `O` of distances from
-    /// the origin at which the element operates, and its largest value
-    /// `rho_max`.
+    /// The test of architecture 12.2, steps 1 and 2, along the ray `ray`:
+    /// the set `O` of distances from the origin at which the element
+    /// operates, and its largest value `rho_max`.
     ///
     /// `O` is computed from the crossings of the ray with each boundary:
     /// the roots of a quadratic for every circle, a quotient for every
     /// straight line, the angle limits and the reach of the load region.
-    /// Nothing is sampled and nothing is compared with a tolerance. The ray
-    /// is in the plane of the characteristic as entered: for the reversed
-    /// orientation of architecture 12.1 pass `theta_deg - 180`, and for a
-    /// characteristic turned by the angle of delta CTs (architecture 11.2)
-    /// subtract that angle.
+    /// Nothing is sampled and nothing is compared with a tolerance.
+    ///
+    /// `ray` states the angle of the limit in the plane of the test, the
+    /// orientation of architecture 12.1 and the angle by which delta CTs
+    /// turn the characteristic (architecture 11.2). The test is made on the
+    /// characteristic as entered along the ray turned back, which the
+    /// kernel forms itself and holds without rounding its angle
+    /// (`geom::RayAngle`; architecture 12.2, "The plane of the test"): a
+    /// caller passes the angle of the limit as it has it and subtracts
+    /// nothing.
     ///
     /// The operating region holds its boundary (architecture 12.1): the
     /// intervals are given with their end points, and a ray that only
@@ -252,9 +269,10 @@ impl Characteristic {
     /// [`characteristic`] accepts is bounded, with corners, centres and
     /// radii that double precision holds.
     ///
-    /// Errors: [`Argument::ThetaDeg`] when `theta_deg` is not finite.
-    pub fn ray_test(&self, theta_deg: f64) -> Result<RayTest, DistanceError> {
-        Ok(self.tested(theta_deg)?.0)
+    /// Errors: [`Argument::ThetaDeg`] when the angle of the limit is not
+    /// finite, [`Argument::RotationDeg`] when the turn is not.
+    pub fn ray_test(&self, ray: TestRay) -> Result<RayTest, DistanceError> {
+        Ok(self.tested(ray)?.0)
     }
 
     /// The bound on the rounding of a distance along a ray
@@ -282,8 +300,8 @@ impl Characteristic {
     }
 
     /// The comparison of architecture 12.2 step 3 for the limit `limit`
-    /// (`|Z_lim|`, in the ohms of the characteristic) at the angle
-    /// `theta_deg` (degrees), by the rule of architecture 10.2:
+    /// (`|Z_lim|`, in the ohms of the characteristic) on the ray `ray` (as
+    /// for [`Characteristic::ray_test`]), by the rule of architecture 10.2:
     ///
     /// ```text
     /// rho_upper      = the largest distance of the set `O` with every
@@ -313,16 +331,16 @@ impl Characteristic {
     /// plain bound added; it is returned as `reach_compared`. `ray.reach`
     /// stays the distance as computed.
     ///
-    /// Errors: [`Argument::ThetaDeg`] as for [`Characteristic::ray_test`];
-    /// [`Argument::Limit`] when the limit is not finite, not greater than
-    /// zero or outside `1e-50` to `1e50` ohms.
+    /// Errors: [`Argument::ThetaDeg`] and [`Argument::RotationDeg`] as for
+    /// [`Characteristic::ray_test`]; [`Argument::Limit`] when the limit is
+    /// not finite, not greater than zero or outside `1e-50` to `1e50` ohms.
     pub fn compare_with_limit(
         &self,
-        theta_deg: f64,
+        ray: TestRay,
         limit: f64,
     ) -> Result<LimitComparison, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
-        let (ray, outer) = self.tested(theta_deg)?;
+        let (ray, outer) = self.tested(ray)?;
         let farthest = outer.last().map_or(0.0, |span| span.1);
         let upper = farthest.max(ray.reach + self.reach_rounding());
         let outcome = compare(Requirement::Below, upper, limit)?;
@@ -372,9 +390,8 @@ impl Characteristic {
     /// It is the forward reach at which the circle on the diameter from
     /// `Z_R` (kept as set) to `Z_F` passes through the limit point.
     ///
-    /// - `limits`: the limit with the angle of its ray in the plane of the
-    ///   characteristic as entered, one entry for each orientation that is
-    ///   tested (architecture 12.1): `theta` as entered, `theta - 180`
+    /// - `limits`: the limit with the ray of its test, one entry for each
+    ///   orientation that is tested (architecture 12.1): as entered,
     ///   reversed, both for an element without a stated direction.
     ///
     /// The three cases of architecture 12.2 on a ray:
@@ -393,22 +410,22 @@ impl Characteristic {
     /// [`Characteristic::compare_with_limit`] decides the option in every
     /// case.
     ///
-    /// Errors: [`Argument::ThetaDeg`] when an angle is not finite;
-    /// [`Argument::Limit`] when a limit is not finite, not greater than
-    /// zero or outside `1e-50` to `1e50` ohms.
+    /// Errors: [`Argument::ThetaDeg`] and [`Argument::RotationDeg`] when
+    /// an angle of a ray is not finite; [`Argument::Limit`] when a limit
+    /// is not finite, not greater than zero or outside `1e-50` to `1e50`
+    /// ohms.
     pub fn max_reach_at_mta(&self, limits: &[LimitOnRay]) -> Result<Option<f64>, DistanceError> {
         let mut rays = Vec::with_capacity(limits.len());
         for entry in limits {
             let z = checked_magnitude(entry.limit, Argument::Limit)?;
-            let theta = checked_angle(entry.theta_deg, Argument::ThetaDeg)?;
-            rays.push((z, theta));
+            rays.push((z, checked_ray(entry.ray)?));
         }
         let Some((axis, o)) = self.mho_around_origin() else {
             return Ok(None);
         };
         let mut smallest: Option<f64> = None;
-        for (z, theta) in rays {
-            let (_, cos_d) = Ray::at(theta).angle_to(axis);
+        for (z, ray) in rays {
+            let (_, cos_d) = ray.angle_to(axis);
             let numerator = z + o * cos_d;
             let denominator = z * cos_d + o;
             if numerator <= 0.0 {
@@ -425,26 +442,30 @@ impl Characteristic {
         Ok(smallest)
     }
 
-    /// The question of architecture 12.3 for the limit `limit` at the angle
-    /// `theta_deg` (degrees): true when the shape is `quadrilateral` or
-    /// `polygon`, or when the plain circle, the circle whose diameter runs
-    /// from the origin to `Z_F`, would not meet the limit. Its reach along
-    /// the ray is `zf x cos(MTA - theta)` where that is greater than 0 and
-    /// 0 otherwise, `zf` being the signed position of `Z_F` on the line at
-    /// the maximum torque angle; it is compared by the rule of
-    /// architecture 10.2. `characteristic-reshaped` is raised when this is
-    /// true for the governing option and that option is met.
+    /// The question of architecture 12.3 for the limit `limit` on the ray
+    /// `ray` (as for [`Characteristic::ray_test`]): true when the shape is
+    /// `quadrilateral` or `polygon`, or when the plain circle, the circle
+    /// whose diameter runs from the origin to `Z_F`, would not meet the
+    /// limit. Its reach along the ray is `zf x cos(MTA - theta)` where
+    /// that is greater than 0 and 0 otherwise, `zf` being the signed
+    /// position of `Z_F` on the line at the maximum torque angle, the one
+    /// the characteristic itself is drawn from (architecture 12.1), and
+    /// `theta` the angle of the ray on the characteristic as entered; it
+    /// is compared by the rule of architecture 10.2.
+    /// `characteristic-reshaped` is raised when this is true for the
+    /// governing option and that option is met.
     ///
-    /// Errors: [`Argument::ThetaDeg`] when the angle is not finite;
-    /// [`Argument::Limit`] when the limit is not finite, not greater than
-    /// zero or outside `1e-50` to `1e50` ohms.
-    pub fn is_reshaped(&self, theta_deg: f64, limit: f64) -> Result<bool, DistanceError> {
+    /// Errors: [`Argument::ThetaDeg`] and [`Argument::RotationDeg`] when
+    /// an angle of the ray is not finite; [`Argument::Limit`] when the
+    /// limit is not finite, not greater than zero or outside `1e-50` to
+    /// `1e50` ohms.
+    pub fn is_reshaped(&self, ray: TestRay, limit: f64) -> Result<bool, DistanceError> {
         let limit = checked_magnitude(limit, Argument::Limit)?;
-        let theta = checked_angle(theta_deg, Argument::ThetaDeg)?;
+        let ray = checked_ray(ray)?;
         match &self.shape {
             Shape::Quadrilateral { .. } | Shape::Polygon(_) => Ok(true),
             Shape::Round { axis, zf, .. } => {
-                let (_, cos_d) = Ray::at(theta).angle_to(axis);
+                let (_, cos_d) = ray.angle_to(axis);
                 // At the upper end of its rounding, like the reach of the
                 // element itself.
                 let plain_reach = (zf * cos_d).max(0.0) + REACH_ROUNDING * zf.abs();
@@ -468,10 +489,9 @@ impl Characteristic {
 ///   setting (3 for `secondaryOhms`, 4 for `primaryOhms`, 5 for `perUnit`,
 ///   2 for `percent`).
 /// - `limits`: the limit of the option in every configuration evaluated
-///   for it, each with the angle of its ray in the plane of the
-///   characteristic as entered. An element tested in both orientations
-///   (architecture 12.1, `nonDirectional`) gives two entries per
-///   configuration.
+///   for it, each with the ray of its test. An element tested in both
+///   orientations (architecture 12.1, `nonDirectional`) gives two entries
+///   per configuration.
 ///
 /// The result is in the unit of the settings: a whole number of steps of
 /// `10^-decimals`, as the double nearest to it. A reach equal to it meets
@@ -486,8 +506,9 @@ impl Characteristic {
 /// them).
 ///
 /// Errors: those of [`characteristic`] for the element as entered;
-/// [`Argument::ThetaDeg`] and [`Argument::Limit`] for an entry of `limits`
-/// that cannot be used; [`Argument::Decimals`] when `decimals` is above 6.
+/// [`Argument::ThetaDeg`], [`Argument::RotationDeg`] and
+/// [`Argument::Limit`] for an entry of `limits` that cannot be used;
+/// [`Argument::Decimals`] when `decimals` is above 6.
 pub fn reach_bound(
     settings: &DistanceSettings,
     factor: f64,
@@ -502,7 +523,7 @@ pub fn reach_bound(
     }
     let entered = characteristic(settings, factor)?;
     for entry in limits {
-        checked_angle(entry.theta_deg, Argument::ThetaDeg)?;
+        checked_ray(entry.ray)?;
         checked_magnitude(entry.limit, Argument::Limit)?;
     }
     if entered.mho_around_origin().is_none() || limits.is_empty() {
@@ -520,7 +541,7 @@ pub fn reach_bound(
         let built = characteristic(&candidate, factor).ok()?;
         for entry in limits {
             if !built
-                .compare_with_limit(entry.theta_deg, entry.limit)
+                .compare_with_limit(entry.ray, entry.limit)
                 .ok()?
                 .met
             {

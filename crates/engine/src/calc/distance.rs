@@ -40,10 +40,19 @@
 //!   are in degrees counter-clockwise from the +R axis. The characteristic
 //!   is built in the element's own forward direction, as entered.
 //! - **Orientation.** The kernel does not turn the characteristic. The test
-//!   of the characteristic turned by an angle `a` (180 degrees for the
-//!   *reversed* orientation of architecture 12.1, the angle of delta CTs of
-//!   architecture 11.2) is the test of the characteristic as entered along
-//!   the ray at `theta - a`. Plot geometry is turned with
+//!   of the characteristic turned in the plane of the test (by half a turn
+//!   for the *reversed* orientation of architecture 12.1, by the angle of
+//!   delta CTs of architecture 11.2) is the test of the characteristic as
+//!   entered along the ray turned back. The caller states the angle of the
+//!   limit, the orientation and the angle of the delta CTs ([`TestRay`])
+//!   and the kernel forms that ray, with nothing of its angle rounded
+//!   away: the opposite ray is taken with the opposite unit vector, and
+//!   what the difference of two angles is more than the nearest double is
+//!   kept beside it (architecture 12.2, "The plane of the test"). A caller
+//!   that formed `theta - 180` itself would round the angle by up to
+//!   `1.5e-14` degree, and the distance to a blinder or to a side of a
+//!   quadrilateral next to the direction of the ray moves by that rounding
+//!   over the angle between the two. Plot geometry is turned with
 //!   [`CharacteristicPlot::turned`].
 //! - **Boundaries.** The operating region holds its boundary (architecture
 //!   12.1): the element operates on the outline of its shape and on its
@@ -126,8 +135,13 @@
 //!   quadrilateral and the blinders are lines at an entered angle: the
 //!   sine of the angle between such a line and the ray is taken of the
 //!   difference of the two angles, and the crossing keeps its digits
-//!   however near the ray is to the line. A ray from inside a circle, as
-//!   for every mho that contains the origin, is in none of these cases.
+//!   however near the ray is to the line, in every orientation, because
+//!   the angle of the ray is held without rounding (the point
+//!   "Orientation"). A ray from inside a circle, as for every mho that
+//!   contains the origin, is in none of these cases; where the end `Z_F`
+//!   of its diameter lies next to the origin, the crossing next to the
+//!   origin keeps its digits because `Z_F` is formed from the sum of the
+//!   two entered numbers (`build`, architecture 12.1).
 //! - **Totality.** No function panics. An argument that cannot be used
 //!   gives [`DistanceError::Argument`]; no result holds a NaN or an
 //!   infinity. Nothing is rounded.
@@ -309,7 +323,8 @@ pub enum Argument {
     ClipRadius,
     /// Factor from the unit of the settings to primary ohms.
     Factor,
-    /// Rotation angle, degrees.
+    /// Rotation angle, degrees: of a plot, or the turn of the
+    /// characteristic in a [`TestRay`].
     RotationDeg,
     /// Number of decimals of a bound.
     Decimals,
@@ -409,13 +424,65 @@ pub struct LimitComparison {
     pub operates_at_limit: bool,
 }
 
-/// A limit of an option for [`reach_bound`]: its magnitude and the angle of
-/// its ray in the plane of the characteristic as entered.
+/// The ray of a test (architecture 12.2, "The plane of the test"): the
+/// angle of the limit in the plane of the test and how the characteristic
+/// lies in that plane. The kernel tests the characteristic as entered
+/// along the ray turned back, at `theta_deg - turn_deg` and, for
+/// `reversed`, in the opposite direction; it forms that ray itself, so
+/// that nothing of its angle is rounded away. A caller never subtracts an
+/// angle from `theta_deg`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TestRay {
+    /// `theta`: the angle of the limit point `Z_lim` in the plane of the
+    /// test, degrees counter-clockwise from the +R axis (architecture
+    /// 12.2).
+    pub theta_deg: f64,
+    /// The orientation *reversed* of architecture 12.1: the characteristic
+    /// is turned by 180 degrees in the plane of the test. False for the
+    /// orientation *as entered*.
+    pub reversed: bool,
+    /// The angle by which the characteristic is turned counter-clockwise
+    /// in the plane of the test, degrees: `deltaCtConversion.angleDeg` for
+    /// an element on delta-connected CTs (architecture 11.2), 0 otherwise.
+    pub turn_deg: f64,
+}
+
+impl TestRay {
+    /// The ray at `theta_deg` degrees on a characteristic in the
+    /// orientation *as entered*, not turned.
+    pub fn as_entered(theta_deg: f64) -> Self {
+        Self {
+            theta_deg,
+            reversed: false,
+            turn_deg: 0.0,
+        }
+    }
+
+    /// The ray at `theta_deg` degrees on a characteristic in the
+    /// orientation *reversed*, not turned otherwise.
+    pub fn on_reversed(theta_deg: f64) -> Self {
+        Self {
+            theta_deg,
+            reversed: true,
+            turn_deg: 0.0,
+        }
+    }
+
+    /// The same ray on the characteristic turned by `turn_deg` degrees
+    /// counter-clockwise (architecture 11.2, delta CTs).
+    pub fn turned_by(self, turn_deg: f64) -> Self {
+        Self { turn_deg, ..self }
+    }
+}
+
+/// A limit of an option for [`reach_bound`] and
+/// [`Characteristic::max_reach_at_mta`]: its magnitude and the ray of its
+/// test.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LimitOnRay {
-    /// Angle of the ray, degrees: `theta` for the orientation *as entered*,
-    /// `theta - 180` for *reversed* (architecture 12.1).
-    pub theta_deg: f64,
+    /// The ray of the test: the angle of the limit, and the orientation
+    /// and the turn of the characteristic (architecture 12.1, 11.2).
+    pub ray: TestRay,
     /// `|Z_lim|`, ohms.
     pub limit: f64,
 }

@@ -258,12 +258,6 @@ pub(super) struct Ray {
 }
 
 impl Ray {
-    /// The ray at `theta_deg` degrees, which must be finite, on the
-    /// characteristic as entered.
-    pub(super) fn at(theta_deg: f64) -> Self {
-        Self::of(theta_deg, 0.0, false)
-    }
-
     /// The ray on which a characteristic is tested that is turned by
     /// `turn_deg` degrees counter-clockwise in the plane of the test and,
     /// for `reversed`, by half a turn more, when the limit lies at

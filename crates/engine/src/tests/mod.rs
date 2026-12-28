@@ -3281,7 +3281,9 @@ fn the_factor_of_values_in_range_is_an_argument_the_kernel_accepts() {
             };
             let built = characteristic(&settings, factor)
                 .unwrap_or_else(|error| panic!("factor {factor}, reach {reach}: {error:?}"));
-            let ray = built.ray_test(85.0).expect("a ray");
+            let ray = built
+                .ray_test(crate::calc::distance::TestRay::as_entered(85.0))
+                .expect("a ray");
             assert!(
                 (ray.reach / (reach * factor) - 1.0).abs() < 1e-12,
                 "factor {factor}, reach {reach}: {}",
