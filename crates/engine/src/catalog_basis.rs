@@ -484,7 +484,7 @@ const REGISTER: &[RegisterRow] = &[
         id: "simulation-place-of-the-relay",
         topic: T::Voltage,
         title: "Place of a simulation result",
-        statement: "A simulated Reactive Power and voltage are used only at the place where they were taken. For Options 14b, 15b and 16b that place is the high side of the GSU when the high-voltage terminal of a GSU is reached from the current transformers of the element without passing through a line. Otherwise it is the remote end of the line.",
+        statement: "A simulated Reactive Power and voltage are used only at the place where they were taken. For Options 14b, 15b and 16b that place is the high side of the GSU when the high-voltage terminal of a GSU is reached from the current transformers of the element without passing through a line. Otherwise it is the remote end of the line. An override that applies an option of the other side of the GSU to the element does not change the place: the result is one taken where the relay is.",
         origin: O::EngineeringJudgement,
         reference: "Table 1, Options 14b, 15b and 16b (the simulated line voltage at the relay location); Application Guidelines, example calculations for Option 14b, pages 100 to 103; design rules, section 8.7 (place of the relay)",
         effect: E::Neutral,

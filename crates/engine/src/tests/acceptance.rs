@@ -1146,11 +1146,31 @@ pub(super) fn compare_case(
             "elements" => {
                 let stated = value.as_object().cloned().unwrap_or_default();
                 let found_elements = found["elements"].as_object().cloned().unwrap_or_default();
+                // The ids of the project: its nodes and their elements.
+                let nodes = case["project"]["nodes"].as_array();
+                let mut ids: Vec<&str> = Vec::new();
+                for node in nodes.into_iter().flatten() {
+                    ids.extend(node["id"].as_str());
+                    let elements = node["component"]["elements"].as_array();
+                    for element in elements.into_iter().flatten() {
+                        ids.extend(element["id"].as_str());
+                    }
+                }
                 for (id, expectation) in &stated {
                     let at = format!("{name}, element {id}");
                     match found_elements.get(id) {
                         Some(found) => compare_element(&at, expectation, found, tally, &mut wrong),
                         None => wrong.push(format!("{at}: the layers return no entry for it")),
+                    }
+                    // A missing input of the last stage is not looked for
+                    // yet; it names a place of the project all the same.
+                    for input in expectation["missing"].as_array().into_iter().flatten() {
+                        let place = input["at"].as_str().unwrap_or_default();
+                        if !ids.contains(&place) {
+                            wrong.push(format!(
+                                "{at}: missing: {place} is no node and no element of the project"
+                            ));
+                        }
                     }
                 }
                 // One entry for every protective element, and no other.

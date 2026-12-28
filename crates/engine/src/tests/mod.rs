@@ -1700,10 +1700,10 @@ fn invalid_project(text: &str) -> String {
 }
 
 /// A refused value in a long list is found by halving the list
-/// (architecture 20.2, the path of a refused value): the file is read
-/// again about ten times for 500 elements, not once for every element,
-/// and the first of two elements with the same wrong value is the one
-/// named.
+/// (architecture 20.2, step 4: the message begins with the path of the
+/// value that was refused): the file is read again about ten times for
+/// 500 elements, not once for every element, and the first of two
+/// elements with the same wrong value is the one named.
 #[test]
 fn a_refused_value_in_a_long_list_is_found_by_halving() {
     // The number of readings.

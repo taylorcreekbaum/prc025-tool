@@ -678,7 +678,12 @@ A result is used only when all of this holds:
 2. The place is the place of the relay: the generator bus for Options 1c,
    2c, 7c, 8c, 9c; for Options 14b, 15b, 16b the high side of the GSU when
    no line lies between the relay and the GSU, otherwise the remote end of
-   the line (register entry "Place of a simulation result").
+   the line (register entry "Place of a simulation result"). [Tool] An
+   override that applies an option of the other side to the element does
+   not change the place: a generator-side option named for a relay on the
+   high side of the GSU or on a line takes a result of that place, and a
+   result taken at the generator bus is not used for it. The voltage and
+   the Reactive Power of the criterion are those at the relay.
 3. The Real Power before field-forcing is at least the sum of `MW_c` of
    the synchronous units in service behind the element in the
    configuration; for a result entered on a unit, at least `MW_c` of that
