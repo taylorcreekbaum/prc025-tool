@@ -2745,7 +2745,8 @@ an element is formed by the same function and printed alike.
 
 The substitution of a step holds every number that enters it, each in
 the form of section 17.4, so that the printed numbers give the printed
-result:
+result to within the rounding of the last decimal shown (the result is
+formed from the values, not from their texts):
 
 - `V`: every ratio of the chain as its two voltages in service
   (`(22.000 kV / 346.500 kV)`), not as one number without unit, whose
