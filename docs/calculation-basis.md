@@ -1134,11 +1134,28 @@ met when  rho_max < abs(Z_lim)
   the reach is far smaller than the shape (a thin polygon through the
   origin, a lens with a comparator angle next to 1 degree) its rounding
   is more than the one part in `10^12` of section 2.6. The reach is
-  therefore compared with the limit at the upper end of its rounding: 16
-  units in the last binary place of the largest distance from the origin
-  of what the shape is drawn from. For a shape of ordinary proportions
-  that is some 4 parts in `10^15` of the reach and changes no digit that
-  is shown. This is no tolerance on a setting; section 2.6 stays the only
+  therefore compared with the limit at the upper end of its rounding:
+  every crossing of the ray with the characteristic is moved outward by
+  16 units in the last binary place of the largest distance from the
+  origin of what the shape is drawn from, and the largest distance of the
+  set so formed is compared. For the crossing with an edge of a polygon
+  the 16 units are divided by the sine of the angle between the ray and
+  the edge, up to the end of the edge, because the rounding of that
+  crossing grows by one over this sine as the ray comes near the
+  direction of the edge. The sides of a quadrilateral and the blinders
+  are lines at an entered angle; the distance to them is formed from the
+  difference of that angle and the angle of the ray and needs no such
+  division. A part of the ray that blinders or the load region cut off by
+  rounding alone counts in the same way. For a shape of ordinary
+  proportions the bound is some 4 parts in `10^15` of the reach and
+  changes no digit that is shown. Worked number (calculated, against
+  80-digit arithmetic): a polygon 100000 ohm long and 0.000002 ohm wide
+  along the line from (-30000, -40000) to (30000, 40000), on the ray at
+  53.3228851339 degrees, 0.19 degrees from its long side. The exact
+  reach is 0.000208043140 ohm and the computed one 0.000208042578 ohm, 2.7
+  parts in a million less. The bound is 16 x 2^-52 x 50000 ohm /
+  sin(0.1928 deg) = 5.3e-8 ohm, and the reach compared is 0.000208095
+  ohm. This is no tolerance on a setting; section 2.6 stays the only
   rule for a setting equal to its limit.
 
 Reason: the element must be set less than the impedance of the option's
@@ -1308,7 +1325,7 @@ v_low(P, Q, R_pu, X_pu, base_MVA, V_hs = 0.85):
     A = S * conj(complex(R_pu, X_pu))
     b = 2 * A.real + V_hs^2
     disc = b^2 - 4 * abs(A)^2
-    if disc <= 1e-12 * b^2: option not available    # section 3.5.5
+    if disc <= 1e-6 * b^2: option not available     # section 3.5.5
     return sqrt((b + sqrt(disc)) / 2)
 
 z_lim(S_c, V):                    # primary ohm and load angle

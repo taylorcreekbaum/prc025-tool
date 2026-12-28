@@ -163,10 +163,9 @@ fn margin_over_sine(c: &Characteristic, reach: f64, limit: f64, over_sine: f64) 
         .margin_percent
 }
 
-/// What a comparison added to the reach before it compared: read back from
-/// the margin, `limit x (1 - margin / 100) - reach`.
-fn bound_added(cmp: &LimitComparison, limit: f64) -> f64 {
-    limit - cmp.margin_percent / 100.0 * limit - cmp.ray.reach
+/// What a comparison added to the reach before it compared.
+fn bound_added(cmp: &LimitComparison) -> f64 {
+    cmp.reach_compared - cmp.ray.reach
 }
 
 fn built(s: &DistanceSettings) -> Characteristic {
@@ -5707,9 +5706,8 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
     // The long side lies at atan(4 / 3) = 53.1301 degrees, 0.1928 degrees
     // from the ray: 16 units in the last place of 50000 ohm, 1.8e-10 ohm,
     // over sin(0.1928 deg) = 0.003365 are 5.3e-8 ohm.
-    let pad = bound_added(&cmp, limit);
-    assert!(cmp.ray.reach + pad >= exact, "{cmp:?}");
-    assert_close(pad, 5.28e-8, 0.02e-8);
+    assert!(cmp.reach_compared >= exact, "{cmp:?}");
+    assert_close(bound_added(&cmp), 5.28e-8, 0.02e-8);
     // A limit clear of that bound is met.
     assert!(c.compare_with_limit(53.322_885_133_9, 2.09e-4).unwrap().met);
 
@@ -5729,7 +5727,7 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
         .unwrap();
     assert!(cmp.ray.reach < exact, "{cmp:?}");
     assert!(!cmp.met && cmp.margin_percent < 0.0, "{cmp:?}");
-    assert!(cmp.ray.reach + bound_added(&cmp, exact) >= exact, "{cmp:?}");
+    assert!(cmp.reach_compared >= exact, "{cmp:?}");
 
     // Three points next to one line through the origin, the ray along
     // them: the triangle is 2.5 ohm long on the ray, from 778.861 to
@@ -5746,7 +5744,7 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
         let cmp = c.compare_with_limit(71.565_051_177_078_27, limit).unwrap();
         assert!(cmp.ray.reach < exact, "{cmp:?}");
         assert!(!cmp.met, "limit {limit}: {cmp:?}");
-        assert!(cmp.ray.reach + bound_added(&cmp, limit) >= exact, "{cmp:?}");
+        assert!(cmp.reach_compared >= exact, "{cmp:?}");
     }
     // No point of the triangle lies farther out than its last corner, at
     // 1171.15 ohm: a limit beyond it is met.
@@ -5755,19 +5753,39 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
 
 #[test]
 fn bound_of_a_crossing_follows_the_angle_between_ray_and_edge() {
-    // A square of 2 ohm about the origin. The ray along the R axis leaves
-    // through the side at R = 1 at a right angle: the bound is the plain
-    // one, 16 units in the last place of the farthest corner.
-    let c = built(&polygon(&[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]));
-    let cmp = c.compare_with_limit(0.0, 0.9).unwrap();
+    // A rectangle from -1 to 100 ohm along R and from -1 to 1 ohm along X.
+    // The ray along the X axis leaves through the side at X = 1 at a
+    // right angle: the bound is the plain one, 16 units in the last place
+    // of the farthest corner.
+    let rectangle = [(-1.0, -1.0), (100.0, -1.0), (100.0, 1.0), (-1.0, 1.0)];
+    let c = built(&polygon(&rectangle));
+    let cmp = c.compare_with_limit(90.0, 0.9).unwrap();
     assert_eq!(cmp.ray.reach, 1.0);
     assert_eq!(cmp.margin_percent, margin_at_upper_end(&c, 1.0, 0.9));
-    assert_eq!(bound_added(&cmp, 0.9), 16.0 * f64::EPSILON * c.extent);
-    // At 30 degrees it meets the same side at 60 degrees: the bound over
-    // sin(60 deg), 1.1547 times as much.
-    let cmp = c.compare_with_limit(30.0, 0.9).unwrap();
+    // The set a comparison reads, for rays that meet the same side at 90,
+    // 30, 5 and 1 degrees: the reach moved outward by the plain bound
+    // over the sine of that angle, 1, 2, 11.5 and 57.3 times the plain
+    // bound. (The difference of the two ends is read to one unit in the
+    // last place of the reach, 0.1 % of the plain bound.)
+    let corners: Vec<Point> = rectangle.iter().map(|&(r, x)| Point::new(r, x)).collect();
     let plain = 16.0 * f64::EPSILON * c.extent;
-    assert_close(bound_added(&cmp, 0.9) / plain, 2.0 / 3.0_f64.sqrt(), 1.0e-3);
+    for angle in [90.0_f64, 30.0, 5.0, 1.0] {
+        let sine = sin_cos(angle.to_radians()).0;
+        let on_ray = super::geom::polygon_on_ray(&corners, super::geom::unit(angle), plain);
+        let ([span], [outer]) = (&on_ray.spans[..], &on_ray.outer[..]) else {
+            panic!("{on_ray:?}");
+        };
+        assert_eq!((span.0, outer.0), (0.0, 0.0));
+        assert_close(span.1, 1.0 / sine, 1.0e-12);
+        assert_close((outer.1 - span.1) / plain * sine, 1.0, 2.0e-3);
+    }
+    // The comparison adds what that set adds.
+    let cmp = c.compare_with_limit(1.0, 50.0).unwrap();
+    assert_close(
+        bound_added(&cmp) / plain,
+        1.0 / sin_cos(1.0_f64.to_radians()).0,
+        0.1,
+    );
 
     // The bound never goes beyond the end of the edge. The edge from
     // (1, 1e-15) to (3, -1e-15) crosses the R axis at 2 ohm at an angle of
@@ -5784,8 +5802,7 @@ fn bound_of_a_crossing_follows_the_angle_between_ray_and_edge() {
     assert_eq!(t.intervals, vec![[1.0, 2.0]]);
     let cmp = c.compare_with_limit(0.0, 2.5).unwrap();
     assert!(!cmp.met && cmp.operates_at_limit, "{cmp:?}");
-    let plain = 16.0 * f64::EPSILON * c.extent;
-    assert_close(bound_added(&cmp, 2.5), 1.0 + plain, 1.0e-14);
+    assert_close(bound_added(&cmp), 1.0, 1.0e-13);
     assert!(c.compare_with_limit(0.0, 3.1).unwrap().met);
     // The distance toward the origin is bounded in the same way, by the
     // near end of the edge at 1 ohm: the element may operate at a limit
@@ -5842,12 +5859,12 @@ fn ray_next_to_a_side_of_a_quadrilateral_or_a_blinder_keeps_its_digits() {
     assert_close(cmp.ray.reach, exact, 8.0 * f64::EPSILON * exact);
     assert!(!cmp.met, "{cmp:?}");
 
-    // The sine itself. One step of the angle of the ray beside the line
-    // (2^-47 degree at 30 degrees) is a sine of that step in radians, and
-    // the ray turned by half a turn gives the same; along the line the ray
-    // never meets it.
+    // The sine itself. The ray one step of its angle beside the line
+    // (2^-45 degree, the last place of 150 degrees) has the sine of that
+    // step in radians, and the ray turned by half a turn the same; along
+    // the line the ray never meets it.
     let strip = super::geom::Strip::inclined(30.0, 1.0);
-    let step = 30.0 * f64::EPSILON / 4.0;
+    let step = 128.0 * f64::EPSILON;
     let radians_per_degree = 0.017_453_292_519_943_295;
     for theta in [30.0 + step, 30.0 - step, -150.0 + step, -150.0 - step] {
         let end = strip.on_ray(&super::geom::Ray::at(theta)).1;
@@ -5905,7 +5922,7 @@ fn part_of_a_ray_that_only_rounding_cuts_off_counts_against_the_limit() {
     for limit in [5.0, 7.5, 7.577_712_367] {
         let cmp = c.compare_with_limit(theta, limit).unwrap();
         assert!(!cmp.met, "limit {limit}: {cmp:?}");
-        assert!(cmp.ray.reach + bound_added(&cmp, limit) >= 7.577_712_367);
+        assert!(cmp.reach_compared >= 7.577_712_367, "{cmp:?}");
     }
     // Nothing lies beyond the front: a limit beyond it is met.
     let cmp = c.compare_with_limit(theta, 7.6).unwrap();

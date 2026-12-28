@@ -796,7 +796,7 @@ pub enum LoadEncroachment {
     ImpedanceArc {
         #[serde(default)]
         reach: Option<f64>,
-        /// Upper angle limit, degrees from +R: above 0, below 90.
+        /// Upper angle limit, degrees from +R: above 0, at most 90.
         #[serde(default)]
         positive_angle_deg: Option<f64>,
         /// Lower angle limit, degrees from +R: -90 to 0.
@@ -804,7 +804,7 @@ pub enum LoadEncroachment {
         negative_angle_deg: Option<f64>,
     },
     /// Load region: R > `resistive_reach` and |angle(Z)| < `angle_deg`
-    /// (above 0, below 90 degrees).
+    /// (above 0, at most 90 degrees).
     #[serde(rename_all = "camelCase")]
     ResistiveReach {
         #[serde(default)]

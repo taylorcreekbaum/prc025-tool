@@ -2587,8 +2587,9 @@ of section 10.2.
 Section 12.2 says how the questions of the geometry of a distance
 characteristic are decided that double precision cannot answer: a ray at
 a corner of a polygon, a ray at a tangent of a circle, a polygon without
-area, a reach far smaller than the shape it is cut from. Each is decided
-to the side on which the element operates or the input is refused.
+area, a reach far smaller than the shape it is cut from or on an edge of
+a polygon that the ray meets at a small angle. Each is decided to the
+side on which the element operates or the input is refused.
 
 ## 10. Option availability and verdict
 
@@ -3152,7 +3153,8 @@ geometry have no reliable answer in the last binary place: whether a ray
 passes through a corner of a polygon or beside it, whether a ray touches a
 circle or passes it, whether the points of a polygon enclose an area, and
 on which side of its limit a reach lies that is far smaller than the shape
-it is cut from. Each is decided with the bound on the rounding error of
+it is cut from or that ends on an edge of a polygon the ray meets at a
+small angle. Each is decided with the bound on the rounding error of
 the number that is read, and to the side that cannot turn a setting that
 is not met into one that is met. The reason is the safety property of the
 tool: a boundary counts on the unfavourable side, as in section 12.1 and
@@ -3188,25 +3190,52 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   1 degree, a ray almost at a right angle to the maximum torque angle of
   a mho) that is more than the one part in `10^12` of section 10.2, and
   the computed reach can lie on either side of the limit. The reach is
-  therefore compared at the upper end of its rounding: for the comparison
-  and for the margin, `rho_max` is taken larger by 16 units in the last
-  place of the largest distance from the origin of what the shape is
-  drawn from, which is a point of the shape as set and, for a lens, a
-  point of the two circles it is cut from. The same bound decides where
-  the element operates at the limit itself, and two intervals of `O`
-  nearer to each other than the bound are one interval.
+  therefore compared at the upper end of its rounding. The comparison is
+  made on the set `O` with every crossing moved outward by the bound on
+  its rounding, and the largest distance of that set takes the place of
+  `rho_max` in the comparison and in the margin. The bound of a crossing
+  is 16 units in the last place of the largest distance from the origin
+  of what the shape is drawn from, which is a point of the shape as set
+  and, for a lens, a point of the two circles it is cut from.
+  For the crossing with an edge of a polygon the bound is divided by the
+  sine of the angle between the ray and the edge, and it ends at the end
+  of the edge, beyond which the ray does not meet that edge. The reason:
+  that crossing is formed from the direction of the ray, and its rounding
+  grows by one over this sine as the ray comes near the direction of the
+  edge. A ray at a right angle to the edge has the plain bound; a ray
+  along a polygon as thin as a line is compared with a distance up to
+  the far end of the polygon.
+  The sides of a `quadrilateral` and the blinders need no such division.
+  They are lines at an entered angle: the distance to them is formed from
+  the difference of that angle and the angle of the ray, which is exact
+  where the two are close, and it keeps its digits however near the ray
+  is to the line.
+  Because the whole set is moved, a part of the ray that the blinders or
+  the load region cut off by the rounding of a crossing alone still
+  counts: where a polygon is entered again a few units in the last place
+  beyond the front of the load region as computed, and before it in exact
+  arithmetic, the reach compared is that front. The same set decides
+  where the element operates at the limit itself, and two intervals of
+  `O` that lie in one interval of it are one interval.
   `reachAtLoadAngle` and `operatingIntervals` are reported as computed.
-  Against exact arithmetic on the entered values the largest error of a
-  reach found was below 3 of these units. For a shape of ordinary
+  Where the reach compared differs from `reachAtLoadAngle` in a digit
+  that is shown, the calculation steps of the option give both.
+  Against exact arithmetic on the entered values (80-digit decimals, over
+  250 000 reaches, 20 000 of them on rays between a ten-millionth of a
+  degree and one degree from the edge they leave a polygon through) the
+  most by which a computed reach was short of the exact one was 2.4 of
+  these units for circles, quadrilaterals and blinders, and 1.9 of them
+  divided by that sine for the edges of polygons. For a shape of ordinary
   proportions the bound is some 4 parts in `10^15` of the reach: it
   changes no digit that is shown, and a reach that equals its limit by
   the rule of section 10.2 still equals it.
 
 These bounds are those of the arithmetic of the engine, about one part in
-`10^15` of the numbers the shape is entered with. They are no tolerance
-on a setting or on a limit: a ray that passes a corner or a circle by
-more than the bound does not meet it, and the rule of section 10.2 stays
-the only one for a setting equal to its limit.
+`10^15` of the numbers the shape is entered with, divided by a sine where
+the arithmetic divides by one. They are no tolerance on a setting or on a
+limit: a ray that passes a corner or a circle by more than the bound does
+not meet it, and the rule of section 10.2 stays the only one for a
+setting equal to its limit.
 
 `Limit.maxReachAtMta` is reported for a `mho` whose circle contains the
 origin (`Z_R` not in front of the origin and `Z_F` not behind it; a circle
@@ -6588,7 +6617,7 @@ by a point that stays or in the table of the points that left.
 | 28 | Comparisons are strict: a setting equal to its limit does not pass (10.2). They are made on primary values that are not rounded (9.4, 17.4). A setting within `1e-10` % of its limit is equal to it, so that the last binary place of the arithmetic never decides an option (10.2). The same rule decides the other comparisons of calculated values in sections 13 to 15, and the table of 10.2 says what each gives at equality. | `strict-comparison` |
 | 29 | Largest margin governs among met options; ties go to the more precise option. Where an option is elected, that option alone decides, also when another option is met (10.3, D1). | `verdict-by-any-met-option` |
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the user enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
-| 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic, and a reach is compared with its limit at the upper end of its rounding (12.1, 12.2). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
+| 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic, and a reach is compared with its limit at the upper end of its rounding, which for an edge of a polygon grows as the ray comes near the direction of the edge (12.1, 12.2). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
 | 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used, and a characteristic has at least two points: a single point is refused, never read as a constant multiplier (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
 | 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; a pickup band above the setting leaves the time curve in multiples of the setting, the faster of the two readings (14.2); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option is not available (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
 | 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). A time check at a current equal to the lowest pickup does not hold (15, rule 5). A claim of Exclusion 6 on a curve that is not extremely inverse is a claim on the wrong element, not a failed check (15, rule 2). | `exclusion-6-check`, `exclusion-7-check` |
@@ -6634,7 +6663,7 @@ the result contract*
 | 64 | Distance offset: in the form "forward reach and reverse offset" and for a quadrilateral a negative offset is an error and the element is `Incomplete`; it is not read as an offset on the forward side, which would shorten the tested reach. In the form "diameter and offset" the offset is signed (12.1). | none: check |
 | 65 | A transformer without a role makes `Incomplete` every element whose cut is connected to that transformer through any equipment, other transformers included, until the role is entered: no part of the connected network is taken to be independent of the role (4.2). This is wider than "behind the element, on its path to the grid or at the voltage level of its cut". An entered role `uat` or `other` is listed as a selection made through an input (point 87). | none: check; input `transformer-role-uat`, `transformer-role-other` |
 | 67 | The study fingerprint does not change when the two ends of a connection are swapped or when a connection is moved to another port of the same bus: neither has a meaning in the model (3.1), so an evaluation stays valid for the report after such a redrawing. The ids and the order of the connections, and every port of any other component, remain part of the fingerprint (21.2). | none: contract |
-| 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constant `a` above 0, exponent `p` from 0.001 to 100 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; the time of an `i2t` curve above 0; upper bounds far outside any relay for the pickup and for every field of a time curve and of the tolerances, so that every operating time is a finite number, and a time dial from 0, which is a setting of some relays and gives an element without delay (14.1; 19.3, item 9); simulated Reactive Power, coincident voltage and initial Real Power above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; the settings of a distance element with both bounds, every reach from 0.000001 to 1000000 in the unit of the settings, every signed length within the same magnitude and every angle of a line at least 1 degree from the R axis, so that every characteristic can be built, and a load region that holds the R axis, with an upper angle limit of up to 90 degrees (19.3, item 10); a polygon that encloses no area or whose edges touch is refused, decided on the points as entered (19.3, item 4); Z % and X % of an impedance entry up to 200 %, which leaves room for a pair impedance of a three-winding transformer on the rating of its largest winding (19.3, item 8); every other numeric field with both bounds of a hard range, far outside any plant (19.3, item 11), so that no field is left in which a slip of the keyboard is used as entered, and a value formed from entries in range that cannot be represented makes the option `invalidInputs`; the sign of the distance offset is the rule of point 64. The numeric fields of an override: `criterionMw` from 0 to 100 000 MW, `criterionMvar` of either sign within 100 000 Mvar, the two not both 0, `voltageKv` from 0.001 to 10 000 kV (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
+| 68 | Hard ranges of the field rules added for numeric inputs that had none: curve constant `a` above 0, exponent `p` from 0.001 to 100 and `b` not below 0; points of a custom curve with times above 0 and multiples above 1; the time of an `i2t` curve above 0; upper bounds far outside any relay for the pickup and for every field of a time curve and of the tolerances, so that every operating time is a finite number, and a time dial from 0, which is a setting of some relays and gives an element without delay (14.1; 19.3, item 9); the Reactive Power and the initial Real Power of a simulation at a synchronous unit above 0, those of a simulation entered at an element from 0, because a case with the asynchronous resources alone in service holds 0 in both (8.7), and the coincident voltage above 0; tap voltages and the UAT measurement of a three-winding transformer above 0; the settings of a distance element with both bounds, every reach from 0.000001 to 1000000 in the unit of the settings, every signed length within the same magnitude and every angle of a line at least 1 degree from the R axis, so that every characteristic can be built, and a load region that holds the R axis, with an upper angle limit of up to 90 degrees (19.3, item 10); a polygon that encloses no area or whose edges touch is refused, decided on the points as entered (19.3, item 4); Z % and X % of an impedance entry up to 200 %, which leaves room for a pair impedance of a three-winding transformer on the rating of its largest winding (19.3, item 8); every other numeric field with both bounds of a hard range, far outside any plant (19.3, item 11), so that no field is left in which a slip of the keyboard is used as entered, and a value formed from entries in range that cannot be represented makes the option `invalidInputs`; the sign of the distance offset is the rule of point 64. The numeric fields of an override: `criterionMw` from 0 to 100 000 MW, `criterionMvar` of either sign within 100 000 Mvar, the two not both 0, `voltageKv` from 0.001 to 10 000 kV (16.4, rule 9). A value outside its hard range is an error and is not used (19.3). | none: check |
 
 *Further points put to the owner, and choices of the contract*
 

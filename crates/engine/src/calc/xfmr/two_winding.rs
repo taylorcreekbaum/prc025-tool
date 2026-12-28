@@ -1242,6 +1242,33 @@ mod tests {
     }
 
     #[test]
+    fn the_methods_document_states_the_least_value_of_the_kernel() {
+        // docs/calculation-basis.md states the least value twice: in
+        // words in section 3.5.5 and as a number in the pseudocode of
+        // `v_low`. Both are the constant of the kernel. The pseudocode
+        // read one part in 10^12 after the kernel and the rules had moved
+        // to one part in a million.
+        let methods = include_str!("../../../../../docs/calculation-basis.md");
+        let part = format!("{SOLUTION_ABOVE_PART:e}");
+        assert_eq!(part, "1e-6");
+        let lines: Vec<&str> = (methods.lines())
+            .filter(|line| line.trim_start().starts_with("if disc <="))
+            .collect();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(
+            lines[0].contains(&format!("if disc <= {part} * b^2: option not available")),
+            "{}",
+            lines[0]
+        );
+        let flat = methods.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("With one part in a million no flow at or beyond the limit is given a voltage"));
+        // The rules say the same (section 8.5).
+        let rules = include_str!("../../../../../docs/architecture.md");
+        let flat = rules.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("With one part in a million no load at or beyond the limit is given a voltage"));
+    }
+
+    #[test]
     fn a_value_under_the_root_equal_to_the_least_value_gives_no_voltage() {
         // Section 8.5: a voltage is given only when the value under the
         // square root is greater than one part in a million of the first

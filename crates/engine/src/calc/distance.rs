@@ -73,24 +73,31 @@
 //!   a polygon enclose an area (and, decided in the same way, whether a
 //!   corner lies on another edge), whether a ray meets a corner of a
 //!   polygon, whether a ray meets a circle it does not start in, and
-//!   whether a reach that is far smaller than the shape lies below a limit.
-//!   Each is answered with the bound on the rounding error of the number
-//!   it reads, some `1e-15` of the size of that number. Within the bound
+//!   whether a reach whose rounding is more than the one part in `10^12`
+//!   of architecture 10.2 lies below a limit. Each is answered with the
+//!   bound on the rounding error of the number it reads. Within the bound
 //!   the answer is the one that cannot make a setting pass: the polygon is
 //!   refused ([`InvalidReason::PolygonHasNoArea`],
 //!   [`InvalidReason::PolygonEdgesTouch`]), the ray meets the corner, the
 //!   ray meets the circle, and the reach is compared at the upper end of
-//!   its rounding ([`Characteristic::compare_with_limit`]: 16 units in the
-//!   last place of the largest distance from the origin of what the shape
-//!   is drawn from). Beyond the bound a ray that passes a corner or a
-//!   circle does not meet it. The part of a ray in such a circle is taken
-//!   as long as the bound allows, because next to a tangent its length is
-//!   held to half the digits of a double only. Two intervals of a ray that
-//!   are nearer to each other than the rounding of a distance are one.
-//!   The bounds on a ray only add points of contact or move a crossing
-//!   outward, so the reach is never smaller with them than without. They
-//!   are bounds on the arithmetic of the kernel and not tolerances on a
-//!   result.
+//!   its rounding ([`Characteristic::compare_with_limit`]). For that the
+//!   part of the ray on which the element operates is kept twice: as it is
+//!   computed, which is what the kernel reports, and with every crossing
+//!   moved outward by the bound on its rounding. The bound is 16 units in
+//!   the last place of the largest distance from the origin of what the
+//!   shape is drawn from; for the crossing with an edge of a polygon it is
+//!   divided by the sine of the angle between the ray and the edge, and it
+//!   ends at the end of the edge. The largest distance of that outer set
+//!   is compared with the limit, so that a part of the ray which blinders
+//!   or the load region cut off by rounding alone still counts. Beyond the
+//!   bound a ray that passes a corner or a circle does not meet it. The
+//!   part of a ray in such a circle is taken as long as the bound allows,
+//!   because next to a tangent its length is held to half the digits of a
+//!   double only. Two intervals of a ray that the rounding of their ends
+//!   cannot tell apart are one. The bounds on a ray only add points of
+//!   contact or move a crossing outward, so the reach is never smaller
+//!   with them than without. They are bounds on the arithmetic of the
+//!   kernel and not tolerances on a result.
 //! - **Same result on every platform.** Sines and cosines are those of
 //!   `calc::math`, which the whole engine shares, taken at an angle that
 //!   the module `trig` has reduced in degrees. No function of the
@@ -112,13 +119,15 @@
 //!   of the angle itself. A ray that is nearly tangent to a circle it does
 //!   not start in: the far crossing is not nearer than the exact one and
 //!   at most `1e-7` of the larger of the radius and the distance of the
-//!   centre farther. A ray that meets an edge of a polygon or a side of a
-//!   quadrilateral at a small angle `phi`: the error of the crossing is
-//!   some `1e-15 d / sin(phi)`, with `d` the distance of the edge from the
-//!   origin, which stays below the one part in `10^12` of architecture
-//!   10.2 while `phi` is above a tenth of a degree. A ray from inside a
-//!   circle, as for every mho that contains the origin, is in neither
-//!   case.
+//!   centre farther. A ray that meets an edge of a polygon at a small
+//!   angle `phi`: the error of the crossing is a few units in the last
+//!   place of the shape divided by `sin(phi)`, which is why the bound of
+//!   the point before is divided by that sine. The sides of a
+//!   quadrilateral and the blinders are lines at an entered angle: the
+//!   sine of the angle between such a line and the ray is taken of the
+//!   difference of the two angles, and the crossing keeps its digits
+//!   however near the ray is to the line. A ray from inside a circle, as
+//!   for every mho that contains the origin, is in none of these cases.
 //! - **Totality.** No function panics. An argument that cannot be used
 //!   gives [`DistanceError::Argument`]; no result holds a NaN or an
 //!   infinity. Nothing is rounded.
@@ -379,16 +388,24 @@ pub struct RayTest {
 pub struct LimitComparison {
     /// The test along the ray at the angle of the limit.
     pub ray: RayTest,
-    /// `100 x (|Z_lim| - rho_max) / |Z_lim|`, percent; exactly 0 when its
-    /// magnitude is smaller than `1e-10` (the reach equals the limit).
+    /// The reach the comparison was made with (architecture 12.2, "What
+    /// double precision cannot tell"): the largest distance of the set
+    /// `O` with every crossing moved outward by the bound on its
+    /// rounding. Never less than `ray.reach`; for a shape of ordinary
+    /// proportions some `1e-15` of the reach more.
+    pub reach_compared: f64,
+    /// `100 x (|Z_lim| - rho) / |Z_lim|` with `rho` = `reach_compared`,
+    /// percent; exactly 0 when its magnitude is smaller than `1e-10` (the
+    /// reach equals the limit).
     pub margin_percent: f64,
-    /// True when the margin is greater than 0: `rho_max < |Z_lim|`, and not
-    /// equal to it.
+    /// True when the margin is greater than 0: the reach is below
+    /// `|Z_lim|`, and not equal to it.
     pub met: bool,
     /// Whether the element operates at the limit point itself
     /// (`RxLoadPoint.operates`, architecture 17.5): the limit lies in an
-    /// interval of `ray`, an end that equals the limit by the rule of
-    /// architecture 10.2 included. Never true when `met`.
+    /// interval of the set the comparison is made on, an end that equals
+    /// the limit by the rule of architecture 10.2 included. Never true
+    /// when `met`.
     pub operates_at_limit: bool,
 }
 

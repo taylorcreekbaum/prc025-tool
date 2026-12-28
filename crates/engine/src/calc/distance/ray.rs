@@ -67,18 +67,21 @@ const CLIP_RANGE: (f64, f64) = (1.0e-150, 1.0e150);
 /// load region: each is formed from the angle of the ray and one angle or
 /// length of the settings, and is right to a few units in its own last
 /// place or in that of the shape. The crossing with an edge of a polygon
-/// is formed from two corners and the direction of the ray, and its
-/// rounding grows as the ray comes near the direction of the edge: there
-/// the bound is divided by the sine of the angle between the two, up to
-/// the end of the edge (`geom::polygon_on_ray`).
+/// is formed from two corners and the direction of the ray. The distance
+/// of each corner from the line of the ray is right to some 3 units in
+/// the last place of the corner, and the crossing moves along the ray by
+/// such an error divided by the tangent of the angle between ray and
+/// edge: there the bound is divided by the sine of that angle, up to the
+/// end of the edge (`geom::polygon_on_ray`).
 ///
 /// Compared with exact arithmetic on the entered values (80-digit
-/// decimals), the largest error of a reach found was 2.9 units in the last
-/// place of that distance for circles, quadrilaterals and blinders, and 2.4
-/// such units divided by that sine for the edges of polygons, rays within
-/// a ten-millionth of a degree of an edge included; 16 are taken. For a
-/// shape of ordinary proportions this adds some `4e-15` of the reach to
-/// it.
+/// decimals, over 250 000 reaches), the most by which a computed reach
+/// was short of the exact one was 2.4 units in the last place of that
+/// distance for circles, quadrilaterals and blinders, and 1.9 such units
+/// divided by that sine for the edges of polygons, 20 000 rays between a
+/// ten-millionth of a degree and one degree from an edge included; 16 are
+/// taken. For a shape of ordinary proportions this adds some `4e-15` of
+/// the reach to it.
 pub(super) const REACH_ROUNDING: f64 = 16.0 * f64::EPSILON;
 
 /// Checks an angle argument.
@@ -307,7 +310,8 @@ impl Characteristic {
     /// nothing and `rho_max` is 0: the rounding of the coordinates of the
     /// shape cannot make a reach pass that exact arithmetic on the entered
     /// values would not. `rho_upper` is never less than `rho_max` with the
-    /// plain bound added. `ray.reach` stays the distance as computed.
+    /// plain bound added; it is returned as `reach_compared`. `ray.reach`
+    /// stays the distance as computed.
     ///
     /// Errors: [`Argument::ThetaDeg`] as for [`Characteristic::ray_test`];
     /// [`Argument::Limit`] when the limit is not finite, not greater than
@@ -328,6 +332,7 @@ impl Characteristic {
             (outer.iter()).any(|(from, to)| !is_above(*from, limit) && is_at_least(*to, limit));
         Ok(LimitComparison {
             ray,
+            reach_compared: upper,
             margin_percent: outcome.margin_percent,
             met: outcome.met,
             operates_at_limit,
