@@ -1261,11 +1261,15 @@ mod tests {
             lines[0]
         );
         let flat = methods.split_whitespace().collect::<Vec<_>>().join(" ");
-        assert!(flat.contains("With one part in a million no flow at or beyond the limit is given a voltage"));
+        assert!(flat.contains(
+            "With one part in a million no flow at or beyond the limit is given a voltage"
+        ));
         // The rules say the same (section 8.5).
         let rules = include_str!("../../../../../docs/architecture.md");
         let flat = rules.split_whitespace().collect::<Vec<_>>().join(" ");
-        assert!(flat.contains("With one part in a million no load at or beyond the limit is given a voltage"));
+        assert!(flat.contains(
+            "With one part in a million no load at or beyond the limit is given a voltage"
+        ));
     }
 
     #[test]

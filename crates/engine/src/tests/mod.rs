@@ -11296,6 +11296,18 @@ fn the_simulation_cases_hold_the_unfavourable_side() {
     ] {
         assert!(rule.contains(sentence), "architecture 8.7: {sentence}");
     }
+    // The list of decisions says the same: its point 68 read "simulated
+    // Reactive Power, coincident voltage and initial Real Power above 0"
+    // after the field rules had come to accept 0 on an element.
+    assert!(least("simulations[].coincidentKv").0.unwrap() > 0.0);
+    let decisions = flat(ARCHITECTURE);
+    assert!(decisions.contains(
+        "the Reactive Power and the initial Real Power of a simulation at a synchronous unit above 0, \
+         those of a simulation entered at an element from 0, because a case with the asynchronous \
+         resources alone in service holds 0 in both (8.7), and the coincident voltage above 0"
+    ));
+    assert!(!decisions
+        .contains("simulated Reactive Power, coincident voltage and initial Real Power above 0"));
 }
 
 /// The version 1 file of a migration case, loaded.

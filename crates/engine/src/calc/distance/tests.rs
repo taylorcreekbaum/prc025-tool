@@ -5748,11 +5748,37 @@ fn edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_ro
     }
     // No point of the triangle lies farther out than its last corner, at
     // 1171.15 ohm: a limit beyond it is met.
-    assert!(c.compare_with_limit(71.565_051_177_078_27, 1_172.0).unwrap().met);
+    assert!(
+        c.compare_with_limit(71.565_051_177_078_27, 1_172.0)
+            .unwrap()
+            .met
+    );
 }
 
 #[test]
 fn bound_of_a_crossing_follows_the_angle_between_ray_and_edge() {
+    // The rule (architecture 12.2) and the methods document state the
+    // bound that the kernel applies.
+    assert_eq!(super::ray::REACH_ROUNDING, 16.0 * f64::EPSILON);
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let rules = flat(include_str!("../../../../../docs/architecture.md"));
+    for sentence in [
+        "The bound of a crossing is 16 units in the last place of the largest distance from \
+         the origin of what the shape is drawn from",
+        "For the crossing with an edge of a polygon the bound is divided by the sine of the \
+         angle between the ray and the edge, and it ends at the end of the edge",
+        "The comparison is made on the set `O` with every crossing moved outward by the bound \
+         on its rounding",
+        "two intervals of `O` that lie in one interval of it are one interval",
+    ] {
+        assert!(rules.contains(sentence), "architecture 12.2: {sentence}");
+    }
+    let methods = flat(include_str!("../../../../../docs/calculation-basis.md"));
+    assert!(methods.contains(
+        "For the crossing with an edge of a polygon the 16 units are divided by the sine of \
+         the angle between the ray and the edge, up to the end of the edge"
+    ));
+
     // A rectangle from -1 to 100 ohm along R and from -1 to 1 ohm along X.
     // The ray along the X axis leaves through the side at X = 1 at a
     // right angle: the bound is the plain one, 16 units in the last place
@@ -5905,7 +5931,10 @@ fn part_of_a_ray_that_only_rounding_cuts_off_counts_against_the_limit() {
     let t = ray(&polygon(&points), theta);
     assert_intervals(
         &t.intervals,
-        &[(0.0, 3.000_003_152_291), (7.577_712_367_642_6, 9.000_003_743_376)],
+        &[
+            (0.0, 3.000_003_152_291),
+            (7.577_712_367_642_6, 9.000_003_743_376),
+        ],
         1.0e-12,
     );
     // A load region that begins at 7.577712367 ohm, between the two: in
@@ -5927,10 +5956,18 @@ fn part_of_a_ray_that_only_rounding_cuts_off_counts_against_the_limit() {
     // Nothing lies beyond the front: a limit beyond it is met.
     let cmp = c.compare_with_limit(theta, 7.6).unwrap();
     assert!(cmp.met, "{cmp:?}");
-    assert_close(cmp.margin_percent, 100.0 * (7.6 - 7.577_712_367) / 7.6, 1.0e-9);
+    assert_close(
+        cmp.margin_percent,
+        100.0 * (7.6 - 7.577_712_367) / 7.6,
+        1.0e-9,
+    );
     // The element may operate at a limit on the front, and does not at a
     // limit between the two parts.
-    assert!(c.compare_with_limit(theta, 7.577_712_367).unwrap().operates_at_limit);
+    assert!(
+        c.compare_with_limit(theta, 7.577_712_367)
+            .unwrap()
+            .operates_at_limit
+    );
     assert!(!c.compare_with_limit(theta, 5.0).unwrap().operates_at_limit);
 }
 
@@ -5940,9 +5977,9 @@ fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
     // through a corner there is one interval. The corner and the crossing
     // of the edge that ends there are computed a few units in the last
     // place apart ([0, 9.638464608017191] and the point 9.638464608017193
-    // for the first polygon); two intervals nearer to each other than the
-    // rounding of a distance along the ray are one. The angles are those
-    // of the corners (own calculation, atan2 in Python).
+    // for the first polygon); two intervals that the rounding of their
+    // ends cannot tell apart are one. The angles are those of the corners
+    // (own calculation, atan2 in Python).
     for (points, theta, corner) in [
         (
             [(4.3, 5.1), (-1.7, 4.9), (-4.9, -8.3), (2.2, -6.8)],
@@ -5977,8 +6014,11 @@ fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
     // same point. Corner (-0.287989, -0.31757), next edge at 5 degrees to
     // the ray: [0, 0.42870545718593084] and the point 0.4287054571859332,
     // 2.4e-15 apart where 16 units in the last place are 1.5e-15. The
-    // second triangle: 4.4e-14 apart at 1.9 degrees.
-    for (points, theta, corner) in [
+    // triangle after it: 4.4e-14 apart at 1.9 degrees. The last one, with
+    // a conversion factor, has its corner where two edges meet at 1.0 and
+    // 3.2 degrees to the ray: [0, 6.413265760143902] and the point
+    // 6.41326576014406, 1.6e-13 apart, seven times those 16 units.
+    for (points, factor, theta, corner) in [
         (
             &[
                 (0.428_15, 0.021_836_4),
@@ -5987,6 +6027,7 @@ fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
                 (-0.287_989, -0.317_57),
                 (-0.010_045_4, -0.428_588),
             ][..],
+            1.0,
             -132.203_376_936_943_47,
             (-0.287_989, -0.317_57),
         ),
@@ -5996,12 +6037,24 @@ fn ray_through_a_corner_of_a_convex_polygon_has_one_interval() {
                 (6.010_45, -9.264_03),
                 (-2.630_89, 11.487_9),
             ][..],
+            1.0,
             102.899_098_024_289_24,
             (-2.630_89, 11.487_9),
         ),
+        (
+            &[
+                (0.080_958_7, 0.084_401_7),
+                (-0.085_763, -0.083_499_2),
+                (0.088_617_9, 0.068_049_1),
+            ][..],
+            53.579_1,
+            -135.766_257_632_504_85,
+            (-0.085_763, -0.083_499_2),
+        ),
     ] {
-        let t = ray(&polygon(points), theta);
-        let distance = Point::new(corner.0, corner.1).norm();
+        let c = characteristic(&polygon(points), factor).unwrap();
+        let t = c.ray_test(theta).unwrap();
+        let distance = factor * Point::new(corner.0, corner.1).norm();
         assert_eq!(t.intervals.len(), 1, "{points:?}: {t:?}");
         assert_eq!(t.intervals[0][0], 0.0);
         assert_close(t.reach, distance, 1.0e-13 * distance);

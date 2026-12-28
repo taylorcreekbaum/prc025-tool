@@ -3204,7 +3204,13 @@ as in the rule of section 10.2 for a setting equal to its limit (section
   grows by one over this sine as the ray comes near the direction of the
   edge. A ray at a right angle to the edge has the plain bound; a ray
   along a polygon as thin as a line is compared with a distance up to
-  the far end of the polygon.
+  the far end of the polygon. Example: a polygon 100 000 ohm long and
+  0.000002 ohm wide through the origin, on a ray 0.19 degrees from its
+  long side. The exact reach is 0.000208043140 ohm and the computed one
+  0.000208042578 ohm, 2.7 parts in a million less. The bound is 16 units
+  in the last place of 50 000 ohm over `sin(0.19 deg)`, `5.3e-8` ohm: a
+  limit of 0.000208043 ohm is not met, one of 0.000209 ohm is (test
+  `edge_of_a_polygon_met_at_a_small_angle_is_compared_at_the_upper_end_of_its_rounding`).
   The sides of a `quadrilateral` and the blinders need no such division.
   They are lines at an entered angle: the distance to them is formed from
   the difference of that angle and the angle of the ray, which is exact
@@ -3288,8 +3294,10 @@ ray. It is compared with the limit by the rule of section 10.2: a circle
 that reaches exactly the limit does not meet it.
 
 A region that is valid by section 19.3 is tested as set, however small
-[Tool]. A polygon as thin as a line is met by no ray except one along it,
-and so meets every option. No further diagnostic is raised for it:
+[Tool]. A polygon as thin as a line is met by no ray except one along it
+or one that double precision cannot tell from it (section 12.2), and so
+meets every option on every other ray. No further diagnostic is raised
+for it:
 `characteristic-reshaped` is raised for every `polygon` and
 `quadrilateral` whose governing option is met, `reachAtLoadAngle`,
 `operatingIntervals` and the R-X plot show the region as it is set, and a
