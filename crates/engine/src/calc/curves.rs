@@ -80,6 +80,7 @@ mod sample;
 mod time;
 mod tolerance;
 
+pub(crate) use capability::amperes;
 pub use capability::{
     option_5b_test, resolve_capability, summed_capability, CapabilityCurrents, ClearanceTest,
     Option5bTest, ResolvedCapability, ResourceBehind, SummedCapability,

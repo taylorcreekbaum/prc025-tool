@@ -256,7 +256,7 @@ pub struct SummedCapability {
 
 /// `1000 x mva / (sqrt(3) x kv)`: amperes of a three-phase power in MVA
 /// at a line-to-line voltage in kV.
-pub(super) fn amperes(mva: f64, kv: f64) -> f64 {
+pub(crate) fn amperes(mva: f64, kv: f64) -> f64 {
     1000.0 * mva / (3.0_f64.sqrt() * kv)
 }
 

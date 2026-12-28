@@ -951,7 +951,7 @@ pub(crate) fn impedance_on_path(
     grid_port: Port,
 ) -> Option<ImpedanceUsed> {
     match impedance {
-        GsuImpedance::Two(two) => Some(impedance_used("", two)),
+        GsuImpedance::Two(two) => Some(impedance_used("hv-lv", two)),
         GsuImpedance::Three(three) => pair_of(relay_port, grid_port)
             .map(|pair| impedance_used(pair.label(), &three.pair(pair).entered)),
     }
@@ -1369,12 +1369,11 @@ pub(crate) fn simulation(
 /// raises `simulation-not-usable`, and the options with a simulated
 /// voltage are `invalidInputs` while such an entry stands. `evaluated`
 /// holds the ids of the configurations of the element and of the
-/// combinations they stand for, `relevant` the ids of its relevant units.
+/// combinations they stand for.
 pub(crate) fn stray_simulations(
     device: &Device,
     element: &ProtectionElement,
     evaluated: &[String],
-    relevant: &[String],
     raised: &mut Vec<Diagnostic>,
 ) -> Lack {
     let name = name_or_id(&element.label, &element.id);
@@ -1386,21 +1385,13 @@ pub(crate) fn stray_simulations(
         if evaluated.iter().any(|known| known == id) {
             continue;
         }
-        // The id of a combination is formed from the ids of its units in
-        // service (architecture 7, item 8).
-        let of_these_units = !id.is_empty() && id.split('+').all(|unit| relevant.iter().any(|r| r == unit));
-        let which = if of_these_units {
-            "a combination that is not evaluated for the element: it is not generated, a state of it is de-selected, or no unit behind the element is in service in it"
-        } else {
-            "no combination of the units of this element"
-        };
         raise(
             raised,
             Diagnostic {
                 severity: Severity::Warning,
                 code: DiagnosticCode::SimulationNotUsable,
                 message: format!(
-                    "The simulation result {} of element {name} cannot be used: its configuration \"{id}\" names {which}. The options with a simulated voltage are not calculated while it stands.",
+                    "The simulation result {} of element {name} cannot be used: its configuration \"{id}\" is unknown or is not evaluated for the element (not generated, de-selected, or with no unit behind the element in service). The options with a simulated voltage are not calculated while it stands.",
                     index + 1
                 ),
                 at: Some(element_ref(
