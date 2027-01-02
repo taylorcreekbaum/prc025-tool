@@ -116,6 +116,7 @@ function addEdge(project: Project, from: PortRef, to: PortRef): { project: Proje
     kind: check.kind,
     from: resolveBusPort(project, check.from),
     to: resolveBusPort(project, check.to),
+    waypoints: [],
   };
   return { project: { ...project, edges: [...project.edges, edge] }, edge };
 }
@@ -146,6 +147,8 @@ export function reconnect(
     kind: check.kind,
     from: resolveBusPort(project, check.from, edgeId),
     to: resolveBusPort(project, check.to, edgeId),
+    // The drawn course of the wire belonged to its old ends.
+    waypoints: [],
   };
   if (
     next.kind === edge.kind &&
@@ -175,6 +178,8 @@ export interface PlannedConnection {
  * A free power port of a moved node that lies on a bus bar is connected to
  * the bus; one within the snap radius of another free power port is
  * connected to it. Nodes that moved together are not connected to each other.
+ * A terminal that is wired by hand only (the neutral end of a generating
+ * unit) is never connected by a drop.
  */
 export function planAutoConnect(
   project: Project,
@@ -200,7 +205,7 @@ export function planAutoConnect(
       for (const other of current.nodes) {
         if (other.id === moved.id || movedIds.has(other.id) || isBus(other)) continue;
         for (const port of nodePorts(other)) {
-          if (port.kind !== "power") continue;
+          if (port.kind !== "power" || port.manual) continue;
           if (connected.has(`${other.id}|${port.id}`)) continue;
           const point = { x: other.x + port.x, y: other.y + port.y };
           if (pointOnBus(moved, point)) {
@@ -212,7 +217,7 @@ export function planAutoConnect(
     }
 
     for (const port of nodePorts(moved)) {
-      if (port.kind !== "power") continue;
+      if (port.kind !== "power" || port.manual) continue;
       if (connected.has(`${moved.id}|${port.id}`)) continue;
       const point = { x: moved.x + port.x, y: moved.y + port.y };
 
@@ -227,7 +232,7 @@ export function planAutoConnect(
           continue;
         }
         for (const otherPort of nodePorts(other)) {
-          if (otherPort.kind !== "power") continue;
+          if (otherPort.kind !== "power" || otherPort.manual) continue;
           if (connected.has(`${other.id}|${otherPort.id}`)) continue;
           const distance = Math.hypot(other.x + otherPort.x - point.x, other.y + otherPort.y - point.y);
           if (distance > PORT_SNAP_RADIUS) continue;
@@ -460,12 +465,19 @@ export function insertOnWire(project: Project, node: Node, pointer: Point): OpRe
 
   const ids = usedIds(project);
   ids.add(placed.id);
-  const firstHalf: Edge = { id: hit.edge.id, kind: "power", from: hit.edge.from, to: { node: placed.id, port: towardFrom } };
+  const firstHalf: Edge = {
+    id: hit.edge.id,
+    kind: "power",
+    from: hit.edge.from,
+    to: { node: placed.id, port: towardFrom },
+    waypoints: [],
+  };
   const secondHalf: Edge = {
     id: uniqueId(EDGE_ID_PREFIX, ids),
     kind: "power",
     from: { node: placed.id, port: towardTo },
     to: hit.edge.to,
+    waypoints: [],
   };
   const edges: Edge[] = [];
   for (const edge of project.edges) {
@@ -593,58 +605,24 @@ export function rotateNodes(project: Project, ids: ReadonlySet<string>, delta: n
   return { ...project, nodes };
 }
 
-/** Elements with their CT / VT reference cleared where it names a removed node. Same array when nothing changes. */
-function withoutReferences(
-  elements: readonly ProtectionElement[],
-  removed: (id: string) => boolean,
-): readonly ProtectionElement[] {
-  let changed = false;
-  const next = elements.map((element) => {
-    const ct = element.ct != null && removed(element.ct) ? null : element.ct;
-    const vt = element.vt != null && removed(element.vt) ? null : element.vt;
-    if (ct === element.ct && vt === element.vt) return element;
-    changed = true;
-    return { ...element, ct, vt };
-  });
-  return changed ? next : elements;
-}
-
 /**
- * A node whose protection elements no longer name a CT / VT for which
- * `removed` is true (the same node when none did).
- */
-export function detachReferences(node: Node, removed: (id: string) => boolean): Node {
-  const component = node.component;
-  if (component.type === "relay") {
-    const elements = withoutReferences(component.elements, removed);
-    return elements === component.elements ? node : { ...node, component: { ...component, elements: [...elements] } };
-  }
-  if (component.type === "breaker" && component.tripUnit) {
-    const elements = withoutReferences(component.tripUnit.elements, removed);
-    return elements === component.tripUnit.elements
-      ? node
-      : { ...node, component: { ...component, tripUnit: { ...component.tripUnit, elements: [...elements] } } };
-  }
-  return node;
-}
-
-/**
- * Remove nodes and wires. Wires attached to a removed node go with it, and a
- * protection element that named a removed CT or VT falls back to "the one
- * wired to the relay" instead of pointing at a transformer that is gone.
+ * Remove nodes and wires. Wires attached to a removed node go with it.
+ *
+ * Nothing else is changed. What the user entered elsewhere about a removed
+ * component stays as entered: a unit named by a transformer
+ * (`associatedUnits`), by a dependence or a change of the operating
+ * configurations, by an override or by an assumption. The engine reports
+ * every such entry at its place, and undoing the removal makes it valid
+ * again; the interface does not decide what the entry should say instead.
  */
 export function deleteElements(project: Project, nodeIds: ReadonlySet<string>, edgeIds: ReadonlySet<string>): Project {
   if (nodeIds.size === 0 && edgeIds.size === 0) return project;
-  const kept = project.nodes.filter((node) => !nodeIds.has(node.id));
+  const nodes = project.nodes.filter((node) => !nodeIds.has(node.id));
   const edges = project.edges.filter(
     (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from.node) && !nodeIds.has(edge.to.node),
   );
-  if (kept.length === project.nodes.length && edges.length === project.edges.length) return project;
-  const nodes =
-    kept.length === project.nodes.length
-      ? project.nodes
-      : kept.map((node) => detachReferences(node, (id) => nodeIds.has(id)));
-  return { ...project, nodes, edges };
+  if (nodes.length === project.nodes.length && edges.length === project.edges.length) return project;
+  return { ...project, nodes: nodes.length === project.nodes.length ? project.nodes : nodes, edges };
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -699,30 +677,68 @@ export function copyElements(project: Project, nodeIds: ReadonlySet<string>): Cl
   return structuredClone({ nodes, edges });
 }
 
+/** An id kept when nothing in `taken` has it, otherwise a new one. The id is added to `taken`. */
+function keptOrNewId(id: string, prefix: string, taken: Set<string>): string {
+  if (id === "" || taken.has(id)) return uniqueId(prefix, taken);
+  taken.add(id);
+  return id;
+}
+
+/** Ids of a list with those found in `map` replaced; the others stay as entered. */
+function remapIds(ids: readonly string[], map: ReadonlyMap<string, string>): string[] {
+  return ids.map((id) => map.get(id) ?? id);
+}
+
+function protectionElements(component: Component): readonly ProtectionElement[] {
+  return component.type === "relay"
+    ? component.elements
+    : component.type === "breaker" && component.tripUnit
+      ? component.tripUnit.elements
+      : [];
+}
+
 function remapElements(
   elements: readonly ProtectionElement[],
   nodeIdMap: ReadonlyMap<string, string>,
-  taken: Set<string>,
+  elementIdMap: ReadonlyMap<string, string>,
 ): ProtectionElement[] {
   return elements.map((element) => ({
     ...element,
-    id: uniqueId(ELEMENT_ID_PREFIX, taken),
-    // A reference to a CT / VT that was not copied along would point at a
-    // transformer the copy is not wired to: fall back to "the one wired".
-    ct: element.ct != null ? (nodeIdMap.get(element.ct) ?? null) : null,
-    vt: element.vt != null ? (nodeIdMap.get(element.vt) ?? null) : null,
+    id: elementIdMap.get(element.id) ?? element.id,
+    // The inputs an element names are inputs of its own relay and go with it.
+    // What it names outside its relay follows the copies that were pasted
+    // with it and otherwise stays as entered.
+    exclusion:
+      element.exclusion && element.exclusion.supervisedElement != null
+        ? {
+            ...element.exclusion,
+            supervisedElement:
+              elementIdMap.get(element.exclusion.supervisedElement) ?? element.exclusion.supervisedElement,
+          }
+        : element.exclusion,
+    elementOverride:
+      element.elementOverride && element.elementOverride.unitsBehind
+        ? { ...element.elementOverride, unitsBehind: remapIds(element.elementOverride.unitsBehind, nodeIdMap) }
+        : element.elementOverride,
   }));
 }
 
-function remapComponent(component: Component, nodeIdMap: ReadonlyMap<string, string>, taken: Set<string>): Component {
+function remapComponent(
+  component: Component,
+  nodeIdMap: ReadonlyMap<string, string>,
+  elementIdMap: ReadonlyMap<string, string>,
+): Component {
   if (component.type === "relay") {
-    return { ...component, elements: remapElements(component.elements, nodeIdMap, taken) };
+    return { ...component, elements: remapElements(component.elements, nodeIdMap, elementIdMap) };
   }
   if (component.type === "breaker" && component.tripUnit) {
     return {
       ...component,
-      tripUnit: { ...component.tripUnit, elements: remapElements(component.tripUnit.elements, nodeIdMap, taken) },
+      tripUnit: { ...component.tripUnit, elements: remapElements(component.tripUnit.elements, nodeIdMap, elementIdMap) },
     };
+  }
+  if (component.type === "transformer2W" || component.type === "transformer3W") {
+    return { ...component, associatedUnits: remapIds(component.associatedUnits, nodeIdMap) };
   }
   return component;
 }
@@ -730,16 +746,7 @@ function remapComponent(component: Component, nodeIdMap: ReadonlyMap<string, str
 /** Ids of every protection element in the project (relays and breaker trip units). */
 export function elementIds(nodes: readonly Node[]): Set<string> {
   const ids = new Set<string>();
-  for (const node of nodes) {
-    const component = node.component;
-    const elements =
-      component.type === "relay"
-        ? component.elements
-        : component.type === "breaker" && component.tripUnit
-          ? component.tripUnit.elements
-          : [];
-    for (const element of elements) ids.add(element.id);
-  }
+  for (const node of nodes) for (const element of protectionElements(node.component)) ids.add(element.id);
   return ids;
 }
 
@@ -751,10 +758,15 @@ export function newElementId(project: Project, alsoTaken: Iterable<string> = [])
 }
 
 /**
- * Paste a clip: new ids for nodes, wires and protective elements, wires and
- * CT / VT references remapped to the copies. A component keeps its name when
- * no other component has it (a cut and paste is a move); otherwise it gets
- * the next free name of its kind. The copies are shifted by `offset`.
+ * Paste a clip. A component, a wire and a protective element keep their id
+ * when nothing in the project has it, and a component keeps its name when no
+ * other component has it: a cut and paste is a move, and what the project
+ * says elsewhere about a moved unit (a dependence, an associated unit) still
+ * names it. Otherwise they get a new id, and a component the next free name
+ * of its kind. Wires are remapped to the copies; what a copy names outside
+ * its own component (the units of a transformer or of an override, the
+ * supervised element of an exclusion) follows the copies that were pasted
+ * with it and otherwise stays as entered. The copies are shifted by `offset`.
  */
 export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult {
   if (clip.nodes.length === 0) return { project };
@@ -762,7 +774,13 @@ export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult
   const names = takenNames(project.nodes);
   const elementIdsTaken = elementIds(project.nodes);
   const nodeIdMap = new Map<string, string>();
-  for (const node of clip.nodes) nodeIdMap.set(node.id, uniqueId(NODE_ID_PREFIX, ids));
+  for (const node of clip.nodes) nodeIdMap.set(node.id, keptOrNewId(node.id, NODE_ID_PREFIX, ids));
+  const elementIdMap = new Map<string, string>();
+  for (const node of clip.nodes) {
+    for (const element of protectionElements(node.component)) {
+      elementIdMap.set(element.id, keptOrNewId(element.id, ELEMENT_ID_PREFIX, elementIdsTaken));
+    }
+  }
 
   const nameFor = (node: Node): string => {
     if (node.name.trim() === "" || names.has(node.name)) return nextName(node.component.type, names);
@@ -775,7 +793,7 @@ export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult
     name: nameFor(node),
     x: snap(node.x + offset.x),
     y: snap(node.y + offset.y),
-    component: remapComponent(structuredClone(node.component), nodeIdMap, elementIdsTaken),
+    component: remapComponent(structuredClone(node.component), nodeIdMap, elementIdMap),
   }));
   const edges: Edge[] = [];
   for (const edge of clip.edges) {
@@ -783,10 +801,11 @@ export function pasteClip(project: Project, clip: Clip, offset: Point): OpResult
     const to = nodeIdMap.get(edge.to.node);
     if (!from || !to) continue;
     edges.push({
-      id: uniqueId(EDGE_ID_PREFIX, ids),
+      id: keptOrNewId(edge.id, EDGE_ID_PREFIX, ids),
       kind: edge.kind,
       from: { node: from, port: edge.from.port },
       to: { node: to, port: edge.to.port },
+      waypoints: edge.waypoints.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y })),
     });
   }
   return {

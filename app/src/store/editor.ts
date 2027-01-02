@@ -8,7 +8,7 @@
 // `beginGesture` and `endGesture` and are recorded once, at the end.
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { Component, Evaluation, Node, PortRef, Project } from "../engine/bindings";
+import type { Catalog, Component, Evaluation, Node, PortRef, Project } from "../engine/bindings";
 import type { ComponentType } from "../model/catalog";
 import { boundsOf, GRID, snap, type Point } from "../model/geometry";
 import {
@@ -69,6 +69,13 @@ export interface EditorData {
   project: Project;
   /** Default-valued component of every kind, from the engine (fetched once). */
   defaults: readonly Component[];
+  /**
+   * The reference data of the engine (fetched once): the description of
+   * every numeric field, the element templates, the choices, the notices.
+   * `null` until the engine has answered. Dialogs and pages draw their
+   * fields from it.
+   */
+  catalog: Catalog | null;
   selection: SelectionState;
   /** Undo and redo stacks, oldest first. */
   past: readonly Project[];
@@ -103,8 +110,8 @@ export interface EditorData {
 }
 
 export interface EditorActions {
-  /** Engine defaults and version, once at start. */
-  setEngineInfo(defaults: readonly Component[], engineVersion: string): void;
+  /** Engine defaults, version and catalogue, once at start. */
+  setEngineInfo(defaults: readonly Component[], engineVersion: string, catalog?: Catalog): void;
   /**
    * Replace the document (new, open, example, restore). Clears history,
    * selection and the results of the previous document. With `modified` the
@@ -158,7 +165,11 @@ export interface EditorActions {
   reconnect(edgeId: string, end: "from" | "to", target: PortRef): string | null;
   /** Replace a node from a property dialog (one step; value-equal commits are ignored). */
   updateNode(next: Node): void;
-  /** Replace project-level data (information, study settings) from a dialog. */
+  /**
+   * Replace project-level data from a dialog or a page: the information, the
+   * study settings, the operating configurations, the assumptions and notes,
+   * the confirmation. One undo step; a value-equal project is ignored.
+   */
   updateProject(next: Project): void;
   resizeBus(busId: string, next: { x: number; y: number; size: number }): void;
 
@@ -204,15 +215,14 @@ function pruneSelection(selection: SelectionState, project: Project): SelectionS
   return { nodes: toSet(nodes), edges: toSet(edges) };
 }
 
-function sameDiagram(a: Project, b: Project): boolean {
+/** True when two projects hold the same values, key by key: every key of the project counts. */
+function sameProject(a: Project, b: Project): boolean {
   if (a === b) return true;
-  return (
-    (a.nodes === b.nodes || JSON.stringify(a.nodes) === JSON.stringify(b.nodes)) &&
-    (a.edges === b.edges || JSON.stringify(a.edges) === JSON.stringify(b.edges)) &&
-    (a.info === b.info || JSON.stringify(a.info) === JSON.stringify(b.info)) &&
-    (a.study === b.study || JSON.stringify(a.study) === JSON.stringify(b.study)) &&
-    a.schemaVersion === b.schemaVersion
-  );
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Project>;
+  for (const key of keys) {
+    if (a[key] !== b[key] && JSON.stringify(a[key]) !== JSON.stringify(b[key])) return false;
+  }
+  return true;
 }
 
 function pushPast(past: readonly Project[], project: Project): Project[] {
@@ -232,6 +242,7 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
     return {
       project: BOOT_PROJECT,
       defaults: [],
+      catalog: null,
       selection: EMPTY_SELECTION,
       past: [],
       future: [],
@@ -248,8 +259,8 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
       pasteCount: 0,
       ...initial,
 
-      setEngineInfo(defaults, engineVersion) {
-        set({ defaults, engineVersion });
+      setEngineInfo(defaults, engineVersion, catalog) {
+        set(catalog ? { defaults, engineVersion, catalog } : { defaults, engineVersion });
       },
 
       loadProject(project, file, modified = false) {
@@ -318,7 +329,7 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
         const base = state.gestureBase;
         if (!base) return;
         const result = finish ? finish(state.project) : state.project;
-        if (sameDiagram(result, base)) {
+        if (sameProject(result, base)) {
           // Nothing changed (a click, or a drag back to where it started).
           set({ project: base, gestureBase: null });
           return;
@@ -458,7 +469,7 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
 
       updateProject(next) {
         const state = get();
-        if (sameDiagram(next, state.project)) return;
+        if (sameProject(next, state.project)) return;
         state.commit(next);
       },
 

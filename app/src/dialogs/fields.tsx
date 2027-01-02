@@ -2,8 +2,9 @@
 // its control, an optional hint and an inline error message.
 //
 // For every field:
-//  - `field` names the value it edits (the dotted path the engine uses in
-//    `Diagnostic.field`, e.g. "zPercent"); a dialog opened on that field
+//  - `field` names the value it edits: its field path (rules, section 19),
+//    as the engine gives it in `InputRef.path`, e.g. "component.nominalKv"
+//    (see focus.ts for what the path is relative to); a dialog opened on that field
 //    finds it by this name (see `initialFocus` of Dialog)
 //  - `error` is an error the dialog decides (a rule across several fields);
 //    it blocks OK like the field's own errors
@@ -27,7 +28,7 @@ interface CommonFieldProps {
   testId?: string;
   /** Focus this field when the dialog opens. */
   autoFocus?: boolean;
-  /** Dotted path of the value this field edits, as in `Diagnostic.field`. */
+  /** Field path of the value this field edits, as in `InputRef.path` (see focus.ts). */
   field?: string;
   /** Something to check that does not stop the dialog from being confirmed. */
   warning?: string | null;
@@ -117,18 +118,24 @@ function FieldMessages({
 
 // --- layout -----------------------------------------------------------------
 
-/** A titled group of fields. */
+/**
+ * A titled group of fields. `field` anchors the group to a field path (a
+ * list, or an object of several fields): a dialog opened on a path inside it
+ * that has no field of its own lands on the group.
+ */
 export function FieldGroup({
   title,
   description,
+  field,
   children,
 }: {
   title: string;
   description?: ReactNode;
+  field?: string;
   children: ReactNode;
 }) {
   return (
-    <fieldset className="field-group">
+    <fieldset className="field-group" data-field={field}>
       <legend className="field-group-title">{title}</legend>
       {description && <p className="field-group-description">{description}</p>}
       {children}

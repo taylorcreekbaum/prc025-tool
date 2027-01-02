@@ -14,9 +14,11 @@ import {
   BUS_THICKNESS,
   catalogEntry,
   deviceNumbers,
+  portsOf,
   RELAY_NUMBERS_IN_SYMBOL,
   type ComponentOf,
   type ComponentType,
+  type PortDef,
 } from "../model/catalog";
 import type { Rotation } from "../model/geometry";
 
@@ -85,9 +87,11 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
     </>
   ),
 
+  // The lead below the circle is the neutral end of the winding (port `n`).
   syncGenerator: ({ rotation }) => (
     <>
       <Lead x1={20} y1={0} x2={20} y2={6} />
+      <Lead x1={20} y1={38} x2={20} y2={40} />
       <circle className="sym-line" cx={20} cy={22} r={16} />
       <Upright x={20} y={22} rotation={rotation}>
         <Text x={20} y={17.5} size={13}>
@@ -105,6 +109,7 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
       return (
         <>
           <Lead x1={20} y1={0} x2={20} y2={8} />
+          <Lead x1={20} y1={36} x2={20} y2={40} />
           <Upright x={20} y={22} rotation={rotation}>
             <rect className="sym-line" x={6} y={8} width={28} height={28} />
             <path className="sym-hair" d="M6 36 L34 8" />
@@ -118,6 +123,7 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
       return (
         <>
           <Lead x1={20} y1={0} x2={20} y2={8} />
+          <Lead x1={20} y1={36} x2={20} y2={40} />
           <circle className="sym-line" cx={20} cy={22} r={14} />
           <Upright x={20} y={22} rotation={rotation}>
             <path className="sym-line" d={sinePath(20, 22, 16, 3)} />
@@ -129,6 +135,7 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
     return (
       <>
         <Lead x1={20} y1={0} x2={20} y2={8} />
+        <Lead x1={20} y1={36} x2={20} y2={40} />
         <circle className="sym-line" cx={20} cy={22} r={14} />
         <Upright x={20} y={22} rotation={rotation}>
           <path className="sym-line" d="M20 22 L20 12 M20 22 L28.7 27 M20 22 L11.3 27" />
@@ -292,13 +299,15 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
     </>
   ),
 
+  // One lead per input, from its place on the box to the circle.
   relay: ({ component, rotation }) => {
     const numbers = deviceNumbers(component.elements);
     return (
       <>
-        <SignalLead x1={36} y1={20} x2={40} y2={20} />
-        <SignalLead x1={20} y1={36} x2={20} y2={40} />
-        <circle className="sym-line sym-paper" cx={20} cy={20} r={16} />
+        {portsOf(component).map((port) => (
+          <RelayLead key={port.id} port={port} />
+        ))}
+        <circle className="sym-line sym-paper" cx={20} cy={20} r={RELAY_RADIUS} />
         <Upright x={20} y={20} rotation={rotation}>
           <RelayText numbers={numbers} />
         </Upright>
@@ -306,6 +315,24 @@ const SYMBOLS: { [T in ComponentType]: SymbolRenderer<T> } = {
     );
   },
 };
+
+const RELAY_RADIUS = 16;
+
+/** The lead of a relay input: straight in from its place on the box to the circle. */
+function RelayLead({ port }: { port: PortDef }) {
+  const across = port.side === "left" || port.side === "right";
+  // How far from the middle of the box the circle is met, at the height (or width) of the port.
+  const reach = Math.sqrt(Math.max(RELAY_RADIUS ** 2 - ((across ? port.y : port.x) - 20) ** 2, 0));
+  const inner = 20 + (port.side === "right" || port.side === "bottom" ? reach : -reach);
+  return across ? (
+    <SignalLead x1={inner} y1={port.y} x2={port.x} y2={port.y} />
+  ) : (
+    <SignalLead x1={port.x} y1={inner} x2={port.x} y2={port.y} />
+  );
+}
+
+/** Text size in the relay circle: a label of more than three characters (51V-R) is written smaller. */
+const relayTextSize = (label: string, usual: number) => (label.length > 3 ? usual - 2.5 : usual);
 
 /** In the relay circle when it holds more functions than fit: "multifunction device" (IEEE C37.2). */
 export const MULTIFUNCTION_NUMBER = "11";
@@ -325,7 +352,7 @@ function RelayText({ numbers }: { numbers: readonly string[] }) {
   }
   if (numbers.length === 1) {
     return (
-      <Text x={20} y={20} size={12}>
+      <Text x={20} y={20} size={relayTextSize(numbers[0] as string, 12)}>
         {numbers[0]}
       </Text>
     );
@@ -333,10 +360,10 @@ function RelayText({ numbers }: { numbers: readonly string[] }) {
   if (numbers.length <= RELAY_NUMBERS_IN_SYMBOL) {
     return (
       <>
-        <Text x={20} y={14.5} size={10}>
+        <Text x={20} y={14.5} size={relayTextSize(numbers[0] as string, 10)}>
           {numbers[0]}
         </Text>
-        <Text x={20} y={25.5} size={10}>
+        <Text x={20} y={25.5} size={relayTextSize(numbers[1] as string, 10)}>
           {numbers[1]}
         </Text>
       </>

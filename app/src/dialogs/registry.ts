@@ -10,12 +10,23 @@
 // "projectInfo" and "studySettings"; until they are filled the placeholders
 // below are shown. A slot registered under another name with a `button`
 // gets a toolbar button after those two.
+//
+// A project dialog (a page of the study) also says which inputs of the
+// project it holds, as field paths (rules, section 19): `registerProjectPaths`.
+// A diagnostic, a missing input or a value of a result that names such a path
+// opens that dialog on its field (shell/goto.ts).
 import type { ComponentType as ReactComponent, ReactNode } from "react";
 import type { Node, Project } from "../engine/bindings";
 import type { ComponentType } from "../model/catalog";
 import type { DialogFocus } from "../store/ui";
+import { pathAncestors } from "./focus";
 import { GenericDialog } from "./GenericDialog";
-import { ProjectInfoPlaceholder, StudySettingsPlaceholder } from "./placeholders";
+import {
+  BasisRecordPlaceholder,
+  OperatingConfigurationsPlaceholder,
+  ProjectInfoPlaceholder,
+  StudySettingsPlaceholder,
+} from "./placeholders";
 
 /**
  * Props of every component property dialog.
@@ -48,7 +59,7 @@ export interface ProjectDialogProps {
   project: Project;
   /** Where to put the focus when the dialog opens (see `ComponentDialogProps.focus`). */
   focus?: DialogFocus;
-  /** Commit the next project (only `info` and `study` are expected to change). */
+  /** Commit the next project: the part of it this dialog holds changed, the rest as given. One undo step. */
   onCommit(next: Project): void;
   onClose(): void;
 }
@@ -72,9 +83,25 @@ export interface ProjectDialogEntry {
 
 const componentDialogs = new Map<ComponentType, ComponentDialog>();
 
+/** Slot of the page of the operating configurations (rules, section 7). */
+export const OPERATING_CONFIGURATIONS_SLOT = "operatingConfigurations";
+/** Slot of the page of the basis record: the assumptions and notes of the user (rules, section 22.4). */
+export const BASIS_RECORD_SLOT = "basisRecord";
+
 const projectDialogs = new Map<string, ProjectDialogEntry>([
   ["projectInfo", { slot: "projectInfo", dialog: ProjectInfoPlaceholder }],
   ["studySettings", { slot: "studySettings", dialog: StudySettingsPlaceholder }],
+  [OPERATING_CONFIGURATIONS_SLOT, { slot: OPERATING_CONFIGURATIONS_SLOT, dialog: OperatingConfigurationsPlaceholder }],
+  [BASIS_RECORD_SLOT, { slot: BASIS_RECORD_SLOT, dialog: BasisRecordPlaceholder }],
+]);
+
+/** Field path on the project -> slot of the dialog that holds the inputs at and below it. */
+const projectPaths = new Map<string, string>([
+  ["info", "projectInfo"],
+  ["study", "studySettings"],
+  ["operatingConfigurations", OPERATING_CONFIGURATIONS_SLOT],
+  ["assumptions", BASIS_RECORD_SLOT],
+  ["basisNotes", BASIS_RECORD_SLOT],
 ]);
 
 const FIXED_SLOTS: ReadonlySet<string> = new Set<ProjectDialogSlot>(["projectInfo", "studySettings"]);
@@ -105,6 +132,31 @@ export function registerProjectDialog(slot: string, dialog: ProjectDialog, butto
   projectDialogs.set(slot, { slot, dialog, button });
   extraSlots = [...projectDialogs.values()].filter((entry) => !FIXED_SLOTS.has(entry.slot) && entry.button);
   for (const listener of listeners) listener();
+}
+
+/**
+ * Say which inputs of the project the dialog of `slot` holds: field paths
+ * (rules, section 19, target `project`), each standing for itself and for
+ * everything below it (`operatingConfigurations` covers
+ * `operatingConfigurations.changes[2].realPower[0].mw`). A path registered
+ * before goes to the new slot. Inside the dialog every field carries its own
+ * path (`field` of the form fields, see focus.ts).
+ */
+export function registerProjectPaths(slot: string, paths: readonly string[]): void {
+  for (const path of paths) projectPaths.set(path, slot);
+}
+
+/**
+ * The slot of the dialog that holds the input at a field path of the
+ * project: the one registered for the path or for the nearest path it lies
+ * within. `undefined` when no dialog holds it.
+ */
+export function projectSlotForPath(path: string): string | undefined {
+  for (const candidate of pathAncestors(path)) {
+    const slot = projectPaths.get(candidate);
+    if (slot !== undefined) return slot;
+  }
+  return undefined;
 }
 
 /** The dialog registered for a slot, or `undefined` for a name nothing was registered under. */

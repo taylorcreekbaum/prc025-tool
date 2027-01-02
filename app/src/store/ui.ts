@@ -10,13 +10,19 @@ export type Theme = "light" | "dark";
 
 /**
  * Where a dialog puts the keyboard focus when it opens, so that a finding in
- * the results can lead straight to the value it is about. The names follow
- * `Diagnostic` of the engine.
+ * the results can lead straight to the value it is about (shell/goto.ts).
+ * The names follow `InputRef` of the engine.
  */
 export interface DialogFocus {
-  /** Dotted field path on the component (e.g. `zPercent`), matched against the `field` of the dialog's inputs. */
+  /**
+   * Field path (rules, section 19), matched against the `field` of the
+   * dialog's inputs: on the node in a component dialog
+   * (`component.nominalKv`), on the protective element when `elementId` is
+   * given (`function.pickup`), on the project in a project dialog
+   * (`study.capabilitySum`).
+   */
   field?: string;
-  /** Protection element inside a relay the field belongs to. */
+  /** Protective element of the relay or trip unit the path is on. */
   elementId?: string;
   /** Id of the tab to show first, when no field is named or the field is not found. */
   tab?: string;
@@ -36,12 +42,28 @@ export interface PromptButton {
   primary?: boolean;
 }
 
+/** One entry of a list shown in a message box (what a file held that the user should know about). */
+export interface PromptItem {
+  /** What kind of entry this is, in a word or two ("Converted", "Not read"). */
+  kind: string;
+  /** Where in the file or the project it is, as a path; "" when it has no place. */
+  path: string;
+  message: string;
+}
+
 /** A message box with a few buttons (unsaved changes, errors, restore draft). */
 export interface PromptRequest {
   title: string;
   message: string;
   /** Extra text shown in a monospace block (an engine message, a file name). */
   detail?: string;
+  /** A list the user can read through and copy (the report of a file that was opened). */
+  items?: readonly PromptItem[];
+  /**
+   * Text a "Copy" button puts on the clipboard: the message with its detail
+   * or its list, as plain text. The button is shown when this is given.
+   */
+  copyText?: string;
   tone?: "info" | "error";
   buttons: PromptButton[];
   /** Button id reported when the box is dismissed with Escape. */

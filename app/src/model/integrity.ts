@@ -1,17 +1,19 @@
 // Structural check of a project that came from a file.
 //
-// The engine accepts any file whose fields have the right types; it does not
-// check that the diagram hangs together. A hand-edited file (or one written
-// by another tool) can therefore name a component twice, wire a terminal
-// that does not exist, or leave names empty. The canvas cannot show such
-// data as written, so it is put right when the file is opened and the user
-// is told what changed. Nothing the interface itself writes needs repair.
+// The loader of the engine reads the file: it migrates an older format,
+// refuses values of the wrong type, and brings the display values it cannot
+// read to their defaults (rules, section 20.2). It does not check that the
+// diagram hangs together. A hand-edited file (or one written by another
+// tool) can therefore name a component twice, wire a terminal that does not
+// exist, or leave names empty. The canvas cannot show such data as written,
+// so it is put right when the file is opened and the user is told what
+// changed, in the same list as the loader's own report. Nothing the
+// interface itself writes needs repair.
 import type { Edge, Node, Project, ProtectionElement } from "../engine/bindings";
 import { BUS_DEFAULT_LENGTH, BUS_MIN_LENGTH } from "./catalog";
-import { indexNodes, isBus, normalizeRotation, portKindOf } from "./geometry";
+import { indexNodes, isBus, portKindOf } from "./geometry";
 import { EDGE_ID_PREFIX, ELEMENT_ID_PREFIX, NODE_ID_PREFIX, uniqueId } from "./ids";
 import { nextName } from "./naming";
-import { detachReferences } from "./ops";
 import { checkConnection } from "./rules";
 
 export interface IntegrityReport {
@@ -38,39 +40,29 @@ function named(names: readonly string[]): string {
  *
  * - a component or wire id used twice: the later one gets a new id (wires
  *   that name the id stay on the first component);
- * - a wire to a component or terminal that does not exist: removed;
+ * - a wire to a component or terminal that does not exist: removed (the
+ *   terminals of a relay are its inputs; every port name is a terminal of a
+ *   bus);
  * - a wire whose kind disagrees with the two terminals it joins: corrected;
- * - a rotation that is not 0, 90, 180 or 270: set to the nearest of them;
  * - a bus with an impossible length: reset to the default length;
  * - a component without a name: named with the next free number;
  * - a protection element id used twice, in one relay or trip unit or in two:
  *   the later one gets a new id (results and findings name an element by
- *   its id, so two with the same id could not be told apart);
- * - a protection element that names a CT or VT that does not exist: cleared;
- * - a file format version below `currentSchemaVersion` (when that is given):
- *   set to it. The engine has read the file as the current format and leaves
- *   the number as it found it, so without this the file would be saved again
- *   under a version number that does not describe it.
+ *   its id, so two with the same id could not be told apart).
  *
  * Reported but left alone: names used more than once, wires the connection
  * rules would refuse, and components that lie exactly on top of each other.
+ *
+ * The format version and the rotation of a symbol are the loader's: it
+ * returns the project at the current version with every rotation a quarter
+ * turn, and reports what it changed.
  */
-export function checkProjectIntegrity(project: Project, currentSchemaVersion?: number): IntegrityReport {
+export function checkProjectIntegrity(project: Project): IntegrityReport {
   const repairs: string[] = [];
   const warnings: string[] = [];
   let nodes: Node[] = [...project.nodes];
   let edges: Edge[] = [...project.edges];
   let changed = false;
-  let schemaVersion = project.schemaVersion;
-
-  // --- file format version -------------------------------------------------------
-  if (currentSchemaVersion !== undefined && schemaVersion < currentSchemaVersion) {
-    changed = true;
-    repairs.push(
-      `Set the file format version to ${currentSchemaVersion}. The file said version ${schemaVersion}; it was read as version ${currentSchemaVersion}.`,
-    );
-    schemaVersion = currentSchemaVersion;
-  }
 
   const ids = new Set<string>();
   for (const node of nodes) ids.add(node.id);
@@ -96,29 +88,16 @@ export function checkProjectIntegrity(project: Project, currentSchemaVersion?: n
     }
   }
 
-  // --- rotation, bus length, names -----------------------------------------------
+  // --- bus length, names ---------------------------------------------------------
   {
-    const turned: string[] = [];
     const resized: string[] = [];
     nodes = nodes.map((node) => {
-      let next = node;
-      const rotation = normalizeRotation(node.rotation);
-      if (rotation !== node.rotation) {
-        turned.push(node.name);
-        next = { ...next, rotation };
-      }
       if (isBus(node) && node.size != null && !(Number.isFinite(node.size) && node.size >= BUS_MIN_LENGTH)) {
         resized.push(node.name);
-        next = { ...next, size: BUS_DEFAULT_LENGTH };
+        return { ...node, size: BUS_DEFAULT_LENGTH };
       }
-      return next;
+      return node;
     });
-    if (turned.length > 0) {
-      changed = true;
-      repairs.push(
-        `Set the rotation of ${count(turned.length, "component", "components")} to a multiple of 90 degrees${named(turned)}.`,
-      );
-    }
     if (resized.length > 0) {
       changed = true;
       repairs.push(`Reset the length of ${count(resized.length, "bus", "buses")} that had an impossible length${named(resized)}.`);
@@ -231,24 +210,7 @@ export function checkProjectIntegrity(project: Project, currentSchemaVersion?: n
     }
   }
 
-  // --- CT / VT references of protection elements ---------------------------------
-  {
-    const dangling: string[] = [];
-    const missing = (id: string) => !byId.has(id);
-    nodes = nodes.map((node) => {
-      const next = detachReferences(node, missing);
-      if (next !== node) dangling.push(node.name);
-      return next;
-    });
-    if (dangling.length > 0) {
-      changed = true;
-      repairs.push(
-        `Cleared references to a CT or VT that does not exist in ${count(dangling.length, "component", "components")}${named(dangling)}.`,
-      );
-    }
-  }
-
-  const result: Project = changed ? { ...project, schemaVersion, nodes, edges } : project;
+  const result: Project = changed ? { ...project, nodes, edges } : project;
 
   // --- left alone, but reported --------------------------------------------------
   {

@@ -1,16 +1,29 @@
-// Component catalogue: one table drives the palette, symbols, ports, naming
-// and diagram labels. Adding a component kind means adding one entry here
-// and one symbol in canvas/symbols.tsx (both are typed as records over every
+// The drawing table of the component kinds: one entry per kind drives the
+// palette, the symbol box, the terminals on the symbol, the naming and the
+// lines of the name tag. Adding a kind means adding one entry here and one
+// symbol in canvas/symbols.tsx (both are typed as records over every
 // `Component` type, so the compiler points at what is missing).
+//
+// What is not here is the engine's: the kinds themselves and their default
+// values (`default_components_json`, in the editor store), the description
+// of every numeric field and its unit, and the protective elements with
+// their labels (the catalogue, through model/reference.ts). This table holds
+// only what the engine does not describe and a drawing needs: where a
+// terminal sits on the symbol, how large the symbol is, in which group of the
+// palette it stands, and the short words of the name tag. The names of the
+// kinds and of the values of an enumeration (transformer role, technology)
+// are written here too, because the catalogue of the engine has none.
 import type {
   AsyncTechnology,
   Component,
   ElementFunction,
   ProtectionElement,
   ReactiveKind,
+  RelayInput,
   TransformerRole,
 } from "../engine/bindings";
 import { formatNumber as n, isSet, joinParts, lines } from "./format";
+import { fieldUnit, templateOf } from "./reference";
 
 export type ComponentType = Component["type"];
 export type ComponentOf<T extends ComponentType> = Extract<Component, { type: T }>;
@@ -29,6 +42,11 @@ export interface PortDef {
   side: Side;
   /** Accessible name, e.g. "High-voltage terminal". */
   label: string;
+  /**
+   * True for a terminal that is wired only by drawing a wire to it: a
+   * component dropped beside another one is never connected through it.
+   */
+  manual?: boolean;
 }
 
 export type PaletteGroupId = "sources" | "network" | "loads" | "instruments" | "protection";
@@ -44,7 +62,10 @@ export interface CatalogEntry<T extends ComponentType = ComponentType> {
   prefix: string;
   /** Symbol size at rotation 0, multiples of the 10 px grid. */
   size: { w: number; h: number };
-  /** Ports at rotation 0. Empty for the bus, whose whole bar is one zone. */
+  /**
+   * Ports at rotation 0. Empty for the bus, whose whole bar is one zone, and
+   * for the relay, whose ports are its inputs (`portsOf`).
+   */
   ports: readonly PortDef[];
   /** Bus only: the whole bar accepts connections (ports p0, p1, ...). */
   busZone?: boolean;
@@ -81,6 +102,8 @@ const signal = (id: string, x: number, y: number, side: Side, label: string): Po
   side,
   label,
 });
+/** The neutral end of the winding of a generating unit: only a neutral-side CT is wired to it, by hand. */
+const neutral = (x: number, y: number): PortDef => ({ ...power("n", x, y, "bottom", "Neutral end of the winding"), manual: true });
 
 export const ASYNC_TECHNOLOGY_LABELS: Record<AsyncTechnology, string> = {
   windType1: "Wind type 1",
@@ -104,45 +127,34 @@ export const TRANSFORMER_ROLE_LABELS: Record<TransformerRole, string> = {
   gsu: "GSU",
   uat: "UAT",
   collector: "Collector",
+  interconnection: "Interconnection",
   other: "Other",
 };
 
-const kv = (value: number | null) => (isSet(value) ? `${n(value)} kV` : null);
-const mva = (value: number | null) => (isSet(value) ? `${n(value)} MVA` : null);
+/** A value with the unit the engine prints next to its field, e.g. "13.8 kV". `null` when not entered. */
+function valued(value: number | null, type: ComponentType, path: string): string | null {
+  if (!isSet(value)) return null;
+  const unit = fieldUnit("node", type, path);
+  return unit ? `${n(value)} ${unit}` : n(value);
+}
 
-function kvPair(...values: Array<number | null>): string | null {
+/** Several values of one unit, e.g. "345/13.8 kV": those entered, in order. `null` when none is. */
+function valuedList(values: ReadonlyArray<number | null>, type: ComponentType, path: string): string | null {
   const present = values.filter(isSet);
-  return present.length > 0 ? `${present.map((value) => n(value)).join("/")} kV` : null;
+  if (present.length === 0) return null;
+  const unit = fieldUnit("node", type, path);
+  const text = present.map((value) => n(value)).join("/");
+  return unit ? `${text} ${unit}` : text;
 }
 
 /**
- * ANSI device function number of a protective element, as shown in the relay
- * circle: 21, 50, 51, 51V, 67 (trip unit stages: L, S, I).
+ * The label of a protective element as written in the relay circle: the
+ * label the engine gives the element of this function (21, 50, 51, 51V-R,
+ * 51V-C; the stages of a trip unit: L, S, I). "" for a function the engine
+ * has no template for.
  */
 export function deviceNumber(fn: ElementFunction): string {
-  switch (fn.type) {
-    case "distance":
-      return "21";
-    case "voltageRestrained":
-    case "voltageControlled":
-      return "51V";
-    case "overcurrent":
-      switch (fn.kind) {
-        case "instantaneous50":
-          return "50";
-        case "time51":
-          return "51";
-        case "directionalInstantaneous67":
-        case "directionalTime67":
-          return "67";
-        case "tripUnitLongTime":
-          return "L";
-        case "tripUnitShortTime":
-          return "S";
-        case "tripUnitInstantaneous":
-          return "I";
-      }
-  }
+  return templateOf(fn)?.label ?? "";
 }
 
 /**
@@ -171,7 +183,10 @@ export function relayMakerLine(manufacturer: string, model: string): string | nu
 /** Distinct device numbers of the enabled elements, numbers first, ascending. */
 export function deviceNumbers(elements: readonly ProtectionElement[]): string[] {
   const seen = new Set<string>();
-  for (const element of elements) if (element.enabled) seen.add(deviceNumber(element.function));
+  for (const element of elements) {
+    const number = element.enabled ? deviceNumber(element.function) : "";
+    if (number !== "") seen.add(number);
+  }
   return [...seen].sort((a, b) => {
     const na = Number.parseInt(a, 10);
     const nb = Number.parseInt(b, 10);
@@ -192,7 +207,7 @@ export const CATALOG: Catalog = {
     prefix: "GRID",
     size: { w: 40, h: 40 },
     ports: [power("t", 20, 40, "bottom", "Terminal")],
-    summary: (c) => lines(2, kv(c.nominalKv)),
+    summary: (c) => lines(2, valued(c.nominalKv, "grid", "component.nominalKv")),
   },
   syncGenerator: {
     type: "syncGenerator",
@@ -201,13 +216,16 @@ export const CATALOG: Catalog = {
     group: "sources",
     prefix: "G",
     size: { w: 40, h: 40 },
-    ports: [power("t", 20, 0, "top", "Terminal")],
+    ports: [power("t", 20, 0, "top", "Terminal"), neutral(20, 40)],
     summary: (c) =>
       lines(
         2,
-        joinParts(mva(c.nameplateMva), kv(c.ratedKv)),
         joinParts(
-          isSet(c.electedMw ?? c.grossMwReported) ? `${n((c.electedMw ?? c.grossMwReported) as number)} MW` : null,
+          valued(c.nameplateMva, "syncGenerator", "component.nameplateMva"),
+          valued(c.ratedKv, "syncGenerator", "component.ratedKv"),
+        ),
+        joinParts(
+          valued(c.grossMwReported, "syncGenerator", "component.grossMwReported"),
           isSet(c.ratedPf) ? `pf ${n(c.ratedPf)}` : null,
         ),
       ),
@@ -219,16 +237,18 @@ export const CATALOG: Catalog = {
     group: "sources",
     prefix: "IBR",
     size: { w: 40, h: 40 },
-    ports: [power("t", 20, 0, "top", "Terminal")],
-    summary: (c) =>
-      lines(
+    ports: [power("t", 20, 0, "top", "Terminal"), neutral(20, 40)],
+    summary: (c) => {
+      const rating = valued(c.unitMva, "asyncResource", "component.unitMva");
+      return lines(
         2,
         joinParts(
-          isSet(c.unitMva) ? `${c.unitCount > 1 ? `${c.unitCount} x ` : ""}${n(c.unitMva)} MVA` : null,
-          kv(c.ratedKv),
+          rating !== null && isSet(c.unitCount) && c.unitCount > 1 ? `${n(c.unitCount)} x ${rating}` : rating,
+          valued(c.ratedKv, "asyncResource", "component.ratedKv"),
         ),
         ASYNC_TECHNOLOGY_LABELS[c.technology],
-      ),
+      );
+    },
   },
   bus: {
     type: "bus",
@@ -239,7 +259,7 @@ export const CATALOG: Catalog = {
     size: { w: BUS_DEFAULT_LENGTH, h: BUS_THICKNESS },
     ports: [],
     busZone: true,
-    summary: (c) => lines(2, kv(c.nominalKv)),
+    summary: (c) => lines(2, valued(c.nominalKv, "bus", "component.nominalKv")),
   },
   line: {
     type: "line",
@@ -250,12 +270,12 @@ export const CATALOG: Catalog = {
     size: { w: 20, h: 60 },
     ports: [power("a", 10, 0, "top", "Terminal A"), power("b", 10, 60, "bottom", "Terminal B")],
     series: ["a", "b"],
-    summary: (c) => lines(2, joinParts(kv(c.nominalKv), c.length.trim() || null)),
+    summary: (c) => lines(2, joinParts(valued(c.nominalKv, "line", "component.nominalKv"), c.length.trim() || null)),
   },
   transformer2W: {
     type: "transformer2W",
     label: "Two-winding transformer",
-    description: "Two-winding transformer (GSU, unit auxiliary, collector or other)",
+    description: "Two-winding transformer",
     group: "network",
     prefix: "T",
     size: { w: 40, h: 60 },
@@ -264,12 +284,24 @@ export const CATALOG: Catalog = {
       power("lv", 20, 60, "bottom", "Low-voltage terminal"),
     ],
     series: ["hv", "lv"],
-    summary: (c) =>
-      lines(
+    summary: (c) => {
+      const entry = c.impedance.entry;
+      const impedance =
+        entry.type === "rAndX"
+          ? valued(entry.xPercent, "transformer2W", "component.impedance.entry.xPercent")
+          : valued(entry.zPercent, "transformer2W", "component.impedance.entry.zPercent");
+      return lines(
         2,
-        joinParts(mva(c.maxMva ?? c.baseMva), kvPair(c.hvKv, c.lvKv)),
-        joinParts(TRANSFORMER_ROLE_LABELS[c.role], isSet(c.zPercent) ? `Z ${n(c.zPercent)} %` : null),
-      ),
+        joinParts(
+          valued(c.maxMva, "transformer2W", "component.maxMva"),
+          valuedList([c.hvKv, c.lvKv], "transformer2W", "component.hvKv"),
+        ),
+        joinParts(
+          c.role ? TRANSFORMER_ROLE_LABELS[c.role] : null,
+          impedance !== null ? `${entry.type === "rAndX" ? "X" : "Z"} ${impedance}` : null,
+        ),
+      );
+    },
   },
   transformer3W: {
     type: "transformer3W",
@@ -284,7 +316,12 @@ export const CATALOG: Catalog = {
       power("w3", 40, 60, "bottom", "Winding 3 terminal"),
     ],
     summary: (c) =>
-      lines(2, joinParts(mva(c.maxMva), kvPair(c.w1Kv, c.w2Kv, c.w3Kv)), TRANSFORMER_ROLE_LABELS[c.role]),
+      lines(
+        3,
+        valuedList([c.w1.maxMva, c.w2.maxMva, c.w3.maxMva], "transformer3W", "component.w1.maxMva"),
+        valuedList([c.w1.ratedKv, c.w2.ratedKv, c.w3.ratedKv], "transformer3W", "component.w1.ratedKv"),
+        c.role ? TRANSFORMER_ROLE_LABELS[c.role] : null,
+      ),
   },
   breaker: {
     type: "breaker",
@@ -300,7 +337,7 @@ export const CATALOG: Catalog = {
         2,
         c.normallyOpen ? "N.O." : null,
         c.tripUnit
-          ? joinParts("Trip unit", isSet(c.tripUnit.sensorA) ? `${n(c.tripUnit.sensorA)} A` : null)
+          ? joinParts("Trip unit", valued(c.tripUnit.sensorA, "breaker", "component.tripUnit.sensorA"))
           : null,
       ),
   },
@@ -312,7 +349,7 @@ export const CATALOG: Catalog = {
     prefix: "LD",
     size: { w: 20, h: 40 },
     ports: [power("t", 10, 0, "top", "Terminal")],
-    summary: (c) => lines(2, mva(c.mva)),
+    summary: (c) => lines(2, valued(c.mva, "load", "component.mva")),
   },
   reactiveDevice: {
     type: "reactiveDevice",
@@ -325,7 +362,7 @@ export const CATALOG: Catalog = {
     summary: (c) =>
       lines(
         2,
-        isSet(c.ratedMvar) ? `${n(c.ratedMvar)} Mvar` : null,
+        valued(c.ratedMvar, "reactiveDevice", "component.ratedMvar"),
         c.kind === "capacitorBank" ? null : REACTIVE_KIND_LABELS[c.kind],
       ),
   },
@@ -342,12 +379,11 @@ export const CATALOG: Catalog = {
       signal("s", 0, 20, "left", "Secondary (to relay current input)"),
     ],
     series: ["a", "b"],
-    summary: (c) =>
-      lines(
-        2,
-        isSet(c.primaryA) ? `${n(c.primaryA)}/${isSet(c.secondaryA) ? n(c.secondaryA) : "?"} A` : null,
-        c.connection === "delta" ? "Delta" : null,
-      ),
+    summary: (c) => {
+      const unit = fieldUnit("node", "ct", "component.primaryA");
+      const ratio = isSet(c.primaryA) ? `${n(c.primaryA)}/${isSet(c.secondaryA) ? n(c.secondaryA) : "?"}` : null;
+      return lines(2, ratio !== null && unit ? `${ratio} ${unit}` : ratio, c.connection === "delta" ? "Delta" : null);
+    },
   },
   vt: {
     type: "vt",
@@ -370,14 +406,12 @@ export const CATALOG: Catalog = {
   relay: {
     type: "relay",
     label: "Relay",
-    description: "Protective relay with load-responsive elements (21, 50, 51, 51V, 67)",
+    description: "Protective relay with its load-responsive elements",
     group: "protection",
     prefix: "R",
     size: { w: 40, h: 40 },
-    ports: [
-      signal("i", 40, 20, "right", "Current input (from CT)"),
-      signal("v", 20, 40, "bottom", "Voltage input (from VT)"),
-    ],
+    // The ports of a relay are its inputs: see `portsOf`.
+    ports: [],
     summary: (c) => {
       const count = c.elements.length;
       // The circle holds two device numbers; a relay with more shows "11"
@@ -409,6 +443,62 @@ export const PALETTE: readonly PaletteGroup[] = [
 ];
 
 export const COMPONENT_TYPES = Object.keys(CATALOG) as ComponentType[];
+
+/** Places along one side of the relay symbol, on the grid: one, two or three inputs. */
+function spread(count: number): number[] {
+  return count <= 1 ? [20] : count === 2 ? [10, 30] : [10, 20, 30];
+}
+
+/** How many inputs of one type a side of the relay symbol takes. */
+const RELAY_INPUTS_PER_SIDE = 3;
+
+/**
+ * Where the inputs of a relay sit on its symbol. The inputs are the ports
+ * (the port name is the id of the input). Current inputs stand on the right
+ * side, from the top in the order of the relay; a fourth to sixth stand on
+ * the left side. Voltage inputs stand at the bottom from the left, a fourth
+ * to sixth at the top. Further inputs of a type share the last place: they
+ * are wired from the keyboard (C) or after turning the relay.
+ */
+function relayPorts(inputs: readonly RelayInput[]): PortDef[] {
+  const ports: PortDef[] = [];
+  const place = (type: "current" | "voltage") => {
+    const ofType = inputs.filter((input) => input.config.type === type);
+    const first = spread(Math.min(ofType.length, RELAY_INPUTS_PER_SIDE));
+    const second = spread(Math.min(Math.max(ofType.length - RELAY_INPUTS_PER_SIDE, 0), RELAY_INPUTS_PER_SIDE));
+    ofType.forEach((input, index) => {
+      const onFirst = index < RELAY_INPUTS_PER_SIDE;
+      const along = onFirst
+        ? (first[index] as number)
+        : (second[Math.min(index - RELAY_INPUTS_PER_SIDE, second.length - 1)] as number);
+      const name = input.label.trim() || input.id;
+      ports.push(
+        type === "current"
+          ? signal(input.id, onFirst ? 40 : 0, along, onFirst ? "right" : "left", `Current input ${name} (from CT)`)
+          : signal(input.id, along, onFirst ? 40 : 0, onFirst ? "bottom" : "top", `Voltage input ${name} (from VT)`),
+      );
+    });
+  };
+  place("current");
+  place("voltage");
+  return ports;
+}
+
+const relayPortCache = new WeakMap<readonly RelayInput[], readonly PortDef[]>();
+
+/**
+ * The ports of a component at rotation 0: those of its kind, and for a relay
+ * one signal port per input. Empty for a bus.
+ */
+export function portsOf(component: Component): readonly PortDef[] {
+  if (component.type !== "relay") return CATALOG[component.type].ports;
+  let ports = relayPortCache.get(component.inputs);
+  if (!ports) {
+    ports = relayPorts(component.inputs);
+    relayPortCache.set(component.inputs, ports);
+  }
+  return ports;
+}
 
 export function catalogEntry(type: ComponentType): CatalogEntry {
   return CATALOG[type] as CatalogEntry;

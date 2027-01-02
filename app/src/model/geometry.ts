@@ -13,8 +13,8 @@ import {
   BUS_DEFAULT_LENGTH,
   BUS_MIN_LENGTH,
   BUS_THICKNESS,
-  BUS_ZONE,
   catalogEntry,
+  portsOf,
   type PortDef,
   type PortKind,
   type Side,
@@ -49,6 +49,8 @@ export interface PortGeom {
   y: number;
   side: Side;
   label: string;
+  /** True for a terminal that is wired only by drawing a wire to it (see `PortDef.manual`). */
+  manual?: boolean;
 }
 
 const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
@@ -133,25 +135,25 @@ function rotatePort(port: PortDef, base: Size, rotation: Rotation): PortGeom {
     y: position.y,
     side: rotateSide(port.side, rotation),
     label: port.label,
+    manual: port.manual,
   };
 }
 
 /** Ports of a placed node, rotated with the symbol. Empty for a bus. */
 export function nodePorts(node: Node): PortGeom[] {
-  const entry = catalogEntry(node.component.type);
+  const size = catalogEntry(node.component.type).size;
   const rotation = normalizeRotation(node.rotation);
-  return entry.ports.map((port) => rotatePort(port, entry.size, rotation));
+  return portsOf(node.component).map((port) => rotatePort(port, size, rotation));
 }
 
-/** True for a stored bus port name (`p0`, `p1`, ...) or the bus zone handle. */
-export function isBusPortName(port: string): boolean {
-  return port === BUS_ZONE || /^p\d+$/.test(port);
-}
-
-/** Kind of a port on a node, or `null` when the node has no such port. */
+/**
+ * Kind of a port on a node, or `null` when the node has no such port. Every
+ * port name is a port of a bus (its names are opaque, and all are the one
+ * electrical node); the ports of a relay are the ids of its inputs.
+ */
 export function portKindOf(node: Node, port: string): PortKind | null {
-  if (isBus(node)) return isBusPortName(port) ? "power" : null;
-  return catalogEntry(node.component.type).ports.find((p) => p.id === port)?.kind ?? null;
+  if (isBus(node)) return "power";
+  return portsOf(node.component).find((p) => p.id === port)?.kind ?? null;
 }
 
 /** The bar as a segment between the two ends of its centre line. */
@@ -204,10 +206,7 @@ export function pointOnBus(bus: Node, point: Point, tolerance: number = BUS_THIC
  * nearest to `toward` (its centre when not given).
  */
 export function portAnchor(node: Node, port: string, toward?: Point): Anchor | null {
-  if (isBus(node)) {
-    if (!isBusPortName(port)) return null;
-    return busAnchor(node, toward ?? nodeCenter(node));
-  }
+  if (isBus(node)) return busAnchor(node, toward ?? nodeCenter(node));
   const geom = nodePorts(node).find((p) => p.id === port);
   if (!geom) return null;
   return { x: node.x + geom.x, y: node.y + geom.y, side: geom.side };

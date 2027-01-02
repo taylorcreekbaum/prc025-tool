@@ -39,16 +39,17 @@ export interface DialogTab {
 /** Where the focus goes when the dialog opens (see `DialogFocus` in store/ui.ts, and focus.ts for the search). */
 export interface DialogInitialFocus {
   /**
-   * `field` of an input inside the dialog (the `data-field` attribute the
-   * form fields set): the dotted path on the component, as the engine gives
-   * it in a finding.
+   * Field path (rules, section 19) of an input inside the dialog, as the
+   * engine gives it in `InputRef.path`: the `data-field` attribute the form
+   * fields set. When no field is anchored to the path itself, the nearest
+   * anchor the path lies within gets the focus.
    */
   field?: string;
   /**
-   * Look for `field` first in the part of the dialog marked
-   * `data-element="<id>"`; there a field may also be marked with its path
-   * within the element. Without `field`, or when the field is not there, the
-   * first control of that part gets the focus.
+   * The protective element the path is on: the field is looked for in the
+   * part of the dialog marked `data-element="<id>"`. Without `field`, or
+   * when the field is not there, the first control of that part gets the
+   * focus.
    */
   elementId?: string;
   /** Tab to show first when no field is named or the field is not found. */
@@ -182,8 +183,10 @@ export function invalidMessage(
 }
 
 function focusField(element: HTMLElement): void {
-  element.focus();
-  if (element instanceof HTMLInputElement && element.type === "text") element.select();
+  // A path can be anchored on a group (a list, an entry): its first control takes the focus.
+  const target = element.matches(FOCUSABLE) ? element : (element.querySelector<HTMLElement>(FOCUSABLE) ?? element);
+  target.focus();
+  if (target instanceof HTMLInputElement && target.type === "text") target.select();
 }
 
 export function Dialog({

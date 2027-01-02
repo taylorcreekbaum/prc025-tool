@@ -2,8 +2,9 @@
 // are refused) and again by the store when the connection is made.
 //
 //  - power connects to power
-//  - a CT or VT signal port connects only to a relay input:
-//    CT `s` -> relay `i`, VT `s` -> relay `v`
+//  - a CT or VT secondary connects only to an input of a relay: a CT to a
+//    current input, a VT to a voltage input (the ports of a relay are its
+//    inputs, `Relay.inputs`)
 //  - no connection from a component to itself
 //  - no second wire between the same two ports (every port of a bus counts
 //    as the same port: a bus is one electrical node)
@@ -63,13 +64,16 @@ export function checkConnection(
     if (!relayEnd || source.component.type === "relay") {
       return refuse("A CT or VT secondary connects only to a relay input.");
     }
-    const expected = source.component.type === "ct" ? "i" : source.component.type === "vt" ? "v" : null;
+    const expected = source.component.type === "ct" ? "current" : source.component.type === "vt" ? "voltage" : null;
     if (!expected) return refuse("Only CT and VT secondaries connect to relay inputs.");
-    if (relayEnd.port !== expected) {
+    const relay = relayEnd === from ? a : b;
+    const input =
+      relay.component.type === "relay" ? relay.component.inputs.find((candidate) => candidate.id === relayEnd.port) : null;
+    if (input?.config.type !== expected) {
       return refuse(
-        expected === "i"
-          ? "A CT secondary connects to the relay current input."
-          : "A VT secondary connects to the relay voltage input.",
+        expected === "current"
+          ? "A CT secondary connects to a current input of the relay."
+          : "A VT secondary connects to a voltage input of the relay.",
       );
     }
     first = sourceEnd;
