@@ -85,6 +85,7 @@ export const MARK_RULES = `
 .plot-title-text{fill:${v("ink")};font-size:12px;font-weight:600}
 .plot-caption-text{fill:${v("ink-muted")};font-size:11px}
 .plot-key-text{fill:${v("ink")};font-size:11px}
+.plot-key-neutral{fill:none;stroke:${v("ink-muted")};stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .plot-label{fill:${v("ink")};font-size:11px;font-weight:600;stroke:${v("surface")};stroke-width:3;stroke-linejoin:round;paint-order:stroke}
 .plot-label.is-dimmed{font-weight:400}
 .plot-highlight{fill:none;stroke:${v("focus")};stroke-width:2}
