@@ -3131,7 +3131,7 @@
    "offset_convention": "G60 [M1]. No diameter and no offset setting. DIR = Forward: the zone is drawn as a circle through the origin whose diameter is the reach arrow REACH at the angle RCA (Figure 5-100, PDF 384); offset zero. DIR = Reverse: the same, shifted 180 deg from RCA. REV REACH and REV REACH RCA do not apply to Forward and Reverse zones (PDF 386). DIR = Non-directional: the mho becomes an offset mho whose reverse reach is set independently and whose directional characteristics are removed (PDF 383); Figure 5-101 (PDF 384) draws a circle enclosing the origin whose diameter runs from the tip of the reverse reach arrow to the tip of the forward reach arrow. Forward end: REACH at RCA. Reverse end: REV REACH (0.02 to 500.00 ohms, default 2.00) at its own angle REV REACH RCA (30 to 90 deg, default 85), which the figure marks between the negative R axis and the reverse reach arrow, that is the point REV REACH at (REV REACH RCA + 180 deg). The figures are drawn with COMP LIMIT = 90 deg and, for the non-directional zone, with RCA and REV REACH RCA that look equal; the manual prints no rule for unequal angles beyond 'diameter between the two tips'.",
    "angle_setting": "G60 [M1], all 30 to 90 deg in steps of 1 (PDF 383): PHS DIST Z1 RCA, characteristic angle of the zone and angle of the reach impedance, default 85 deg; PHS DIST Z1 COMP LIMIT, comparator limit angle, default 90 deg: below 90 deg it produces the lens, and the same limit applies to the mho comparator and to the supervising reactance comparator (PDF 387); PHS DIST Z1 DIR RCA, characteristic angle of the extra directional supervision, default 85 deg, typically equal to RCA; PHS DIST Z1 DIR COMP LIMIT, its comparator limit angle, default 90 deg; PHS DIST Z1 REV REACH RCA, default 85 deg (Non-directional only). The earlier entry gave the range of DIR RCA as recollection; it is confirmed.",
    "direction": "PHS DIST Z1 DIR: Forward (default), Reverse, Non-directional, per zone (PDF 382)",
-   "load_encroachment": "G60 [M1]: the G60 has no load encroachment element (see the separate entry). To keep a zone away from load the manual names the lens (COMP LIMIT below 90 deg, said to improve loadability), the directional supervision sector (DIR RCA, DIR COMP LIMIT), the current supervision SUPV and blocking through PHS DIST Z1 BLK (PDF 387). For the other models the earlier text stands: a separate LOAD ENCROACHMENT element whose operand the user assigns to the zone's block setting.",
+   "load_encroachment": "G60 [M1]: the G60 has no load encroachment element (see the separate entry). The one setting that the manual itself connects with load is COMP LIMIT: below 90 deg it produces the lens, and the description says that the setting improves loadability (PDF 387). The directional supervision (DIR RCA, DIR COMP LIMIT), the current supervision SUPV and the block input PHS DIST Z1 BLK are described on the same page without reference to load: SUPV is to be set above the maximum full load current where the fault current allows, as security against VT fuse failure, and BLK names VT fuse-fail detection as one application. That these three can also keep a zone away from load is the writer's reading, not a statement of the manual. For the other models the earlier text stands: a separate LOAD ENCROACHMENT element whose operand the user assigns to the zone's block setting.",
    "blinders": "None. The G60 settings list of a phase distance zone contains no blinder setting (PDF 382, 383). See the quadrilateral entry for the places of the manual that nevertheless show blinder items.",
    "sources": [
     "M1",
@@ -3146,7 +3146,7 @@
     "S17"
    ],
    "status": "manual-read",
-   "note": "Status manual-read is for the G60 only (G60, product version 7.4x, publication 1601-0110-AE4 [M1]): three phase distance zones, each Forward, Reverse or Non-directional, shape Mho. The manuals of the T60, D60 and L90 were not read; for them the entry rests on the earlier search extracts (single-source), and what is recorded here under settings_g60 and boundary_definition must not be taken as read for them. Confirmed against the earlier entry: setting names, the options of DIR, reach in secondary ohms, the angle ranges, the circle through the origin for a directional zone and the position of the reverse end of the offset mho (both were recollection before and are now read from Figures 5-100 and 5-101). Still not printed anywhere in the G60 manual: comparator equations, the formula of the lens, the reactance supervision line, the rule for unequal RCA and REV REACH RCA. Zone 1 reach: the manual asks for 80 to 85% of the line impedance even with zone 1 disabled, because the relay uses it to estimate the source impedance ratio (PDF 386; line application wording kept in a generator manual). Recomputed examples (python3 -I at the merge): chapter 8 zone 1 reach 17.8037 ohms at 79.94 deg (printed 17.8 at 80 deg; screen 17.80 ohms, RCA 80), zone 3 reach 36.82 ohms (printed j36.68; the printed j3.01 primary ohms recomputes to 3.0204).",
+   "note": "Status manual-read is for the G60 only (G60, product version 7.4x, publication 1601-0110-AE4 [M1]): three phase distance zones, each Forward, Reverse or Non-directional, shape Mho. The manuals of the T60, D60 and L90 were not read; for them the entry rests on the earlier search extracts (single-source), and what is recorded here under settings_g60 and boundary_definition must not be taken as read for them. Confirmed against the earlier entry: setting names, the options of DIR, reach in secondary ohms, the angle ranges, the circle through the origin for a directional zone and the position of the reverse end of the offset mho (both were recollection before and are now read from Figures 5-100 and 5-101). Still not printed anywhere in the G60 manual: comparator equations, the formula of the lens, the reactance supervision line, the rule for unequal RCA and REV REACH RCA. Zone 1 reach: the manual asks for 80 to 85% of the line impedance even with zone 1 disabled, because the relay uses it to estimate the source impedance ratio (PDF 386; line application wording kept in a generator manual). Recomputed examples (python3 -I at the merge): chapter 8 zone 1 reach 17.8037 ohms at 79.94 deg (printed 17.8 at 80 deg; screen 17.80 ohms, RCA 80), zone 3 reach 36.82 ohms (printed j36.68; the printed j3.01 primary ohms recomputes to 3.0204). Final check of 2027-01-02: load_encroachment reworded, because the manual ties only COMP LIMIT to loadability; the sentence read before: 'To keep a zone away from load the manual names the lens (COMP LIMIT below 90 deg, said to improve loadability), the directional supervision sector (DIR RCA, DIR COMP LIMIT), the current supervision SUPV and blocking through PHS DIST Z1 BLK (PDF 387).' Final check of 2027-01-02: common_to_all_zones completed with the defaults printed in the settings list; it read before: 'MEMORY DURATION (5 to 25 cycles in steps of 1; the chapter 8 example calls 10 cycles the default), FORCE SELF-POLAR, FORCE MEM-POLAR, FAST DISTANCE, PH DIST PH SELECT SUPV (PDF 381, 382; specification PDF 33)' Final check of 2027-01-02: boundary_definition.lens_comp_limit_below_90 read before 'about 5% narrower'; now 'about 5 to 8%' with the measurement of the final check; directional_supervision extended by the measured edge angles (nothing removed).",
    "settings_g60": {
     "zone_settings": [
      {
@@ -3241,7 +3241,7 @@
      }
     ],
     "number_of_zones": 3,
-    "common_to_all_zones": "DISTANCE SOURCE (SRC 1 to SRC 4), MEMORY DURATION (5 to 25 cycles in steps of 1; the chapter 8 example calls 10 cycles the default), FORCE SELF-POLAR, FORCE MEM-POLAR, FAST DISTANCE, PH DIST PH SELECT SUPV (PDF 381, 382; specification PDF 33)",
+    "common_to_all_zones": "DISTANCE SOURCE (SRC 1 to SRC 4), MEMORY DURATION (5 to 25 cycles in steps of 1; default 10 cycles in the settings list, PDF 381, and named as the default in the chapter 8 example, PDF 614), FORCE SELF-POLAR and FORCE MEM-POLAR (FlexLogic operand, default Off), FAST DISTANCE (default Enabled), PH DIST PH SELECT SUPV (PDF 381, 382; specification PDF 33)",
     "timers": "DELAY is a pickup timer per loop; zones 2 and 3 have a fixed 20 ms dropout timer ahead of it (Figures 5-105 and 5-106, PDF 388); zone 1 has none",
     "loops": "AB, BC, CA; the element uses IA-IB, IB-IC, IC-IA and the phase-to-phase voltages (VAG-VBG etc. for Wye VTs, VAB etc. for Delta VTs) of the DISTANCE SOURCE (Figure 5-107, PDF 389); metered loop impedance ZAB = (VA - VB) / (IA - IB) in secondary ohms (Eq. 6-5, PDF 585)"
    },
@@ -3249,8 +3249,8 @@
     "printed": "The manual prints no operating or polarizing signal equations, no comparator table and no boundary formula for the phase mho, its lens, its reactance supervision or its directional supervision. What follows is read from Figures 5-100, 5-101 and 5-102 and from the setting descriptions.",
     "forward_or_reverse_comp_limit_90": "circle through the origin on the diameter 0 to REACH at RCA (Reverse: at RCA + 180 deg): |Z - Zr/2| <= |Zr|/2 with Zr = REACH at RCA. The reader measured Figure 5-100 on a 400 dpi image: centre distance / radius = 1.0009.",
     "non_directional_comp_limit_90": "circle on the diameter from Zrev = REV REACH at (REV REACH RCA + 180 deg) to Zfwd = REACH at RCA: |Z - (Zfwd + Zrev)/2| <= |Zfwd - Zrev|/2; directional supervision removed.",
-    "lens_comp_limit_below_90": "lens with its two vertices at the two ends of the diameter, symmetric about it. The usual angle condition |arg((Zfwd - Z) / (Z - Zrev))| < COMP LIMIT (Zrev = 0 for a directional zone) is not printed; on the sample shape with COMP LIMIT 60 deg (Figure 5-102) the drawn half-width is 0.267 to 0.276 of the reach against 0.289 from the angle condition, about 5% narrower (checker's confidence: medium). Using the angle condition gives the wider lens.",
-    "directional_supervision": "read from the sample shapes of Figure 5-102 (confidence: medium): a Forward zone operates only for impedances whose angle lies within DIR COMP LIMIT on either side of DIR RCA, two straight lines through the origin; with RCA 90, DIR RCA 45 and DIR COMP LIMIT 90 the circle is cut by the line at 135 deg. With the defaults (DIR RCA 85, DIR COMP LIMIT 90) the lines lie at 175 and -5 deg.",
+    "lens_comp_limit_below_90": "lens with its two vertices at the two ends of the diameter, symmetric about it. The usual angle condition |arg((Zfwd - Z) / (Z - Zrev))| < COMP LIMIT (Zrev = 0 for a directional zone) is not printed; on the sample shape with COMP LIMIT 60 deg (Figure 5-102) the drawn half-width is 0.267 to 0.276 of the reach against 0.289 from the angle condition, about 5 to 8% narrower (checker's confidence: medium). Final check, pixel measurement of the same sample on a 400 dpi image: half-widths 0.265 and 0.274 of the drawn reach (outer edge of the line); near the two ends the drawn shape is more pointed than the two-arc lens of the angle condition (at 0.2 of the reach the half-angle seen from the origin is about 42 deg against 50 deg). The drawing therefore fits no angle exactly and cannot give the formula. Using the angle condition gives the wider lens.",
+    "directional_supervision": "read from the sample shapes of Figure 5-102 (confidence: medium): a Forward zone operates only for impedances whose angle lies within DIR COMP LIMIT on either side of DIR RCA, two straight lines through the origin; with RCA 90, DIR RCA 45 and DIR COMP LIMIT 90 the circle is cut by the line at 135 deg. With the defaults (DIR RCA 85, DIR COMP LIMIT 90) the lines lie at 175 and -5 deg. Final check, pixel measurement on a 400 dpi image of Figure 5-102: sample RCA 90, DIR RCA 45, DIR COMP LIMIT 90: straight edge at 135.3 to 135.8 deg (rule: 135); sample RCA 80, DIR RCA 80, DIR COMP LIMIT 60: straight edges at 20.0 to 20.4 deg (rule: 20) and at 134.5 to 135.2 deg (rule: 140). One of the three drawn edges lies 5 deg off the rule; the rule stays a figure reading of medium confidence.",
     "reactance_supervision": "The element description names an additional reactance supervising characteristic; its line is not drawn and not defined in the G60 manual.",
     "memory_polarisation": "The characteristic is dynamic (positive-sequence memory voltage as polarizing signal): the figures show the static shape. That the static shape applies to a steady balanced load is an engineering inference, not a statement of the manual.",
     "origin_of_the_zone": "A distance zone originates at the location of the VTs, regardless of the location of the CTs (PDF 631)."
@@ -3370,7 +3370,7 @@
     "S3"
    ],
    "status": "conflict",
-   "note": "Status conflict is for the G60 (G60, product version 7.4x, publication 1601-0110-AE4 [M1]). Place 1: the settings list of PHASE DISTANCE Z1(Z3) gives the range of SHAPE as Mho and states that the value is fixed and cannot be changed; the list has no blinder setting (PDF 382 and 383, printed 5-198 and 5-199). Place 2: the specification states the characteristic as mho or quad, selectable individually per zone, with right and left blinders for Quad only (PDF 33, printed 2-19); the logic figure lists four QUAD blinder settings (PDF 389, printed 5-205); the settings screen of the chapter 8 example shows four Quad blinder rows (10.00 ohms, 85 deg) and the text there speaks of quadrilateral settings left at default (PDF 615, printed 8-9). The manual does not resolve the two. No geometry of a quadrilateral zone (reactance line, blinder angle reference) is printed in the G60 manual. Reading proposed for the tool, as the writer's judgement and not as a statement of GE: treat the G60 7.4x as mho only, because the settings list is the only place that states what can be set and it is explicit; flag a G60 setting file that shows SHAPE = Quad as unsupported. The fields of this entry (blinder ranges 0.02 to 500.00 ohms, blinder angles 60 to 90 deg, default 85 deg) remain as returned by the earlier search extracts for the T60, D60 and L90, whose manuals were not read; the G60 specification and screen print the same ranges and defaults.",
+   "note": "Status conflict is for the G60 (G60, product version 7.4x, publication 1601-0110-AE4 [M1]). Place 1: the settings list of PHASE DISTANCE Z1(Z3) gives the range of SHAPE as Mho and states that the value is fixed and cannot be changed; the list has no blinder setting (PDF 382 and 383, printed 5-198 and 5-199). Place 2: the specification states the characteristic as mho or quad, selectable individually per zone, with right and left blinders for Quad only (PDF 33, printed 2-19); the logic figure lists four QUAD blinder settings (PDF 389, printed 5-205); the settings screen of the chapter 8 example shows four Quad blinder rows (10.00 ohms, 85 deg) and the text there speaks of quadrilateral settings left at default (PDF 615, printed 8-9). The manual does not resolve the two. No geometry of a quadrilateral zone (reactance line, blinder angle reference) is printed in the G60 manual. Reading proposed for the tool, as the writer's judgement and not as a statement of GE: treat the G60 7.4x as mho only, because the settings list is the only place that states what can be set and it is explicit; flag a G60 setting file that shows SHAPE = Quad as unsupported. The fields of this entry (blinder ranges 0.02 to 500.00 ohms, blinder angles 60 to 90 deg, default 85 deg) remain as returned by the earlier search extracts for the T60, D60 and L90, whose manuals were not read; the G60 specification and screen print the same ranges and defaults. Final check of 2027-01-02: a fourth place added on the side of place 2: the text on the common distance settings speaks of directional supervising functions applied for both the mho and quad characteristics (PDF 381, printed 5-197). The conflict is unchanged.",
    "manual_pages": [
     {
      "source": "M1",
@@ -3395,6 +3395,12 @@
      "pdf_page": 615,
      "printed_page": "8-9",
      "what": "chapter 8 settings screen: rows Quad Right Blinder 10.00 ohms, Quad Right Blinder RCA 85 deg, Quad Left Blinder 10.00 ohms, Quad Left Blinder RCA 85 deg; the text says the quadrilateral settings are left at their default values"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 381,
+     "printed_page": "5-197",
+     "what": "text on the common distance settings: the directional supervising functions are 'applied for both the mho and quad characteristics' (added at the final check)"
     }
    ],
    "status_by_model": {
@@ -3460,7 +3466,7 @@
    "offset_convention": "not applicable",
    "angle_setting": "not applicable",
    "direction": "not applicable",
-   "load_encroachment": "The G60 manual contains no load encroachment element: none in the table of contents (PDF 6), none in Table 2-1 of device numbers and functions (PDF 16), none in the specifications (PDF 33 to 41), none in the setting group menu, which goes from DISTANCE to POWER SWING DETECT (PDF 380), and no LOAD ENCHR operand. A search of the whole text layer for 'encroach' finds one line only, the abbreviation ENCRMNT in the list of abbreviations (PDF 697); 'load enc' finds nothing. Means the manual does offer to keep a phase distance zone away from load: the lens (COMP LIMIT below 90 deg), the directional supervision sector, the current supervision SUPV, and blocking by any FlexLogic operand through PHS DIST Z1 BLK (PDF 387). The power swing detect element (ANSI 68) is a different function.",
+   "load_encroachment": "The G60 manual contains no load encroachment element: none in the table of contents (PDF 6), none in Table 2-1 of device numbers and functions (PDF 16), none in the specifications (PDF 33 to 41), none in the setting group menu, which goes from DISTANCE to POWER SWING DETECT (PDF 380), and no LOAD ENCHR operand. A search of the whole text layer for 'encroach' finds one line only, the abbreviation ENCRMNT in the list of abbreviations (PDF 697); 'load enc' finds nothing. The one setting that the manual connects with load is COMP LIMIT (the lens, below 90 deg), whose description says that it improves loadability (PDF 387). The directional supervision sector, the current supervision SUPV (to be set above the maximum full load current where the fault current allows, against VT fuse failure) and blocking by any FlexLogic operand through PHS DIST Z1 BLK are further settings described on the same page; the manual does not present them as means against load (that is the writer's reading). The power swing detect element (ANSI 68) is a different function.",
    "blinders": "not applicable",
    "manual_pages": [
     {
@@ -3479,7 +3485,7 @@
      "source": "M1",
      "pdf_page": 387,
      "printed_page": "5-203",
-     "what": "alternatives: lens, directional supervision, SUPV, BLK"
+     "what": "COMP LIMIT (lens) is said to improve loadability; DIR RCA, DIR COMP LIMIT, SUPV and BLK are described without reference to load (image read at the final check; before: 'alternatives: lens, directional supervision, SUPV, BLK')"
     },
     {
      "source": "M1",
@@ -3498,7 +3504,7 @@
     "M1"
    ],
    "status": "manual-read",
-   "note": "New entry (G60 only, G60, product version 7.4x, publication 1601-0110-AE4 [M1]). An absence, established by the table of contents, the device table, the setting group menu and a search of the whole text layer. It holds for this product version; other G60 versions were not read."
+   "note": "New entry (G60 only, G60, product version 7.4x, publication 1601-0110-AE4 [M1]). An absence, established by the table of contents, the device table, the setting group menu and a search of the whole text layer. It holds for this product version; other G60 versions were not read. Final check of 2027-01-02: load_encroachment reworded, because the manual ties only COMP LIMIT to loadability; the sentence read before: 'Means the manual does offer to keep a phase distance zone away from load: the lens (COMP LIMIT below 90 deg), the directional supervision sector, the current supervision SUPV, and blocking by any FlexLogic operand through PHS DIST Z1 BLK (PDF 387).'"
   }
  ],
  "pickup_units": [
@@ -3974,7 +3980,7 @@
    "unit": "secondary ohms, with these printed conversion rules (X and H are the two sides of the transformer, ZT the transformer positive-sequence impedance, nCT and nVT the CT and VT ratios; PDF 622, 623). Application A (VTs and CTs both at H): zone 1 through the transformer: Z1 = (ZT(at X) + ZX) x (VH/VX)^2 x nCT/nVT (Eq. 8-35); zone 3 away from the transformer: Z3 = ZH x nCT/nVT (Eq. 8-36). Application B (CTs at H, VTs at X): zone 1 away from the transformer: Z1 = ZX x (VH/VX) x nCT/nVT (Eq. 8-37, first power of the voltage ratio); zone 3 through the transformer: Z3 = (ZT(at H) + ZH) x (VX/VH) x nCT/nVT (Eq. 8-38, first power). Rules in words: the reach is measured from the VTs; the transformer impedance is included when the transformer lies between the VTs and the reach point; XFMR VOL CONNECTION is set when the transformer lies between the VTs and the reach point, XFMR CUR CONNECTION when it lies between the CTs and the reach point, otherwise None.",
    "worked_examples": {
     "section_8_3_2": "ZX = 30 ohms at 85 deg, ZH = 0.06 ohms at 88 deg, nCT = 8000:5 = 1600 at H, nVT = 315000:120 = 2625 at X, transformer 13.8/315 kV, 150 MVA, 10%, delta/wye, 315 kV side lagging 30 deg. Eq. 8-39: ZT(at H) = 0.10 x 13.8^2 / 150 = 0.127 ohms at 90 deg (recomputed 0.127). Eq. 8-40: Z1 = 30 x (13.8/315) x (1600/2625) = 0.8011 ohms at 85 deg (recomputed 0.8011 at 85.0 deg); settings REACH 0.80, RCA 85, XFMR VOL CONNECTION None, XFMR CUR CONNECTION Dy1. Eq. 8-41 prints (0.127 at 90 deg + 0.006 at 88 deg) x (315/13.8) x (1600/2625) = 2.601 ohms at 89.4 deg; the result recomputes with 0.06 ohms (2.6014 ohms at 89.36 deg), not with the printed 0.006 (1.8504 ohms): 0.006 is a misprint for the 0.06 given in the data. Settings REACH 2.60, RCA 89, XFMR VOL CONNECTION Yd11, XFMR CUR CONNECTION None.",
-    "chapter_10": "150 MVA, 10%, 13.8/315 kV delta-wye transformer, line 30.11 ohms at 85 deg on the 315 kV side; at X (VT 315 kV/120 V, CT 300:5) the relay must be set to 0.687 ohms at 85 deg secondary; at H (VT 13.8 kV/120 V, CT 8000:5, XFMR VOL and CUR CONNECTION Dy11) to 2.569 ohms at 88.4 deg (PDF 631, 632). Recomputed: at X 0.6882 ohms at 85.0 deg; at H 2.5689 ohms at 88.44 deg.",
+    "chapter_10": "150 MVA, 10%, 13.8/315 kV delta-wye transformer, line 30.11 ohms at 85 deg on the 315 kV side; at X (VT 315 kV/120 V, CT 300:5) the relay must be set to 0.687 ohms at 85 deg secondary; at H (VT 13.8 kV/120 V, CT 8000:5, XFMR VOL and CUR CONNECTION Dy11) to 2.569 ohms at 88.4 deg (PDF 631, 632). Recomputed: at X 0.6882 ohms at 85.0 deg; at H 2.5689 ohms at 88.44 deg. Two further printed values (final check): Figure 10-2 (PDF 631) prints 0.688 ohms at 85 deg and 2.57 ohms at 88.4 deg; the 0.687 of the text comes from the apparent impedance of the fault example, 30.05 ohms primary. Eq. 10-3 (PDF 632) prints 2.570 ohms at 87.5 deg, formed from the fault quantities at 59.9 deg and -27.6 deg; the text and the figure give 88.4 deg, 0.9 deg away. The equation also labels its secondary quantities kV and kA where the line above it gives V and A.",
     "section_8_2_9": "generator backup distance, VTs and CTs both on the low voltage side of the step-up transformer (18 kV, VT ratio 157.5, CT ratio 1600): zone 1 forward through the transformer, Dy11 for both connection settings although the transformer is Yd1 as drawn, because of the location of the instrument transformers; reach = 1.2 x (j0.162 + 0.255 + j1.276) x 1600/157.5 = 17.8 ohms at 80 deg secondary (Eq. 8-25 to 8-27, PDF 614; recomputed 17.8037 ohms at 79.94 deg). Zone 3 reverse into the generator, both connection settings None: 1.2 x j3.01 x 1600/157.5 = j36.68 ohms (Eq. 8-28, 8-29, PDF 615; recomputed 36.82)."
    },
    "manual_pages": [
@@ -4006,20 +4012,20 @@
      "source": "M1",
      "pdf_page": 631,
      "printed_page": "10-5",
-     "what": "zone originates at the VTs; Figure 10-2"
+     "what": "zone originates at the VTs; Figure 10-2 (0.688 ohms at 85 deg, 2.57 ohms at 88.4 deg)"
     },
     {
      "source": "M1",
      "pdf_page": 632,
      "printed_page": "10-6",
-     "what": "chapter 10 example: 0.687 ohms at X, 2.569 ohms at 88.4 deg at H"
+     "what": "chapter 10 example: 0.687 ohms at X, 2.569 ohms at 88.4 deg at H; Eq. 10-3 prints 2.570 ohms at 87.5 deg"
     }
    ],
    "sources": [
     "M1"
    ],
    "status": "manual-read",
-   "note": "New entry (G60 only, G60, product version 7.4x, publication 1601-0110-AE4 [M1]). It matters for a compliance result: a reach in secondary ohms converts to primary ohms at the VT location by x nVT / nCT only when VTs and CTs are at the same voltage level; with CTs and VTs on different sides the voltage ratio of the transformer enters to the first power (Eq. 8-37, 8-38). The exponents were read on the page image: squared in Eq. 8-35, first power in Eq. 8-37 and 8-38. One misprint found (Eq. 8-41, 0.006 for 0.06)."
+   "note": "New entry (G60 only, G60, product version 7.4x, publication 1601-0110-AE4 [M1]). It matters for a compliance result: a reach in secondary ohms converts to primary ohms at the VT location by x nVT / nCT only when VTs and CTs are at the same voltage level; with CTs and VTs on different sides the voltage ratio of the transformer enters to the first power (Eq. 8-37, 8-38). The exponents were read on the page image: squared in Eq. 8-35, first power in Eq. 8-37 and 8-38. One misprint found (Eq. 8-41, 0.006 for 0.06). Final check of 2027-01-02: chapter_10 extended by the values of Figure 10-2 and Eq. 10-3; nothing removed."
   },
   {
    "model": "G60",
@@ -4048,7 +4054,7 @@
   {
    "model": "G60",
    "element": "PHASE DIRECTIONAL 1 (ANSI 67P): no pickup of its own",
-   "unit": "not a tripping element: it produces blocking operands (PH DIR1 BLK, BLK A, BLK B, BLK C) that the user assigns to the BLOCK inputs of the phase overcurrent elements; a directional phase overcurrent function of the G60 is therefore a Phase TOC or Phase IOC element with its own pickup in pu of CT nominal, blocked by this element. Printed thresholds: current sensitivity 0.05 pu (fixed); PHASE DIR 1 POL V1 THRESHOLD 0.004 to 3.000 pu, default 0.700 pu; PHASE DIR 1 ECA 0 to 359 deg in steps of 1, default 30 deg; 90 degree (quadrature) connection; angle accuracy +/-2 deg.",
+   "unit": "not a tripping element: it produces blocking operands (PH DIR1 BLK, BLK A, BLK B, BLK C) that the user assigns to the BLOCK inputs of the phase overcurrent elements; a directional phase overcurrent function of the G60 is therefore a Phase TOC or Phase IOC element with its own pickup in pu of CT nominal, blocked by this element. Printed thresholds: current sensitivity 0.05 pu (fixed); PHASE DIR POL V1 THRESHOLD 0.004 to 3.000 pu, default 0.700 pu (name as in the settings list, PDF 410; the setting description, PDF 412, and Figure 5-122, PDF 413, print PHASE DIR 1 POL V THRESHOLD); PHASE DIR 1 ECA 0 to 359 deg in steps of 1, default 30 deg; 90 degree (quadrature) connection; angle accuracy +/-2 deg.",
    "manual_pages": [
     {
      "source": "M1",
@@ -4079,13 +4085,19 @@
      "pdf_page": 35,
      "printed_page": "2-21",
      "what": "specification, continued: characteristic angle, angle accuracy (text layer at the merge)"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 412,
+     "printed_page": "5-228",
+     "what": "mode of operation and setting descriptions: output is logic 1 for current in the non-tripping direction; operating current above 5% of CT nominal; setting named PHASE DIR 1 POL V THRESHOLD (image read at the final check)"
     }
    ],
    "sources": [
     "M1"
    ],
    "status": "manual-read",
-   "note": "New entry (G60 only, G60, product version 7.4x, publication 1601-0110-AE4 [M1]). For PRC-025 a directional phase overcurrent element of the G60 is evaluated at the pickup of the Phase TOC or Phase IOC element that it supervises. One inconsistency inside the manual that does not affect a calculation: the settings list prints PHASE DIR 1 TARGET with default Self-reset and a three-value range (PDF 410), while a note says the setting is not user-selectable and is forced to Disabled (PDF 411)."
+   "note": "New entry (G60 only, G60, product version 7.4x, publication 1601-0110-AE4 [M1]). For PRC-025 a directional phase overcurrent element of the G60 is evaluated at the pickup of the Phase TOC or Phase IOC element that it supervises. One inconsistency inside the manual that does not affect a calculation: the settings list prints PHASE DIR 1 TARGET with default Self-reset and a three-value range (PDF 410), while a note says the setting is not user-selectable and is forced to Disabled (PDF 411). Final check of 2027-01-02: the threshold was named 'PHASE DIR 1 POL V1 THRESHOLD' before, a spelling printed nowhere; the two printed names are now given. PDF 412 added to manual_pages."
   }
  ],
  "instrument_transformer_settings": [
@@ -5144,7 +5156,7 @@
   "Operate time between 1.00 and 1.03 times pickup. The curves are calculated from 1.03 times pickup; nothing is printed for the band below. For FlexCurves three places differ: first operate point 1.03 (Table 5-17, PDF 326), Eq. 5-13 valid for I/Ipickup >= 1.00 (PDF 406), specification '1 through 20 of pickup' (PDF 41). What would settle it: a statement by GE or a timing test at 1.01 to 1.02 times pickup. It affects a plotted curve only, not a pickup.",
   "FlexCurve interpolation: the manual says linear interpolation between points but not whether current and time are taken on linear or logarithmic axes. What would settle it: GE, or a timing test between two programmed points with very different times.",
   "Recloser curves: the 41 curves are printed as graphs only, and the ranges of Multiplier, Adder, MRT and HCT are not printed. What would settle it: the EnerVista UR Setup software, which writes the points of a recloser curve into a FlexCurve (the 120 points can then be read or exported), and its dialog for the ranges.",
-  "Phase distance boundary formulas. The G60 manual prints no comparator equations. Read from figures only: circle through the origin for a directional zone, circle on the two reach tips for a non-directional zone. Not settled: (a) the lens formula for COMP LIMIT below 90 deg (the drawn sample is about 5% narrower than the usual angle condition); (b) the directional supervision sector rule (read from sample shapes, medium confidence); (c) the reactance supervising characteristic named in the text; (d) the shape for RCA different from REV REACH RCA; (e) that the static shape applies to steady load with memory polarisation. What would settle it: a GE document that prints the comparator table of the UR phase distance element (the theory of operation chapter of a UR line distance relay manual may contain it; not read, not confirmed), or the Distance Shape Graph of the EnerVista software for a set of test settings.",
+  "Phase distance boundary formulas. The G60 manual prints no comparator equations. Read from figures only: circle through the origin for a directional zone, circle on the two reach tips for a non-directional zone. Not settled: (a) the lens formula for COMP LIMIT below 90 deg (the drawn sample is about 5 to 8% narrower than the usual angle condition and more pointed at its ends; before the final check: 'about 5%'); (b) the directional supervision sector rule (read from sample shapes, medium confidence; one of three drawn edges lies 5 deg off the rule); (c) the reactance supervising characteristic named in the text; (d) the shape for RCA different from REV REACH RCA; (e) that the static shape applies to steady load with memory polarisation. What would settle it: a GE document that prints the comparator table of the UR phase distance element (the theory of operation chapter of a UR line distance relay manual may contain it; not read, not confirmed), or the Distance Shape Graph of the EnerVista software for a set of test settings.",
   "Quadrilateral characteristic in the G60: conflict inside the manual (settings list: SHAPE fixed at Mho, no blinder settings, PDF 382 and 383; specification, logic figure and chapter 8 screen: quad with blinders, PDF 33, 389, 615). What would settle it: the setting file or the EnerVista settings window of a G60 with firmware 7.4x (whether SHAPE can be changed and whether the blinder rows are editable), or the firmware release notes.",
   "Voltage per-unit base for a Wye VT bank in three settings that work on phase-to-phase voltages: PHASE UV1 PICKUP in Phase to Phase mode, ACCDNT ENRG UV PICKUP and PHS DIST Z1 VOLT LEVEL. The factor sqrt(3) is printed for phase overvoltage (PDF 455) and implied by the axis label for the Phase TOC restraint (PDF 408), but not for these three. What would settle it: GE, or an injection test. None of the three enters the Phase TOC restraint or a reach.",
   "CT primary upper limit: 65000 A in the settings list (PDF 313), 50000 A in the specification (PDF 45). What would settle it: the range offered by the EnerVista software for the firmware in question. Input form only.",
@@ -5203,6 +5215,20 @@
    "single-source": 5
   },
   "added_keys": "manual_pages, status_by_model, before_manual_reading, equation_as_printed, table_comparison, settings_g60, boundary_definition, unsettled_points, worked_examples; 'note' was added to the entries that had none",
-  "page_numbers": "pdf_page is the page of the PDF file; printed_page is the number printed in the footer. Chapter 2: printed 2-N is PDF 14+N; chapter 5: 5-N is PDF 184+N; chapter 6: 6-N is PDF 556+N; chapter 8: 8-N is PDF 606+N; chapter 10: 10-N is PDF 626+N; appendix D: D-N is PDF 692+N."
+  "page_numbers": "pdf_page is the page of the PDF file; printed_page is the number printed in the footer. Chapter 2: printed 2-N is PDF 14+N; chapter 5: 5-N is PDF 184+N; chapter 6: 6-N is PDF 556+N; chapter 8: 8-N is PDF 606+N; chapter 10: 10-N is PDF 626+N; appendix D: D-N is PDF 692+N.",
+  "final_check": {
+   "date": "2027-01-02",
+   "done": "Every entry with status manual-read compared with 200 dpi images of the cited pages; every printed page number compared with the page footer; the 830 printed trip times recomputed from the constants stored in this file (all within half of the last printed digit); the restraint characteristic and the per-unit bases read again from Figure 5-118 and the worked examples; the 13 AB rows of Table 10-1 recomputed for balanced quantities.",
+   "result": "No wrong value, constant, equation, page number or status was found. Statuses and their counts are unchanged.",
+   "corrections": [
+    "distance[0] and distance[4], load_encroachment: the manual ties only COMP LIMIT (lens) to loadability; DIR, SUPV and BLK are the writer's reading",
+    "distance[0].settings_g60.common_to_all_zones: defaults of the settings list added",
+    "distance[0].boundary_definition: lens sample 5 to 8% narrower (was: about 5%); measured edge angles of the directional sector added, one edge 5 deg off the rule",
+    "distance[1]: PDF 381 added to the places that speak of a quad characteristic",
+    "pickup_units[11] chapter_10: values of Figure 10-2 (0.688, 2.57) and of Eq. 10-3 (2.570 ohms at 87.5 deg) added",
+    "pickup_units[13]: setting name corrected to the two printed names; PDF 412 added",
+    "open_items[6]: wording aligned with the two measurements"
+   ]
+  }
  }
 }

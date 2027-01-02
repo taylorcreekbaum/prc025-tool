@@ -15,7 +15,7 @@
    "document": "instruction book of Beckwith Electric for the M-3425A generator protection relay, 506 PDF pages, with the specification M-3425A-SP bound in at the front (PDF pages 3 to 42). PDF file supplied by the owner of this repository and not redistributed here; this file records facts and page numbers only. The book covers the M-3425A only.",
    "revision_or_date": "M-3425A-IB Rev-19 08/24 (back cover, PDF 506; copyright year 2004). Specification part: M-3425A-SP Rev-19 08/24 (PDF 42; copyright year 2001). The book names no single firmware version it applies to; firmware versions appear only in feature notes (V08.02.00 on PDF 2; D-0150V07.07.00 for the current source of function 50/27 on PDF 166, 170 and 218).",
    "url": "supplied by the owner",
-   "pages_or_section": "PDF pages used, printed page in brackets: 1 [front cover], 2 [unnumbered], 4 to 11 [-2- to -9-, specification], 14 to 17 [-12- to -15-], 24 [-22-], 42 [last page of the specification], 62 [1-2], 112 [3-16], 165 to 168 [4-29 to 4-32], 170 [4-34], 176 [4-40], 181 [4-45], 183 to 186 [4-47 to 4-50], 205 [4-69], 207 to 210 [4-71 to 4-74], 212, 213 [4-76, 4-77], 216 to 221 [4-80 to 4-85], 228 [4-92], 250 to 252 [4-114 to 4-116], 304 to 306 [6-2 to 6-4], 310 [6-8], 323 [6-21], 335 to 337 [6-33 to 6-35], 349 to 351 [6-47 to 6-49], 386 [A-2], 389 [A-5], 391, 392 [A-7, A-8], 404, 405 [A-20, A-21], 412 [A-28], 439 [D-1], 444 to 456 [D-6 to D-18], 464 [F-4], 467 [F-7], 470 [F-10], 477, 478 [F-17, F-18], 506 [back cover]. Main places: specification tables of functions 21, 46, 49, 50, 50DT, 50N, 50/27, 51N, 51V, 67N and of the nominal settings; section 4.2 Setup System; chapter 4 sections 21, 46, 49, 50/50N, 50DT, 50/27, 51N, 51V, 60FL, 67N; Figure 3-14; chapter 6 tests of 21, 51N, 51V, 67N; Appendix A record forms; Appendix D (equations, constants, Table D-1, Table D-1(A), Figures D-5 to D-15). Every value recorded with [M1] was read in the text layer and in a rendered page image by a reader, confirmed by an independent checker, and the pages behind the values of this file were looked at again in page images during the merge.",
+   "pages_or_section": "PDF pages used, printed page in brackets: 1 [front cover], 2 [unnumbered], 4 to 11 [-2- to -9-, specification], 14 to 17 [-12- to -15-], 24 [-22-], 42 [last page of the specification], 62 [1-2], 112 [3-16], 165 to 168 [4-29 to 4-32], 170 [4-34], 176 [4-40], 181 [4-45], 183 to 186 [4-47 to 4-50], 205 [4-69], 207 to 210 [4-71 to 4-74], 212, 213 [4-76, 4-77], 216 to 221 [4-80 to 4-85], 228 [4-92], 250 to 252 [4-114 to 4-116], 304 to 306 [6-2 to 6-4], 310 [6-8], 323 [6-21], 335 to 337 [6-33 to 6-35], 349 to 351 [6-47 to 6-49], 386 [A-2], 389 [A-5], 391, 392 [A-7, A-8], 404, 405 [A-20, A-21], 412 [A-28], 439 [D-1], 444 to 456 [D-6 to D-18], 464 [F-4], 467 [F-7], 470 [F-10], 477, 478 [F-17, F-18], 506 [back cover]. Main places: specification tables of functions 21, 46, 49, 50, 50DT, 50N, 50/27, 51N, 51V, 67N and of the nominal settings; section 4.2 Setup System; chapter 4 sections 21, 46, 49, 50/50N, 50DT, 50/27, 51N, 51V, 60FL, 67N; Figure 3-14; chapter 6 tests of 21, 51N, 51V, 67N; Appendix A record forms; Appendix D (equations, constants, Table D-1, Table D-1(A), Figures D-5 to D-15). Every value recorded with [M1] was read in the text layer and in a rendered page image by a reader, confirmed by an independent checker, and the pages behind the values of this file were looked at again in page images during the merge. Final check of 2027-01-02: every entry with status manual-read was compared again with 200 dpi images of its cited pages (64 pages); the 316 table points were compared with an independent extraction and sixteen of them with the page images; three operating times per equation family were recomputed and compared with the figures. Corrections carry the words 'Final check of 2027-01-02' in the note of the entry.",
    "access": "read-directly"
   },
   {
@@ -2040,13 +2040,34 @@
      "from": "computed from the equation"
     }
    ],
+   "figure_readings": [
+    {
+     "M": 3,
+     "TD": 1.0,
+     "t_s": 6.194,
+     "from": "final check: read from a 400 dpi render of Figure D-9 (PDF 450); the stored equation and time-dial rule give 6.3019 s (-1.7 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 0.4,
+     "t_s": 1.416,
+     "from": "final check: read from a 400 dpi render of Figure D-9 (PDF 450); the stored equation and time-dial rule give 1.4111 s (+0.3 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 0.2,
+     "t_s": 0.5031,
+     "from": "final check: read from a 400 dpi render of Figure D-9 (PDF 450); the stored equation and time-dial rule give 0.5031 s (-0.0 percent)"
+    }
+   ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S7",
     "S8"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The constants A = 0.14 and p = 0.02 are printed in the table of constants on the same page. Curve sheet: Figure D-9 (PDF 450, printed D-12), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.8 % to +1.0 % at 1.5, -0.4 % to +0.8 % at 5, 10 and 20 multiples; +5.3 % to +6.9 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class A, Standard Inverse, Curve 5' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model.",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The constants A = 0.14 and p = 0.02 are printed in the table of constants on the same page. Curve sheet: Figure D-9 (PDF 450, printed D-12), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.8 % to +1.0 % at 1.5, -0.4 % to +0.8 % at 5, 10 and 20 multiples; +5.3 % to +6.9 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class A, Standard Inverse, Curve 5' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-9, all eight labelled curves): the drawn curves deviate from the equation by +2.7 to +7.3 percent between 1.6 and 2.2 multiples (+5.4 to +6.5 percent at 2.0), by -2.1 to -1.1 percent at 2.75 and 3 multiples and by -0.7 to +0.6 percent from 4.5 to 17 multiples (plus: the drawn time is longer); the flat part right of 20 multiples equals the equation value at 20 multiples within 0.7 percent. The deviation near 2 multiples is larger than the reading accuracy (about 1 percent) and changes sign between 2.35 and 2.75 multiples, so it belongs to the drawing and not to another constant; a test or a plot takes the equation, never the figure. Three readings are stored under figure_readings. Equation, constants, time dial range and check_values were compared again with PDF 439, the figure page, PDF 351 and PDF 9 and are unchanged.",
    "equation_as_printed": "t = TD x [ A / (M^P - 1) ], A = 0.14, P = 0.02",
    "names_as_printed": {
     "figure": "IEC Curve #1 Inverse",
@@ -2175,13 +2196,34 @@
      "from": "computed from the equation"
     }
    ],
+   "figure_readings": [
+    {
+     "M": 3,
+     "TD": 1.0,
+     "t_s": 6.634,
+     "from": "final check: read from a 400 dpi render of Figure D-10 (PDF 451); the stored equation and time-dial rule give 6.7500 s (-1.7 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 0.4,
+     "t_s": 0.9062,
+     "from": "final check: read from a 400 dpi render of Figure D-10 (PDF 451); the stored equation and time-dial rule give 0.9000 s (+0.7 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 0.2,
+     "t_s": 0.1922,
+     "from": "final check: read from a 400 dpi render of Figure D-10 (PDF 451); the stored equation and time-dial rule give 0.1929 s (-0.3 percent)"
+    }
+   ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S7",
     "S8"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The constants A = 13.5 and p = 1.0 are printed in the table of constants on the same page. Curve sheet: Figure D-10 (PDF 451, printed D-13), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.7 % to +0.4 % at 1.5, 0.0 % to +1.1 % at 5, 10 and 20 multiples; +5.3 % to +6.5 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class B, Very Inverse, Curve 6' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model.",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The constants A = 13.5 and p = 1.0 are printed in the table of constants on the same page. Curve sheet: Figure D-10 (PDF 451, printed D-13), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.7 % to +0.4 % at 1.5, 0.0 % to +1.1 % at 5, 10 and 20 multiples; +5.3 % to +6.5 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class B, Very Inverse, Curve 6' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-10, all eight labelled curves): the drawn curves deviate from the equation by +3.6 to +7.6 percent between 1.6 and 2.2 multiples (+5.6 to +6.7 percent at 2.0), by -2.9 to -1.5 percent at 2.75 and 3 multiples and by -1.0 to +1.1 percent from 4.5 to 17 multiples (plus: the drawn time is longer); the flat part right of 20 multiples equals the equation value at 20 multiples within 0.7 percent. The deviation near 2 multiples is larger than the reading accuracy (about 1 percent) and changes sign between 2.35 and 2.75 multiples, so it belongs to the drawing and not to another constant; a test or a plot takes the equation, never the figure. Three readings are stored under figure_readings. Equation, constants, time dial range and check_values were compared again with PDF 439, the figure page, PDF 351 and PDF 9 and are unchanged.",
    "equation_as_printed": "t = TD x [ A / (M^P - 1) ], A = 13.5, P = 1.0",
    "names_as_printed": {
     "figure": "IEC Curve #2 Very Inverse",
@@ -2310,13 +2352,34 @@
      "from": "computed from the equation"
     }
    ],
+   "figure_readings": [
+    {
+     "M": 3,
+     "TD": 1.0,
+     "t_s": 9.883,
+     "from": "final check: read from a 400 dpi render of Figure D-11 (PDF 452); the stored equation and time-dial rule give 10.0000 s (-1.2 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 0.4,
+     "t_s": 0.6713,
+     "from": "final check: read from a 400 dpi render of Figure D-11 (PDF 452); the stored equation and time-dial rule give 0.6667 s (+0.7 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 0.2,
+     "t_s": 0.0716,
+     "from": "final check: read from a 400 dpi render of Figure D-11 (PDF 452); the stored equation and time-dial rule give 0.0714 s (+0.3 percent)"
+    }
+   ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S7",
     "S8"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The constants A = 80.0 and p = 2.0 are printed in the table of constants on the same page. Curve sheet: Figure D-11 (PDF 452, printed D-14), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.7 % to +0.5 % at 1.5, -0.3 % to +1.2 % at 5, 10 and 20 multiples; +4.7 % to +6.0 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class C, Extremely Inverse, Curve 7' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model.",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The constants A = 80.0 and p = 2.0 are printed in the table of constants on the same page. Curve sheet: Figure D-11 (PDF 452, printed D-14), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.7 % to +0.5 % at 1.5, -0.3 % to +1.2 % at 5, 10 and 20 multiples; +4.7 % to +6.0 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class C, Extremely Inverse, Curve 7' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-11, all eight labelled curves): the drawn curves deviate from the equation by +2.7 to +6.9 percent between 1.6 and 2.2 multiples (+5.0 to +5.7 percent at 2.0), by -2.9 to -1.1 percent at 2.75 and 3 multiples and by -1.0 to +1.0 percent from 4.5 to 17 multiples (plus: the drawn time is longer); the flat part right of 20 multiples equals the equation value at 20 multiples within 0.7 percent. The deviation near 2 multiples is larger than the reading accuracy (about 1 percent) and changes sign between 2.35 and 2.75 multiples, so it belongs to the drawing and not to another constant; a test or a plot takes the equation, never the figure. Three readings are stored under figure_readings. Equation, constants, time dial range and check_values were compared again with PDF 439, the figure page, PDF 351 and PDF 9 and are unchanged.",
    "equation_as_printed": "t = TD x [ A / (M^P - 1) ], A = 80.0, P = 2.0",
    "names_as_printed": {
     "figure": "IEC Curve #3 Extremely Inverse",
@@ -2445,12 +2508,33 @@
      "from": "computed from the equation"
     }
    ],
+   "figure_readings": [
+    {
+     "M": 3,
+     "TD": 1.0,
+     "t_s": 58.955,
+     "from": "final check: read from a 400 dpi render of Figure D-12 (PDF 453); the stored equation and time-dial rule give 60.0000 s (-1.7 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 0.4,
+     "t_s": 8.004,
+     "from": "final check: read from a 400 dpi render of Figure D-12 (PDF 453); the stored equation and time-dial rule give 8.0000 s (+0.1 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 0.2,
+     "t_s": 1.709,
+     "from": "final check: read from a 400 dpi render of Figure D-12 (PDF 453); the stored equation and time-dial rule give 1.7143 s (-0.3 percent)"
+    }
+   ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S7"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The table of constants on that page has no row for the long-time inverse curve; A = 120.0 and P = 1.0 are printed in the equation under Figure D-12 (PDF 453, printed D-15) and in the 67N inverse time test (PDF 351, printed 6-49). Curve sheet: Figure D-12 (PDF 453, printed D-15), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.4 % to +0.7 % at 5, 10 and 20 multiples; +5.1 % to +6.5 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class D, Long Time Inverse, Curve 8' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model.",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = TD x [A / (M^P - 1)], with t in seconds, TD the time dial (time multiplier) and M the current in multiples of the tap (pickup) setting. The time dial multiplies the bracket directly and there is no added constant. The table of constants on that page has no row for the long-time inverse curve; A = 120.0 and P = 1.0 are printed in the equation under Figure D-12 (PDF 453, printed D-15) and in the 67N inverse time test (PDF 351, printed 6-49). Curve sheet: Figure D-12 (PDF 453, printed D-15), curves labelled time dial 0.05 to 1.1. The drawn curves were digitised by the reader and compared with the equation: -0.4 % to +0.7 % at 5, 10 and 20 multiples; +5.1 % to +6.5 % at 2 multiples. The excess at 2 multiples appears on all four IEC figures and on every curve and is a feature of the drawing; the equation is the definition. The 67N inverse time test prints the same equation as 'IEC Class D, Long Time Inverse, Curve 8' (PDF 351). Time dial 0.05 to 1.10 in steps of 0.01: specification PDF 9 and 11 and the 67N test PDF 351; the setpoint screens and record forms show only 0.5 to 11.0 (PDF 221, 405) and the 51V and 51N tests print no IEC time dial range (PDF 335, 336), an omission and not a second value. Timing accuracy of the IEC curves: see accuracy. check_values are computed from the equation and remain valid. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. Models other than the M-3425A: not covered by [M1]; see status_by_model. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-12, all eight labelled curves): the drawn curves deviate from the equation by +3.2 to +7.3 percent between 1.6 and 2.2 multiples (+5.4 to +6.5 percent at 2.0), by -2.9 to -1.5 percent at 2.75 and 3 multiples and by -0.3 to +0.9 percent from 4.5 to 17 multiples (plus: the drawn time is longer); the flat part right of 20 multiples equals the equation value at 20 multiples within 0.7 percent. The deviation near 2 multiples is larger than the reading accuracy (about 1 percent) and changes sign between 2.35 and 2.75 multiples, so it belongs to the drawing and not to another constant; a test or a plot takes the equation, never the figure. Three readings are stored under figure_readings. Equation, constants, time dial range and check_values were compared again with PDF 439, the figure page, PDF 351 and PDF 9 and are unchanged.",
    "equation_as_printed": "t = TD x [ A / (M^P - 1) ], A = 120.0, P = 1.0",
    "names_as_printed": {
     "figure": "IEC Curve #4 Long-Time Inverse",
@@ -2576,39 +2660,60 @@
      "TD": 5.0,
      "t_s": 0.9481,
      "from": "computed from the equation"
-    },
+    }
+   ],
+   "figure_readings": [
     {
      "M": 2,
      "TD": 15,
      "t_s": 11.38,
-     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 11.410 s"
+     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 11.410 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 10,
      "TD": 15,
      "t_s": 3.616,
-     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 3.620 s"
+     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 3.620 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 2,
      "TD": 5,
      "t_s": 3.808,
-     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 3.803 s"
+     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 3.803 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 10,
      "TD": 5,
      "t_s": 1.209,
-     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 1.207 s"
+     "from": "read from the drawn curve of Figure D-13 (PDF 454); the printed equation gives 1.207 s (reading of the first reader, recorded at the merge)"
+    },
+    {
+     "M": 3,
+     "TD": 15,
+     "t_s": 7.263,
+     "from": "final check: read from a 400 dpi render of Figure D-13 (PDF 454); the stored equation and time-dial rule give 7.2966 s (-0.5 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 5,
+     "t_s": 1.411,
+     "from": "final check: read from a 400 dpi render of Figure D-13 (PDF 454); the stored equation and time-dial rule give 1.4117 s (-0.0 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 10,
+     "t_s": 2.084,
+     "from": "final check: read from a 400 dpi render of Figure D-13 (PDF 454); the stored equation and time-dial rule give 2.0787 s (+0.2 percent)"
     }
    ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S4",
     "S7"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = (TD / 5) x [A / (M^P - 1) + B], under a heading that says the IEEE equation constants are defined at a time dial of 5. Constants as printed in the table on that page: A = 0.0515, B = 0.114, p = 0.02. The same equation with these numbers is printed under Figure D-13 (PDF 454, printed D-16), whose curves are labelled time dial 0.5 to 15. Test on the figure: the drawn curves, digitised by the reader from the vector data and read again by the checker from a 400 dpi image, follow the form with TD / 5 (reader: -0.9 % to +0.9 % at 2, 5, 10 and 20 multiples over all eleven curves; checker: within 1.5 % at the points read); the form without the division is five times longer than the drawn curve at every point. The factor 1/5, which was recalled and marked as the uncertain part before, is therefore confirmed, and the old check values stand. A tool whose IEEE equation is t = TD x (a / (M^p - 1) + b) must use a = A / 5 and b = B / 5 for a Beckwith time dial (constants equivalent_for_t_equals_TD_x_bracket); with the undivided constants of IEEE C37.112 it computes five times the Beckwith operating time. Time dial 0.5 to 15.0 in steps of 0.01: specification PDF 9 and 11. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. The M-3311A is not covered by [M1].",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = (TD / 5) x [A / (M^P - 1) + B], under a heading that says the IEEE equation constants are defined at a time dial of 5. Constants as printed in the table on that page: A = 0.0515, B = 0.114, p = 0.02. The same equation with these numbers is printed under Figure D-13 (PDF 454, printed D-16), whose curves are labelled time dial 0.5 to 15. Test on the figure: the drawn curves, digitised by the reader from the vector data and read again by the checker from a 400 dpi image, follow the form with TD / 5 (reader: -0.9 % to +0.9 % at 2, 5, 10 and 20 multiples over all eleven curves; checker: within 1.5 % at the points read); the form without the division is five times longer than the drawn curve at every point. The factor 1/5, which was recalled and marked as the uncertain part before, is therefore confirmed, and the old check values stand. A tool whose IEEE equation is t = TD x (a / (M^p - 1) + b) must use a = A / 5 and b = B / 5 for a Beckwith time dial (constants equivalent_for_t_equals_TD_x_bracket); with the undivided constants of IEEE C37.112 it computes five times the Beckwith operating time. Time dial 0.5 to 15.0 in steps of 0.01: specification PDF 9 and 11. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. The M-3311A is not covered by [M1]. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-13, all eleven curves): the drawn curves deviate from the equation with TD / 5 by -0.2 to +3.1 percent between 1.6 and 1.9 multiples, by -0.5 to +0.4 percent at 2.0 and by -1.7 to +0.8 percent from 2.1 to 17 multiples (plus: the drawn time is longer); without the division by 5 the equation is five times the drawn curve. Correction: 4 readings of the drawn curve had been stored in check_values beside the equation values, two of them with the same M and TD as an equation value and another time (old location: the 11th to 14th entries of check_values: M 2 TD 15 11.38 s; M 10 TD 15 3.616 s; M 2 TD 5 3.808 s; M 10 TD 5 1.209 s). They were moved to figure_readings, so that check_values holds values of the printed equation only; three readings of the final check were added there.",
    "equation_as_printed": "t = (TD / 5) x [ A / (M^P - 1) + B ], A = 0.0515, B = 0.114, P = 0.02",
    "names_as_printed": {
     "figure": "IEEE (Moderately) Inverse Time Overcurrent Curves"
@@ -2724,39 +2829,60 @@
      "TD": 5.0,
      "t_s": 0.5401,
      "from": "computed from the equation"
-    },
+    }
+   ],
+   "figure_readings": [
     {
      "M": 2,
      "TD": 15,
      "t_s": 21.223,
-     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 21.083 s"
+     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 21.083 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 10,
      "TD": 15,
      "t_s": 2.081,
-     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 2.067 s"
+     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 2.067 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 2,
      "TD": 5,
      "t_s": 7.058,
-     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 7.028 s"
+     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 7.028 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 10,
      "TD": 5,
      "t_s": 0.691,
-     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 0.689 s"
+     "from": "read from the drawn curve of Figure D-14 (PDF 455); the printed equation gives 0.689 s (reading of the first reader, recorded at the merge)"
+    },
+    {
+     "M": 3,
+     "TD": 15,
+     "t_s": 8.85,
+     "from": "final check: read from a 400 dpi render of Figure D-14 (PDF 455); the stored equation and time-dial rule give 8.8268 s (+0.3 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 5,
+     "t_s": 0.9011,
+     "from": "final check: read from a 400 dpi render of Figure D-14 (PDF 455); the stored equation and time-dial rule give 0.8995 s (+0.2 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 1,
+     "t_s": 0.1155,
+     "from": "final check: read from a 400 dpi render of Figure D-14 (PDF 455); the stored equation and time-dial rule give 0.1157 s (-0.2 percent)"
     }
    ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S4",
     "S7"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = (TD / 5) x [A / (M^P - 1) + B], under a heading that says the IEEE equation constants are defined at a time dial of 5. Constants as printed in the table on that page: A = 19.61, B = 0.491, p = 2.0. The same equation with these numbers is printed under Figure D-14 (PDF 455, printed D-17), whose curves are labelled time dial 0.5 to 15. Test on the figure: the drawn curves, digitised by the reader from the vector data and read again by the checker from a 400 dpi image, follow the form with TD / 5 (reader: -0.5 % to +1.0 % at 2, 5, 10 and 20 multiples over all eleven curves; checker: within 1.5 % at the points read); the form without the division is five times longer than the drawn curve at every point. The factor 1/5, which was recalled and marked as the uncertain part before, is therefore confirmed, and the old check values stand. A tool whose IEEE equation is t = TD x (a / (M^p - 1) + b) must use a = A / 5 and b = B / 5 for a Beckwith time dial (constants equivalent_for_t_equals_TD_x_bracket); with the undivided constants of IEEE C37.112 it computes five times the Beckwith operating time. Time dial 0.5 to 15.0 in steps of 0.01: specification PDF 9 and 11. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. The M-3311A is not covered by [M1].",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = (TD / 5) x [A / (M^P - 1) + B], under a heading that says the IEEE equation constants are defined at a time dial of 5. Constants as printed in the table on that page: A = 19.61, B = 0.491, p = 2.0. The same equation with these numbers is printed under Figure D-14 (PDF 455, printed D-17), whose curves are labelled time dial 0.5 to 15. Test on the figure: the drawn curves, digitised by the reader from the vector data and read again by the checker from a 400 dpi image, follow the form with TD / 5 (reader: -0.5 % to +1.0 % at 2, 5, 10 and 20 multiples over all eleven curves; checker: within 1.5 % at the points read); the form without the division is five times longer than the drawn curve at every point. The factor 1/5, which was recalled and marked as the uncertain part before, is therefore confirmed, and the old check values stand. A tool whose IEEE equation is t = TD x (a / (M^p - 1) + b) must use a = A / 5 and b = B / 5 for a Beckwith time dial (constants equivalent_for_t_equals_TD_x_bracket); with the undivided constants of IEEE C37.112 it computes five times the Beckwith operating time. Time dial 0.5 to 15.0 in steps of 0.01: specification PDF 9 and 11. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. The M-3311A is not covered by [M1]. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-14, all eleven curves): the drawn curves deviate from the equation with TD / 5 by +0.3 to +2.1 percent between 1.6 and 1.9 multiples, by +0.1 to +1.0 percent at 2.0 and by -1.0 to +1.7 percent from 2.1 to 17 multiples (plus: the drawn time is longer); without the division by 5 the equation is five times the drawn curve. Correction: 4 readings of the drawn curve had been stored in check_values beside the equation values, two of them with the same M and TD as an equation value and another time (old location: the 11th to 14th entries of check_values: M 2 TD 15 21.223 s; M 10 TD 15 2.081 s; M 2 TD 5 7.058 s; M 10 TD 5 0.691 s). They were moved to figure_readings, so that check_values holds values of the printed equation only; three readings of the final check were added there.",
    "equation_as_printed": "t = (TD / 5) x [ A / (M^P - 1) + B ], A = 19.61, B = 0.491, P = 2.0",
    "names_as_printed": {
     "figure": "IEEE Very Inverse Time Overcurrent Curves"
@@ -2872,39 +2998,60 @@
      "TD": 5.0,
      "t_s": 0.1924,
      "from": "computed from the equation"
-    },
+    }
+   ],
+   "figure_readings": [
     {
      "M": 2,
      "TD": 15,
      "t_s": 28.98,
-     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 28.565 s"
+     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 28.565 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 10,
      "TD": 15,
      "t_s": 1.215,
-     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 1.220 s"
+     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 1.220 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 2,
      "TD": 5,
      "t_s": 9.649,
-     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 9.522 s"
+     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 9.522 s (reading of the first reader, recorded at the merge)"
     },
     {
      "M": 10,
      "TD": 5,
      "t_s": 0.405,
-     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 0.407 s"
+     "from": "read from the drawn curve of Figure D-15 (PDF 456); the printed equation gives 0.407 s (reading of the first reader, recorded at the merge)"
+    },
+    {
+     "M": 3,
+     "TD": 15,
+     "t_s": 10.902,
+     "from": "final check: read from a 400 dpi render of Figure D-15 (PDF 456); the stored equation and time-dial rule give 10.9401 s (-0.3 percent)"
+    },
+    {
+     "M": 7,
+     "TD": 5,
+     "t_s": 0.7082,
+     "from": "final check: read from a 400 dpi render of Figure D-15 (PDF 456); the stored equation and time-dial rule give 0.7092 s (-0.1 percent)"
+    },
+    {
+     "M": 15,
+     "TD": 1,
+     "t_s": 0.0497,
+     "from": "final check: read from a 400 dpi render of Figure D-15 (PDF 456); the stored equation and time-dial rule give 0.0495 s (+0.4 percent)"
     }
    ],
+   "figure_readings_note": "Times read from the drawn curves of the book. They are not values of the characteristic: the printed equation defines it. Reading accuracy about 1 percent.",
    "sources": [
     "M1",
     "S4",
     "S7"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = (TD / 5) x [A / (M^P - 1) + B], under a heading that says the IEEE equation constants are defined at a time dial of 5. Constants as printed in the table on that page: A = 28.2, B = 0.1217, p = 2.0. The same equation with these numbers is printed under Figure D-15 (PDF 456, printed D-18), whose curves are labelled time dial 0.5 to 15. Test on the figure: the drawn curves, digitised by the reader from the vector data and read again by the checker from a 400 dpi image, follow the form with TD / 5 (reader: -0.8 % to +0.7 % at 5, 10 and 20 multiples and +0.8 % to +6.0 % at 2 multiples over all eleven curves; checker: within 1.5 % at the points read); the form without the division is five times longer than the drawn curve at every point. The factor 1/5, which was recalled and marked as the uncertain part before, is therefore confirmed, and the old check values stand. A tool whose IEEE equation is t = TD x (a / (M^p - 1) + b) must use a = A / 5 and b = B / 5 for a Beckwith time dial (constants equivalent_for_t_equals_TD_x_bracket); with the undivided constants of IEEE C37.112 it computes five times the Beckwith operating time. Time dial 0.5 to 15.0 in steps of 0.01: specification PDF 9 and 11. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. The M-3311A is not covered by [M1].",
+   "note": "Manual reading of 2027-01-02 [M1]. Printed equation (PDF 439, printed D-1): t = (TD / 5) x [A / (M^P - 1) + B], under a heading that says the IEEE equation constants are defined at a time dial of 5. Constants as printed in the table on that page: A = 28.2, B = 0.1217, p = 2.0. The same equation with these numbers is printed under Figure D-15 (PDF 456, printed D-18), whose curves are labelled time dial 0.5 to 15. Test on the figure: the drawn curves, digitised by the reader from the vector data and read again by the checker from a 400 dpi image, follow the form with TD / 5 (reader: -0.8 % to +0.7 % at 5, 10 and 20 multiples and +0.8 % to +6.0 % at 2 multiples over all eleven curves; checker: within 1.5 % at the points read); the form without the division is five times longer than the drawn curve at every point. The factor 1/5, which was recalled and marked as the uncertain part before, is therefore confirmed, and the old check values stand. A tool whose IEEE equation is t = TD x (a / (M^p - 1) + b) must use a = A / 5 and b = B / 5 for a Beckwith time dial (constants equivalent_for_t_equals_TD_x_bracket); with the undivided constants of IEEE C37.112 it computes five times the Beckwith operating time. Time dial 0.5 to 15.0 in steps of 0.01: specification PDF 9 and 11. Range of the curves (1.5 to 20 multiples), operating time above 20 multiples, the added cycle and the availability of the curves: see the entries rule-curve-range-and-saturation, rule-curve-list and rule-ieee-curve-availability of this list. The M-3311A is not covered by [M1]. Final check of 2027-01-02 (own digitising of a 400 dpi render of Figure D-15, all eleven curves): the drawn curves deviate from the equation with TD / 5 by +1.5 to +3.1 percent between 1.6 and 1.9 multiples, by +0.9 to +1.6 percent at 2.0 and by -2.0 to +1.1 percent from 2.1 to 17 multiples (plus: the drawn time is longer); without the division by 5 the equation is five times the drawn curve. Correction: 4 readings of the drawn curve had been stored in check_values beside the equation values, two of them with the same M and TD as an equation value and another time (old location: the 11th to 14th entries of check_values: M 2 TD 15 28.98 s; M 10 TD 15 1.215 s; M 2 TD 5 9.649 s; M 10 TD 5 0.405 s). They were moved to figure_readings, so that check_values holds values of the printed equation only; three readings of the final check were added there. The reader's range of +0.8 % to +6.0 % at 2 multiples (this note, above) was not reproduced: the largest excess found at 2.0 multiples is +1.6 percent, and the reader's own stored readings at 2 multiples (28.98 s and 9.649 s) are 1.5 and 1.3 percent above the equation.",
    "equation_as_printed": "t = (TD / 5) x [ A / (M^P - 1) + B ], A = 28.2, B = 0.1217, P = 2.0",
    "names_as_printed": {
     "figure": "IEEE Extremely Inverse Time Overcurrent Curves"
@@ -3157,12 +3304,14 @@
    "family_id": "rule-ieee-curve-availability",
    "kind": "rule (not a curve family)",
    "name": "Availability of the three IEEE curves on a given relay",
-   "statement": "The book is not consistent about the IEEE curves and prints no condition (firmware version, option or model) for them. Listed: specification (PDF 9, 11), 51V text (PDF 220), Appendix D (PDF 439, 454 to 456), record forms (PDF 405, 412), 67N test settings (PDF 351). Not available as shown: the three IEEE buttons are greyed out on the setpoint screens of 51N, 51V and 67N (PDF 219, 221, 252), and the footnote of the 51N and 51V tests names only a standard curve or an IEC curve (PDF 335, 336).",
+   "statement": "The book is not consistent about the IEEE curves and prints no condition (firmware version, option or model) for them. Listed: specification (PDF 9, 11), 51V text (PDF 220), Appendix D (PDF 439, 454 to 456), record forms (PDF 405, 412), test settings of 51N, 51V and 67N (PDF 335, 336, 351; the 51N and 51V tables print 'IEEE Curves' with a time dial of 0.5 to 15.0). Not available as shown: the three IEEE buttons are greyed out on the setpoint screens of 51N, 51V and 67N (PDF 219, 221, 252). The footnote under the 51N and 51V test settings (PDF 335, 336) is attached to the IEC line and names only a standard curve or an IEC curve; it does not name the IEEE curves that the table above it lists.",
    "values": {
     "listed_on_pdf_pages": [
      9,
      11,
      220,
+     335,
+     336,
      351,
      405,
      412,
@@ -3178,7 +3327,8 @@
      335,
      336
     ],
-    "condition_printed": "none"
+    "condition_printed": "none",
+    "pdf_335_336": "in both lists: the test-settings table lists the IEEE curves with time dial 0.5 to 15.0; the footnote under the table does not name them"
    },
    "applies_to_models": [
     "M-3425A"
@@ -3210,13 +3360,13 @@
      "source": "M1",
      "pdf_page": 336,
      "printed_page": "6-34",
-     "what": "51V test footnote: a standard curve or an IEC curve"
+     "what": "51V test settings: IEEE curves listed with time dial 0.5 to 15.0; footnote: a standard curve or an IEC curve"
     },
     {
      "source": "M1",
      "pdf_page": 335,
      "printed_page": "6-33",
-     "what": "51N test footnote: the same"
+     "what": "51N test settings: the same"
     },
     {
      "source": "M1",
@@ -3235,17 +3385,23 @@
      "pdf_page": 405,
      "printed_page": "A-21",
      "what": "record form listing the IEEE curves"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 351,
+     "printed_page": "6-49",
+     "what": "67N inverse time test: IEEE curves listed with time dial 0.5 to 15"
     }
    ],
-   "note": "Manual reading of 2027-01-02 [M1]. Whether the relay under study offers the IEEE curves cannot be settled from this book. It is settled by the curve list that the relay or its IPScom file shows, or by the manufacturer (which firmware versions or hardware carry the IEEE curves). The equation and constants themselves are not in doubt."
+   "note": "Manual reading of 2027-01-02 [M1]. Whether the relay under study offers the IEEE curves cannot be settled from this book. It is settled by the curve list that the relay or its IPScom file shows, or by the manufacturer (which firmware versions or hardware carry the IEEE curves). The equation and constants themselves are not in doubt. Final check of 2027-01-02: corrected. The test-settings tables of 51N and 51V (PDF 335, 336) list the IEEE curves with their time dial range; only the footnote leaves them out. Old values: {\"listed_on_pdf_pages\": [9, 11, 220, 351, 405, 412, 439, 454, 455, 456], \"greyed_or_left_out_on_pdf_pages\": [219, 221, 252, 335, 336], \"condition_printed\": \"none\"}. Old end of the statement: 'Listed: specification (PDF 9, 11), 51V text (PDF 220), Appendix D (PDF 439, 454 to 456), record forms (PDF 405, 412), 67N test settings (PDF 351). Not available as shown: the three IEEE buttons are greyed out on the setpoint screens of 51N, 51V and 67N (PDF 219, 221, 252), and the footnote of the 51N and 51V tests names only a standard curve or an IEC curve (PDF 335, 336).' The status conflict stands: the setpoint screens show the IEEE buttons greyed out and no condition is printed."
   }
  ],
  "voltage_restraint": [
   {
    "model": "M-3425A",
    "element": "51V Inverse Time Overcurrent with Voltage Control or Voltage Restraint, voltage restraint (VR) selected",
-   "description": "With voltage restraint (VR) selected the 51V pickup is modified continuously in proportion to the voltage (PDF 220). Characteristic, Figure 4-63 (PDF 221) and the identical Figure 6-7 (PDF 337): the tap (pickup) setting, in percent of the tap setting at rated voltage, is 25 percent for input voltages from 0 to 25 percent of rated voltage and rises on a straight line to 100 percent at 100 percent voltage; between 25 and 100 percent voltage the pickup multiplier equals the voltage in per unit. Figure 4-63 continues the line flat at 100 percent beyond 100 percent voltage, to the edge of the plot. The specification calls the characteristic 'Linear Restraint' and gives it no setting, range or accuracy (PDF 9). One element per phase, each with its own integrating timer and each restrained by its own voltage (next entry). During a VT fuse loss the restraint mode holds the pickup at 100 percent; blocking by fuse loss is meant for the voltage control mode only (NOTE on PDF 220; PDF 228).",
-   "voltage_basis": "Both figures scale the voltage axis in percent of 'rated voltage' and do not define it on the page. The restraint test ties it to the Nominal Voltage setting: pickup 2 A, 1.5 A applied, operation at 75 percent of Nominal Voltage (PDF 337). The voltage compared for each phase is the quantity of Table 4-7 (next entry). Inference from that table at balanced voltages, not a printed sentence: the compared magnitude is at phase-to-neutral level with V.T. Configuration Line-Ground and at phase-to-phase level with Line-Line or Line-Ground to Line-Line, which is the basis of the Nominal Voltage setting itself (PDF 165). So 1.0 per unit is the Nominal Voltage setting in every configuration.",
+   "description": "With voltage restraint (VR) selected the 51V pickup is modified continuously in proportion to the voltage (PDF 220). Characteristic, Figure 4-63 (PDF 221) and the identical Figure 6-7 (PDF 337): the tap (pickup) setting, in percent of the tap setting at rated voltage, is 25 percent for input voltages from 0 to 25 percent of rated voltage and rises on a straight line to 100 percent at 100 percent voltage; between 25 and 100 percent voltage the pickup multiplier equals the voltage in per unit. Both figures continue the line flat at 100 percent beyond 100 percent voltage, to the edge of the plot (about 110 percent). The specification calls the characteristic 'Linear Restraint' and gives it no setting, range or accuracy (PDF 9). One element per phase, each with its own integrating timer and each restrained by its own voltage (next entry). During a VT fuse loss the restraint mode holds the pickup at 100 percent; blocking by fuse loss is meant for the voltage control mode only (NOTE on PDF 220; PDF 228).",
+   "voltage_basis": "Both figures scale the voltage axis in percent of 'rated voltage' and do not define it on the page. The restraint test ties it to the Nominal Voltage setting: pickup 2 A, 1.5 A applied, operation at 75 percent of Nominal Voltage (PDF 337). The voltage compared for each phase is the quantity of Table 4-7 (next entry). At balanced voltages the compared magnitude is at phase-to-neutral level with V.T. Configuration Line-Ground and at phase-to-phase level with Line-Line or Line-Ground to Line-Line, which is the basis of the Nominal Voltage setting itself (PDF 165). For Line-Ground to Line-Line the book prints this in general words, without naming function 51V (PDF 166, printed 4-30): the relay calculates line-to-line voltages for all voltage-sensitive functions, the Nominal Voltage entered is the line-to-line value, sqrt(3) times the line-to-ground value, and the pickup setpoints of voltage functions are calculated with line-to-line voltage. For Line-Line with the generator directly connected Table 4-7 prints the line-to-line voltages themselves. For Line-Ground, and for the cells of Table 4-7 with the Delta-Y Transform, the level is a calculation from the printed expressions and the Nominal Voltage formula, not a printed sentence. So 1.0 per unit is the Nominal Voltage setting in every configuration.",
    "points": [
     {
      "voltage_pu": 0.0,
@@ -3264,7 +3420,7 @@
     "M1"
    ],
    "status": "manual-read",
-   "note": "Manual reading of 2027-01-02 [M1]. The three points are confirmed on two figures of the book and by the printed test point. The figure is a drawing, not a table: the corner at 25 percent and the end at 100 percent lie on grid lines, and the line between them passes through (50, 50) and (75, 75). The floor of 25 percent applies from 0 to 25 percent voltage. Not printed: the accuracy of the restraint, and whether the restraint follows the voltage without delay.",
+   "note": "Manual reading of 2027-01-02 [M1]. The three points are confirmed on two figures of the book and by the printed test point. The figure is a drawing, not a table: the corner at 25 percent and the end at 100 percent lie on grid lines, and the line between them passes through (50, 50) and (75, 75). The floor of 25 percent applies from 0 to 25 percent voltage. Not printed: the accuracy of the restraint, and whether the restraint follows the voltage without delay. Final check of 2027-01-02 (page images at 200 dpi, Figure 6-7 also at 500 dpi): two corrections. (1) Figure 6-7 does not end at 100 percent: it draws the flat segment from 100 percent voltage to the right edge of the plot, as Figure 4-63 does. Old value of above_last_point: 'pickup multiplier 1.0: Figure 4-63 draws the characteristic flat at 100 percent from 100 percent voltage to the edge of the plot (about 110 percent); Figure 6-7 ends at 100 percent. No sentence states it.' Old sentence of description: 'Figure 4-63 continues the line flat at 100 percent beyond 100 percent voltage, to the edge of the plot.' (2) The sentence of PDF 166 on Line-Ground to Line-Line had been missed. Old wording in voltage_basis: 'Inference from that table at balanced voltages, not a printed sentence: the compared magnitude is at phase-to-neutral level with V.T. Configuration Line-Ground and at phase-to-phase level with Line-Line or Line-Ground to Line-Line, which is the basis of the Nominal Voltage setting itself (PDF 165).' The three points, the test point and the status are unchanged.",
    "points_percent_as_drawn": [
     [
      0,
@@ -3288,7 +3444,7 @@
     ]
    ],
    "point_format": "[input voltage in percent of rated voltage, pickup in percent of the pickup setting]",
-   "above_last_point": "pickup multiplier 1.0: Figure 4-63 draws the characteristic flat at 100 percent from 100 percent voltage to the edge of the plot (about 110 percent); Figure 6-7 ends at 100 percent. No sentence states it.",
+   "above_last_point": "pickup multiplier 1.0: Figure 4-63 (PDF 221) and Figure 6-7 (PDF 337) both draw the characteristic flat at 100 percent from 100 percent voltage to the edge of the plot (about 110 percent). No sentence states it.",
    "printed_test_point": {
     "pickup_setting_A": 2.0,
     "applied_current_A": 1.5,
@@ -3324,6 +3480,18 @@
      "pdf_page": 9,
      "printed_page": "-7- (specification)",
      "what": "functions 50N, 50/27, 51N, 51V: ranges, increments, accuracy; footnotes"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 165,
+     "printed_page": "4-29",
+     "what": "Nominal Voltage formula by V.T. Configuration"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 166,
+     "printed_page": "4-30",
+     "what": "V.T. Configuration Line-Ground to Line-Line: Nominal Voltage entered as the line-to-line value; setpoints of voltage functions calculated with line-to-line voltage"
     }
    ],
    "before_manual_reading": "points (0, 0.25), (0.25, 0.25), (1.0, 1.0) as recalled: confirmed. The behaviour above 100 percent voltage was an assumption (the figure was recalled to end at 100 percent): Figure 4-63 draws it flat above 100 percent. The basis was recalled as the Nominal Voltage setting: confirmed by the test on PDF 337."
@@ -3363,7 +3531,7 @@
    "magnitude_at_balanced_voltage": {
     "vt_line_ground": "phase-to-neutral secondary voltage, with or without the transform",
     "vt_line_line_or_line_ground_to_line_line": "phase-to-phase secondary voltage, with or without the transform",
-    "how_obtained": "calculated from the printed expressions; not a sentence of the book"
+    "how_obtained": "calculated from the printed expressions. For Line-Ground to Line-Line the result agrees with a printed sentence (PDF 166: setpoints of voltage functions are calculated with line-to-line voltage); for Line-Ground it is not a sentence of the book"
    },
    "sources": [
     "M1"
@@ -3386,10 +3554,10 @@
      "source": "M1",
      "pdf_page": 166,
      "printed_page": "4-30",
-     "what": "Delta-Y Transform setting: used by 51V and 21 only"
+     "what": "Delta-Y Transform setting: used by 51V and 21 only; Line-Ground to Line-Line: setpoints of voltage functions calculated with line-to-line voltage"
     }
    ],
-   "note": "Manual reading of 2027-01-02 [M1]. New entry. The text layer prints the radical sign as a letter; the page image shows the division by the square root of 3 in six cells. The expressions are as printed; the statement on magnitudes is the reader's calculation, confirmed by the checker, and carries medium confidence as a statement about the relay. Before the reading the pairs were described in words from recollection inside the restraint entry."
+   "note": "Manual reading of 2027-01-02 [M1]. New entry. The text layer prints the radical sign as a letter; the page image shows the division by the square root of 3 in six cells. The expressions are as printed; the statement on magnitudes is the reader's calculation, confirmed by the checker, and carries medium confidence as a statement about the relay. Before the reading the pairs were described in words from recollection inside the restraint entry. Final check of 2027-01-02: how_obtained read 'calculated from the printed expressions; not a sentence of the book' before; the printed sentence of PDF 166 for Line-Ground to Line-Line was added. The twelve cells were compared again with the page image of PDF 221 and are unchanged."
   },
   {
    "model": "M-3425",
@@ -3445,7 +3613,7 @@
  "voltage_control": [
   {
    "model": "M-3425A",
-   "description": "With voltage control (VC) selected the 51V function is not active unless the voltage is below the Voltage Control setpoint; the pickup current is not changed by the voltage (PDF 220). Setpoint 5 to 180 V in steps of 1 V, accuracy +/-0.5 V or +/-0.5 percent, whichever is greater (PDF 9; screen PDF 221; record form PDF 405, as shipped 108 V with the mode set to Disable). The book says most users set it between 0.7 and 0.9 per unit voltage (PDF 220). Test: with the element picked up, the output drops out when the voltage is raised to the setpoint, within +/-0.5 V or +/-0.5 percent (PDF 337). The voltage compared for each phase is the quantity of Table 4-7 (see voltage_restraint): phase-to-neutral level with V.T. Configuration Line-Ground, phase-to-phase level with Line-Line or Line-Ground to Line-Line (an inference from the table, not a printed sentence). On VT fuse loss the function should be blocked in this mode (NOTE on PDF 220; PDF 228). The mode is one of three: Disable, Voltage Control, Voltage Restraint.",
+   "description": "With voltage control (VC) selected the 51V function is not active unless the voltage is below the Voltage Control setpoint; the pickup current is not changed by the voltage (PDF 220). Setpoint 5 to 180 V in steps of 1 V, accuracy +/-0.5 V or +/-0.5 percent, whichever is greater (PDF 9; screen PDF 221; record form PDF 405, as shipped 108 V with the mode set to Disable). The book says most users set it between 0.7 and 0.9 per unit voltage (PDF 220). Test: with the element picked up, the output drops out when the voltage is raised to the setpoint, within +/-0.5 V or +/-0.5 percent (PDF 337). The voltage compared for each phase is the quantity of Table 4-7 (see voltage_restraint): phase-to-neutral level with V.T. Configuration Line-Ground, phase-to-phase level with Line-Line or Line-Ground to Line-Line (for Line-Ground to Line-Line printed in general words on PDF 166, which does not name function 51V: setpoints of voltage functions are calculated with line-to-line voltage; for Line-Ground a calculation from the expressions of Table 4-7 and the Nominal Voltage formula, not a printed sentence). On VT fuse loss the function should be blocked in this mode (NOTE on PDF 220; PDF 228). The mode is one of three: Disable, Voltage Control, Voltage Restraint.",
    "sources": [
     "M1"
    ],
@@ -3488,10 +3656,16 @@
      "pdf_page": 405,
      "printed_page": "A-21",
      "what": "record form: 5 to 180 V, as shipped 108 V, mode Disable"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 166,
+     "printed_page": "4-30",
+     "what": "V.T. Configuration Line-Ground to Line-Line: setpoints of voltage functions calculated with line-to-line voltage"
     }
    ],
    "before_manual_reading": "range recalled as 5.0 to 180.0 V in steps of 0.1 V. The book prints 5 to 180 V in steps of 1 V (specification, setpoint screen and record form agree); the recalled step was wrong.",
-   "note": "Manual reading of 2027-01-02 [M1]. Value changed: step 1 V, not 0.1 V (old value and reason under before_manual_reading). The rule of the mode and the accuracy are confirmed. Not printed in one sentence: whether the setpoint is a phase-to-neutral or a phase-to-phase voltage for each V.T. Configuration; see open_items."
+   "note": "Manual reading of 2027-01-02 [M1]. Value changed: step 1 V, not 0.1 V (old value and reason under before_manual_reading). The rule of the mode and the accuracy are confirmed. Not printed in one sentence: whether the setpoint is a phase-to-neutral or a phase-to-phase voltage for each V.T. Configuration; see open_items. Final check of 2027-01-02: the description read '(an inference from the table, not a printed sentence)' before. PDF 166 (printed 4-30) prints for Line-Ground to Line-Line, for all voltage-sensitive functions and without naming 51V, that the pickup setpoints of voltage functions are calculated with line-to-line voltage; only the Line-Ground basis (phase-to-neutral) is still a calculation from Table 4-7."
   },
   {
    "model": "M-3425",
@@ -3885,7 +4059,7 @@
   {
    "model": "M-3425A",
    "element": "51V Voltage Control setpoint. 5 to 180 V in steps of 1 V",
-   "unit": "secondary V. The compared quantity is that of Table 4-7: phase-to-neutral level with V.T. Configuration Line-Ground, phase-to-phase level with Line-Line or Line-Ground to Line-Line (inference from the table, not a printed sentence)",
+   "unit": "secondary V. The compared quantity is that of Table 4-7: phase-to-neutral level with V.T. Configuration Line-Ground, phase-to-phase level with Line-Line or Line-Ground to Line-Line. For Line-Ground to Line-Line printed in general words (PDF 166: setpoints of voltage functions are calculated with line-to-line voltage; function 51V is not named there); for Line-Ground a calculation from the expressions of Table 4-7 and the Nominal Voltage formula (PDF 165), not a printed sentence",
    "sources": [
     "M1"
    ],
@@ -3908,10 +4082,22 @@
      "pdf_page": 405,
      "printed_page": "A-21",
      "what": "record form, as shipped 108 V"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 166,
+     "printed_page": "4-30",
+     "what": "V.T. Configuration Line-Ground to Line-Line: setpoints of voltage functions calculated with line-to-line voltage"
+    },
+    {
+     "source": "M1",
+     "pdf_page": 165,
+     "printed_page": "4-29",
+     "what": "Nominal Voltage formula by V.T. Configuration"
     }
    ],
    "before_manual_reading": "range recalled as 5.0 to 180.0 V in steps of 0.1 V; the book prints 5 to 180 V in steps of 1 V.",
-   "note": "Manual reading of 2027-01-02 [M1]. Value changed: the step is 1 V. The unit in volts is printed; the phase-to-neutral or phase-to-phase basis is inferred."
+   "note": "Manual reading of 2027-01-02 [M1]. Value changed: the step is 1 V. The unit in volts is printed; the phase-to-neutral or phase-to-phase basis is inferred. Final check of 2027-01-02: old value of unit: 'secondary V. The compared quantity is that of Table 4-7: phase-to-neutral level with V.T. Configuration Line-Ground, phase-to-phase level with Line-Line or Line-Ground to Line-Line (inference from the table, not a printed sentence)'. The sentence of PDF 166 had been missed; range, step and as-shipped value were compared again with PDF 9, 221 and 405 and are unchanged."
   },
   {
    "model": "M-3425A",
@@ -4511,7 +4697,7 @@
   {
    "model": "M-3425A",
    "setting": "V.T. Configuration",
-   "meaning": "Line-Line (as shipped), Line-Ground, or Line-Ground to Line-Line. With Line-Ground to Line-Line the relay calculates the line-to-line voltages from the line-to-ground inputs and uses them for all voltage-sensitive functions; the book says this selection is for VTs with 69 V line-to-ground secondaries and not for 120 V ones (PDF 14, 166). The selection changes the meaning of the Nominal Voltage setting (line-to-ground value with Line-Ground, line-to-line value otherwise, PDF 165), the voltage used by 51V (Table 4-7, PDF 221), the loop quantities of 21 (Table 4-5, PDF 186) and the current formula of the 21 test (PDF 310).",
+   "meaning": "Line-Line (as shipped), Line-Ground, or Line-Ground to Line-Line. With Line-Ground to Line-Line the relay calculates the line-to-line voltages from the line-to-ground inputs and uses them for all voltage-sensitive functions; the book says this selection is for VTs with 69 V line-to-ground secondaries and not for 120 V ones (PDF 14, 166). The selection changes the meaning of the Nominal Voltage setting (line-to-ground value with Line-Ground, line-to-line value otherwise, PDF 165), the voltage used by 51V (Table 4-7, PDF 221), the loop quantities of 21 (Table 4-5, PDF 186) and the current formula of the 21 test (PDF 310). For Line-Ground to Line-Line the book also prints that the Nominal Voltage setting entered is the line-to-line nominal voltage, sqrt(3) times the line-to-ground nominal voltage, and that the pickup setpoints of voltage functions are calculated with line-to-line voltage (PDF 166).",
    "unit_or_form": "selection of three",
    "sources": [
     "M1"
@@ -4549,7 +4735,7 @@
      "what": "Nominal Voltage formula by V.T. Configuration"
     }
    ],
-   "note": "Manual reading of 2027-01-02 [M1]. Confirmed as recalled; the 69 V restriction and the as-shipped value are new."
+   "note": "Manual reading of 2027-01-02 [M1]. Confirmed as recalled; the 69 V restriction and the as-shipped value are new. Final check of 2027-01-02: the last sentence of meaning (setpoints with Line-Ground to Line-Line, PDF 166) was added; it was printed on a page already cited and had been left out. Nothing else changed."
   },
   {
    "model": "M-3425A",
@@ -5294,13 +5480,13 @@
  "open_items": [
   "Scope after the manual reading of 2027-01-02: the M-3425A entries are now read from the instruction book M-3425A-IB Rev-19 08/24 [M1]. Nothing is confirmed for the M-3425, M-3430, M-3311A and M-3310: [M1] does not cover them, and every entry for them is still recollection. What would settle it: the instruction book of each model (curve list and equations, time dial ranges, 51V characteristic, 21 form and zones, system setup, accuracy). Until then a study on one of these relays must not take its curve, restraint or distance data from this file.",
   "Firmware: [M1] names no firmware version it applies to and has no table of changes by firmware. Whether an M-3425A with older firmware differs (curve list, 50/27 current source before D-0150V07.07.00, load encroachment) is settled by the instruction book revision delivered with that relay, or by a question to the manufacturer.",
-  "IEEE curves on a given M-3425A (entry rule-ieee-curve-availability, status conflict): listed in the specification, chapter 4, Appendix D and the record forms, greyed out on the setpoint screens of PDF 219, 221 and 252, and left out of the footnote of the 51N and 51V tests; no condition is printed. Settled by the curve list the relay or its IPScom settings file shows, or by a question to the manufacturer (firmware or hardware that carries the IEEE curves).",
+  "IEEE curves on a given M-3425A (entry rule-ieee-curve-availability, status conflict): listed in the specification, chapter 4, Appendix D, the record forms and the test settings of 51N, 51V and 67N (PDF 335, 336, 351), greyed out on the setpoint screens of PDF 219, 221 and 252, and not named in the footnote under the 51N and 51V test settings; no condition is printed. Settled by the curve list the relay or its IPScom settings file shows, or by a question to the manufacturer (firmware or hardware that carries the IEEE curves). (Final check of 2027-01-02: the item did not say before that the test-settings tables of PDF 335 and 336 list the IEEE curves with time dial 0.5 to 15.0.)",
   "Operating time between the pickup and 1.5 times the pickup: not printed for any of the eleven curves (tables and figures start at 1.5 multiples; the timing accuracy is stated as valid above 1.5 multiples). Settled by a question to the manufacturer (does the relay follow the equation or an extension of the table below 1.5 multiples) or by a timing test on a relay at 1.1, 1.2 and 1.3 multiples. Until then a plotted curve below 1.5 multiples is an extrapolation.",
   "Interpolation between the rows of Table D-1 and Table D-1(A) for the four BECO curves: not printed (linear, logarithmic or another rule), and no equation is printed. The rows are dense (steps of 0.05 to 0.5 multiples), so the choice changes the time by little; settled by a question to the manufacturer.",
   "The added cycle: chapter 4 says one cycle is to be added to the Appendix D curve time (PDF 219, 220, 250); Appendix D and the test procedures do not repeat it. Whether the table and figure values already contain it is not printed. Settled by a timing test at a high multiple, or by the manufacturer. The amount is below the +/-3 cycle tolerance.",
   "Reset of 51V, 51N and 67N inverse time: not printed (the 51V text names a separate integrating timer per phase and nothing about reset). Settled by the manufacturer or by a test.",
-  "51V voltage basis: the book does not say in one sentence whether the Voltage Control setpoint, and the 100 percent point of the restraint, are phase-to-neutral or phase-to-phase secondary volts for each V.T. Configuration. Table 4-7 and the Nominal Voltage formula give: phase-to-neutral level with Line-Ground, phase-to-phase level with Line-Line and Line-Ground to Line-Line, with or without the Delta-Y Transform (an inference). Settled by a question to the manufacturer, or by a test with V.T. Configuration Line-Ground: apply balanced voltages and note the phase-to-neutral voltage at which a voltage-controlled element arms.",
-  "51V voltage restraint above 100 percent voltage and its dynamics: Figure 4-63 draws the pickup flat at 100 percent above 100 percent voltage, Figure 6-7 ends at 100 percent, and no sentence states it; no accuracy and no time behaviour of the restraint are printed. Settled by a pickup test at 105 and 110 percent of Nominal Voltage.",
+  "51V voltage basis: the book does not say in one sentence whether the Voltage Control setpoint, and the 100 percent point of the restraint, are phase-to-neutral or phase-to-phase secondary volts for each V.T. Configuration. For Line-Ground to Line-Line a general sentence covers it, without naming 51V (PDF 166, printed 4-30: Nominal Voltage entered as the line-to-line value, pickup setpoints of voltage functions calculated with line-to-line voltage). Table 4-7 and the Nominal Voltage formula give: phase-to-neutral level with Line-Ground, phase-to-phase level with Line-Line and Line-Ground to Line-Line, with or without the Delta-Y Transform (a calculation from the printed expressions; open for Line-Ground only). Settled by a question to the manufacturer, or by a test with V.T. Configuration Line-Ground: apply balanced voltages and note the phase-to-neutral voltage at which a voltage-controlled element arms. (Final check of 2027-01-02: the sentence of PDF 166 was added; before, the basis was called an inference for all three configurations.)",
+  "51V voltage restraint above 100 percent voltage and its dynamics: Figure 4-63 and Figure 6-7 both draw the pickup flat at 100 percent from 100 percent voltage to the edge of the plot (about 110 percent), and no sentence states it; no accuracy and no time behaviour of the restraint are printed. Settled by a pickup test at 105 and 110 percent of Nominal Voltage. (Final check of 2027-01-02: the item read 'Figure 6-7 ends at 100 percent' before; the figure on PDF 337 draws the flat segment.)",
   "51V measurement of the current: the 51V section does not say whether the fundamental or the total RMS value is used; the general statement of the specification (PDF 17) points to the fundamental phasor. Settled by the manufacturer.",
   "21 negative Offset: the book prints no numeric example for function 21. The reading recorded here (origin inside the circle, reverse reach |Offset|, forward reach Diameter - |Offset|) is deduced from R = P + O (PDF 310), Figure 3-14 and function 40. Settled by a test on a relay: Diameter 10.0 ohm, Offset -2.0 ohm, angle 85 degrees should pick up at 8.0 ohm at 85 degrees and at 2.0 ohm at 265 degrees.",
   "21 load encroachment, lower limit: only one angle per zone is set and neither text nor figures state a lower angle limit or a mirrored ray below the R axis; the sketch Figure 4-30 draws the blocked area a few degrees below the +R axis. Settled by a question to the manufacturer or by a test: an impedance inside the zone, beyond the R Reach, at -10 and at -30 degrees. Also not printed: the increment, the accuracy and the 1 A range of the R Reach.",
