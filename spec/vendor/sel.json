@@ -13468,12 +13468,12 @@
    "id_sel_line_feeder": "787-vnom-range",
    "model": "SEL-787",
    "setting": "VNOM (range)",
-   "meaning": "CONFLICT inside the manual of date code 20090420: Table 4.3 'Voltage Configuration Settings' (PDF p. 84, printed 4.4) prints the range '0.20–10000.00 kV'; the settings sheet (PDF p. 215, SET.1) prints 'NOMINAL VOLTAGE (0.20–1000.00 kV)'. The winding voltages VWDG1 and VWDG2 have 0.20–1000.00 kV in both places.",
+   "meaning": "CONFLICT inside the manual of date code 20090420: Table 4.3 'Configurations and Ratings (Optional Neutral CT, Phase PT)' (PDF p. 84, printed 4.4) prints the range '0.20–10000.00 kV'; the settings sheet (PDF p. 215, SET.1) prints 'NOMINAL VOLTAGE (0.20–1000.00 kV)'. The winding voltages VWDG1 and VWDG2 have 0.20–1000.00 kV in both places.",
    "sources": [
     "L4"
    ],
    "status": "conflict",
-   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Both quotations read on the page images [L4]. The Modbus register map gives a maximum of 1000 for VNOM (PDF p. 441, printed E.23; text layer). 1000.00 kV is the more likely upper limit, but the manual does not settle it. [end of manual reading sel-line-feeder]",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Both quotations read on the page images [L4]. The Modbus register map gives a maximum of 1000 for VNOM (PDF p. 441, printed E.23; text layer). 1000.00 kV is the more likely upper limit, but the manual does not settle it. [end of manual reading sel-line-feeder] [Check 2027-01-02, agent sel-line-feeder-check] Correction of a table title, no number changed: the field 'meaning' named the table \"Table 4.3 'Voltage Configuration Settings'\" (old wording). The SEL-787 manual of date code 20090420 [L4] prints on PDF p. 84 (printed 4.4) the title 'Table 4.3 Configurations and Ratings (Optional Neutral CT, Phase PT)'; 'Voltage Configuration Settings' is the title of Table 4.3 of the SEL-751A manual [L3] (PDF p. 96, printed 4.4). Both sides of the conflict were read again by the checker on the page images: Table 4.3, row 'NOMINAL VOLTAGE', prints '0.20–10000.00 kV' with the default 'VNOM := 13.80' (PDF p. 84); the settings sheet prints 'NOMINAL VOLTAGE (0.20–1000.00 kV)' (PDF p. 215, SET.1); the Modbus map prints a maximum of 1000 for 'VNOM INT KV' (PDF p. 441, printed E.23, text layer). The status stays 'conflict'. [end of check sel-line-feeder-check]",
    "second_reading_sel_line_feeder": "[Second reading 2027-01-02, agent sel-line-feeder; the first reading of 2026-12-07 was cut off before it was closed] Both quotations read again on the page images of PDF p. 84 ('0.20–10000.00 kV') and p. 215 ('NOMINAL VOLTAGE (0.20–1000.00 kV)'); Modbus map, PDF p. 441, in the text layer ('VNOM INT KV ... 0 1000'). The conflict stands."
   },
   {
