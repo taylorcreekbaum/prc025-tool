@@ -901,16 +901,22 @@ fn held_codes(value: Option<&Value>) -> BTreeSet<String> {
 const RETURNED_AND_NOT_STATED: &[(&str, usize)] = &[
     ("application", 27),
     ("applicationRule", 3),
+    ("capabilityCurrent", 3),
     ("configurations", 119),
     ("cutDeviceIds", 133),
-    ("diagnosticsAt", 13),
+    ("diagnosticsAt", 18),
     ("impedanceUsed", 117),
+    ("inputs", 307),
     ("locationClass", 41),
     ("measurement", 12),
-    ("missing", 188),
+    ("missing", 189),
     ("options", 29),
+    ("optionsMet", 89),
+    ("orientation", 66),
+    ("reachAtLoadAngle", 63),
     ("relayLocationNodeIds", 294),
     ("relevantUnits", 119),
+    ("settings", 142),
     ("simulationLocation", 204),
     ("split", 264),
     ("uats", 4),
@@ -998,7 +1004,7 @@ fn compare_element(
                     }
                 }
             }
-            "options" => compare_options(at, value, found_value, expected, tally, wrong),
+            "options" => compare_options(at, value, found_value, tally, wrong),
             "missing" => {
                 let place = |input: &Value| {
                     format!(
@@ -1157,7 +1163,6 @@ fn compare_options(
     at: &str,
     stated: &Value,
     found: &Value,
-    expected: &Value,
     tally: &mut Tally,
     wrong: &mut Vec<String>,
 ) {
@@ -1532,10 +1537,7 @@ fn the_tables_of_the_harness_are_complete() {
         }
     }
     for (key, _) in ELEMENT_KEYS {
-        assert!(
-            used.contains(*key) || *key == "inputs",
-            "the key {key} is used by no case"
-        );
+        assert!(used.contains(*key), "the key {key} is used by no case");
     }
 }
 
@@ -1699,7 +1701,7 @@ fn altered(
                 list.push(("another path", Value::Object(places)));
             }
         }
-        "options" => list.extend(altered_options(value, expected, found)),
+        "options" => list.extend(altered_options(value, found)),
         "impedanceUsed" => {
             let entries = value.as_array().cloned().unwrap_or_default();
             let mut put = |what: &'static str, key: &str, other: Option<Value>| {
@@ -1743,14 +1745,86 @@ fn altered(
                 with(json!({ "at": "zz", "path": "component.zz" })),
             ));
             // Without an input that is found: the list no longer holds it.
-            let kept: Vec<Value> = (value.as_array().into_iter().flatten())
-                .filter(|input| {
-                    (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage)
-                })
-                .cloned()
-                .collect();
-            if kept.len() < value.as_array().map_or(0, Vec::len) {
-                list.push(("without the inputs of this stage", json!(kept)));
+            list.extend(without_last().map(|shorter| ("an input fewer", shorter)));
+        }
+        "settings" => {
+            let mut more = value.clone();
+            more["zz"] = json!({ "relaySecondary": 1.0 });
+            list.push(("a setting that is not converted", more));
+            for (id, numbers) in value.as_object().into_iter().flatten() {
+                for (what, part) in [
+                    ("another value at the relay", "relaySecondary"),
+                    ("another primary value through the installed ratios", "actualPrimary"),
+                    ("another primary value through the programmed ratios", "programmedPrimary"),
+                ] {
+                    if let Some(number) = numbers.get(part).and_then(Value::as_f64) {
+                        let mut changed = value.clone();
+                        changed[id][part] = json!(number + 0.0001);
+                        list.push((what, changed));
+                    }
+                }
+            }
+            // The tested setting left out.
+            let tested = found.get("testedSettings").map_or_else(Vec::new, strings);
+            let mut fewer = value.as_object().cloned().unwrap_or_default();
+            if tested.iter().any(|id| fewer.remove(id).is_some()) {
+                list.push(("without the tested setting", Value::Object(fewer)));
+            }
+        }
+        "inputs" => {
+            list.push(("an input more", with(json!({ "inputId": "zz" }))));
+            list.extend(without_last().map(|shorter| ("an input fewer", shorter)));
+            let entries = value.as_array().cloned().unwrap_or_default();
+            let first = entries.first().cloned().unwrap_or_default();
+            let mut put = |what: &'static str, key: &str, other: Option<Value>| {
+                let mut changed = entries.clone();
+                if let (Some(first), Some(other)) = (changed.first_mut(), other) {
+                    if first.get(key).is_some() {
+                        first[key] = other;
+                        list.push((what, json!(changed)));
+                    }
+                }
+            };
+            let text = |key: &str| first[key].as_str().map(|text| json!(format!("{text}x")));
+            let flag = |key: &str| first[key].as_bool().map(|flag| json!(!flag));
+            put("another input", "inputId", Some(json!("zz")));
+            put("another installed ratio", "installedRatio", text("installedRatio"));
+            put("another programmed ratio", "programmedRatio", text("programmedRatio"));
+            put("the mismatch found or not", "mismatch", flag("mismatch"));
+            put("the reference input or not", "reference", flag("reference"));
+            put("another source", "sources", Some(json!([{ "id": "zz", "name": "zz" }])));
+        }
+        "optionsMet" => {
+            list.push(("an option more", with(json!("zz"))));
+            list.extend(without_last().map(|shorter| ("an option fewer", shorter)));
+        }
+        // A value that no option compared has.
+        "orientation" => {
+            let candidates = found.get("orientation").map_or_else(Vec::new, strings);
+            let other = ["asEntered", "reversed"]
+                .into_iter()
+                .find(|name| !candidates.iter().any(|candidate| candidate == name));
+            list.extend(other.map(|other| ("an orientation of no option", json!(other))));
+        }
+        "reachAtLoadAngle" => {
+            let candidates = found.get("reachAtLoadAngle").and_then(Value::as_array);
+            let other = value.as_f64().map(|reach| reach + 0.001).filter(|other| {
+                !(candidates.into_iter().flatten())
+                    .any(|candidate| candidate.as_f64().is_some_and(|c| same_number(c, *other)))
+            });
+            list.extend(other.map(|other| ("a reach of no option", json!(other))));
+        }
+        "capabilityCurrent" => {
+            for (what, part, step) in [
+                ("another arithmetic sum", "arithmetic", 0.1),
+                ("another vector sum", "vector", 0.1),
+                ("another limiting time", "limitingTimeS", 0.1),
+            ] {
+                if let Some(number) = value.get(part).and_then(Value::as_f64) {
+                    let mut changed = value.clone();
+                    changed[part] = json!(number + step);
+                    list.push((what, changed));
+                }
             }
         }
         _ => {}
@@ -1768,11 +1842,8 @@ fn last_decimal(unit: &Value, value: f64) -> f64 {
 
 /// Other values for the options an element states ([`OPTION_KEYS`],
 /// [`OUTCOME_KEYS`]): every key of this stage of every option, one at a
-/// time, each by the smallest change the case form can state. The state
-/// of an option that the last stage may still take out of `available` is
-/// not altered: the module comment says why the harness cannot hold it
-/// yet.
-fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'static str, Value)> {
+/// time, each by the smallest change the case form can state.
+fn altered_options(stated: &Value, found: &Value) -> Vec<(&'static str, Value)> {
     let mut list: Vec<(&'static str, Value)> = Vec::new();
     let mut more = stated.clone();
     more["zz"] = json!({ "availability": "available" });
@@ -1786,11 +1857,7 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
             }
         };
         let written = &found["options"][option];
-        let calculated = written["availability"] == json!("available");
-        // A state that the case does not state, that the layers do not
-        // find and that the last stage cannot bring about: there is one
-        // for every option, also for one that stage may still take out of
-        // the state `available`.
+        // A state that the case does not state and the layers do not find.
         let other = [
             "available",
             "missingInputs",
@@ -1802,7 +1869,6 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
         .find(|altered| {
             altered["availability"] != expectation["availability"]
                 && altered["availability"] != written["availability"]
-                && !(calculated && left_to_the_last_stage(option, altered, expected))
         });
         put(
             "another state",
@@ -1848,6 +1914,65 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
             (expectation.get("configurations").and_then(Value::as_u64))
                 .map(|count| json!(count + 1)),
         );
+        // The limit at the relay and in the unit of the setting, the
+        // comparison, the margin and the governing configuration.
+        put(
+            "another limit at the relay",
+            "limitSecondary",
+            number("limitSecondary").map(|limit| json!(limit + 0.001)),
+        );
+        // The decimals of the bound follow the unit of the setting
+        // (17.4), which the case form does not name: from five decimals
+        // for a per-unit value to none for 10 000 A and more.
+        put(
+            "another limit in the unit of the setting",
+            "limitInSettingUnit",
+            number("limitInSettingUnit").map(|limit| {
+                let step = if limit < 100.0 {
+                    0.00001
+                } else if limit < 10_000.0 {
+                    0.001
+                } else {
+                    1.0
+                };
+                json!(limit + step)
+            }),
+        );
+        let flag = |key: &str| expectation.get(key).and_then(Value::as_bool);
+        put("met or not", "met", flag("met").map(|met| json!(!met)));
+        put(
+            "another margin",
+            "marginPercent",
+            number("marginPercent").map(|margin| json!(margin + 0.1)),
+        );
+        put(
+            "another clearance",
+            "clearancePercent",
+            number("clearancePercent").map(|clearance| json!(clearance + 0.1)),
+        );
+        put(
+            "another restraint voltage",
+            "restraintVoltagePu",
+            number("restraintVoltagePu").map(|v| json!(v + 0.00001)),
+        );
+        put(
+            "another restraint multiplier",
+            "restraintMultiplier",
+            number("restraintMultiplier").map(|m| json!(m + 0.0001)),
+        );
+        put(
+            "another effective pickup",
+            "effectivePickup",
+            number("effectivePickup")
+                .map(|pickup| json!(pickup + last_decimal(&json!("aPrimary"), pickup))),
+        );
+        if expectation.get("governingConfigurationId").is_some() {
+            put(
+                "another governing configuration",
+                "governingConfigurationId",
+                Some(json!("zz")),
+            );
+        }
         let Some(outcomes) = expectation.get("outcomes").and_then(Value::as_array) else {
             continue;
         };
@@ -1898,6 +2023,26 @@ fn altered_options(stated: &Value, expected: &Value, found: &Value) -> Vec<(&'st
                 None => false,
             });
         }
+        in_last("a configuration met or not", &|outcome| {
+            let Some(met) = outcome.get("met").and_then(Value::as_bool) else {
+                return false;
+            };
+            outcome["met"] = json!(!met);
+            true
+        });
+        in_last("another margin of a configuration", &|outcome| {
+            step(outcome, "marginPercent", 0.1)
+        });
+        in_last("another clearance of a configuration", &|outcome| {
+            step(outcome, "clearancePercent", 0.1)
+        });
+        in_last("a configuration governing or not", &|outcome| {
+            let Some(governing) = outcome.get("governing").and_then(Value::as_bool) else {
+                return false;
+            };
+            outcome["governing"] = json!(!governing);
+            true
+        });
         in_last("a criterion that is not found", &|outcome| {
             let stated = outcome.get("load").is_some();
             if !stated {
@@ -2148,7 +2293,40 @@ fn an_altered_case_does_not_pass() {
         "impedanceUsed: a transformer fewer",
         "measurement: another state",
         "missing: an input more",
-        "missing: without the inputs of this stage",
+        "missing: an input fewer",
+        "options: another limit at the relay",
+        "options: another limit in the unit of the setting",
+        "options: met or not",
+        "options: another margin",
+        "options: another clearance",
+        "options: another restraint voltage",
+        "options: another restraint multiplier",
+        "options: another effective pickup",
+        "options: another governing configuration",
+        "options: a configuration met or not",
+        "options: another margin of a configuration",
+        "options: another clearance of a configuration",
+        "options: a configuration governing or not",
+        "settings: a setting that is not converted",
+        "settings: another value at the relay",
+        "settings: another primary value through the installed ratios",
+        "settings: another primary value through the programmed ratios",
+        "settings: without the tested setting",
+        "inputs: an input more",
+        "inputs: an input fewer",
+        "inputs: another input",
+        "inputs: another installed ratio",
+        "inputs: another programmed ratio",
+        "inputs: the mismatch found or not",
+        "inputs: the reference input or not",
+        "inputs: another source",
+        "optionsMet: an option more",
+        "optionsMet: an option fewer",
+        "orientation: an orientation of no option",
+        "reachAtLoadAngle: a reach of no option",
+        "capabilityCurrent: another arithmetic sum",
+        "capabilityCurrent: another vector sum",
+        "capabilityCurrent: another limiting time",
     ] {
         assert!(made.contains_key(what), "no alteration: {what}");
     }

@@ -2444,7 +2444,12 @@ entered, and it is the voltage of the named option only: another option
 of the cell whose voltage the tool cannot derive is not asked for the
 field again. It lists no missing input there and gives the reason in
 words instead; with nothing else lacking its state is `notAvailable`
-(section 10.1, item 1).
+(section 10.1, item 1). This covers the option with a calculated voltage
+as well: an arrangement without a transformer of role `gsu` to calculate
+from is the arrangement and no input that cannot be used, so the option
+lacks what the basis of its voltage lacks and is never `invalidInputs`
+for the want of the transformer (test
+`an_entered_voltage_is_not_asked_for_again`).
 
 ## 9. Option mapping
 
@@ -3521,8 +3526,10 @@ as the double nearest to it together with what the difference is more
 than that double, which is a double too. Every sine and cosine of the
 ray is formed from both. Example: blinders 0.001 ohm on either side of
 the origin at 30 degrees, around a mho of 900 000 ohm, tested reversed
-with the limit at -149.9999999 degrees (the double
--149.99999990000063). The ray runs into a blinder at 572 961.4117 ohm;
+with the limit at -149.99999990000063 degrees (a double; the double
+nearest -149.9999999 is another one, 6.3 parts in `10^13` of a degree
+from it, and has other figures). The ray runs into a blinder at
+572 961.4117 ohm;
 with `theta - 180` rounded it would be 572 961.2489 ohm, 2.8 parts in
 `10^7` less (test `ray_of_a_turned_characteristic_keeps_its_angle`).
 

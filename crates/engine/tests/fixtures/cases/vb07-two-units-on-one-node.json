@@ -496,6 +496,9 @@
             "met": true
           }
         },
+        "diagnostics": [
+          "choice-changes-outcome"
+        ],
         "notSupported": [],
         "basis": [
           "choice:restrained-overcurrent-voltage",
@@ -539,6 +542,9 @@
             "met": true
           }
         },
+        "diagnostics": [
+          "choice-changes-outcome"
+        ],
         "notSupported": [],
         "overrideResult": {
           "kind": "calculation",

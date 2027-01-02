@@ -2547,6 +2547,34 @@ fn the_options_a_self_contained_override_does_not_name() {
             assert!(other.configurations.is_empty());
         }
     }
+    // The same override without the load is not self-contained: the other
+    // options are examined. Without a GSU the calculated option has no
+    // transformer to calculate from; it is not available, and no state of
+    // the cell is `invalidInputs` (8.8; 10.1, item 1).
+    let mut named = entered.clone();
+    named.as_object_mut().unwrap().remove("load");
+    let without_gsu = plant(
+        vec![
+            grid("grid"),
+            bus("bh"),
+            ct("ctl"),
+            example_unit("g1"),
+            relay("r", &["l"], vec![e51("low", &["l"])]),
+        ],
+        "grid.t-bh.p0 bh.p1-ctl.a ctl.b-g1.t ctl.s~r.l",
+    );
+    let found = located(&set_element(without_gsu, "low", &["elementOverride"], named));
+    let facts = element(&found, "low");
+    assert!(facts.determined.applied && !facts.determined.self_contained);
+    let found_states = states(&found, "low");
+    assert_eq!(
+        found_states[..2],
+        [
+            ("2a".to_string(), Availability::Available),
+            ("2b".to_string(), Availability::NotAvailable),
+        ]
+    );
+    assert!((found_states.iter()).all(|(_, state)| *state != Availability::InvalidInputs));
 }
 
 /// A voltage that an override enters is that of the option it names
@@ -2594,10 +2622,13 @@ fn an_entered_voltage_is_not_asked_for_again() {
     assert_eq!(availability(&found, "low", "2a"), Availability::Available);
     assert_eq!(voltage(&calculation(&found, "low", "2a")), 13.11);
     // Without a GSU the calculation of Option 2b has no transformer
-    // either, which is an input that cannot be used (10.1, item 1).
+    // either. That is the arrangement and no input that cannot be used:
+    // with nothing else lacking the option is not available (8.8; 10.1,
+    // item 1).
     let other = &option(facts, "2b").result;
-    assert_eq!(other.availability, Availability::InvalidInputs);
+    assert_eq!(other.availability, Availability::NotAvailable);
     assert!(other.missing.is_empty());
+    assert!(other.configurations.iter().all(|outcome| !outcome.calculated));
     assert!(
         other.availability_reason.contains(
             "the voltage entered with the override is that of Option 2a only, and the tool \

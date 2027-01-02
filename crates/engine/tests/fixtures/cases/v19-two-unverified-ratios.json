@@ -259,6 +259,34 @@
       ]
      }
     },
+    "inputs": [
+     {
+      "inputId": "i",
+      "sources": [
+       {
+        "id": "ct1",
+        "name": "CT1"
+       }
+      ],
+      "installedRatio": "25000:5 wye",
+      "programmedRatio": "20000:5 wye",
+      "mismatch": true,
+      "reference": true
+     },
+     {
+      "inputId": "v",
+      "sources": [
+       {
+        "id": "vt1",
+        "name": "VT1"
+       }
+      ],
+      "installedRatio": "24000:120 wye",
+      "programmedRatio": "180:1 wye",
+      "mismatch": true,
+      "reference": false
+     }
+    ],
     "diagnostics": [
      "ct-ratio-mismatch",
      "vt-ratio-mismatch",
@@ -304,6 +332,21 @@
       "marginPercent": 27.9
      }
     },
+    "inputs": [
+     {
+      "inputId": "i",
+      "sources": [
+       {
+        "id": "ct1",
+        "name": "CT1"
+       }
+      ],
+      "installedRatio": "25000:5 wye",
+      "programmedRatio": "20000:5 wye",
+      "mismatch": true,
+      "reference": true
+     }
+    ],
     "diagnostics": [
      "ct-ratio-mismatch",
      "ratio-mismatch-unverified"

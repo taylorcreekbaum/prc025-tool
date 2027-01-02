@@ -6111,7 +6111,7 @@ fn ray_of_a_turned_characteristic_keeps_its_angle() {
 
     // Blinders 0.001 ohm on either side of the origin at 30 degrees,
     // around a mho of 900 000 ohm. Reversed, with the limit at
-    // -149.9999999 degrees: the ray lies 1e-7 degree from the blinders
+    // -149.99999990000063 degrees: the ray lies 1e-7 degree from the blinders
     // and runs into one at 572 961.4117459043 ohm. The angle
     // -149.99999990000063 - 180 is no double; rounded, it gives
     // 572 961.2489 ohm, 2.8 parts in 10^7 less.

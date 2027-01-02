@@ -857,11 +857,17 @@ fn calculated(
     // 1).
     let mut lack = Lack::default();
     let basis = take(generator_basis(work), &mut lack);
+    // An arrangement without one GSU for the calculation is no input that
+    // cannot be used: the option lacks what its basis lacks, and with
+    // nothing lacking it is not available (architecture 8.8 and 10.1,
+    // item 1).
     let [gsu] = ask.calculation.gsus.as_slice() else {
-        lack.add(&Lack::invalid(format!(
-            "Element {}: the transformer of the voltage calculation is not found.",
-            work.name
-        )));
+        if lack.is_empty() {
+            lack.add(&Lack::not_available(format!(
+                "Element {}: the arrangement has no GSU transformer on the path to the grid from which a voltage is calculated.",
+                work.name
+            )));
+        }
         return Err(lack);
     };
     let impedance = take(work.impedance(*gsu), &mut lack);

@@ -407,6 +407,47 @@
             "availability": "notAvailable"
           }
         },
+        "inputs": [
+          {
+            "inputId": "w",
+            "sources": [
+              {
+                "id": "ct-a",
+                "name": "CT-A"
+              }
+            ],
+            "installedRatio": "3000:5 wye",
+            "programmedRatio": "3000:5 wye",
+            "mismatch": false,
+            "reference": true
+          },
+          {
+            "inputId": "x",
+            "sources": [
+              {
+                "id": "ct-b",
+                "name": "CT-B"
+              }
+            ],
+            "installedRatio": "2000:5 wye",
+            "programmedRatio": "2000:5 wye",
+            "mismatch": false,
+            "reference": false
+          },
+          {
+            "inputId": "v",
+            "sources": [
+              {
+                "id": "vt-j",
+                "name": "VT-J"
+              }
+            ],
+            "installedRatio": "345000:115 wye",
+            "programmedRatio": "3000:1 wye",
+            "mismatch": false,
+            "reference": false
+          }
+        ],
         "notSupported": [
           "summed-inputs-different-ratio"
         ],
@@ -434,6 +475,34 @@
             "availability": "notAvailable"
           }
         },
+        "inputs": [
+          {
+            "inputId": "w",
+            "sources": [
+              {
+                "id": "ct-a",
+                "name": "CT-A"
+              }
+            ],
+            "installedRatio": "3000:5 wye",
+            "programmedRatio": "3000:5 wye",
+            "mismatch": false,
+            "reference": true
+          },
+          {
+            "inputId": "x",
+            "sources": [
+              {
+                "id": "ct-b",
+                "name": "CT-B"
+              }
+            ],
+            "installedRatio": "2000:5 wye",
+            "programmedRatio": "2000:5 wye",
+            "mismatch": false,
+            "reference": false
+          }
+        ],
         "notSupported": [
           "summed-inputs-different-ratio"
         ],
