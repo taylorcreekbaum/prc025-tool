@@ -27,28 +27,34 @@
 //! does not grow.
 //!
 //! The options of an element are compared key by key as well
-//! ([`OPTION_KEYS`], [`OUTCOME_KEYS`], [`compare_options`]): what the
-//! layers of the limits decide is held, and what depends on the setting
-//! and on the installed ratios waits for the last stage. Where the two
-//! meet in one value, the table says which part is held:
+//! ([`OPTION_KEYS`], [`OUTCOME_KEYS`], [`compare_options`]). From the
+//! stage `Settings` on an option is written as it stands after the
+//! comparison of the setting with its limit (`ElementFacts.compared`): its
+//! state is the state the case states, its numbers are those of its
+//! governing configuration, and every missing input of an element is
+//! looked for.
 //!
-//! - `availability`: an option that the limits cannot calculate is in the
-//!   state the case states. An option that they can calculate may still
-//!   lack an input of its setting or of its ratios, or be Option 5b, whose
-//!   test reads the capability of the resources and the tolerances of the
-//!   relay (section 14): the case then states `missingInputs` (Option 5b
-//!   also `invalidInputs`), and the harness holds that the reason is one
-//!   the last stage decides ([`left_to_the_last_stage`]). Any other
-//!   stated state of an option that the limits calculate is a difference.
-//! - `limit` of an option that is evaluated per configuration is the limit
-//!   of its governing configuration, which the comparison with the setting
-//!   decides. It is held through the configuration the case names
-//!   (`governingConfigurationId`), or where every configuration has the
-//!   same limit; the limit of every configuration is held in `outcomes`.
-//! - `missing`: the inputs of the settings and of the ratios are not
-//!   looked for yet ([`missing_path_of_the_last_stage`]).
-//! - `value-out-of-range` is raised here for the values the limits read
-//!   and by the last stage for every other field ([`RAISED_IN_PART`]).
+//! Where a value of the case form depends on a stage after the one
+//! reached, the table says which part is held:
+//!
+//! - `orientation`, `reachAtLoadAngle` and `capabilityCurrent` of an
+//!   element are those of its governing option, which the verdict names.
+//!   Here each is held as the value of one of the options of the element
+//!   that were compared: a stated value that no option has is a
+//!   difference ([`among_the_options`]).
+//! - `optionsMet` is held for every element the case gives a verdict by
+//!   Table 1; for an element whose verdict comes from an exclusion, a
+//!   statement or a determination of the user the verdict decides whether
+//!   the list is reported.
+//! - `settings`: the setting a case states is compared number by number;
+//!   a setting that shapes a characteristic or is reported for
+//!   information is returned and stated by no case.
+//! - `value-out-of-range` is raised here for the values the limits, the
+//!   conversions and the tests read, and by the validation of all fields
+//!   at the stage `Results` for every other field ([`RAISED_IN_PART`]).
+//! - `characteristic-reshaped` is raised for the governing option
+//!   (section 12.3) and is a code of the verdict; whether an option that
+//!   is met is reshaped is returned with the option.
 //!
 //! The harness calls nothing of the derivation that the contract tests
 //! keep of their own (`branches`, `grid_terminals`, `reached_from`,
@@ -75,16 +81,28 @@ pub(super) enum Stage {
     /// The voltage, the load and the limit of every option (architecture 8
     /// and 9).
     Limits,
-    /// The settings, the tests, the verdict, the statuses and the result
-    /// contract (architecture 10 to 17, 21 and 22): workflow B.
-    WorkflowB,
+    /// The settings as programmed and as installed, the limit at the relay
+    /// and in the unit of the setting, the comparison, the margin and the
+    /// governing configuration of every option (architecture 10.1, 10.2
+    /// and 11 to 14).
+    Settings,
+    /// The verdict of an element, the exclusions, the statuses, the
+    /// override and the user's determination (architecture 9.1, 10.3, 12.3
+    /// and 15 to 17).
+    Verdict,
+    /// The result contract: the basis record, the validation of every
+    /// field, the plot data and the summary (architecture 17 to 22).
+    Results,
 }
 
 /// The stage the calculation has reached. Every key and every code held by
 /// this stage or an earlier one is compared.
-pub(super) const REACHED: Stage = Stage::Limits;
+pub(super) const REACHED: Stage = Stage::Settings;
 
-use Stage::{Limits, Location, WorkflowB};
+/// The last stage: at it nothing is left for later.
+pub(super) const LAST: Stage = Stage::Results;
+
+use Stage::{Limits, Location, Results, Settings, Verdict};
 
 /// Every key of `expected.elements.<element id>` of the case form with the
 /// stage that holds it. The lists `diagnostics`, `diagnosticsAbsent` and
@@ -123,26 +141,30 @@ pub(super) const ELEMENT_KEYS: &[(&str, Stage)] = &[
     ("impedanceUsed", Limits),
     ("measurement", Limits),
     ("missing", Limits),
-    // The current inputs with their installed and programmed ratios (11)
-    // and the capability of Option 5b (14).
-    ("inputs", WorkflowB),
-    ("capabilityCurrent", WorkflowB),
-    // Settings, tests, verdict and status (10 to 17).
-    ("settings", WorkflowB),
-    ("orientation", WorkflowB),
-    ("reachAtLoadAngle", WorkflowB),
-    ("optionsMet", WorkflowB),
-    ("governingOption", WorkflowB),
-    ("governingBasis", WorkflowB),
-    ("extendsTable1", WorkflowB),
-    ("exclusion", WorkflowB),
-    ("supervisedElement", WorkflowB),
-    ("overrideResult", WorkflowB),
-    ("byOverride", WorkflowB),
-    ("basis", WorkflowB),
-    ("status", WorkflowB),
-    ("statusCode", WorkflowB),
-    ("statusText", WorkflowB),
+    // The inputs with their installed and programmed ratios (11.3, 11.4)
+    // and the settings as programmed and as installed (11.1, 11.2).
+    ("inputs", Settings),
+    ("settings", Settings),
+    // The options whose comparison is met (10.2).
+    ("optionsMet", Settings),
+    // Values of the governing option, which the verdict names. Held here
+    // as the value of one of the options compared (12.1, 12.2, 14.3).
+    ("capabilityCurrent", Settings),
+    ("orientation", Settings),
+    ("reachAtLoadAngle", Settings),
+    // Verdict and status (9.1, 10.3, 15 to 17).
+    ("governingOption", Verdict),
+    ("governingBasis", Verdict),
+    ("extendsTable1", Verdict),
+    ("exclusion", Verdict),
+    ("supervisedElement", Verdict),
+    ("overrideResult", Verdict),
+    ("byOverride", Verdict),
+    ("status", Verdict),
+    ("statusCode", Verdict),
+    ("statusText", Verdict),
+    // The basis record of the element (22).
+    ("basis", Results),
 ];
 
 /// Every key of `expected` of the case form with the stage that holds it.
@@ -154,10 +176,10 @@ pub(super) const TOP_KEYS: &[(&str, Stage)] = &[
     ("diagnostics", Location),
     // Codes expected somewhere, or nowhere, in the evaluation.
     ("anywhere", Location),
-    ("basis", WorkflowB),
-    ("notes", WorkflowB),
-    ("orphanNotes", WorkflowB),
-    ("summary", WorkflowB),
+    ("basis", Results),
+    ("notes", Results),
+    ("orphanNotes", Results),
+    ("summary", Results),
 ];
 
 /// Every diagnostic code of the catalogue with the stage that raises it. A
@@ -217,45 +239,50 @@ pub(super) const DIAGNOSTIC_CODES: &[(DiagnosticCode, Stage)] = {
         (D::VoltageSolutionInfeasible, Limits),
         (D::ParallelFlowNotDetermined, Limits),
         (D::VoltageSolutionNotConverged, Limits),
-        // Section 14: the capability curve of Option 5b.
-        (D::CapabilityCurveInvalid, WorkflowB),
-        // Identity, ranges, settings, tests, verdict and status.
-        (D::EngineNotImplemented, WorkflowB),
-        (D::DuplicateId, WorkflowB),
-        (D::DuplicateName, WorkflowB),
-        (D::ValueOutOfRange, WorkflowB),
-        (D::ValueUnusual, WorkflowB),
-        (D::ElementKindInvalidForDevice, WorkflowB),
-        (D::AggregateExceedsDeviceRating, WorkflowB),
-        (D::DirectionInvalidForLocation, WorkflowB),
-        (D::OvercurrentKindContradictsCurve, WorkflowB),
-        (D::DistanceOrientationNotStated, WorkflowB),
-        (D::OverrideInvalid, WorkflowB),
-        (D::OverrideLessRestrictive, WorkflowB),
-        (D::SupervisedElementInvalid, WorkflowB),
-        (D::Exclusion8NotClaimable, WorkflowB),
-        (D::ExclusionNotApplicableToElement, WorkflowB),
-        (D::ExclusionCheckFailed, WorkflowB),
-        (D::ExclusionNotVerified, WorkflowB),
-        (D::Exclusion3SupervisionNotVerified, WorkflowB),
-        (D::CtRatioMismatch, WorkflowB),
-        (D::VtRatioMismatch, WorkflowB),
-        (D::CtConnectionMismatch, WorkflowB),
-        (D::DeltaCtConversionEntered, WorkflowB),
-        (D::DeltaCtConversionNotUsed, WorkflowB),
-        (D::RatioMismatchUnverified, WorkflowB),
-        (D::RatioBasisUnverified, WorkflowB),
-        (D::CtProgrammedEqualsFullRatio, WorkflowB),
-        (D::CtRatioImplausible, WorkflowB),
-        (D::VtRatioImplausible, WorkflowB),
-        (D::VoltageBasisInconsistent, WorkflowB),
-        (D::CharacteristicReshaped, WorkflowB),
-        (D::CustomCurveStartsAbovePickup, WorkflowB),
-        (D::CustomCurveTooShort, WorkflowB),
-        (D::MorePreciseOptionFails, WorkflowB),
-        (D::ElectedOptionNotMetOtherOptionMet, WorkflowB),
-        (D::ChoiceChangesOutcome, WorkflowB),
-        (D::RestraintDataNotEntered, WorkflowB),
+        // Section 11: the ratios, the connections and the conversions.
+        (D::CtRatioMismatch, Settings),
+        (D::VtRatioMismatch, Settings),
+        (D::CtConnectionMismatch, Settings),
+        (D::CtProgrammedEqualsFullRatio, Settings),
+        (D::RatioMismatchUnverified, Settings),
+        (D::RatioBasisUnverified, Settings),
+        (D::DeltaCtConversionEntered, Settings),
+        (D::DeltaCtConversionNotUsed, Settings),
+        (D::VoltageBasisInconsistent, Settings),
+        // Section 12.1: a distance element without a stated direction.
+        (D::DistanceOrientationNotStated, Settings),
+        // Sections 13.1 and 10.3, rule 2: the restraint data and the two
+        // readings of a compliance choice.
+        (D::RestraintDataNotEntered, Settings),
+        (D::ChoiceChangesOutcome, Settings),
+        // Section 14: the time curve and the capability curve.
+        (D::CustomCurveStartsAbovePickup, Settings),
+        (D::CustomCurveTooShort, Settings),
+        (D::CapabilityCurveInvalid, Settings),
+        // Sections 9.1, 10.3, 12.3, 15 and 16.4: the verdict.
+        (D::ElementKindInvalidForDevice, Verdict),
+        (D::DirectionInvalidForLocation, Verdict),
+        (D::OvercurrentKindContradictsCurve, Verdict),
+        (D::CharacteristicReshaped, Verdict),
+        (D::MorePreciseOptionFails, Verdict),
+        (D::ElectedOptionNotMetOtherOptionMet, Verdict),
+        (D::OverrideInvalid, Verdict),
+        (D::OverrideLessRestrictive, Verdict),
+        (D::SupervisedElementInvalid, Verdict),
+        (D::Exclusion8NotClaimable, Verdict),
+        (D::ExclusionNotApplicableToElement, Verdict),
+        (D::ExclusionCheckFailed, Verdict),
+        (D::ExclusionNotVerified, Verdict),
+        (D::Exclusion3SupervisionNotVerified, Verdict),
+        // Identity, the validation of every field and the contract.
+        (D::EngineNotImplemented, Results),
+        (D::DuplicateId, Results),
+        (D::DuplicateName, Results),
+        (D::ValueOutOfRange, Results),
+        (D::ValueUnusual, Results),
+        (D::AggregateExceedsDeviceRating, Results),
+        (D::CtRatioImplausible, Results),
+        (D::VtRatioImplausible, Results),
     ]
 };
 
@@ -277,9 +304,10 @@ pub(super) const NOT_SUPPORTED_CODES: &[(NotSupportedCode, Stage, Stage)] = {
 };
 
 /// The codes that a stage before the one that holds them raises in part.
-/// `value-out-of-range` is raised by the limits for every value they read
-/// (architecture 19.3, item 1: "a calculation examines the values it
-/// reads") and by the validation of all fields at the last stage. Until
+/// `value-out-of-range` is raised by the limits, the conversions and the
+/// tests for every value they read (architecture 19.3, item 1: "a
+/// calculation examines the values it reads") and by the validation of
+/// all fields at the stage `Results`. Until
 /// then such a code that is raised on an element must be stated by its
 /// case, and one that is stated need not be raised yet.
 pub(super) const RAISED_IN_PART: &[DiagnosticCode] = &[DiagnosticCode::ValueOutOfRange];
@@ -301,18 +329,22 @@ pub(super) const OPTION_KEYS: &[(&str, Stage)] = &[
     // The configurations it is calculated for (7, item 10).
     ("configurations", Limits),
     ("outcomes", Limits),
-    // The limit at the relay, the comparison and the verdict (10 to 14).
-    ("limitSecondary", WorkflowB),
-    ("limitInSettingUnit", WorkflowB),
-    ("met", WorkflowB),
-    ("marginPercent", WorkflowB),
-    ("clearancePercent", WorkflowB),
-    ("restraintVoltagePu", WorkflowB),
-    ("restraintMultiplier", WorkflowB),
-    ("effectivePickup", WorkflowB),
-    ("governing", WorkflowB),
-    ("leastRestrictive", WorkflowB),
-    ("governingConfigurationId", WorkflowB),
+    // The limit at the relay and in the unit of the setting, the
+    // comparison, the margin and the governing configuration (10.2, 12 to
+    // 14).
+    ("limitSecondary", Settings),
+    ("limitInSettingUnit", Settings),
+    ("met", Settings),
+    ("marginPercent", Settings),
+    ("clearancePercent", Settings),
+    ("restraintVoltagePu", Settings),
+    ("restraintMultiplier", Settings),
+    ("effectivePickup", Settings),
+    ("governingConfigurationId", Settings),
+    // Which option governs the element and which is the least
+    // restrictive (10.3).
+    ("governing", Verdict),
+    ("leastRestrictive", Verdict),
 ];
 
 /// Every key of an entry of `outcomes` of an option with the stage that
@@ -323,49 +355,13 @@ pub(super) const OUTCOME_KEYS: &[(&str, Stage)] = &[
     ("voltagePu", Limits),
     ("load", Limits),
     ("limit", Limits),
-    ("met", WorkflowB),
-    ("marginPercent", WorkflowB),
-    ("clearancePercent", WorkflowB),
-    ("governing", WorkflowB),
+    // The outcome of the configuration and whether it governs its option
+    // (10.2).
+    ("met", Settings),
+    ("marginPercent", Settings),
+    ("clearancePercent", Settings),
+    ("governing", Settings),
 ];
-
-/// True for the path of a missing input that the last stage looks for: a
-/// setting of the element (`function`), its tolerances, the conversion of
-/// delta CTs, the connection of a CT, the configuration of a relay input
-/// and the capability curve of a resource (sections 11 to 14).
-fn missing_path_of_the_last_stage(path: &str) -> bool {
-    path.starts_with("function.")
-        || path.starts_with("deltaCtConversion")
-        || path.starts_with("pickupTolerance")
-        || path.starts_with("timeTolerance")
-        || path == "component.capabilityCurve"
-        || path == "component.connection"
-        || path.contains(".config.")
-}
-
-/// Whether the last stage can take an option that the limits calculate out
-/// of the state `available` into the state the case states. That stage
-/// finds missing inputs of the setting and of the ratios, and for Option
-/// 5b the capability curve and the tolerances, entered or not usable
-/// (section 14): the stated state is `missingInputs`, for Option 5b or on
-/// an element whose case names a missing input of that stage, or, for
-/// Option 5b alone, `invalidInputs`. No other stated state is left to
-/// it: an option that the limits calculate and the case states
-/// `notAvailable` is a difference. Whether the input named is needed by
-/// the option is compared when that stage writes `neededBy`.
-fn left_to_the_last_stage(option: &str, stated: &Value, expected: &Value) -> bool {
-    let names_an_input_of_that_stage = (expected.get("missing").and_then(Value::as_array))
-        .is_some_and(|missing| {
-            missing
-                .iter()
-                .any(|input| (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage))
-        });
-    match stated["availability"].as_str() {
-        Some("missingInputs") => option == "5b" || names_an_input_of_that_stage,
-        Some("invalidInputs") => option == "5b",
-        _ => false,
-    }
-}
 
 /// The stage of a key of a table; a key the table does not name is an
 /// error of the case or of the table.
@@ -411,7 +407,7 @@ pub(super) fn left_for_later() -> Vec<String> {
     left.extend(keys(TOP_KEYS, "key"));
     left.extend(keys(OPTION_KEYS, "option key"));
     left.extend(keys(OUTCOME_KEYS, "outcome key"));
-    if REACHED < Stage::WorkflowB {
+    if REACHED < LAST {
         left.extend(
             (RAISED_IN_PART.iter()).map(|code| format!("diagnostic {} in part", text_of(code))),
         );
@@ -522,9 +518,77 @@ fn element_form(facts: &eval::ElementFacts) -> Value {
     }
     put("diagnosticsAt", json!(located));
     let options: Map<String, Value> = (facts.options.iter())
-        .map(|option| (option.result.option.clone(), option_form(option)))
+        .zip(&facts.compared)
+        .map(|(limits, compared)| (limits.result.option.clone(), option_form(limits, compared)))
         .collect();
     put("options", Value::Object(options));
+    // The inputs of the element with their ratios (11.3, 11.4).
+    put("inputs", json!(facts.inputs));
+    // The settings as programmed and as installed (11.1): the three
+    // numbers of every setting that was converted.
+    let mut settings = Map::new();
+    let mut tested: Vec<&str> = Vec::new();
+    for setting in &facts.settings {
+        if setting.role == crate::result::SettingRole::Tested {
+            tested.push(&setting.id);
+        }
+        let (Some(secondary), Some(actual), Some(programmed)) = (
+            &setting.relay_secondary,
+            &setting.actual_primary,
+            &setting.programmed_primary,
+        ) else {
+            continue;
+        };
+        settings.insert(
+            setting.id.clone(),
+            json!({
+                "relaySecondary": printed(secondary),
+                "actualPrimary": printed(actual),
+                "programmedPrimary": printed(programmed),
+            }),
+        );
+    }
+    put("settings", Value::Object(settings));
+    // Not a key of the case form: the settings that are tested, for the
+    // comparison of `settings`.
+    put("testedSettings", json!(tested));
+    // The options whose comparison is met in every configuration (10.2).
+    let available = |option: &&eval::comparison::OptionCompared| {
+        option.result.availability == Availability::Available
+    };
+    let met: Vec<&str> = (facts.compared.iter())
+        .filter(available)
+        .filter(|option| option.result.pass == Some(true))
+        .map(|option| option.result.option.as_str())
+        .collect();
+    put("optionsMet", json!(met));
+    // The values that the verdict reports of the governing option, for
+    // every option compared that has one (12.1, 12.2, 14.3).
+    let characteristics = || {
+        (facts.compared.iter())
+            .filter(available)
+            .filter_map(|option| option.result.characteristic.as_ref())
+    };
+    let orientations: Vec<Value> = characteristics()
+        .filter_map(|outcome| outcome.orientation)
+        .map(|orientation| json!(orientation))
+        .collect();
+    put("orientation", json!(orientations));
+    let reaches: Vec<Value> = characteristics()
+        .filter_map(|outcome| outcome.reach_at_load_angle.as_ref())
+        .map(printed)
+        .collect();
+    put("reachAtLoadAngle", json!(reaches));
+    let capabilities: Vec<Value> = characteristics()
+        .filter_map(|outcome| {
+            Some(json!({
+                "arithmetic": printed(outcome.capability_arithmetic.as_ref()?),
+                "vector": printed(outcome.capability_vector.as_ref()?),
+                "limitingTimeS": printed(outcome.limiting_time_s.as_ref()?),
+            }))
+        })
+        .collect();
+    put("capabilityCurrent", json!(capabilities));
     // `ImpedanceUsed` of the transformers on the path (8.4).
     let impedances: Vec<Value> = (derivation.into_iter())
         .flat_map(|derivation| &derivation.transformers)
@@ -580,11 +644,17 @@ fn printed(quantity: &Quantity) -> Value {
         .unwrap_or_else(|_| panic!("\"{}\" does not start with a number", quantity.text)))
 }
 
-/// `expected.elements.<id>.options.<option>` as the layers of the limits
-/// find it. An option evaluated once carries its limit and its voltage; an
-/// option evaluated per configuration carries them in `outcomes`.
-fn option_form(option: &eval::options::OptionLimits) -> Value {
-    let result = &option.result;
+/// `expected.elements.<id>.options.<option>` as the layers find it after
+/// the comparison of the setting with the limit: the state, the limit of
+/// the governing configuration in primary quantities, at the relay and in
+/// the unit of the setting, the outcome and the margin, and every
+/// configuration in `outcomes`. `limits` is the option as the layer of the
+/// limits left it, for the angle of each limit.
+fn option_form(
+    limits: &eval::options::OptionLimits,
+    compared: &eval::comparison::OptionCompared,
+) -> Value {
+    let result = &compared.result;
     let mut form = Map::new();
     form.insert("availability".to_string(), json!(result.availability));
     let rows: Vec<&str> = result.rows.iter().map(|row| row.option.as_str()).collect();
@@ -600,16 +670,59 @@ fn option_form(option: &eval::options::OptionLimits) -> Value {
     if result.availability != Availability::Available {
         return Value::Object(form);
     }
-    if let Some(primary) = result
-        .limit
+    // Option 5b has a clearance where the other options have a margin.
+    let clearance = result
+        .characteristic
         .as_ref()
-        .and_then(|limit| limit.primary.as_ref())
-    {
-        form.insert("limit".to_string(), printed(primary));
-        form.insert("unit".to_string(), json!(primary.unit));
+        .and_then(|outcome| outcome.clearance_percent.as_ref());
+    let margin_key = if clearance.is_some() {
+        "clearancePercent"
+    } else {
+        "marginPercent"
+    };
+    if let Some(limit) = &result.limit {
+        if let Some(primary) = &limit.primary {
+            form.insert("limit".to_string(), printed(primary));
+            form.insert("unit".to_string(), json!(primary.unit));
+        }
+        if let Some(secondary) = &limit.secondary {
+            form.insert("limitSecondary".to_string(), printed(secondary));
+        }
+        if !limit.in_setting_unit.is_empty() {
+            let number = limit.in_setting_unit.split(' ').next().unwrap_or_default();
+            form.insert(
+                "limitInSettingUnit".to_string(),
+                json!(number.parse::<f64>().unwrap_or_else(|_| panic!(
+                    "\"{}\" does not start with a number",
+                    limit.in_setting_unit
+                ))),
+            );
+        }
     }
-    if let Some(voltage) = result.voltage.as_ref().and_then(|v| v.voltage_kv.as_ref()) {
-        form.insert("voltageKv".to_string(), printed(voltage));
+    if result.configurations.is_empty() {
+        if let Some(voltage) = result.voltage.as_ref().and_then(|v| v.voltage_kv.as_ref()) {
+            form.insert("voltageKv".to_string(), printed(voltage));
+        }
+    }
+    if let Some(met) = result.pass {
+        form.insert("met".to_string(), json!(met));
+    }
+    if let Some(margin) = &result.margin_percent {
+        form.insert(margin_key.to_string(), printed(margin));
+    }
+    if let Some(restraint) = &result.restraint {
+        if let Some(v) = &restraint.restraint_voltage_pu {
+            form.insert("restraintVoltagePu".to_string(), printed(v));
+        }
+        if let Some(m) = &restraint.restraint_multiplier {
+            form.insert("restraintMultiplier".to_string(), printed(m));
+        }
+        if let Some(effective) = &restraint.effective_pickup {
+            form.insert("effectivePickup".to_string(), printed(effective));
+        }
+    }
+    if let Some(id) = &result.governing_configuration_id {
+        form.insert("governingConfigurationId".to_string(), json!(id));
     }
     let outcomes: Vec<Value> = (result.configurations.iter())
         .map(|outcome| {
@@ -630,7 +743,7 @@ fn option_form(option: &eval::options::OptionLimits) -> Value {
                 // here from the limit where the limit has one, so that the
                 // angle of the limit is held too. That the two agree is
                 // held for every case by the tests of the limits.
-                let of_the_limit = (option.details.iter())
+                let of_the_limit = (limits.details.iter())
                     .find(|detail| detail.configuration_id == outcome.configuration_id)
                     .and_then(|detail| detail.limit.as_ref())
                     .and_then(|limit| limit.load_angle_deg.as_ref());
@@ -647,6 +760,15 @@ fn option_form(option: &eval::options::OptionLimits) -> Value {
             if let Some(limit) = &outcome.limit {
                 entry.insert("limit".to_string(), printed(limit));
                 form.insert("unit".to_string(), json!(limit.unit));
+            }
+            if let Some(met) = outcome.pass {
+                entry.insert("met".to_string(), json!(met));
+            }
+            if let Some(margin) = &outcome.margin_percent {
+                entry.insert(margin_key.to_string(), printed(margin));
+            }
+            if outcome.calculated {
+                entry.insert("governing".to_string(), json!(outcome.governing));
             }
             Value::Object(entry)
         })
@@ -796,6 +918,24 @@ const RETURNED_AND_NOT_STATED: &[(&str, usize)] = &[
     ("zoneUnitIds", 33),
 ];
 
+/// A value that the verdict reports of the governing option of an
+/// element (`orientation`, `reachAtLoadAngle`, `capabilityCurrent`)
+/// against the values of the options that were compared: the stated value
+/// is that of one of them. Which of them governs is held by the stage
+/// `Verdict`.
+fn among_the_options(at: &str, stated: &Value, candidates: &Value, wrong: &mut Vec<String>) {
+    let same = |candidate: &Value| {
+        let mut own = Vec::new();
+        differences(at, stated, candidate, &mut own);
+        own.is_empty()
+    };
+    if !candidates.as_array().into_iter().flatten().any(same) {
+        wrong.push(format!(
+            "{at}: expected {stated}, and no option compared has that value (found {candidates})"
+        ));
+    }
+}
+
 /// One element of a case against what was found for it. Every difference
 /// is one line of `wrong`.
 fn compare_element(
@@ -846,7 +986,7 @@ fn compare_element(
                     }
                 }
                 // A code raised in part: what is raised is stated.
-                if REACHED < Stage::WorkflowB {
+                if REACHED < LAST {
                     let all_stated = strings(value);
                     for code in strings(found_value) {
                         let in_part = RAISED_IN_PART.iter().any(|part| text_of(part) == code);
@@ -872,9 +1012,7 @@ fn compare_element(
                 };
                 let (stated, found_list) = (list(value), list(found_value));
                 for input in value.as_array().into_iter().flatten() {
-                    let later =
-                        (input["path"].as_str()).is_some_and(missing_path_of_the_last_stage);
-                    if !later && !found_list.contains(&place(input)) {
+                    if !found_list.contains(&place(input)) {
                         wrong.push(format!(
                             "{at}: missing: {} is expected and not found",
                             place(input)
@@ -888,6 +1026,57 @@ fn compare_element(
                         ));
                     }
                 }
+            }
+            // The setting a case states, number by number. A tested
+            // setting that is found is stated.
+            "settings" => {
+                for (id, numbers) in value.as_object().into_iter().flatten() {
+                    match found_value.get(id) {
+                        Some(written) => {
+                            differences(&format!("{at}: settings.{id}"), numbers, written, wrong);
+                        }
+                        None => wrong.push(format!(
+                            "{at}: settings.{id}: expected {numbers}, and the setting is not converted"
+                        )),
+                    }
+                }
+                for id in found.get("testedSettings").map_or_else(Vec::new, strings) {
+                    if value.get(&id).is_none() {
+                        wrong.push(format!(
+                            "{at}: settings.{id}: the tested setting is found, and the case does not state it"
+                        ));
+                    }
+                }
+            }
+            // The inputs in the order of the element, each with the keys
+            // the case states.
+            "inputs" => {
+                let (stated, written) = (
+                    value.as_array().cloned().unwrap_or_default(),
+                    found_value.as_array().cloned().unwrap_or_default(),
+                );
+                if stated.len() != written.len() {
+                    wrong.push(format!(
+                        "{at}: inputs: {} are expected and {} found",
+                        stated.len(),
+                        written.len()
+                    ));
+                }
+                for (position, (stated, written)) in stated.iter().zip(&written).enumerate() {
+                    for (key, expected) in stated.as_object().into_iter().flatten() {
+                        differences(
+                            &format!("{at}: inputs[{position}].{key}"),
+                            expected,
+                            &written[key],
+                            wrong,
+                        );
+                    }
+                }
+            }
+            // Values of the governing option: held as the value of one of
+            // the options compared.
+            "orientation" | "reachAtLoadAngle" | "capabilityCurrent" => {
+                among_the_options(&format!("{at}: {key}"), value, found_value, wrong);
             }
             "diagnosticsAt" => {
                 for (code, paths) in value.as_object().into_iter().flatten() {
@@ -978,13 +1167,6 @@ fn compare_options(
             wrong.push(format!("{at}: the layers return no such option"));
             continue;
         };
-        // The state. An option that is calculated here may be taken out of
-        // the state `available` by the last stage; nothing else differs.
-        let available_here = written["availability"] == json!("available");
-        let same_state = written["availability"] == expectation["availability"];
-        let later = !same_state
-            && available_here
-            && left_to_the_last_stage(option, expectation, expected);
         for (key, value) in expectation.as_object().into_iter().flatten() {
             let Some(stage) = stage_of(OPTION_KEYS, key) else {
                 wrong.push(format!("{at}: the key {key} is in no table of the harness"));
@@ -997,9 +1179,7 @@ fn compare_options(
             let here = format!("{at}: {key}");
             match key.as_str() {
                 "availability" => {
-                    if later {
-                        tally.count("options.availability left to the last stage", true);
-                    } else if !same_state {
+                    if written["availability"] != *value {
                         wrong.push(format!(
                             "{here}: expected {value}, found {}",
                             written["availability"]
@@ -1101,7 +1281,6 @@ fn compare_options(
                 }
                 _ => match written.get(key) {
                     Some(found) => differences(&here, value, found, wrong),
-                    None if later => {}
                     None => wrong.push(format!("{here}: expected {value}, not found")),
                 },
             }
@@ -1366,7 +1545,7 @@ fn the_tables_of_the_harness_are_complete() {
 #[test]
 fn the_last_stage_leaves_no_key() {
     let left = left_for_later();
-    if REACHED == Stage::WorkflowB {
+    if REACHED == LAST {
         assert!(left.is_empty(), "left out: {left:?}");
     } else {
         assert!(!left.is_empty());

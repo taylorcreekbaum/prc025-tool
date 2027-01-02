@@ -2329,6 +2329,7 @@ fn fingerprint_follows_what_the_user_chose_or_determined() {
         "openDelta",
         "lineToNeutral",
         "secondaryVolts",
+        "pickupCurrent",
     ]
     .map(Value::from);
     // The keys left out of the fingerprint: the display-only keys and the

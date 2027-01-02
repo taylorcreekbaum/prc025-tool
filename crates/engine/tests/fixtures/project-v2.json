@@ -123,7 +123,7 @@
   "confirmation": {
     "by": "A. Reviewer",
     "date": "2026-01-20",
-    "fingerprint": "95041939290db589e1c623e1f90e177f66e15564f82b464d4fd7fda1e91fd68e",
+    "fingerprint": "3e5069ff2a056cc8d47b5b7a601ed24ef208d2faedaad24b7bf1e62b3d2b946d",
     "engineVersion": "0.1.0",
     "states": [
       "g1",
@@ -552,7 +552,8 @@
               "pickupTolerance": {
                 "type": "band",
                 "noTripMultiple": 1.05,
-                "mustTripMultiple": 1.2
+                "mustTripMultiple": 1.2,
+                "curveMultiplesOf": "setting"
               },
               "timeTolerance": {
                 "minusPercent": 10.0,
