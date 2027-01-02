@@ -489,7 +489,7 @@ fn summary(source: &Source) -> ReportSection {
                 t::SUMMARY_COLUMNS,
                 (evaluation.elements.iter())
                     .filter(|element| element.device_id == device.device_id)
-                    .map(|element| summary_row(source, element))
+                    .map(summary_row)
                     .collect(),
             );
         }
@@ -500,7 +500,7 @@ fn summary(source: &Source) -> ReportSection {
         t::SUMMARY_COLUMNS,
         (evaluation.elements.iter())
             .filter(|element| !devices.contains(element.device_id.as_str()))
-            .map(|element| summary_row(source, element))
+            .map(summary_row)
             .collect(),
     );
     section(
@@ -513,7 +513,7 @@ fn summary(source: &Source) -> ReportSection {
 }
 
 /// The line of an element in the summary.
-fn summary_row(source: &Source, element: &ElementResult) -> Vec<String> {
+fn summary_row(element: &ElementResult) -> Vec<String> {
     let over = element.override_result.as_ref();
     vec![
         element.element_label.clone(),
@@ -941,7 +941,7 @@ fn stale_and_orphan_notes(source: &Source) -> ReportSection {
 /// element"), in the order of that row.
 fn element_page(source: &Source, element: &ElementResult) -> ReportSection {
     let mut blocks = Vec::new();
-    status_of_the_element(source, element, &mut blocks);
+    status_of_the_element(element, &mut blocks);
     location_and_application(source, element, &mut blocks);
     generation_behind(source, element, &mut blocks);
     inputs_with_provenance(element, &mut blocks);
@@ -964,7 +964,7 @@ fn element_page(source: &Source, element: &ElementResult) -> ReportSection {
 /// and 2): the status text, the mark "extends Table 1", what the tool
 /// determines without an override, the code and the reason of the status,
 /// and the option that governs.
-fn status_of_the_element(source: &Source, element: &ElementResult, blocks: &mut Vec<ReportBlock>) {
+fn status_of_the_element(element: &ElementResult, blocks: &mut Vec<ReportBlock>) {
     let over = element.override_result.as_ref();
     let mut rows = Vec::new();
     field(&mut rows, t::DEVICE, &element.device_name);
@@ -1008,7 +1008,6 @@ fn status_of_the_element(source: &Source, element: &ElementResult, blocks: &mut 
         t::ELECTED_OPTION,
         element.elected_option.clone().unwrap_or_default(),
     );
-    let _ = source;
     fields(blocks, rows);
 }
 

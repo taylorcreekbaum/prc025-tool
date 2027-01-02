@@ -8,12 +8,14 @@
 //! and the PDF ([`render_pdf`], native builds only) are two renderings of
 //! such a model. No function reads a clock, a file or the network.
 //!
-//! State of this revision: the types and the signatures are fixed.
 //! `build_report` and `build_recommendations` make the two consistency
 //! checks of architecture 21.2 and the check of the confirmation of
-//! architecture 21.3, in this order, and then return
-//! [`ReportError::NotImplemented`]; the content of the two documents is
-//! built together with the calculation engine.
+//! architecture 21.3, in this order, and then build the content: the
+//! report in `content`, one function for each part of the content table of
+//! architecture 21.1, and the document "Recommendations" in
+//! `recommendations`. Every fixed text of the two documents stands in
+//! `texts`; the requirements on the one-line diagram are held in `assets`.
+//! [`render_pdf`] is not built in this revision.
 
 use prc025_engine::model::Project;
 use prc025_engine::result::{CalcStep, Evaluation, RxPlot, Severity, TccPlot};
@@ -21,6 +23,10 @@ use prc025_engine::ConfirmationState;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod assets;
+mod content;
+mod recommendations;
+mod texts;
 #[cfg(feature = "pdf")]
 mod typst_world;
 
@@ -61,7 +67,7 @@ pub enum ReportError {
     #[error("the report cannot be built from these data: {0}")]
     InvalidAssets(String),
     /// The function exists with its final signature; its content is not
-    /// built in this revision.
+    /// built in this revision. Returned by `render_pdf` only.
     #[error("the report is not implemented in this build")]
     NotImplemented,
     #[error("report typesetting failed: {0}")]
@@ -254,17 +260,17 @@ fn check_before_building(project: &Project, evaluation: &Evaluation) -> Result<(
 /// ([`ReportError::StaleEvaluation`]) or by another engine version
 /// ([`ReportError::EngineVersionMismatch`]), architecture 21.2, and then a
 /// project whose plant information is not confirmed
-/// ([`ReportError::NotConfirmed`]), architecture 21.3. The content is not
-/// built in this revision: after the three checks the result is
-/// [`ReportError::NotImplemented`].
+/// ([`ReportError::NotConfirmed`]), architecture 21.3, and then a
+/// one-line diagram that does not meet the requirements on an asset
+/// ([`ReportError::InvalidAssets`]). The model holds every part of the
+/// content table of architecture 21.1, in its order.
 pub fn build_report(
     project: &Project,
     evaluation: &Evaluation,
     assets: &ReportAssets,
 ) -> Result<ReportModel, ReportError> {
     check_before_building(project, evaluation)?;
-    let _ = assets;
-    Err(ReportError::NotImplemented)
+    content::report(project, evaluation, assets)
 }
 
 /// Build the document "Recommendations" of an evaluation (architecture
@@ -272,19 +278,27 @@ pub fn build_report(
 /// option. Pure; performs no arithmetic and formats no number.
 ///
 /// Makes the three checks of [`build_report`], in the same order. The
-/// content is not built in this revision: after the checks the result is
-/// [`ReportError::NotImplemented`].
+/// model has the title "Recommendations", the fixed notice of the
+/// catalogue at its top and one section for every enabled element that is
+/// non-compliant.
 pub fn build_recommendations(
     project: &Project,
     evaluation: &Evaluation,
 ) -> Result<ReportModel, ReportError> {
     check_before_building(project, evaluation)?;
-    Err(ReportError::NotImplemented)
+    Ok(recommendations::recommendations(project, evaluation))
 }
 
 /// A `ReportError` as JSON, as the browser build hands it on.
 fn error_json(error: ReportError) -> String {
-    serde_json::to_string(&error).expect("a report error serialises")
+    serde_json::to_string(&error).unwrap_or_default()
+}
+
+/// A `ReportModel` as JSON. A model holds texts and plot data and always
+/// has a JSON form; should it not, the reason is returned as the
+/// `ReportError` `invalidAssets`.
+fn model_json(model: &ReportModel) -> Result<String, String> {
+    serde_json::to_string(model).map_err(|e| invalid_argument("model", e.to_string()))
 }
 
 /// The project and the evaluation of a JSON form. An argument that is not
@@ -317,7 +331,7 @@ pub fn build_report_json(
     let assets: ReportAssets =
         serde_json::from_str(assets_json).map_err(|e| invalid_argument("assets", e.to_string()))?;
     let model = build_report(&project, &evaluation, &assets).map_err(error_json)?;
-    Ok(serde_json::to_string(&model).expect("a report model serialises"))
+    model_json(&model)
 }
 
 /// JSON in, JSON out form of [`build_recommendations`] for the browser
@@ -330,7 +344,7 @@ pub fn build_recommendations_json(
 ) -> Result<String, String> {
     let (project, evaluation) = parse_arguments(project_json, evaluation_json)?;
     let model = build_recommendations(&project, &evaluation).map_err(error_json)?;
-    Ok(serde_json::to_string(&model).expect("a report model serialises"))
+    model_json(&model)
 }
 
 /// Render a report model to PDF bytes (architecture 21.1). `today` is
