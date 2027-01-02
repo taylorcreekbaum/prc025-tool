@@ -379,6 +379,14 @@ fn join(it: impl Iterator<Item = String>) -> String {
 }
 
 #[cfg(test)]
+#[path = "tests/samples.rs"]
+mod samples;
+
+#[cfg(test)]
+#[path = "tests/content.rs"]
+mod content_tests;
+
+#[cfg(test)]
 mod contract_tests {
     use super::*;
     use prc025_engine::model::Confirmation;
