@@ -426,7 +426,7 @@ export function NumberField({
           id={id}
           className="input input-number"
           type="text"
-          inputMode="decimal"
+          inputMode={integer ? "numeric" : "decimal"}
           value={text}
           placeholder={placeholder}
           disabled={disabled}

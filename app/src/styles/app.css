@@ -1931,10 +1931,13 @@ button.results-diagnostic-button:hover {
 
 .element-add {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
 }
 
 .element-add .select {
+  width: 100%;
   min-width: 0;
 }
 
