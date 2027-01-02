@@ -326,7 +326,7 @@
    "document": "instruction manual; local file sel-300g-ips.pdf (732 PDF pages; third-party copy carrying a store.ips.us watermark)",
    "revision_or_date": "date code 20081231 (title page and page footers; part number PM300G-01)",
    "url": "https://docs.ips.us/docs/W1003549.pdf (same date code as S1; the local copy was supplied on disk)",
-   "pages_or_section": "PDF p. 21-22 (printed 1-15, 1-16) Specifications: distance element, 51N/51G, 51V, 51C, 27/59. PDF p. 33-34 (2-5, 2-6) CTR, CTRD, CTRN, PTR, PTRN, PTRS, VNOM, INOM. PDF p. 37 (2-9) FNOM, DELTA_Y (text layer). PDF p. 38-47 (2-10 to 2-19) distance elements and load encroachment; Figures 2.5 and 2.6 on PDF p. 45 (2-17). PDF p. 72 (2-44) 51N, 51G settings. PDF p. 80 (2-52) time-overcurrent equations; PDF p. 81-83 (2-53 to 2-55) Figures 2.30-2.39. PDF p. 83-84, 86, 88 (2-55, 2-56, 2-58, 2-60) 51C and 51V text and settings, Figure 2.42. PDF p. 89-90 (2-61, 2-62) undervoltage settings 27PP1. Text layer and rendered page images.",
+   "pages_or_section": "PDF p. 21-22 (printed 1-15, 1-16) Specifications: distance element, 51N/51G, 51V, 51C, 27/59. PDF p. 33-34 (2-5, 2-6) CTR, CTRD, CTRN, PTR, PTRN, PTRS, VNOM, INOM. PDF p. 37 (2-9) FNOM, DELTA_Y (text layer). PDF p. 38-47 (2-10 to 2-19) distance elements and load encroachment; Figures 2.5 and 2.6 on PDF p. 45 (2-17). PDF p. 72 (2-44) 51N, 51G settings. PDF p. 80 (2-52) time-overcurrent equations; PDF p. 81-83 (2-53 to 2-55) Figures 2.30-2.39. PDF p. 83-84, 86, 88 (2-55, 2-56, 2-58, 2-60) 51C and 51V text and settings, Figure 2.42. PDF p. 89-90 (2-61, 2-62) undervoltage settings 27PP1. Text layer and rendered page images. Second reading of 2027-01-02: PDF p. 19 (printed 1-13) AC current and voltage inputs. PDF p. 23 (1-17) 27/59 specifications. PDF p. 71 (2-43) E50, E50_87, E51 and the 50 element settings. PDF p. 85 (2-57) beginning of the 51C setting rule. PDF p. 81-83 curve figures looked at again for the part above 30 multiples of pickup (raster drawing; crop of Figure 2.30 at 230 dpi). PDF p. 297, 301, 302, 303 settings sheets (sheet pages 1, 5, 6, 7 of 26). PDF p. 398, 401 (7-72, 7-75) 51C and 51V tests (text layer only).",
    "access": "read-directly"
   },
   {
@@ -335,7 +335,7 @@
    "document": "instruction manual; local file sel-300g-2021.pdf (744 PDF pages)",
    "revision_or_date": "date code 20211202 (title page and page footers; part number PM300G-01)",
    "url": "https://www.globalpowerinc.com/public/assets/library-tech/inst-manuals/relays/sel/sel-relay-im/sel-300g_im_20211202.pdf (same date code as S3; the local copy was supplied on disk)",
-   "pages_or_section": "PDF p. 22 (printed 1-12) AC current inputs. PDF p. 24-26 (1-14 to 1-16) Specifications: distance element, 51N/51G, 51V, 51C, 27/59. PDF p. 37-38 (2-5, 2-6) CTR, CTRD, CTRN, PTR, PTRN, PTRS, VNOM, INOM. PDF p. 41 (2-9) FNOM, DELTA_Y. PDF p. 42-51 (2-10 to 2-19) distance elements (mho and compensator), load encroachment, Figures 2.5 to 2.10. PDF p. 76 (2-44) 51N, 51G settings. PDF p. 84 (2-52) time-overcurrent equations; PDF p. 85-87 (2-53 to 2-55) Figures 2.30-2.39 (curve vertices extracted from the vector drawing). PDF p. 87-88, 90, 92 (2-55, 2-56, 2-58, 2-60) 51C and 51V text and settings, Figure 2.42. PDF p. 93-94 (2-61, 2-62) undervoltage settings 27PP1. PDF p. 301-303, 307 settings sheets. PDF p. 353-356 (7-21 to 7-24) distance element test. PDF p. 406-410 (7-74 to 7-78) 51V test. PDF p. 592, 595-596, 600, 602-605 (A-6, A-9, A-10, A-14, A-16 to A-19) Appendix A firmware and manual revision history. Text layer and rendered page images.",
+   "pages_or_section": "PDF p. 22 (printed 1-12) AC current inputs. PDF p. 24-26 (1-14 to 1-16) Specifications: distance element, 51N/51G, 51V, 51C, 27/59. PDF p. 37-38 (2-5, 2-6) CTR, CTRD, CTRN, PTR, PTRN, PTRS, VNOM, INOM. PDF p. 41 (2-9) FNOM, DELTA_Y. PDF p. 42-51 (2-10 to 2-19) distance elements (mho and compensator), load encroachment, Figures 2.5 to 2.10. PDF p. 76 (2-44) 51N, 51G settings. PDF p. 84 (2-52) time-overcurrent equations; PDF p. 85-87 (2-53 to 2-55) Figures 2.30-2.39 (curve vertices extracted from the vector drawing). PDF p. 87-88, 90, 92 (2-55, 2-56, 2-58, 2-60) 51C and 51V text and settings, Figure 2.42. PDF p. 93-94 (2-61, 2-62) undervoltage settings 27PP1. PDF p. 301-303, 307 settings sheets. PDF p. 353-356 (7-21 to 7-24) distance element test. PDF p. 406-410 (7-74 to 7-78) 51V test. PDF p. 592, 595-596, 600, 602-605 (A-6, A-9, A-10, A-14, A-16 to A-19) Appendix A firmware and manual revision history. Text layer and rendered page images. Second reading of 2027-01-02: PDF p. 75 (printed 2-43) E50, E50_87, E51 and the 50 element settings. PDF p. 85-87 curve figures read again in the vector data for the part above 30 multiples of pickup. PDF p. 305 settings sheet 5 (50 elements). PDF p. 319 settings sheet, Global settings FNOM and DELTA_Y (text layer only). PDF p. 404 51C test (text layer only).",
    "access": "read-directly"
   },
   {
@@ -344,7 +344,7 @@
    "document": "instruction manual; local file sel-700g.pdf (814 PDF pages)",
    "revision_or_date": "date code 20150521 (title page and page footers; part number PM700G-01)",
    "url": "https://na.eventscloud.com/file_uploads/efd5f81bc6a337b1ee824729195c6a3f_SEL700G.pdf (same date code as S7; the local copy was supplied on disk)",
-   "pages_or_section": "PDF p. 42 (printed 1.12) AC current and voltage inputs. PDF p. 45-47 (1.15 to 1.17) Specifications: 50, 51, 27, distance (21), 51V, 51C. PDF p. 108-110 (4.4 to 4.6) Table 4.2 configuration settings, INOM, Example 4.2, VNOM range. PDF p. 150-154 (4.46 to 4.50) compensator distance elements, Table 4.8, Figures 4.24 to 4.26. PDF p. 155-159 (4.51 to 4.55) 51C and 51V, Table 4.9, Figures 4.28 to 4.30. PDF p. 196-199 (4.92 to 4.95) time-overcurrent elements, Tables 4.21 to 4.24. PDF p. 200-201 (4.96, 4.97) Tables 4.25 and 4.26 curve equations; PDF p. 202-204 (4.98 to 4.100) Figures 4.62-4.71 (curve vertices extracted from the vector drawing). PDF p. 237-240 (4.133 to 4.136) load encroachment, Table 4.37, Figure 4.94. PDF p. 249, 251 (4.145, 4.147) Table 4.43 undervoltage settings, Figure 4.101. PDF p. 384, 388 (SET.12, SET.16) settings sheets. Text layer and rendered page images.",
+   "pages_or_section": "PDF p. 42 (printed 1.12) AC current and voltage inputs. PDF p. 45-47 (1.15 to 1.17) Specifications: 50, 51, 27, distance (21), 51V, 51C. PDF p. 108-110 (4.4 to 4.6) Table 4.2 configuration settings, INOM, Example 4.2, VNOM range. PDF p. 150-154 (4.46 to 4.50) compensator distance elements, Table 4.8, Figures 4.24 to 4.26. PDF p. 155-159 (4.51 to 4.55) 51C and 51V, Table 4.9, Figures 4.28 to 4.30. PDF p. 196-199 (4.92 to 4.95) time-overcurrent elements, Tables 4.21 to 4.24. PDF p. 200-201 (4.96, 4.97) Tables 4.25 and 4.26 curve equations; PDF p. 202-204 (4.98 to 4.100) Figures 4.62-4.71 (curve vertices extracted from the vector drawing). PDF p. 237-240 (4.133 to 4.136) load encroachment, Table 4.37, Figure 4.94. PDF p. 249, 251 (4.145, 4.147) Table 4.43 undervoltage settings, Figure 4.101. PDF p. 384, 388 (SET.12, SET.16) settings sheets. Text layer and rendered page images. Second reading of 2027-01-02: PDF p. 32-33 (printed 1.2, 1.3) Table 1.2 protection elements by model. PDF p. 131-133 (4.27 to 4.29) differential examples with CTRX = 400 and INOM = 3.1 (p. 133 on the page image, p. 131-132 text layer). PDF p. 190 (4.86) Table 4.17 phase overcurrent settings. PDF p. 202-204 curve figures read again in the vector data for the part above 30 multiples of pickup (crops of Figures 4.62 and 4.66 at 230 to 260 dpi). PDF p. 309 (4.205) Table 4.61 FNOM. PDF p. 373, 376, 380 (SET.1, SET.4, SET.8) settings sheets; PDF p. 381-382 (SET.9, SET.10) text layer only.",
    "access": "read-directly"
   }
  ],
@@ -10746,7 +10746,7 @@
   {
    "model": "SEL-700G",
    "element": "51V voltage-restrained phase time-overcurrent (settings 51VP, 51VC, 51VTD, 51VRS, 51VTC, 51VCA; enabled with EBUP := V or DC_V)",
-   "description": "Read in the SEL-700G manual of date code 20150521 [G3], PDF p. 155 (printed 4.51): 'When the generator voltage is 100 percent of the VNOM_X setting, the 51V element operates based on 100 percent of its pickup setting, 51VP. As the generator phase-to-phase voltage drops, the relay decreases the element pickup by a like amount, down to 12.5 percent of nominal phase-to-phase voltage. For voltages below 12.5 percent, the relay uses a pickup that is 12.5 percent of the 51VP setting. The element automatically determines fault type and appropriate phase-to-phase restrain voltage based on the compensation angle setting 51VCA; it will not operate if the relay cannot determine the fault type. This element operates for phase-to-phase and three-phase faults.' and 'When a step-up transformer is present, the generator phase-to-phase voltage is compensated for the phase shift across the transformer. There is no compensation for the voltage drop across the step-up transformer.' Figure 4.30 '51V Element Voltage Restraint Characteristic' (PDF p. 159, printed 4.55): vertical axis '51V Pickup (per unit of 51VP setting)' marked 0.0, 0.125, 0.25, 0.50, 1.00; horizontal axis 'Selected Phase-to-Phase Voltage (per unit of VNOM_X)' marked 0.125, 0.25, 0.50, 1.00; the pickup is constant at 0.125 below 0.125 per unit of voltage, rises on a straight line from (0.125, 0.125) to (1.00, 1.00) and is constant at 1.00 above 1.00 per unit of voltage. Specifications (PDF p. 46, printed 1.16): 'Linear Voltage Restraint Range: 0.125–1.000 per unit of VNOM'. Table 4.9 (PDF p. 155, printed 4.51), Voltage-Restraint TOC (EBUP := V or DC_V): 51VP 'OFF, 2.00–16.00 A' := 8.00 (ranges and defaults for the 5 A input; divide by 5 for the 1 A input); 51VCA '0, -30, 30' := 0; 51VC 'U1–U5, C1–C5' := U2; 51VTD '0.50–15.00' := 3.00; 51VRS := Y; 51VTC := NOT LOPX. The 51V element has no constant-time-adder and no minimum-response setting. Figure 4.29 (PDF p. 158, printed 4.54): inputs of the element are the setting 51VP, |IP| (max. phase), VP (associated phase) and the setting VNOM_X.",
+   "description": "Read in the SEL-700G manual of date code 20150521 [G3], PDF p. 155 (printed 4.51): 'When the generator voltage is 100 percent of the VNOM_X setting, the 51V element operates based on 100 percent of its pickup setting, 51VP. As the generator phase-to-phase voltage drops, the relay decreases the element pickup by a like amount, down to 12.5 percent of nominal phase-to-phase voltage. For voltages below 12.5 percent, the relay uses a pickup that is 12.5 percent of the 51VP setting. The element automatically determines fault type and appropriate phase-to-phase restrain voltage based on the compensation angle setting 51VCA; it will not operate if the relay cannot determine the fault type. This element operates for phase-to-phase and three-phase faults.' and 'When a step-up transformer is present, the generator phase-to-phase voltage is compensated for the phase shift across the transformer. There is no compensation for the voltage drop across the step-up transformer.' Figure 4.30 '51V Element Voltage Restraint Characteristic' (PDF p. 159, printed 4.55): vertical axis '51V Pickup (per unit of 51VP setting)' marked 0.0, 0.125, 0.25, 0.50, 1.00; horizontal axis 'Selected Phase-to-Phase Voltage (per unit of VNOM_X)' marked 0.125, 0.25, 0.50, 1.00; the pickup is constant at 0.125 below 0.125 per unit of voltage, rises on a straight line from (0.125, 0.125) to (1.00, 1.00) and is constant at 1.00 above 1.00 per unit of voltage. Specifications (PDF p. 46, printed 1.16): 'Linear Voltage Restraint Range: 0.125–1.000 per unit of VNOM'. Table 4.9 (PDF p. 155, printed 4.51), Voltage-Restraint TOC (EBUP := V or DC_V): 51VP 'OFF, 2.00–16.00 A' := 8.00 (ranges and defaults for the 5 A input; divide by 5 for the 1 A input); 51VCA '0, -30, 30' := 0; 51VC 'U1–U5, C–C5' := U2 (range as printed in Table 4.9; the settings sheet, PDF p. 376, prints 'U1, U2, U3, U4, U5, C1, C2, C3, C4, C5'); 51VTD '0.50–15.00' := 3.00; 51VRS := Y; 51VTC := NOT LOPX. The 51V element has no constant-time-adder and no minimum-response setting. Figure 4.29 (PDF p. 158, printed 4.54): inputs of the element are the setting 51VP, |IP| (max. phase), VP (associated phase) and the setting VNOM_X.",
    "voltage_basis": "Selected phase-to-phase voltage in per unit of the setting VNOM_X (axis title of Figure 4.30, [G3] PDF p. 159). VNOM_X is entered in primary kV line-to-line (Table 4.2, PDF p. 108, printed 4.4: '0.20–1000 kV', default 13.80; 'the VNOM_X and VNOM_Y settings are always in line-to-line primary kV, even when set for a wye configuration', PDF p. 110, printed 4.6). The voltage at the relay terminals that corresponds to 1.0 per unit is Vnom = VNOM_X • 1000/PTRX volts phase-to-phase; the manual prints this relation in the setting calculation of the 51C element on PDF p. 157 (printed 4.53), not in a sentence about the 51V element. The phase-to-phase voltage used is the one the relay selects from the fault type and the compensation angle 51VCA; it is corrected for the phase shift of the step-up transformer only, not for its voltage drop.",
    "points": [
     {
@@ -12316,90 +12316,460 @@
   {
    "model": "SEL-300G",
    "setting": "CTR",
-   "meaning": "Phase (IA, IB, IC) CT ratio",
-   "unit_or_form": "ratio to 1; 1-10000 (5 A models), 1-50000 (1 A models); example 100",
+   "meaning": "Phase (IA, IB, IC) CT ratio. It scales metering and event reports to primary amperes and enters the calculation of INOM; the protection pickups themselves are entered in secondary amperes.",
+   "unit_or_form": "ratio to 1. 'Phase (IA, IB, IC) CT Ratio (1–10000; 5 A models) (1–50000; 1 A models) CTR = 100'. 'Protection instrument transformer ratio settings allow the relay to display meter and event report quantities in primary amperes, kilovolts, megawatts, and megavars. Enter these settings as a ratio to one. For instance, a 1000:5-phase current transformer ratio yields CTR = 200.' ([G1] PDF p. 33-34, [G2] PDF p. 37-38, printed 2-5, 2-6). Settings sheet: 'Phase (IA, IB, IC) Current Transformer Ratio (1–10000 {5 A model}; 1–50000 {1 A model})'.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Phase (IA, IB, IC) CT ratio",
+    "unit_or_form": "ratio to 1; 1-10000 (5 A models), 1-50000 (1 A models); example 100",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 33,
+     "printed_page": "2-5",
+     "what": "CTR (setting lines)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 37,
+     "printed_page": "2-5",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 34,
+     "printed_page": "2-6",
+     "what": "explanation: ratio to one, example CTR = 200"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 38,
+     "printed_page": "2-6",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "settings sheet: ranges"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "settings sheet: ranges"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Ranges and the value shown (100) confirmed in both editions; the example 1000:5 gives CTR = 200 was added."
   },
   {
    "model": "SEL-300G",
    "setting": "CTRN",
-   "meaning": "Neutral (IN) CT ratio",
-   "unit_or_form": "ratio to 1; 1-10000",
+   "meaning": "Neutral (IN) CT ratio. 'When a neutral current transformer is connected directly in the generator neutral circuit, set CTRN equal to the current transformer ratio to one.' With the CT in the grounding-transformer secondary the relay reports that secondary current.",
+   "unit_or_form": "ratio to 1. 'Neutral (IN) CT Ratio (1–10000) CTRN = 100' (one range for all models). Settings sheet: 'Neutral (IN) Current Transformer Ratio (1–10000)'.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Neutral (IN) CT ratio",
+    "unit_or_form": "ratio to 1; 1-10000",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 33,
+     "printed_page": "2-5",
+     "what": "CTRN (setting lines)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 37,
+     "printed_page": "2-5",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 34,
+     "printed_page": "2-6",
+     "what": "explanation: ratio to one, example CTR = 200"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 38,
+     "printed_page": "2-6",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "settings sheet: ranges"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "settings sheet: ranges"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Confirmed in both editions."
   },
   {
    "model": "SEL-300G",
    "setting": "CTRD",
-   "meaning": "CT ratio of the differential (87) current inputs",
-   "unit_or_form": "ratio to 1; range not found",
-   "sources": [],
-   "status": "recollection-not-confirmed"
+   "meaning": "CT ratio of the differential current inputs IA87, IB87, IC87 (relay models with differential inputs).",
+   "unit_or_form": "ratio to 1. 'Differential (IA87, IB87, IC87) CT Ratio (1–10000; 5 A models) (1–50000; 1 A models) CTRD = 100'. Settings sheet: 'Differential (IA87, IB87, IC87) Current Transformer Ratio (1–10000 {5 A model}; 1–50000 {1 A model}) (hidden if the relay is not equipped with differential current inputs)'.",
+   "sources": [
+    "G1",
+    "G2"
+   ],
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "CT ratio of the differential (87) current inputs",
+    "unit_or_form": "ratio to 1; range not found",
+    "status": "recollection-not-confirmed",
+    "sources": []
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 33,
+     "printed_page": "2-5",
+     "what": "CTRD (setting lines)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 37,
+     "printed_page": "2-5",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 34,
+     "printed_page": "2-6",
+     "what": "explanation: ratio to one, example CTR = 200"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 38,
+     "printed_page": "2-6",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "settings sheet: ranges"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "settings sheet: ranges"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: recollection-not-confirmed, no source, 'range not found'. Now read in both editions: 1–10000 (5 A models), 1–50000 (1 A models), value shown 100."
   },
   {
    "model": "SEL-300G",
    "setting": "PTR, PTRN, PTRS",
-   "meaning": "Phase, neutral and synchronism-voltage PT ratios",
-   "unit_or_form": "ratio to 1 ('enter these settings as a ratio to one'); 1.00-10000.00 each",
+   "meaning": "Phase (VA, VB, VC), neutral (VN) and synchronism-voltage (VS) PT ratios. VNOM is the generator rated line-to-line voltage divided by PTR. PTRN: grounding-transformer voltage ratio, multiplied by the ratio of an auxiliary transformer if one is used. PTRS: chosen so that the synchronism voltage presented to the relay is nominally equal to the phase-to-phase or phase-to-ground voltage from the generator PTs.",
+   "unit_or_form": "ratio to 1. 'Phase (VA, VB, VC) PT Ratio (1.00–10000.00) PTR = 100.00'; 'Neutral (VN) PT Ratio (1.00–10000.00) PTRN = 100.00'; 'Sync-Voltage (VS) PT Ratio (1.00–10000.00) PTRS = 100.00' ([G1] prints 'Synch-Voltage'). 'Protection instrument transformer ratio settings allow the relay to display meter and event report quantities in primary amperes, kilovolts, megawatts, and megavars. Enter these settings as a ratio to one. For instance, a 1000:5-phase current transformer ratio yields CTR = 200.' ([G1] PDF p. 33-34, [G2] PDF p. 37-38, printed 2-5, 2-6). Example in the VNOM text: 13.8 kV generator, PTR = 120.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Phase, neutral and synchronism-voltage PT ratios",
+    "unit_or_form": "ratio to 1 ('enter these settings as a ratio to one'); 1.00-10000.00 each",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 33,
+     "printed_page": "2-5",
+     "what": "PTR, PTRN, PTRS (setting lines)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 37,
+     "printed_page": "2-5",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 34,
+     "printed_page": "2-6",
+     "what": "explanation: ratio to one, example CTR = 200"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 38,
+     "printed_page": "2-6",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "settings sheet: ranges"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "settings sheet: ranges"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Confirmed in both editions."
   },
   {
    "model": "SEL-300G",
    "setting": "DELTA_Y",
-   "meaning": "Whether the relay potentials come from an open-delta or a wye connection",
-   "unit_or_form": "D or Y (reported default Y)",
+   "meaning": "'Phase Potential Connection (D, Y) DELTA_Y = Y'. 'Set DELTA_Y to define whether relay ac potentials are supplied by open-delta (DELTA_Y = D) or four-wire wye (DELTA_Y = Y) connected generator voltage transformers.' Global setting (SET G). It selects the range of VNOM (80.0–140.0 V for D, 80.0–208.0 V for Y, line-to-line in both cases) and the phase-to-phase overvoltage ranges.",
+   "unit_or_form": "D or Y; value shown in the manual Y. Settings sheet: 'Phase Potential Transformer Connection (D, Y)'.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Whether the relay potentials come from an open-delta or a wye connection",
+    "unit_or_form": "D or Y (reported default Y)",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 37,
+     "printed_page": "2-9",
+     "what": "FNOM and DELTA_Y setting lines and text"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 41,
+     "printed_page": "2-9",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "VNOM range by DELTA_Y"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "the same"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 319,
+     "printed_page": "settings sheet (SET G)",
+     "what": "FNOM and DELTA_Y lines; text layer only"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Confirmed in both editions."
   },
   {
    "model": "SEL-700G",
    "setting": "CTRX, CTRY",
-   "meaning": "Phase CT ratios of the X-side and Y-side current inputs",
-   "unit_or_form": "ratio to 1 (primary rating divided by secondary rating; example 2000/5 = 400); reported range 1-10000; defaults CTRX := 500, CTRY := 500",
+   "meaning": "Phase CT ratios of the X-side (IAX, IBX, ICX) and Y-side (IAY, IBY, ICY) current inputs. 'The CT ratio settings configure the relay to accurately scale measured values and report the primary quantities. Calculate the phase and neutral CT ratios by dividing the primary rating by the secondary rating.' 'The X-side phase CTs must always be connected in WYE.' (CTCONY, DELTA or WYE, exists for the Y side and only in the SEL-700G1.)",
+   "unit_or_form": "ratio to 1. Table 4.2: 'X PH CT RATIO' '1–10000' CTRX := 500; 'Y PH CT RATIO' '1–10000' CTRY := 500 ('Range settings shown are for relay models with 5 A rated current input. Multiply by 5 for the 1 A rated input.'; the CTRY default 'may be different, depending on the relay part number'). Settings sheet: 'X PH CT RATIO (1–10000 [5 A IXNOM]; 1–50000 [1 A IXNOM]) CTRX'. Example 4.1: 'Consider an application where the phase CT rating is 100:5 A. Set CTR := 100/5 := 20.' The generator differential example uses 'CTRX and CTRY := 2000/5 = 400'.",
    "sources": [
-    "S8"
+    "S8",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "meaning": "Phase CT ratios of the X-side and Y-side current inputs",
+    "unit_or_form": "ratio to 1 (primary rating divided by secondary rating; example 2000/5 = 400); reported range 1-10000; defaults CTRX := 500, CTRY := 500",
+    "status": "single-source",
+    "sources": [
+     "S8"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 108,
+     "printed_page": "4.4",
+     "what": "Table 4.2 Configuration Settings and notes a to c"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 109,
+     "printed_page": "4.5",
+     "what": "CT ratio text, Example 4.1, X-side CTs in WYE"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 373,
+     "printed_page": "SET.1",
+     "what": "settings sheet: CTRX, CTRY ranges for 5 A and 1 A inputs"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 133,
+     "printed_page": "4.29",
+     "what": "example CTRX and CTRY := 2000/5 = 400"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S8]. Confirmed. The example 2000/5 = 400 of the first pass is printed in the generator differential example (PDF p. 133), not in the CT ratio paragraph, whose example is 100/5 = 20. Added: the 1 A range 1–50000."
   },
   {
    "model": "SEL-700G",
    "setting": "CTRN",
-   "meaning": "Neutral CT ratio",
-   "unit_or_form": "ratio to 1; reported range 1-10000; default 100",
+   "meaning": "Neutral (IN) CT ratio.",
+   "unit_or_form": "ratio to 1. Table 4.2: 'NEUT CT RATIO' '1–10000' CTRN := 100 (5 A rated input; multiply by 5 for the 1 A rated input).",
    "sources": [
-    "S8"
+    "S8",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "meaning": "Neutral CT ratio",
+    "unit_or_form": "ratio to 1; reported range 1-10000; default 100",
+    "status": "single-source",
+    "sources": [
+     "S8"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 108,
+     "printed_page": "4.4",
+     "what": "Table 4.2: CTRN"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 109,
+     "printed_page": "4.5",
+     "what": "CT ratio text"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S8]. Confirmed."
   },
   {
    "model": "SEL-700G",
    "setting": "PTRX, PTRY, PTRS, PTRN",
-   "meaning": "PT ratios of the X-side, Y-side, synchronism and neutral voltage inputs ('Set the PTRs equal to their respective VT ratio')",
-   "unit_or_form": "ratio to 1; 1.00-10000.00; defaults 100.00; example PTRX := 14400/120 := 120",
+   "meaning": "PT ratios of the X-side, Y-side, synchronism (VS) and neutral (VN) voltage inputs. 'The PTRX, PTRY, PTRS, and PTRN settings configure the relay voltage inputs to measure and scale the voltage signals correctly. Set the PTRs equal to their respective VT ratio.' The nominal secondary voltage of the X side is VNOM_X • 1000/PTRX.",
+   "unit_or_form": "ratio to 1. Table 4.2: 'X PT RATIO' '1.00–10000.00' PTRX := 100.00; 'Y PT RATIO' PTRY := 1000.00; 'SYNCV PT RATIO' PTRS := 100.00; 'NEUT PT RATIO' PTRN := 100.00. Settings sheet: 'X PH PT RATIO (1.00–10000.00) PTRX'. Example 4.2: 'Consider a 13.8 kV Generator application where 14400:120 V rated voltage transformers (connected in open delta) are used. Set PTRX := 14400/120 := 120, VNOM_X := 13.8, and DELTAY_X := DELTA.'",
    "sources": [
-    "S8"
+    "S8",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "meaning": "PT ratios of the X-side, Y-side, synchronism and neutral voltage inputs ('Set the PTRs equal to their respective VT ratio')",
+    "unit_or_form": "ratio to 1; 1.00-10000.00; defaults 100.00; example PTRX := 14400/120 := 120",
+    "status": "single-source",
+    "sources": [
+     "S8"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 108,
+     "printed_page": "4.4",
+     "what": "Table 4.2: PTRX, PTRY, PTRS, PTRN"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 109,
+     "printed_page": "4.5",
+     "what": "PT ratio text"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 110,
+     "printed_page": "4.6",
+     "what": "Example 4.2"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 373,
+     "printed_page": "SET.1",
+     "what": "settings sheet: PTRX"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S8]. Corrected: the first pass gave 'defaults 100.00' for all four; Table 4.2 prints PTRY := 1000.00 and 100.00 for PTRX, PTRS and PTRN."
   },
   {
    "model": "SEL-700G",
    "setting": "DELTAY_X",
-   "meaning": "Connection of the X-side voltage transformers",
-   "unit_or_form": "WYE or DELTA (default WYE)",
+   "meaning": "Connection of the X-side voltage transformers. 'Set the DELTAY_X setting to define whether relay ac potentials are supplied by three-wire (for example, open-delta) or four-wire wye connected generator voltage transformers. Similarly, set the DELTAY_Y for the Y side.' It selects the range check of VNOM_X (100–250 V line-to-line secondary for DELTA, 100–440 V line-to-line secondary for WYE) and the ranges of the phase-to-phase undervoltage pickups.",
+   "unit_or_form": "DELTA or WYE. Table 4.2: 'X SIDE PT CONN' 'DELTA, WYE' DELTAY_X := WYE; 'Y SIDE PT CONN' DELTAY_Y := WYE.",
    "sources": [
-    "S8"
+    "S8",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "meaning": "Connection of the X-side voltage transformers",
+    "unit_or_form": "WYE or DELTA (default WYE)",
+    "status": "single-source",
+    "sources": [
+     "S8"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 108,
+     "printed_page": "4.4",
+     "what": "Table 4.2: DELTAY_X, DELTAY_Y"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 109,
+     "printed_page": "4.5",
+     "what": "DELTAY text"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 110,
+     "printed_page": "4.6",
+     "what": "range check of VNOM by DELTAY"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 373,
+     "printed_page": "SET.1",
+     "what": "settings sheet: DELTAY_X"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S8]. Confirmed."
   },
   {
    "model": "SEL-351S",
@@ -12694,48 +13064,269 @@
   {
    "model": "SEL-300G",
    "setting": "VNOM",
-   "meaning": "Nominal machine voltage in secondary volts line-to-line: 80.0-140.0 V (3-wire delta voltage input), 80.0-208.0 V l-l (4-wire wye voltage input). 'Calculate VNOM by dividing the generator rated line-to-line voltage by the phase transformer ratio, PTR'; example 13.8 kV with PTR = 120 gives VNOM = 115. Used by the volts/hertz, voltage-restrained overcurrent and directional power elements.",
+   "meaning": "Nominal machine voltage in SECONDARY volts line-to-line, for delta and for wye connected PTs alike. 'Nominal Machine Voltage (80.0–140.0 V l-l, 3-wire delta voltage input) (80.0–208.0 V l-l, 4-wire wye voltage input) VNOM = 115.0'. 'Calculate VNOM by dividing the generator rated line-to-line voltage by the phase transformer ratio, PTR. In a typical 13.8 kV generator application, when PTR = 120, VNOM = 115. The relay volts/hertz, voltage-restrained overcurrent, and directional power elements use the VNOM setting.' ([G1] PDF p. 34, [G2] PDF p. 38, printed 2-6). Settings sheet: 'Nominal Voltage (80.0–140.0 V {DELTA_Y = D}; 80.0–208.0 V {DELTA_Y = Y} line-to-line) VNOM' ([G1] PDF p. 297, [G2] PDF p. 301). Specifications, AC voltage inputs: '80–208 VL-L Nominal, for 4-wire wye voltage input', '80–140 VL-L Nominal, for 3-wire delta voltage input' ([G1] PDF p. 19, printed 1-13; [G2] PDF p. 22, printed 1-12, under 'VNOM Range'). In the 51V test VNOM is called the 'generator nominal phase-to-phase voltage', and the test applies VNOM/1.732 per phase when DELTA_Y = Y and VNOM when DELTA_Y = D ([G2] PDF p. 406-407, printed 7-74, 7-75). The 51V restraint is in per unit of VNOM (Figure 2.42), and the recommended 51C control voltage is 27PP1 = 0.8 • VNOM volts.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Nominal machine voltage in secondary volts line-to-line: 80.0-140.0 V (3-wire delta voltage input), 80.0-208.0 V l-l (4-wire wye voltage input). 'Calculate VNOM by dividing the generator rated line-to-line voltage by the phase transformer ratio, PTR'; example 13.8 kV with PTR = 120 gives VNOM = 115. Used by the volts/hertz, voltage-restrained overcurrent and directional power elements.",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 34,
+     "printed_page": "2-6",
+     "what": "VNOM setting line and calculation"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 38,
+     "printed_page": "2-6",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "settings sheet VNOM"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "settings sheet VNOM"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 19,
+     "printed_page": "1-13",
+     "what": "AC voltage inputs"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 22,
+     "printed_page": "1-12",
+     "what": "AC voltage inputs, 'VNOM Range'"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 406,
+     "printed_page": "7-74",
+     "what": "51V test: VNOM = generator nominal phase-to-phase voltage"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 407,
+     "printed_page": "7-75",
+     "what": "51V test: VNOM/1.732 when DELTA_Y = Y"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Confirmed in both editions; nothing changed in value. 13.8 kV/120 is exactly 115.0 V."
   },
   {
    "model": "SEL-300G",
    "setting": "INOM",
-   "meaning": "Nominal machine current in secondary amperes: 1.0-10.0 A (5 A models), 0.2-2.0 A (1 A models), example 5.0; calculated from the generator MVA, rated kV and CTR. It is a setting, not the rating of the current input.",
+   "meaning": "Nominal machine current in secondary amperes; a setting, not the rating of the current input. 'Nominal Machine Current (1.0–10.0 A; 5 A Models) (0.2–2.0 A; 1 A Models) INOM = 5.0'. 'Calculate INOM using the following equation: INOM = [MVA • 1000/(1.73 • kV)]/CTR A, where MVA = generator rated output, MVA; kV = generator rated phase-to-phase voltage, kV; CT = phase current transformer ratio to one' (the legend prints 'CT', the equation 'CTR'; the factor is printed as 1.73). 'The relay directional power, negative-sequence overcurrent, and differential elements use the INOM setting.' ([G1] PDF p. 34, [G2] PDF p. 38, printed 2-6). Settings sheet: 'Nominal Current (1.0–10.0 A {5 A model}; 0.2–2.0 A {1 A model}) INOM' ([G1] PDF p. 297, [G2] PDF p. 301). The 51V and 51C elements do not use INOM; their pickups are in secondary amperes. The load-encroachment radius of the 21P element is written with INOM (VNOM/(1.732 • INOM • MXLD), see the distance entry), and the legend of Figure 2.6 on the same page prints 'INOM = CT Rating, 1A or 5A' for the 0.1 • INOM current supervision ([G1] PDF p. 45, [G2] PDF p. 49, printed 2-17): in that figure the symbol means the rating of the input, not this setting.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Nominal machine current in secondary amperes: 1.0-10.0 A (5 A models), 0.2-2.0 A (1 A models), example 5.0; calculated from the generator MVA, rated kV and CTR. It is a setting, not the rating of the current input.",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 34,
+     "printed_page": "2-6",
+     "what": "INOM setting line, equation, legend, elements that use INOM"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 38,
+     "printed_page": "2-6",
+     "what": "the same"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 297,
+     "printed_page": "sheet page 1 of 26",
+     "what": "settings sheet INOM"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 301,
+     "printed_page": "sheet 1",
+     "what": "settings sheet INOM"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 45,
+     "printed_page": "2-17",
+     "what": "Figure 2.6 legend 'INOM = CT Rating, 1A or 5A'"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 49,
+     "printed_page": "2-17",
+     "what": "the same"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Confirmed in both editions. Added: the printed equation, the misprint in its legend and the second meaning of the symbol INOM in Figure 2.6. Which of the two meanings applies to the INOM of the load-encroachment radius is not stated (open item)."
   },
   {
    "model": "SEL-300G",
    "setting": "FNOM",
-   "meaning": "Nominal frequency; with VNOM it defines the volts/hertz base.",
+   "meaning": "'Nominal Frequency (50, 60 Hz) FNOM = 60'. 'Set FNOM equal the generator rated operating frequency. The relay volts/hertz element and frequency tracking function use the FNOM setting.' Global setting (SET G). With VNOM it defines the volts/hertz base. Times stated in cycles or 'at 60 Hz' in the specifications refer to it.",
    "sources": [
-    "S1"
+    "S1",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "meaning": "Nominal frequency; with VNOM it defines the volts/hertz base.",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 37,
+     "printed_page": "2-9",
+     "what": "FNOM setting line and text"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 41,
+     "printed_page": "2-9",
+     "what": "the same"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1]. Confirmed in both editions; the range (50, 60 Hz) and the value shown (60) were added."
   },
   {
    "model": "SEL-700G",
    "setting": "VNOM_X",
-   "meaning": "X-side nominal voltage in PRIMARY kV line-to-line (default 13.80 kV; reported range 0.20-1000 kV; example VNOM_X := 13.8 with PTRX := 120). With PTRX and FNOM it defines the nominal machine voltage; the 51V restraint is in per unit of VNOM_X.",
+   "meaning": "X-side nominal voltage in PRIMARY kV line-to-line. Table 4.2: 'X SIDE VNOM' '0.20–1000 kV' VNOM_X := 13.80 kV (and 'Y SIDE VNOM' VNOM_Y := 138.00 kV); settings sheet 'X SIDE VNOM (0.20–1000.00 kV) VNOM_X'. 'Note that the VNOM_X and VNOM_Y settings are always in line-to-line primary kV, even when set for a wye configuration.' 'The relay performs a range check for the VNOM_X and VNOM_Y settings that depends upon the respective PT connection setting (DELTAY). When setting DELTAY is DELTA, then the allowed range of the VNOM is 100–250 V (L-L secondary). When setting DELTAY is WYE, then the allowed range of VNOM is 100–440 V (L-L secondary).' Example 4.2: 13.8 kV generator, 14400:120 V transformers in open delta: 'Set PTRX := 14400/120 := 120, VNOM_X := 13.8, and DELTAY_X := DELTA.' The nominal secondary voltage is 'Vnom = VNOM_X • 1000/PTRX' (PDF p. 157). The 51V restraint is in per unit of VNOM_X (Figure 4.30), and undervoltage pickups such as 27PPX1P are entered in secondary volts. Specifications: 'VNOM (L-L secondary) Range: 100–250 V (if DELTA_Y := DELTA), 100–440 V (if DELTA_Y := WYE)'.",
    "sources": [
     "S8",
-    "S6"
+    "S6",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "meaning": "X-side nominal voltage in PRIMARY kV line-to-line (default 13.80 kV; reported range 0.20-1000 kV; example VNOM_X := 13.8 with PTRX := 120). With PTRX and FNOM it defines the nominal machine voltage; the 51V restraint is in per unit of VNOM_X.",
+    "status": "single-source",
+    "sources": [
+     "S8",
+     "S6"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 108,
+     "printed_page": "4.4",
+     "what": "Table 4.2: VNOM_X, VNOM_Y"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 110,
+     "printed_page": "4.6",
+     "what": "Example 4.2; range check; 'always in line-to-line primary kV'"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 373,
+     "printed_page": "SET.1",
+     "what": "settings sheet VNOM_X"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 42,
+     "printed_page": "1.12",
+     "what": "AC voltage inputs: VNOM (L-L secondary) range"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 157,
+     "printed_page": "4.53",
+     "what": "Vnom = VNOM_X • 1000/PTRX"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 159,
+     "printed_page": "4.55",
+     "what": "Figure 4.30: per unit of VNOM_X"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S8, S6]. Confirmed. With the factory defaults (13.80 kV, PTRX := 100.00) the secondary value is 138.0 V; with Example 4.2 it is 115.0 V."
   },
   {
    "model": "SEL-700G",
    "setting": "INOM",
-   "meaning": "Nominal machine current in secondary amperes: INOM = MVA x 1000 / (1.732 x kV x CTRX); example 30 MVA, 13.8 kV, CTRX = 400 gives 3.1 A. Range 1.0-10.0 A for 5 A models (default 5.0). Used by the negative-sequence overcurrent and differential elements. In the specifications of the same relay 'INOM' also denotes the rating of the current input (1 A or 5 A).",
+   "meaning": "Nominal machine current in secondary amperes; a Group setting. Table 4.2: 'NOMINAL CURRENT' '1.0–10.0 A' INOM := 5.0 A ('Range and default setting shown are for relay models with 5 A rated current input. Divide by 5 for the 1 A rated input.'); settings sheet 'NOMINAL CURRENT (1.0–10.0 A [5 A IXNOM]; 0.2–2.0 A [1 A IXNOM]) INOM'. 'Set the INOM setting to nominal machine current by using the following equation: INOM = [MVA • 1000/(1.73 • kV)]/CTRX A, where MVA = the generator-rated output, kV = generator-rated phase-to-phase voltage, CTRX = the phase current transformer ratio to one.' 'The relay negative-sequence overcurrent and differential elements use the INOM setting.' Example (generator differential): 13.8 kV, 30 MVA, 'CTRX and CTRY := 2000/5 = 400; INOM = (30 • 1000)/(1.732 • 13.8 • 400) = 3.1'; 'TAPX = INOM = 3.10'. In the specifications of the same manual the symbol INOM means the rating of the current input: 'INOM = 1 A or 5 A secondary depending on model.'; the accuracy statements '±0.02 • INOM A secondary' use that meaning. The settings sheets write the input rating as IXNOM, IYNOM, INNOM.",
    "sources": [
-    "S8"
+    "S8",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "meaning": "Nominal machine current in secondary amperes: INOM = MVA x 1000 / (1.732 x kV x CTRX); example 30 MVA, 13.8 kV, CTRX = 400 gives 3.1 A. Range 1.0-10.0 A for 5 A models (default 5.0). Used by the negative-sequence overcurrent and differential elements. In the specifications of the same relay 'INOM' also denotes the rating of the current input (1 A or 5 A).",
+    "status": "single-source",
+    "sources": [
+     "S8"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 108,
+     "printed_page": "4.4",
+     "what": "Table 4.2: INOM and note b"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 109,
+     "printed_page": "4.5",
+     "what": "INOM equation and the elements that use it"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 373,
+     "printed_page": "SET.1",
+     "what": "settings sheet INOM: ranges for 5 A and 1 A"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 133,
+     "printed_page": "4.29",
+     "what": "example INOM = 3.1, TAPX = INOM = 3.10"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 42,
+     "printed_page": "1.12",
+     "what": "'INOM = 1 A or 5 A secondary depending on model.'"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S8]. Confirmed. The example (30 MVA, 13.8 kV, CTRX = 400, 3.1 A) is printed in the generator differential example on PDF p. 133 with the factor 1.732; the equation on PDF p. 109 prints 1.73. Recomputed: 30000/(1.732 • 13.8 • 400) = 3.138 A; the manual prints 3.1 and 3.10 (a transformer example on PDF p. 132 prints TAPX = 3.14 for the same data). Added: the 1 A range 0.2–2.0 A."
   },
   {
    "model": "SEL-351S",
@@ -12810,10 +13401,30 @@
     "S9",
     "S10",
     "L3",
-    "L4"
+    "L4",
+    "G3"
    ],
-   "status": "single-source",
-   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] SEL-751A [L3] PDF p. 39 (printed 1.13) and SEL-787 [L4] PDF p. 37 (printed 1.11): the specifications use INOM as the rated secondary current of the model ('5 A models', '1 A models'), for example 'Accuracy: ±5% of setting ±0.02 • INOM A secondary (Steady State pickup)'; the SEL-787 TAP limits use INOMn per winding (PDF p. 101). Confirmed for these two models by this agent; the SEL-700G belongs to the other SEL group. The status of this shared entry was not changed by this agent. [end of manual reading sel-line-feeder]"
+   "status": "manual-read",
+   "note": "[Manual reading 2026-12-07, agent sel-line-feeder] SEL-751A [L3] PDF p. 39 (printed 1.13) and SEL-787 [L4] PDF p. 37 (printed 1.11): the specifications use INOM as the rated secondary current of the model ('5 A models', '1 A models'), for example 'Accuracy: ±5% of setting ±0.02 • INOM A secondary (Steady State pickup)'; the SEL-787 TAP limits use INOMn per winding (PDF p. 101). Confirmed for these two models by this agent; the SEL-700G belongs to the other SEL group. The status of this shared entry was not changed by this agent. [end of manual reading sel-line-feeder] Manual reading of 2027-01-02 (agent sel-generator). SEL-700G part of this shared entry read in [G3]; recorded under sel_700g_part_sel_generator. Status set from single-source to manual-read by this agent, because every model named in the entry has now been read in its own manual: SEL-751A [L3] and SEL-787 [L4] by agent sel-line-feeder (see its note above), SEL-700G [G3] by this agent. The text of the other models was not changed.",
+   "sel_700g_part_sel_generator": {
+    "status": "manual-read",
+    "statement": "SEL-700G [G3] PDF p. 42 (printed 1.12), AC current inputs: 'INOM = 1 A or 5 A secondary depending on model.' 'INOM = 5 A: Continuous Rating: 15 A, linear to 96 A symmetrical'; 'INOM = 1 A: Continuous Rating: 3 A, linear to 19.20 A symmetrical'. PDF p. 45 (printed 1.15): 'Accuracy: ±5% of setting plus ±0.02 • INOM A secondary (Steady State pickup)' for the 50 and the 51P, 51G, 51N, 51Q elements. In these lines INOM is the rating of the input (0.02 • INOM = 0.10 A on a 5 A input, 0.02 A on a 1 A input). On the SEL-700G, unlike the SEL-751A and SEL-787, INOM is also the name of a Group setting (nominal machine current, see the SEL-700G INOM entry).",
+    "manual_pages": [
+     {
+      "source": "G3",
+      "pdf_page": 42,
+      "printed_page": "1.12",
+      "what": "AC current inputs"
+     },
+     {
+      "source": "G3",
+      "pdf_page": 45,
+      "printed_page": "1.15",
+      "what": "accuracy lines with 0.02 • INOM"
+     }
+    ]
+   },
+   "status_before_manual_reading_sel_generator": "single-source"
   },
   {
    "model": "SEL-787",
@@ -12864,72 +13475,274 @@
    "status": "conflict",
    "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Both quotations read on the page images [L4]. The Modbus register map gives a maximum of 1000 for VNOM (PDF p. 441, printed E.23; text layer). 1000.00 kV is the more likely upper limit, but the manual does not settle it. [end of manual reading sel-line-feeder]",
    "second_reading_sel_line_feeder": "[Second reading 2027-01-02, agent sel-line-feeder; the first reading of 2026-12-07 was cut off before it was closed] Both quotations read again on the page images of PDF p. 84 ('0.20–10000.00 kV') and p. 215 ('NOMINAL VOLTAGE (0.20–1000.00 kV)'); Modbus map, PDF p. 441, in the text layer ('VNOM INT KV ... 0 1000'). The conflict stands."
+  },
+  {
+   "id_sel_generator": "700g-fnom",
+   "model": "SEL-700G",
+   "setting": "FNOM",
+   "meaning": "Rated frequency, a Global setting. Table 4.61: 'RATED FREQ.' '50, 60 Hz' FNOM := 60. Times stated in cycles in the SEL-700G specifications (for example ±1.5 cycles for the 51 elements) are converted to seconds with it: 1.5 cycles is 25.0 ms at 60 Hz and 30.0 ms at 50 Hz.",
+   "sources": [
+    "G3"
+   ],
+   "status": "manual-read",
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 309,
+     "printed_page": "4.205",
+     "what": "Table 4.61: FNOM"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added; the first pass had no FNOM entry for the SEL-700G."
   }
  ],
  "accuracy": [
   {
    "model": "SEL-300G",
    "quantity": "pickup",
-   "statement": "51V and 51C, steady-state pickup accuracy: ±0.05 A, ±3% (5 A model); ±0.01 A, ±3% (1 A model). (Wording as reported by the search extract of Section 1, not read from the page.)",
-   "sources": [
-    "S1"
-   ],
-   "status": "single-source"
-  },
-  {
-   "model": "SEL-300G",
-   "quantity": "operate time",
-   "statement": "51V and 51C timing: ±4%, ±25 ms at 60 Hz for |I| between 2 and 20 multiples of pickup. Voltage Restraint Type: Linear restraint.",
+   "statement": "51V: 'Steady-State Pickup Accuracy: 5 A Model: ±0.05 A, ±3%; 1 A Model: ±0.01 A, ±3%'. 51C: 'Steady State Pickup Accuracy: 5 A Model: ±0.05 A, ±3%; 1 A Model: ±0.01 A, ±3%' ([G1] PDF p. 22, [G2] PDF p. 26, printed 1-16; amperes secondary).",
    "sources": [
     "S1",
-    "S3"
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "statement": "51V and 51C, steady-state pickup accuracy: ±0.05 A, ±3% (5 A model); ±0.01 A, ±3% (1 A model). (Wording as reported by the search extract of Section 1, not read from the page.)",
+    "status": "single-source",
+    "sources": [
+     "S1"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 22,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1], 'not read from the page'. Now read on the page in both editions; values unchanged. The two terms are printed side by side with a comma; the manual does not say in words that they add. For the lowest pickup or the shortest time both are subtracted. The manual does not say whether the 51V accuracy applies to the pickup reduced by the voltage restraint."
+  },
+  {
+   "model": "SEL-300G",
+   "quantity": "operate time",
+   "statement": "51V: 'Timing: ±4%, ±25 ms at 60 Hz for |I| between 2 and 20 multiples of pickup'; 'Voltage Restraint Type: Linear restraint'. 51C: 'Timing: ±4%, ±25 ms for |I| between 2 and 20 multiples of pickup' (printed without 'at 60 Hz' in both editions) ([G1] PDF p. 22, [G2] PDF p. 26, printed 1-16). Time dials: 'US: 0.5–15.0, 0.01 steps; IEC: 0.05–1.00, 0.01 steps' ([G2] prints 'U.S.'). Processing interval: four times per power system cycle ([G1] PDF p. 21, printed 1-15; [G2] PDF p. 24, printed 1-14).",
+   "sources": [
+    "S1",
+    "S3",
+    "G1",
+    "G2"
+   ],
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "statement": "51V and 51C timing: ±4%, ±25 ms at 60 Hz for |I| between 2 and 20 multiples of pickup. Voltage Restraint Type: Linear restraint.",
+    "status": "single-source",
+    "sources": [
+     "S1",
+     "S3"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 22,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 21,
+     "printed_page": "1-15",
+     "what": "processing interval"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 24,
+     "printed_page": "1-14",
+     "what": "processing interval"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S1, S3]. Confirmed in both editions. The two terms are printed side by side with a comma; the manual does not say in words that they add. For the lowest pickup or the shortest time both are subtracted. No accuracy is stated below 2 or above 20 multiples of pickup."
   },
   {
    "model": "SEL-300G",
    "quantity": "pickup",
-   "statement": "Phase distance element: Steady-state impedance accuracy ±5%, ±0.1 ohm; minimum phase current 0.5 A (manual of date code 20211202; reach 0.1-100.0 ohms and offset 0.0-10.0 ohms in the same table).",
+   "statement": "Phase distance element (21). 5 A model: 'Reach: 0.1–100.0 ohms', 'Offset: 0.0–10.0 ohms', 'Steady-State Impedance Accuracy: ±5%, ±0.1 ohm', 'Minimum Phase Current: 0.5 A'. 1 A model: 'Reach: 0.5–500.0 ohms', 'Offset: 0.0–50.0 ohms', 'Steady-State Impedance Accuracy: ±5%, ±0.5 ohm', 'Minimum Phase Current: 0.1 A'. 'Maximum Torque Angle Range: 90–45°, 1° step' ([G1] PDF p. 21, printed 1-15; [G2] PDF p. 24-25, printed 1-14, 1-15). Ohms are secondary ohms.",
    "sources": [
-    "S3"
+    "S3",
+    "G1",
+    "G2"
    ],
-   "status": "single-source"
+   "status": "manual-read-two-documents",
+   "before_manual_reading": {
+    "statement": "Phase distance element: Steady-state impedance accuracy ±5%, ±0.1 ohm; minimum phase current 0.5 A (manual of date code 20211202; reach 0.1-100.0 ohms and offset 0.0-10.0 ohms in the same table).",
+    "status": "single-source",
+    "sources": [
+     "S3"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 21,
+     "printed_page": "1-15",
+     "what": "Specifications, phase distance element (21)"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 24,
+     "printed_page": "1-14",
+     "what": "5 A model"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 25,
+     "printed_page": "1-15",
+     "what": "1 A model, torque angle range"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S3]. Confirmed; the 1 A model values and the torque-angle range were added and the 2008 edition prints the same values. The two terms are printed side by side with a comma; the manual does not say in words that they add. For the lowest pickup or the shortest time both are subtracted."
   },
   {
    "model": "SEL-700G",
    "quantity": "pickup",
-   "statement": "Instantaneous/definite-time overcurrent (50): ±5% of setting plus ±0.02 • INOM A secondary. The inverse-time (51) pickup accuracy line was not found; in the SEL-751A manual the same formula is given for the 51 elements.",
+   "statement": "Instantaneous/definite-time overcurrent (50P, 50G, 50N, 50Q): 'Accuracy: ±5% of setting plus ±0.02 • INOM A secondary (Steady State pickup)'. Inverse time-overcurrent (51P, 51G, 51N, 51Q): the same line, 'Accuracy: ±5% of setting plus ±0.02 • INOM A secondary (Steady State pickup)' (PDF p. 45, printed 1.15). INOM is here the rating of the input ('INOM = 1 A or 5 A secondary depending on model.', PDF p. 42, printed 1.12), so the second term is 0.10 A on a 5 A input and 0.02 A on a 1 A input. 50 elements also: 'Time Delay: 0.00–400.00 seconds, 0.01 seconds steps, ±0.5% plus ±0.25 cyc' ('0.10–400.00 seconds, 0.01 seconds steps, ±0.5% plus ±0.25 cyc for 50Q'); 'Pickup/Dropout Time: <1.5 cyc'.",
    "sources": [
-    "S7"
+    "S7",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "statement": "Instantaneous/definite-time overcurrent (50): ±5% of setting plus ±0.02 • INOM A secondary. The inverse-time (51) pickup accuracy line was not found; in the SEL-751A manual the same formula is given for the 51 elements.",
+    "status": "single-source",
+    "sources": [
+     "S7"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 45,
+     "printed_page": "1.15",
+     "what": "Specifications 50 and 51 elements"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 42,
+     "printed_page": "1.12",
+     "what": "meaning of INOM in the specifications"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S7]; the first pass wrote that the 51 pickup accuracy line was not found. Now read: it is the same formula as for the 50 elements. 'plus' is printed, so both terms add."
   },
   {
    "model": "SEL-700G",
    "quantity": "operate time",
-   "statement": "Inverse-time overcurrent: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (within rated range of current).",
+   "statement": "Inverse time-overcurrent (51P, 51G, 51N, 51Q): 'Accuracy: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (within rated range of current)' (PDF p. 45, printed 1.15). 1.5 cycles is 25.0 ms at 60 Hz and 30.0 ms at 50 Hz. Rated range of current: inputs linear to 96 A symmetrical (INOM = 5 A) and 19.20 A symmetrical (INOM = 1 A) (PDF p. 42, printed 1.12). 'The protection elements 40, 51, and 78 are processed twice per cycle.' The 51V and 51C elements have their own line (2 to 20 multiples), see the entry 700g-acc-51v-51c-time.",
    "sources": [
-    "S7"
+    "S7",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "statement": "Inverse-time overcurrent: ±1.5 cycles plus ±4% between 2 and 30 multiples of pickup (within rated range of current).",
+    "status": "single-source",
+    "sources": [
+     "S7"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 45,
+     "printed_page": "1.15",
+     "what": "Specifications 51 elements; processing interval"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 42,
+     "printed_page": "1.12",
+     "what": "linear range of the current inputs"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S7]. Confirmed. 'plus' is printed, so both terms add. The constant time adder 51_CT and the minimum response time 51_MR are not part of this statement."
   },
   {
    "model": "SEL-700G",
    "quantity": "pickup",
-   "statement": "Phase distance (compensator) element: steady-state impedance accuracy ±5% plus ±0.1 ohm (5 A model). 51V: linear voltage restraint range 0.125-1.000 per unit of VNOM; no accuracy figure found for 51V.",
+   "statement": "Distance element (21), 'Two zones of Compensator Distance elements with Load Encroachment block': 'Reach Pickup Range: 5 A model: 0.1–100.0 ohms; 1 A model: 0.5–500.0 ohms'; 'Offset Range: 5 A model: 0.0–10.0 ohms; 1 A model: 0.0–50.0 ohms'; 'Steady-State Impedance Accuracy: 5 A model: ±5% plus ±0.1 ohm; 1 A mode: ±5% plus ±0.5 ohm' ('mode' as printed); 'Minimum Phase Current: 5 A model: 0.5 A; 1 A model: 0.1 A'; 'Maximum Torque Angle Range: 90–45°, 1° step' (PDF p. 46, printed 1.16). 51V: 'Steady-State Pickup Accuracy: 5 A Model: ±5% plus ±0.10 A; 1 A Model: ±5% plus ±0.02 A'; 'Linear Voltage Restraint Range: 0.125–1.000 per unit of VNOM' (PDF p. 46). 51C: 'Steady State Pickup Accuracy: 5 A Model: ±5% plus ±0.10 A; 1 A Model: ±5% plus ±0.02 A' (PDF p. 47, printed 1.17).",
    "sources": [
-    "S7"
+    "S7",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "statement": "Phase distance (compensator) element: steady-state impedance accuracy ±5% plus ±0.1 ohm (5 A model). 51V: linear voltage restraint range 0.125-1.000 per unit of VNOM; no accuracy figure found for 51V.",
+    "status": "single-source",
+    "sources": [
+     "S7"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 46,
+     "printed_page": "1.16",
+     "what": "Specifications: distance element (21), 51V"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 47,
+     "printed_page": "1.17",
+     "what": "Specifications 51C"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S7]; the first pass wrote 'no accuracy figure found for 51V'. Now read: ±5% plus ±0.10 A (5 A model), ±5% plus ±0.02 A (1 A model), for 51V and 51C. The 1 A distance values were added."
   },
   {
    "model": "SEL-700G",
    "quantity": "operate time",
-   "statement": "Phase distance definite-time delay: ±0.1% plus ±0.25 cycle.",
+   "statement": "Distance element (21): 'Definite-Time Delay: 0.00–400.00 s'; 'Accuracy: ±0.1% plus ±0.25 cycle' (PDF p. 46, printed 1.16). 0.25 cycle is 4.2 ms at 60 Hz and 5.0 ms at 50 Hz. 'Processing interval is 4 times per power system cycle (except for math variables and analog quantities, which are processed every 100 ms).' (PDF p. 45, printed 1.15).",
    "sources": [
-    "S7"
+    "S7",
+    "G3"
    ],
-   "status": "single-source"
+   "status": "manual-read",
+   "before_manual_reading": {
+    "statement": "Phase distance definite-time delay: ±0.1% plus ±0.25 cycle.",
+    "status": "single-source",
+    "sources": [
+     "S7"
+    ]
+   },
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 46,
+     "printed_page": "1.16",
+     "what": "Specifications: distance element delay accuracy"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 45,
+     "printed_page": "1.15",
+     "what": "processing interval"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Status before: single-source [S7]. Confirmed; no pickup time is printed for the SEL-700G distance element."
   },
   {
    "model": "SEL-351S",
@@ -13224,6 +14037,178 @@
    "status": "manual-read",
    "note": "[Manual reading 2026-12-07, agent sel-line-feeder] Read in the SEL-751A manual of date code 20090501 [L3]; the first pass had this in a shared entry 'SEL-751A, SEL-751' from extracts of other documents. [end of manual reading sel-line-feeder]",
    "second_reading_sel_line_feeder": "[Second reading 2027-01-02, agent sel-line-feeder; the first reading of 2026-12-07 was cut off before it was closed] Read again on the page image of PDF p. 39 (Specifications). Values confirmed."
+  },
+  {
+   "id_sel_generator": "300g-acc-51n-51g",
+   "model": "SEL-300G",
+   "quantity": "pickup and operate time",
+   "statement": "Inverse time-overcurrent elements (51), residual ground and neutral protection: 'Steady-State Pickup Accuracy: 5 A Model: ±0.05 A, ±3%; 1 A Model: ±0.01 A, ±3%'; 'Timing: ±4%, ±25 ms at 60 Hz for |I| between 2 and 20 multiples of pickup' ([G1] PDF p. 22, [G2] PDF p. 26, printed 1-16).",
+   "sources": [
+    "G1",
+    "G2"
+   ],
+   "status": "manual-read-two-documents",
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 22,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added. The two terms are printed side by side with a comma; the manual does not say in words that they add. For the lowest pickup or the shortest time both are subtracted."
+  },
+  {
+   "id_sel_generator": "300g-acc-50",
+   "model": "SEL-300G",
+   "quantity": "pickup and operate time",
+   "statement": "Instantaneous/definite-time overcurrent elements (50), phase, residual ground, neutral: 'Steady-State Pickup Accuracy: 5 A Model: ±0.05 A, ±3%; 1 A Model: ±0.01 A, ±3%'; 'Transient Overreach: ±5% of pickup'; 'Pickup Time: 25 ms at 60 Hz (Max)', 'Note: 50 ms for 50Q element.'; 'Time Delay: 0.00–400.00 s'; 'Timer Accuracy: ±0.1%, ±4.2 ms at 60 Hz' ([G1] PDF p. 22, [G2] PDF p. 26, printed 1-16).",
+   "sources": [
+    "G1",
+    "G2"
+   ],
+   "status": "manual-read-two-documents",
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 22,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added."
+  },
+  {
+   "id_sel_generator": "300g-acc-21-time",
+   "model": "SEL-300G",
+   "quantity": "operate time",
+   "statement": "Phase distance element (21): 'Pickup Time: 33 ms at 60 Hz (Max)'; 'Zone 1 and Zone 2 Definite-Time Delays: 0.00–400.00 s'; 'Maximum Time-Delay Accuracy: ±0.1%, ±4.2 ms at 60 Hz' ([G1] PDF p. 21, printed 1-15; [G2] PDF p. 25, printed 1-15). Processing: 'Four times per power system cycle for all elements except out-of-step, loss-of-field, and RTD elements'; '16 samples per power system cycle'; 'One cycle cosine after low-pass analog filtering' ([G1] PDF p. 21; [G2] PDF p. 24, printed 1-14, 'Processing interval is four times per power system cycle for all elements except ...').",
+   "sources": [
+    "G1",
+    "G2"
+   ],
+   "status": "manual-read-two-documents",
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 21,
+     "printed_page": "1-15",
+     "what": "Specifications: processing, phase distance element"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 24,
+     "printed_page": "1-14",
+     "what": "processing; phase distance element, 5 A model"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 25,
+     "printed_page": "1-15",
+     "what": "phase distance element, 1 A model, times"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added."
+  },
+  {
+   "id_sel_generator": "300g-acc-27",
+   "model": "SEL-300G",
+   "quantity": "pickup",
+   "statement": "Undervoltage elements (27), among them 27PP1, which controls the 51C element: 'Phase and Residual 27/59: 0.0–200.0 V'; 'Phase-to-Phase 27: 0.0–200.0 V'; 'Steady-State Pickup Accuracy: ±5%, ±0.1 V' ([G1] PDF p. 23, printed 1-17; [G2] PDF p. 26, printed 1-16). Setting range of 27PP1 and 27PP2: 'OFF, 0.1–200.0 V' ([G1] PDF p. 90, [G2] PDF p. 94, printed 2-62).",
+   "sources": [
+    "G1",
+    "G2"
+   ],
+   "status": "manual-read-two-documents",
+   "manual_pages": [
+    {
+     "source": "G1",
+     "pdf_page": 23,
+     "printed_page": "1-17",
+     "what": "Specifications 27/59"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 26,
+     "printed_page": "1-16",
+     "what": "Specifications 27/59"
+    },
+    {
+     "source": "G1",
+     "pdf_page": 90,
+     "printed_page": "2-62",
+     "what": "27PP1 setting range"
+    },
+    {
+     "source": "G2",
+     "pdf_page": 94,
+     "printed_page": "2-62",
+     "what": "27PP1 setting range"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added. For the highest voltage at which the 51C element can still be enabled, both terms are added to the 27PP1 setting."
+  },
+  {
+   "id_sel_generator": "700g-acc-51v-51c-time",
+   "model": "SEL-700G",
+   "quantity": "operate time",
+   "statement": "51V and 51C: 'Accuracy: ±4% plus ±1.5 cycles for current between 2 and 20 multiples of pickup (within rated range of current)' (51V: PDF p. 46, printed 1.16; 51C: PDF p. 47, printed 1.17). 1.5 cycles is 25.0 ms at 60 Hz and 30.0 ms at 50 Hz. 'The protection elements 40, 51, and 78 are processed twice per cycle.' (PDF p. 45, printed 1.15).",
+   "sources": [
+    "G3"
+   ],
+   "status": "manual-read",
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 46,
+     "printed_page": "1.16",
+     "what": "Specifications 51V"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 47,
+     "printed_page": "1.17",
+     "what": "Specifications 51C"
+    },
+    {
+     "source": "G3",
+     "pdf_page": 45,
+     "printed_page": "1.15",
+     "what": "processing interval"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added; the first pass had no timing accuracy for the 51V and 51C elements of the SEL-700G. The range is 2 to 20 multiples here and 2 to 30 multiples for 51P, 51G, 51N, 51Q."
+  },
+  {
+   "id_sel_generator": "700g-acc-27",
+   "model": "SEL-700G",
+   "quantity": "pickup",
+   "statement": "Undervoltage (27P, 27PP, 27V1, 27S), among them 27PPX1, which controls the 51C element: 'Pickup Range: Off, 2.0–300.0 V (2.0-520.0 V for phase-to-phase wye connected; 2.0-170.0 V positive-sequence, delta connected)'; 'Accuracy: ±5% of setting plus ±2 V'; 'Pickup/Dropout Time: <1.5 cycle'; 'Time Delay: 0.00–120.00 seconds, 0.01 second steps', 'Accuracy: ±0.5% plus ±0.25 cycle' (PDF p. 45, printed 1.15).",
+   "sources": [
+    "G3"
+   ],
+   "status": "manual-read",
+   "manual_pages": [
+    {
+     "source": "G3",
+     "pdf_page": 45,
+     "printed_page": "1.15",
+     "what": "Specifications, undervoltage"
+    }
+   ],
+   "note": "Manual reading of 2027-01-02 (agent sel-generator). Entry added. For the highest voltage at which the 51C element can still be enabled, 5 % of the setting plus 2 V is added to the 27PPX1P setting (secondary volts)."
   }
  ],
  "open_items": [
@@ -13254,6 +14239,13 @@
   "[sel-line-feeder 08 time adders] Constant time adder and minimum response time: SEL-351S 51P1CT and 51P1MR, each 0.00–60.00 cycles (Table 3.2, PDF p. 101); SEL-751A and SEL-787 51_CT and 51_MR, each 0.00–1.00 s (SEL-751A Table 4.9, PDF p. 103, and settings sheet, PDF p. 256; SEL-787 Table 4.9, PDF p. 114). SEL-311C, SEL-387 and SEL-487E have neither. The manuals describe them ('adds additional time to curve'; 'curve can operate no faster than this set time'; the time dial does not multiply them) but print no equation: whether the minimum response time is applied to the curve time with or without the adder is not stated. Reading used here, not printed: t = max(TD x bracket + adder, minimum response time). The printed equations and figures assume both are zero.",
   "[sel-line-feeder 09 SEL-787 VNOM range] CONFLICT inside the SEL-787 manual of date code 20090420: Table 4.3 (PDF p. 84, printed 4.4) prints the VNOM range 0.20–10000.00 kV, the settings sheet (PDF p. 215, SET.1) prints 0.20–1000.00 kV; the Modbus map (PDF p. 441) gives a maximum of 1000. The unit (primary kV line-to-line) is not in doubt.",
   "[sel-line-feeder 10 SEL-311C load-encroachment example] Inconsistency inside the SEL-311C manual of date code 20070918, examples only, the ranges are not affected: Figure 4.3 (PDF p. 127) is labelled PLAR = 143° and NLAR = 198°, the worked example for the same system (PDF p. 129) gives PLAR = 162° and NLAR = 217° (as does Figure 4.2 of the SEL-351S manual, PDF p. 156). In the same example 230^2 x 400 / (500 x 2000) is 21.16, printed as 21.1, and ZLR = 19.00. Neither manual says whether an impedance equal to ZLF or ZLR, or an angle equal to a load-angle setting, counts as load. Names: PLAR is the smaller angle of the reverse region (leading power factor of load flowing in), NLAR the larger one; the logic is 'NLAR > ∠Z1 > PLAR'.",
-  "[sel-line-feeder 11 differences from the tool] Points where these manuals differ from what architecture.md (sections 12.1, 14.1, 19.3) and the catalogue preset 'sel' assume, found by this group; the full list with pages is in the report of the agent. (1) selU4 is not confirmed for the SEL-487E (item 02) and not for the SEL-351 (item 03). (2) No formula of section 14.1 holds the time constant above 30 multiples, and none has a constant time adder or a minimum response time (items 07, 08). (3) SEL-351S recloser curves have no family (item 04). (4) Load encroachment: the SEL forward region is the tool's impedanceArc (|Z1| > ZLF, NLAF < angle < PLAF), but PLAF and NLAF each range from –90° to +90°, while section 19.3 allows positiveAngleDeg only above 0 and negativeAngleDeg only from –90 to 0; and the relay has a second, reverse region (ZLR, PLAR, NLAR from +90° to +270°), which is the one that export load falls into when the forward direction of the element is toward the generating units. (5) SEL-311C Zone 1 extension multiplies the Zone 1 reach by Z1EXTM (1.00–4.00). (6) The preset 'sel' carries a voltage-restraint characteristic and the voltage unit 'secondary volts line-to-line'; none of the six relays has a 51V element (text search of the six manuals: no '51V', no 'voltage-restrained', no 'voltage-controlled'), and their nominal-voltage settings differ: SEL-351S line-to-neutral secondary volts for wye-connected PTs, SEL-751A and SEL-487E line-to-line secondary volts, SEL-787 primary kV line-to-line, SEL-311C and SEL-387 none. (7) Pickup accuracy is stated as a percentage plus a fixed current (for example ±3 % and ±0.05 A); section 14.2 takes a percentage only."
+  "[sel-line-feeder 11 differences from the tool] Points where these manuals differ from what architecture.md (sections 12.1, 14.1, 19.3) and the catalogue preset 'sel' assume, found by this group; the full list with pages is in the report of the agent. (1) selU4 is not confirmed for the SEL-487E (item 02) and not for the SEL-351 (item 03). (2) No formula of section 14.1 holds the time constant above 30 multiples, and none has a constant time adder or a minimum response time (items 07, 08). (3) SEL-351S recloser curves have no family (item 04). (4) Load encroachment: the SEL forward region is the tool's impedanceArc (|Z1| > ZLF, NLAF < angle < PLAF), but PLAF and NLAF each range from –90° to +90°, while section 19.3 allows positiveAngleDeg only above 0 and negativeAngleDeg only from –90 to 0; and the relay has a second, reverse region (ZLR, PLAR, NLAR from +90° to +270°), which is the one that export load falls into when the forward direction of the element is toward the generating units. (5) SEL-311C Zone 1 extension multiplies the Zone 1 reach by Z1EXTM (1.00–4.00). (6) The preset 'sel' carries a voltage-restraint characteristic and the voltage unit 'secondary volts line-to-line'; none of the six relays has a 51V element (text search of the six manuals: no '51V', no 'voltage-restrained', no 'voltage-controlled'), and their nominal-voltage settings differ: SEL-351S line-to-neutral secondary volts for wye-connected PTs, SEL-751A and SEL-487E line-to-line secondary volts, SEL-787 primary kV line-to-line, SEL-311C and SEL-387 none. (7) Pickup accuracy is stated as a percentage plus a fixed current (for example ±3 % and ±0.05 A); section 14.2 takes a percentage only.",
+  "[sel-generator 2027-01-02] Result of the manual reading for the SEL-300G (manuals of date codes 20081231 [G1] and 20211202 [G2]) and the SEL-700G (date code 20150521 [G3]); earlier open items answered for these two relays. Item 1: both SEL-300G editions on disk and the SEL-700G manual print a floor of 12.5 percent (text and Figures 2.42 and 4.30); the 25 percent sentence belongs to the edition of date code 20020206, which is not on disk (see the next item). Items 2, 15 and 16: the ten operating and the ten reset equations were read on the page in all three manuals and equal the recorded constants. Item 3: still no printed table of operating times; the check values were recomputed and the plotted curves compared with the equations instead (figure_comparison). Item 7 (a) to (e): answered in the SEL-700G distance, pickup_units, accuracy, voltage_control and nominal_settings entries (all pickups in secondary volts or amperes, VNOM_X 0.20–1000 kV primary line-to-line). Item 8 (a) to (e): answered in the SEL-300G distance, pickup_units and instrument_transformer_settings entries. Item 14: the default 27PPX1P := 93.5 V is printed (Table 4.43); with the default VNOM_X := 13.80 kV and PTRX := 100.00 it is 67.8 percent of nominal; '0.8 • Vnom' is the setting recommendation of the manual.",
+  "[sel-generator 2027-01-02] SEL-300G 51V floor of the edition of date code 20020206 (25 percent in a search extract [S4]): that edition is not on disk, and Appendix A of the 20211202 edition names no change of the floor. Not settled. It concerns voltages below 25 percent of VNOM only and no PRC-025 evaluation point.",
+  "[sel-generator 2027-01-02] Curve behaviour above 30 multiples of pickup, SEL-300G and SEL-700G: the text of the manuals says nothing, but the curve figures draw every curve with a knee at M = 30 and a horizontal line at the time of M = 30 up to M = 100 (SEL-700G Figure 4.66, U5, ends at M = 20 with nothing drawn above). Whether the relays hold the time of M = 30 above 30 multiples, as the figures show (and as, according to the entry per_model_sel_line_feeder of the other agent, the SEL-487E manual states for that relay), or follow the equation, is not stated for the generator relays. The equation gives the shorter time. The timing accuracy is stated for 2 to 20 multiples (SEL-300G; SEL-700G 51V, 51C) and 2 to 30 multiples (SEL-700G 51P, 51G, 51N, 51Q).",
+  "[sel-generator 2027-01-02] SEL-300G load-encroachment radius VNOM/(√3 · INOM · MXLD): the manual does not say whether INOM is here the setting INOM (nominal machine current, 1.0–10.0 A) or the CT rating (the legend of Figure 2.6 on the same page prints 'INOM = CT Rating, 1A or 5A' for the 0.1 • INOM supervision). With 'MXLD in per unit of the generator rating' the setting is the reading that gives the rated generator impedance; this is the reader's conclusion, not a printed statement.",
+  "[sel-generator 2027-01-02] SEL-300G and SEL-700G accuracy statements of the form '±4%, ±25 ms' and '±0.05 A, ±3%' (SEL-300G) are printed with a comma; only the SEL-700G prints 'plus'. That the two terms add for the SEL-300G is assumed (it is the conservative reading; the SEL-351S accuracy entry of agent sel-line-feeder records the same figures joined by 'and'). Neither manual says whether the 51V pickup accuracy applies to the pickup lowered by the voltage restraint.",
+  "[sel-generator 2027-01-02] SEL-300G and SEL-700G compensator distance elements (21C): how the operating quantities ABC1F and PP1F are calculated is not printed; the circle with forward reach and reverse offset is taken from Figures 2.5 and 4.24/4.25. SEL-300G firmware below R320 (below R240 on older hardware): with ZnCMP = +30 or –30 the manual says to set the reach to three times the apparent impedance; a relay with such firmware cannot be evaluated with the reach setting as entered.",
+  "[sel-generator 2027-01-02] Not read: the SEL-300G edition of date code 20070607 (named in one voltage_restraint entry), any SEL-700G edition other than 20150521, and the SEL-400G, which the catalogue preset 'sel' names in its family. Nothing in this file may be applied to the SEL-400G."
  ]
 }
