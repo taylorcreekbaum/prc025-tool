@@ -746,3 +746,981 @@ fn every_element_type_is_compared() {
         assert!(result.compared_setting.is_some(), "{element_id}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// The diagnostics of these layers, each raised and absent
+// ---------------------------------------------------------------------------
+
+/// The elements of the plant on which the diagnostics are shown: all of
+/// them are met, and nothing is raised for them.
+fn quiet_elements() -> Vec<Value> {
+    vec![
+        e51_with("e51", pickup(12.0, "secondaryAmps")),
+        e21_with("e21", mho(5.0)),
+        e51vc_with(
+            "e51vc",
+            json!({ "type": "voltageControlled", "pickup": 5.0, "unit": "secondaryAmps",
+                "controlVoltage": 80.0, "voltageUnit": "secondaryVoltsLineToLine" }),
+        ),
+        e51vr_with(
+            "e51vr",
+            json!({ "type": "voltageRestrained", "pickup": 12.0, "unit": "secondaryAmps",
+                "fullRestraintVoltage": 115.0, "voltageUnit": "secondaryVoltsLineToLine",
+                "restraint": restraint() }),
+        ),
+    ]
+}
+
+/// The three resources of the examples on a feeder, each with a flat
+/// capability, and the element `f51` of the feeder with this function
+/// and no tolerance (Options 5a and 5b).
+fn capability_plant(function: Value) -> Value {
+    let mut plant_json = feeder_plant();
+    for unit in ["a1", "a2", "a3", "a4"] {
+        plant_json = set_at(
+            plant_json,
+            unit,
+            "/capabilityCurve",
+            json!({ "points": [{ "timeS": 0.0, "multiple": 1.0 }], "interpolation": "step",
+                "reference": "Data sheet" }),
+        );
+    }
+    plant_json = set_element(plant_json, "f51", &["function"], function);
+    plant_json = set_element(
+        plant_json,
+        "f51",
+        &["pickupTolerance"],
+        json!({ "type": "percent", "minusPercent": 0.0, "plusPercent": 0.0 }),
+    );
+    set_element(
+        plant_json,
+        "f51",
+        &["timeTolerance"],
+        json!({ "minusPercent": 0.0, "minusSeconds": 0.0 }),
+    )
+}
+
+fn custom_curve(points: &[(f64, f64)]) -> Value {
+    let points: Vec<Value> = (points.iter())
+        .map(|(multiple, time)| json!({ "multiple": multiple, "timeS": time }))
+        .collect();
+    json!({ "family": "custom", "points": points })
+}
+
+fn time_element(pickup_a: f64, curve: Value) -> Value {
+    json!({ "type": "overcurrent", "kind": "time51", "pickup": pickup_a, "unit": "primaryAmps",
+        "curve": curve })
+}
+
+const STAGE_CODES: [D; 15] = [
+    D::CtRatioMismatch,
+    D::VtRatioMismatch,
+    D::CtConnectionMismatch,
+    D::CtProgrammedEqualsFullRatio,
+    D::RatioMismatchUnverified,
+    D::RatioBasisUnverified,
+    D::DeltaCtConversionEntered,
+    D::DeltaCtConversionNotUsed,
+    D::VoltageBasisInconsistent,
+    D::DistanceOrientationNotStated,
+    D::RestraintDataNotEntered,
+    D::ChoiceChangesOutcome,
+    D::CustomCurveStartsAbovePickup,
+    D::CustomCurveTooShort,
+    D::CapabilityCurveInvalid,
+];
+
+/// Every diagnostic code of architecture 10.2 and 11 to 14 is raised by
+/// one plant, on the element it concerns, and absent from a plant that
+/// comes close.
+#[test]
+fn every_diagnostic_of_the_comparison_is_raised_and_absent() {
+    let quiet = unit_relay_plant(quiet_elements());
+    let found = located(&quiet);
+    for id in ["e51", "e21", "e51vc", "e51vr"] {
+        let facts = element(&found, id);
+        let raised: Vec<D> = (codes(facts).into_iter())
+            .filter(|code| STAGE_CODES.contains(code) || *code == D::ValueOutOfRange)
+            .collect();
+        assert!(raised.is_empty(), "{id}: {raised:?}");
+        assert!(missing(facts).is_empty(), "{id}: {:?}", missing(facts));
+        assert!((facts.compared.iter()).any(|option| option.result.pass == Some(true)));
+    }
+    let mut shown: BTreeSet<&'static str> = BTreeSet::new();
+    let mut show = |plant_json: &Value, id: &str, raised: &[D], absent: &[D]| {
+        let found = located(plant_json);
+        let facts = element(&found, id);
+        for code in raised {
+            assert!(has(facts, *code), "{id}: {code:?} is not raised: {:?}", codes(facts));
+            shown.insert(code.as_str());
+        }
+        for code in absent {
+            assert!(!has(facts, *code), "{id}: {code:?} is raised");
+        }
+    };
+    let programmed = |primary: f64| {
+        set_at(quiet.clone(), "r", "/inputs/0/config/ctPrimaryA", json!(primary))
+    };
+    let unverified = |plant_json: Value| set_at(plant_json, "ctg", "/basis/source", json!("unverified"));
+    // 11.3: the ratios.
+    show(
+        &programmed(20000.0),
+        "e51",
+        &[D::CtRatioMismatch],
+        &[D::RatioMismatchUnverified, D::RatioBasisUnverified, D::CtProgrammedEqualsFullRatio],
+    );
+    show(
+        &unverified(programmed(20000.0)),
+        "e51",
+        &[D::CtRatioMismatch, D::RatioMismatchUnverified],
+        &[D::RatioBasisUnverified],
+    );
+    show(
+        &unverified(quiet.clone()),
+        "e51",
+        &[D::RatioBasisUnverified],
+        &[D::CtRatioMismatch, D::RatioMismatchUnverified],
+    );
+    let full_ratio = |primary: f64| set_at(programmed(primary), "ctg", "/fullRatioPrimaryA", json!(30000.0));
+    show(
+        &full_ratio(30000.0),
+        "e51",
+        &[D::CtRatioMismatch, D::CtProgrammedEqualsFullRatio],
+        &[],
+    );
+    show(&full_ratio(20000.0), "e51", &[D::CtRatioMismatch], &[D::CtProgrammedEqualsFullRatio]);
+    let other_vt = set_at(quiet.clone(), "r", "/inputs/1/config/vtRatio", json!(180.0));
+    show(&other_vt, "e21", &[D::VtRatioMismatch], &[D::CtRatioMismatch]);
+    // An element that reads no voltage does not read the VT.
+    show(&other_vt, "e51", &[], &[D::VtRatioMismatch]);
+    let connection = set_at(quiet.clone(), "r", "/inputs/0/config/ctConnection", json!("delta"));
+    show(&connection, "e51", &[D::CtConnectionMismatch], &[D::CtRatioMismatch]);
+    // 11.2: delta CTs.
+    let delta = set_at(connection, "ctg", "/connection", json!("delta"));
+    let conversion = json!({ "factor": 1.7320508, "angleDeg": -30.0, "reference": "Manual" });
+    let converted = set_element(delta.clone(), "e21", &["deltaCtConversion"], conversion.clone());
+    show(
+        &converted,
+        "e21",
+        &[D::DeltaCtConversionEntered],
+        &[D::DeltaCtConversionNotUsed, D::CtConnectionMismatch],
+    );
+    // An overcurrent pickup on delta CTs needs no conversion.
+    show(&converted, "e51", &[], &[D::DeltaCtConversionEntered]);
+    let not_used = set_element(quiet.clone(), "e21", &["deltaCtConversion"], conversion);
+    show(&not_used, "e21", &[D::DeltaCtConversionNotUsed], &[D::DeltaCtConversionEntered]);
+    // 11.2: a line-to-neutral setting on an open-delta VT.
+    let neutral = set_element(
+        set_element(quiet.clone(), "e51vc", &["function", "voltageUnit"], json!("secondaryVoltsLineToNeutral")),
+        "e51vc",
+        &["function", "controlVoltage"],
+        json!(46.0),
+    );
+    show(&neutral, "e51vc", &[], &[D::VoltageBasisInconsistent]);
+    let open_delta = set_at(
+        set_at(neutral, "vtg", "/connection", json!("openDelta")),
+        "r",
+        "/inputs/1/config/vtConnection",
+        json!("openDelta"),
+    );
+    show(&open_delta, "e51vc", &[D::VoltageBasisInconsistent], &[]);
+    let facts_found = located(&open_delta);
+    let option = compared(element(&facts_found, "e51vc"), "3");
+    assert_eq!(option.availability, Availability::InvalidInputs);
+    assert_eq!(option.pass, None);
+    // 12.1: the orientation.
+    let not_stated = set_element(quiet.clone(), "e21", &["direction"], json!("nonDirectional"));
+    show(&not_stated, "e21", &[D::DistanceOrientationNotStated], &[]);
+    // 13.1: the restraint data, and the choice.
+    let mut bare = quiet_elements();
+    bare[3]["function"] = json!({ "type": "voltageRestrained", "pickup": 12.0, "unit": "secondaryAmps" });
+    show(&unit_relay_plant(bare), "e51vr", &[D::RestraintDataNotEntered], &[D::ChoiceChangesOutcome]);
+    // 45 000 A is above the limit of Option 2a (42 991 A); at the voltage
+    // of the option the effective pickup is 0.905 x 45 000 A, below it.
+    let low = set_element(quiet.clone(), "e51vr", &["function", "pickup"], json!(9.0));
+    show(&low, "e51vr", &[D::ChoiceChangesOutcome], &[D::RestraintDataNotEntered]);
+    let facts_found = located(&low);
+    let warning = (element(&facts_found, "e51vr").all_diagnostics().into_iter())
+        .find(|d| d.code == D::ChoiceChangesOutcome)
+        .unwrap();
+    assert_eq!(warning.at.as_ref().map(|at| at.path.as_str()), Some("study.restraintEvaluation"));
+
+    // 14: the curves and the capability.
+    let flat = custom_curve(&[(1.05, 200.0), (5.0, 20.0)]);
+    let curve_codes = [D::CustomCurveStartsAbovePickup, D::CustomCurveTooShort, D::CapabilityCurveInvalid];
+    let entered = capability_plant(time_element(3600.0, flat.clone()));
+    show(&entered, "f51", &[], &curve_codes);
+    let late = capability_plant(time_element(3600.0, custom_curve(&[(2.0, 100.0), (5.0, 20.0)])));
+    show(&late, "f51", &[D::CustomCurveStartsAbovePickup], &[D::CustomCurveTooShort]);
+    // With a pickup of 1000 A the capability of 3470 A is 3.47 times
+    // pickup, above the last point of a curve that ends at 3.
+    let short = capability_plant(time_element(1000.0, custom_curve(&[(1.05, 200.0), (3.0, 50.0)])));
+    show(&short, "f51", &[D::CustomCurveTooShort], &[D::CustomCurveStartsAbovePickup]);
+    let long = capability_plant(time_element(1000.0, flat));
+    show(&long, "f51", &[], &[D::CustomCurveTooShort]);
+    let below = set_at(
+        entered.clone(),
+        "a1",
+        "/capabilityCurve/points",
+        json!([{ "timeS": 0.0, "multiple": 1.1 }, { "timeS": 10.0, "multiple": 0.9 }]),
+    );
+    show(&below, "f51", &[D::CapabilityCurveInvalid, D::ValueOutOfRange], &[]);
+    let facts_found = located(&below);
+    assert_eq!(
+        compared(element(&facts_found, "f51"), "5b").availability,
+        Availability::InvalidInputs
+    );
+    // The two sums of the capability: 3600 A is above the vector sum
+    // (3470 A) and below the arithmetic sum (3690 A).
+    let between = capability_plant(json!({ "type": "overcurrent", "kind": "instantaneous50",
+        "pickup": 3600.0, "unit": "primaryAmps" }));
+    show(&between, "f51", &[D::ChoiceChangesOutcome], &curve_codes);
+    let facts_found = located(&between);
+    let warning = (element(&facts_found, "f51").all_diagnostics().into_iter())
+        .find(|d| d.code == D::ChoiceChangesOutcome)
+        .unwrap();
+    assert_eq!(warning.at.as_ref().map(|at| at.path.as_str()), Some("study.capabilitySum"));
+    let above = capability_plant(json!({ "type": "overcurrent", "kind": "instantaneous50",
+        "pickup": 3700.0, "unit": "primaryAmps" }));
+    show(&above, "f51", &[], &[D::ChoiceChangesOutcome]);
+    // A value outside its hard range is an input that cannot be used.
+    let turned = set_element(quiet.clone(), "e21", &["function", "mtaDeg"], json!(200.0));
+    show(&turned, "e21", &[D::ValueOutOfRange], &[]);
+    let facts_found = located(&turned);
+    assert!((element(&facts_found, "e21").compared.iter())
+        .all(|option| option.result.availability == Availability::InvalidInputs
+            && option.result.pass.is_none()));
+
+    let all: BTreeSet<&'static str> = (STAGE_CODES.iter())
+        .map(|code| code.as_str())
+        .collect();
+    let not_shown: Vec<&&str> = all.difference(&shown).collect();
+    assert!(not_shown.is_empty(), "codes raised by no plant: {not_shown:?}");
+}
+
+// ---------------------------------------------------------------------------
+// The tie
+// ---------------------------------------------------------------------------
+
+/// The state of a comparison: met, and the text of the margin.
+fn outcome(plant_json: &Value, element_id: &str, option_id: &str) -> (Option<bool>, String) {
+    let found = located(plant_json);
+    (
+        met(&found, element_id, option_id),
+        margin(&found, element_id, option_id),
+    )
+}
+
+/// A setting at its limit is not met, and neither is one within one part
+/// in `10^12` of it (architecture 10.2): for every kind of element the
+/// setting exactly at the limit, one part in `10^13` on either side and
+/// one part in `10^11` on either side. `above` says on which side of the
+/// limit the setting is met; `setting` gives the plant with the setting
+/// at `limit x (1 + part)`.
+fn tie(kind: &str, above: bool, element_id: &str, option_id: &str, setting: &dyn Fn(f64) -> Value) {
+    for part in [0.0, 1.0e-13, -1.0e-13] {
+        assert_eq!(
+            outcome(&setting(part), element_id, option_id),
+            (Some(false), "0.0 %".to_string()),
+            "{kind}: at the limit, part {part:e}"
+        );
+    }
+    let (met_side, other_side) = if above { (1.0e-11, -1.0e-11) } else { (-1.0e-11, 1.0e-11) };
+    assert_eq!(
+        outcome(&setting(met_side), element_id, option_id),
+        (Some(true), "+0.0 %".to_string()),
+        "{kind}: one part in 10^11 on the side that is met"
+    );
+    assert_eq!(
+        outcome(&setting(other_side), element_id, option_id),
+        (Some(false), "-0.0 %".to_string()),
+        "{kind}: one part in 10^11 on the other side"
+    );
+}
+
+#[test]
+fn a_setting_at_its_limit_is_not_met() {
+    let quiet = unit_relay_plant(quiet_elements());
+    let found = located(&quiet);
+    let limit_of = |element_id: &str, option_id: &str| limit(&calculation(&found, element_id, option_id));
+
+    // 50, 51 and 67: the pickup above the limit of Option 2a (9a for the
+    // directional element).
+    let current = limit_of("e51", "2a");
+    for (kind, element_kind, direction, option_id) in [
+        ("51", "time51", "nonDirectional", "2a"),
+        ("50", "instantaneous50", "nonDirectional", "2a"),
+        ("67 (time)", "time51", "towardTransmission", "9a"),
+        ("67 (instantaneous)", "instantaneous50", "towardTransmission", "9a"),
+    ] {
+        tie(kind, true, "e51", option_id, &|part| {
+            let function = json!({ "type": "overcurrent", "kind": element_kind,
+                "pickup": current * (1.0 + part), "unit": "primaryAmps" });
+            let plant_json = set_element(quiet.clone(), "e51", &["function"], function);
+            set_element(plant_json, "e51", &["direction"], json!(direction))
+        });
+    }
+    // 21: the reach of a mho at the angle of the load, below the limit.
+    let detail = calculation(&found, "e21", "1a");
+    let (impedance, theta) = (limit(&detail), load_angle(&detail));
+    tie("21", false, "e21", "1a", &|part| {
+        let function = json!({ "type": "distance", "shape": "mho", "offset": 0.0,
+            "reach": impedance * (1.0 + part), "mtaDeg": theta, "unit": "primaryOhms" });
+        set_element(quiet.clone(), "e21", &["function"], function)
+    });
+    // 51V-C: the control voltage below the limit of Option 3.
+    let voltage = limit_of("e51vc", "3");
+    tie("51V-C", false, "e51vc", "3", &|part| {
+        set_element(
+            set_element(quiet.clone(), "e51vc", &["function", "voltageUnit"], json!("primaryKvLineToLine")),
+            "e51vc",
+            &["function", "controlVoltage"],
+            json!(voltage * (1.0 + part)),
+        )
+    });
+    // 51V-R at full voltage (the default): the pickup above the limit.
+    let restrained = limit_of("e51vr", "2a");
+    let pickup_at = |value: f64| {
+        set_element(
+            set_element(quiet.clone(), "e51vr", &["function", "unit"], json!("primaryAmps")),
+            "e51vr",
+            &["function", "pickup"],
+            json!(value),
+        )
+    };
+    tie("51V-R at full voltage", true, "e51vr", "2a", &|part| pickup_at(restrained * (1.0 + part)));
+    // 51V-R at the voltage of the option: the effective pickup
+    // `m x I_pickup` above the limit.
+    let multiplier = (compared(element(&found, "e51vr"), "2a").restraint.as_ref())
+        .and_then(|restraint| restraint.restraint_multiplier.as_ref())
+        .expect("a multiplier")
+        .value;
+    assert!(multiplier > 0.5 && multiplier < 1.0, "{multiplier}");
+    tie("51V-R at the voltage of the option", true, "e51vr", "2a", &|part| {
+        let mut plant_json = pickup_at(restrained / multiplier * (1.0 + part));
+        plant_json["study"] = json!({ "restraintEvaluation": "atCalculatedVoltage" });
+        plant_json
+    });
+
+    // L, S and I of a trip unit: the pickup above the limit of Option 5a.
+    let trip = |kind: &str, value: f64| {
+        json!({ "id": "t", "function": { "type": "overcurrent", "kind": kind, "pickup": value,
+            "unit": "multipleOfSensor" } })
+    };
+    let base = located(&trip_unit_plant(vec![trip("tripUnitLongTime", 1.0)], Value::Null));
+    let resource = limit(&calculation(&base, "t", "5a"));
+    for kind in ["tripUnitLongTime", "tripUnitShortTime", "tripUnitInstantaneous"] {
+        tie(kind, true, "t", "5a", &|part| {
+            trip_unit_plant(vec![trip(kind, resource * (1.0 + part) / 2000.0)], Value::Null)
+        });
+    }
+
+    // Option 5b: the lowest pickup of an instantaneous element at the
+    // capability of the resources (the vector sum, the default).
+    let instantaneous = |value: f64| {
+        capability_plant(json!({ "type": "overcurrent", "kind": "instantaneous50",
+            "pickup": value, "unit": "primaryAmps" }))
+    };
+    let base = located(&instantaneous(3700.0));
+    let capability = (compared(element(&base, "f51"), "5b").characteristic.as_ref())
+        .and_then(|characteristic| characteristic.capability_vector.as_ref())
+        .expect("a capability current")
+        .value;
+    assert!(close(capability, 3469.6), "{capability}");
+    tie("Option 5b", true, "f51", "5b", &|part| instantaneous(capability * (1.0 + part)));
+}
+
+// ---------------------------------------------------------------------------
+// The direction of safety
+// ---------------------------------------------------------------------------
+
+/// A number between `low` and `high`, drawn on a logarithmic scale.
+fn drawn(rng: &mut Prng, low: f64, high: f64) -> f64 {
+    let share = rng.below(10_001) as f64 / 10_000.0;
+    low * crate::calc::math::exp(share * crate::calc::math::ln(high / low))
+}
+
+/// A more sensitive setting never turns "not met" into "met": a lower
+/// pickup, a longer reach, a higher control voltage, a faster curve.
+/// Settings are drawn around the limits with the generator of the tests;
+/// for each the setting and a more sensitive one are compared.
+#[test]
+fn a_more_sensitive_setting_is_never_better() {
+    let mut rng = Prng(0x5E77_1465);
+    let quiet = unit_relay_plant(quiet_elements());
+    let calculated = {
+        let mut plant_json = quiet.clone();
+        plant_json["study"] = json!({ "restraintEvaluation": "atCalculatedVoltage" });
+        plant_json
+    };
+    let states = |plant_json: &Value, element_id: &str| -> Vec<(String, Option<bool>)> {
+        let found = located(plant_json);
+        (element(&found, element_id).compared.iter())
+            .map(|option| (option.result.option.clone(), option.result.pass))
+            .collect()
+    };
+    let (mut pairs, mut turned, mut met_before) = (0, 0, 0);
+    let mut check = |kind: &str, element_id: &str, plant_of: &dyn Fn(f64, f64) -> Value,
+                     setting: f64, time: f64, more: (f64, f64)| {
+        let before = states(&plant_of(setting, time), element_id);
+        let after = states(&plant_of(more.0, more.1), element_id);
+        assert_eq!(before.len(), after.len(), "{kind}");
+        for ((option, was), (_, is)) in before.iter().zip(&after) {
+            pairs += 1;
+            met_before += usize::from(*was == Some(true));
+            turned += usize::from(*was == Some(true) && *is == Some(false));
+            assert!(
+                !(*was != Some(true) && *is == Some(true)),
+                "{kind}, option {option}: {setting} ({time}) is {was:?} and the more sensitive \
+                 {} ({}) is met",
+                more.0,
+                more.1
+            );
+        }
+    };
+    for _ in 0..60 {
+        let less = 1.0 - rng.below(9_000) as f64 / 10_000.0;
+        // 51 and 51V-R: a lower pickup. The limits lie between 6.6 A and
+        // 8.6 A at the relay.
+        let amps = drawn(&mut rng, 4.0, 14.0);
+        for (kind, plant_json, element_id) in [
+            ("51", &quiet, "e51"),
+            ("51V-R at full voltage", &quiet, "e51vr"),
+            ("51V-R at the voltage of the option", &calculated, "e51vr"),
+        ] {
+            check(
+                kind,
+                element_id,
+                &|value, _| set_element(plant_json.clone(), element_id, &["function", "pickup"], json!(value)),
+                amps,
+                0.0,
+                (amps * less, 0.0),
+            );
+        }
+        // 21: a longer reach. The limits lie between 7.0 and 9.5 ohm.
+        let ohms = drawn(&mut rng, 3.0, 16.0);
+        check(
+            "21",
+            "e21",
+            &|value, _| set_element(quiet.clone(), "e21", &["function", "reach"], json!(value)),
+            ohms,
+            0.0,
+            (ohms / less, 0.0),
+        );
+        // 51V-C: a higher control voltage. The limit is 82.1 V.
+        let volts = drawn(&mut rng, 40.0, 110.0);
+        check(
+            "51V-C",
+            "e51vc",
+            &|value, _| set_element(quiet.clone(), "e51vc", &["function", "controlVoltage"], json!(value)),
+            volts,
+            0.0,
+            ((volts / less).min(199.0), 0.0),
+        );
+        // Option 5b: a lower pickup, a lower time dial, or both. The
+        // capability is 3470 A, flat.
+        let pickup_a = drawn(&mut rng, 1500.0, 6000.0);
+        let dial = drawn(&mut rng, 0.5, 10.0);
+        let faster = 1.0 - rng.below(9_000) as f64 / 10_000.0;
+        let timed = |value: f64, dial: f64| {
+            capability_plant(time_element(
+                value,
+                json!({ "family": "ieeeVeryInverse", "timeDial": dial }),
+            ))
+        };
+        for more in [(pickup_a * less, dial), (pickup_a, dial * faster), (pickup_a * less, dial * faster)] {
+            check("Option 5b", "f51", &timed, pickup_a, dial, more);
+        }
+    }
+    println!(
+        "direction of safety: {pairs} comparisons of a setting with a more sensitive one; \
+         {met_before} were met, {turned} of them no longer with the more sensitive setting"
+    );
+    // The draws lie on both sides of the limits.
+    assert!(met_before > pairs / 10 && turned > 20, "{met_before} {turned}");
+}
+
+/// A programmed ratio that differs from the installed one never hides
+/// behind the programmed value: the comparison is that of the installed
+/// ratio, both values are returned, and the difference is reported.
+#[test]
+fn a_programmed_ratio_never_hides_the_installed_one() {
+    let mut rng = Prng(0x0CE7_2A71);
+    let quiet = unit_relay_plant(quiet_elements());
+    let current = limit(&calculation(&located(&quiet), "e51", "2a"));
+    let ratings = [8000.0, 12000.0, 20000.0, 25000.0, 30000.0, 40000.0];
+    let (mut hidden, mut draws) = (0, 0);
+    for _ in 0..120 {
+        let installed = ratings[rng.below(ratings.len())];
+        let programmed = ratings[rng.below(ratings.len())];
+        let amps = drawn(&mut rng, 4.0, 30.0);
+        let mut plant_json = set_at(quiet.clone(), "ctg", "/primaryA", json!(installed));
+        plant_json = set_at(plant_json, "r", "/inputs/0/config/ctPrimaryA", json!(programmed));
+        plant_json = set_element(plant_json, "e51", &["function", "pickup"], json!(amps));
+        let found = located(&plant_json);
+        let facts = element(&found, "e51");
+        let entry = setting(facts, "pickup");
+        let (actual, as_programmed) = (amps * installed / 5.0, amps * programmed / 5.0);
+        assert!(close(entry.actual_primary.as_ref().unwrap().value, actual));
+        assert!(close(entry.programmed_primary.as_ref().unwrap().value, as_programmed));
+        // The verdict is that of the installed ratio.
+        assert_eq!(met(&found, "e51", "2a"), Some(actual > current), "{installed} {programmed} {amps}");
+        let differs = installed != programmed;
+        assert_eq!(entry.ct_mismatch, differs);
+        assert_eq!(has(facts, D::CtRatioMismatch), differs);
+        assert_eq!(facts.ratio_mismatch, differs);
+        draws += 1;
+        hidden += usize::from(as_programmed > current && actual <= current);
+    }
+    println!("ratios: {draws} draws, {hidden} with a setting that only the programmed ratio would pass");
+    assert!(hidden > 5, "{hidden}");
+}
+
+// ---------------------------------------------------------------------------
+// The trip unit and the ray
+// ---------------------------------------------------------------------------
+
+/// Owner's answer of 2026-12-28: what the published curve of a trip unit
+/// is drawn against depends on the manufacturer (architecture 14.2).
+/// Where the pickup band lies above the setting and a time is read from
+/// the curve, the entry decides; not entered, it is a missing input at
+/// its path and Option 5b has no comparison; where the band does not lie
+/// above the setting, or the time does not depend on the current, it is
+/// not asked for.
+///
+/// The long-time element: 1020 A, `i2t` with 5 s at 6 times, no trip
+/// below 1.05 times the setting (1071 A). The resource behind it
+/// delivers 9.3 times its current of 1054.3 A for 2 s: 9805 A. The
+/// element operates in 2 s at 9.4868 times the base of its curve: at
+/// 9677 A when the curve is drawn against the setting (1.3 % below
+/// that current), and at 10 160 A when it is drawn against the current
+/// at which the unit picks up. The lowest pickup is then what comes
+/// nearest to the capability: 1071 A against 1054.3 A at 900 s, 1.6 %
+/// above it.
+#[test]
+fn the_curve_of_a_trip_unit_is_drawn_against_what_the_user_enters() {
+    let unit = |band: Value, curve: Value| {
+        let element_json = json!({ "id": "t", "function": { "type": "overcurrent",
+            "kind": "tripUnitLongTime", "pickup": 0.51, "unit": "multipleOfSensor", "curve": curve },
+            "pickupTolerance": band,
+            "timeTolerance": { "minusPercent": 0.0, "minusSeconds": 0.0 } });
+        let mut plant_json = trip_unit_plant(vec![element_json], Value::Null);
+        for resource in ["a1", "a2"] {
+            plant_json = set_at(
+                plant_json,
+                resource,
+                "/capabilityCurve",
+                json!({ "points": [{ "timeS": 0.0, "multiple": 9.3 }, { "timeS": 2.0, "multiple": 1.0 }],
+                    "interpolation": "step", "reference": "Data sheet" }),
+            );
+        }
+        located(&plant_json)
+    };
+    let i2t = json!({ "family": "i2t", "definiteTimeS": 5.0, "referenceMultiple": 6.0 });
+    let band = |no_trip: f64, entry: Value| {
+        json!({ "type": "band", "noTripMultiple": no_trip, "mustTripMultiple": 1.2,
+            "curveMultiplesOf": entry })
+    };
+    let at_field = ("t".to_string(), "pickupTolerance.curveMultiplesOf".to_string());
+
+    // Not entered: a missing input of the kind `choice`, no comparison of
+    // Option 5b; Option 5a reads no time and is compared.
+    let found = unit(band(1.05, Value::Null), i2t.clone());
+    let facts = element(&found, "t");
+    let option = compared(facts, "5b");
+    assert_eq!(option.availability, Availability::MissingInputs);
+    assert_eq!((option.pass, &option.margin_percent, &option.characteristic), (None, &None, &None));
+    assert!(option.configurations.iter().all(|outcome| outcome.pass.is_none()));
+    let asked: Vec<&crate::result::MissingInput> =
+        option.missing.iter().filter(|input| place(&input.at) == at_field).collect();
+    assert_eq!(asked.len(), 1, "{:?}", option.missing);
+    assert_eq!(asked[0].kind, crate::result::MissingKind::Choice);
+    assert!(missing(facts).contains(&at_field));
+    assert_eq!(compared(facts, "5a").pass, Some(false));
+
+    // Entered: the two readings, with the currents of the kernel.
+    let clearance = |found: &Located| {
+        let option = compared(element(found, "t"), "5b");
+        assert_eq!(option.availability, Availability::Available, "{}", option.availability_reason);
+        assert!(missing(element(found, "t")).is_empty());
+        let characteristic = option.characteristic.as_ref().expect("the test of Option 5b");
+        (
+            option.pass,
+            characteristic.limiting_time_s.as_ref().map(|time| time.value),
+            (characteristic.clearance_percent.as_ref())
+                .map_or_else(String::new, |clearance| clearance.text.clone()),
+        )
+    };
+    assert_eq!(
+        clearance(&unit(band(1.05, json!("setting")), i2t.clone())),
+        (Some(false), Some(2.0), "-1.3 %".to_string())
+    );
+    assert_eq!(
+        clearance(&unit(band(1.05, json!("pickupCurrent")), i2t.clone())),
+        (Some(true), Some(900.0), "+1.6 %".to_string())
+    );
+
+    // A band that does not lie above the setting: not asked for, and an
+    // entry made there changes nothing.
+    let plain = clearance(&unit(band(1.0, Value::Null), i2t.clone()));
+    assert_eq!(plain, clearance(&unit(band(1.0, json!("pickupCurrent")), i2t.clone())));
+    assert_eq!(plain, clearance(&unit(band(1.0, json!("setting")), i2t)));
+    // A time that does not depend on the current: not asked for.
+    let definite = json!({ "family": "definiteTime", "definiteTimeS": 3.0 });
+    let fixed = clearance(&unit(band(1.05, Value::Null), definite.clone()));
+    assert_eq!(fixed, clearance(&unit(band(1.05, json!("pickupCurrent")), definite)));
+}
+
+/// The angle of a limit is itself a rounded number (architecture 12.2):
+/// the comparison is made on the ray at that angle and on the rays
+/// `10^-12` degree on either side of it, and the largest reach decides.
+/// A mho of 900 000 ohm with blinders 0.001 ohm on either side of the
+/// origin at 60 degrees, the load at `60 - 10^-7` degree: the ray runs
+/// into a blinder at about 573 000 ohm, and one part in `10^5` of that
+/// further out on the ray that lies `10^-12` degree nearer the blinder.
+#[test]
+fn the_rounding_of_the_load_angle_is_covered() {
+    use crate::calc::distance::{characteristic, TestRay};
+    use crate::eval::distance::{on_three_rays, rays, ANGLE_ROUNDING_DEG};
+    use crate::model::{BlinderMeasure, Blinders, DistanceSettings, DistanceShape};
+
+    let settings = DistanceSettings {
+        shape: DistanceShape::Mho,
+        reach: Some(900_000.0),
+        offset: Some(0.0),
+        mta_deg: Some(60.0),
+        blinders: Some(Blinders {
+            resistive_reach: Some(0.001),
+            angle_deg: Some(60.0),
+            measure: BlinderMeasure::Perpendicular,
+        }),
+        ..Default::default()
+    };
+    let built = characteristic(&settings, 1.0).expect("a characteristic");
+    let theta = 60.0 - 1.0e-7;
+    let [at_angle, below, above] = rays(theta, false, 0.0);
+    assert_eq!(at_angle, TestRay::as_entered(theta));
+    assert_eq!(below, TestRay::as_entered(theta - ANGLE_ROUNDING_DEG));
+    assert_eq!(above, TestRay::as_entered(theta + ANGLE_ROUNDING_DEG));
+    let reach = |ray: TestRay| built.ray_test(ray).expect("a ray").reach;
+    let (alone, nearer) = (reach(at_angle), reach(above));
+    assert!(close(alone, 572_957.8), "{alone}");
+    assert!(nearer - alone > 5.6 && nearer - alone < 5.8, "{}", nearer - alone);
+    // One part in 10^5 of the angle between ray and blinder moves the
+    // reach by one part in 10^5: far more than the comparison allows for.
+    assert!(nearer > alone * (1.0 + 5.0e-6) && nearer < alone * (1.0 + 2.0e-5), "{alone} {nearer}");
+    // A limit between the two reaches: met on the ray at the angle alone,
+    // and not met by the test of the three rays.
+    let limit = (alone + nearer) / 2.0;
+    assert!(built.compare_with_limit(at_angle, limit).unwrap().met);
+    let (at_theta, largest) = on_three_rays(&built, theta, limit, false, 0.0).unwrap();
+    assert!(at_theta.met);
+    assert!((largest - nearer).abs() <= 1.0e-12 * nearer, "{largest} {nearer}");
+    assert!(largest > limit);
+    // Away from a blinder the three rays give the same reach to the last
+    // places: a mho through the origin at its maximum torque angle.
+    let plain = DistanceSettings { blinders: None, ..settings };
+    let built = characteristic(&plain, 1.0).expect("a characteristic");
+    let (at_theta, largest) = on_three_rays(&built, 40.0, 1.0e6, false, 0.0).unwrap();
+    assert!((largest - at_theta.reach_compared).abs() <= 1.0e-12 * largest);
+    // The rule is written where it belongs.
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat(include_str!("../../../../docs/architecture.md"))
+        .contains("on three rays: the ray at the angle of the limit and the rays `10^-12` degree on either side of it"));
+    assert!(flat(include_str!("../../../../docs/calculation-basis.md"))
+        .contains("on the ray at that angle and on the two rays 1e-12 degree on either side of it"));
+}
+
+// ---------------------------------------------------------------------------
+// No default
+// ---------------------------------------------------------------------------
+
+/// One entered value that the conversion of a setting or a comparison
+/// can read: where it stands in the file, who holds it, and the path by
+/// which the engine names it.
+#[derive(Debug, Clone)]
+struct Entered {
+    pointer: String,
+    owner: String,
+    path: String,
+}
+
+/// Every entered scalar below `value`.
+fn leaves(value: &Value, pointer: &str, path: &str, owner: &str, list: &mut Vec<Entered>) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                let path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
+                leaves(child, &format!("{pointer}/{key}"), &path, owner, list);
+            }
+        }
+        Value::Array(entries) => {
+            for (index, child) in entries.iter().enumerate() {
+                leaves(child, &format!("{pointer}/{index}"), &format!("{path}[{index}]"), owner, list);
+            }
+        }
+        Value::Null => {}
+        _ => list.push(Entered {
+            pointer: pointer.to_string(),
+            owner: owner.to_string(),
+            path: path.to_string(),
+        }),
+    }
+}
+
+/// For every protective element of a stored project: the values that
+/// these layers can read for it. Its settings, tolerances and delta CT
+/// conversion; the base values of its relay and the configuration of the
+/// inputs it uses; the CTs and VTs wired to those inputs; the ratings of
+/// its trip unit; the capability curves of the resources.
+fn setting_inputs(project: &Value) -> Vec<(String, Vec<Entered>)> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    let nodes = project["nodes"].as_array().cloned().unwrap_or_default();
+    let mut curves = Vec::new();
+    for (position, node) in nodes.iter().enumerate() {
+        if node["component"]["type"] == json!("asyncResource") {
+            leaves(
+                &node["component"]["capabilityCurve"],
+                &format!("/nodes/{position}/component/capabilityCurve"),
+                "component.capabilityCurve",
+                &text(&node["id"]),
+                &mut curves,
+            );
+        }
+    }
+    let mut list = Vec::new();
+    for (position, node) in nodes.iter().enumerate() {
+        let component = &node["component"];
+        let device = text(&node["id"]);
+        let at = format!("/nodes/{position}/component");
+        for (key, elements) in [
+            ("/elements", &component["elements"]),
+            ("/tripUnit/elements", &component["tripUnit"]["elements"]),
+        ] {
+            for (index, element_json) in elements.as_array().into_iter().flatten().enumerate() {
+                let id = text(&element_json["id"]);
+                let mut read = curves.clone();
+                for part in ["function", "pickupTolerance", "timeTolerance", "deltaCtConversion"] {
+                    let pointer = format!("{at}{key}/{index}/{part}");
+                    leaves(&element_json[part], &pointer, part, &id, &mut read);
+                }
+                for base in ["baseMva", "baseKv", "baseCurrentA"] {
+                    let path = format!("component.{base}");
+                    leaves(&component[base], &format!("{at}/{base}"), &path, &device, &mut read);
+                }
+                for rating in ["sensorA", "plugA", "longTimePickupA"] {
+                    let path = format!("component.tripUnit.{rating}");
+                    let pointer = format!("{at}/tripUnit/{rating}");
+                    leaves(&component["tripUnit"][rating], &pointer, &path, &device, &mut read);
+                }
+                let mut used: Vec<String> = (element_json["currentInputs"].as_array().into_iter())
+                    .flatten()
+                    .map(text)
+                    .collect();
+                used.push(text(&element_json["voltageInput"]));
+                for (order, input) in component["inputs"].as_array().into_iter().flatten().enumerate() {
+                    let input_id = text(&input["id"]);
+                    if !used.contains(&input_id) {
+                        continue;
+                    }
+                    leaves(
+                        &input["config"],
+                        &format!("{at}/inputs/{order}/config"),
+                        &format!("component.inputs[{order}].config"),
+                        &device,
+                        &mut read,
+                    );
+                    for edge in project["edges"].as_array().into_iter().flatten() {
+                        if edge["kind"] != json!("signal") {
+                            continue;
+                        }
+                        let ends = [(&edge["from"], &edge["to"]), (&edge["to"], &edge["from"])];
+                        for (here, there) in ends {
+                            if text(&here["node"]) != device || text(&here["port"]) != input_id {
+                                continue;
+                            }
+                            let source = text(&there["node"]);
+                            let Some(place) = nodes.iter().position(|n| text(&n["id"]) == source) else {
+                                continue;
+                            };
+                            for value in ["primaryA", "secondaryA", "connection", "ratioPrimary", "ratioSecondary"] {
+                                leaves(
+                                    &nodes[place]["component"][value],
+                                    &format!("/nodes/{place}/component/{value}"),
+                                    &format!("component.{value}"),
+                                    &source,
+                                    &mut read,
+                                );
+                            }
+                        }
+                    }
+                }
+                list.push((id, read));
+            }
+        }
+    }
+    list
+}
+
+/// What a comparison shows: compared to tell whether a value was read.
+fn shown(result: &OptionResult) -> Value {
+    json!({
+        "availability": result.availability,
+        "pass": result.pass,
+        "margin": result.margin_percent,
+        "limit": result.limit,
+        "restraint": result.restraint,
+        "characteristic": result.characteristic,
+        "outcomes": (result.configurations.iter())
+            .map(|outcome| json!([outcome.pass, outcome.margin_percent]))
+            .collect::<Vec<Value>>(),
+    })
+}
+
+/// The path without the positions in lists.
+fn pattern(path: &str) -> String {
+    let mut plain = String::new();
+    let mut inside = false;
+    for character in path.chars() {
+        match character {
+            '[' => {
+                inside = true;
+                plain.push_str("[]");
+            }
+            ']' => inside = false,
+            _ if !inside => plain.push(character),
+            _ => {}
+        }
+    }
+    plain
+}
+
+/// The values whose absence leaves the verdict of an option as it is and
+/// takes a second comparison away, each with the rule. The element lists
+/// such a value as a missing input that is not required.
+const NOT_ASKED_FOR: &[(&str, &str)] = &[
+    (
+        "function.fullRestraintVoltage",
+        "13.1: at full voltage, the default of `study.restraintEvaluation`, the pickup decides; \
+         the restraint data are read by the comparison at the voltage of the option alone",
+    ),
+    ("function.voltageUnit", "13.1: the unit of the full-restraint voltage, as above"),
+    ("component.inputs[].config.vtRatio", "13.1: the ratio that converts the full-restraint voltage"),
+    ("component.ratioPrimary", "13.1: the VT that converts the full-restraint voltage"),
+    ("component.ratioSecondary", "13.1: the VT that converts the full-restraint voltage"),
+];
+
+/// No default stands in for a value (architecture 19.3, item 3): over
+/// all cases, every entered value that the comparison of an option read
+/// is taken out, one at a time. The option is then `missingInputs` with
+/// a missing input at that value and has no comparison. The one other
+/// outcome is that of [`NOT_ASKED_FOR`]: the verdict and the margin of
+/// the option are what they were, a second comparison is gone, and the
+/// element lists the value as missing.
+#[test]
+fn no_default_stands_in_for_a_setting() {
+    let started = std::time::Instant::now();
+    let (mut taken_out, mut read, mut not_read, mut no_file) = (0, 0, 0, 0);
+    let mut other: std::collections::BTreeMap<String, (usize, String)> = Default::default();
+    let mut second: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut asked: BTreeSet<String> = BTreeSet::new();
+    let within = |inner: &str, outer: &str| {
+        inner == outer
+            || (inner.strip_prefix(outer))
+                .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
+    };
+    for (name, project) in case_projects() {
+        let Some((_, before)) = found_in(&project) else {
+            continue;
+        };
+        // Every value once, with the elements that can read it.
+        let mut values: std::collections::BTreeMap<String, (Entered, Vec<String>)> = Default::default();
+        for (element_id, inputs) in setting_inputs(&project) {
+            let compared_here = (before.elements.iter())
+                .find(|facts| facts.element_id == element_id)
+                .is_some_and(|facts| facts.compared.iter().any(|option| option.result.pass.is_some()));
+            if !compared_here {
+                continue;
+            }
+            for input in inputs {
+                let entry = values.entry(input.pointer.clone()).or_insert((input, Vec::new()));
+                entry.1.push(element_id.clone());
+            }
+        }
+        for (input, elements) in values.values() {
+            let mut copy = project.clone();
+            *copy.pointer_mut(&input.pointer).expect("the value") = Value::Null;
+            taken_out += 1;
+            let Some((_, after)) = found_in(&copy) else {
+                no_file += 1;
+                continue;
+            };
+            for element_id in elements {
+                let facts = element(&after, element_id);
+                let names = |missing: &crate::result::MissingInput| {
+                    let (owner, path) = place(&missing.at);
+                    owner == input.owner && (within(&path, &input.path) || within(&input.path, &path))
+                };
+                for was in &element(&before, element_id).compared {
+                    let was = &was.result;
+                    if was.pass.is_none() {
+                        continue;
+                    }
+                    let is = compared(facts, &was.option);
+                    if shown(was) == shown(is) {
+                        not_read += 1;
+                        continue;
+                    }
+                    read += 1;
+                    let nothing = is.pass.is_none()
+                        && is.margin_percent.is_none()
+                        && is.configurations.iter().all(|outcome| outcome.pass.is_none());
+                    let key = pattern(&input.path);
+                    if is.availability == Availability::MissingInputs
+                        && is.missing.iter().any(names)
+                        && nothing
+                    {
+                        asked.insert(key);
+                        continue;
+                    }
+                    let same_verdict = is.availability == Availability::Available
+                        && is.pass == was.pass
+                        && is.margin_percent == was.margin_percent
+                        && facts.all_missing().iter().any(|missing| names(missing) && !missing.required);
+                    if same_verdict && NOT_ASKED_FOR.iter().any(|(known, _)| *known == key) {
+                        *second.entry(key).or_default() += 1;
+                        continue;
+                    }
+                    let entry = other.entry(key).or_insert((
+                        0,
+                        format!(
+                            "{name}, {element_id}, option {}: without {} of {} it is {:?} ({}), missing {:?}, on the element {:?}",
+                            was.option,
+                            input.path,
+                            input.owner,
+                            is.availability,
+                            is.availability_reason,
+                            is.missing.iter().map(|m| place(&m.at)).collect::<Vec<_>>(),
+                            missing(facts)
+                        ),
+                    ));
+                    entry.0 += 1;
+                }
+            }
+        }
+    }
+    println!(
+        "no default: {taken_out} values taken out ({no_file} of them leave no file the engine reads); \
+         {read} comparisons read the value, {not_read} did not; in {:.1} s\nasked for: {asked:?}\n\
+         the verdict unchanged and a second comparison gone: {second:?}",
+        started.elapsed().as_secs_f64()
+    );
+    let unexplained: Vec<String> = (other.iter())
+        .map(|(pattern, (count, example))| format!("{pattern} ({count}): {example}"))
+        .collect();
+    assert!(unexplained.is_empty(), "read with a value in its place:\n{}", unexplained.join("\n"));
+    for (known, rule) in NOT_ASKED_FOR {
+        assert!(second.contains_key(*known), "{known} is read by no case ({rule})");
+    }
+    assert!(read > 500 && asked.len() > 12, "{read} {asked:?}");
+}

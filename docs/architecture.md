@@ -3533,6 +3533,34 @@ from it, and has other figures). The ray runs into a blinder at
 with `theta - 180` rounded it would be 572 961.2489 ohm, 2.8 parts in
 `10^7` less (test `ray_of_a_turned_characteristic_keeps_its_angle`).
 
+*The angle of the load is itself a rounded number.* [Tool] `theta` is
+the angle of a complex power that the tool calculated, and its last
+place is not that of the load: the arctangent and the powers before it
+round by a few parts in `10^16`, some `3 x 10^-13` degree at the most.
+For a ray within `10^-7` degree of a blinder or of a side of a
+`quadrilateral` that moves the reach by parts in `10^8` and more, which
+the bound of the next paragraph does not cover: it bounds the arithmetic
+on a given ray, not the ray. The comparison is therefore made on three
+rays: the ray at the angle of the limit and the rays `10^-12` degree on
+either side of it, each in the same orientation and with the same turn.
+`rho_max` of rule 3 is the largest of the three values `reach_compared`,
+and the option is met when that value is below `|Z_lim|`. The bound in
+the unit of the setting (section 10.2) and the largest reach at the
+maximum torque angle are formed on the same three rays of every
+configuration. `operatingIntervals`, `reachAtLoadAngle` and the test of
+section 12.3 are those of the ray at `theta`. Along a blinder or a side
+the reach grows toward the line, so the largest of the three is the one
+nearest to it; at a corner and on a circle the three differ by parts in
+`10^14` and no digit changes. Of the two ways to cover the rounding, a
+term of the bound that follows the angle between the ray and each line,
+or rays on either side, the second needs no rule for each kind of
+boundary and is made by the comparison that is tested. Example: a mho
+of 900 000 ohm with blinders 0.001 ohm on either side of the origin at
+60 degrees, the load at `60 - 10^-7` degree. The ray meets a blinder at
+572 958 ohm, the ray `10^-12` degree nearer to it 5.7 ohm further out;
+a limit between the two is met on the one ray and is not met (test
+`the_rounding_of_the_load_angle_is_covered`).
+
 Reason: [Std] the element must be set less than the impedance of the
 option's load. Every lighter load at the same power factor has a larger
 impedance on the same ray, so the element must not operate anywhere on the

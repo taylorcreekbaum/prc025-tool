@@ -31,13 +31,13 @@ const REFERENCE: &str = "Design rules, section 12.2";
 
 /// 12.2, "The angle of the load is itself a rounded number": how far on
 /// either side of the computed angle the test is repeated, degrees.
-pub(super) const ANGLE_ROUNDING_DEG: f64 = 1e-12;
+pub(crate) const ANGLE_ROUNDING_DEG: f64 = 1e-12;
 
 /// The rays of one test (12.2): the ray at the angle of the limit and
 /// the two rays `ANGLE_ROUNDING_DEG` on either side of it, in one
 /// orientation and with the turn of a delta CT conversion. The first is
 /// the ray at the angle itself.
-pub(super) fn rays(theta_deg: f64, reversed: bool, turn_deg: f64) -> [TestRay; 3] {
+pub(crate) fn rays(theta_deg: f64, reversed: bool, turn_deg: f64) -> [TestRay; 3] {
     let ray = |theta_deg: f64| TestRay {
         theta_deg,
         reversed,

@@ -1196,6 +1196,17 @@ met when  rho_max < abs(Z_lim)
   sin(0.1928 deg) = 5.3e-8 ohm, and the reach compared is 0.000208095
   ohm. This is no tolerance on a setting; section 2.6 stays the only
   rule for a setting equal to its limit.
+- The load angle is itself a calculated, rounded number: its last place
+  is uncertain by up to some 3e-13 degree. Next to a blinder or a side
+  of a quadrilateral that moves the distance by more than the bound
+  above allows for. The tool therefore makes the comparison on the ray
+  at that angle and on the two rays 1e-12 degree on either side of it,
+  and the largest of the three distances is compared with the limit
+  (Rules 12.2) [Tool]. Worked number (calculated): blinders 0.001 ohm
+  on either side of the origin at 60 degrees around a mho of 900000 ohm,
+  the load at 60 degrees less 1e-7 degree. The ray meets a blinder at
+  572958 ohm and the ray 1e-12 degree nearer to it 5.7 ohm further out.
+  Away from such a line the three distances agree to parts in 1e14.
 
 Reason: the element must be set less than the impedance of the option's
 load [Std]. Every lighter load at the same power factor has a larger
