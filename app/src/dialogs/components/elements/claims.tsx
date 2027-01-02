@@ -289,7 +289,7 @@ export function OverrideFields({
             checked={record.load !== null}
             disabled={context.parts === null}
             onChange={(entered) => set({ load: entered && context.parts ? copyOf(context.parts.enteredLoad) : null })}
-            hint="MW and Mvar including the 115 %, 130 % or 150 % of the row."
+            hint="The MW and Mvar of the criterion as the row of Table 1 states it, with the percentage of the row included."
           />
           {record.load !== null && (
             <>

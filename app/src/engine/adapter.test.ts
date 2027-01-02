@@ -105,6 +105,30 @@ describe("files, fingerprint and confirmation", () => {
     const odd = createEngineApi(backend({ confirmationState: async () => "halfConfirmed" }));
     await expect(odd.confirmationState(emptyProject())).rejects.toThrow("halfConfirmed");
   });
+
+  it("asks the engine whether two ratios are equal, and for the outline of a distance characteristic", async () => {
+    let sent = "";
+    const api = createEngineApi(
+      backend({
+        ratiosEqual: async (a, b) => Math.abs(a - b) < 1,
+        distanceOutlineJson: async (json) => {
+          sent = json;
+          return '{"shapes":[{"id":"characteristic-0","role":"characteristic","closed":true,"openEnded":false,"points":[]}],"missing":[],"invalid":["function.mtaDeg"]}';
+        },
+      }),
+    );
+    expect(await api.ratiosEqual(80, 80.5)).toBe(true);
+    expect(await api.ratiosEqual(80, 60)).toBe(false);
+    const settings = { shape: "mho", reach: 10 } as unknown as Parameters<typeof api.distanceOutline>[0];
+    const outline = await api.distanceOutline(settings);
+    expect(JSON.parse(sent)).toEqual({ shape: "mho", reach: 10 });
+    expect(outline.shapes.map((shape) => shape.id)).toEqual(["characteristic-0"]);
+    expect(outline.invalid).toEqual(["function.mtaDeg"]);
+    // What the platform throws comes back as an Error with its message.
+    const failing = createEngineApi(backend({ ratiosEqual: () => Promise.reject("no engine"), distanceOutlineJson: () => Promise.reject("bad settings") }));
+    await expect(failing.ratiosEqual(1, 1)).rejects.toThrow("no engine");
+    await expect(failing.distanceOutline(settings)).rejects.toThrow("bad settings");
+  });
 });
 
 describe("the report as a model", () => {

@@ -429,7 +429,7 @@ export function BreakerDialog(props: ComponentDialogProps) {
           field="component.normallyOpen"
           checked={breaker.normallyOpen}
           onChange={(normallyOpen) => draft.update({ normallyOpen })}
-          hint="An open breaker connects nothing: what lies behind it is not part of the study."
+          hint="A breaker drawn open conducts nothing."
         />
       </FieldGroup>
     </ComponentFrame>
