@@ -581,10 +581,24 @@ export function rxStops(plot: RxPlot, hidden: ReadonlySet<RxLayer>): RxPointRef[
   return stops;
 }
 
-/** Half the size of the mark of a load point, as it is drawn. */
+/** Pixels around the mark of a load point within which the pointer is still taken to be on it. */
+const MARK_REACH = 4;
+
+/**
+ * Radius within which the pointer is on the mark of a load point: half the
+ * size of the mark as it is drawn, and a little around it. A load point lies
+ * on the limit of its option, so a vertex of that line is always close by;
+ * the mark is what the pointer is after.
+ */
 function markRadius(load: RxLoadPoint): number {
-  if (load.operates) return load.governing ? MARK.operating.governing : MARK.operating.half;
-  return load.governing ? MARK.quiet.governing : MARK.quiet.radius;
+  const drawn = load.operates
+    ? load.governing
+      ? MARK.operating.governing
+      : MARK.operating.half
+    : load.governing
+      ? MARK.quiet.governing
+      : MARK.quiet.radius;
+  return drawn + MARK_REACH;
 }
 
 /** The points of the shown layers that are in view, each at its place and the load points with the size of their marks, for the pointer to find the nearest. */

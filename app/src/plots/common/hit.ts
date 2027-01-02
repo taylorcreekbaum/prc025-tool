@@ -3,13 +3,14 @@
 // only has to be closest to it. A mark has a size: the distance to it is
 // the distance to its edge, so a pointer that is on a mark reads that mark
 // even where a vertex of a line passes closer to the pointer than the
-// middle of the mark is.
+// middle of the mark is. Of several marks the pointer is on, the one whose
+// middle is nearest is read.
 
 export interface HitTarget<T> {
   /** Position on the screen, in the coordinates the pointer is given in. */
   readonly x: number;
   readonly y: number;
-  /** Radius of the mark that is drawn at the point, pixels; absent for a vertex of a line. */
+  /** Radius within which the pointer is on the mark drawn at the point, pixels; absent for a vertex of a line. */
   readonly radius?: number;
   /** What the point is: handed back unchanged. */
   readonly ref: T;
@@ -29,9 +30,9 @@ export const HIT_RADIUS = 28;
 /**
  * The target nearest to (`x`, `y`), or `null` when none lies within
  * `maxDistance`. Of several at the same distance (two marks the pointer is
- * on, say) the first in the list wins, so the answer does not depend on
- * anything but the list. Targets without a place on the screen are passed
- * over.
+ * on, say) the one with the nearest middle wins, and of those the first in
+ * the list, so the answer does not depend on anything but the list.
+ * Targets without a place on the screen are passed over.
  */
 export function nearestTarget<T>(
   targets: readonly HitTarget<T>[],
@@ -42,13 +43,16 @@ export function nearestTarget<T>(
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   let best: Hit<T> | null = null;
   let bestDistance = maxDistance;
+  let bestMiddle = Number.POSITIVE_INFINITY;
   targets.forEach((target, index) => {
     const radius = target.radius !== undefined && target.radius > 0 ? target.radius : 0;
-    const distance = Math.max(0, Math.hypot(target.x - x, target.y - y) - radius);
+    const middle = Math.hypot(target.x - x, target.y - y);
+    const distance = Math.max(0, middle - radius);
     if (!Number.isFinite(distance)) return;
-    if (distance < bestDistance || (best === null && distance === bestDistance)) {
+    if (distance < bestDistance || (distance === bestDistance && (best === null || middle < bestMiddle))) {
       best = { target, index, distance };
       bestDistance = distance;
+      bestMiddle = middle;
     }
   });
   return best;

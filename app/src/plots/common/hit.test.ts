@@ -72,8 +72,11 @@ describe("the point under the pointer", () => {
     // The reach is measured from the edge of the mark.
     expect(nearestTarget(mixed, 100 - 5 - HIT_RADIUS + 1, 100)?.target.ref).toBe("mark");
     expect(nearestTarget(mixed, 100 - 5 - HIT_RADIUS - 1, 100)).toBeNull();
+    // On two marks at once: the one whose middle is nearer; at the same distance from both, the first.
     const two: HitTarget<string>[] = [{ x: 0, y: 0, radius: 6, ref: "first" }, { x: 4, y: 0, radius: 6, ref: "second" }];
-    expect(nearestTarget(two, 3, 0)?.target.ref).toBe("first");
+    expect(nearestTarget(two, 3, 0)?.target.ref).toBe("second");
+    expect(nearestTarget(two, 1, 0)?.target.ref).toBe("first");
+    expect(nearestTarget(two, 2, 0)?.target.ref).toBe("first");
   });
 
   it("is none for no targets and for a pointer without a place", () => {

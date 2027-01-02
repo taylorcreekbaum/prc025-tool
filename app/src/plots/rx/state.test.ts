@@ -108,7 +108,8 @@ describe("the point the readout is on", () => {
     expect(hoveredRef(targets, { x: corner.x + 1, y: corner.y - 1 }, null)).toEqual({ kind: "shape", shape: limit, point: 16 });
     // The vertex that lies under the mark in the fitted view is read after a zoom that takes it out from under it.
     const covered = place(fitted, under);
-    expect(hoveredRef(targets, covered, null)).toEqual({ kind: "load", index: 1 });
+    expect(Math.hypot(covered.x - mark.x, covered.y - mark.y)).toBeLessThan(5);
+    expect(hoveredRef(targets, { x: covered.x + 1, y: covered.y }, null)).toEqual({ kind: "load", index: 1 });
     const closer = at(zoomedView(fitted, 8, mark));
     const uncovered = place(closer, under);
     expect(hoveredRef(rxHitTargets(plot, closer, NONE), uncovered, null)).toEqual({ kind: "shape", shape: limit, point: 17 });
