@@ -135,8 +135,9 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
             className={label.className}
             x={px(label.at.x)}
             y={px(label.at.y)}
-            dx="5"
-            dy="-5"
+            dx={label.left ? "-5" : "5"}
+            dy={label.below ? "13" : "-5"}
+            textAnchor={label.left ? "end" : undefined}
             data-label={label.shape}
             data-point={label.point}
           >

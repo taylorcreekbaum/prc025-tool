@@ -535,11 +535,12 @@ const SLAB = polygon([
   { r: 120, x: 30 },
   { r: 40, x: 30 },
 ]);
-const SLAB_LOAD = { kind: "impedanceArc", reach: 20, negativeAngleDeg: -12, positiveAngleDeg: 12 } as const;
+// The front of the load region (R = 20) lies before the rectangle, so only the two angle limits cut it.
+const SLAB_LOAD = { kind: "resistiveReach", resistiveReach: 20, angleDeg: 12 } as const;
 const SLAB_PARTS = [
   // Above the upper angle limit and below the lower one; the limits themselves belong to the operating region (12.1, Boundaries).
-  [...keepSide(corners(SLAB.outline), ORIGIN, unit(SLAB_LOAD.positiveAngleDeg + 90))],
-  [...keepSide(corners(SLAB.outline), ORIGIN, unit(SLAB_LOAD.negativeAngleDeg - 90))],
+  [...keepSide(corners(SLAB.outline), ORIGIN, unit(SLAB_LOAD.angleDeg + 90))],
+  [...keepSide(corners(SLAB.outline), ORIGIN, unit(-SLAB_LOAD.angleDeg - 90))],
 ].map((part) => [...part, ...part.slice(0, 1)]);
 
 export const RX_TEST_PLOTS: readonly RxTestPlot[] = [

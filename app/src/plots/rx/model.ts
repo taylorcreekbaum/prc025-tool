@@ -20,7 +20,7 @@ import { BOTTOM_MARGIN, leftMargin, plotRect, rightMargin, textWidth, type PlotR
 import { linePath, px, type ScreenPoint } from "../common/path";
 import type { ReadoutContent } from "../common/Readout";
 import { linearScale, type Scale } from "../common/scale";
-import { linearTicks, niceStep, stepValue, type Step } from "../common/ticks";
+import { linearTicks, neighbourStep, niceStep, stepValue, type Step } from "../common/ticks";
 import { boundsOf, containEqual, isView, padView, span, type Range, type SpacePoint, type View } from "../common/view";
 
 /** Ohms of the axes, the readout and the table: primary, or at the relay by `secondaryPerPrimary`. */
@@ -197,15 +197,19 @@ function layoutWith(plot: RxPlot, options: RxLayoutOptions, left: number, right:
       label: tick.label,
       major: true,
     }));
+  const enough = (step: Step) => ticksAt(view.x, x, step).length >= 2 && ticksAt(view.y, y, step).length >= 2;
   let step = niceStep(shownPerPixel * TICK_SPACING_PX);
-  let xTicks = ticksAt(view.x, x, step);
-  // Long numbers (-0.0025, 1.5e9) need more room than the usual distance: the next steps up are tried.
+  // A small plot area: finer steps until each axis has two numbers to read the scale from.
+  for (let attempt = 0; attempt < 6 && !enough(step); attempt += 1) step = neighbourStep(step, "finer");
+  // Long numbers (-0.0025, 1.5e9) need more room than the usual distance: coarser steps, while two numbers remain.
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const widest = xTicks.reduce((most, tick) => Math.max(most, textWidth(tick.label ?? "")), 0);
+    const widest = ticksAt(view.x, x, step).reduce((most, tick) => Math.max(most, textWidth(tick.label ?? "")), 0);
     if (widest + LABEL_GAP_PX <= stepValue(step) / shownPerPixel) break;
-    step = niceStep(stepValue(step) * 1.5);
-    xTicks = ticksAt(view.x, x, step);
+    const coarser = neighbourStep(step, "coarser");
+    if (!enough(coarser)) break;
+    step = coarser;
   }
+  const xTicks = ticksAt(view.x, x, step);
   return {
     width: options.width,
     height: options.height,
@@ -314,6 +318,9 @@ export interface SceneLabel {
   readonly text: string;
   readonly className: string;
   readonly at: ScreenPoint;
+  /** The text stands to the right of its point and above it, unless there is no room there. */
+  readonly left: boolean;
+  readonly below: boolean;
 }
 
 /** A point the pointer or the keys can read: of a shape, or a load point. */
@@ -459,20 +466,27 @@ export function rxScene(plot: RxPlot, layout: RxLayout, options: RxSceneOptions)
         // vertices, two apart, so that the names do not fall on each other.
         const room = textWidth(option) + LABEL_ROOM;
         const visible: number[] = [];
+        const roomy: number[] = [];
         screen.forEach((at, pointIndex) => {
-          const fits =
-            Number.isFinite(at.x) &&
-            Number.isFinite(at.y) &&
-            at.x >= 0 &&
-            at.x <= layout.rect.width - room &&
-            at.y >= LABEL_ROOM &&
-            at.y <= layout.rect.height;
-          if (fits) visible.push(pointIndex);
+          if (!Number.isFinite(at.x) || !Number.isFinite(at.y) || !inPlot(layout, at)) return;
+          visible.push(pointIndex);
+          if (at.x <= layout.rect.width - room && at.y >= LABEL_ROOM) roomy.push(pointIndex);
         });
-        const pick = visible[Math.max(0, visible.length - 1 - 2 * limitCount)];
+        // Where no vertex in view has room to its right and above it, the name goes to the other side of one that is in view.
+        const candidates = roomy.length > 0 ? roomy : visible;
+        const pick = candidates[Math.max(0, candidates.length - 1 - 2 * limitCount)];
         const at = pick === undefined ? undefined : screen[pick];
         if (pick !== undefined && at) {
-          labels.push({ key, shape: index, point: pick, text: option, className: withEmphasis("plot-label", emphasis), at });
+          labels.push({
+            key,
+            shape: index,
+            point: pick,
+            text: option,
+            className: withEmphasis("plot-label", emphasis),
+            at,
+            left: at.x > layout.rect.width - room,
+            below: at.y < LABEL_ROOM,
+          });
         }
         limitCount += 1;
       }

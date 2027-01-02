@@ -47,6 +47,18 @@ export function niceStep(atLeast: number): Step {
   return { mantissa: 1, exponent: exponent + 1 };
 }
 
+/** The next step of the row 1, 2, 5, 10, 20, ... above `step`, or below it. */
+export function neighbourStep(step: Step, direction: "coarser" | "finer"): Step {
+  if (direction === "coarser") {
+    if (step.mantissa === 1) return { mantissa: 2, exponent: step.exponent };
+    if (step.mantissa === 2) return { mantissa: 5, exponent: step.exponent };
+    return { mantissa: 1, exponent: step.exponent + 1 };
+  }
+  if (step.mantissa === 5) return { mantissa: 2, exponent: step.exponent };
+  if (step.mantissa === 2) return { mantissa: 1, exponent: step.exponent };
+  return { mantissa: 5, exponent: step.exponent - 1 };
+}
+
 /** Plain digits up to this many before or after the decimal point; beyond it the label is written with an exponent. */
 const PLAIN_DIGITS = 7;
 
