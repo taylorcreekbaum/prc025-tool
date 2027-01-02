@@ -4,6 +4,8 @@
 
 use wasm_bindgen::prelude::*;
 
+pub mod sketch;
+
 #[wasm_bindgen]
 pub fn engine_version() -> String {
     prc025_engine::version().to_string()
@@ -103,4 +105,19 @@ pub fn build_recommendations_json(
 ) -> Result<String, JsError> {
     prc025_report::build_recommendations_json(project_json, evaluation_json)
         .map_err(|e| JsError::new(&e))
+}
+
+/// Whether two ratios are equal by the one comparison of ratios of the
+/// engine (architecture 11.3, item 1): the programmed ratio of a relay
+/// input against the installed ratio of its CT or VT.
+#[wasm_bindgen]
+pub fn ratios_equal(a: f64, b: f64) -> bool {
+    prc025_engine::calc::ratio::ratios_equal(a, b)
+}
+
+/// The outline of a distance characteristic as entered (JSON in, JSON
+/// out): see [`sketch::distance_outline_json`].
+#[wasm_bindgen]
+pub fn distance_outline_json(settings_json: &str) -> Result<String, JsError> {
+    sketch::distance_outline_json(settings_json).map_err(|e| JsError::new(&e))
 }

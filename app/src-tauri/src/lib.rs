@@ -2,6 +2,10 @@
 //! access. Everything crosses the boundary as JSON strings.
 
 mod files;
+// The same file as the WebAssembly bindings use, so that both platforms
+// answer with the same text.
+#[path = "../../../crates/wasm/src/sketch.rs"]
+mod sketch;
 
 #[tauri::command]
 fn engine_version() -> String {
@@ -87,6 +91,19 @@ fn build_recommendations_json(
     prc025_report::build_recommendations_json(&project_json, &evaluation_json)
 }
 
+/// Whether two ratios are equal by the one comparison of ratios of the
+/// engine (architecture 11.3, item 1).
+#[tauri::command]
+fn ratios_equal(a: f64, b: f64) -> bool {
+    prc025_engine::calc::ratio::ratios_equal(a, b)
+}
+
+/// The outline of a distance characteristic as entered (JSON in, JSON out).
+#[tauri::command]
+fn distance_outline_json(settings_json: String) -> Result<String, String> {
+    sketch::distance_outline_json(&settings_json)
+}
+
 /// Read a text file the user picked in an open dialog.
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
@@ -130,6 +147,8 @@ pub fn run() {
             confirmation_state,
             build_report_json,
             build_recommendations_json,
+            ratios_equal,
+            distance_outline_json,
             read_text_file,
             path_exists,
             write_text_file,
