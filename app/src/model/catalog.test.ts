@@ -223,11 +223,11 @@ describe("summary lines", () => {
     const components: Component[] = [
       { ...defaultComponent("syncGenerator"), nameplateMva: 903, ratedKv: 22, ratedPf: 0.85, grossMwReported: 767.6 },
       { ...defaultComponent("asyncResource"), unitMva: 2.5, unitCount: 40, ratedKv: 0.69 },
-      { ...defaultComponent("relay"), manufacturer: "SEL", model: "300G", elements: [element("a")] },
+      { ...defaultComponent("relay"), manufacturer: "ERM", model: "300G", elements: [element("a")] },
     ];
     for (const component of components) expect(summaryLines(component).length).toBeLessThanOrEqual(2);
     expect(summaryLines(components[1] as Component)).toEqual(["40 x 2.5 MVA  0.69 kV", "Solar PV"]);
-    expect(summaryLines(components[2] as Component)).toEqual(["SEL  300G", "1 element"]);
+    expect(summaryLines(components[2] as Component)).toEqual(["ERM  300G", "1 element"]);
   });
 });
 
@@ -263,33 +263,33 @@ describe("relay device numbers", () => {
 
 describe("a relay with more functions than its circle can show", () => {
   it("lists its device numbers beside the symbol, and only then", () => {
-    const relay = { ...defaultComponent("relay"), manufacturer: "SEL", model: "300G" };
+    const relay = { ...defaultComponent("relay"), manufacturer: "ERM", model: "300G" };
     const one = element("a");
-    expect(summaryLines({ ...relay, elements: [one] })).toEqual(["SEL  300G", "1 element"]);
+    expect(summaryLines({ ...relay, elements: [one] })).toEqual(["ERM  300G", "1 element"]);
     const many = summaryLines({
       ...relay,
       elements: [made("b", "instantaneous"), made("d", "timeOvercurrent"), made("e", "distance"), made("l", "tripUnitLongTime")],
     });
-    expect(many).toEqual(["21 50 51 L", "SEL  300G", "4 elements"]);
+    expect(many).toEqual(["21 50 51 L", "ERM  300G", "4 elements"]);
     // Two numbers are written in the circle; from three on they are listed beside it.
     expect(RELAY_NUMBERS_IN_SYMBOL).toBe(2);
     const two = [made("b", "instantaneous"), made("d", "timeOvercurrent")];
-    expect(summaryLines({ ...relay, elements: two })).toEqual(["SEL  300G", "2 elements"]);
+    expect(summaryLines({ ...relay, elements: two })).toEqual(["ERM  300G", "2 elements"]);
     const three = [...two, made("e", "distance")];
-    expect(summaryLines({ ...relay, elements: three })).toEqual(["21 50 51", "SEL  300G", "3 elements"]);
+    expect(summaryLines({ ...relay, elements: three })).toEqual(["21 50 51", "ERM  300G", "3 elements"]);
   });
 
   it("writes the model first when maker and model together are too long for the name tag", () => {
-    expect(relayMakerLine("SEL", "300G")).toBe("SEL  300G");
-    expect(relayMakerLine(" GE Multilin ", "745")).toBe("GE Multilin  745");
-    expect(relayMakerLine("Schweitzer Engineering Laboratories", "SEL-700G1+")).toBe(
-      "SEL-700G1+  Schweitzer Engineering Laboratories",
+    expect(relayMakerLine("ERM", "300G")).toBe("ERM  300G");
+    expect(relayMakerLine(" Relay Works ", "745")).toBe("Relay Works  745");
+    expect(relayMakerLine("Example Relay Manufacturing Company", "ERM-700G1+")).toBe(
+      "ERM-700G1+  Example Relay Manufacturing Company",
     );
     // One of the two alone is written as it is, however long.
-    expect(relayMakerLine("Schweitzer Engineering Laboratories", "")).toBe("Schweitzer Engineering Laboratories");
+    expect(relayMakerLine("Example Relay Manufacturing Company", "")).toBe("Example Relay Manufacturing Company");
     expect(relayMakerLine("", "")).toBeNull();
-    const relay = { ...defaultComponent("relay"), manufacturer: "Schweitzer Engineering Laboratories", model: "SEL-700G1+" };
-    expect(summaryLines(relay)).toEqual(["SEL-700G1+  Schweitzer Engineering Laboratories"]);
+    const relay = { ...defaultComponent("relay"), manufacturer: "Example Relay Manufacturing Company", model: "ERM-700G1+" };
+    expect(summaryLines(relay)).toEqual(["ERM-700G1+  Example Relay Manufacturing Company"]);
   });
 });
 

@@ -103,8 +103,8 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
     y: 100,
     component: {
       ...relayComponent,
-      manufacturer: count === 3 ? "Schweitzer Engineering Laboratories" : "SEL",
-      model: count === 3 ? "SEL-700G1+" : "300G",
+      manufacturer: count === 3 ? "Example Relay Manufacturing Company" : "ERM",
+      model: count === 3 ? "ERM-700G1+" : "300G",
       elements: kinds.slice(0, count).map((kind, index) => made(`el_${count}_${index}`, kind)),
     },
   }));
@@ -163,7 +163,7 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
   expect(two.lines).toEqual(["50", "51"]);
   expect(Math.min(...one.sizes, ...two.sizes)).toBeGreaterThanOrEqual(10);
   expect(Math.min(one.margin, two.margin)).toBeGreaterThanOrEqual(1);
-  expect((await tagLines("n_relay_2")).map((line) => line.text)).toEqual(["R2", "SEL  300G", "2 elements"]);
+  expect((await tagLines("n_relay_2")).map((line) => line.text)).toEqual(["R2", "ERM  300G", "2 elements"]);
   // A longer label is written smaller and still inside the circle.
   const longer = await symbolText("n_relay_long");
   expect(longer.lines).toEqual(["51V-R"]);
@@ -177,9 +177,9 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
   const tag = await tagLines("n_relay_3");
   expect(tag[1]!.text).toBe("50 51 51V-R");
   // The long maker line is cut at the limit, with the model still in view; the tooltip has it in full.
-  expect(tag[2]!.text).toBe("SEL-700G1+  Schweitzer Engineering Laboratories");
+  expect(tag[2]!.text).toBe("ERM-700G1+  Example Relay Manufacturing Company");
   expect(Math.max(...tag.map((line) => line.width))).toBeLessThanOrEqual(180.5);
-  await expect(page.getByTestId("node-n_relay_3")).toHaveAttribute("title", /SEL-700G1\+ {2}Schweitzer Engineering Laboratories/);
+  await expect(page.getByTestId("node-n_relay_3")).toHaveAttribute("title", /ERM-700G1\+ {2}Example Relay Manufacturing Company/);
 
   // SVC and STATCOM: the text stays clear of its box however the symbol is turned.
   for (const node of devices) {

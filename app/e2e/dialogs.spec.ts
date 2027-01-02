@@ -191,13 +191,13 @@ test("the engine fills in what a dialog leaves out of a part it adds", async ({ 
     page.evaluate((component) => window.__prc025!.completeComponent(component), partial);
 
   // A trip unit added to a breaker.
-  const breaker = await complete({ type: "breaker", normallyOpen: true, tripUnit: { model: "Micrologic 6.0" } });
+  const breaker = await complete({ type: "breaker", normallyOpen: true, tripUnit: { model: "Trip unit 6.0" } });
   expect(breaker).toEqual({
     type: "breaker",
     normallyOpen: true,
     tripUnit: {
       manufacturer: "",
-      model: "Micrologic 6.0",
+      model: "Trip unit 6.0",
       settingsReference: "",
       settingsDate: "",
       sensorA: null,
@@ -212,11 +212,11 @@ test("the engine fills in what a dialog leaves out of a part it adds", async ({ 
   const kinds = ["distance", "overcurrent", "voltageRestrained", "voltageControlled"] as const;
   const relay = await complete({
     type: "relay",
-    model: "SEL-300G",
+    model: "ERM-300G",
     elements: kinds.map((type, index) => ({ id: `el_${index}`, function: { type } })),
   });
   if (relay.type !== "relay") throw new Error("not a relay");
-  expect(relay.model).toBe("SEL-300G");
+  expect(relay.model).toBe("ERM-300G");
   // The inputs of a relay that were left out are those of a new relay: one for current, one for voltage.
   expect(relay.inputs.map((input) => [input.id, input.config.type])).toEqual([
     ["i", "current"],

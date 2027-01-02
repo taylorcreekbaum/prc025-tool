@@ -3,16 +3,21 @@
 // The interface never writes default values of its own: they are defined
 // once, in the engine. `engine.defaultComponents()` gives a default-valued
 // component of every kind, with its optional parts absent (a breaker has no
-// trip unit, a relay no elements). When a dialog adds such a part it asks
-// the engine to complete it:
+// trip unit, a relay no elements).
+//
+// A new protective element is one of the engine's templates with a new id.
+// The templates are in the catalogue the editor holds (`elementTemplates()`
+// of model/reference.ts, the same list as `engine.defaultElements()`): each
+// has the label of the function, the kind of device it belongs to and the
+// whole default element.
+//
+//   const template = elementTemplates().find((entry) => entry.id === "distance");
+//   const element = { ...structuredClone(template.element), id: newElementId(project) };
+//
+// Any other optional part a dialog adds is completed by the engine:
 //
 //   // a trip unit for a breaker
 //   const breaker = await completeComponent({ ...draft, tripUnit: {} });
-//   // a new distance element for a relay (an id and the function type are required)
-//   const relay = await completeComponent({
-//     ...draft,
-//     elements: [...draft.elements, { id: newElementId(project), function: { type: "distance" } }],
-//   });
 //
 // The engine fills in every value that was left out and leaves what is there
 // as it is. It rejects (with its message) what it cannot read, for example an

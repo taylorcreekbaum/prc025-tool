@@ -1276,6 +1276,13 @@ p {
 
 .stored-entry {
   margin: 0 0 8px;
+  border-radius: 3px;
+}
+
+/* The entry a diagnostic led to. */
+.stored-entry:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
 
 .stored-entry-path {
