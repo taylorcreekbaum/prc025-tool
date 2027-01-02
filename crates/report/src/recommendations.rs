@@ -15,8 +15,8 @@ use prc025_engine::result::{
 };
 
 use crate::content::{
-    field, fields, governing_configuration, mark, model, notice, paragraph, plots,
-    printed_in_full, quantity, section, table, table_1_rows, what_was_evaluated, Source,
+    field, fields, governing_configuration, mark, model, notice, paragraph, plots, printed_in_full,
+    quantity, section, table, table_1_rows, what_was_evaluated, Source,
 };
 use crate::texts as t;
 use crate::{ReportBlock, ReportModel, ReportSection, ReportSectionKind};
@@ -231,7 +231,11 @@ fn options_that_inputs_would_open(element: &ElementResult, blocks: &mut Vec<Repo
 /// of the entry `configurations` where the user selected what is in
 /// effect, with the Real Power values the user entered that the element
 /// used, and the statement in full of every entry that extends Table 1.
-fn what_the_limits_rest_on(source: &Source, element: &ElementResult, blocks: &mut Vec<ReportBlock>) {
+fn what_the_limits_rest_on(
+    source: &Source,
+    element: &ElementResult,
+    blocks: &mut Vec<ReportBlock>,
+) {
     let mut rows = Vec::new();
     for entry in (element.basis.iter()).filter_map(|key| source.entry(key)) {
         if printed_in_full(entry) {

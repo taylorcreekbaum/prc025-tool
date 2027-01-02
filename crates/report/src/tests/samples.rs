@@ -317,7 +317,13 @@ fn bare(
     }
 }
 
-fn input_use(sample: &mut Sample, plant: &Plant, label: &str, source: &str, differ: bool) -> InputUse {
+fn input_use(
+    sample: &mut Sample,
+    plant: &Plant,
+    label: &str,
+    source: &str,
+    differ: bool,
+) -> InputUse {
     InputUse {
         input_id: s("input"),
         input_label: sample.text(label),
@@ -713,15 +719,15 @@ fn evaluated(
         .filter(|option| option.pass == Some(true))
         .map(|option| option.option.clone())
         .collect();
-    if let Some(first) = (element.options.iter_mut())
-        .find(|option| option.availability == Availability::Available)
+    if let Some(first) =
+        (element.options.iter_mut()).find(|option| option.availability == Availability::Available)
     {
         first.least_restrictive = true;
     }
     let verdict = matches!(element.status, Status::Compliant | Status::NonCompliant);
     let met = element.status == Status::Compliant;
-    if let Some(governing) = (element.options.iter_mut())
-        .find(|option| verdict && option.pass == Some(met))
+    if let Some(governing) =
+        (element.options.iter_mut()).find(|option| verdict && option.pass == Some(met))
     {
         governing.governing = true;
         element.governing_option = Some(governing.option.clone());
@@ -811,10 +817,15 @@ fn without(status: Status, code: StatusCode) -> WithoutOverride {
 
 /// An override of the given kind beside what the tool determines without
 /// it.
-fn determination(sample: &mut Sample, kind: OverrideKind, without: WithoutOverride) -> OverrideResult {
+fn determination(
+    sample: &mut Sample,
+    kind: OverrideKind,
+    without: WithoutOverride,
+) -> OverrideResult {
     OverrideResult {
         kind,
-        statement_type: (kind == OverrideKind::NotSubject).then_some(StatementType::TransmissionLine),
+        statement_type: (kind == OverrideKind::NotSubject)
+            .then_some(StatementType::TransmissionLine),
         self_contained: false,
         fields: Vec::new(),
         without_override: without,
@@ -856,7 +867,12 @@ fn not_supported(sample: &mut Sample, code: NotSupportedCode, lifted: bool) -> N
     }
 }
 
-fn exclusion(sample: &mut Sample, number: u8, check: ExclusionCheck, effective: bool) -> ExclusionResult {
+fn exclusion(
+    sample: &mut Sample,
+    number: u8,
+    check: ExclusionCheck,
+    effective: bool,
+) -> ExclusionResult {
     ExclusionResult {
         exclusion: match number {
             1 => ExclusionId::E1,
@@ -1103,7 +1119,10 @@ fn devices_of(sample: &mut Sample, plant: &Plant, elements: &[ElementResult]) ->
         device.element_ids.push(element.element_id.clone());
         if element.enabled {
             let rank = |status| WORST_FIRST.iter().position(|known| *known == status);
-            if device.status.is_none_or(|worst| rank(element.status) < rank(worst)) {
+            if device
+                .status
+                .is_none_or(|worst| rank(element.status) < rank(worst))
+            {
                 device.status = Some(element.status);
             }
             if rests_on_override(element) {
@@ -1169,7 +1188,10 @@ fn case(
             DiagnosticCode::EngineNotImplemented,
         )],
     };
-    evaluation.diagnostics.iter_mut().for_each(|entry| entry.at = None);
+    evaluation
+        .diagnostics
+        .iter_mut()
+        .for_each(|entry| entry.at = None);
     project.confirmation = Some(Confirmation {
         by: s("C. Confirmer"),
         date: s("2026-12-21"),
@@ -1302,7 +1324,11 @@ fn multi_unit() -> Plant {
         reactive: Vec::new(),
         transformers: vec![("gsu1", TransformerRole::Gsu)],
         configurations: vec![
-            ("ctg1+ctg2+stg", "CTG1 + CTG2 + STG", vec!["ctg1", "ctg2", "stg"]),
+            (
+                "ctg1+ctg2+stg",
+                "CTG1 + CTG2 + STG",
+                vec!["ctg1", "ctg2", "stg"],
+            ),
             ("ctg1+stg", "CTG1 + STG", vec!["ctg1", "stg"]),
             ("ctg1", "CTG1", vec!["ctg1"]),
         ],
@@ -1362,9 +1388,16 @@ pub(crate) fn multi_unit_plant() -> Case {
                 element.basis.push(key);
                 element
             }
-            StatusCode::MeetsNoOption => {
-                evaluated(sample, &plant, device, &id, &label, OVERCURRENT, code, &not_met)
-            }
+            StatusCode::MeetsNoOption => evaluated(
+                sample,
+                &plant,
+                device,
+                &id,
+                &label,
+                OVERCURRENT,
+                code,
+                &not_met,
+            ),
             StatusCode::InputsMissing => {
                 let mut element = evaluated(
                     sample,
@@ -1494,8 +1527,11 @@ pub(crate) fn multi_unit_plant() -> Case {
             }
             StatusCode::OwnEvaluation => {
                 let mut element = bare(sample, device, &id, &label, DISTANCE, code);
-                element.not_supported =
-                    vec![not_supported(sample, NotSupportedCode::SharedUatFeeder, false)];
+                element.not_supported = vec![not_supported(
+                    sample,
+                    NotSupportedCode::SharedUatFeeder,
+                    false,
+                )];
                 element.override_result = Some(determination(
                     sample,
                     OverrideKind::OwnEvaluation,
@@ -1555,7 +1591,9 @@ pub(crate) fn multi_unit_plant() -> Case {
         )
     });
     by_override.tcc_plot = Some(tcc_plot("by-override"));
-    by_override.basis.push(s("assumption:row-of-another-relay-type"));
+    by_override
+        .basis
+        .push(s("assumption:row-of-another-relay-type"));
 
     // An exclusion that holds only with the values of an override:
     // "Excluded (override)".
@@ -1594,7 +1632,11 @@ pub(crate) fn multi_unit_plant() -> Case {
     );
     set_aside.exclusion = Some(exclusion(sample, 1, ExclusionCheck::Failed, false));
 
-    for (element, with_claim) in [(&mut by_override, false), (&mut excluded, true), (&mut set_aside, true)] {
+    for (element, with_claim) in [
+        (&mut by_override, false),
+        (&mut excluded, true),
+        (&mut set_aside, true),
+    ] {
         if element.override_result.is_some() {
             let key = format!("override:{}", element.element_id);
             determinations.push(user_entry(
@@ -1962,5 +2004,12 @@ pub(crate) fn plant_with(count: usize) -> Case {
         .collect();
     let basis = common_record(sample, false);
     let configurations = generated(sample, &plant);
-    case("many elements", sample, &plant, elements, basis, configurations)
+    case(
+        "many elements",
+        sample,
+        &plant,
+        elements,
+        basis,
+        configurations,
+    )
 }

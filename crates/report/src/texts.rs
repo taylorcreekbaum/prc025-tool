@@ -165,7 +165,11 @@ pub(crate) fn roll_up(status: Option<Status>, by_override: u32) -> String {
     if by_override == 0 {
         status_word(status).to_string()
     } else {
-        format!("{}, {} by override", status_word(status), whole(by_override))
+        format!(
+            "{}, {} by override",
+            status_word(status),
+            whole(by_override)
+        )
     }
 }
 
@@ -773,7 +777,8 @@ pub(crate) const RX_DIAGRAM: &str = "R-X diagram";
 pub(crate) const TIME_CURRENT_DIAGRAM: &str = "Time-current diagram";
 pub(crate) const DETERMINATION_OF_THE_USER: &str = "Determination of the user";
 pub(crate) const FIELD: &str = "Field";
-pub(crate) const OVERRIDE_COLUMNS: &[&str] = &[FIELD, DETERMINED_BY_THE_TOOL, SET_BY_THE_USER, RATIO];
+pub(crate) const OVERRIDE_COLUMNS: &[&str] =
+    &[FIELD, DETERMINED_BY_THE_TOOL, SET_BY_THE_USER, RATIO];
 pub(crate) const KIND_OF_THE_OVERRIDE: &str = "Kind of the override";
 pub(crate) const STATEMENT_OF_THE_USER: &str = "Statement of the user";
 pub(crate) const ENTERS_EVERY_QUANTITY: &str = "enters every quantity of the limit";

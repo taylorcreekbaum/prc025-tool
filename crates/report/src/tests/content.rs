@@ -20,12 +20,12 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use crate::samples::{
-    asynchronous_plant, cases, hybrid_plant, multi_unit_plant, plant_with,
-    single_synchronous_unit, Case,
+    asynchronous_plant, cases, hybrid_plant, multi_unit_plant, plant_with, single_synchronous_unit,
+    Case,
 };
 use crate::{
-    build_recommendations, build_report, build_report_json, ReportAssets, ReportBlock,
-    ReportError, ReportField, ReportModel, ReportSection, ReportSectionKind,
+    build_recommendations, build_report, build_report_json, ReportAssets, ReportBlock, ReportError,
+    ReportField, ReportModel, ReportSection, ReportSectionKind,
 };
 
 fn report(case: &Case) -> ReportModel {
@@ -113,9 +113,8 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
     assert!(options().any(|option| option.restraint.is_some()));
     assert!(options().any(|option| option.characteristic.is_some()));
     assert!(options().any(|option| option.least_restrictive));
-    assert!(options().any(|option| {
-        (option.configurations.iter()).any(|outcome| !outcome.calculated)
-    }));
+    assert!(options()
+        .any(|option| { (option.configurations.iter()).any(|outcome| !outcome.calculated) }));
     // Settings whose programmed and installed ratios differ, with the two
     // primary values apart.
     assert!(elements.iter().any(|element| {
@@ -125,7 +124,11 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
     }));
     // Exclusions: verified, claimed and not verified, set aside, and one
     // that names a supervised element.
-    let claims = || elements.iter().filter_map(|element| element.exclusion.as_ref());
+    let claims = || {
+        elements
+            .iter()
+            .filter_map(|element| element.exclusion.as_ref())
+    };
     assert!(claims().any(|claim| claim.check == ExclusionCheck::Verified && claim.effective));
     assert!(claims().any(|claim| claim.check == ExclusionCheck::NotCheckable && claim.effective));
     assert!(claims().any(|claim| claim.check == ExclusionCheck::Failed && !claim.effective));
@@ -136,7 +139,11 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
     );
     // Overrides of every kind, each beside what the tool determines
     // without it; one with every field.
-    let overrides = || elements.iter().filter_map(|element| element.override_result.as_ref());
+    let overrides = || {
+        elements
+            .iter()
+            .filter_map(|element| element.override_result.as_ref())
+    };
     for kind in [
         OverrideKind::Calculation,
         OverrideKind::NotSubject,
@@ -151,7 +158,11 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
     // Extends Table 1, not supported (open and lifted), a disabled
     // element, a unit auxiliary transformer, a trip unit.
     assert!(elements.iter().any(|element| element.extends_table1));
-    let reasons = || elements.iter().flat_map(|element| element.not_supported.iter());
+    let reasons = || {
+        elements
+            .iter()
+            .flat_map(|element| element.not_supported.iter())
+    };
     assert!(reasons().any(|reason| reason.lifted));
     assert!(reasons().any(|reason| !reason.lifted));
     assert!(elements.iter().any(|element| !element.enabled));
@@ -196,12 +207,12 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
     assert!(entries().any(|entry| entry.extends_table1));
     assert!(entries().any(|entry| entry.note.as_ref().is_some_and(|note| note.current)));
     assert!(entries().any(|entry| entry.note.as_ref().is_some_and(|note| !note.current)));
-    assert!(cases.iter().any(|case| case.evaluation.orphan_notes.len() > 1));
+    assert!(cases
+        .iter()
+        .any(|case| case.evaluation.orphan_notes.len() > 1));
     // Configurations: a dependence, a state that is not evaluated, a Real
     // Power entered by the user.
-    let groups = || {
-        (cases.iter()).flat_map(|case| case.evaluation.configurations.groups.iter())
-    };
+    let groups = || (cases.iter()).flat_map(|case| case.evaluation.configurations.groups.iter());
     assert!(cases
         .iter()
         .any(|case| !case.evaluation.configurations.dependences.is_empty()));
@@ -212,9 +223,9 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
     // Both kinds of plot data, of an element and of a device.
     assert!(elements.iter().any(|element| element.rx_plot.is_some()));
     assert!(elements.iter().any(|element| element.tcc_plot.is_some()));
-    assert!(cases.iter().all(|case| {
-        (case.evaluation.devices.iter()).any(|device| device.tcc_plot.is_some())
-    }));
+    assert!(cases
+        .iter()
+        .all(|case| { (case.evaluation.devices.iter()).any(|device| device.tcc_plot.is_some()) }));
     // Every kind of plant, and a synchronous, an asynchronous and a
     // reactive unit behind an element.
     let kinds: Vec<String> = (cases.iter())
@@ -223,7 +234,10 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
             format!("{:?}", generation.generation_type)
         })
         .collect();
-    assert_eq!(kinds, ["Synchronous", "Synchronous", "Asynchronous", "Hybrid"]);
+    assert_eq!(
+        kinds,
+        ["Synchronous", "Synchronous", "Asynchronous", "Hybrid"]
+    );
     assert!(cases[1].evaluation.elements[0].configurations.len() > 2);
     // The texts that stand in one place are unique, so that a count of
     // one in a document means one place.
@@ -239,10 +253,13 @@ fn the_evaluations_of_the_tests_hold_what_the_report_prints() {
             .filter(|(_, times)| **times > 1)
             .map(|(text, _)| text.as_str())
             // A note that is current was written for the present state,
-            // and an input that two elements used has one reference.
+            // an input that two elements used has one reference, and the
+            // missing inputs of an option are among those of its element.
             .filter(|text| {
                 !text.starts_with("State of the entry")
                     && !text.starts_with("Reference of the entered Real Power")
+                    && !text.starts_with("What is expected there")
+                    && !text.starts_with("What is missing")
             })
             .collect();
         assert!(repeated.is_empty(), "{}: {repeated:?}", case.name);
@@ -387,17 +404,12 @@ enum Placed {
 /// Where the report has no text for a part of an evaluation, and why.
 const NOT_PRINTED_PARTS: &[&str] = &[
     // Addresses of inputs for the interface (architecture 19).
-    "at",
-    "related",
-    // Plot data: carried whole in a plot block and drawn (17.5).
-    "rxPlot",
-    "tccPlot",
-    // Roll-ups of the diagram for the interface (17.2).
+    "at", "related", // Plot data: carried whole in a plot block and drawn (17.5).
+    "rxPlot", "tccPlot", // Roll-ups of the diagram for the interface (17.2).
     "nodes",
     // The echo of the choices as entered: the option in effect is in the
     // entries of group 1 (result contract, `Evaluation.study`).
-    "study",
-    // Whole numbers: the headline has a test of its own.
+    "study", // Whole numbers: the headline has a test of its own.
     "summary",
 ];
 
@@ -502,16 +514,17 @@ fn in_full(entry: &prc025_engine::result::BasisEntry) -> bool {
 /// beside the status text in the summary (architecture 21.1, status
 /// texts, rule 2).
 fn beside_the_status(element: &ElementResult) -> bool {
-    element.override_result.as_ref().is_some_and(|over| {
-        match (element.status, over.kind) {
+    element
+        .override_result
+        .as_ref()
+        .is_some_and(|over| match (element.status, over.kind) {
             (Status::NotApplicable, OverrideKind::NotSubject) => true,
             (Status::EntityEvaluated, OverrideKind::OwnEvaluation) => true,
             (Status::NotApplicable | Status::Excluded, OverrideKind::Calculation) => {
                 over.without_override.status != element.status
             }
             _ => false,
-        }
-    })
+        })
 }
 
 /// The content table of architecture 21.1, read for one text of an
@@ -577,8 +590,8 @@ fn placed(evaluation: &Evaluation, leaf: &Leaf) -> Placed {
         // the location (content table, "Per element").
         "elements.overrideResult.fields.entered" => {
             let element = &evaluation.elements[leaf.at[0]];
-            let field = (element.override_result.as_ref())
-                .map(|over| over.fields[leaf.at[1]].field);
+            let field =
+                (element.override_result.as_ref()).map(|over| over.fields[leaf.at[1]].field);
             Placed::Times(1 + usize::from(field == Some(OverrideField::Application)))
         }
         // The margin of the run without the override: with the element,
@@ -695,7 +708,10 @@ fn enumerated_values_and_whole_numbers_are_printed_as_the_contract_writes_them()
     assert_eq!(states, ["missingInputs", "invalidInputs", "notAvailable"]);
 
     let by_override = section(&model, "element-by-override");
-    assert_eq!(value(by_override, "Kind of the override"), Some("calculation"));
+    assert_eq!(
+        value(by_override, "Kind of the override"),
+        Some("calculation")
+    );
     assert_eq!(
         value(by_override, "Mark"),
         Some("extends Table 1"),
@@ -719,7 +735,10 @@ fn enumerated_values_and_whole_numbers_are_printed_as_the_contract_writes_them()
     let pair = section(&hybrid, "element-e51h");
     let resources = rows(pair, "Asynchronous resources: ratings");
     assert_eq!(resources[0][2], "48");
-    assert_eq!(value(pair, "Reactive devices"), Some("part of the criterion"));
+    assert_eq!(
+        value(pair, "Reactive devices"),
+        Some("part of the criterion")
+    );
     // A pair of options has its two rows of Table 1, the synchronous first.
     let table_1: Vec<(&str, &str)> = (rows(pair, "Rows of Table 1 applied").iter())
         .map(|row| (row[0].as_str(), row[1].as_str()))
@@ -816,7 +835,10 @@ fn pieces(literal: &str) -> Vec<String> {
 /// The fixed texts of the crate: every string of `texts.rs`.
 fn fixed_texts() -> Vec<String> {
     let (_, literals) = code_and_literals(&source("texts.rs"));
-    literals.iter().flat_map(|literal| pieces(literal)).collect()
+    literals
+        .iter()
+        .flat_map(|literal| pieces(literal))
+        .collect()
 }
 
 /// Whether a text is made of these sources, one after the other, with
@@ -840,6 +862,61 @@ fn made_of(text: &str, sources: &BTreeMap<u8, Vec<&str>>) -> bool {
     reached[text.len()]
 }
 
+/// The texts a document of a case may be made of: those of the
+/// evaluation (its whole numbers among them), of the catalogue, the names
+/// of the nodes of the project, the name and the date of the confirmation
+/// record, the version of the report and the fixed texts of the crate.
+fn sources_of(case: &Case, fixed: &[String], catalogue: &[String]) -> BTreeSet<String> {
+    let mut texts: BTreeSet<String> = fixed.iter().chain(catalogue).cloned().collect();
+    texts.extend(
+        leaves(&serde_json::to_value(&case.evaluation).unwrap())
+            .into_iter()
+            .map(|leaf| leaf.text),
+    );
+    texts.extend(case.project.nodes.iter().map(|node| node.name.clone()));
+    if let Some(confirmation) = &case.project.confirmation {
+        texts.extend([confirmation.by.clone(), confirmation.date.clone()]);
+    }
+    texts.insert(crate::version().to_string());
+    texts.remove("");
+    texts
+}
+
+/// The texts of a document that are none of these sources and not made
+/// of them one after the other, and the number of texts read.
+fn without_a_source(model: &ReportModel, texts: &BTreeSet<String>) -> (usize, Vec<String>) {
+    let mut by_first_byte: BTreeMap<u8, Vec<&str>> = BTreeMap::new();
+    for text in texts {
+        by_first_byte
+            .entry(text.as_bytes()[0])
+            .or_default()
+            .push(text);
+    }
+    let printed: BTreeSet<(String, String)> = leaves(&serde_json::to_value(model).unwrap())
+        .into_iter()
+        // The kinds of sections and blocks are the structure of the model
+        // and no text of a page; plot data and steps are carried whole.
+        .filter(|leaf| {
+            let last = leaf.keys.rsplit('.').next().unwrap_or_default();
+            !leaf.keys.ends_with('#') && !["kind", "type", "severity"].contains(&last)
+        })
+        .map(|leaf| (leaf.text, leaf.keys))
+        .collect();
+    let missing = (printed.iter())
+        .filter(|(text, _)| !texts.contains(text) && !made_of(text, &by_first_byte))
+        .map(|(text, keys)| format!("`{text}` ({keys})"))
+        .collect();
+    (printed.len(), missing)
+}
+
+/// The texts of the catalogue.
+fn catalogue_texts() -> Vec<String> {
+    (leaves(&serde_json::to_value(catalog()).unwrap()).into_iter())
+        .filter(|leaf| !leaf.keys.ends_with('#'))
+        .map(|leaf| leaf.text)
+        .collect()
+}
+
 /// Architecture 21.1, item 2: a document holds texts of the evaluation,
 /// the fixed texts of the rules and of the catalogue, the name and the
 /// date of the confirmation record, and nothing else.
@@ -852,50 +929,20 @@ fn made_of(text: &str, sources: &BTreeMap<u8, Vec<&str>>) -> bool {
 #[test]
 fn every_text_of_a_document_has_its_source() {
     let fixed = fixed_texts();
-    let catalogue = serde_json::to_value(catalog()).unwrap();
+    let catalogue = catalogue_texts();
     for case in cases() {
-        let mut texts: BTreeSet<String> = fixed.iter().cloned().collect();
-        texts.extend(
-            leaves(&serde_json::to_value(&case.evaluation).unwrap())
-                .into_iter()
-                .map(|leaf| leaf.text),
-        );
-        texts.extend(
-            (leaves(&catalogue).into_iter())
-                .filter(|leaf| !leaf.keys.ends_with('#'))
-                .map(|leaf| leaf.text),
-        );
-        texts.extend(case.project.nodes.iter().map(|node| node.name.clone()));
-        let confirmation = case.project.confirmation.as_ref().unwrap();
-        texts.extend([confirmation.by.clone(), confirmation.date.clone()]);
-        texts.insert(crate::version().to_string());
-        texts.remove("");
-        let mut sources: BTreeMap<u8, Vec<&str>> = BTreeMap::new();
-        for text in &texts {
-            sources.entry(text.as_bytes()[0]).or_default().push(text);
-        }
+        let texts = sources_of(&case, &fixed, &catalogue);
         for model in [report(&case), recommendations(&case)] {
-            let mut checked = 0;
-            for leaf in leaves(&serde_json::to_value(&model).unwrap()) {
-                // The kinds of sections and blocks are the structure of the
-                // model and no text of a page.
-                let last = leaf.keys.rsplit('.').next().unwrap_or_default();
-                if leaf.keys.ends_with('#') || ["kind", "type", "severity"].contains(&last) {
-                    continue;
-                }
-                checked += 1;
-                assert!(
-                    texts.contains(&leaf.text) || made_of(&leaf.text, &sources),
-                    "{}, {}: `{}` ({}) has no source",
-                    case.name,
-                    model.title,
-                    leaf.text,
-                    leaf.keys
-                );
-            }
+            let (read, missing) = without_a_source(&model, &texts);
+            assert!(
+                missing.is_empty(),
+                "{}, {}: no source for {missing:?}",
+                case.name,
+                model.title
+            );
             // The walk is not empty: the shortest document of the tests,
             // "Recommendations" without an entry, has some twenty texts.
-            assert!(checked > 15, "{}: {checked}", case.name);
+            assert!(read > 15, "{}: {read}", case.name);
         }
     }
     // The check is not empty: a word of no source is found.
@@ -903,6 +950,294 @@ fn every_text_of_a_document_has_its_source() {
     assert!(made_of("Compliant, Compliant", &sources));
     assert!(!made_of("Compliant, fully", &sources));
     assert!(!made_of("Compliant 2", &sources));
+    let mut model = report(&single_synchronous_unit());
+    model.sections[0].title = "Fully compliant".to_string();
+    let texts = sources_of(&single_synchronous_unit(), &fixed, &catalogue);
+    assert_eq!(
+        without_a_source(&model, &texts).1,
+        ["`Fully compliant` (sections.title)"]
+    );
+}
+
+/// The cases of the engine (`crates/engine/tests/fixtures/cases`): the
+/// projects the engine is tested with, each read and evaluated through
+/// the public functions of the engine and its plant information
+/// confirmed.
+fn cases_of_the_engine() -> Vec<Case> {
+    let directory =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/fixtures/cases");
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&directory)
+        .unwrap_or_else(|e| panic!("{}: {e}", directory.display()))
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect();
+    files.sort();
+    (files.iter())
+        .map(|path| {
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let text = std::fs::read_to_string(path).unwrap();
+            let case: Value = serde_json::from_str(&text).unwrap();
+            let mut project = prc025_engine::parse_project(&case["project"].to_string())
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
+            let evaluation = evaluate(&project);
+            project.confirmation = Some(prc025_engine::model::Confirmation {
+                by: "C. Confirmer".to_string(),
+                date: "2026-12-21".to_string(),
+                fingerprint: evaluation.input_fingerprint.clone(),
+                engine_version: evaluation.engine_version.clone(),
+                states: Vec::new(),
+            });
+            Case {
+                name: Box::leak(name.into_boxed_str()),
+                project,
+                evaluation,
+            }
+        })
+        .collect()
+}
+
+/// The evaluations that the engine itself returns give both documents,
+/// with every part, every text of the evaluation and no text without a
+/// source (architecture 21.1 and 21.4). The evaluations of `samples` are
+/// built by hand; these show that the report reads what the engine
+/// writes.
+///
+/// Fails when a builder refuses or panics on an evaluation of the engine,
+/// when a part of the report is missing or out of its order, when a text
+/// of such an evaluation that the content table places is printed
+/// nowhere, when a text of a document has no source, when an element
+/// that is non-compliant has no entry in "Recommendations" or another
+/// element has one, and when the cases no longer hold elements of several
+/// statuses, overrides and exclusions.
+#[test]
+fn evaluations_of_the_engine_give_both_documents() {
+    let fixed = fixed_texts();
+    let catalogue = catalogue_texts();
+    let cases = cases_of_the_engine();
+    let mut statuses = BTreeSet::new();
+    let (mut elements, mut overrides, mut exclusions, mut entries) = (0, 0, 0, 0);
+    for case in &cases {
+        let evaluation = &case.evaluation;
+        let model = report(case);
+        well_formed(&model, evaluation);
+        in_the_order_of_the_table(&model, evaluation, false);
+        let printed = printed_texts(&model);
+        for leaf in leaves(&serde_json::to_value(evaluation).unwrap()) {
+            let placed = placed(evaluation, &leaf);
+            if leaf.text.trim().is_empty()
+                || placed == Placed::NotCounted
+                || placed == Placed::Times(0)
+            {
+                continue;
+            }
+            assert!(
+                printed.contains(leaf.text.trim()),
+                "{}: {} `{}` is not printed",
+                case.name,
+                leaf.keys,
+                leaf.text
+            );
+        }
+        let texts = sources_of(case, &fixed, &catalogue);
+        let document = recommendations(case);
+        well_formed(&document, evaluation);
+        for model in [&model, &document] {
+            let (_, missing) = without_a_source(model, &texts);
+            assert!(
+                missing.is_empty(),
+                "{}, {}: no source for {missing:?}",
+                case.name,
+                model.title
+            );
+        }
+        let non_compliant: Vec<&str> = (evaluation.elements.iter())
+            .filter(|element| element.enabled && element.status == Status::NonCompliant)
+            .map(|element| element.element_id.as_str())
+            .collect();
+        let with_an_entry: Vec<&str> = (document.sections.iter())
+            .filter_map(|section| section.element_id.as_deref())
+            .collect();
+        assert_eq!(with_an_entry, non_compliant, "{}", case.name);
+        entries += non_compliant.len();
+        for element in &evaluation.elements {
+            elements += 1;
+            statuses.insert(format!("{:?}", element.status));
+            overrides += usize::from(element.override_result.is_some());
+            exclusions += usize::from(element.exclusion.is_some());
+        }
+    }
+    // The cases are there. What they hold of elements is counted so that
+    // a reader of a failure sees what was read; the engine of this
+    // revision evaluates no element, and the check then covers the basis
+    // record, the configurations and the diagnostics.
+    assert!(cases.len() > 20, "{} cases", cases.len());
+    let entries_of_the_record: usize = (cases.iter()).map(|case| case.evaluation.basis.len()).sum();
+    assert!(
+        entries_of_the_record > 1000,
+        "{entries_of_the_record} entries, {elements} elements, {statuses:?}, \
+         {overrides} overrides, {exclusions} exclusions, {entries} entries of Recommendations"
+    );
+}
+
+/// What the engine writes for an assumption of the user without an
+/// author and for notes of the user is printed as the rules say
+/// (architecture 21.1, groups 1, 5 and 8; 22.4): the project is evaluated
+/// by the engine, not built by hand, so that the report reads the record
+/// and the diagnostic as the engine writes them.
+///
+/// Fails when the engine's diagnostic for an incomplete assumption no
+/// longer marks the assumption in the report, when a complete assumption
+/// is marked, when a note written for the present state of a choice is
+/// not printed under "User's wording", when a note written for another
+/// state is printed as current or is missing from group 8, and when a
+/// note for an entry that is not in the record is not printed as an
+/// orphan.
+#[test]
+fn the_record_of_the_engine_is_printed_as_the_engine_writes_it() {
+    use prc025_engine::model::{BasisNote, Confirmation, UserAssumption};
+
+    let mut project = new_project();
+    let choices: Vec<(String, String, String)> = (evaluate(&project).basis.iter())
+        .filter(|entry| entry.kind == BasisKind::Choice)
+        .map(|entry| (entry.key.clone(), entry.title.clone(), entry.state.clone()))
+        .collect();
+    let (current, stale) = (&choices[0], &choices[1]);
+    let assumption = |id: &str, by: &str| UserAssumption {
+        id: id.to_string(),
+        title: format!("Assumption {id}"),
+        statement: format!("Statement of the assumption {id}."),
+        applies_to: Vec::new(),
+        reference: format!("Reference {id}"),
+        by: by.to_string(),
+        date: "2026-01-15".to_string(),
+    };
+    project.assumptions = vec![assumption("ua-1", ""), assumption("ua-10", "B. Author")];
+    let note = |entry: &str, text: &str, written_for: &str| BasisNote {
+        entry: entry.to_string(),
+        text: text.to_string(),
+        written_for: written_for.to_string(),
+        by: "B. Author".to_string(),
+        date: "2026-02-01".to_string(),
+    };
+    project.basis_notes = vec![
+        note(&current.0, "Wording for the present state.", &current.2),
+        note(
+            &stale.0,
+            "Wording for an earlier state.",
+            "an earlier state",
+        ),
+        note(
+            "assumption:not-in-the-record",
+            "Wording without an entry.",
+            "a state",
+        ),
+    ];
+    let evaluation = evaluate(&project);
+    project.confirmation = Some(Confirmation {
+        by: "C. Confirmer".to_string(),
+        date: "2026-12-21".to_string(),
+        fingerprint: evaluation.input_fingerprint.clone(),
+        engine_version: evaluation.engine_version.clone(),
+        states: Vec::new(),
+    });
+    let case = Case {
+        name: "record of the engine",
+        project,
+        evaluation,
+    };
+    let model = report(&case);
+    well_formed(&model, &case.evaluation);
+    let blocks_of = |id: &str| -> Vec<Vec<(String, String)>> {
+        (section(&model, id).blocks.iter())
+            .filter_map(|block| match block {
+                ReportBlock::Fields { rows } => Some(
+                    (rows.iter())
+                        .map(|row| (row.label.clone(), row.value.clone()))
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .collect()
+    };
+    let of = |rows: &[(String, String)], label: &str| -> Option<String> {
+        (rows.iter())
+            .find(|(found, _)| found == label)
+            .map(|(_, value)| value.clone())
+    };
+    // Group 5: the first assumption has no author.
+    let assumptions = blocks_of("basis-assumptions-of-the-user");
+    assert_eq!(assumptions.len(), 2);
+    assert_eq!(of(&assumptions[0], "Mark").as_deref(), Some("incomplete"));
+    assert_eq!(of(&assumptions[1], "Mark"), None);
+    assert_eq!(
+        of(&assumptions[1], "Statement").as_deref(),
+        Some("Statement of the assumption ua-10.")
+    );
+    assert_eq!(of(&assumptions[1], "Author").as_deref(), Some("B. Author"));
+    assert_eq!(
+        of(&assumptions[1], "Set by").as_deref(),
+        Some("selected by the user")
+    );
+    assert_eq!(
+        of(&assumptions[1], "Origin").as_deref(),
+        Some("choice of the user")
+    );
+    // Group 1: the two notes with their choices.
+    let choices = blocks_of("basis-compliance-choices");
+    let with = |title: &str| {
+        (choices.iter())
+            .find(|rows| of(rows, "Entry").as_deref() == Some(title))
+            .unwrap_or_else(|| panic!("no choice {title}"))
+    };
+    assert_eq!(
+        of(with(&current.1), "User's wording").as_deref(),
+        Some("Wording for the present state.")
+    );
+    assert_eq!(of(with(&stale.1), "User's wording"), None);
+    assert_eq!(
+        of(
+            with(&stale.1),
+            "User's wording, written for: an earlier state"
+        )
+        .as_deref(),
+        Some("Wording for an earlier state.")
+    );
+    // Group 8: the stale note with the present state, and the orphan.
+    let notes = blocks_of("basis-stale-and-orphan-notes");
+    assert_eq!(notes.len(), 2);
+    assert_eq!(of(&notes[0], "Entry"), Some(stale.1.clone()));
+    assert_eq!(
+        of(&notes[0], "Present state of the entry"),
+        Some(stale.2.clone())
+    );
+    assert_eq!(
+        of(&notes[1], "Entry no longer in effect").as_deref(),
+        Some("assumption:not-in-the-record")
+    );
+    assert_eq!(
+        of(&notes[1], "User's wording").as_deref(),
+        Some("Wording without an entry.")
+    );
+    // The diagnostics of the engine on the two are in their section.
+    let diagnostics: Vec<&str> = notices(section(&model, "diagnostics-of-the-study"))
+        .into_iter()
+        .map(|(_, text)| text)
+        .collect();
+    assert!(
+        diagnostics
+            .iter()
+            .any(|text| text.starts_with("user-assumption-incomplete: ")),
+        "{diagnostics:?}"
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|text| text.starts_with("basis-note-stale: ")),
+        "{diagnostics:?}"
+    );
 }
 
 /// The builders word nothing (architecture 21.1, items 1 and 2): every
@@ -943,11 +1278,42 @@ fn no_number_is_computed_or_formatted() {
     // typesetter.
     let not_read = ["assets.rs", "typst_world.rs"];
     let forbidden_code = [
-        "f64", "f32", " as u8", " as u16", " as u32", " as u64", " as usize", " as i32",
-        " as i64", " + ", " - ", " * ", " / ", " % ", "+=", "-=", "*=", "/=", "%=", ".round(",
-        ".floor(", ".ceil(", ".trunc(", ".abs(", ".powi(", ".powf(", ".sqrt(", ".sum(",
-        ".product(", ".count()", ".len()", ".current_a", ".time_s", ".secondary_per_primary",
-        ".points", "parse::<",
+        "f64",
+        "f32",
+        " as u8",
+        " as u16",
+        " as u32",
+        " as u64",
+        " as usize",
+        " as i32",
+        " as i64",
+        " + ",
+        " - ",
+        " * ",
+        " / ",
+        " % ",
+        "+=",
+        "-=",
+        "*=",
+        "/=",
+        "%=",
+        ".round(",
+        ".floor(",
+        ".ceil(",
+        ".trunc(",
+        ".abs(",
+        ".powi(",
+        ".powf(",
+        ".sqrt(",
+        ".sum(",
+        ".product(",
+        ".count()",
+        ".len()",
+        ".current_a",
+        ".time_s",
+        ".secondary_per_primary",
+        ".points",
+        "parse::<",
     ];
     let mut read = 0;
     for file in source_files() {
@@ -1015,7 +1381,10 @@ const BEFORE_THE_ELEMENTS: [(ReportSectionKind, &str); 11] = [
 const AFTER_THE_ELEMENTS: [(ReportSectionKind, &str); 4] = [
     (ReportSectionKind::Exclusions, "Exclusions"),
     (ReportSectionKind::Diagnostics, "Diagnostics of the study"),
-    (ReportSectionKind::Diagnostics, "Diagnostics of the elements"),
+    (
+        ReportSectionKind::Diagnostics,
+        "Diagnostics of the elements",
+    ),
     (ReportSectionKind::Diagnostics, "Missing inputs"),
 ];
 
@@ -1066,7 +1435,11 @@ fn in_the_order_of_the_table(model: &ReportModel, evaluation: &Evaluation, diagr
     if diagram {
         expected.insert(
             2,
-            (ReportSectionKind::Diagram, "One-line diagram".to_string(), None),
+            (
+                ReportSectionKind::Diagram,
+                "One-line diagram".to_string(),
+                None,
+            ),
         );
     }
     expected.extend(evaluation.elements.iter().map(|element| {
@@ -1149,12 +1522,13 @@ fn an_evaluation_of_any_size_gives_both_documents() {
     evaluation.basis.clear();
     evaluation.diagnostics.clear();
     evaluation.configurations = Default::default();
-    project.confirmation = single_synchronous_unit().project.confirmation.map(|record| {
-        prc025_engine::model::Confirmation {
+    project.confirmation = single_synchronous_unit()
+        .project
+        .confirmation
+        .map(|record| prc025_engine::model::Confirmation {
             fingerprint: evaluation.input_fingerprint.clone(),
             ..record
-        }
-    });
+        });
     let empty = Case {
         name: "nothing in it",
         project,
@@ -1349,7 +1723,10 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
             .find(|element| element.element_id == id)
             .unwrap();
         let over = element.override_result.as_ref().unwrap();
-        over.without_override.margin_percent.clone().map(|margin| margin.text)
+        over.without_override
+            .margin_percent
+            .clone()
+            .map(|margin| margin.text)
     };
     let expected: [(&str, &str, &str, String); 12] = [
         ("Element 0", "Compliant", "", String::new()),
@@ -1411,7 +1788,13 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
     assert_eq!(value(page, "Status"), Some("Compliant (override)"));
     assert_eq!(
         value(page, "determined by the tool"),
-        Some(format!("Non-compliant, Option 1b, margin {}", without("by-override").unwrap()).as_str())
+        Some(
+            format!(
+                "Non-compliant, Option 1b, margin {}",
+                without("by-override").unwrap()
+            )
+            .as_str()
+        )
     );
     let page = section(&model, "element-code-own-evaluation");
     assert_eq!(value(page, "Status"), Some("Evaluated by the user"));
@@ -1444,7 +1827,10 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
         })
         .collect();
     assert_eq!(roll_ups, expected);
-    assert!(roll_ups.contains(&"Non-compliant, 2 by override"), "{roll_ups:?}");
+    assert!(
+        roll_ups.contains(&"Non-compliant, 2 by override"),
+        "{roll_ups:?}"
+    );
     assert!(roll_ups.contains(&"Excluded"), "{roll_ups:?}");
 }
 
@@ -1528,10 +1914,19 @@ fn the_basis_of_the_study_prints_the_record_in_its_eight_groups() {
     };
     assert_eq!(of(first, "Mark").as_deref(), Some("extends Table 1"));
     assert_eq!(of(first, "Statement"), Some(extends.statement.clone()));
-    assert_eq!(of(first, "Set by").as_deref(), Some("default of the software"));
-    assert_eq!(of(first, "Origin").as_deref(), Some("engineering judgement"));
+    assert_eq!(
+        of(first, "Set by").as_deref(),
+        Some("default of the software")
+    );
+    assert_eq!(
+        of(first, "Origin").as_deref(),
+        Some("engineering judgement")
+    );
     assert_eq!(of(first, "Effect").as_deref(), Some("conservative"));
-    assert_eq!(of(first, "Applies to").as_deref(), Some("Relay 12 Element by override"));
+    assert_eq!(
+        of(first, "Applies to").as_deref(),
+        Some("Relay 12 Element by override")
+    );
     // A stale note: under what it was written for, never as current, and
     // again in group 8 with the present state.
     let stale = extends.note.as_ref().unwrap();
@@ -1560,7 +1955,10 @@ fn the_basis_of_the_study_prints_the_record_in_its_eight_groups() {
         let ReportBlock::Fields { rows } = block else {
             panic!("{block:?}")
         };
-        assert_eq!(of(rows, "Entry no longer in effect"), Some(orphan.entry.clone()));
+        assert_eq!(
+            of(rows, "Entry no longer in effect"),
+            Some(orphan.entry.clone())
+        );
         assert_eq!(of(rows, "User's wording"), Some(orphan.text.clone()));
         assert_eq!(of(rows, "Written for"), Some(orphan.written_for.clone()));
     }
@@ -1575,17 +1973,22 @@ fn the_basis_of_the_study_prints_the_record_in_its_eight_groups() {
     assert_eq!(value(choices, "Set by"), Some("default of the software"));
 
     // Group 5: the incomplete assumption carries the mark, the other none.
-    let marks: Vec<Option<String>> = (section(&model, "basis-assumptions-of-the-user").blocks.iter())
-        .map(|block| match block {
-            ReportBlock::Fields { rows } => of(rows, "Mark"),
-            other => panic!("{other:?}"),
-        })
-        .collect();
+    let marks: Vec<Option<String>> = (section(&model, "basis-assumptions-of-the-user")
+        .blocks
+        .iter())
+    .map(|block| match block {
+        ReportBlock::Fields { rows } => of(rows, "Mark"),
+        other => panic!("{other:?}"),
+    })
+    .collect();
     assert_eq!(marks, [None, Some("incomplete".to_string())]);
 
     // Group 2: the whole list of the configurations.
     let configurations = section(&model, "basis-operating-configurations");
-    assert_eq!(value(configurations, "Set by"), Some("selected by the user"));
+    assert_eq!(
+        value(configurations, "Set by"),
+        Some("selected by the user")
+    );
     assert_eq!(
         rows(configurations, "Unit dependences"),
         [&vec!["STG".to_string(), "CTG1, CTG2".to_string()]]
@@ -1599,7 +2002,12 @@ fn the_basis_of_the_study_prints_the_record_in_its_eight_groups() {
     assert_eq!(states[0][..3], ["CTG1 + CTG2 + STG", "CTG1, CTG2, STG", ""]);
     assert_eq!(
         states[3][..],
-        ["CTG2", "CTG2", "not evaluated", group.states[3].reason.as_str()]
+        [
+            "CTG2",
+            "CTG2",
+            "not evaluated",
+            group.states[3].reason.as_str()
+        ]
     );
     let real_power = rows(
         configurations,
@@ -1737,7 +2145,11 @@ fn the_page_of_an_element_names_the_basis_it_rests_on() {
             .unwrap();
         assert_eq!(row[0], entry.title);
         let full = key == "configurations" || key == "assumption:row-of-another-relay-type";
-        assert_eq!(row[2], if full { entry.statement.as_str() } else { "" }, "{key}");
+        assert_eq!(
+            row[2],
+            if full { entry.statement.as_str() } else { "" },
+            "{key}"
+        );
         assert_eq!(
             row[1],
             if entry.extends_table1 {
@@ -1865,7 +2277,10 @@ fn diagnostics_and_missing_inputs_are_all_printed() {
         .collect();
     assert_eq!(found, expected);
     assert_eq!(
-        found.iter().map(|(severity, _)| *severity).collect::<Vec<_>>(),
+        found
+            .iter()
+            .map(|(severity, _)| *severity)
+            .collect::<Vec<_>>(),
         [
             Severity::Error,
             Severity::Warning,
@@ -1876,7 +2291,10 @@ fn diagnostics_and_missing_inputs_are_all_printed() {
     let of_elements = section(&model, "diagnostics-of-the-elements");
     assert_eq!(paragraphs(of_elements), ["Relay 12 Element 4"]);
     assert_eq!(
-        notices(of_elements).iter().map(|(severity, _)| *severity).collect::<Vec<_>>(),
+        notices(of_elements)
+            .iter()
+            .map(|(severity, _)| *severity)
+            .collect::<Vec<_>>(),
         [Severity::Error, Severity::Warning, Severity::Info]
     );
 
@@ -2004,7 +2422,10 @@ fn the_one_line_diagram_is_printed_or_refused() {
         "{\"diagramSvg\":\"<html/>\"}",
     )
     .unwrap_err();
-    assert!(error.starts_with("{\"invalidAssets\":\"the one-line diagram"), "{error}");
+    assert!(
+        error.starts_with("{\"invalidAssets\":\"the one-line diagram"),
+        "{error}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -2176,13 +2597,21 @@ fn an_entry_gives_the_limit_of_every_available_option_and_nothing_else() {
         [
             "4",
             "at most",
-            reach.options[0].limit.as_ref().unwrap().in_setting_unit.as_str()
+            reach.options[0]
+                .limit
+                .as_ref()
+                .unwrap()
+                .in_setting_unit
+                .as_str()
         ]
     );
     let extends = (evaluation.basis.iter())
         .find(|entry| entry.extends_table1)
         .unwrap();
-    assert_eq!(value(entry, &extends.title), Some(extends.statement.as_str()));
+    assert_eq!(
+        value(entry, &extends.title),
+        Some(extends.statement.as_str())
+    );
     assert!(rows(entry, "Requirements that are no single number").is_empty());
     assert!(!entry
         .blocks
@@ -2246,7 +2675,10 @@ fn an_entry_says_what_its_limits_rest_on() {
             Some(configurations.statement.as_str()),
             "{id}"
         );
-        let real_power = rows(entry, "Real Power entered by the user that the element used");
+        let real_power = rows(
+            entry,
+            "Real Power entered by the user that the element used",
+        );
         if id == "code-meets-no-option" {
             assert_eq!(
                 real_power,
@@ -2358,7 +2790,12 @@ fn a_model_serialises_to_the_generated_bindings() {
                 if let Some(severity) = block.get("severity").and_then(Value::as_str) {
                     assert!(severity_ts.contains(&format!("\"{severity}\"")));
                 }
-                for row in block.get("rows").and_then(Value::as_array).into_iter().flatten() {
+                for row in block
+                    .get("rows")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
                     if let Some(row) = row.as_object() {
                         for key in row.keys() {
                             assert!(declared(&field_ts, key), "ReportField.ts lacks {key}");

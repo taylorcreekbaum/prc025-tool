@@ -15,9 +15,15 @@ pub(crate) fn check_diagram(svg: &str) -> Result<(), String> {
         ("<foreignobject", "it holds a foreignObject"),
         ("<script", "it holds a script"),
         ("javascript:", "it holds a script"),
-        ("<!doctype", "it names a document type, which is an external reference"),
+        (
+            "<!doctype",
+            "it names a document type, which is an external reference",
+        ),
         ("<!entity", "it declares an entity"),
-        ("@import", "it imports a style sheet, which is an external reference"),
+        (
+            "@import",
+            "it imports a style sheet, which is an external reference",
+        ),
     ] {
         if text.contains(mark) {
             return Err(refused(reason));
@@ -119,8 +125,9 @@ fn tags(text: &str) -> impl Iterator<Item = &str> {
 fn has_event_handler(tag: &str) -> bool {
     tag.split_ascii_whitespace().skip(1).any(|attribute| {
         attribute.split_once('=').is_some_and(|(name, _)| {
-            name.strip_prefix("on")
-                .is_some_and(|event| !event.is_empty() && event.chars().all(|c| c.is_ascii_lowercase()))
+            name.strip_prefix("on").is_some_and(|event| {
+                !event.is_empty() && event.chars().all(|c| c.is_ascii_lowercase())
+            })
         })
     })
 }

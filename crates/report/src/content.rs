@@ -328,9 +328,7 @@ pub(crate) fn report(
     sections.push(determinations_per_element(&source));
     sections.push(elements_not_supported(&source));
     sections.push(stale_and_orphan_notes(&source));
-    sections.extend(
-        (evaluation.elements.iter()).map(|element| element_page(&source, element)),
-    );
+    sections.extend((evaluation.elements.iter()).map(|element| element_page(&source, element)));
     sections.push(exclusions(&source));
     sections.push(diagnostics_of_the_study(&source));
     sections.push(diagnostics_of_the_elements(&source));
@@ -353,8 +351,16 @@ fn identification(source: &Source) -> ReportSection {
         list(info.functions.iter().map(t::name_of)),
     );
     field(&mut rows, t::REGION, &info.region);
-    field(&mut rows, t::TRANSMISSION_PLANNER, &info.transmission_planner);
-    field(&mut rows, t::CAPABILITY_REFERENCE, &info.capability_reference);
+    field(
+        &mut rows,
+        t::TRANSMISSION_PLANNER,
+        &info.transmission_planner,
+    );
+    field(
+        &mut rows,
+        t::CAPABILITY_REFERENCE,
+        &info.capability_reference,
+    );
     field(&mut rows, t::DOCUMENT_NUMBER, &info.document_number);
     field(&mut rows, t::REVISION, &info.revision);
     field(&mut rows, t::STUDY_DATE, &info.study_date);
@@ -546,7 +552,10 @@ pub(crate) fn determined_by_the_tool(without: &WithoutOverride) -> String {
     t::status_of_the_tool(
         t::status_text(without.status, None),
         without.governing_option.as_deref(),
-        without.margin_percent.as_ref().map(|margin| margin.text.as_str()),
+        without
+            .margin_percent
+            .as_ref()
+            .map(|margin| margin.text.as_str()),
     )
 }
 
@@ -831,14 +840,16 @@ fn without_the_override(source: &Source, without: &WithoutOverride, rows: &mut V
     field(
         rows,
         t::APPLICATION_OF_THE_TOOL,
-        without.application.as_ref().map(t::name_of).unwrap_or_default(),
+        without
+            .application
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         rows,
         t::NOT_SUPPORTED_FOR_THE_TOOL,
-        list(
-            (without.not_supported.iter()).map(|code| source.not_supported_title(*code)),
-        ),
+        list((without.not_supported.iter()).map(|code| source.not_supported_title(*code))),
     );
     field(
         rows,
@@ -996,7 +1007,11 @@ fn status_of_the_element(element: &ElementResult, blocks: &mut Vec<ReportBlock>)
     field(
         &mut rows,
         t::GOVERNING_BASIS,
-        element.governing_basis.as_ref().map(t::name_of).unwrap_or_default(),
+        element
+            .governing_basis
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         &mut rows,
@@ -1028,7 +1043,11 @@ fn location_and_application(
     field(
         &mut rows,
         t::APPLICATION,
-        element.application.as_ref().map(t::name_of).unwrap_or_default(),
+        element
+            .application
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         &mut rows,
@@ -1055,17 +1074,29 @@ fn location_and_application(
     field(
         &mut rows,
         t::LOCATION_CLASS,
-        derivation.location_class.as_ref().map(t::name_of).unwrap_or_default(),
+        derivation
+            .location_class
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         &mut rows,
         t::GENERATION_TYPE,
-        derivation.generation_type.as_ref().map(t::name_of).unwrap_or_default(),
+        derivation
+            .generation_type
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         &mut rows,
         t::OUTCOME_OF_THE_CUT,
-        derivation.split.as_ref().map(t::name_of).unwrap_or_default(),
+        derivation
+            .split
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         &mut rows,
@@ -1097,7 +1128,11 @@ fn location_and_application(
         t::PATH_TO_THE_GRID,
         source.reference_names(&derivation.path_to_grid),
     );
-    field(&mut rows, t::NOMINAL_VOLTAGE, quantity(&derivation.nominal_kv));
+    field(
+        &mut rows,
+        t::NOMINAL_VOLTAGE,
+        quantity(&derivation.nominal_kv),
+    );
     field(
         &mut rows,
         t::NOMINAL_VOLTAGE_READ_AT,
@@ -1108,7 +1143,11 @@ fn location_and_application(
     field(
         &mut rows,
         t::SIMULATION_LOCATION,
-        derivation.simulation_location.as_ref().map(t::name_of).unwrap_or_default(),
+        derivation
+            .simulation_location
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     fields(blocks, rows);
     table(
@@ -1135,7 +1174,11 @@ fn location_and_application(
             .map(|transformer| {
                 vec![
                     transformer_name(source, transformer),
-                    transformer.role.as_ref().map(t::name_of).unwrap_or_default(),
+                    transformer
+                        .role
+                        .as_ref()
+                        .map(t::name_of)
+                        .unwrap_or_default(),
                     transformer.relay_side_port.clone(),
                     transformer.grid_side_port.clone(),
                     quantity(&transformer.relay_side_kv),
@@ -1163,7 +1206,11 @@ fn location_and_application(
         field(&mut rows, t::RESISTANCE, &impedance.r_pu.text);
         field(&mut rows, t::REACTANCE, &impedance.x_pu.text);
         field(&mut rows, t::X_OVER_R, quantity(&impedance.x_over_r));
-        field(&mut rows, t::IMPEDANCE_SOURCE, t::name_of(&impedance.source));
+        field(
+            &mut rows,
+            t::IMPEDANCE_SOURCE,
+            t::name_of(&impedance.source),
+        );
         field(
             &mut rows,
             t::TYPICAL_CURVE_READ_AT,
@@ -1220,7 +1267,11 @@ fn generation_behind(source: &Source, element: &ElementResult, blocks: &mut Vec<
         t::GENERATION_BEHIND,
         t::name_of(&generation.generation_type),
     );
-    field(&mut rows, t::SYNCHRONOUS_REAL_POWER, quantity(&generation.sync_mw));
+    field(
+        &mut rows,
+        t::SYNCHRONOUS_REAL_POWER,
+        quantity(&generation.sync_mw),
+    );
     field(
         &mut rows,
         t::SYNCHRONOUS_NAMEPLATE_REAL_POWER,
@@ -1521,7 +1572,11 @@ fn option_in_full(
         field(
             &mut rows,
             t::NOMINAL_VOLTAGE_SOURCE,
-            voltage.nominal_source.as_ref().map(t::name_of).unwrap_or_default(),
+            voltage
+                .nominal_source
+                .as_ref()
+                .map(t::name_of)
+                .unwrap_or_default(),
         );
         field(
             &mut rows,
@@ -1530,7 +1585,11 @@ fn option_in_full(
                 .map(|node| source.reference_name(node))
                 .unwrap_or_default(),
         );
-        field(&mut rows, t::RATIO_PRODUCT, quantity(&voltage.ratio_product));
+        field(
+            &mut rows,
+            t::RATIO_PRODUCT,
+            quantity(&voltage.ratio_product),
+        );
         field(
             &mut rows,
             t::TRANSFORMERS_OF_THE_RATIO,
@@ -1636,7 +1695,11 @@ fn option_in_full(
 /// The two comparisons of a voltage-restrained element and which one
 /// decides (architecture 13.1).
 fn restraint_rows(restraint: &RestraintOutcome, rows: &mut Vec<ReportField>) {
-    field(rows, t::DECIDING_COMPARISON, t::name_of(&restraint.deciding));
+    field(
+        rows,
+        t::DECIDING_COMPARISON,
+        t::name_of(&restraint.deciding),
+    );
     field(
         rows,
         t::FULL_RESTRAINT_VOLTAGE,
@@ -1691,7 +1754,11 @@ fn characteristic_rows(characteristic: &CharacteristicOutcome, rows: &mut Vec<Re
     field(
         rows,
         t::ORIENTATION,
-        characteristic.orientation.as_ref().map(t::name_of).unwrap_or_default(),
+        characteristic
+            .orientation
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         rows,
@@ -1778,9 +1845,11 @@ fn configurations_of_an_option(
                 vec![
                     outcome.configuration_name.clone(),
                     load.map(|load| load.p_mw.text.clone()).unwrap_or_default(),
-                    load.map(|load| load.q_mvar.text.clone()).unwrap_or_default(),
+                    load.map(|load| load.q_mvar.text.clone())
+                        .unwrap_or_default(),
                     load.map(|load| load.s_mva.text.clone()).unwrap_or_default(),
-                    load.map(|load| load.angle_deg.text.clone()).unwrap_or_default(),
+                    load.map(|load| load.angle_deg.text.clone())
+                        .unwrap_or_default(),
                     quantity(&outcome.voltage_kv),
                     quantity(&outcome.voltage_pu),
                 ]
@@ -1893,7 +1962,10 @@ fn determination_of_the_user(
     field(
         &mut rows,
         t::STATEMENT_OF_THE_USER,
-        over.statement_type.as_ref().map(t::name_of).unwrap_or_default(),
+        over.statement_type
+            .as_ref()
+            .map(t::name_of)
+            .unwrap_or_default(),
     );
     field(
         &mut rows,
