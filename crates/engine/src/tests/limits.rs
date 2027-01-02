@@ -125,11 +125,11 @@ fn load_angle(detail: &Detail) -> f64 {
 }
 
 fn codes(facts: &ElementFacts) -> Vec<D> {
-    facts.all_diagnostics().iter().map(|d| d.code).collect()
+    facts.limit_diagnostics().iter().map(|d| d.code).collect()
 }
 
 fn raised(facts: &ElementFacts, code: D) -> Option<Diagnostic> {
-    (facts.all_diagnostics().into_iter()).find(|diagnostic| diagnostic.code == code)
+    (facts.limit_diagnostics().into_iter()).find(|diagnostic| diagnostic.code == code)
 }
 
 /// The place of a diagnostic or of a missing input: the node or the
@@ -144,7 +144,7 @@ fn place(at: &crate::result::InputRef) -> (String, String) {
 }
 
 fn missing_places(facts: &ElementFacts) -> Vec<(String, String)> {
-    (facts.all_missing().iter())
+    (facts.limit_missing().iter())
         .map(|input| place(&input.at))
         .collect()
 }
@@ -1143,7 +1143,7 @@ fn diagnostic(
         codes(facts).iter().filter(|other| **other == code).count(),
         1,
         "{element_id}: {code:?} once: {:#?}",
-        facts.all_diagnostics()
+        facts.limit_diagnostics()
     );
     // The text names the user, never another person at the keyboard.
     assert!(!raised.message.to_lowercase().contains("engineer"));
@@ -1263,7 +1263,7 @@ fn elected_without_the_reported_capability() {
             "{id}: {:?}",
             states(&found, id)
         );
-        let missing = element(&found, id).all_missing();
+        let missing = element(&found, id).limit_missing();
         let input = (missing.iter())
             .find(|input| place(&input.at) == at("g1", "component.grossMwReported"))
             .unwrap_or_else(|| panic!("{id}: {:?}", missing_places(element(&found, id))));
@@ -1284,7 +1284,7 @@ fn elected_without_the_reported_capability() {
 #[test]
 fn the_inputs_required_for_a_verdict() {
     let required = |found: &Located, id: &str| -> Vec<((String, String), Vec<String>, bool)> {
-        (element(found, id).all_missing().iter())
+        (element(found, id).limit_missing().iter())
             .map(|input| (place(&input.at), input.needed_by.clone(), input.required))
             .collect()
     };
@@ -1675,7 +1675,7 @@ fn associated_unit_invalid() {
         missing_places(element(&found, "u51")),
         [at("tu", "component.associatedUnits")]
     );
-    let input = &element(&found, "u51").all_missing()[0];
+    let input = &element(&found, "u51").limit_missing()[0];
     assert_eq!(input.needed_by, ["13b"]);
     assert!(!input.required);
     assert_eq!(
@@ -2029,7 +2029,7 @@ fn the_nominal_voltage() {
         "grid.t-t2.hv t2.lv-t1.hv t1.lv-ctl.a ctl.b-g1.t ctl.s~r.l",
     );
     let found = located(&bare);
-    let missing = element(&found, "low").all_missing();
+    let missing = element(&found, "low").limit_missing();
     assert!(
         missing.iter().any(|input| place(&input.at) == at("t1", "")
             && input.kind == crate::result::MissingKind::Component),
@@ -2174,7 +2174,7 @@ fn simulation_not_usable() {
             raised(element(&found, "high"), D::SimulationNotUsable).is_none(),
             "{member}"
         );
-        let input = &element(&found, "high").all_missing()[0];
+        let input = &element(&found, "high").limit_missing()[0];
         assert_eq!(input.needed_by, ["15b"], "{member}");
         assert!(!input.description.is_empty() && !input.expects.is_empty());
         // The same at the result of the unit.
@@ -2258,7 +2258,7 @@ fn simulation_not_usable() {
         missing_places(element(&found, "high")),
         [at("high", "simulations")]
     );
-    let input = &element(&found, "high").all_missing()[0];
+    let input = &element(&found, "high").limit_missing()[0];
     assert_eq!(input.needed_by, ["15b"]);
     assert!(!input.required);
     // The result of the unit is at its bus, and is no result for the high
@@ -2536,7 +2536,7 @@ fn the_options_a_self_contained_override_does_not_name() {
                 ("2c".to_string(), Availability::NotAvailable),
             ]
         );
-        assert!(facts.all_missing().is_empty(), "{:?}", facts.all_missing());
+        assert!(facts.limit_missing().is_empty(), "{:?}", facts.limit_missing());
         for id in ["2b", "2c"] {
             let other = &option(facts, id).result;
             assert!(
@@ -2606,7 +2606,7 @@ fn an_entered_voltage_is_not_asked_for_again() {
         "{}",
         other.availability_reason
     );
-    assert!((facts.all_missing().iter()).all(|input| place(&input.at) != at_field));
+    assert!((facts.limit_missing().iter()).all(|input| place(&input.at) != at_field));
 }
 
 /// `typical-xr-out-of-range` (architecture 8.4): the typical X/R of a
@@ -2789,7 +2789,7 @@ fn several_gsu_transformers_in_the_zone() {
     second["component"]["detc"] = Value::Null;
     let found = located(&two_gsu_plant(second));
     assert!(all(&found, "low", Availability::MissingInputs));
-    let missing = element(&found, "low").all_missing();
+    let missing = element(&found, "low").limit_missing();
     assert_eq!(place(&missing[0].at), at("t2", "component.detc"));
     assert!(missing[0].required);
     // No option is examined, and none lists a configuration (8.5; 10.1,
@@ -2869,7 +2869,7 @@ fn voltage_solution_not_converged() {
     for id in ["first", "second"] {
         // One for each flow that has no solution: the unit alone in
         // service, and both units.
-        let raised = element(&found, id).all_diagnostics();
+        let raised = element(&found, id).limit_diagnostics();
         assert_eq!(raised.len(), 2, "{raised:#?}");
         for diagnostic in &raised {
             assert_eq!(diagnostic.code, D::VoltageSolutionNotConverged);
@@ -3393,7 +3393,7 @@ fn new_diagnostics(base: &Located, after: &Located, element_id: &str) -> Vec<Dia
             .iter()
             .find(|facts| facts.element_id == element_id)
         {
-            list.extend(facts.all_diagnostics());
+            list.extend(facts.limit_diagnostics());
         }
         list
     };
@@ -3585,7 +3585,7 @@ const SECOND_SOURCES: [SecondSource; 18] = [
         pattern: "element elementOverride.",
         rule: "16.4: an override without its reason, author, date or reference is not applied, and the missing input names the field",
         holds: |_, input, _, _, _, facts| {
-            facts.all_missing().iter().any(|missing| names(missing, input))
+            facts.limit_missing().iter().any(|missing| names(missing, input))
         },
     },
     SecondSource {
@@ -3678,7 +3678,7 @@ fn outcome_without(
         option.result.availability != Availability::Available && no_number_without_it(with, option)
     });
     let named = facts
-        .all_missing()
+        .limit_missing()
         .iter()
         .any(|missing| names(missing, input));
     let error = (new.iter())
@@ -3700,7 +3700,7 @@ fn outcome_without(
                 ", with a number"
             },
             facts
-                .all_missing()
+                .limit_missing()
                 .iter()
                 .map(|m| m.at.path.clone())
                 .collect::<BTreeSet<_>>(),
@@ -4950,12 +4950,12 @@ fn the_time_the_limits_take() {
                 };
                 let at = format!("{name}: {}", facts.element_id);
                 assert!(
-                    facts.all_diagnostics().is_empty(),
+                    facts.limit_diagnostics().is_empty(),
                     "{at}: {:?}",
                     codes(facts)
                 );
                 assert!(
-                    facts.all_missing().is_empty(),
+                    facts.limit_missing().is_empty(),
                     "{at}: {:?}",
                     missing_places(facts)
                 );

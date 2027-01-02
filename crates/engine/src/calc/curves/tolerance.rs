@@ -2,7 +2,9 @@
 //! architecture 14.2.
 
 use crate::calc::compare::is_above;
-use crate::model::{OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance};
+use crate::model::{
+    CurveFamily, CurveMultiplesOf, OvercurrentKind, PickupTolerance, TimeCurve, TimeTolerance,
+};
 
 use super::custom::{CustomCurve, CustomReading};
 use super::error::{
@@ -134,6 +136,7 @@ fn pickup_bound(
         Some(PickupTolerance::Band {
             no_trip_multiple,
             must_trip_multiple,
+            ..
         }) => {
             let (input, value) = match side {
                 Side::Lowest => (CurveInput::NoTripMultiple, *no_trip_multiple),
@@ -274,6 +277,9 @@ pub struct FastestCharacteristic {
     curve: ResolvedCurve,
     lowest: PickupBound,
     basis: FastestBasis,
+    /// `pickupTolerance.curveMultiplesOf` where it is read (architecture
+    /// 14.2), `None` where it is not.
+    multiples_of: Option<CurveMultiplesOf>,
 }
 
 /// How a fastest operating time was obtained.
@@ -374,6 +380,35 @@ impl FastestBoundary {
     }
 }
 
+/// The entry `pickupTolerance.curveMultiplesOf` where it is read
+/// (architecture 14.2): the band lies above the setting (`noTripMultiple`
+/// above 1, the entered numbers compared as entered) and the operating
+/// time of the curve depends on the current (every family but
+/// `definiteTime`; an element without a curve has no such time). Not
+/// entered there, it is a missing input at its own path: what a published
+/// curve is drawn against depends on the manufacturer, and neither
+/// reading is a default. `Ok(None)` where the entry is not read.
+fn curve_multiples_of(
+    curve: Option<&TimeCurve>,
+    pickup_tolerance: Option<&PickupTolerance>,
+) -> Result<Option<CurveMultiplesOf>, CurveError> {
+    let time_depends_on_current = curve.is_some_and(|curve| curve.family != CurveFamily::DefiniteTime);
+    match pickup_tolerance {
+        Some(PickupTolerance::Band {
+            no_trip_multiple: Some(no_trip),
+            curve_multiples_of,
+            ..
+        }) if *no_trip > 1.0 && time_depends_on_current => match curve_multiples_of {
+            Some(entered) => Ok(Some(*entered)),
+            None => Err(CurveError::of(
+                CurveInput::CurveMultiplesOf,
+                Defect::Missing,
+            )),
+        },
+        _ => Ok(None),
+    }
+}
+
 impl FastestCharacteristic {
     /// Builds the fastest characteristic of an element (architecture
     /// 14.2) from its inputs as entered: the time curve and the kind of
@@ -426,11 +461,13 @@ impl FastestCharacteristic {
                 None => FastestBasis::TimeTolerance { margin },
             })
         };
-        let characteristic = match (resolved, lowest, basis) {
-            (Some(curve), Some(lowest), Some(basis)) => Some(Self {
+        let multiples_of = issues.take(curve_multiples_of(curve, pickup_tolerance));
+        let characteristic = match (resolved, lowest, basis, multiples_of) {
+            (Some(curve), Some(lowest), Some(basis), Some(multiples_of)) => Some(Self {
                 curve,
                 lowest,
                 basis,
+                multiples_of,
             }),
             _ => None,
         };
@@ -470,18 +507,31 @@ impl FastestCharacteristic {
 
     /// The current `I_b` from which the multiples of the curve are counted
     /// when the fastest time is read (architecture 14.2), in the unit of
-    /// the pickup. For the nominal curve it is the lowest pickup `I_low`:
-    /// the curve moves down with the pickup. Where `I_low` lies above the
-    /// setting (a band with `noTripMultiple` above 1) it is the setting:
-    /// the curve is not moved to higher currents, which would read every
-    /// time longer. `pointsLower` is entered in multiples of the setting.
+    /// the pickup. Where the lowest pickup `I_low` does not lie above the
+    /// setting it is `I_low` for the nominal curve, which moves down with
+    /// the pickup, and the setting for `pointsLower`, which is entered in
+    /// multiples of the setting. Where `I_low` lies above the setting (a
+    /// band with `noTripMultiple` above 1) the entry
+    /// `pickupTolerance.curveMultiplesOf` decides for every curve whose
+    /// time depends on the current: the setting, or `I_low`, the lowest
+    /// of the currents at which the unit can pick up.
     pub(super) fn curve_base(&self) -> f64 {
-        match &self.basis {
-            FastestBasis::LowerPoints { .. } => self.lowest.pickup,
-            FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous => {
+        match (self.multiples_of, &self.basis) {
+            (Some(CurveMultiplesOf::Setting), _) => self.lowest.pickup,
+            (Some(CurveMultiplesOf::PickupCurrent), _) => self.lowest.current,
+            (None, FastestBasis::LowerPoints { .. }) => self.lowest.pickup,
+            (None, FastestBasis::TimeTolerance { .. } | FastestBasis::Instantaneous) => {
                 self.lowest.current.min(self.lowest.pickup)
             }
         }
+    }
+
+    /// What the multiples of the curve are counted from where the band
+    /// lies above the setting and a time is read from the curve
+    /// (`pickupTolerance.curveMultiplesOf`); `None` where the entry is
+    /// not read.
+    pub fn multiples_of(&self) -> Option<CurveMultiplesOf> {
+        self.multiples_of
     }
 
     /// Fastest operating time `t_low(I)` at the current `current`, in the
@@ -606,10 +656,21 @@ mod tests {
         }
     }
 
+    /// A band whose published curve is drawn against multiples of the
+    /// setting.
     fn band(no_trip: f64, must_trip: f64) -> PickupTolerance {
+        band_read(no_trip, must_trip, Some(CurveMultiplesOf::Setting))
+    }
+
+    fn band_read(
+        no_trip: f64,
+        must_trip: f64,
+        curve_multiples_of: Option<CurveMultiplesOf>,
+    ) -> PickupTolerance {
         PickupTolerance::Band {
             no_trip_multiple: Some(no_trip),
             must_trip_multiple: Some(must_trip),
+            curve_multiples_of,
         }
     }
 
@@ -736,6 +797,7 @@ mod tests {
         let only_must = PickupTolerance::Band {
             no_trip_multiple: None,
             must_trip_multiple: Some(1.2),
+            curve_multiples_of: None,
         };
         let error = lowest_pickup(5000.0, Some(&only_must)).unwrap_err();
         assert!(error.is_missing_only());
@@ -743,6 +805,7 @@ mod tests {
         let only_no_trip = PickupTolerance::Band {
             no_trip_multiple: Some(1.05),
             must_trip_multiple: None,
+            curve_multiples_of: None,
         };
         assert!(lowest_pickup(1000.0, Some(&only_no_trip)).is_ok());
         let error = highest_pickup(1000.0, Some(&only_no_trip)).unwrap_err();
@@ -1236,6 +1299,94 @@ mod tests {
             Some(&NO_TOLERANCE),
         );
         close(fastest_time(&fastest, 6000.0), 5.0);
+    }
+
+    /// Owner's answer of 2026-12-28 (architecture 14.2): what the curve
+    /// of a trip unit is drawn against depends on the manufacturer, so it
+    /// is an input. The same curve and band as above, drawn against the
+    /// current at which the unit picks up: 5 s at 6 x 1050 A = 6300 A, and
+    /// at 6000 A 5 x (6300 / 6000)^2 = 5.5125 s; I_op(2 s) = 1050 A x 6 x
+    /// sqrt(5 / 2) = 9961.17 A. Not entered, it is a missing input at its
+    /// own path and no characteristic is built; neither reading is taken.
+    #[test]
+    fn a_band_above_the_setting_asks_what_the_curve_is_drawn_against() {
+        let pickup_current = band_read(1.05, 1.20, Some(CurveMultiplesOf::PickupCurrent));
+        let fastest = fastest_of(&i2t(5.0, 6.0), 1000.0, &pickup_current, Some(&NO_TOLERANCE));
+        assert_eq!(fastest.multiples_of(), Some(CurveMultiplesOf::PickupCurrent));
+        close(fastest.lowest_pickup().current, 1050.0);
+        close(fastest_time(&fastest, 6300.0), 5.0);
+        close(fastest_time(&fastest, 6000.0), 5.5125);
+        close(
+            fastest.current_for_time(2.0).unwrap().current().unwrap(),
+            9961.174629530394895796514664963063381218,
+        );
+        // The reading on the setting is never the slower one: at every
+        // current its time is the shorter.
+        let setting = fastest_of(
+            &i2t(5.0, 6.0),
+            1000.0,
+            &band(1.05, 1.20),
+            Some(&NO_TOLERANCE),
+        );
+        for current in [1100.0, 2000.0, 6000.0, 20_000.0] {
+            assert!(fastest_time(&setting, current) < fastest_time(&fastest, current));
+        }
+
+        // Not entered: a missing input, and nothing else.
+        let not_entered = band_read(1.05, 1.20, None);
+        let error = FastestCharacteristic::new(
+            Some(&i2t(5.0, 6.0)),
+            None,
+            1000.0,
+            Some(&not_entered),
+            Some(&NO_TOLERANCE),
+        )
+        .unwrap_err();
+        assert!(error.is_missing_only());
+        assert_eq!(
+            error.issues(),
+            [CurveIssue::new(
+                CurveInput::CurveMultiplesOf,
+                Defect::Missing
+            )]
+        );
+        assert_eq!(
+            error.issues()[0].path().as_deref(),
+            Some("pickupTolerance.curveMultiplesOf")
+        );
+
+        // Where the band does not lie above the setting the entry is not
+        // asked for and not read: with it and without it the
+        // characteristic is the same.
+        for no_trip in [1.0, 0.9] {
+            let without = band_read(no_trip, 1.20, None);
+            let with = band_read(no_trip, 1.20, Some(CurveMultiplesOf::PickupCurrent));
+            let one = fastest_of(&i2t(5.0, 6.0), 1000.0, &without, Some(&NO_TOLERANCE));
+            let other = fastest_of(&i2t(5.0, 6.0), 1000.0, &with, Some(&NO_TOLERANCE));
+            assert_eq!(one.multiples_of(), None);
+            assert_eq!(other.multiples_of(), None);
+            assert_eq!(one.curve_base(), other.curve_base());
+            close(fastest_time(&one, 5000.0), fastest_time(&other, 5000.0));
+        }
+
+        // A time that does not depend on the current needs no entry: a
+        // definite time, and an instantaneous element without a curve.
+        let definite = TimeCurve {
+            family: F::DefiniteTime,
+            definite_time_s: Some(0.3),
+            ..i2t(5.0, 6.0)
+        };
+        let fastest = fastest_of(&definite, 1000.0, &not_entered, Some(&NO_TOLERANCE));
+        assert_eq!(fastest.multiples_of(), None);
+        close(fastest_time(&fastest, 1100.0), 0.3);
+        assert!(FastestCharacteristic::new(
+            None,
+            Some(OvercurrentKind::TripUnitInstantaneous),
+            1000.0,
+            Some(&not_entered),
+            None,
+        )
+        .is_ok());
     }
 
     /// A lower list that covers other multiples than the nominal list is

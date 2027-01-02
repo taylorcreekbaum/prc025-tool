@@ -607,17 +607,47 @@ pub enum PickupTolerance {
     /// below `no_trip_multiple`, certain trip above `must_trip_multiple`
     /// (for example 1.05 and 1.20). The lowest current at which the
     /// element can pick up is `setting * no_trip_multiple`. With a
-    /// `no_trip_multiple` above 1 the time curve is read in multiples of
-    /// the setting and the element operates only above that current; with
-    /// 1 or less the curve moves down with the pickup, as with a
-    /// percentage (architecture 14.2).
+    /// `no_trip_multiple` of 1 or less the curve moves down with the
+    /// pickup, as with a percentage. With a `no_trip_multiple` above 1
+    /// the element operates only above that current, and
+    /// `curve_multiples_of` says what the multiples of the published time
+    /// curve are counted from (architecture 14.2).
     #[serde(rename_all = "camelCase")]
     Band {
         #[serde(default)]
         no_trip_multiple: Option<f64>,
         #[serde(default)]
         must_trip_multiple: Option<f64>,
+        /// What the published time curve is drawn against where the band
+        /// lies above the setting (`no_trip_multiple` above 1): multiples
+        /// of the setting, or multiples of the current at which the unit
+        /// picks up. It depends on the manufacturer and has no default
+        /// (architecture 14.2, 19.3 item 3 and 22.3): where a time is read
+        /// from the curve of such an element and the entry is not made,
+        /// it is a missing input at `pickupTolerance.curveMultiplesOf`.
+        /// It is not read where the band does not lie above the setting,
+        /// nor for an element whose operating time does not depend on the
+        /// current.
+        #[serde(default)]
+        curve_multiples_of: Option<CurveMultiplesOf>,
     },
+}
+
+/// What the multiples of a published time curve are counted from, for an
+/// element whose pickup band lies above its setting (architecture 14.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CurveMultiplesOf {
+    /// The curve is drawn against multiples of the setting: at the
+    /// current `M x setting` the element operates in the time the curve
+    /// gives at `M`.
+    Setting,
+    /// The curve is drawn against multiples of the current at which the
+    /// unit picks up: the curve starts where the unit picks up, and the
+    /// lowest such current, `setting x no_trip_multiple`, gives the
+    /// fastest time at every current.
+    PickupCurrent,
 }
 
 /// Manufacturer tolerance of the operating time, on the fast side. The

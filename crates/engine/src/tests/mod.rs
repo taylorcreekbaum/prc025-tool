@@ -251,7 +251,8 @@ fn defaults_cannot_produce_a_pass() {
         band,
         PickupTolerance::Band {
             no_trip_multiple: None,
-            must_trip_multiple: Some(1.2)
+            must_trip_multiple: Some(1.2),
+            curve_multiples_of: None,
         }
     );
     let time: TimeTolerance = serde_json::from_value(json!({ "minusPercent": 5.0 })).unwrap();

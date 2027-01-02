@@ -329,6 +329,7 @@ pub fn full_project() -> Project {
                 pickup_tolerance: Some(PickupTolerance::Band {
                     no_trip_multiple: Some(1.05),
                     must_trip_multiple: Some(1.2),
+                    curve_multiples_of: Some(CurveMultiplesOf::Setting),
                 }),
                 time_tolerance: Some(TimeTolerance {
                     minus_percent: Some(10.0),

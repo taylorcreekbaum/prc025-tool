@@ -15,7 +15,7 @@
 
 use crate::basis_record::name_or_id;
 use crate::calc::compare::{compare as compare_values, CompareError, Requirement};
-use crate::calc::curves::{CurveError, Defect};
+use crate::calc::curves::{resolve_element_curve, CurveError, CurveInput, Defect};
 use crate::catalog::{DiagnosticCode, FieldSpec};
 use crate::configurations::{margin_quantity, quantity, rounded, told_apart};
 use crate::model::{CapabilitySum, ElementFunction, ProtectionElement, RestraintEvaluation};
@@ -145,6 +145,8 @@ pub(super) struct Verdict {
     /// in effect, where it could be calculated (10.3).
     pub other_reading: Option<bool>,
     pub reshaped: bool,
+    /// Distance: `Limit.maxReachAtMta` for this limit, relay ohms.
+    pub max_reach_at_mta: Option<Quantity>,
 }
 
 /// The comparison of an option in all its calculations.
@@ -156,8 +158,6 @@ pub(super) struct Compared {
     pub setting: &'static str,
     /// `Limit.inSettingUnit`.
     pub in_setting_unit: String,
-    /// `Limit.maxReachAtMta`.
-    pub max_reach_at_mta: Option<Quantity>,
     /// The statement of the limit where this layer writes it (Option 5b).
     pub statement: Option<String>,
 }
@@ -181,8 +181,6 @@ pub(super) struct Work<'a> {
     pub ask: Ask<'a>,
     /// The element, for messages.
     pub name: String,
-    /// The relay or breaker, for messages.
-    pub owner: String,
     pub settings: Settings,
     pub raised: Vec<Diagnostic>,
     /// What the reading of a compliance choice that is not in effect
@@ -274,10 +272,19 @@ impl Work<'_> {
             };
             let text = format!("{owner}: {issue}.");
             if issue.is_missing() {
+                let choice = issue.input == CurveInput::CurveMultiplesOf;
                 lack.add(&Lack::missing(missing_input(
                     place(&path),
-                    MissingKind::Value,
-                    "a value of the relay or of the resource",
+                    if choice {
+                        MissingKind::Choice
+                    } else {
+                        MissingKind::Value
+                    },
+                    if choice {
+                        "what the published time curve is drawn against: multiples of the setting, or of the current at which the unit picks up"
+                    } else {
+                        "a value of the relay or of the resource"
+                    },
                     &owner,
                     text,
                 )));
@@ -721,7 +728,7 @@ fn fill(
     });
     limit.secondary = verdict.secondary.clone();
     limit.in_setting_unit = compared.in_setting_unit.clone();
-    limit.max_reach_at_mta = compared.max_reach_at_mta.clone();
+    limit.max_reach_at_mta = verdict.max_reach_at_mta.clone();
     if let Some(statement) = &compared.statement {
         limit.statement = statement.clone();
     }
@@ -878,7 +885,6 @@ pub(crate) fn compare(ask: &Ask) -> ElementComparison {
     let mut work = Work {
         ask: *ask,
         name: name_or_id(&element.label, &element.id).to_string(),
-        owner: name_or_id(&ask.device.node.name, &ask.device.node.id).to_string(),
         raised: settings.diagnostics.clone(),
         settings,
         further: Lack::default(),
@@ -919,6 +925,22 @@ pub(crate) fn compare(ask: &Ask) -> ElementComparison {
             DiagnosticCode::RestraintDataNotEntered,
             message,
             element_ref(ask.device, element, "function.restraint"),
+        );
+    }
+    // 14.1, rule 1.
+    let (curve, kind) = capability::curve_of(element);
+    let starts_above = curve.is_some()
+        && resolve_element_curve(curve, kind).is_ok_and(|curve| curve.starts_above_pickup());
+    if starts_above {
+        let message = format!(
+            "Element {}: its custom curve starts above 1.1 times pickup. Between pickup and the first point the time of the first point is used.",
+            work.name
+        );
+        work.diagnostic(
+            Severity::Warning,
+            DiagnosticCode::CustomCurveStartsAbovePickup,
+            message,
+            element_ref(ask.device, element, "function.curve.points"),
         );
     }
     // 14.1, rule 2.

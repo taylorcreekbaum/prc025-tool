@@ -704,6 +704,7 @@ mod tests {
         let band = PickupTolerance::Band {
             no_trip_multiple: Some(9.0),
             must_trip_multiple: Some(9.5),
+            curve_multiples_of: Some(crate::model::CurveMultiplesOf::Setting),
         };
         let fastest = fastest_of(&short, 1000.0, &band, Some(&entered));
         let found = pairs(&fastest_series(&fastest).unwrap());
@@ -724,6 +725,7 @@ mod tests {
         let band = PickupTolerance::Band {
             no_trip_multiple: Some(1.10),
             must_trip_multiple: Some(1.20),
+            curve_multiples_of: Some(crate::model::CurveMultiplesOf::Setting),
         };
         let fastest = fastest_of(
             &dial_curve(F::IecVeryInverse, 1.0),

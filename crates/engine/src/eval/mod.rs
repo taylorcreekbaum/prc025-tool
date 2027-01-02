@@ -1,6 +1,7 @@
 //! The calculation, layer by layer (`docs/architecture.md`): the project,
 //! the electrical nodes, the location of every element, its application,
-//! its operating configurations, then the voltage and the limits.
+//! its operating configurations, the voltage and the limits, then the
+//! settings and their comparison with the limits.
 //!
 //! | Module | Rules |
 //! | --- | --- |
@@ -12,14 +13,21 @@
 //! | [`voltage`] | section 8: the nominal voltage, the ratio chain and the taps, the impedance of the GSU, the calculated and the simulated voltage |
 //! | [`options`] | sections 8.8, 9.2, 9.4 and 10.1: the options of the cell with their voltage, criterion, limit and availability |
 //! | [`fields`] | sections 10.1 and 19.3: a value under its field rule, a missing input, what an option lacks |
+//! | [`settings`] | section 11: a setting as programmed and as installed, the conversion of every unit, the ratios and their mismatch |
+//! | [`comparison`] | sections 10.1 and 10.2: the comparison of a setting with its limit, the margin, the governing configuration, the availability as far as the settings decide it |
+//! | [`distance`] | section 12: the characteristic test of a distance element |
+//! | [`restraint`] | section 13.1: the two comparisons of a 51V-R |
+//! | [`capability`] | section 14: the fastest characteristic against the capability (Option 5b) |
 //! | [`not_supported`] | section 16.3: the reasons the diagram alone shows |
 //! | [`determination`] | section 16.4: the override of an element, as far as the location needs it |
 //!
 //! [`element_facts`] is the one entry point: for a project and its
 //! generated configurations it returns one [`ElementFacts`] for every
 //! protective element, enabled or not, with the diagnostics raised and, for
-//! every option of its cell, the availability and the limit in primary
-//! quantities. A layer reads the layers before it and nothing after it;
+//! every option of its cell, the availability, the limit in primary
+//! quantities and at the relay, and the comparison of the setting with
+//! it in every configuration. The verdict of an element, the exclusions,
+//! the statuses and the override are not decided here. A layer reads the layers before it and nothing after it;
 //! every rule is implemented once, in the function whose comment names it.
 
 // `evaluate` does not call the layers until the calculation is complete;
@@ -27,7 +35,10 @@
 #![cfg_attr(not(test), allow(dead_code))]
 
 pub(crate) mod application;
+pub(crate) mod capability;
+pub(crate) mod comparison;
 pub(crate) mod determination;
+pub(crate) mod distance;
 pub(crate) mod equipment;
 pub(crate) mod fields;
 pub(crate) mod location;
@@ -35,6 +46,8 @@ pub(crate) mod network;
 pub(crate) mod not_supported;
 pub(crate) mod operating;
 pub(crate) mod options;
+pub(crate) mod restraint;
+pub(crate) mod settings;
 pub(crate) mod voltage;
 
 use crate::basis_record::name_or_id;
@@ -46,12 +59,13 @@ use crate::model::{
     ProtectionElement, TransformerRole,
 };
 use crate::result::{
-    Derivation, DeviceKind, Diagnostic, FunctionCode, GenerationBehind, InputRef, LocationClass,
-    MissingInput, NodeRef, NotSupportedReason, RefTarget, Severity, SplitOutcome,
-    TransformerOnPath, UatUse, Unit,
+    Derivation, DeviceKind, Diagnostic, FunctionCode, GenerationBehind, InputRef, InputUse,
+    LocationClass, MissingInput, NodeRef, NotSupportedReason, RefTarget, SettingInterpretation,
+    Severity, SplitOutcome, TransformerOnPath, UatUse, Unit,
 };
 
 use application::Classified;
+use comparison::OptionCompared;
 use determination::Determined;
 use equipment::Equipment;
 use location::{Device, Location, NeutralLeads};
@@ -144,13 +158,55 @@ pub(crate) struct ElementFacts {
     /// The UATs of the element with the rating, the measurement and the
     /// associated units that Options 13a and 13b use (architecture 9.4).
     pub uat_uses: Vec<UatUse>,
+    /// The current inputs of the element in the order of
+    /// `currentInputs`, then its voltage input (architecture 11.3 and
+    /// 11.4).
+    pub inputs: Vec<InputUse>,
+    /// Every setting of the element as programmed and as installed
+    /// (architecture 11).
+    pub settings: Vec<SettingInterpretation>,
+    /// Every option of `options` after the comparison of the setting
+    /// with its limit, in the same order (architecture 10.1, 10.2 and 11
+    /// to 14): the state with what the settings lack, the outcome and the
+    /// margin of every configuration, the governing configuration and its
+    /// numbers. Which option governs the element is not decided here.
+    pub compared: Vec<OptionCompared>,
+    /// Every missing input of an option, of its limit and of its setting,
+    /// once, with the options that need it and whether the element has no
+    /// verdict without it (architecture 10.3). It takes the place of
+    /// `option_missing` once the settings are read.
+    pub compared_missing: Vec<MissingInput>,
+    /// The diagnostics of sections 10.3 and 11 to 14, once, in the order
+    /// raised.
+    pub setting_diagnostics: Vec<Diagnostic>,
+    /// A setting was converted through an installed ratio that differs
+    /// from the programmed one (architecture 11.3, register entry
+    /// `installed-ratios-used`).
+    pub ratio_mismatch: bool,
+    /// A distance element directional toward the generating units whose
+    /// reversed characteristic has no point with `R > 0` and `X >= 0`
+    /// (architecture 12.1): the status `directional-toward-generation`
+    /// follows from it.
+    pub no_export_when_reversed: bool,
 }
 
 impl ElementFacts {
     /// Every diagnostic that concerns the element, once (architecture
     /// 17.3, item 2): those of the derivation, then those of the options,
-    /// Errors first, then Warnings, then Infos, each in the order raised.
+    /// then those of the settings and the comparison, Errors first, then
+    /// Warnings, then Infos, each in the order raised.
     pub(crate) fn all_diagnostics(&self) -> Vec<Diagnostic> {
+        let mut all = self.limit_diagnostics();
+        for diagnostic in &self.setting_diagnostics {
+            fields::raise(&mut all, diagnostic.clone());
+        }
+        by_severity(&mut all);
+        all
+    }
+
+    /// The diagnostics of the element up to the limit of every option:
+    /// those of the derivation, then those of the options.
+    pub(crate) fn limit_diagnostics(&self) -> Vec<Diagnostic> {
         let mut all = self.diagnostics.clone();
         for diagnostic in &self.option_diagnostics {
             fields::raise(&mut all, diagnostic.clone());
@@ -160,19 +216,31 @@ impl ElementFacts {
     }
 
     /// Every missing input of the element, once by its place (architecture
-    /// 17.3, item 1): those of the derivation, then those of the options.
-    /// An input that the derivation lacks is required whatever the options
-    /// say.
+    /// 17.3, item 1): those of the derivation, then those of the options
+    /// with their settings. An input that the derivation lacks is required
+    /// whatever the options say.
     pub(crate) fn all_missing(&self) -> Vec<MissingInput> {
-        let mut all = self.missing.clone();
-        for input in &self.option_missing {
-            match all.iter_mut().find(|other| other.at == input.at) {
-                Some(other) => other.needed_by = input.needed_by.clone(),
-                None => all.push(input.clone()),
-            }
-        }
-        all
+        merged(&self.missing, &self.compared_missing)
     }
+
+    /// The missing inputs of the element up to the limit of every option:
+    /// those of the derivation, then those of the limits.
+    pub(crate) fn limit_missing(&self) -> Vec<MissingInput> {
+        merged(&self.missing, &self.option_missing)
+    }
+}
+
+/// The missing inputs of the derivation, then those of the options, each
+/// place once.
+fn merged(derivation: &[MissingInput], options: &[MissingInput]) -> Vec<MissingInput> {
+    let mut all = derivation.to_vec();
+    for input in options {
+        match all.iter_mut().find(|other| other.at == input.at) {
+            Some(other) => other.needed_by = input.needed_by.clone(),
+            None => all.push(input.clone()),
+        }
+    }
+    all
 }
 
 /// The element type as reported (architecture 9.1).
@@ -320,6 +388,13 @@ fn listed(device: &Device, element: &ProtectionElement) -> ElementFacts {
         option_diagnostics: Vec::new(),
         generation: None,
         uat_uses: Vec::new(),
+        inputs: Vec::new(),
+        settings: Vec::new(),
+        compared: Vec::new(),
+        compared_missing: Vec::new(),
+        setting_diagnostics: Vec::new(),
+        ratio_mismatch: false,
+        no_export_when_reversed: false,
     }
 }
 
@@ -490,7 +565,33 @@ fn element_of(study: &mut Study, device: &Device, element: &ProtectionElement) -
             .collect()
     };
     let is_uat = class == Some(LocationClass::Uat);
+    // Sections 10.2 and 11 to 14: the settings and their comparison with
+    // the limit of every option.
+    let counted_devices: &[usize] = if lifted_without_split {
+        &[]
+    } else {
+        &found.reactive_devices
+    };
+    let compared = comparison::compare(&comparison::Ask {
+        net,
+        specs: &study.tables.specs,
+        device,
+        element,
+        found: &found,
+        units: &units,
+        reactive_devices: counted_devices,
+        limits: &limits,
+    });
+    let mut inputs = found.current_inputs.clone();
+    inputs.extend(found.voltage_input.iter().cloned());
     ElementFacts {
+        inputs,
+        settings: compared.settings,
+        compared: compared.options,
+        compared_missing: compared.missing,
+        setting_diagnostics: compared.diagnostics,
+        ratio_mismatch: compared.ratio_mismatch,
+        no_export_when_reversed: compared.no_export_when_reversed,
         derivation: Some(derivation(
             net,
             &found,

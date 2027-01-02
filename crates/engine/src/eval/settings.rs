@@ -255,15 +255,6 @@ fn shortest(value: f64) -> String {
 }
 
 impl<'a> Work<'a> {
-    fn element_field(&self, kind: &'a str, path: &str) -> Field<'a> {
-        Field {
-            at: element_ref(self.ask.device, self.ask.element, path),
-            scope: FieldScope::Element,
-            kind,
-            owner: "",
-        }
-    }
-
     /// A numeric entry of the element under its field rule.
     fn of_element(&mut self, kind: &str, path: &str, value: Option<f64>) -> Result<f64, Lack> {
         let field = Field {
@@ -1201,7 +1192,6 @@ pub(crate) fn interpret(ask: &Ask) -> Settings {
     let plain = matches!(element.function, ElementFunction::Overcurrent(_));
     let is_distance = matches!(element.function, ElementFunction::Distance(_));
     let mut side_lack = current.lack.clone();
-    let delta = matches!(current.connection, Ok(CtConnection::Delta));
     let connection_factor: Option<(f64, f64)> = match &current.connection {
         Ok(CtConnection::Wye) => {
             work.conversion_not_used();
@@ -1214,7 +1204,6 @@ pub(crate) fn interpret(ask: &Ask) -> Settings {
         Ok(CtConnection::Delta) => take(work.delta_conversion(is_distance), &mut side_lack),
         Err(_) => None,
     };
-    let _ = delta;
     settings.turn_deg = connection_factor.map_or(0.0, |(_, angle)| angle);
 
     // The scale of a current setting in a unit.

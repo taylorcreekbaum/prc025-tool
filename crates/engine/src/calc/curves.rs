@@ -340,6 +340,7 @@ mod tests {
                 PickupTolerance::Band {
                     no_trip_multiple: Some(value),
                     must_trip_multiple: Some(1.2),
+                    curve_multiples_of: Some(crate::model::CurveMultiplesOf::Setting),
                 },
                 PickupTolerance::Percent {
                     minus_percent: Some(5.0),

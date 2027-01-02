@@ -37,6 +37,10 @@ pub enum CurveInput {
     NoTripMultiple,
     /// `pickupTolerance.mustTripMultiple`: multiple of the setting.
     MustTripMultiple,
+    /// `pickupTolerance.curveMultiplesOf`: what the multiples of the
+    /// published time curve are counted from, for a band that lies above
+    /// the setting (architecture 14.2).
+    CurveMultiplesOf,
     /// `timeTolerance` as a whole: no time tolerance is entered. A term
     /// that is missing in an entered tolerance is named by its own path.
     TimeTolerance,
@@ -112,6 +116,7 @@ impl CurveInput {
             Self::PickupPlusPercent => Some("pickupTolerance.plusPercent"),
             Self::NoTripMultiple => Some("pickupTolerance.noTripMultiple"),
             Self::MustTripMultiple => Some("pickupTolerance.mustTripMultiple"),
+            Self::CurveMultiplesOf => Some("pickupTolerance.curveMultiplesOf"),
             Self::TimeTolerance => Some("timeTolerance"),
             Self::TimeMinusPercent => Some("timeTolerance.minusPercent"),
             Self::TimeMinusSeconds => Some("timeTolerance.minusSeconds"),
