@@ -237,9 +237,9 @@ fn what_the_limits_rest_on(
     blocks: &mut Vec<ReportBlock>,
 ) {
     let mut rows = Vec::new();
-    for entry in (element.basis.iter()).filter_map(|key| source.entry(key)) {
-        if printed_in_full(entry) {
-            field(&mut rows, &entry.title, &entry.statement);
+    for key in &element.basis {
+        if let Some(entry) = source.entry(key).filter(|entry| printed_in_full(entry)) {
+            field(&mut rows, &source.entry_title(key), &entry.statement);
         }
     }
     fields(blocks, rows);

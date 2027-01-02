@@ -121,14 +121,20 @@ fn tags(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Whether a tag holds an attribute whose name begins with `on`: an event
-/// handler.
+/// handler. The name follows white space or the quote that ends the
+/// attribute before it, and its `=` may stand apart from it.
 fn has_event_handler(tag: &str) -> bool {
-    tag.split_ascii_whitespace().skip(1).any(|attribute| {
-        attribute.split_once('=').is_some_and(|(name, _)| {
-            name.strip_prefix("on").is_some_and(|event| {
-                !event.is_empty() && event.chars().all(|c| c.is_ascii_lowercase())
-            })
-        })
+    tag.match_indices("on").any(|(at, _)| {
+        let Some((before, rest)) = tag.split_at_checked(at) else {
+            return false;
+        };
+        let event = rest.strip_prefix("on").unwrap_or_default();
+        before.ends_with(|c: char| c.is_ascii_whitespace() || c == '"' || c == '\'')
+            && event.starts_with(|c: char| c.is_ascii_lowercase())
+            && event
+                .trim_start_matches(|c: char| c.is_ascii_lowercase())
+                .trim_start()
+                .starts_with('=')
     })
 }
 

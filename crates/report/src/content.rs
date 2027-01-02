@@ -115,7 +115,7 @@ impl<'a> Source<'a> {
 
     /// The title of the entry with this key; the key where the record has
     /// no such entry or the entry has no title.
-    fn entry_title(&self, key: &str) -> String {
+    pub(crate) fn entry_title(&self, key: &str) -> String {
         match self.entry(key) {
             Some(entry) if !entry.title.trim().is_empty() => entry.title.clone(),
             _ => key.to_string(),
@@ -525,7 +525,7 @@ fn summary_row(element: &ElementResult) -> Vec<String> {
         element.element_label.clone(),
         element.function_text.clone(),
         t::status_text(element.status, over).to_string(),
-        mark(element.extends_table1, t::EXTENDS_TABLE_1),
+        marks_of_the_element(element),
         match over {
             Some(over) if t::names_the_status_of_the_tool(element.status, over) => {
                 determined_by_the_tool(&over.without_override)
@@ -535,6 +535,16 @@ fn summary_row(element: &ElementResult) -> Vec<String> {
         element.governing_option.clone().unwrap_or_default(),
         governing_margin(element),
     ]
+}
+
+/// The marks beside the status text of an element (architecture 21.1,
+/// status texts, rule 1): "extends Table 1", and that the element is not
+/// enabled.
+fn marks_of_the_element(element: &ElementResult) -> String {
+    marks(&[
+        (element.extends_table1, t::EXTENDS_TABLE_1),
+        (!element.enabled, t::DISABLED),
+    ])
 }
 
 /// The margin of the option that decides the verdict.
@@ -985,11 +995,7 @@ fn status_of_the_element(element: &ElementResult, blocks: &mut Vec<ReportBlock>)
     field(&mut rows, t::DIRECTION, t::name_of(&element.direction));
     field(&mut rows, t::SETTING_GROUP, &element.setting_group);
     field(&mut rows, t::STATUS, t::status_text(element.status, over));
-    field(
-        &mut rows,
-        t::MARK,
-        mark(element.extends_table1, t::EXTENDS_TABLE_1),
-    );
+    field(&mut rows, t::MARK, marks_of_the_element(element));
     if let Some(over) = over {
         field(
             &mut rows,

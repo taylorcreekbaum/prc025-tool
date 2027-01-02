@@ -420,6 +420,9 @@ pub(crate) const PROGRAMMED_RATIO: &str = "Programmed ratio";
 pub(crate) const MARK: &str = "Mark";
 pub(crate) const INPUT_COLUMNS: &[&str] =
     &[INPUT, WIRED_TO, INSTALLED_RATIO, PROGRAMMED_RATIO, MARK];
+/// An element that is not enabled: it has a line and a page, and is
+/// counted in no count of the headline (architecture 17.2).
+pub(crate) const DISABLED: &str = "disabled";
 pub(crate) const RATIOS_DIFFER: &str = "installed and programmed ratio differ";
 pub(crate) const REFERENCE_INPUT: &str = "reference input";
 pub(crate) const TCC_OF_THE_DEVICE: &str = "Time-current characteristics of the device";

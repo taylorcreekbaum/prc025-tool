@@ -348,6 +348,27 @@ fn rows<'a>(section: &'a ReportSection, caption: &str) -> Vec<&'a Vec<String>> {
         .collect()
 }
 
+/// The cells under one column title in every table of a section with this
+/// caption.
+fn column<'a>(section: &'a ReportSection, caption: &str, title: &str) -> Vec<&'a str> {
+    (section.blocks.iter())
+        .filter_map(|block| match block {
+            ReportBlock::Table {
+                caption: found,
+                columns,
+                rows,
+            } if found == caption => {
+                let at = (columns.iter())
+                    .position(|column| column == title)
+                    .unwrap_or_else(|| panic!("{caption} has no column {title}"));
+                Some(rows.iter().map(move |row| row[at].as_str()))
+            }
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
 /// Every label and value of the `fields` blocks of a section.
 fn field_rows(section: &ReportSection) -> Vec<&ReportField> {
     (section.blocks.iter())
@@ -612,20 +633,71 @@ fn placed(evaluation: &Evaluation, leaf: &Leaf) -> Placed {
     }
 }
 
+/// The section of the report in which the content table of architecture
+/// 21.1 places a text of an evaluation: the part of the table that names
+/// its source.
+fn part_of(evaluation: &Evaluation, leaf: &Leaf) -> String {
+    let keys = leaf.keys.as_str();
+    let part = keys.split('.').next().unwrap_or(keys);
+    let under = |prefix: &str| keys.starts_with(prefix);
+    match part {
+        "projectInfo" => "identification",
+        "devices" => "summary",
+        "configurations" => "basis-operating-configurations",
+        "orphanNotes" => "basis-stale-and-orphan-notes",
+        "diagnostics" => "diagnostics-of-the-study",
+        // The basis record: by the kind of the entry (architecture 22.5).
+        "basis" => match evaluation.basis[leaf.at[0]].kind {
+            BasisKind::Choice => "basis-compliance-choices",
+            BasisKind::OperatingConfigurations => "basis-operating-configurations",
+            BasisKind::SoftwareAssumption => "basis-assumptions-of-the-software",
+            BasisKind::InputSelection => "basis-selections-through-inputs",
+            BasisKind::UserAssumption => "basis-assumptions-of-the-user",
+            BasisKind::ElectedOption | BasisKind::ElementOverride | BasisKind::Exclusion => {
+                "basis-determinations-per-element"
+            }
+        },
+        // Of an element: the reasons in group 7, the claim under
+        // "Exclusions", diagnostics and missing inputs in their sections,
+        // and everything else on the page of the element.
+        "elements" if under("elements.notSupported.") => "basis-elements-not-supported",
+        "elements" if under("elements.exclusion.") => "exclusions",
+        "elements" if under("elements.diagnostics.") => "diagnostics-of-the-elements",
+        "elements" if under("elements.missing.") => "missing-inputs",
+        "elements" => {
+            return format!("element-{}", evaluation.elements[leaf.at[0]].element_id);
+        }
+        other => panic!("the content table has no part for {other}"),
+    }
+    .to_string()
+}
+
 /// Architecture 21.1, content table: the report holds every fact of an
 /// evaluation where the table puts it, and as often as the table puts it.
 ///
 /// Fails when a text of an evaluation is missing from the report (an
 /// input, a reason, a statement, a quantity of an option in a
-/// configuration, a diagnostic, a missing input), when one is printed a
-/// second time where the table does not place it, when the way forward of
-/// a "not supported" reason is printed, and when a name or a date of the
-/// evaluation is printed nowhere.
+/// configuration, a diagnostic, a missing input), when it stands in
+/// another part than the one the table names for it (a claim on the page
+/// of its element in place of "Exclusions", a reason of group 7 among the
+/// diagnostics), when one is printed a second time where the table does
+/// not place it, when the way forward of a "not supported" reason is
+/// printed, and when a name or a date of the evaluation is printed
+/// nowhere.
 #[test]
 fn every_fact_of_an_evaluation_stands_where_the_table_puts_it() {
     for case in cases() {
         let model = report(&case);
         let printed = printed_texts(&model);
+        let parts: BTreeMap<&str, String> = (model.sections.iter())
+            .map(|section| {
+                let texts: Vec<String> = leaves(&serde_json::to_value(section).unwrap())
+                    .into_iter()
+                    .map(|leaf| leaf.text)
+                    .collect();
+                (section.id.as_str(), texts.join("\u{0}"))
+            })
+            .collect();
         let mut expected: BTreeMap<String, (usize, bool, String)> = BTreeMap::new();
         for leaf in leaves(&serde_json::to_value(&case.evaluation).unwrap()) {
             if leaf.text.trim().is_empty() {
@@ -633,7 +705,20 @@ fn every_fact_of_an_evaluation_stands_where_the_table_puts_it() {
             }
             let entry = (expected.entry(leaf.text.clone())).or_insert((0, true, leaf.keys.clone()));
             match placed(&case.evaluation, &leaf) {
-                Placed::Times(times) => entry.0 += times,
+                Placed::Times(0) => {}
+                Placed::Times(times) => {
+                    entry.0 += times;
+                    let part = part_of(&case.evaluation, &leaf);
+                    assert!(
+                        parts
+                            .get(part.as_str())
+                            .is_some_and(|texts| texts.contains(&leaf.text)),
+                        "{}: {} `{}` is not in the part {part}",
+                        case.name,
+                        leaf.keys,
+                        leaf.text
+                    );
+                }
                 Placed::AtLeastOnce => {
                     assert!(
                         printed.contains(&leaf.text),
@@ -1114,7 +1199,9 @@ fn the_record_of_the_engine_is_printed_as_the_engine_writes_it() {
         by: by.to_string(),
         date: "2026-01-15".to_string(),
     };
-    project.assumptions = vec![assumption("ua-1", ""), assumption("ua-10", "B. Author")];
+    // The id of the complete assumption begins the id of the incomplete
+    // one: the mark belongs to the assumption the diagnostic names.
+    project.assumptions = vec![assumption("ua-1", "B. Author"), assumption("ua-10", "")];
     let note = |entry: &str, text: &str, written_for: &str| BasisNote {
         entry: entry.to_string(),
         text: text.to_string(),
@@ -1167,22 +1254,22 @@ fn the_record_of_the_engine_is_printed_as_the_engine_writes_it() {
             .find(|(found, _)| found == label)
             .map(|(_, value)| value.clone())
     };
-    // Group 5: the first assumption has no author.
+    // Group 5: the second assumption has no author.
     let assumptions = blocks_of("basis-assumptions-of-the-user");
     assert_eq!(assumptions.len(), 2);
-    assert_eq!(of(&assumptions[0], "Mark").as_deref(), Some("incomplete"));
-    assert_eq!(of(&assumptions[1], "Mark"), None);
+    assert_eq!(of(&assumptions[0], "Mark"), None);
+    assert_eq!(of(&assumptions[1], "Mark").as_deref(), Some("incomplete"));
     assert_eq!(
-        of(&assumptions[1], "Statement").as_deref(),
-        Some("Statement of the assumption ua-10.")
+        of(&assumptions[0], "Statement").as_deref(),
+        Some("Statement of the assumption ua-1.")
     );
-    assert_eq!(of(&assumptions[1], "Author").as_deref(), Some("B. Author"));
+    assert_eq!(of(&assumptions[0], "Author").as_deref(), Some("B. Author"));
     assert_eq!(
-        of(&assumptions[1], "Set by").as_deref(),
+        of(&assumptions[0], "Set by").as_deref(),
         Some("selected by the user")
     );
     assert_eq!(
-        of(&assumptions[1], "Origin").as_deref(),
+        of(&assumptions[0], "Origin").as_deref(),
         Some("choice of the user")
     );
     // Group 1: the two notes with their choices.
@@ -1712,8 +1799,9 @@ fn summary_line<'a>(model: &'a ReportModel, label: &str) -> &'a Vec<String> {
 /// tool is missing beside a statement, an own evaluation or an exclusion
 /// that rests on an override, when it is printed beside a verdict in the
 /// summary, when the mark "extends Table 1" is missing in the summary or
-/// on the page, and when a roll-up carries a part in brackets or leaves
-/// out the number by override.
+/// on the page, when an element that is not enabled is not marked
+/// "disabled" or an enabled one is, and when a roll-up carries a part in
+/// brackets or leaves out the number by override.
 #[test]
 fn status_texts_marks_and_roll_ups_follow_the_rules() {
     let case = multi_unit_plant();
@@ -1734,7 +1822,7 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
         ("Element 2", "Non-compliant", "", String::new()),
         ("Element 3", "Incomplete", "", String::new()),
         ("Element 5", "Excluded", "", String::new()),
-        ("Element 13", "Not applicable", "", String::new()),
+        ("Element 13", "Not applicable", "disabled", String::new()),
         (
             "Element 14",
             "Not applicable (user's statement)",
@@ -1801,6 +1889,25 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
     assert_eq!(value(page, "determined by the tool"), Some("Not supported"));
     let page = section(&model, "element-code-meets-option");
     assert_eq!(value(page, "determined by the tool"), None);
+    let page = section(&model, "element-code-element-disabled");
+    assert_eq!(value(page, "Status"), Some("Not applicable"));
+    assert_eq!(value(page, "Status code"), Some("element-disabled"));
+    // The mark beside the status, in the first block of the page.
+    let mark_of = |id: &str| match &section(&model, id).blocks[0] {
+        ReportBlock::Fields { rows } => (rows.iter())
+            .find(|row| row.label == "Mark")
+            .map(|row| row.value.clone()),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(mark_of("element-code-meets-option"), None);
+    assert_eq!(
+        mark_of("element-code-element-disabled").as_deref(),
+        Some("disabled")
+    );
+    assert_eq!(
+        mark_of("element-by-override").as_deref(),
+        Some("extends Table 1")
+    );
 
     // Roll-ups: the worst status without a part in brackets, and the
     // number by override where it is not 0.
@@ -1832,6 +1939,174 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
         "{roll_ups:?}"
     );
     assert!(roll_ups.contains(&"Excluded"), "{roll_ups:?}");
+}
+
+/// Architecture 21.1, content table, "Per element", and status texts,
+/// rule 3: every option under every configuration with the governing one
+/// marked, the settings through the installed and through the programmed
+/// ratios, and the two columns of an override.
+///
+/// Fails when a configuration of an option is missing, when the governing
+/// configuration is not marked or another one is, when a configuration
+/// that was not calculated is not marked with its note, when an elected
+/// option or a criterion entered by the user is not marked, when a
+/// setting or an input whose installed and programmed ratios differ is
+/// not marked or one whose ratios agree is, when the primary value through
+/// the programmed ratios stands under the installed ones, and when the
+/// columns "determined by the tool" and "set by the user" are exchanged.
+#[test]
+fn the_marks_of_an_element_say_what_the_evaluation_flags() {
+    let case = multi_unit_plant();
+    let model = report(&case);
+    let element = &case.evaluation.elements[0];
+    let page = section(&model, "element-code-meets-option");
+    let option = &element.options[0];
+    let outcome = "Option 1a: outcome by configuration";
+    let of_the_outcomes = |text: fn(&prc025_engine::result::ConfigurationOutcome) -> String| {
+        option.configurations.iter().map(text).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        column(page, outcome, "Configuration"),
+        ["CTG1 + CTG2 + STG", "CTG1 + STG", "CTG1"]
+    );
+    assert_eq!(
+        column(page, outcome, "Mark"),
+        ["governing", "", "not calculated"]
+    );
+    assert_eq!(
+        column(page, outcome, "Note"),
+        ["", "", option.configurations[2].note.as_str()]
+    );
+    assert_eq!(
+        column(page, outcome, "Limit"),
+        of_the_outcomes(|outcome| outcome.limit.clone().unwrap().text)
+    );
+    assert_eq!(
+        column(page, outcome, "Margin"),
+        of_the_outcomes(|outcome| outcome.margin_percent.clone().unwrap().text)
+    );
+    assert_eq!(column(page, outcome, "Comparison"), ["met", "met", "met"]);
+    assert_eq!(
+        column(page, "Option 1b: outcome by configuration", "Comparison"),
+        ["not met", "not met", "not met"]
+    );
+    assert_eq!(
+        column(
+            page,
+            "Option 1a: load and voltage by configuration",
+            "Real Power"
+        ),
+        of_the_outcomes(|outcome| outcome.load.clone().unwrap().p_mw.text)
+    );
+    assert_eq!(
+        column(
+            page,
+            "Option 1a: units in service by configuration",
+            "Units in service behind the element"
+        ),
+        ["CTG1, CTG2, STG", "CTG1, STG", "CTG1"]
+    );
+    assert_eq!(
+        column(page, "Options", "Governing configuration"),
+        ["CTG1 + CTG2 + STG", "CTG1 + CTG2 + STG"]
+    );
+
+    // Settings: the two primary values apart, and the mark on the setting
+    // whose ratios differ.
+    let of_the_settings = |text: fn(&prc025_engine::result::SettingInterpretation) -> String| {
+        element.settings.iter().map(text).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        column(page, "Settings", "Primary, installed ratios"),
+        of_the_settings(|setting| setting.actual_primary.clone().unwrap().text)
+    );
+    assert_eq!(
+        column(page, "Settings", "Primary, programmed ratios"),
+        of_the_settings(|setting| setting.programmed_primary.clone().unwrap().text)
+    );
+    assert_eq!(
+        column(page, "Settings", "As entered"),
+        of_the_settings(|setting| setting.entered.clone())
+    );
+    assert_eq!(
+        column(page, "Settings", "Mark"),
+        [
+            "installed and programmed CT ratio differ, installed and programmed VT ratio differ",
+            ""
+        ]
+    );
+    assert_eq!(
+        column(page, "Current inputs of the element", "Mark"),
+        ["installed and programmed ratio differ, reference input"]
+    );
+    assert_eq!(column(page, "Voltage input of the element", "Mark"), [""]);
+    assert_eq!(
+        column(page, "Current inputs of the element", "Wired to"),
+        ["CT 1"]
+    );
+
+    // The elected option, and the criterion the user entered.
+    let elected = section(&model, "element-code-does-not-meet-elected-option");
+    assert_eq!(
+        column(elected, "Options", "Mark"),
+        ["", "elected, governing"]
+    );
+    assert_eq!(value(elected, "Elected option"), Some("1b"));
+    assert_eq!(value(elected, "Why the option governs"), Some("elected"));
+    assert_eq!(value(elected, "Options met"), Some("1a"));
+    assert_eq!(value(elected, "Governing option"), Some("1b"));
+    let by_override = section(&model, "element-by-override");
+    assert_eq!(
+        column(by_override, "Options", "Mark"),
+        [
+            "governing, criterion entered by the user",
+            "criterion entered by the user"
+        ]
+    );
+
+    // The two columns of an override.
+    let over = (case.evaluation.elements.iter())
+        .find(|element| element.element_id == "by-override")
+        .and_then(|element| element.override_result.as_ref())
+        .unwrap();
+    let determination = "Determination of the user";
+    let of_the_fields = |text: fn(&prc025_engine::result::OverriddenField) -> String| {
+        over.fields.iter().map(text).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        column(by_override, determination, "determined by the tool"),
+        of_the_fields(|field| field.determined.clone().unwrap())
+    );
+    assert_eq!(
+        column(by_override, determination, "set by the user"),
+        of_the_fields(|field| field.entered.clone())
+    );
+    assert_eq!(
+        column(by_override, determination, "Ratio"),
+        of_the_fields(|field| field
+            .ratio
+            .clone()
+            .map(|ratio| ratio.text)
+            .unwrap_or_default())
+    );
+    assert_eq!(
+        value(by_override, "Reason of the override"),
+        Some(over.reason.as_str())
+    );
+    assert_eq!(value(by_override, "Author"), Some("A. Reviewer"));
+    assert_eq!(value(by_override, "Date"), Some("2026-01-15"));
+    assert_eq!(
+        value(by_override, "Application set by the user"),
+        Some(over.fields[0].entered.as_str())
+    );
+    assert_eq!(
+        by_override.blocks.iter().rev().nth(1),
+        Some(&ReportBlock::Notice {
+            severity: Severity::Warning,
+            text: catalog().override_notice
+        }),
+        "the notice stands below the determination"
+    );
 }
 
 /// Architecture 21.1, the eight groups and their rules, and 22.5: each
@@ -2369,6 +2644,12 @@ fn the_one_line_diagram_is_printed_or_refused() {
     );
     assert!(build("<svg/>").is_ok());
     assert!(build("<SVG></SVG>").is_ok());
+    // Words that only look like what is refused.
+    assert!(build(concat!(
+        "<svg><path id=\"section\" class=\"icon on\" d=\"M 0 0\"/>",
+        "<text>Breaker on = closed; see the description of the script</text></svg>"
+    ))
+    .is_ok());
 
     let refused = [
         ("", "not an SVG document"),
@@ -2382,6 +2663,11 @@ fn the_one_line_diagram_is_printed_or_refused() {
         ("<svg><a href=\"javascript:alert(1)\">x</a></svg>", "script"),
         ("<svg onload=\"run()\"></svg>", "event attribute"),
         ("<svg><rect ONCLICK='run()'/></svg>", "event attribute"),
+        ("<svg onload = \"run()\"/>", "event attribute"),
+        (
+            "<svg><rect fill=\"red\"onclick=\"run()\"/></svg>",
+            "event attribute",
+        ),
         ("<svg><image href=\"https://example.invalid/a.png\"/></svg>", "external reference"),
         ("<svg><use xlink:href = 'other.svg#p'/></svg>", "external reference"),
         ("<svg><rect fill=\"url(other.svg#g)\"/></svg>", "external reference"),
