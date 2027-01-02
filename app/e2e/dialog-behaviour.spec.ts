@@ -337,3 +337,36 @@ test("the Tab key goes through a dialog in the order of the screen", async ({ pa
     expect(stop.top > previous.top || (Math.abs(stop.top - previous.top) < 12 && stop.left > previous.left), JSON.stringify([previous, stop])).toBe(true);
   }
 });
+
+test("a setting of an element outside its hard range is refused with the engine's text; outside the usual range it is cautioned and stored", async ({ page }) => {
+  const catalog = await catalogue();
+  const when = (code: string) => catalog.diagnostics.find((entry) => entry.code === code)!.when;
+  const spec = catalog.fields.find((entry) => entry.scope === "element" && entry.kind === "distance" && entry.path === "function.mtaDeg")!;
+  expect(spec.min).not.toBeNull();
+  expect(spec.usualMin).toBeGreaterThan(spec.min!);
+  const relay = await place(page, "relay", 400, 160);
+  await openProperties(page, relay, "doubleClick");
+  const { id } = await addElement(page, "distance");
+  const angle = field(page, "function.mtaDeg");
+  const row = angle.locator("xpath=ancestor::*[contains(@class, 'field-row')][1]");
+  const ok = page.getByTestId("component-dialog-ok");
+
+  // Above the hard limit: refused, OK is blocked, and the part and the tab that hold the entry are marked.
+  await angle.fill(String(spec.max! + 10));
+  await expect(row.locator(".field-error")).toContainText(when("value-out-of-range"));
+  await expect(row.locator(".field-error")).toContainText(`${spec.min} to ${spec.max}`);
+  await expect(ok).toBeDisabled();
+  await page.getByTestId("element-part-notes").click();
+  await expect(page.getByTestId("element-part-settings").locator(".dialog-tab-mark")).toHaveCount(1);
+  await page.getByTestId("element-part-settings").click();
+
+  // Inside the hard range and below the usual one: a caution, and OK works.
+  const unusual = (spec.min! + spec.usualMin!) / 2;
+  await angle.fill(String(unusual));
+  await expect(row.locator(".field-error")).toHaveCount(0);
+  await expect(row.locator(".field-warning")).toContainText(when("value-unusual"));
+  await expect(row.locator(".field-warning")).toContainText(`${spec.usualMin} to ${spec.usualMax}`);
+  await expect(page.getByTestId("element-part-settings").locator(".dialog-tab-mark")).toHaveCount(0);
+  await confirm(page);
+  expect(storedElement(await storedProject(page), relay.id, id).function).toMatchObject({ mtaDeg: unusual });
+});
