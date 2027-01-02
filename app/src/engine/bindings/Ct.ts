@@ -3,17 +3,37 @@ import type { CtConnection } from "./CtConnection";
 import type { RatioBasis } from "./RatioBasis";
 
 /**
- * Current transformer as installed. `a`/`b` are in series with the circuit.
+ * Current transformer as installed. `a` and `b` are in series with the
+ * power circuit; a CT with only one of them connected, or tapped across a
+ * node, raises `ct-not-in-series` (Error). The one exception is a
+ * neutral-side CT of a generating unit: a CT on the neutral lead, joined
+ * to port `n` of the unit directly or through other CTs only. One of its
+ * terminals may be left unconnected, because the neutral point is not
+ * drawn. Anything other than CTs on the neutral lead raises
+ * `ct-not-in-series` (architecture 5.2).
  */
 export type Ct = { 
 /**
- * Connected (in-service tap) primary rating, amperes.
+ * Primary rating of the connected (in-service) tap, amperes.
  */
 primaryA: number | null, 
 /**
- * Secondary rating, amperes (5 or 1).
+ * Secondary rating, amperes: 5 or 1. No default.
  */
-secondaryA: number | null, connection: CtConnection, 
+secondaryA: number | null, 
+/**
+ * Primary rating of the full winding of a multi-ratio CT, amperes.
+ * Only used to detect a relay programmed with the full ratio while a
+ * lower tap is connected (`ct-programmed-equals-full-ratio`).
+ */
+fullRatioPrimaryA: number | null, 
+/**
+ * Connection of the three CT secondaries. No default: with delta
+ * CTs the relay current is sqrt(3) times the wye value, so a
+ * connection that is not entered is a missing input of every element
+ * on the CT.
+ */
+connection: CtConnection | null, 
 /**
  * Where the installed ratio comes from.
  */

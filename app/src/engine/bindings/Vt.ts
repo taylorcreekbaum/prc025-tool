@@ -3,15 +3,13 @@ import type { RatioBasis } from "./RatioBasis";
 import type { VtConnection } from "./VtConnection";
 
 /**
- * Voltage transformer as installed. The ratio applies equally to
- * line-to-line and line-to-neutral quantities.
+ * Voltage transformer as installed. The ratio is
+ * `ratio_primary : ratio_secondary` in any consistent pair of numbers
+ * (`200 : 1` or `24000 : 120`). It applies equally to line-to-line and
+ * line-to-neutral quantities.
  */
-export type Vt = { 
+export type Vt = { ratioPrimary: number | null, 
 /**
- * Ratio numerator (e.g. 200 for 200:1, or 24000 for 24000:120).
- */
-ratioPrimary: number | null, 
-/**
- * Ratio denominator (e.g. 1, or 120).
+ * No default: a ratio is not complete until both numbers are entered.
  */
 ratioSecondary: number | null, connection: VtConnection, basis: RatioBasis, };

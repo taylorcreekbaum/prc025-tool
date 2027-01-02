@@ -3,12 +3,25 @@ import type { CurrentUnit } from "./CurrentUnit";
 import type { TimeCurve } from "./TimeCurve";
 import type { VoltageUnit } from "./VoltageUnit";
 
+/**
+ * Voltage-controlled overcurrent (51V-C) settings.
+ */
 export type VoltageControlledSettings = { 
 /**
- * Current pickup (informational: Options 3 and 6 test the voltage only).
+ * Overcurrent pickup, in `unit`. Reported for information: Options 3
+ * and 6 test the control voltage only. Under a current option that an
+ * override elects for the element it is the tested setting
+ * (architecture 13.2).
  */
 pickup: number | null, unit: CurrentUnit, 
 /**
- * Voltage below which the overcurrent element is enabled.
+ * Voltage below which the overcurrent element is enabled, in
+ * `voltage_unit`.
  */
-controlVoltage: number | null, voltageUnit: VoltageUnit, curve: TimeCurve | null, };
+controlVoltage: number | null, 
+/**
+ * Unit of `control_voltage`. No default: a line-to-neutral value read
+ * as line-to-line is sqrt(3) too low and can turn a fail into a pass.
+ * Not entered is a missing input of Options 3 and 6.
+ */
+voltageUnit: VoltageUnit | null, curve: TimeCurve | null, };

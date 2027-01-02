@@ -5,19 +5,30 @@
  */
 export type UatMeasurement = { 
 /**
- * Measured high-side current with the generator at its maximum gross MW
- * capability reported to the Transmission Planner, primary amperes.
+ * Measured current at the high-voltage terminals of the transformer
+ * with the associated generating units at their maximum gross MW
+ * capability, primary amperes.
  */
 currentA: number | null, 
 /**
  * Bus voltage coincident with the measurement, line-to-line kV.
+ * Documentation only.
  */
 busKv: number | null, 
 /**
- * Generator gross MW at the time of the measurement.
+ * Sum of the gross MW of the associated units
+ * (`associatedUnits` of the transformer) at the time of the
+ * measurement. Option 13b is available only when this is at least the
+ * sum of the Real Power basis of those units (`MW_b` of a synchronous
+ * unit, `MVA_b x ratedPf` of an asynchronous resource); below it the
+ * measurement is not usable (`measurement-not-usable`).
  */
 generatorMw: number | null, 
 /**
- * Source of the measurement (historian tag, test report, date).
+ * Source of the measurement (historian tag, test report).
  */
-reference: string, };
+reference: string, 
+/**
+ * Date of the measurement, ISO `YYYY-MM-DD`.
+ */
+date: string, };

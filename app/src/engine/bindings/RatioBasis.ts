@@ -2,10 +2,14 @@
 import type { RatioSource } from "./RatioSource";
 
 /**
- * Provenance of an installed instrument transformer ratio.
+ * Provenance of an installed instrument transformer ratio. Where the
+ * ratio programmed in the relay differs from the installed one, the
+ * verdict uses the installed ratio whatever the source (register entry
+ * `installed-ratios-used`), and the stated source is listed in the basis
+ * record (`installed-ratio-source`; architecture 11.3, item 4).
  */
 export type RatioBasis = { source: RatioSource, 
 /**
- * Drawing number, nameplate photo, test report, date.
+ * Drawing number, nameplate photograph, test report. Documentation only.
  */
 reference: string, };

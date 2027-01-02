@@ -17,13 +17,21 @@ import type { Vt } from "./Vt";
  * Component data.
  *
  * Ports (power unless noted):
- * - `bus`: any port name (`p0`, `p1`, ...) - all are the same electrical node
- * - `grid`, `syncGenerator`, `asyncResource`, `reactiveDevice`, `load`: `t`
+ * - `bus`: any port name (`p0`, `p1`, ...); the names are opaque and all are
+ *   the same electrical node
+ * - `grid`, `reactiveDevice`, `load`: `t`
+ * - `syncGenerator`, `asyncResource`: `t` (line terminals) and `n` (neutral
+ *   end of the winding). A CT in series with `n` measures that unit only.
  * - `transformer2W`: `hv`, `lv`
- * - `transformer3W`: `w1` (highest voltage), `w2`, `w3`
+ * - `transformer3W`: `w1`, `w2`, `w3`
  * - `line`, `breaker`: `a`, `b`
  * - `ct`: `a`, `b` in series with the power circuit; `s` signal
- * - `vt`: `p` power; `s` signal
- * - `relay`: `i` and `v` signal inputs (any number of CTs / VTs may be wired)
+ * - `vt`: `p` tapped on the power circuit; `s` signal
+ * - `relay`: one signal port per [`RelayInput`], the port name being the
+ *   input id. A relay as created has the inputs `i` (current) and `v`
+ *   (voltage).
+ *
+ * A CT or VT secondary may feed any number of relay inputs. Several CT
+ * secondaries wired to one current input are summed by the relay.
  */
 export type Component = { "type": "bus" } & Bus | { "type": "grid" } & Grid | { "type": "syncGenerator" } & SyncGenerator | { "type": "asyncResource" } & AsyncResource | { "type": "reactiveDevice" } & ReactiveDevice | { "type": "load" } & Load | { "type": "transformer2W" } & Transformer2W | { "type": "transformer3W" } & Transformer3W | { "type": "line" } & Line | { "type": "breaker" } & Breaker | { "type": "ct" } & Ct | { "type": "vt" } & Vt | { "type": "relay" } & Relay;

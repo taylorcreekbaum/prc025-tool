@@ -3,6 +3,11 @@ import type { Component } from "./Component";
 
 /**
  * A component placed on the one-line diagram.
+ *
+ * Ids of nodes, edges, operating configurations, protective elements and
+ * assumptions are opaque strings. Each must be unique among its kind across
+ * the whole project (diagnostic `duplicate-id`, Error). Equal `name` tags
+ * on two nodes raise `duplicate-name` (Warning).
  */
 export type Node = { 
 /**
@@ -12,12 +17,28 @@ id: string,
 /**
  * Tag shown on the diagram and in reports (e.g. `G1`, `T1`, `52-G`).
  */
-name: string, x: number, y: number, 
+name: string, 
 /**
- * Rotation in degrees: 0, 90, 180 or 270.
+ * Top-left corner of the unrotated symbol's bounding box, diagram
+ * units. Display only.
+ */
+x: number, 
+/**
+ * See `x`. Display only.
+ */
+y: number, 
+/**
+ * Rotation about the symbol centre, clockwise, degrees: 0, 90, 180 or
+ * 270. Display only. A file may hold any number of degrees:
+ * `load_project` brings it to the nearest quarter turn and never fails
+ * on it (architecture 20.2).
  */
 rotation: number, 
 /**
- * Bus length in diagram units (buses only).
+ * Bus length in diagram units (buses only). Display only.
  */
-size: number | null, notes: string, component: Component, };
+size: number | null, 
+/**
+ * Documentation only.
+ */
+notes: string, component: Component, };

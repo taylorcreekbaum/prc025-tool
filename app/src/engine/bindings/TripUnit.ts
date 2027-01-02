@@ -2,19 +2,53 @@
 import type { ProtectionElement } from "./ProtectionElement";
 
 /**
- * Low-voltage breaker trip unit. Its elements are evaluated like relay
- * elements at the breaker's location.
+ * Integral trip unit of a low-voltage breaker. Its elements are evaluated
+ * like relay elements at the breaker's location. A trip unit has no
+ * programmed ratio: sensor and plug are physical parts.
  */
-export type TripUnit = { manufacturer: string, model: string, settingsReference: string, 
+export type TripUnit = { 
+/**
+ * Documentation only.
+ */
+manufacturer: string, 
+/**
+ * Documentation only.
+ */
+model: string, 
+/**
+ * Documentation only; printed as Measure M1 evidence.
+ */
+settingsReference: string, 
+/**
+ * Date the settings were applied or last verified, ISO `YYYY-MM-DD`.
+ * Documentation only.
+ */
+settingsDate: string, 
 /**
  * Installed current sensor rating, primary amperes.
  */
 sensorA: number | null, 
 /**
- * Installed rating plug, primary amperes (defaults to the sensor rating).
+ * Installed rating plug, primary amperes. Not entered is a missing
+ * input for settings in multiples of the plug; the sensor rating is
+ * not assumed.
  */
 plugA: number | null, 
 /**
- * True when the device has no adjustable settings (Exclusion 8).
+ * Long-time pickup (Ir), primary amperes, for devices whose long-time
+ * element is not entered as an element. Settings in multiples of the
+ * long-time pickup use the enabled long-time element of this trip unit
+ * when there is one, otherwise this value.
  */
-nonAdjustable: boolean, elements: Array<ProtectionElement>, };
+longTimePickupA: number | null, 
+/**
+ * True when the device has no adjustable settings. This is the only
+ * way to state Exclusion 8: every element of the device is `Excluded`
+ * and the statement is an entry of the basis record (architecture 15).
+ */
+nonAdjustable: boolean, 
+/**
+ * Elements of a trip unit have no relay inputs: `current_inputs` and
+ * `voltage_input` are ignored.
+ */
+elements: Array<ProtectionElement>, };

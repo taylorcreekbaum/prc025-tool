@@ -5,6 +5,7 @@ import type { Signatory } from "./Signatory";
 
 /**
  * Identification and sign-off data printed on the evidence report.
+ * Documentation only: no field of this structure changes a calculation.
  */
 export type ProjectInfo = { 
 /**
@@ -33,10 +34,10 @@ region: string,
 transmissionPlanner: string, 
 /**
  * Reference for the reported capabilities (document, submission, date).
+ * Used in the report for every unit that has no reference of its own.
  */
 capabilityReference: string, documentNumber: string, revision: string, 
 /**
- * Study date as entered by the user (ISO `YYYY-MM-DD`). The engine never
- * reads the system clock.
+ * Study date as entered by the user (ISO `YYYY-MM-DD`).
  */
 studyDate: string, preparedBy: Signatory, reviewedBy: Signatory, approvedBy: Signatory, revisionHistory: Array<RevisionEntry>, notes: string, };

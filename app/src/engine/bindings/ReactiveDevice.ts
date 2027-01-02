@@ -2,12 +2,20 @@
 import type { ReactiveKind } from "./ReactiveKind";
 
 /**
- * Static or dynamic reactive power device (capacitor bank, SVC, STATCOM...).
- * Its Mvar is included in the asynchronous aggregate of every relay it
- * contributes power flow through, as Table 1 requires.
+ * Static or dynamic reactive power device.
  */
-export type ReactiveDevice = { kind: ReactiveKind, 
+export type ReactiveDevice = { 
 /**
- * Maximum Mvar output (capacitive, i.e. Mvar supplied).
+ * Every kind contributes `rated_mvar` in the same way. A
+ * `synchronousCondenser` is treated like the other kinds,
+ * without the 150 % that Table 1 applies to a synchronous generating
+ * unit; no diagnostic is raised, and the register entry
+ * `synchronous-condenser-as-static-device` is listed on every element
+ * that has such a device behind it (architecture 4.1, item 6).
+ */
+kind: ReactiveKind, 
+/**
+ * Rated Reactive Power supplied to the system at nominal voltage, Mvar
+ * (positive). Devices that only absorb are entered as 0 or left out.
  */
 ratedMvar: number | null, };

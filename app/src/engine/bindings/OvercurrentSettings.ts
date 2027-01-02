@@ -3,9 +3,23 @@ import type { CurrentUnit } from "./CurrentUnit";
 import type { OvercurrentKind } from "./OvercurrentKind";
 import type { TimeCurve } from "./TimeCurve";
 
-export type OvercurrentSettings = { kind: OvercurrentKind, pickup: number | null, unit: CurrentUnit, 
 /**
- * Time characteristic. Needed for Option 5b and to substantiate
- * Exclusions 6 and 7; otherwise informational.
+ * Phase overcurrent element settings.
+ */
+export type OvercurrentSettings = { 
+/**
+ * Kind of element. Directionality is stated once, by
+ * [`ProtectionElement::direction`]: a directional element is reported
+ * as 67.
+ */
+kind: OvercurrentKind, 
+/**
+ * Pickup in `unit`.
+ */
+pickup: number | null, unit: CurrentUnit, 
+/**
+ * Operating time characteristic. Needed for the time-current plot,
+ * Option 5b and the checks of Exclusions 6 and 7; the pickup
+ * comparison of the other options does not need it.
  */
 curve: TimeCurve | null, };
