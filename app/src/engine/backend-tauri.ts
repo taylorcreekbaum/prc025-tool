@@ -9,4 +9,13 @@ export const backend: EngineBackend = {
   exampleProjectsJson: () => invoke<string>("example_projects_json"),
   defaultComponentsJson: () => invoke<string>("default_components_json"),
   normalizeProjectJson: (projectJson) => invoke<string>("normalize_project_json", { projectJson }),
+  loadProjectJson: (projectJson) => invoke<string>("load_project_json", { projectJson }),
+  catalogJson: () => invoke<string>("catalog_json"),
+  defaultElementsJson: () => invoke<string>("default_elements_json"),
+  studyFingerprint: (projectJson) => invoke<string>("study_fingerprint", { projectJson }),
+  confirmationState: (projectJson) => invoke<string>("confirmation_state", { projectJson }),
+  buildReportJson: (projectJson, evaluationJson, assetsJson) =>
+    invoke<string>("build_report_json", { projectJson, evaluationJson, assetsJson }),
+  buildRecommendationsJson: (projectJson, evaluationJson) =>
+    invoke<string>("build_recommendations_json", { projectJson, evaluationJson }),
 };

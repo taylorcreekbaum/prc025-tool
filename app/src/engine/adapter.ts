@@ -1,4 +1,16 @@
-import type { Component, Evaluation, ExampleProject, Project } from "./bindings";
+import type {
+  Catalog,
+  Component,
+  ConfirmationState,
+  ElementTemplate,
+  Evaluation,
+  ExampleProject,
+  LoadedProject,
+  Project,
+  ReportAssets,
+  ReportError,
+  ReportModel,
+} from "./bindings";
 
 /**
  * The calculation engine as the UI sees it. Every method is asynchronous so
@@ -14,11 +26,34 @@ export interface EngineApi {
   /** One default-valued component of every kind, in palette order. */
   defaultComponents(): Promise<Component[]>;
   /**
-   * Parse a project file and return it with every default filled in.
-   * Rejects with an `Error` carrying the engine's message when the file
-   * cannot be read.
+   * Read a project file (rules, section 20.2): a file of an older format
+   * version is migrated, and what the loader found is returned with the
+   * project: the version it was migrated from and its warnings (keys it does
+   * not know, notes of the migration, display values it reset), each with
+   * the path in the file. Rejects with an `Error` carrying the engine's
+   * message when the file is refused; for a refused value the message names
+   * its path.
+   */
+  loadProject(json: string): Promise<LoadedProject>;
+  /**
+   * Parse a project file and return it with every default filled in, without
+   * the loader's report. Rejects like `loadProject`.
    */
   normalizeProject(json: string): Promise<Project>;
+  /**
+   * The reference data of the engine: options, exclusions, diagnostics,
+   * status codes, the description of every numeric field (label, unit,
+   * range), relay presets, element templates, compliance choices, the
+   * register of assumptions and the fixed notices. It does not change while
+   * the application runs.
+   */
+  catalog(): Promise<Catalog>;
+  /** One default-valued protective element of every type, with its label and the device it belongs to. */
+  defaultElements(): Promise<ElementTemplate[]>;
+  /** Fingerprint of the study data of a project (what a confirmation and a report are tied to). */
+  studyFingerprint(project: Project): Promise<string>;
+  /** Whether the plant information of a project is confirmed, not confirmed, or confirmed for other inputs. */
+  confirmationState(project: Project): Promise<ConfirmationState>;
   /** Evaluate a project. Total: bad data becomes diagnostics, not errors. */
   evaluate(project: Project): Promise<Evaluation>;
   /** Built-in example projects. */
@@ -36,6 +71,16 @@ export interface EngineApi {
    * when the report cannot be written or the platform has no generator.
    */
   report(request: ReportRequest): Promise<Uint8Array>;
+  /**
+   * The report of an evaluation as a model to show (rules, section 21.1).
+   * Rejects when the report side refuses: the evaluation does not belong to
+   * the project, was made by another engine version, the plant information
+   * is not confirmed, or the report is not built in this version. The reason
+   * is read from the rejection with `reportErrorOf`.
+   */
+  buildReport(project: Project, evaluation: Evaluation, assets: ReportAssets): Promise<ReportModel>;
+  /** The document "Recommendations" of an evaluation (rules, section 21.4). Rejects like `buildReport`. */
+  buildRecommendations(project: Project, evaluation: Evaluation): Promise<ReportModel>;
 }
 
 /** A format the evidence report can be written in, as the platform describes it. */
@@ -71,6 +116,16 @@ export interface EngineBackend {
   exampleProjectsJson(): Promise<string>;
   defaultComponentsJson(): Promise<string>;
   normalizeProjectJson(projectJson: string): Promise<string>;
+  loadProjectJson(projectJson: string): Promise<string>;
+  catalogJson(): Promise<string>;
+  defaultElementsJson(): Promise<string>;
+  /** Answers the fingerprint as text, not as JSON. */
+  studyFingerprint(projectJson: string): Promise<string>;
+  /** Answers the name of the state as text (`notConfirmed`, `confirmed`, `lapsed`), not as JSON. */
+  confirmationState(projectJson: string): Promise<string>;
+  /** Both reject with the `ReportError` as JSON. */
+  buildReportJson(projectJson: string, evaluationJson: string, assetsJson: string): Promise<string>;
+  buildRecommendationsJson(projectJson: string, evaluationJson: string): Promise<string>;
   /**
    * The report generator, where the platform has one (both methods or
    * neither). `reportFormatsJson` answers a JSON array of `ReportFormat`;
@@ -105,29 +160,50 @@ export function toError(cause: unknown): Error {
   return new Error(String(cause));
 }
 
-async function call<T>(run: () => Promise<string>): Promise<T> {
-  let json: string;
+async function text(run: () => Promise<string>): Promise<string> {
   try {
-    json = await run();
+    return await run();
   } catch (cause) {
     throw toError(cause);
   }
-  return JSON.parse(json) as T;
+}
+
+async function call<T>(run: () => Promise<string>): Promise<T> {
+  return JSON.parse(await text(run)) as T;
+}
+
+const CONFIRMATION_STATES: readonly ConfirmationState[] = ["notConfirmed", "confirmed", "lapsed"];
+
+/**
+ * Why `buildReport` or `buildRecommendations` was refused: the engine side
+ * hands the reason over as JSON in the message of the rejection. `null` for
+ * a failure of another kind.
+ */
+export function reportErrorOf(cause: unknown): ReportError | null {
+  try {
+    return JSON.parse(toError(cause).message) as ReportError;
+  } catch {
+    return null;
+  }
 }
 
 /** Typed engine API on top of a JSON-string backend. */
 export function createEngineApi(backend: EngineBackend): EngineApi {
   return {
-    async version() {
-      try {
-        return await backend.engineVersion();
-      } catch (cause) {
-        throw toError(cause);
-      }
-    },
+    version: () => text(() => backend.engineVersion()),
     newProject: () => call<Project>(() => backend.newProjectJson()),
     defaultComponents: () => call<Component[]>(() => backend.defaultComponentsJson()),
+    loadProject: (json) => call<LoadedProject>(() => backend.loadProjectJson(json)),
     normalizeProject: (json) => call<Project>(() => backend.normalizeProjectJson(json)),
+    catalog: () => call<Catalog>(() => backend.catalogJson()),
+    defaultElements: () => call<ElementTemplate[]>(() => backend.defaultElementsJson()),
+    studyFingerprint: (project) => text(() => backend.studyFingerprint(JSON.stringify(project))),
+    async confirmationState(project) {
+      const state = await text(() => backend.confirmationState(JSON.stringify(project)));
+      const known = CONFIRMATION_STATES.find((candidate) => candidate === state);
+      if (!known) throw new Error(`The engine answered a confirmation state this version does not know: ${state}`);
+      return known;
+    },
     evaluate: (project) => call<Evaluation>(() => backend.evaluateJson(JSON.stringify(project))),
     exampleProjects: () => call<ExampleProject[]>(() => backend.exampleProjectsJson()),
     async reportFormats() {
@@ -144,5 +220,11 @@ export function createEngineApi(backend: EngineBackend): EngineApi {
         throw toError(cause);
       }
     },
+    buildReport: (project, evaluation, assets) =>
+      call<ReportModel>(() =>
+        backend.buildReportJson(JSON.stringify(project), JSON.stringify(evaluation), JSON.stringify(assets)),
+      ),
+    buildRecommendations: (project, evaluation) =>
+      call<ReportModel>(() => backend.buildRecommendationsJson(JSON.stringify(project), JSON.stringify(evaluation))),
   };
 }

@@ -12,4 +12,11 @@ declare module "@wasm/prc025_wasm" {
   export function example_projects_json(): string;
   export function default_components_json(): string;
   export function normalize_project_json(project_json: string): string;
+  export function load_project_json(project_json: string): string;
+  export function catalog_json(): string;
+  export function default_elements_json(): string;
+  export function study_fingerprint(project_json: string): string;
+  export function confirmation_state(project_json: string): string;
+  export function build_report_json(project_json: string, evaluation_json: string, assets_json: string): string;
+  export function build_recommendations_json(project_json: string, evaluation_json: string): string;
 }
