@@ -136,6 +136,19 @@ pub(crate) struct OptionLimits {
     /// option evaluated once, its one calculation, with no configuration
     /// id.
     pub details: Vec<Detail>,
+    /// What the option compares (architecture 10.2): a reach, a pickup, a
+    /// control voltage, or the characteristic with the capability (Option
+    /// 5b).
+    pub kind: LimitKind,
+    /// What the option lacks as far as the limit is concerned
+    /// (architecture 10.1): the layer that reads the settings adds what
+    /// they lack and forms the state from both.
+    pub lack: Lack,
+    /// False for an option that was not examined (architecture 10.1,
+    /// items 2 and 4): a "not supported" reason stands, a ratio of a GSU
+    /// of the zone cannot be formed, or an override supplies the values
+    /// of another option only. Nothing more is asked of such an option.
+    pub examined: bool,
 }
 
 /// What the layers of sections 8 and 9 give for one element.
@@ -155,6 +168,9 @@ pub(crate) struct ElementLimits {
     /// Every missing input of an option, once, with the options that need
     /// it.
     pub missing: Vec<MissingInput>,
+    /// True where the tap data of a GSU of the zone are missing: they are
+    /// required whatever the options say (architecture 8.5 and 10.3).
+    pub required_everywhere: bool,
     /// The nominal voltage that the options of the element use.
     pub nominal: Option<Nominal>,
     /// The ratio chain, where an option read it.
@@ -381,7 +397,7 @@ impl Work<'_> {
 
 /// A step of a calculation (architecture 17.1): the number with its unit,
 /// formed by the one function of section 17.4.
-fn step(
+pub(super) fn step(
     symbol: &str,
     description: &str,
     formula: &str,
@@ -2348,7 +2364,7 @@ fn blank_option(rows: &Rows, elected: bool) -> OptionResult {
 }
 
 /// The reason of a lack, for a reader.
-fn reason_of(lack: &Lack) -> String {
+pub(super) fn reason_of(lack: &Lack) -> String {
     let mut sentences: Vec<String> = Vec::new();
     sentences.extend(lack.not_available.iter().cloned());
     sentences.extend(lack.missing.iter().map(|input| input.description.clone()));
@@ -2361,7 +2377,7 @@ fn reason_of(lack: &Lack) -> String {
 /// reason of the arrangement stands alone, because nothing else is then
 /// examined. Otherwise an input that is not entered comes first, then an
 /// input that cannot be used, then a voltage equation without a solution.
-fn availability_of(lack: &Lack) -> Availability {
+pub(super) fn availability_of(lack: &Lack) -> Availability {
     if !lack.missing.is_empty() {
         Availability::MissingInputs
     } else if !lack.invalid.is_empty() {
@@ -2434,7 +2450,9 @@ fn option_limits(
     let kind = limit_kind(&ask.tables.families, rows);
 
     let mut lack = blocked.clone();
+    let mut examined = lack.is_empty();
     if lack.is_empty() && only_named && !named_by_override {
+        examined = false;
         lack = Lack::not_available(format!(
             "Element {}: {} Option {} only; the tool forms no value of its own for another option.",
             work.name,
@@ -2544,8 +2562,14 @@ fn option_limits(
     }
     result.availability = availability_of(&lack);
     result.availability_reason = reason_of(&lack);
-    result.missing = lack.missing;
-    OptionLimits { result, details }
+    result.missing = lack.missing.clone();
+    OptionLimits {
+        result,
+        details,
+        kind: kind.unwrap_or(LimitKind::CharacteristicClearance),
+        lack,
+        examined,
+    }
 }
 
 /// The options of the cell of the element (architecture 9.2), and with
@@ -2697,6 +2721,58 @@ fn generation_of(ask: &Ask) -> Option<GenerationBehind> {
     Some(behind)
 }
 
+/// Every missing input of the options of an element once, with the
+/// options that need it and whether the element has no verdict without it
+/// (architecture 10.3, `MissingInput.required`). An input is required
+/// when the option that the override or the election names needs it.
+/// Where none is named and no option of the element is available, when an
+/// option of the lowest precision rank of the element needs it. The list
+/// is written back to the options.
+pub(super) fn needed_and_required(
+    options: &mut [OptionResult],
+    required_everywhere: bool,
+) -> Vec<MissingInput> {
+    let mut missing: Vec<MissingInput> = Vec::new();
+    for option in options.iter() {
+        for input in &option.missing {
+            match missing.iter_mut().find(|other| other.at == input.at) {
+                Some(other) => other.needed_by.push(option.option.clone()),
+                None => missing.push(MissingInput {
+                    needed_by: vec![option.option.clone()],
+                    ..input.clone()
+                }),
+            }
+        }
+    }
+    let elected: Option<&str> = (options.iter())
+        .find(|option| option.elected)
+        .map(|option| option.option.as_str());
+    let none_available =
+        (options.iter()).all(|option| option.availability != Availability::Available);
+    let lowest_rank = options.iter().map(|option| option.precision_rank).min();
+    let asks_least: Vec<&str> = (options.iter())
+        .filter(|option| Some(option.precision_rank) == lowest_rank)
+        .map(|option| option.option.as_str())
+        .collect();
+    for input in &mut missing {
+        let needs = |ids: &[&str]| (input.needed_by.iter()).any(|id| ids.contains(&id.as_str()));
+        input.required = required_everywhere
+            || match elected {
+                Some(elected) => needs(&[elected]),
+                None => none_available && needs(&asks_least),
+            };
+    }
+    for option in options.iter_mut() {
+        for input in &mut option.missing {
+            if let Some(whole) = missing.iter().find(|other| other.at == input.at) {
+                input.needed_by = whole.needed_by.clone();
+                input.required = whole.required;
+            }
+        }
+    }
+    missing
+}
+
 /// The options of one element with their limits (architecture 8, 9 and
 /// 10.1).
 ///
@@ -2798,50 +2874,11 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
         ));
     }
 
-    // Every missing input once, with the options that need it. It is
-    // required for a verdict when the option that the override or the
-    // election names needs it. Where none is named and no option of the
-    // element is available, when an option of the lowest precision rank
-    // of the element needs it (architecture 10.3).
-    let mut missing: Vec<MissingInput> = Vec::new();
-    for option in &options {
-        for input in &option.result.missing {
-            match missing.iter_mut().find(|other| other.at == input.at) {
-                Some(other) => other.needed_by.push(option.result.option.clone()),
-                None => missing.push(MissingInput {
-                    needed_by: vec![option.result.option.clone()],
-                    ..input.clone()
-                }),
-            }
-        }
-    }
-    let elected: Option<&str> = (options.iter())
-        .find(|option| option.result.elected)
-        .map(|option| option.result.option.as_str());
-    let none_available = (options.iter())
-        .all(|option| option.result.availability != Availability::Available);
-    let lowest_rank = (options.iter())
-        .map(|option| option.result.precision_rank)
-        .min();
-    let asks_least: Vec<&str> = (options.iter())
-        .filter(|option| Some(option.result.precision_rank) == lowest_rank)
-        .map(|option| option.result.option.as_str())
-        .collect();
-    for input in &mut missing {
-        let needs = |ids: &[&str]| (input.needed_by.iter()).any(|id| ids.contains(&id.as_str()));
-        input.required = required_everywhere
-            || match elected {
-                Some(elected) => needs(&[elected]),
-                None => none_available && needs(&asks_least),
-            };
-    }
-    for option in &mut options {
-        for input in &mut option.result.missing {
-            if let Some(whole) = missing.iter().find(|other| other.at == input.at) {
-                input.needed_by = whole.needed_by.clone();
-                input.required = whole.required;
-            }
-        }
+    let mut results: Vec<OptionResult> =
+        options.iter().map(|option| option.result.clone()).collect();
+    let missing = needed_and_required(&mut results, required_everywhere);
+    for (option, result) in options.iter_mut().zip(results) {
+        option.result = result;
     }
 
     let nominal = [work.generator_nominal.take(), work.line_nominal.take()]
@@ -2854,6 +2891,7 @@ pub(crate) fn limits(ask: &Ask, reasons: &mut Vec<NotSupportedReason>) -> Elemen
         uats: measured.uses,
         diagnostics: work.raised,
         missing,
+        required_everywhere,
         nominal,
         chain: work.chain.flatten(),
         impedance: work.impedance.and_then(|(_, impedance)| impedance.ok()),

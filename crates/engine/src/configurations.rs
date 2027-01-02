@@ -326,6 +326,13 @@ pub(crate) fn rounded(value: f64, decimals: usize) -> String {
 /// margin or a clearance, a percentage printed with its sign and one
 /// decimal, is not formed here.
 pub(crate) fn quantity(value: f64, unit: Unit) -> Quantity {
+    quantity_more(value, unit, 0)
+}
+
+/// A displayed number with `more` decimals than its unit has (architecture
+/// 17.4: a setting and its limit that would print the same text although
+/// their values differ).
+fn quantity_more(value: f64, unit: Unit, more: usize) -> Quantity {
     let magnitude = value.abs();
     let (decimals, unit_text) = match unit {
         Unit::Kv => (3, "kV"),
@@ -346,7 +353,7 @@ pub(crate) fn quantity(value: f64, unit: Unit) -> Quantity {
         Unit::Second => (1, "s"),
         Unit::Dimensionless => (4, ""),
     };
-    let number = rounded(value, decimals);
+    let number = rounded(value, decimals + more);
     Quantity {
         value,
         unit,
@@ -355,6 +362,47 @@ pub(crate) fn quantity(value: f64, unit: Unit) -> Quantity {
         } else {
             format!("{number} {unit_text}")
         },
+    }
+}
+
+/// A setting and its limit as they are printed side by side (architecture
+/// 17.4): where the two would print the same text although their values
+/// differ, both are printed with more decimals, one at a time up to nine,
+/// until the texts differ. Values that are equal by the rule of section
+/// 10.2 print alike.
+pub(crate) fn told_apart(setting: &Quantity, limit: &Quantity) -> (Quantity, Quantity) {
+    let texts = |more: usize| {
+        (
+            quantity_more(setting.value, setting.unit, more),
+            quantity_more(limit.value, limit.unit, more),
+        )
+    };
+    let equal = crate::calc::compare::standing(setting.value, limit.value)
+        == crate::calc::compare::Standing::Equal;
+    (0..9)
+        .map(texts)
+        .find(|(one, other)| one.text != other.text || equal || setting.unit != limit.unit)
+        .unwrap_or_else(|| texts(9))
+}
+
+/// A margin or a clearance (architecture 10.2 and 17.4): percent with one
+/// decimal, always with its sign. The sign is that of the value, also
+/// where the number rounds to zero: `+0.0 %` lies on the side that meets
+/// the option and `-0.0 %` on the other. A margin of exactly zero, a
+/// setting equal to its limit, is `0.0 %`.
+pub(crate) fn margin_quantity(value: f64) -> Quantity {
+    let number = rounded(value.abs(), 1);
+    let sign = if value > 0.0 {
+        "+"
+    } else if value < 0.0 {
+        "-"
+    } else {
+        ""
+    };
+    Quantity {
+        value,
+        unit: Unit::Percent,
+        text: format!("{sign}{number} %"),
     }
 }
 
