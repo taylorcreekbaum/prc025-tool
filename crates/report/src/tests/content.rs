@@ -1946,7 +1946,9 @@ fn status_texts_marks_and_roll_ups_follow_the_rules() {
 /// marked, the settings through the installed and through the programmed
 /// ratios, and the two columns of an override.
 ///
-/// Fails when a configuration of an option is missing, when the governing
+/// Fails when a configuration of an option is missing, when a device of
+/// the cut, a node of the path or a transformer is printed by its id or
+/// left out, when the governing
 /// configuration is not marked or another one is, when a configuration
 /// that was not calculated is not marked with its note, when an elected
 /// option or a criterion entered by the user is not marked, when a
@@ -2043,6 +2045,47 @@ fn the_marks_of_an_element_say_what_the_evaluation_flags() {
     assert_eq!(
         column(page, "Current inputs of the element", "Wired to"),
         ["CT 1"]
+    );
+
+    // What the evaluation names by an id is printed by its name: the two
+    // sides of the cut, the path to the grid, the transformers of the
+    // ratio, the setting an option compares and the entries it applies.
+    for (label, names) in [
+        ("Devices of the cut", "CT 1"),
+        ("Relay location", "Bus 1"),
+        ("Behind the element", "CTG1, CTG2, STG"),
+        ("Grid reached", "Grid 1"),
+        ("Generating units of the generator zone", "CTG1, CTG2, STG"),
+        ("Path to the grid", "Bus 1, GSU 1, Grid 1"),
+        ("Nominal voltage read at", "Bus 1"),
+        ("Transformers of the ratio product", "GSU 1"),
+        ("Setting compared", "Pickup"),
+        ("Impedance of", "GSU 1"),
+    ] {
+        assert_eq!(value(page, label), Some(names), "{label}");
+    }
+    let applied = (case.evaluation.basis.iter())
+        .find(|entry| entry.key == "assumption:verdict-by-any-met-option")
+        .unwrap();
+    assert_eq!(
+        value(page, "Basis entries applied"),
+        Some(applied.title.as_str())
+    );
+    assert_eq!(
+        column(page, "Transformers on the path to the grid", "Transformer"),
+        ["GSU 1"]
+    );
+    assert_eq!(
+        column(
+            page,
+            "Combinations that a configuration also stands for",
+            "Configuration"
+        ),
+        ["CTG1 + CTG2 + STG"]
+    );
+    assert_eq!(
+        column(page, "Synchronous units: ratings", "Unit"),
+        ["CTG1", "CTG2", "STG"]
     );
 
     // The elected option, and the criterion the user entered.
