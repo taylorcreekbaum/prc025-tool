@@ -1766,6 +1766,327 @@ button.results-diagnostic-button:hover {
   color: var(--warning);
 }
 
+/* --- component dialogs --------------------------------------------------------- */
+
+/* An empty number box says that nothing is entered; it is not 0. */
+.input-number::placeholder {
+  font-style: italic;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+/* How a number written another way was read ("12,5" as 12.5). */
+.field-read {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.btn-small {
+  min-width: 0;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.field-subtitle {
+  margin: 10px 0 4px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field-subgroup {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.field-indent {
+  margin: 0 0 6px 16px;
+}
+
+.quoted-text {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 12px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The fixed notice of the engine on a determination of the user. */
+.override-notice {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--warning);
+  background: var(--surface-2);
+  font-size: 12px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.copy-override {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* A table of points (curves, a polygon). */
+.point-table {
+  margin-bottom: 8px;
+}
+
+.point-table .field-table {
+  width: auto;
+}
+
+.point-table .input-number {
+  width: 110px;
+}
+
+.point-table-empty {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.point-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The parts of a long form under a second strip of tabs. */
+.form-parts-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.form-part-tab {
+  margin-bottom: -1px;
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.form-part-tab:hover {
+  color: var(--text);
+}
+
+.form-part-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The elements of a relay or a trip unit: the list beside the editor of one. */
+.elements-pane {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+}
+
+.element-items {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.element-item {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  text-align: left;
+}
+
+.element-item:hover {
+  background: var(--hover);
+}
+
+.element-item[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.element-item-note {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.element-add {
+  display: flex;
+  gap: 6px;
+}
+
+.element-add .select {
+  min-width: 0;
+}
+
+.element-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.element-editor-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A distance element: its settings beside the sketch of the characteristic. */
+.distance-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  column-gap: 14px;
+  align-items: start;
+}
+
+.rx-sketch {
+  position: sticky;
+  top: 0;
+  margin: 0;
+}
+
+.rx-frame {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+
+.rx-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.rx-tick {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.rx-label {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+
+.rx-shape {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.rx-operatingRegion {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.75;
+}
+
+.rx-characteristic {
+  stroke: var(--text-muted);
+  stroke-dasharray: 4 3;
+}
+
+.rx-blinder {
+  stroke: var(--warning);
+}
+
+.rx-loadEncroachment {
+  stroke: var(--danger);
+  stroke-dasharray: 2 2;
+}
+
+.rx-mtaLine {
+  stroke: var(--text-muted);
+  stroke-dasharray: 7 2 1 2;
+}
+
+.rx-legend ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.rx-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A relay input: what is programmed beside what is installed. */
+.input-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  column-gap: 16px;
+  align-items: start;
+  margin-bottom: 6px;
+}
+
+.input-side .field-subtitle {
+  margin-top: 0;
+}
+
+.installed {
+  margin: 0 0 8px;
+}
+
+.installed dt {
+  font-weight: 600;
+}
+
+.installed dd {
+  margin: 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ratio-mark {
+  font-size: 12px;
+}
+
+.ratio-equal,
+.ratio-unknown {
+  color: var(--text-muted);
+}
+
+.ratio-differs {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.ratio-differs-sign {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--warning);
+  color: var(--surface);
+  text-align: center;
+}
+
+.input-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 /* A count that is also a way to its first entry (errors, warnings). */
 .chip-button {
   background: transparent;

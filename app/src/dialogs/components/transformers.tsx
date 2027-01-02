@@ -7,6 +7,7 @@
 // selection too; the list shows the engine's statement about it.
 import type { DetcEntry, ImpedanceData, ImpedanceEntry, Ltc, Node, ResistanceAssumption, UatMeasurement, WindingPort } from "../../engine/bindings";
 import { portsOf, TRANSFORMER_ROLE_LABELS } from "../../model/catalog";
+import { fieldSpec } from "../../model/reference";
 import { basisInputStatement, EngineNumber } from "../engineField";
 import { copyOf, useEngineParts, type EngineParts } from "../engineParts";
 import { CheckboxField, FieldGroup, FieldTable, SelectField, TextField, type SelectOption } from "../fields";
@@ -389,6 +390,11 @@ export function Transformer3WDialog(props: ComponentDialogProps) {
   const parts = useEngineParts();
   const transformer = draft.component;
   const showUat = transformer.role === "uat" || transformer.uatMeasurement !== null || transformer.associatedUnits.length > 0;
+  /** The heading of a column of the table of windings: the engine's label of the value and its unit. */
+  const heading = (path: string) => {
+    const spec = fieldSpec("node", "transformer3W", path);
+    return spec === null ? path : spec.unit === "" ? spec.label : `${spec.label} (${spec.unit})`;
+  };
   return (
     <ComponentFrame
       props={props}
@@ -465,7 +471,7 @@ export function Transformer3WDialog(props: ComponentDialogProps) {
         />
       </FieldGroup>
       <FieldGroup title="Windings">
-        <FieldTable caption="Ratings of the three windings" columns={["", "Rated voltage (kV)", "Maximum nameplate rating (MVA)"]}>
+        <FieldTable caption="Ratings of the three windings" columns={["", heading("component.w1.ratedKv"), heading("component.w1.maxMva")]}>
           {WINDINGS_3W.map((winding) => (
             <tr key={winding}>
               <th scope="row">{WINDING_LABELS[winding]}</th>
