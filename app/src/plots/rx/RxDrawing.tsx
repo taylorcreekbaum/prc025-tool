@@ -9,19 +9,13 @@
 import { memo, type ReactNode } from "react";
 import { PlotAxes } from "../common/Axes";
 import { px } from "../common/path";
-import { translateTo, type RxLayout, type RxScene, type ScenePoint } from "./model";
+import { MARK, translateTo, type RxLayout, type RxScene, type ScenePoint } from "./model";
 
 /** The mark at an open end: an arrow head with its tip on the end point, pointing along +x before it is turned. */
 export const END_GLYPH = "M-7 -4L0 0L-7 4";
 
 /** Radius of the dot of a shape that has one point only. */
 const DOT_RADIUS = 2.5;
-
-/** Sizes of the load marks: the mark of the governing configuration of an option is larger and has a ring. */
-export const MARK = {
-  quiet: { radius: 3.5, governing: 5, ring: 9 },
-  operating: { half: 4.5, governing: 6.5, ring: 10.5 },
-} as const;
 
 /** A diamond about the origin with this half diagonal. */
 export function diamond(half: number): string {
@@ -114,6 +108,7 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
             transform={translateTo(dot.at)}
             data-shape={dot.id}
             data-index={dot.shape}
+            data-point={dot.point}
             data-role={dot.role}
           />
         ))}

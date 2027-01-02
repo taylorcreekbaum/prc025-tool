@@ -802,7 +802,7 @@ export const RX_EDGE_PLOTS: readonly RxTestPlot[] = [
     description: "A limit given by a single point and one load point: a dot and a mark.",
     plot: {
       secondaryPerPrimary: 25,
-      shapes: [shape("limit:1b", "limit", [{ r: 0.1618, x: 0.2623 }], { option: "1b" })],
+      shapes: [shape("limit:1b", "limit", [{ r: 0.0512, x: 0.3042 }], { option: "1b" })],
       loadPoints: [{ option: "1b", configurationId: "g1+g3", r: 0.1618, x: 0.2623, operates: false, governing: true }],
     },
   },

@@ -65,6 +65,12 @@ export const ROLE_CLASS: Record<RxRole, string> = {
   loadRay: "plot-rx-ray",
 };
 
+/** Sizes of the load marks, pixels: the mark of the governing configuration of an option is larger and has a ring. */
+export const MARK = {
+  quiet: { radius: 3.5, governing: 5, ring: 9 },
+  operating: { half: 4.5, governing: 6.5, ring: 10.5 },
+} as const;
+
 /** Roles from the bottom of the drawing to its top; the characteristic lies over everything it is compared with. */
 const PAINT_ORDER: readonly RxRole[] = ["operatingRegion", "limit", "loadRay", "mtaLine", "blinder", "loadEncroachment", "characteristic"];
 
@@ -277,10 +283,15 @@ export interface ScenePath {
   readonly d: string;
 }
 
-/** A shape of one point: a dot at that point. */
+/**
+ * A point of a shape that no line can be drawn to or from: the only point of
+ * the shape, or one whose neighbours are not numbers. A dot at that point.
+ */
 export interface SceneDot {
   readonly key: string;
   readonly shape: number;
+  /** Place of the point in the shape. */
+  readonly point: number;
   readonly id: string;
   readonly role: RxRole;
   readonly className: string;
@@ -426,10 +437,19 @@ export function rxScene(plot: RxPlot, layout: RxLayout, options: RxSceneOptions)
       const key = `${index}`;
       const screen = shape.points.map((point) => place(layout, point));
 
-      if (finite.length === 1) {
-        const only = finite[0];
-        if (only) dots.push({ key, shape: index, id: shape.id, role, className: `plot-rx-dot ${className}`, at: place(layout, only) });
-      } else {
+      // A point without a neighbour that is a number stands alone: a dot, so that it can be seen.
+      const alone = shape.points.map((point, at) => {
+        if (!isFinitePoint(point)) return false;
+        const before = shape.points[at - 1];
+        const after = shape.points[at + 1];
+        return !(before && isFinitePoint(before)) && !(after && isFinitePoint(after));
+      });
+      shape.points.forEach((point, at) => {
+        if (!alone[at]) return;
+        dots.push({ key: `${index}:${at}`, shape: index, point: at, id: shape.id, role, className: `plot-rx-dot ${className}`, at: place(layout, point) });
+      });
+      if (alone.filter(Boolean).length < finite.length) {
+        const joined = screen.map((at, place) => (alone[place] ? { x: Number.NaN, y: Number.NaN } : at));
         const path: ScenePath = {
           key,
           shape: index,
@@ -437,7 +457,7 @@ export function rxScene(plot: RxPlot, layout: RxLayout, options: RxSceneOptions)
           role,
           option,
           className,
-          d: linePath(screen, shape.closed || role === "operatingRegion"),
+          d: linePath(joined, shape.closed || role === "operatingRegion"),
         };
         if (role === "operatingRegion") regions.push(path);
         else lines.push(path);
@@ -561,14 +581,23 @@ export function rxStops(plot: RxPlot, hidden: ReadonlySet<RxLayer>): RxPointRef[
   return stops;
 }
 
-/** The points of the shown layers that are in view, each at its place, for the pointer to find the nearest. */
+/** Half the size of the mark of a load point, as it is drawn. */
+function markRadius(load: RxLoadPoint): number {
+  if (load.operates) return load.governing ? MARK.operating.governing : MARK.operating.half;
+  return load.governing ? MARK.quiet.governing : MARK.quiet.radius;
+}
+
+/** The points of the shown layers that are in view, each at its place and the load points with the size of their marks, for the pointer to find the nearest. */
 export function rxHitTargets(plot: RxPlot, layout: RxLayout, hidden: ReadonlySet<RxLayer>): HitTarget<RxPointRef>[] {
   const targets: HitTarget<RxPointRef>[] = [];
   for (const ref of rxStops(plot, hidden)) {
     const point = pointOf(plot, ref);
     if (!point) continue;
     const at = place(layout, point);
-    if (inPlot(layout, at)) targets.push({ x: at.x, y: at.y, ref });
+    if (!inPlot(layout, at)) continue;
+    const load = ref.kind === "load" ? plot.loadPoints[ref.index] : undefined;
+    if (load) targets.push({ x: at.x, y: at.y, radius: markRadius(load), ref });
+    else targets.push({ x: at.x, y: at.y, ref });
   }
   return targets;
 }

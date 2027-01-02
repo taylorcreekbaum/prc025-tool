@@ -57,6 +57,25 @@ describe("the point under the pointer", () => {
     }
   });
 
+  it("is the mark the pointer is on, although a vertex of a line lies nearer to the pointer than the middle of the mark", () => {
+    const mixed: HitTarget<string>[] = [
+      { x: 100, y: 100, radius: 5, ref: "mark" },
+      { x: 104, y: 102, ref: "vertex under the mark" },
+      { x: 112, y: 100, ref: "vertex beside the mark" },
+    ];
+    // On the mark, 3.6 pixels from its middle and 1.4 from a vertex.
+    expect(nearestTarget(mixed, 103, 102)?.target.ref).toBe("mark");
+    expect(nearestTarget(mixed, 103, 102)?.distance).toBe(0);
+    // Off the mark, 4 pixels from its edge and 3 from the other vertex.
+    expect(nearestTarget(mixed, 109, 100)?.target.ref).toBe("vertex beside the mark");
+    expect(nearestTarget(mixed, 109, 100)?.distance).toBe(3);
+    // The reach is measured from the edge of the mark.
+    expect(nearestTarget(mixed, 100 - 5 - HIT_RADIUS + 1, 100)?.target.ref).toBe("mark");
+    expect(nearestTarget(mixed, 100 - 5 - HIT_RADIUS - 1, 100)).toBeNull();
+    const two: HitTarget<string>[] = [{ x: 0, y: 0, radius: 6, ref: "first" }, { x: 4, y: 0, radius: 6, ref: "second" }];
+    expect(nearestTarget(two, 3, 0)?.target.ref).toBe("first");
+  });
+
   it("is none for no targets and for a pointer without a place", () => {
     expect(nearestTarget([], 0, 0)).toBeNull();
     expect(nearestTarget(targets, Number.NaN, 0)).toBeNull();

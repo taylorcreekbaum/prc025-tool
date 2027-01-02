@@ -71,6 +71,14 @@ function expectSamePoint(layout: RxLayout, drawn: { x: number; y: number }, data
 }
 
 const finite = (point: { r: number; x: number }) => Number.isFinite(point.r) && Number.isFinite(point.x);
+/** Places of the points of a shape that have no neighbour that is a number: no line can be drawn to them. */
+function aloneIn(points: readonly { r: number; x: number }[]): number[] {
+  return points.flatMap((point, at) => {
+    const before = points[at - 1];
+    const after = points[at + 1];
+    return finite(point) && !(before && finite(before)) && !(after && finite(after)) ? [at] : [];
+  });
+}
 const withData = (elements: MarkupElement[], name: string) => elements.filter((element) => element.attributes[name] !== undefined);
 
 describe("every point of the drawing is a point of the data", () => {
@@ -91,8 +99,9 @@ describe("every point of the drawing is a point of the data", () => {
           expect(path.attributes["data-role"]).toBe(shape.role);
           const parts = parsePath(path.attributes.d ?? "");
           const vertices = parts.flatMap((part) => part.vertices);
-          const points = shape.points.filter(finite);
-          const broken = points.length !== shape.points.length;
+          const alone = new Set(aloneIn(shape.points));
+          const points = shape.points.filter((point, at) => finite(point) && !alone.has(at));
+          const broken = shape.points.some((point) => !finite(point));
           const first = points[0];
           const last = points[points.length - 1];
           const closes = shape.closed || shape.role === "operatingRegion";
@@ -109,14 +118,15 @@ describe("every point of the drawing is a point of the data", () => {
           accounted += 1;
         }
 
-        // A shape of one point: a dot at that point.
+        // A point that no line can be drawn to: a dot at that point.
         const dots = withData(elements, "data-index").filter((element) => element.tag === "circle");
         for (const dot of dots) {
           const shape = plot.shapes[Number(dot.attributes["data-index"])];
-          const points = shape?.points.filter(finite) ?? [];
-          expect(points).toHaveLength(1);
-          const only = points[0];
-          if (only) expectSamePoint(layout, translationOf(dot.attributes.transform), only, `dot of ${shape?.id}`);
+          const at = Number(dot.attributes["data-point"]);
+          const point = shape?.points[at];
+          if (!shape || !point) throw new Error("a dot the data do not hold");
+          expect(aloneIn(shape.points), `dot of ${shape.id}`).toContain(at);
+          expectSamePoint(layout, translationOf(dot.attributes.transform), point, `dot of ${shape.id}`);
           accounted += 1;
         }
 
@@ -179,12 +189,13 @@ describe("nothing of the data is missing from the drawing", () => {
         const elements = elementsOf(data);
         plot.shapes.forEach((shape, index) => {
           const count = shape.points.filter(finite).length;
+          const alone = aloneIn(shape.points);
           const drawn = elements.filter((element) => element.attributes["data-index"] === String(index));
-          if (count === 0) expect(drawn, shape.id).toHaveLength(0);
-          else {
-            expect(drawn, shape.id).toHaveLength(1);
-            expect(drawn[0]?.tag, shape.id).toBe(count === 1 ? "circle" : "path");
-          }
+          // One line for the points that have a neighbour, and a dot for each point that has none.
+          expect(drawn.filter((element) => element.tag === "path"), shape.id).toHaveLength(count > alone.length ? 1 : 0);
+          const dots = drawn.filter((element) => element.tag === "circle").map((element) => Number(element.attributes["data-point"]));
+          expect(dots, shape.id).toEqual(alone);
+          expect(drawn, shape.id).toHaveLength((count > alone.length ? 1 : 0) + alone.length);
         });
         plot.loadPoints.forEach((load, index) => {
           const drawn = elements.filter((element) => element.attributes["data-load-point"] === String(index));

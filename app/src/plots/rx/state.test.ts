@@ -38,10 +38,17 @@ describe("zoom", () => {
 
   it("stops at the largest magnification and the largest reduction", () => {
     let layout = fitted;
+    // The limits are against the fitted view of the plot area as it is then: longer numbers leave it a little narrower.
     for (let press = 0; press < 80; press += 1) layout = at(zoomedView(layout, 1.25, null));
-    expect(span(fitted.view.x) / span(layout.view.x)).toBeCloseTo(DEFAULT_LIMITS.maxIn, 6);
+    const closest = span(layout.fit.x) / span(layout.view.x);
+    expect(closest).toBeGreaterThan(DEFAULT_LIMITS.maxIn * 0.9);
+    expect(closest).toBeLessThan(DEFAULT_LIMITS.maxIn * 1.1);
+    expect(span(at(zoomedView(layout, 1.25, null)).view.x)).toBeCloseTo(span(layout.view.x), 12);
     for (let press = 0; press < 160; press += 1) layout = at(zoomedView(layout, 1 / 1.25, null));
-    expect(span(layout.view.x) / span(fitted.view.x)).toBeCloseTo(DEFAULT_LIMITS.maxOut, 6);
+    const furthest = span(layout.view.x) / span(layout.fit.x);
+    expect(furthest).toBeGreaterThan(DEFAULT_LIMITS.maxOut * 0.9);
+    expect(furthest).toBeLessThan(DEFAULT_LIMITS.maxOut * 1.1);
+    expect(span(at(zoomedView(layout, 1 / 1.25, null)).view.x)).toBeCloseTo(span(layout.view.x), 9);
     expect(Math.abs(pixelsPerUnit(layout.x) / pixelsPerUnit(layout.y) + 1)).toBeLessThan(1e-9);
   });
 });
@@ -59,7 +66,8 @@ describe("drag and the arrow keys", () => {
   it("an arrow key moves the view by a share of its size: right shows more of +R, up more of +X", () => {
     const right = at(movedView(fitted, 0.1, 0));
     expect(right.view.x.min - fitted.view.x.min).toBeCloseTo(span(fitted.view.x) * 0.1, 12);
-    expect(right.view.y).toEqual(fitted.view.y);
+    expect(right.view.y.min).toBeCloseTo(fitted.view.y.min, 12);
+    expect(right.view.y.max).toBeCloseTo(fitted.view.y.max, 12);
     const up = at(movedView(fitted, 0, 0.1));
     expect(up.view.y.max - fitted.view.y.max).toBeCloseTo(span(fitted.view.y) * 0.1, 12);
   });
@@ -89,7 +97,21 @@ describe("the point the readout is on", () => {
     const load = plot.loadPoints[1];
     if (!load) throw new Error("missing");
     const mark = place(fitted, load);
+    // On the mark, on the side where a vertex of the limit lies closer to the pointer than the middle of the mark.
     expect(hoveredRef(targets, { x: mark.x + 2, y: mark.y + 1 }, null)).toEqual({ kind: "load", index: 1 });
+    // Beside the mark, on the next vertex of the limit.
+    const limit = plot.shapes.findIndex((shape) => shape.role === "limit" && shape.option === "1b");
+    const beside = plot.shapes[limit]?.points[16];
+    const under = plot.shapes[limit]?.points[17];
+    if (!beside || !under) throw new Error("missing");
+    const corner = place(fitted, beside);
+    expect(hoveredRef(targets, { x: corner.x + 1, y: corner.y - 1 }, null)).toEqual({ kind: "shape", shape: limit, point: 16 });
+    // The vertex that lies under the mark in the fitted view is read after a zoom that takes it out from under it.
+    const covered = place(fitted, under);
+    expect(hoveredRef(targets, covered, null)).toEqual({ kind: "load", index: 1 });
+    const closer = at(zoomedView(fitted, 8, mark));
+    const uncovered = place(closer, under);
+    expect(hoveredRef(rxHitTargets(plot, closer, NONE), uncovered, null)).toEqual({ kind: "shape", shape: limit, point: 17 });
     expect(hoveredRef(targets, { x: 5, y: fitted.rect.height - 5 }, { kind: "load", index: 1 })).toBeNull();
     expect(hoveredRef(targets, null, { kind: "load", index: 1 })).toBeNull();
   });
