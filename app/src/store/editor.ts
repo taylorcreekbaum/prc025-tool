@@ -28,6 +28,7 @@ import {
   type OpResult,
   type Selection,
 } from "../model/ops";
+import { setEngineCatalog } from "../model/reference";
 import type { FileRef } from "../platform/types";
 
 /** Undo depth. */
@@ -260,6 +261,8 @@ export function createEditorStore(initial?: Partial<EditorData>): EditorStore {
       ...initial,
 
       setEngineInfo(defaults, engineVersion, catalog) {
+        // The drawing code reads the same catalogue (model/reference.ts).
+        if (catalog) setEngineCatalog(catalog);
         set(catalog ? { defaults, engineVersion, catalog } : { defaults, engineVersion });
       },
 

@@ -635,7 +635,7 @@ p {
 
 .marker-warning,
 .marker-incomplete,
-.marker-reviewRequired {
+.marker-notSupported {
   background: var(--warning);
 }
 
@@ -1217,6 +1217,75 @@ p {
   border-color: var(--danger);
 }
 
+/* The list of a message box: what a file held that the user should know about. */
+.prompt-items {
+  margin: 0 0 10px;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface-2);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.prompt-item {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.prompt-item:first-child {
+  border-top: 0;
+}
+
+.prompt-item-kind {
+  grid-row: 1 / span 2;
+  font-weight: 600;
+}
+
+.prompt-item-path {
+  font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.prompt-item-message {
+  grid-column: 2;
+  word-break: break-word;
+}
+
+.prompt-copied {
+  color: var(--text-muted);
+}
+
+/* Stored values shown as they are, entry by entry (stand-in pages of the study). */
+.stored-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stored-entry {
+  margin: 0 0 8px;
+}
+
+.stored-entry-path {
+  display: block;
+  margin-bottom: 2px;
+  font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  color: var(--text-muted);
+}
+
+.stored-entry .json-view {
+  margin-bottom: 0;
+  max-height: 200px;
+}
+
 /* --- form fields ------------------------------------------------------------ */
 
 .field-group {
@@ -1592,7 +1661,7 @@ button.results-diagnostic-button:hover {
 
 .severity-warning,
 .status-incomplete,
-.status-reviewRequired {
+.status-notSupported {
   color: var(--warning);
 }
 
@@ -1684,6 +1753,17 @@ button.results-diagnostic-button:hover {
 .chip-warning {
   border-color: var(--warning);
   color: var(--warning);
+}
+
+/* A count that is also a way to its first entry (errors, warnings). */
+.chip-button {
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  background: var(--surface-2);
 }
 
 @media print {

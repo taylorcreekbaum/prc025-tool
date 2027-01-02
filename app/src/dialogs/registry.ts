@@ -79,6 +79,8 @@ export interface ProjectDialogEntry {
   slot: string;
   dialog: ProjectDialog;
   button?: ProjectDialogButton;
+  /** What the dialog is called where a link leads to it ("Study settings"). */
+  title: string;
 }
 
 const componentDialogs = new Map<ComponentType, ComponentDialog>();
@@ -89,10 +91,13 @@ export const OPERATING_CONFIGURATIONS_SLOT = "operatingConfigurations";
 export const BASIS_RECORD_SLOT = "basisRecord";
 
 const projectDialogs = new Map<string, ProjectDialogEntry>([
-  ["projectInfo", { slot: "projectInfo", dialog: ProjectInfoPlaceholder }],
-  ["studySettings", { slot: "studySettings", dialog: StudySettingsPlaceholder }],
-  [OPERATING_CONFIGURATIONS_SLOT, { slot: OPERATING_CONFIGURATIONS_SLOT, dialog: OperatingConfigurationsPlaceholder }],
-  [BASIS_RECORD_SLOT, { slot: BASIS_RECORD_SLOT, dialog: BasisRecordPlaceholder }],
+  ["projectInfo", { slot: "projectInfo", dialog: ProjectInfoPlaceholder, title: "Project information" }],
+  ["studySettings", { slot: "studySettings", dialog: StudySettingsPlaceholder, title: "Study settings" }],
+  [
+    OPERATING_CONFIGURATIONS_SLOT,
+    { slot: OPERATING_CONFIGURATIONS_SLOT, dialog: OperatingConfigurationsPlaceholder, title: "Operating configurations" },
+  ],
+  [BASIS_RECORD_SLOT, { slot: BASIS_RECORD_SLOT, dialog: BasisRecordPlaceholder, title: "Assumptions and notes" }],
 ]);
 
 /** Field path on the project -> slot of the dialog that holds the inputs at and below it. */
@@ -129,7 +134,9 @@ export function hasComponentDialog(type: ComponentType): boolean {
  * `ui().openDialog({ kind: "project", slot })`.
  */
 export function registerProjectDialog(slot: string, dialog: ProjectDialog, button?: ProjectDialogButton): void {
-  projectDialogs.set(slot, { slot, dialog, button });
+  // A slot keeps its name when its dialog is replaced; a new one is called as its button is.
+  const title = button?.label ?? projectDialogs.get(slot)?.title ?? slot;
+  projectDialogs.set(slot, { slot, dialog, button, title });
   extraSlots = [...projectDialogs.values()].filter((entry) => !FIXED_SLOTS.has(entry.slot) && entry.button);
   for (const listener of listeners) listener();
 }
@@ -157,6 +164,11 @@ export function projectSlotForPath(path: string): string | undefined {
     if (slot !== undefined) return slot;
   }
   return undefined;
+}
+
+/** What the dialog of a slot is called, or `undefined` for a name nothing was registered under. */
+export function projectDialogTitle(slot: string): string | undefined {
+  return projectDialogs.get(slot)?.title;
 }
 
 /** The dialog registered for a slot, or `undefined` for a name nothing was registered under. */

@@ -2,22 +2,22 @@
 //
 // `ResultsPanel` is the frame (header with the summary, collapse button,
 // height handle). `ResultsContent` is what it shows; it receives the latest
-// evaluation, a callback that selects a component and brings it into view,
-// and one that opens the properties of a component on the field a finding
-// is about. `ResultsActions` is the place for commands of the results at
-// the right end of the header (it gets the same props and shows nothing
-// yet). For a report: `engine.reportFormats()` lists what this build can
-// write, `exportReport(format)` of shell/commands.ts writes one;
+// evaluation and `onGoTo`, which brings the user to the place of an input
+// (`goToInput` of shell/goto.ts): every link of the results to the diagram,
+// to a dialog or to a page of the study goes through it. `ResultsActions` is
+// the place for commands of the results at the right end of the header (it
+// gets the same props and shows nothing yet). For a report:
+// `engine.reportFormats()` lists what this build can write,
+// `exportReport(format)` of shell/commands.ts writes one;
 // `diagramSvg(project)` of canvas/export.tsx is the one-line diagram as a
 // standalone drawing, `saveBinaryFile` of platform/files.ts writes any file.
 import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { revealNode } from "../canvas/bridge";
-import type { Diagnostic, ElementResult, Evaluation, Project } from "../engine/bindings";
-import { indexNodes } from "../model/geometry";
-import { SEVERITY_LABELS, STATUS_LABELS } from "../model/status";
+import type { Diagnostic, ElementResult, Evaluation, InputRef, Project } from "../engine/bindings";
+import { listDiagnostics, SEVERITY_LABELS, STATUS_LABELS, summaryCounts } from "../model/status";
+import { describeInput, goToInput } from "../shell/goto";
 import { ChevronDownIcon, ChevronUpIcon } from "../shell/icons";
-import { editor, useEditor } from "../store/editor";
-import { RESULTS_MIN_HEIGHT, resultsMaxHeight, ui, useUi, type DialogFocus } from "../store/ui";
+import { useEditor } from "../store/editor";
+import { RESULTS_MIN_HEIGHT, resultsMaxHeight, ui, useUi } from "../store/ui";
 
 export interface ResultsContentProps {
   /** Latest evaluation; stays on screen while a newer one is running. */
@@ -27,33 +27,12 @@ export interface ResultsContentProps {
   /** Message of the last engine failure, or `null`. */
   engineError: string | null;
   project: Project;
-  /** Select a component on the diagram and centre it. Unknown ids are ignored. */
-  onRevealNode(nodeId: string): void;
   /**
-   * Select a component, centre it and open its properties, on the field the
-   * finding is about when `focus` names one. Unknown ids are ignored.
+   * Bring the user to the place of an input: the component or the wire on
+   * the diagram, the dialog on the field, or the page of the study. A place
+   * that no longer exists is said in the notice line.
    */
-  onOpenProperties(nodeId: string, focus?: DialogFocus): void;
-}
-
-/** Select a component and bring it to the middle of the canvas. */
-export function selectAndReveal(nodeId: string): void {
-  if (!indexNodes(editor().project.nodes).has(nodeId)) return;
-  editor().setSelection([nodeId], []);
-  revealNode(nodeId);
-}
-
-/** Where the properties dialog should open for a finding: its field and protection element, if it names any. */
-export function focusOfDiagnostic(diagnostic: Pick<Diagnostic, "field" | "elementId">): DialogFocus | undefined {
-  if (diagnostic.field === null && diagnostic.elementId === null) return undefined;
-  return { field: diagnostic.field ?? undefined, elementId: diagnostic.elementId ?? undefined };
-}
-
-/** Select a component, bring it into view and open its properties (on a field, when `focus` names one). */
-export function openPropertiesAt(nodeId: string, focus?: DialogFocus): void {
-  if (!indexNodes(editor().project.nodes).has(nodeId)) return;
-  selectAndReveal(nodeId);
-  ui().openDialog({ kind: "component", nodeId, focus });
+  onGoTo(ref: InputRef): void;
 }
 
 function SummaryCounts({ evaluation, failed }: { evaluation: Evaluation | null; failed: boolean }) {
@@ -67,28 +46,27 @@ function SummaryCounts({ evaluation, failed }: { evaluation: Evaluation | null; 
   }
   if (!evaluation) return <span className="results-muted">No evaluation yet</span>;
   const { summary } = evaluation;
-  const counts: Array<[string, number, string]> = [
-    ["Elements", summary.total, ""],
-    [STATUS_LABELS.compliant, summary.compliant, "ok"],
-    [STATUS_LABELS.nonCompliant, summary.nonCompliant, "error"],
-    [STATUS_LABELS.incomplete, summary.incomplete, "warning"],
-    [STATUS_LABELS.reviewRequired, summary.reviewRequired, "warning"],
-    [STATUS_LABELS.excluded, summary.excluded, ""],
-    [STATUS_LABELS.notApplicable, summary.notApplicable, ""],
-  ];
   return (
     <dl className="results-summary" data-testid="results-summary">
-      {counts.map(([label, value, tone]) => (
-        <div key={label} className={`results-count${tone && value > 0 ? ` results-count-${tone}` : ""}`}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
+      <div className="results-count">
+        <dt>Elements</dt>
+        <dd>{summary.total}</dd>
+      </div>
+      {summaryCounts(summary).map((entry) => (
+        <div
+          key={entry.key}
+          className={`results-count${entry.tone && entry.count > 0 ? ` results-count-${entry.tone}` : ""}`}
+          data-count={entry.key}
+        >
+          <dt>{entry.label}</dt>
+          <dd>{entry.count}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function ElementRow({ element, onReveal }: { element: ElementResult; onReveal(nodeId: string): void }) {
+function ElementRow({ element, onGoTo }: { element: ElementResult; onGoTo(ref: InputRef): void }) {
   return (
     <tr>
       <td>
@@ -96,7 +74,8 @@ function ElementRow({ element, onReveal }: { element: ElementResult; onReveal(no
           type="button"
           className="results-link"
           data-testid={`result-element-${element.elementId}`}
-          onClick={() => onReveal(element.deviceId)}
+          title="Show on the diagram"
+          onClick={() => onGoTo({ target: "node", nodeId: element.deviceId, elementId: null, edgeId: null, path: "" })}
         >
           {element.deviceName}
         </button>
@@ -109,51 +88,60 @@ function ElementRow({ element, onReveal }: { element: ElementResult; onReveal(no
   );
 }
 
+/**
+ * One diagnostic: its severity, the place it is about and the message of the
+ * engine. A click goes to the place (`at`); the other inputs involved
+ * (`related`) follow as links of their own.
+ */
 function DiagnosticRow({
   diagnostic,
-  nodeName,
-  onReveal,
-  onOpen,
+  project,
+  onGoTo,
 }: {
   diagnostic: Diagnostic;
-  nodeName: string | null;
-  onReveal(nodeId: string): void;
-  onOpen(nodeId: string, focus?: DialogFocus): void;
+  project: Project;
+  onGoTo(ref: InputRef): void;
 }) {
-  const nodeId = diagnostic.nodeId;
+  const at = diagnostic.at;
+  const place = at ? describeInput(at, project) : null;
+  const related = diagnostic.related
+    .map((ref) => ({ ref, name: describeInput(ref, project) }))
+    .filter((entry): entry is { ref: InputRef; name: string } => entry.name !== null);
   const content = (
     <>
       <span className={`severity-tag severity-${diagnostic.severity}`}>{SEVERITY_LABELS[diagnostic.severity]}</span>
-      {nodeName && <span className="results-diagnostic-node">{nodeName}</span>}
+      {place && <span className="results-diagnostic-node">{place}</span>}
       <span className="results-diagnostic-message">{diagnostic.message}</span>
     </>
   );
   return (
     <li className="results-diagnostic" data-code={diagnostic.code}>
-      {nodeId && nodeName ? (
-        <>
-          <button
-            type="button"
-            className="results-diagnostic-button"
-            title="Show on the diagram. Double-click to open the properties."
-            onClick={() => onReveal(nodeId)}
-            onDoubleClick={() => onOpen(nodeId, focusOfDiagnostic(diagnostic))}
-          >
-            {content}
-          </button>
-          <button
-            type="button"
-            className="results-link results-diagnostic-open"
-            data-testid="diagnostic-open"
-            aria-label={`Open the properties of ${nodeName}`}
-            onClick={() => onOpen(nodeId, focusOfDiagnostic(diagnostic))}
-          >
-            Properties
-          </button>
-        </>
+      {at && place ? (
+        <button
+          type="button"
+          className="results-diagnostic-button"
+          data-testid="diagnostic-open"
+          title={`Go to ${place}`}
+          onClick={() => onGoTo(at)}
+        >
+          {content}
+        </button>
       ) : (
         <div className="results-diagnostic-button">{content}</div>
       )}
+      {related.map(({ ref, name }, index) => (
+        <button
+          key={index}
+          type="button"
+          className="results-link results-diagnostic-open"
+          data-testid="diagnostic-related"
+          aria-label={`Go to ${name}, which this is also about`}
+          title={`Also about ${name}`}
+          onClick={() => onGoTo(ref)}
+        >
+          {name}
+        </button>
+      ))}
     </li>
   );
 }
@@ -168,7 +156,7 @@ export function ResultsActions(_props: ResultsContentProps) {
 }
 
 /** The inside of the results panel. */
-export function ResultsContent({ evaluation, engineError, project, onRevealNode, onOpenProperties }: ResultsContentProps) {
+export function ResultsContent({ evaluation, engineError, project, onGoTo }: ResultsContentProps) {
   if (engineError) {
     return (
       <div className="results-message results-error" role="alert" data-testid="results-engine-error">
@@ -179,13 +167,7 @@ export function ResultsContent({ evaluation, engineError, project, onRevealNode,
   }
   if (!evaluation) return <div className="results-message">The project has not been evaluated yet.</div>;
 
-  const nodes = indexNodes(project.nodes);
-  const diagnostics: Diagnostic[] = [
-    ...evaluation.diagnostics,
-    ...evaluation.elements.flatMap((element) =>
-      element.diagnostics.map((diagnostic) => ({ ...diagnostic, nodeId: diagnostic.nodeId ?? element.deviceId })),
-    ),
-  ];
+  const diagnostics = listDiagnostics(evaluation);
 
   return (
     <div className="results-columns">
@@ -206,7 +188,7 @@ export function ResultsContent({ evaluation, engineError, project, onRevealNode,
             </thead>
             <tbody>
               {evaluation.elements.map((element) => (
-                <ElementRow key={`${element.deviceId}:${element.elementId}`} element={element} onReveal={onRevealNode} />
+                <ElementRow key={`${element.deviceId}:${element.elementId}`} element={element} onGoTo={onGoTo} />
               ))}
             </tbody>
           </table>
@@ -219,13 +201,7 @@ export function ResultsContent({ evaluation, engineError, project, onRevealNode,
         ) : (
           <ul className="results-diagnostics" data-testid="results-diagnostics">
             {diagnostics.map((diagnostic, index) => (
-              <DiagnosticRow
-                key={`${diagnostic.code}:${diagnostic.nodeId ?? ""}:${diagnostic.elementId ?? ""}:${index}`}
-                diagnostic={diagnostic}
-                nodeName={diagnostic.nodeId ? (nodes.get(diagnostic.nodeId)?.name ?? null) : null}
-                onReveal={onRevealNode}
-                onOpen={onOpenProperties}
-              />
+              <DiagnosticRow key={`${diagnostic.code}:${index}`} diagnostic={diagnostic} project={project} onGoTo={onGoTo} />
             ))}
           </ul>
         )}
@@ -276,8 +252,7 @@ export function ResultsPanel() {
     evaluating,
     engineError,
     project,
-    onRevealNode: selectAndReveal,
-    onOpenProperties: openPropertiesAt,
+    onGoTo: goToInput,
   };
 
   return (

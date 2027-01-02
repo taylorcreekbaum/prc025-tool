@@ -1,25 +1,28 @@
 // Application commands: what the toolbar, the menus and the keyboard
 // shortcuts do. File commands guard unsaved changes and never leave a
 // half-loaded document behind.
+import { APP_NAME, APP_VERSION } from "../app-info";
 import { fitToWindow, focusCanvas, resetView } from "../canvas/bridge";
 import { engine, type ReportFormat } from "../engine/api";
-import type { ExampleProject, Project } from "../engine/bindings";
+import type { ExampleProject, LoadedProject, Project } from "../engine/bindings";
 import { checkProjectIntegrity } from "../model/integrity";
 import { files, withProjectExtension, type OpenedFile } from "../platform/files";
 import { editor, selectDirty, serializeProject, type FileInfo } from "../store/editor";
 import { ui } from "../store/ui";
+import { describeLoad } from "./loadReport";
 import { writeReport } from "./report";
 
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-/** Show an error box and wait until it is dismissed. */
+/** Show an error box and wait until it is dismissed. The text can be copied from it. */
 export async function showError(title: string, message: string, detail?: string): Promise<void> {
   await ui().ask({
     title,
     message,
     detail,
+    copyText: [title, message, ...(detail ? [detail] : [])].join("\n"),
     tone: "error",
     buttons: [{ id: "ok", label: "OK", primary: true }],
     cancelId: "ok",
@@ -70,15 +73,24 @@ type WriteResult =
   | { outcome: "saved" | "cancelled" | "failed" }
   | { outcome: "downloaded"; name: string; accept(): void };
 
+/**
+ * The text of the project file: the project in the current format, with the
+ * application and version that wrote it (`savedBy`; rules, section 20.1,
+ * item 4). The document itself keeps the `savedBy` it was opened with.
+ */
+export function projectFileText(project: Project): string {
+  return serializeProject({ ...project, savedBy: { application: APP_NAME, version: APP_VERSION } });
+}
+
 async function write(askWhere: boolean): Promise<WriteResult> {
   const { project, file } = editor();
-  const text = serializeProject(project);
+  const text = projectFileText(project);
 
   // The engine must be able to read the file back. It always can for what
   // the dialogs produce; if it cannot, say so before a file is written that
   // would not open again.
   try {
-    await engine.normalizeProject(text);
+    await engine.loadProject(text);
   } catch (cause) {
     const answer = await ui().ask({
       title: "The project has a problem",
@@ -204,48 +216,36 @@ export function newProject(): Promise<void> {
   });
 }
 
-/** A file saved as "UTF-8 with BOM" (Windows Notepad) starts with U+FEFF, which is not JSON. */
-export function stripByteOrderMark(text: string): string {
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-}
-
-const listed = (lines: readonly string[]) => lines.map((line) => `- ${line}`).join("\n");
-
-/** Tell what the structural check changed or found in a file that was just opened. */
-async function reportIntegrity(name: string, repairs: readonly string[], warnings: readonly string[]): Promise<void> {
-  if (repairs.length === 0 && warnings.length === 0) return;
-  const repaired = repairs.length > 0;
-  await ui().ask({
-    title: repaired ? "The file was repaired" : "The file needs a look",
-    message: repaired
-      ? `"${name}" had entries that could not be used as written. They were put right in the open document; the file itself is unchanged until you save.`
-      : `"${name}" was opened as it is. Some entries may not be what was meant.`,
-    detail: [repaired ? listed(repairs) : "", warnings.length > 0 ? listed(warnings) : ""].filter(Boolean).join("\n"),
-    buttons: [{ id: "ok", label: "OK", primary: true }],
-    cancelId: "ok",
-    testId: "integrity-dialog",
-  });
-}
-
 /**
- * Load project file text. The engine checks and completes it; on a bad file
- * its message is shown and the current document is left untouched. What the
- * engine does not check (that the diagram hangs together) is checked here.
+ * Load project file text through the loader of the engine (rules, section
+ * 20.2): it converts a file of an older format and says what it converted,
+ * left out or reset. A file it refuses is not opened: its reason is shown
+ * and the current document is left untouched. What the loader does not
+ * check (that the diagram hangs together) is checked here; everything that
+ * was found is shown in one list the user can read and copy.
  */
 export async function loadProjectText(text: string, file: FileInfo): Promise<boolean> {
-  let project: Project;
-  let currentSchemaVersion: number;
+  let loaded: LoadedProject;
   try {
-    project = await engine.normalizeProject(stripByteOrderMark(text));
-    // The format version this engine writes: that of a project it makes itself.
-    currentSchemaVersion = (await engine.newProject()).schemaVersion;
+    loaded = await engine.loadProject(text);
   } catch (cause) {
     await showError("The file could not be opened", `"${file.name}" could not be opened.`, sentence(messageOf(cause)));
     return false;
   }
-  const report = checkProjectIntegrity(project, currentSchemaVersion);
-  show(report.project, file, report.repairs.length > 0);
-  await reportIntegrity(file.name, report.repairs, report.warnings);
+  const integrity = checkProjectIntegrity(loaded.project);
+  const report = describeLoad(file.name, loaded, integrity);
+  show(integrity.project, file, report?.modified ?? false);
+  if (report) {
+    await ui().ask({
+      title: report.title,
+      message: report.message,
+      items: report.items,
+      copyText: report.copyText,
+      buttons: [{ id: "ok", label: "OK", primary: true }],
+      cancelId: "ok",
+      testId: "load-report-dialog",
+    });
+  }
   return true;
 }
 

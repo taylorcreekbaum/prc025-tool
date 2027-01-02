@@ -1,100 +1,124 @@
 import { describe, expect, it } from "vitest";
-import { fieldSpellings, findField } from "./focus";
+import { findField, pathAncestors } from "./focus";
 
-/** A stand-in for a DOM element: attributes and children, and the two kinds of selector the search uses. */
+/** A stand-in for a DOM element: attributes, children and parent, and the selectors the search uses. */
 class Part {
+  parent: Part | null = null;
+
   constructor(
     readonly name: string,
     readonly attributes: Record<string, string> = {},
     readonly children: Part[] = [],
-  ) {}
+  ) {
+    for (const child of children) child.parent = this;
+  }
 
   private matches(selector: string): boolean {
     if (selector === FOCUSABLE) return this.attributes.control === "yes";
+    const present = /^\[([\w-]+)\]$/.exec(selector);
+    if (present) return (present[1] as string) in this.attributes;
     const attribute = /^\[([\w-]+)="((?:[^"\\]|\\.)*)"\]$/.exec(selector);
     if (!attribute) throw new Error(`Unexpected selector ${selector}`);
     return this.attributes[attribute[1] as string] === (attribute[2] as string).replace(/\\(.)/g, "$1");
   }
 
+  querySelectorAll(selector: string): Part[] {
+    return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+  }
+
   querySelector(selector: string): Part | null {
-    for (const child of this.children) {
-      if (child.matches(selector)) return child;
-      const deeper = child.querySelector(selector);
-      if (deeper) return deeper;
-    }
-    return null;
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
+  closest(selector: string): Part | null {
+    return this.matches(selector) ? this : (this.parent?.closest(selector) ?? null);
   }
 }
 
 const FOCUSABLE = "input, button";
 const input = (name: string, field: string) => new Part(name, { "data-field": field, control: "yes" });
 
-/** A relay dialog: general fields, then one part per protection element. */
+/** A relay dialog: fields of the node, a list anchored as a whole, then one part per protective element. */
 function relayDialog(): Part {
   return new Part("dialog", {}, [
     input("name", "name"),
-    input("ctRatio", "ctRatio"),
+    input("notes", "notes"),
+    input("base", "component.baseMva"),
+    new Part("inputs", { "data-field": "component.inputs" }, [
+      input("first CT ratio", "component.inputs[0].config.ctPrimaryA"),
+      new Part("second input", { "data-field": "component.inputs[1]" }),
+    ]),
     new Part("element 51-1", { "data-element": "e1" }, [
       new Part("remove 51-1", { control: "yes" }),
-      input("51-1 pickup", "pickup"),
-      input("51-1 delay", "timeDial"),
+      input("51-1 pickup", "function.pickup"),
+      input("51-1 notes", "notes"),
+      new Part("51-1 curve", { "data-field": "function.curve" }),
     ]),
-    new Part("element 51-2", { "data-element": "e2" }, [
-      input("51-2 pickup", "pickup"),
-      input("51-2 curve", "elements.1.curve"),
-    ]),
+    new Part("element 51-2", { "data-element": "e2" }, [input("51-2 pickup", "function.pickup")]),
   ]);
 }
 
 const find = (request: { field?: string; elementId?: string }) => findField(relayDialog(), request, FOCUSABLE)?.name ?? null;
 
-describe("the spellings of a field path", () => {
-  it("keeps a plain path as it is", () => {
-    expect(fieldSpellings("zPercent")).toEqual({ whole: ["zPercent"], withinElement: null });
-    expect(fieldSpellings("tapChanger.stepPercent")).toEqual({ whole: ["tapChanger.stepPercent"], withinElement: null });
+describe("a field path and the paths it lies within", () => {
+  it("goes from the path itself outward, one step at a time", () => {
+    expect(pathAncestors("component.nominalKv")).toEqual(["component.nominalKv", "component"]);
+    expect(pathAncestors("operatingConfigurations.changes[2].realPower[0].mw")).toEqual([
+      "operatingConfigurations.changes[2].realPower[0].mw",
+      "operatingConfigurations.changes[2].realPower[0]",
+      "operatingConfigurations.changes[2].realPower",
+      "operatingConfigurations.changes[2]",
+      "operatingConfigurations.changes",
+      "operatingConfigurations",
+    ]);
+    expect(pathAncestors("name")).toEqual(["name"]);
+    expect(pathAncestors("")).toEqual([]);
   });
 
-  it("reads an index in brackets as a dotted step, and knows the path within a protection element", () => {
-    expect(fieldSpellings("elements.2.pickup")).toEqual({ whole: ["elements.2.pickup"], withinElement: "pickup" });
-    expect(fieldSpellings("elements[2].settings.pickup")).toEqual({
-      whole: ["elements[2].settings.pickup", "elements.2.settings.pickup"],
-      withinElement: "settings.pickup",
-    });
-    // "elements" alone, or its length, is not a field of one element.
-    expect(fieldSpellings("elements")).toEqual({ whole: ["elements"], withinElement: null });
-    expect(fieldSpellings("elements.2")).toEqual({ whole: ["elements.2"], withinElement: null });
+  it("reads a key in brackets whole, whatever it holds", () => {
+    expect(pathAncestors("basisNotes[choice:capability.sum].text")).toEqual([
+      "basisNotes[choice:capability.sum].text",
+      "basisNotes[choice:capability.sum]",
+      "basisNotes",
+    ]);
+    expect(pathAncestors("assumptions[ua-1]")).toEqual(["assumptions[ua-1]", "assumptions"]);
   });
 });
 
 describe("finding the input a finding points at", () => {
   it("finds a field of the component by its path", () => {
-    expect(find({ field: "ctRatio" })).toBe("ctRatio");
+    expect(find({ field: "component.baseMva" })).toBe("base");
+    expect(find({ field: "name" })).toBe("name");
     expect(find({ field: "noSuchField" })).toBeNull();
     expect(find({})).toBeNull();
   });
 
-  it("looks in the part of the element first: two elements have a field of the same name", () => {
-    expect(find({ field: "pickup", elementId: "e2" })).toBe("51-2 pickup");
-    expect(find({ field: "pickup", elementId: "e1" })).toBe("51-1 pickup");
-    // Without the element the first one in the dialog is all that can be found.
-    expect(find({ field: "pickup" })).toBe("51-1 pickup");
+  it("lands on the nearest anchor the path lies within when the field itself has none", () => {
+    expect(find({ field: "component.inputs[0].config.ctPrimaryA" })).toBe("first CT ratio");
+    expect(find({ field: "component.inputs[1].config.vtRatio" })).toBe("second input");
+    expect(find({ field: "component.inputs[7].config.vtRatio" })).toBe("inputs");
+    // Nothing is anchored to `component` as a whole in this dialog.
+    expect(find({ field: "component.model" })).toBeNull();
   });
 
-  it("finds a field marked within its element when the finding gives the whole path, and the other way round", () => {
-    expect(find({ field: "elements.1.pickup", elementId: "e2" })).toBe("51-2 pickup");
-    expect(find({ field: "elements[1].pickup", elementId: "e2" })).toBe("51-2 pickup");
-    expect(find({ field: "elements.1.curve", elementId: "e2" })).toBe("51-2 curve");
-    expect(find({ field: "elements[1].curve" })).toBe("51-2 curve");
-    // The path within an element means nothing without the element.
-    expect(find({ field: "elements.1.pickup" })).toBeNull();
+  it("looks in the part of the element: two elements have a field of the same path", () => {
+    expect(find({ field: "function.pickup", elementId: "e2" })).toBe("51-2 pickup");
+    expect(find({ field: "function.pickup", elementId: "e1" })).toBe("51-1 pickup");
+    expect(find({ field: "function.curve.points[3].current", elementId: "e1" })).toBe("51-1 curve");
   });
 
-  it("falls back to the component's field, then to the first control of the element", () => {
-    expect(find({ field: "ctRatio", elementId: "e2" })).toBe("ctRatio");
+  it("keeps the fields of the node and those of an element apart", () => {
+    // `notes` of the node is not the `notes` of an element, and the other way round.
+    expect(find({ field: "notes" })).toBe("notes");
+    expect(find({ field: "notes", elementId: "e1" })).toBe("51-1 notes");
+    // A path of an element means nothing without the element.
+    expect(find({ field: "function.pickup" })).toBeNull();
+  });
+
+  it("falls back to the first control of the element, and to nothing for an element the dialog does not show", () => {
     expect(find({ field: "noSuchField", elementId: "e1" })).toBe("remove 51-1");
     expect(find({ elementId: "e2" })).toBe("51-2 pickup");
-    expect(find({ field: "pickup", elementId: "gone" })).toBe("51-1 pickup");
-    expect(find({ field: "noSuchField", elementId: "gone" })).toBeNull();
+    expect(find({ field: "function.pickup", elementId: "gone" })).toBeNull();
   });
 
   it("is not thrown by quotes in an id or a path", () => {

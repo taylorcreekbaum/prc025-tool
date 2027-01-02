@@ -1,9 +1,45 @@
 // Status bar: file, size of the diagram, evaluation summary, engine version.
-import { STATUS_LABELS } from "../model/status";
+// The counts of errors and warnings are buttons: each goes to the place of
+// the first such diagnostic (shell/goto.ts) with the results open beside it.
+import type { Diagnostic, Severity } from "../engine/bindings";
+import { listDiagnostics, summaryCounts } from "../model/status";
 import { selectDirty, useEditor } from "../store/editor";
+import { ui } from "../store/ui";
+import { goToInput } from "./goto";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/** "3 errors": opens the results and goes to the place of the first one that has a place. */
+function ProblemsChip({
+  diagnostics,
+  severity,
+  one,
+  many,
+}: {
+  diagnostics: readonly Diagnostic[];
+  severity: Severity;
+  one: string;
+  many: string;
+}) {
+  const matching = diagnostics.filter((diagnostic) => diagnostic.severity === severity);
+  if (matching.length === 0) return null;
+  const first = matching.find((diagnostic) => diagnostic.at !== null);
+  return (
+    <button
+      type="button"
+      className={`chip chip-button chip-${severity}`}
+      data-testid={`status-${severity}s`}
+      title={first ? `Go to the first ${one}: ${first.message}` : `Show the ${many} in the results`}
+      onClick={() => {
+        ui().setResultsOpen(true);
+        if (first?.at) goToInput(first.at);
+      }}
+    >
+      {plural(matching.length, one, many)}
+    </button>
+  );
 }
 
 export function StatusBar() {
@@ -18,13 +54,7 @@ export function StatusBar() {
   const engineVersion = useEditor((state) => state.engineVersion);
 
   const summary = evaluation?.summary;
-  let errors = 0;
-  let warnings = 0;
-  if (evaluation) {
-    const all = [...evaluation.diagnostics, ...evaluation.elements.flatMap((element) => element.diagnostics)];
-    errors = all.filter((diagnostic) => diagnostic.severity === "error").length;
-    warnings = all.filter((diagnostic) => diagnostic.severity === "warning").length;
-  }
+  const diagnostics = listDiagnostics(evaluation);
 
   return (
     <footer className="statusbar" data-testid="statusbar">
@@ -52,33 +82,15 @@ export function StatusBar() {
             <span className="chip" data-testid="chip-total">
               {plural(summary.total, "element", "elements")}
             </span>
-            {summary.compliant > 0 && (
-              <span className="chip chip-ok">
-                {summary.compliant} {STATUS_LABELS.compliant.toLowerCase()}
-              </span>
-            )}
-            {summary.nonCompliant > 0 && (
-              <span className="chip chip-error">
-                {summary.nonCompliant} {STATUS_LABELS.nonCompliant.toLowerCase()}
-              </span>
-            )}
-            {summary.incomplete > 0 && (
-              <span className="chip chip-warning">
-                {summary.incomplete} {STATUS_LABELS.incomplete.toLowerCase()}
-              </span>
-            )}
-            {summary.reviewRequired > 0 && (
-              <span className="chip chip-warning">
-                {summary.reviewRequired} {STATUS_LABELS.reviewRequired.toLowerCase()}
-              </span>
-            )}
-            {summary.excluded > 0 && (
-              <span className="chip">
-                {summary.excluded} {STATUS_LABELS.excluded.toLowerCase()}
-              </span>
-            )}
-            {errors > 0 && <span className="chip chip-error">{plural(errors, "error", "errors")}</span>}
-            {warnings > 0 && <span className="chip chip-warning">{plural(warnings, "warning", "warnings")}</span>}
+            {summaryCounts(summary)
+              .filter((entry) => entry.count > 0)
+              .map((entry) => (
+                <span key={entry.key} className={`chip${entry.tone ? ` chip-${entry.tone}` : ""}`} data-count={entry.key}>
+                  {entry.count} {entry.label.charAt(0).toLowerCase() + entry.label.slice(1)}
+                </span>
+              ))}
+            <ProblemsChip diagnostics={diagnostics} severity="error" one="error" many="errors" />
+            <ProblemsChip diagnostics={diagnostics} severity="warning" one="warning" many="warnings" />
           </>
         ) : (
           <span className="status-muted">Not evaluated yet</span>

@@ -1,111 +1,40 @@
-// Test fixtures. The application itself never hard-codes component defaults
-// (they come from the engine); tests need a stand-in that does not require
-// the WebAssembly package to be built. Shapes are checked against the
-// generated bindings by the compiler.
-import type { Component, Edge, Node, Project, ProtectionElement } from "../engine/bindings";
+// Test fixtures. The application never hard-codes what the engine holds
+// (defaults, the empty project, the catalogue), and the tests do not either:
+// they read the copy of the engine's own data in engine-data.json, written
+// by `npm run engine-data` (scripts/gen-engine-data.mjs) from the engine. It
+// stands in for the engine so that the unit tests run without the
+// WebAssembly package; an end-to-end test compares it with the engine.
+import { readFileSync } from "node:fs";
+import type { Catalog, Component, Edge, Evaluation, Node, Project, ProtectionElement } from "../engine/bindings";
 import type { ComponentType } from "../model/catalog";
 import { placeComponent } from "../model/ops";
 import type { Point } from "../model/geometry";
+import { setEngineCatalog } from "../model/reference";
 
-export const DEFAULTS: Component[] = [
-  { type: "bus", nominalKv: null },
-  { type: "grid", nominalKv: null },
-  {
-    type: "syncGenerator",
-    nameplateMva: null,
-    ratedPf: null,
-    ratedKv: null,
-    grossMwReported: null,
-    electedMw: null,
-    fieldForcing: null,
-  },
-  {
-    type: "asyncResource",
-    technology: "solarPv",
-    unitMva: null,
-    unitCount: 1,
-    ratedPf: null,
-    ratedKv: null,
-    electedMw: null,
-    electedMvar: null,
-    capabilityCurve: [],
-  },
-  { type: "reactiveDevice", kind: "capacitorBank", ratedMvar: null },
-  { type: "load", mva: null },
-  {
-    type: "transformer2W",
-    role: "gsu",
-    baseMva: null,
-    maxMva: null,
-    hvKv: null,
-    lvKv: null,
-    tap: { kind: "detc", side: "hv", inServiceKv: null, minKv: null, maxKv: null },
-    zPercent: null,
-    xOverR: null,
-    vectorGroup: "",
-    uatMeasurement: null,
-  },
-  { type: "transformer3W", role: "gsu", w1Kv: null, w2Kv: null, w3Kv: null, maxMva: null },
-  { type: "line", nominalKv: null, exportOnly: true, length: "" },
-  { type: "breaker", normallyOpen: false, tripUnit: null },
-  {
-    type: "ct",
-    primaryA: null,
-    secondaryA: 5,
-    connection: "wye",
-    basis: { source: "unverified", reference: "" },
-  },
-  {
-    type: "vt",
-    ratioPrimary: null,
-    ratioSecondary: 1,
-    connection: "wye",
-    basis: { source: "unverified", reference: "" },
-  },
-  {
-    type: "relay",
-    manufacturer: "",
-    model: "",
-    preset: "",
-    settingsReference: "",
-    programmed: {
-      ctPrimaryA: null,
-      ctSecondaryA: null,
-      vtRatio: null,
-      nominalCurrentA: null,
-      nominalVoltageV: null,
-      nominalVoltageBasis: "lineToLine",
-      baseMva: null,
-      baseKv: null,
-    },
-    elements: [],
-  },
-];
+interface EngineData {
+  engineVersion: string;
+  defaultComponents: Component[];
+  newProject: Project;
+  /** What the engine returns for `newProject`. */
+  emptyEvaluation: Evaluation;
+  catalog: Catalog;
+}
+
+export const ENGINE_DATA = JSON.parse(readFileSync(new URL("./engine-data.json", import.meta.url), "utf8")) as EngineData;
+
+export const DEFAULTS: Component[] = ENGINE_DATA.defaultComponents;
+export const CATALOG: Catalog = ENGINE_DATA.catalog;
+
+// The drawing code reads units and element labels from the catalogue, as it does in the application.
+setEngineCatalog(CATALOG);
 
 export function emptyProject(): Project {
-  return {
-    schemaVersion: 1,
-    info: {
-      facilityName: "",
-      entityName: "",
-      ncrId: "",
-      functions: [],
-      region: "",
-      transmissionPlanner: "",
-      capabilityReference: "",
-      documentNumber: "",
-      revision: "",
-      studyDate: "",
-      preparedBy: { name: "", title: "", date: "" },
-      reviewedBy: { name: "", title: "", date: "" },
-      approvedBy: { name: "", title: "", date: "" },
-      revisionHistory: [],
-      notes: "",
-    },
-    study: { voltageIteration: "converged", restraintEvaluation: "atCalculatedVoltage" },
-    nodes: [],
-    edges: [],
-  };
+  return structuredClone(ENGINE_DATA.newProject);
+}
+
+/** An evaluation as the engine returns it for the empty project, with the parts given replaced. */
+export function evaluation(overrides: Partial<Evaluation> = {}): Evaluation {
+  return { ...structuredClone(ENGINE_DATA.emptyEvaluation), ...overrides };
 }
 
 export function defaultComponent<T extends ComponentType>(type: T): Extract<Component, { type: T }> {
@@ -130,7 +59,7 @@ export function node(id: string, type: ComponentType, x: number, y: number, extr
 }
 
 export function edge(id: string, from: [string, string], to: [string, string], kind: Edge["kind"] = "power"): Edge {
-  return { id, kind, from: { node: from[0], port: from[1] }, to: { node: to[0], port: to[1] } };
+  return { id, kind, from: { node: from[0], port: from[1] }, to: { node: to[0], port: to[1] }, waypoints: [] };
 }
 
 export function project(nodes: Node[], edges: Edge[] = []): Project {
@@ -146,22 +75,12 @@ export function place(base: Project, type: ComponentType, pointer: Point): { pro
   return { project: result.project, node: placed };
 }
 
-export function element(id: string, overrides: Partial<ProtectionElement> = {}): ProtectionElement {
-  return {
-    id,
-    label: "",
-    enabled: true,
-    function: { type: "overcurrent", kind: "time51", pickup: null, unit: "secondaryAmps", curve: null },
-    ct: null,
-    vt: null,
-    direction: "nonDirectional",
-    scheme: "standalone",
-    appliedOn: "auto",
-    tripsGenerator: true,
-    exclusion: null,
-    optionOverride: null,
-    simulation: null,
-    tolerancePercent: null,
-    ...overrides,
-  };
+/**
+ * A protective element as the engine makes a new one: its template of the
+ * catalogue (`timeOvercurrent` unless another is named) with the id given.
+ */
+export function element(id: string, overrides: Partial<ProtectionElement> = {}, template = "timeOvercurrent"): ProtectionElement {
+  const found = CATALOG.elementTemplates.find((candidate) => candidate.id === template);
+  if (!found) throw new Error(`no element template ${template}`);
+  return { ...structuredClone(found.element), id, ...overrides };
 }

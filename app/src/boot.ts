@@ -1,11 +1,13 @@
 // Start-up: theme, engine data, evaluation loop, crash-recovery draft, window
 // title and close guard, keyboard shortcuts, and the test hook of the web build.
+import { APP_NAME } from "./app-info";
 import type { IncompleteComponent } from "./dialogs/defaults";
 import { engine, type ReportFormat } from "./engine/api";
-import type { Component, Evaluation, ExampleProject, Project } from "./engine/bindings";
+import type { Component, Evaluation, ExampleProject, InputRef, Project } from "./engine/bindings";
 import { checkProjectIntegrity } from "./model/integrity";
 import { platformWindow } from "./platform/window";
 import { exportReport, resolveUnsavedChanges } from "./shell/commands";
+import { goToInput } from "./shell/goto";
 import { installShortcuts } from "./shell/shortcuts";
 import {
   abandonedDrafts,
@@ -21,7 +23,7 @@ import { DEFAULT_FILE_NAME, editor, editorStore, selectDirty } from "./store/edi
 import { startEvaluation } from "./store/evaluation";
 import { ui, uiStore, type DialogRequest, type Theme } from "./store/ui";
 
-export const APP_NAME = "PRC-025 Loadability Studio";
+export { APP_NAME } from "./app-info";
 
 /** Hook for end-to-end tests (web build only). */
 export interface TestHook {
@@ -31,8 +33,10 @@ export interface TestHook {
   getEvaluation(): Evaluation | null;
   /** Show an evaluation as if the engine had returned it (until the project changes next). */
   setEvaluation(evaluation: Evaluation): void;
-  /** Open a property dialog, as the results panel does for a finding. */
+  /** Open a property dialog. */
   openDialog(request: DialogRequest): void;
+  /** Go to the place of an input, as a click on a finding does (shell/goto.ts). True when the place exists. */
+  goToInput(ref: InputRef): boolean;
   /** Number of undo steps recorded, and whether a drag is recorded as still going on. */
   history(): { undo: number; redo: number; gestureOpen: boolean };
   /** The diagram as the standalone SVG the report uses. */
@@ -100,7 +104,8 @@ async function offerDrafts(empty: Project, ownKey: string, autosave: DraftAutosa
   for (const draft of drafts) {
     let project: Project;
     try {
-      project = checkProjectIntegrity(await engine.normalizeProject(draft.projectJson)).project;
+      // A draft is read as a file is: through the loader of the engine.
+      project = checkProjectIntegrity((await engine.loadProject(draft.projectJson)).project).project;
     } catch {
       clearDraft(draft.key);
       continue;
@@ -136,10 +141,11 @@ async function offerDrafts(empty: Project, ownKey: string, autosave: DraftAutosa
 
 export async function boot(): Promise<void> {
   try {
-    const [version, defaults, empty] = await Promise.all([
+    const [version, defaults, empty, catalog] = await Promise.all([
       engine.version(),
       engine.defaultComponents(),
       engine.newProject(),
+      engine.catalog(),
     ]);
     let examples: ExampleProject[] = [];
     try {
@@ -147,7 +153,7 @@ export async function boot(): Promise<void> {
     } catch {
       // The examples are optional; the editor works without them.
     }
-    editor().setEngineInfo(defaults, version);
+    editor().setEngineInfo(defaults, version, catalog);
     editor().loadProject(empty);
     ui().setExamples(examples);
 
@@ -185,6 +191,7 @@ export async function boot(): Promise<void> {
         getEvaluation: () => editor().evaluation,
         setEvaluation: (evaluation) => editor().setEvaluation(evaluation),
         openDialog: (request) => ui().openDialog(request),
+        goToInput: (ref) => goToInput(ref).found,
         history: () => ({
           undo: editor().past.length,
           redo: editor().future.length,

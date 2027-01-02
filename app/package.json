@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "wasm": "node ../scripts/build-wasm.mjs",
+    "engine-data": "node ../scripts/gen-engine-data.mjs",
     "e2e": "playwright test",
     "tauri": "tauri"
   },
