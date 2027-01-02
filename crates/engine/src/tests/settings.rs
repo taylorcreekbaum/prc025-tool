@@ -1468,12 +1468,12 @@ fn leaves(value: &Value, pointer: &str, path: &str, owner: &str, list: &mut Vec<
     }
 }
 
-/// For every protective element of a stored project: the values that
-/// these layers can read for it. Its settings, tolerances and delta CT
+/// For every protective element of a stored project, with its device:
+/// the values that these layers can read for it. Its settings, tolerances and delta CT
 /// conversion; the base values of its relay and the configuration of the
 /// inputs it uses; the CTs and VTs wired to those inputs; the ratings of
 /// its trip unit; the capability curves of the resources.
-fn setting_inputs(project: &Value) -> Vec<(String, Vec<Entered>)> {
+fn setting_inputs(project: &Value) -> Vec<(String, String, Vec<Entered>)> {
     let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
     let nodes = project["nodes"].as_array().cloned().unwrap_or_default();
     let mut curves = Vec::new();
@@ -1555,7 +1555,7 @@ fn setting_inputs(project: &Value) -> Vec<(String, Vec<Entered>)> {
                         }
                     }
                 }
-                list.push((id, read));
+                list.push((device.clone(), id, read));
             }
         }
     }
@@ -1596,8 +1596,8 @@ fn pattern(path: &str) -> String {
 }
 
 /// The values whose absence leaves the verdict of an option as it is and
-/// takes a second comparison away, each with the rule. The element lists
-/// such a value as a missing input that is not required.
+/// takes the comparison at the voltage of the option away, each with the
+/// rule.
 const NOT_ASKED_FOR: &[(&str, &str)] = &[
     (
         "function.fullRestraintVoltage",
@@ -1610,117 +1610,217 @@ const NOT_ASKED_FOR: &[(&str, &str)] = &[
     ("component.ratioSecondary", "13.1: the VT that converts the full-restraint voltage"),
 ];
 
+/// The project with the elements that are named and no other element of
+/// a relay: the elements of a relay are evaluated one by one and read
+/// nothing of each other here. The elements of a trip unit stay
+/// together, since one reads the pickup of another (11.2).
+fn only_elements(project: &Value, elements: &[String]) -> Value {
+    let mut copy = project.clone();
+    for node in copy["nodes"].as_array_mut().into_iter().flatten() {
+        let component = &mut node["component"];
+        if let Some(list) = component["elements"].as_array_mut() {
+            list.retain(|entry| elements.iter().any(|id| entry["id"] == json!(id)));
+        }
+        if let Some(list) = component["tripUnit"]["elements"].as_array_mut() {
+            if !list.iter().any(|entry| elements.iter().any(|id| entry["id"] == json!(id))) {
+                list.clear();
+            }
+        }
+    }
+    copy
+}
+
+/// What taking the values out of the cases showed.
+#[derive(Default)]
+struct TakenOut {
+    values: usize,
+    t_ok: f64, t_fail: f64, t_fail2: f64, t_rest: f64,
+    no_file: usize,
+    read: usize,
+    not_read: usize,
+    /// The values an option asked for, by pattern of their path.
+    asked: BTreeSet<String>,
+    /// Those of [`NOT_ASKED_FOR`], with the number of options.
+    second: std::collections::BTreeMap<String, usize>,
+    /// Every other outcome, with the number of options and one of them.
+    other: std::collections::BTreeMap<String, (usize, String)>,
+}
+
+/// One case of [`no_default_stands_in_for_a_setting`]: every value that
+/// an element of the project can read is taken out once, and each option
+/// of those elements that was compared is looked at.
+fn taken_out_of(name: &str, project: &Value, tally: &mut TakenOut) {
+    let within = |inner: &str, outer: &str| {
+        inner == outer
+            || (inner.strip_prefix(outer)).is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
+    };
+    let Some((_, before)) = found_in(project) else {
+        return;
+    };
+    // Every value once, with the elements that can read it.
+    let mut values: std::collections::BTreeMap<String, (Entered, Vec<String>)> = Default::default();
+    for (_, element_id, inputs) in setting_inputs(project) {
+        let Some(facts) = before.elements.iter().find(|facts| facts.element_id == element_id) else {
+            continue;
+        };
+        let passes = |option: &crate::eval::comparison::OptionCompared| option.result.pass.is_some();
+        if !facts.compared.iter().any(passes) {
+            continue;
+        }
+        // A capability curve is read by Option 5b alone.
+        let reads_capability =
+            (facts.compared.iter()).any(|option| passes(option) && option.result.option == "5b");
+        for input in inputs {
+            if input.path.starts_with("component.capabilityCurve") && !reads_capability {
+                continue;
+            }
+            let entry = values.entry(input.pointer.clone()).or_insert((input, Vec::new()));
+            entry.1.push(element_id.clone());
+        }
+    }
+    for (input, elements) in values.values() {
+        let mut copy = project.clone();
+        *copy.pointer_mut(&input.pointer).expect("the value") = Value::Null;
+        tally.values += 1;
+        // The elements that read the value alone, where that is a
+        // project the engine reads; else the whole project.
+        let t0 = std::time::Instant::now();
+        let first = found_in(&only_elements(&copy, elements));
+        let dt = t0.elapsed().as_secs_f64();
+        if first.is_some() { tally.t_ok += dt } else { tally.t_fail += dt }
+        let after = match first {
+            Some((_, after)) => after,
+            None => match found_in(&copy) {
+                Some((_, after)) => after,
+                None => {
+                    tally.no_file += 1;
+                    tally.t_fail2 += t0.elapsed().as_secs_f64() - dt;
+                    continue;
+                }
+            },
+        };
+        let t1 = std::time::Instant::now();
+        let _defer = ();
+        for element_id in elements {
+            let facts = element(&after, element_id);
+            let names = |missing: &crate::result::MissingInput| {
+                let (owner, path) = place(&missing.at);
+                owner == input.owner && (within(&path, &input.path) || within(&input.path, &path))
+            };
+            for was in &element(&before, element_id).compared {
+                let was = &was.result;
+                if was.pass.is_none() {
+                    continue;
+                }
+                let is = compared(facts, &was.option);
+                if shown(was) == shown(is) {
+                    tally.not_read += 1;
+                    continue;
+                }
+                tally.read += 1;
+                let nothing = is.pass.is_none()
+                    && is.margin_percent.is_none()
+                    && is.configurations.iter().all(|outcome| outcome.pass.is_none());
+                let key = pattern(&input.path);
+                if is.availability == Availability::MissingInputs && is.missing.iter().any(names) && nothing {
+                    tally.asked.insert(key);
+                    continue;
+                }
+                let said = has(facts, D::RestraintDataNotEntered)
+                    || facts.all_missing().iter().any(|missing| names(missing) && !missing.required);
+                let same_verdict = is.availability == Availability::Available
+                    && is.pass == was.pass
+                    && is.margin_percent == was.margin_percent
+                    && (is.restraint.as_ref())
+                        .is_some_and(|restraint| restraint.pass_at_calculated_voltage.is_none());
+                if said && same_verdict && NOT_ASKED_FOR.iter().any(|(known, _)| *known == key) {
+                    *tally.second.entry(key).or_default() += 1;
+                    continue;
+                }
+                let entry = tally.other.entry(key).or_insert((
+                    0,
+                    format!(
+                        "{name}, {element_id}, option {}: without {} of {} it is {:?} ({}), missing {:?}, on the element {:?}",
+                        was.option,
+                        input.path,
+                        input.owner,
+                        is.availability,
+                        is.availability_reason,
+                        is.missing.iter().map(|m| place(&m.at)).collect::<Vec<_>>(),
+                        missing(facts)
+                    ),
+                ));
+                entry.0 += 1;
+            }
+        }
+        tally.t_rest += t1.elapsed().as_secs_f64();
+    }
+}
+
 /// No default stands in for a value (architecture 19.3, item 3): over
 /// all cases, every entered value that the comparison of an option read
 /// is taken out, one at a time. The option is then `missingInputs` with
 /// a missing input at that value and has no comparison. The one other
 /// outcome is that of [`NOT_ASKED_FOR`]: the verdict and the margin of
-/// the option are what they were, a second comparison is gone, and the
-/// element lists the value as missing.
+/// the option are what they were, the comparison at the voltage of the
+/// option is gone, and the element says so: by a missing input that is
+/// not required, or by `restraint-data-not-entered`.
+///
+/// Each value is taken out of the project with the elements that can
+/// read it; the comparison before is that of the whole project. Some
+/// 3500 projects are evaluated; the cases are shared among four threads.
 #[test]
 fn no_default_stands_in_for_a_setting() {
     let started = std::time::Instant::now();
-    let (mut taken_out, mut read, mut not_read, mut no_file) = (0, 0, 0, 0);
-    let mut other: std::collections::BTreeMap<String, (usize, String)> = Default::default();
-    let mut second: std::collections::BTreeMap<String, usize> = Default::default();
-    let mut asked: BTreeSet<String> = BTreeSet::new();
-    let within = |inner: &str, outer: &str| {
-        inner == outer
-            || (inner.strip_prefix(outer))
-                .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('['))
-    };
-    for (name, project) in case_projects() {
-        let Some((_, before)) = found_in(&project) else {
-            continue;
-        };
-        // Every value once, with the elements that can read it.
-        let mut values: std::collections::BTreeMap<String, (Entered, Vec<String>)> = Default::default();
-        for (element_id, inputs) in setting_inputs(&project) {
-            let compared_here = (before.elements.iter())
-                .find(|facts| facts.element_id == element_id)
-                .is_some_and(|facts| facts.compared.iter().any(|option| option.result.pass.is_some()));
-            if !compared_here {
-                continue;
-            }
-            for input in inputs {
-                let entry = values.entry(input.pointer.clone()).or_insert((input, Vec::new()));
-                entry.1.push(element_id.clone());
-            }
+    let cases = case_projects();
+    let parts: Vec<TakenOut> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..4)
+            .map(|worker| {
+                let cases = &cases;
+                scope.spawn(move || {
+                    let mut tally = TakenOut::default();
+                    for (name, project) in cases.iter().skip(worker).step_by(4) {
+                        taken_out_of(name, project, &mut tally);
+                    }
+                    tally
+                })
+            })
+            .collect();
+        (workers.into_iter()).map(|worker| worker.join().expect("a worker")).collect()
+    });
+    let mut all = TakenOut::default();
+    for part in parts {
+        all.values += part.values;
+        println!("ZZ ok {:.2} fail {:.2} fail2 {:.2} rest {:.2}", part.t_ok, part.t_fail, part.t_fail2, part.t_rest);
+        all.no_file += part.no_file;
+        all.read += part.read;
+        all.not_read += part.not_read;
+        all.asked.extend(part.asked);
+        for (key, count) in part.second {
+            *all.second.entry(key).or_default() += count;
         }
-        for (input, elements) in values.values() {
-            let mut copy = project.clone();
-            *copy.pointer_mut(&input.pointer).expect("the value") = Value::Null;
-            taken_out += 1;
-            let Some((_, after)) = found_in(&copy) else {
-                no_file += 1;
-                continue;
-            };
-            for element_id in elements {
-                let facts = element(&after, element_id);
-                let names = |missing: &crate::result::MissingInput| {
-                    let (owner, path) = place(&missing.at);
-                    owner == input.owner && (within(&path, &input.path) || within(&input.path, &path))
-                };
-                for was in &element(&before, element_id).compared {
-                    let was = &was.result;
-                    if was.pass.is_none() {
-                        continue;
-                    }
-                    let is = compared(facts, &was.option);
-                    if shown(was) == shown(is) {
-                        not_read += 1;
-                        continue;
-                    }
-                    read += 1;
-                    let nothing = is.pass.is_none()
-                        && is.margin_percent.is_none()
-                        && is.configurations.iter().all(|outcome| outcome.pass.is_none());
-                    let key = pattern(&input.path);
-                    if is.availability == Availability::MissingInputs
-                        && is.missing.iter().any(names)
-                        && nothing
-                    {
-                        asked.insert(key);
-                        continue;
-                    }
-                    let same_verdict = is.availability == Availability::Available
-                        && is.pass == was.pass
-                        && is.margin_percent == was.margin_percent
-                        && facts.all_missing().iter().any(|missing| names(missing) && !missing.required);
-                    if same_verdict && NOT_ASKED_FOR.iter().any(|(known, _)| *known == key) {
-                        *second.entry(key).or_default() += 1;
-                        continue;
-                    }
-                    let entry = other.entry(key).or_insert((
-                        0,
-                        format!(
-                            "{name}, {element_id}, option {}: without {} of {} it is {:?} ({}), missing {:?}, on the element {:?}",
-                            was.option,
-                            input.path,
-                            input.owner,
-                            is.availability,
-                            is.availability_reason,
-                            is.missing.iter().map(|m| place(&m.at)).collect::<Vec<_>>(),
-                            missing(facts)
-                        ),
-                    ));
-                    entry.0 += 1;
-                }
-            }
+        for (key, (count, example)) in part.other {
+            all.other.entry(key).or_insert((0, example)).0 += count;
         }
     }
     println!(
-        "no default: {taken_out} values taken out ({no_file} of them leave no file the engine reads); \
-         {read} comparisons read the value, {not_read} did not; in {:.1} s\nasked for: {asked:?}\n\
-         the verdict unchanged and a second comparison gone: {second:?}",
-        started.elapsed().as_secs_f64()
+        "no default: {} values taken out ({} of them leave no file the engine reads); \
+         {} comparisons read the value, {} did not; in {:.1} s\nasked for: {:?}\n\
+         the verdict unchanged and the comparison at the voltage of the option gone: {:?}",
+        all.values,
+        all.no_file,
+        all.read,
+        all.not_read,
+        started.elapsed().as_secs_f64(),
+        all.asked,
+        all.second
     );
-    let unexplained: Vec<String> = (other.iter())
+    let unexplained: Vec<String> = (all.other.iter())
         .map(|(pattern, (count, example))| format!("{pattern} ({count}): {example}"))
         .collect();
     assert!(unexplained.is_empty(), "read with a value in its place:\n{}", unexplained.join("\n"));
     for (known, rule) in NOT_ASKED_FOR {
-        assert!(second.contains_key(*known), "{known} is read by no case ({rule})");
+        assert!(all.second.contains_key(*known), "{known} is read by no case ({rule})");
     }
-    assert!(read > 500 && asked.len() > 12, "{read} {asked:?}");
+    assert!(all.read > 500 && all.asked.len() > 12, "{} {:?}", all.read, all.asked);
 }
