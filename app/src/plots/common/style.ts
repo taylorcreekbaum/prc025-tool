@@ -76,12 +76,12 @@ export const MARK_RULES = `
 .plot-surface{fill:${v("surface")}}
 .plot-grid{fill:none;stroke:${v("grid")};stroke-width:1;shape-rendering:crispEdges}
 .plot-grid-minor{stroke:${v("grid-minor")}}
-.plot-zero{fill:none;stroke:${v("ink-muted")};stroke-width:1;shape-rendering:crispEdges}
+.plot-zero{fill:none;stroke:${v("ink-muted")};stroke-opacity:0.6;stroke-width:1;shape-rendering:crispEdges}
 .plot-frame{fill:none;stroke:${v("frame")};stroke-width:1;shape-rendering:crispEdges}
 .plot-tick{fill:none;stroke:${v("frame")};stroke-width:1;shape-rendering:crispEdges}
 .plot-tick-label{fill:${v("ink-muted")};font-size:11px;font-variant-numeric:tabular-nums}
 .plot-axis-title{fill:${v("ink-muted")};font-size:11px}
-.plot-note{fill:${v("ink-muted")};font-size:12px}
+.plot-note{fill:${v("ink-muted")};font-size:12px;stroke:${v("surface")};stroke-width:4;stroke-linejoin:round;paint-order:stroke}
 .plot-title-text{fill:${v("ink")};font-size:12px;font-weight:600}
 .plot-caption-text{fill:${v("ink-muted")};font-size:11px}
 .plot-key-text{fill:${v("ink")};font-size:11px}
@@ -92,10 +92,10 @@ export const MARK_RULES = `
 .is-dimmed{opacity:${v("dim")}}
 .plot-rx-region{fill:${v("series-1")};fill-opacity:${v("wash")};stroke:none}
 .plot-rx-characteristic{fill:none;stroke:${v("series-1")};stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.plot-rx-mta{fill:none;stroke:${v("series-1")};stroke-width:1;stroke-dasharray:12 3 2 3}
+.plot-rx-mta{fill:none;stroke:${v("series-1")};stroke-width:1.25;stroke-dasharray:12 3 2 3}
 .plot-rx-blinder{fill:none;stroke:${v("series-2")};stroke-width:1.5;stroke-dasharray:14 5}
-.plot-rx-encroachment{fill:none;stroke:${v("series-3")};stroke-width:1.5;stroke-linejoin:round;stroke-dasharray:10 3 2 3 2 3}
-.plot-rx-limit{fill:none;stroke:${v("ink-muted")};stroke-width:1.5;stroke-dasharray:6 4}
+.plot-rx-encroachment{fill:none;stroke:${v("series-3")};stroke-width:2;stroke-linejoin:round;stroke-dasharray:3 2.5}
+.plot-rx-limit{fill:none;stroke:${v("ink-muted")};stroke-width:1.5;stroke-dasharray:7 4}
 .plot-rx-limit.is-selected{stroke:${v("ink")};stroke-width:2.5}
 .plot-rx-ray{fill:none;stroke:${v("ink-muted")};stroke-width:1.25;stroke-linecap:round;stroke-dasharray:0.1 4}
 .plot-rx-ray.is-selected{stroke:${v("ink")};stroke-width:1.75}
@@ -115,7 +115,7 @@ export const MARK_RULES = `
 export const CHROME_RULES = `
 .plot{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;color:${v("ink")}}
 .plot-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.plot-title{margin-right:auto;font-size:12px;font-weight:600}
+.plot-title{font-size:12px;font-weight:600}
 .plot-button{height:24px;padding:0 8px;border:1px solid ${v("frame")};border-radius:3px;background:${v("surface")};color:inherit;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
 .plot-button:hover:not(:disabled){background:${v("hover")}}
 .plot-button:disabled{opacity:0.45;cursor:default}

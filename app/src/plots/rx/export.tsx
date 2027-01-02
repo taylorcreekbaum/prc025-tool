@@ -12,7 +12,7 @@ import { px } from "../common/path";
 import { standaloneStyleSheet } from "../common/style";
 import type { View } from "../common/view";
 import { rxLegendEntries } from "./legend";
-import { rxLayout, rxScene, type RxLabels, type RxLayer, type RxUnit } from "./model";
+import { rxCaptions, rxLayout, rxScene, type RxLabels, type RxLayer, type RxUnit } from "./model";
 import { RxDrawing } from "./RxDrawing";
 
 export interface RxExportOptions {
@@ -39,14 +39,9 @@ export interface PlotSvg {
 }
 
 const TITLE_HEIGHT = 22;
-const CAPTION_HEIGHT = 18;
+const CAPTION_HEIGHT = 16;
 const LEGEND_GAP = 8;
 const PAD = 8;
-
-const CAPTION: Record<RxUnit, string> = {
-  primary: "R and X in primary ohms. Power flowing toward the Transmission system is at +R.",
-  relay: "R and X in relay ohms. Power flowing toward the Transmission system is at +R.",
-};
 
 /** Draw the diagram of these plot data as a document. The same data and options always give the same text. */
 export function rxDiagramSvg(plot: RxPlot, options: RxExportOptions = {}): PlotSvg {
@@ -60,8 +55,9 @@ export function rxDiagramSvg(plot: RxPlot, options: RxExportOptions = {}): PlotS
   const top = title === "" ? 0 : TITLE_HEIGHT;
   const legendTop = top + drawingHeight + LEGEND_GAP;
   const legendHeight = svgLegendHeight(entries, width - 2 * PAD);
+  const captions = rxCaptions(layout, scene);
   const captionTop = legendTop + legendHeight + (entries.length > 0 ? LEGEND_GAP : 0);
-  const height = captionTop + CAPTION_HEIGHT;
+  const height = captionTop + captions.length * CAPTION_HEIGHT;
 
   const markup = renderToStaticMarkup(
     <svg
@@ -82,9 +78,11 @@ export function rxDiagramSvg(plot: RxPlot, options: RxExportOptions = {}): PlotS
         <RxDrawing layout={layout} scene={scene} />
       </g>
       <SvgLegend entries={entries} x={PAD} y={legendTop} width={width - 2 * PAD} />
-      <text className="plot-caption-text" x={PAD} y={captionTop + 12}>
-        {CAPTION[layout.unit]}
-      </text>
+      {captions.map((line, index) => (
+        <text key={index} className="plot-caption-text" x={PAD} y={captionTop + index * CAPTION_HEIGHT + 12}>
+          {line}
+        </text>
+      ))}
     </svg>,
   );
   return { svg: `<?xml version="1.0" encoding="UTF-8"?>\n${markup}\n`, width, height };

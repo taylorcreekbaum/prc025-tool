@@ -41,7 +41,7 @@ export function rxLayersPresent(plot: RxPlot): RxLayer[] {
   return RX_LAYERS.filter((layer) => present.has(layer));
 }
 
-export const GOVERNING_LABEL = "Larger mark with a ring: governing configuration of the option";
+export const GOVERNING_LABEL = "Ring: governing configuration of the option";
 export const CONTINUES_LABEL = "Arrow head: the line continues";
 
 /** The legend of these data: the layers they hold, then the two explanations where they apply. */

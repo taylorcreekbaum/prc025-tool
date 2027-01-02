@@ -141,7 +141,7 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
           </text>
         ))}
         {scene.empty && (
-          <text className="plot-note" x={px(rect.width / 2)} y={px(rect.height / 2)} textAnchor="middle">
+          <text className="plot-note" x={px(rect.width / 2)} y={px(rect.height / 3)} textAnchor="middle">
             {EMPTY_NOTE}
           </text>
         )}

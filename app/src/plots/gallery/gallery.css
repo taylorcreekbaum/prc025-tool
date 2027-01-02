@@ -1,0 +1,94 @@
+/* The plot gallery: a page of its own, outside the application. */
+
+.gallery {
+  height: 100%;
+  overflow: auto;
+  padding: 14px 18px 40px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.gallery-grey {
+  filter: grayscale(1);
+}
+
+.gallery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+
+.gallery-bar h1 {
+  margin-right: auto;
+  font-size: 15px;
+}
+
+.gallery-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.gallery-bar select,
+.gallery-card select {
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--input-bg);
+}
+
+.gallery h2 {
+  margin: 22px 0 8px;
+  font-size: 13px;
+}
+
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.gallery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.gallery-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.gallery-card h3 {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gallery-card header label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gallery-note {
+  max-width: 70ch;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.gallery-export {
+  display: block;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}

@@ -27,6 +27,7 @@ import {
   place,
   pointOf,
   relayFactor,
+  rxCaptions,
   rxHitTargets,
   rxLayout,
   rxReadout,
@@ -80,11 +81,6 @@ const LAYER_SET: ReadonlySet<string> = new Set<string>(RX_LAYERS);
 function isLayer(key: string): key is RxLayer {
   return LAYER_SET.has(key);
 }
-
-const UNIT_CAPTION: Record<RxUnit, string> = {
-  primary: "R and X in primary ohms. Power flowing toward the Transmission system is at +R.",
-  relay: "R and X in relay ohms. Power flowing toward the Transmission system is at +R.",
-};
 
 export function RxDiagram(props: RxDiagramProps): ReactNode {
   const { plot, labels, onExport } = props;
@@ -154,14 +150,7 @@ export function RxDiagram(props: RxDiagramProps): ReactNode {
   const readout = active && activePoint ? rxReadout(plot, active, layout, labels) : null;
   const activeAt = activePoint ? place(layout, activePoint) : null;
 
-  const captions = [UNIT_CAPTION[layout.unit]];
-  if (scene.pointsOutside > 0) {
-    captions.push(
-      scene.pointsOutside === 1
-        ? `1 of ${scene.pointsShown} load points lies outside the view.`
-        : `${scene.pointsOutside} of ${scene.pointsShown} load points lie outside the view.`,
-    );
-  }
+  const captions = rxCaptions(layout, scene);
 
   // The export is loaded when it is asked for: it brings the renderer for
   // static markup with it, which a plot on the page does not need.

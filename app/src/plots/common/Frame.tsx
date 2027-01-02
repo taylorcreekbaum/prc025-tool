@@ -39,8 +39,8 @@ export function PlotFrame(props: PlotFrameProps): ReactNode {
   const tableId = `${id}-table`;
   return (
     <figure className={`plot ${props.kind}`} aria-label={props.title}>
+      <div className="plot-title">{props.title}</div>
       <div className="plot-toolbar" role="toolbar" aria-label={`${props.title}: view`}>
-        <span className="plot-title">{props.title}</span>
         <div className="plot-group">
           <button
             type="button"

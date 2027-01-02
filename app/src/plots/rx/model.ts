@@ -21,7 +21,7 @@ import { linePath, px, type ScreenPoint } from "../common/path";
 import type { ReadoutContent } from "../common/Readout";
 import { linearScale, type Scale } from "../common/scale";
 import { linearTicks, niceStep } from "../common/ticks";
-import { boundsOf, containEqual, isView, middle, padView, span, type Range, type SpacePoint, type View } from "../common/view";
+import { boundsOf, containEqual, isView, padView, span, type Range, type SpacePoint, type View } from "../common/view";
 
 /** Ohms of the axes, the readout and the table: primary, or at the relay by `secondaryPerPrimary`. */
 export type RxUnit = "primary" | "relay";
@@ -140,7 +140,7 @@ export function rxFitView(plot: RxPlot): View {
 const TOP_MARGIN = 10;
 const RIGHT_MARGIN = 14;
 /** Grid lines are at least this far apart. */
-const TICK_SPACING_PX = 64;
+const TICK_SPACING_PX = 50;
 
 export interface RxLayoutOptions {
   /** Size of the drawing, pixels. */
@@ -713,9 +713,17 @@ export function rxSummary(plot: RxPlot): string {
   );
 }
 
-/** Centre of the view, for an action of the keys that has no pointer to zoom about. */
-export function viewCentre(view: View): SpacePoint {
-  return { x: middle(view.x), y: middle(view.y) };
+const UNIT_CAPTION: Record<RxUnit, string> = {
+  primary: "R and X in primary ohms. Power flowing toward the Transmission system is at +R.",
+  relay: "R and X in relay ohms. Power flowing toward the Transmission system is at +R.",
+};
+
+/** The lines under the drawing: the unit and the orientation of the plane, and how many load points the view leaves out. */
+export function rxCaptions(layout: Pick<RxLayout, "unit">, scene: Pick<RxScene, "pointsOutside" | "pointsShown">): string[] {
+  const captions = [UNIT_CAPTION[layout.unit]];
+  if (scene.pointsOutside === 1) captions.push(`1 of ${scene.pointsShown} load points lies outside the view.`);
+  else if (scene.pointsOutside > 1) captions.push(`${scene.pointsOutside} of ${scene.pointsShown} load points lie outside the view.`);
+  return captions;
 }
 
 /** Transform of a mark that stands at a point of the data. */
