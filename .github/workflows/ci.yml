@@ -23,6 +23,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Test
         run: cargo test -p prc025-engine -p prc025-report --locked
+      - name: Generated case files are those of their generators
+        run: python3 -I -B tools/fixtures/check.py "$GITHUB_WORKSPACE"
 
   web:
     name: Web UI build and end-to-end tests

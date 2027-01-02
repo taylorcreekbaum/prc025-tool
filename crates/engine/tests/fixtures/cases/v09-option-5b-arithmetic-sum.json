@@ -1,0 +1,480 @@
+{
+  "id": "v09-option-5b-arithmetic-sum",
+  "title": "Option 5b example of the standard with the arithmetic sum, the stricter option of the choice capability-sum, selected by the user",
+  "source": "PRC-025-2 example for Option 5b, Eq. 71 to 76; architecture 14.3 (the choice capability-sum) and 14.4",
+  "notes": "The standard's Option 5b example: three resources of 40 MVA at 0.85 power factor, 15 + 5 Mvar of reactive devices, GSU 346.5/22 kV, V = 21.905 kV. RF is the relay of that feeder; a second feeder on the collector bus (RES-2, 10 MVA) is not behind it, so B is smaller than Z (architecture 6, row 10): asyncGenerator, Options 5a and 5b. Vector sum of the example: 102.00 MW + j83.21 Mvar = 131.64 MVA, 3469.6 A (the standard prints 3473 A from rounded values). Arithmetic sum: 3 x 1054.3 A + 527.1 A = 3690.0 A. The capability curve is flat at 1.0. An instantaneous element set at 3600 A lies between the two. The arithmetic sum is entered in the study (choice capability-sum, selected by the user); the default of the choice is the vector sum. With the arithmetic sum the clearance is 3600 / 3690.0 - 1 = -2.4 %: Option 5b is not met, and choice-changes-outcome says that the vector sum would meet it. Both sums are reported. Option 5a: 1.30 x 131.64 MVA = 4510.5 A, not met: NonCompliant. RT, on the low-voltage side of the GSU, carries both feeders: B equals Z (row 11), gsuAsync, Option 11 = 1.30 x |110.50 + j88.48| MVA = 4850.5 A, which the pickup of 5000 A meets (+3.1 %); Option 5b is not in its cell.",
+  "project": {
+    "schemaVersion": 2,
+    "info": {
+      "facilityName": "V-09 arithmetic"
+    },
+    "nodes": [
+      {
+        "id": "grid",
+        "name": "GRID",
+        "component": {
+          "type": "grid",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "bus-h",
+        "name": "BUS-H",
+        "component": {
+          "type": "bus",
+          "nominalKv": 345.0
+        }
+      },
+      {
+        "id": "t1",
+        "name": "T1",
+        "component": {
+          "type": "transformer2W",
+          "role": "gsu",
+          "maxMva": 150.0,
+          "hvKv": 346.5,
+          "lvKv": 22.0,
+          "detc": {
+            "type": "fitted",
+            "winding": "hv",
+            "inServiceKv": 346.5
+          },
+          "ltc": null,
+          "impedance": {
+            "baseMva": 150.0,
+            "entry": {
+              "type": "zOnly",
+              "zPercent": 12.14,
+              "resistance": {
+                "type": "pureReactance"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ct-t",
+        "name": "CT-T",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-c",
+        "name": "BUS-C",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "ct-f",
+        "name": "CT-F",
+        "component": {
+          "type": "ct",
+          "primaryA": 5000.0,
+          "secondaryA": 5.0,
+          "connection": "wye",
+          "basis": {
+            "source": "fieldVerified",
+            "reference": "Fixture"
+          }
+        }
+      },
+      {
+        "id": "bus-p",
+        "name": "BUS-P",
+        "component": {
+          "type": "bus",
+          "nominalKv": 22.0
+        }
+      },
+      {
+        "id": "res",
+        "name": "RES",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 40.0,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0,
+          "unitCount": 3,
+          "capabilityCurve": {
+            "points": [
+              {
+                "timeS": 0.0,
+                "multiple": 1.0
+              }
+            ],
+            "interpolation": "step",
+            "reference": "Fixture data sheet"
+          }
+        }
+      },
+      {
+        "id": "res-2",
+        "name": "RES-2",
+        "component": {
+          "type": "asyncResource",
+          "technology": "windType4",
+          "unitMva": 10.0,
+          "unitCount": 1,
+          "ratedPf": 0.85,
+          "ratedKv": 22.0
+        }
+      },
+      {
+        "id": "c1",
+        "name": "C1",
+        "component": {
+          "type": "reactiveDevice",
+          "kind": "capacitorBank",
+          "ratedMvar": 15.0
+        }
+      },
+      {
+        "id": "c2",
+        "name": "C2",
+        "component": {
+          "type": "reactiveDevice",
+          "kind": "statcom",
+          "ratedMvar": 5.0
+        }
+      },
+      {
+        "id": "rf",
+        "name": "RF",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rf-50",
+              "label": "50",
+              "function": {
+                "type": "overcurrent",
+                "kind": "instantaneous50",
+                "pickup": 3600.0,
+                "unit": "primaryAmps"
+              },
+              "currentInputs": [],
+              "pickupTolerance": {
+                "type": "percent",
+                "minusPercent": 0.0,
+                "plusPercent": 0.0
+              },
+              "timeTolerance": {
+                "minusPercent": 0.0,
+                "minusSeconds": 0.0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "rt",
+        "name": "RT",
+        "component": {
+          "type": "relay",
+          "inputs": [
+            {
+              "id": "i",
+              "label": "I",
+              "config": {
+                "type": "current",
+                "ctPrimaryA": 5000.0,
+                "ctSecondaryA": 5.0,
+                "ctConnection": "wye"
+              }
+            }
+          ],
+          "elements": [
+            {
+              "id": "rt-51",
+              "label": "51",
+              "function": {
+                "type": "overcurrent",
+                "kind": "time51",
+                "pickup": 5000.0,
+                "unit": "primaryAmps",
+                "curve": {
+                  "family": "ieeeVeryInverse",
+                  "timeDial": 3.0
+                }
+              },
+              "currentInputs": []
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "p1",
+        "kind": "power",
+        "from": {
+          "node": "grid",
+          "port": "t"
+        },
+        "to": {
+          "node": "bus-h",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "kind": "power",
+        "from": {
+          "node": "bus-h",
+          "port": "p1"
+        },
+        "to": {
+          "node": "t1",
+          "port": "hv"
+        }
+      },
+      {
+        "id": "p3",
+        "kind": "power",
+        "from": {
+          "node": "t1",
+          "port": "lv"
+        },
+        "to": {
+          "node": "ct-t",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p4",
+        "kind": "power",
+        "from": {
+          "node": "ct-t",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-c",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p5",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p1"
+        },
+        "to": {
+          "node": "ct-f",
+          "port": "a"
+        }
+      },
+      {
+        "id": "p6",
+        "kind": "power",
+        "from": {
+          "node": "ct-f",
+          "port": "b"
+        },
+        "to": {
+          "node": "bus-p",
+          "port": "p0"
+        }
+      },
+      {
+        "id": "p7",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p1"
+        },
+        "to": {
+          "node": "res",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p8",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p2"
+        },
+        "to": {
+          "node": "c1",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p9",
+        "kind": "power",
+        "from": {
+          "node": "bus-p",
+          "port": "p3"
+        },
+        "to": {
+          "node": "c2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "p-res-2",
+        "kind": "power",
+        "from": {
+          "node": "bus-c",
+          "port": "p2"
+        },
+        "to": {
+          "node": "res-2",
+          "port": "t"
+        }
+      },
+      {
+        "id": "s1",
+        "kind": "signal",
+        "from": {
+          "node": "ct-f",
+          "port": "s"
+        },
+        "to": {
+          "node": "rf",
+          "port": "i"
+        }
+      },
+      {
+        "id": "s2",
+        "kind": "signal",
+        "from": {
+          "node": "ct-t",
+          "port": "s"
+        },
+        "to": {
+          "node": "rt",
+          "port": "i"
+        }
+      }
+    ],
+    "study": {
+      "capabilitySum": "arithmetic"
+    }
+  },
+  "expected": {
+    "basis": {
+      "choice:capability-sum": {
+        "source": "userSelected",
+        "state": "arithmetic"
+      }
+    },
+    "elements": {
+      "rf-50": {
+        "status": "nonCompliant",
+        "statusCode": "meets-no-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 10,
+        "application": "asyncGenerator",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
+        ],
+        "capabilityCurrent": {
+          "arithmetic": 3690.0,
+          "vector": 3469.6,
+          "limitingTimeS": 900.0
+        },
+        "options": {
+          "5a": {
+            "availability": "available",
+            "limit": 4510.5,
+            "unit": "aPrimary",
+            "met": false
+          },
+          "5b": {
+            "availability": "available",
+            "met": false,
+            "clearancePercent": -2.4
+          }
+        },
+        "diagnostics": [
+          "choice-changes-outcome"
+        ],
+        "basis": [
+          "choice:capability-sum",
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set",
+          "assumption:option-5b-test-at-tolerance-limits",
+          "assumption:capability-in-multiples-of-basis-current",
+          "input:capability-curve-interpolation"
+        ]
+      },
+      "rt-51": {
+        "status": "compliant",
+        "statusCode": "meets-option",
+        "locationClass": "generatorSide",
+        "applicationRule": 11,
+        "application": "gsuAsync",
+        "zoneUnitIds": [
+          "res",
+          "res-2"
+        ],
+        "options": {
+          "11": {
+            "availability": "available",
+            "limit": 4850.5,
+            "unit": "aPrimary",
+            "met": true,
+            "marginPercent": 3.1
+          }
+        },
+        "basis": [
+          "configurations",
+          "assumption:switching-state-as-drawn",
+          "assumption:application-by-ct-position",
+          "assumption:larger-of-nameplate-and-reported-mva",
+          "assumption:asynchronous-criterion-at-rated-power-factor",
+          "assumption:reactive-devices-in-every-configuration",
+          "assumption:in-service-units-at-full-criterion",
+          "assumption:most-restrictive-configuration-governs",
+          "assumption:asynchronous-resources-in-service-together",
+          "assumption:nominal-voltage-is-system-nominal",
+          "assumption:no-ltc-unless-entered",
+          "assumption:limit-from-criterion-and-voltage",
+          "assumption:strict-comparison",
+          "assumption:time-delay-not-credited",
+          "assumption:verdict-by-any-met-option",
+          "assumption:setting-compared-as-set"
+        ]
+      }
+    }
+  }
+}

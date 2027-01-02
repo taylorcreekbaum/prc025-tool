@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "k-statements-not-carried-over"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "states-nothing",
+            "scheme": "standalone",
+            "appliedOn": "auto",
+            "tripsGenerator": true,
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          },
+          {
+            "id": "comm-supervisor",
+            "scheme": "commSchemeSupervisorNoTripOnLoss",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          },
+          {
+            "id": "no-generator-trip",
+            "tripsGenerator": false,
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          },
+          {
+            "id": "all-three-and-elected",
+            "scheme": "commSchemeSupervisorTripsOnLoss",
+            "appliedOn": "gsu",
+            "tripsGenerator": false,
+            "optionOverride": "8a",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "b1",
+      "component": {
+        "type": "breaker",
+        "tripUnit": {
+          "sensorA": 3200,
+          "plugA": 3200,
+          "elements": [
+            {
+              "id": "trip-unit",
+              "tripsGenerator": false,
+              "optionOverride": "13a",
+              "function": {
+                "type": "overcurrent",
+                "kind": "tripUnitLongTime",
+                "pickup": 0.8,
+                "unit": "multipleOfPlug",
+                "curve": null
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "edges": []
+}

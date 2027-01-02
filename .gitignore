@@ -9,3 +9,4 @@ app/playwright-report
 *.log
 .DS_Store
 /crates/engine/bindings
+/crates/report/bindings

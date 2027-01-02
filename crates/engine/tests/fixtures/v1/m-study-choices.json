@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "m-study-choices"
+  },
+  "study": {
+    "voltageIteration": "standardOnePercent",
+    "restraintEvaluation": "atFullVoltage"
+  },
+  "nodes": [],
+  "edges": []
+}

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "info": { "facilityName": "Fixture Plant", "entityName": "Fixture Entity", "functions": ["generatorOwner"], "studyDate": "2026-01-15" },
+  "study": { "voltageIteration": "converged" },
+  "nodes": [
+    { "id": "grid", "name": "GRID", "x": 0, "y": 0, "rotation": 0, "size": null, "notes": "", "component": { "type": "grid", "nominalKv": 345 } },
+    { "id": "hvbus", "name": "HV", "x": 0, "y": 40, "rotation": 0, "size": 200, "notes": "", "component": { "type": "bus", "nominalKv": 345 } },
+    { "id": "line", "name": "L1", "x": 0, "y": 20, "component": { "type": "line", "nominalKv": 345, "exportOnly": true, "length": "12 mi" } },
+    { "id": "t1", "name": "T1", "x": 0, "y": 80, "component": {
+        "type": "transformer2W", "role": "gsu", "baseMva": 903, "maxMva": 903, "hvKv": 346.5, "lvKv": 22,
+        "tap": { "kind": "detc", "side": "hv", "inServiceKv": 346.5, "minKv": null, "maxKv": null },
+        "zPercent": 12.14, "xOverR": null, "vectorGroup": "YNd1", "uatMeasurement": null } },
+    { "id": "t2", "name": "T2", "x": 80, "y": 80, "component": {
+        "type": "transformer2W", "baseMva": 50, "maxMva": 60, "hvKv": 138, "lvKv": 34.5,
+        "tap": { "kind": "ltc", "side": "lv", "inServiceKv": null, "minKv": 31.05, "maxKv": 37.95 },
+        "zPercent": 8.5, "xOverR": 30 } },
+    { "id": "t3", "name": "T3", "x": 160, "y": 80, "component": { "type": "transformer3W", "role": "uat", "w1Kv": 22, "w2Kv": 4.16, "w3Kv": 4.16, "maxMva": 40 } },
+    { "id": "g1", "name": "G1", "x": 0, "y": 160, "component": {
+        "type": "syncGenerator", "nameplateMva": 903, "ratedPf": 0.85, "ratedKv": 22, "grossMwReported": 700, "electedMw": null,
+        "fieldForcing": { "maxMvar": 1250, "coincidentKv": 21.3, "reference": "Study 12" } } },
+    { "id": "pv1", "name": "PV1", "x": 80, "y": 160, "component": {
+        "type": "asyncResource", "technology": "solarPv", "unitMva": 2.5, "unitCount": 20, "ratedPf": 0.95, "ratedKv": 0.6,
+        "electedMw": 47.5, "electedMvar": 15.6, "capabilityCurve": [ { "timeS": 0, "multiple": 1.1 }, { "timeS": 10, "multiple": 1.0 } ] } },
+    { "id": "pv2", "name": "PV2", "x": 120, "y": 160, "component": { "type": "asyncResource", "technology": "windType4", "unitMva": 3, "unitCount": 1, "capabilityCurve": [] } },
+    { "id": "ct1", "name": "CT1", "x": 0, "y": 120, "component": { "type": "ct", "primaryA": 25000, "secondaryA": 5, "connection": "wye", "basis": { "source": "drawing", "reference": "E-101" } } },
+    { "id": "ct2", "name": "CT2", "x": 0, "y": 60, "component": { "type": "ct", "primaryA": 2000, "connection": "delta" } },
+    { "id": "vt1", "name": "VT1", "x": 20, "y": 120, "component": { "type": "vt", "ratioPrimary": 200, "connection": "wye" } },
+    { "id": "r1", "name": "11G", "x": 60, "y": 120, "component": {
+        "type": "relay", "manufacturer": "SEL", "model": "SEL-300G", "preset": "", "settingsReference": "SS-11G rev 4",
+        "programmed": { "ctPrimaryA": 25000, "ctSecondaryA": 5, "vtRatio": 200, "nominalCurrentA": 4.74, "nominalVoltageV": 110, "nominalVoltageBasis": "lineToLine", "baseMva": 903, "baseKv": 22 },
+        "elements": [
+          { "id": "e21", "label": "21P1", "enabled": true, "ct": "ct1", "vt": "vt1", "direction": "towardTransmission", "scheme": "standalone", "appliedOn": "auto",
+            "tripsGenerator": true, "exclusion": null, "optionOverride": "1b",
+            "simulation": { "maxMvar": 1250, "coincidentKv": 21.3, "reference": "Study 12" }, "tolerancePercent": 5,
+            "function": { "type": "distance", "shape": "lens", "reach": 7.7, "reverseOffset": 1.0, "resistiveReach": null, "unit": "secondaryOhms", "mtaDeg": 85, "lensAngleDeg": 80,
+              "loadEncroachment": { "reach": 5.0, "positiveAngleDeg": 40, "negativeAngleDeg": -20 }, "blinders": { "resistiveReach": 3.0, "angleDeg": 85 } } },
+          { "id": "e51v", "label": "51V", "ct": "ct1", "vt": "vt1",
+            "function": { "type": "voltageRestrained", "pickup": 8.5, "unit": "secondaryAmps", "fullRestraintVoltage": 110, "voltageUnit": "secondaryVoltsLineToLine", "minimumMultiplier": 0.25, "curve": null } },
+          { "id": "e67", "label": "67P", "ct": "ct2", "vt": null, "direction": "nonDirectional",
+            "function": { "type": "overcurrent", "kind": "directionalTime67", "pickup": 7.0, "unit": "secondaryAmps",
+              "curve": { "family": "ieeeVeryInverse", "timeDial": 3, "definiteTimeS": null, "points": [] } } },
+          { "id": "e50fd", "label": "50FD", "ct": "ct1", "scheme": "distanceSupervisor",
+            "function": { "type": "overcurrent", "kind": "instantaneous50", "pickup": 2.0, "unit": "secondaryAmps", "curve": null } },
+          { "id": "e51x", "label": "51X", "ct": "ct1", "exclusion": { "number": 6, "justification": "Overload element" },
+            "function": { "type": "overcurrent", "kind": "time51", "pickup": 5.5, "unit": "secondaryAmps", "curve": null } }
+        ] } },
+    { "id": "b1", "name": "52-1", "x": 80, "y": 140, "component": {
+        "type": "breaker", "normallyOpen": false,
+        "tripUnit": { "manufacturer": "ABB", "model": "Ekip", "settingsReference": "TU-1", "sensorA": 3200, "plugA": 3200, "nonAdjustable": false,
+          "elements": [ { "id": "tuL", "label": "L", "ct": null, "vt": null, "tolerancePercent": null,
+            "function": { "type": "overcurrent", "kind": "tripUnitLongTime", "pickup": 0.8, "unit": "multipleOfPlug", "curve": null } } ] } } }
+  ],
+  "edges": [
+    { "id": "s1", "kind": "signal", "from": { "node": "ct1", "port": "s" }, "to": { "node": "r1", "port": "i" } },
+    { "id": "s2", "kind": "signal", "from": { "node": "r1", "port": "i" }, "to": { "node": "ct2", "port": "s" } },
+    { "id": "s3", "kind": "signal", "from": { "node": "vt1", "port": "s" }, "to": { "node": "r1", "port": "v" } },
+    { "id": "p1", "kind": "power", "from": { "node": "grid", "port": "t" }, "to": { "node": "line", "port": "a" } }
+  ]
+}

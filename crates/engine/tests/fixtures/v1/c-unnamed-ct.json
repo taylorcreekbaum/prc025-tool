@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "c-unnamed-ct"
+  },
+  "nodes": [
+    {
+      "id": "ct1",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "ct2",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "named",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            },
+            "ct": "ct1"
+          },
+          {
+            "id": "unnamed",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 5.0,
+              "unit": "secondaryAmps",
+              "curve": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "s1",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    },
+    {
+      "id": "s2",
+      "kind": "signal",
+      "from": {
+        "node": "ct2",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    }
+  ]
+}

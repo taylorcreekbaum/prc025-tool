@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "i-no-silent-defaults"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 3000,
+          "ctSecondaryA": 5,
+          "vtRatio": 200
+        },
+        "elements": [
+          {
+            "id": "mho-no-offset",
+            "ct": "ct1",
+            "direction": "towardTransmission",
+            "function": {
+              "type": "distance",
+              "shape": "mho",
+              "reach": 7.0,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85
+            }
+          },
+          {
+            "id": "mho-offset-zero",
+            "ct": "ct1",
+            "direction": "towardTransmission",
+            "function": {
+              "type": "distance",
+              "shape": "mho",
+              "reach": 7.0,
+              "reverseOffset": 0,
+              "unit": "secondaryOhms",
+              "mtaDeg": 85
+            }
+          },
+          {
+            "id": "controlled-no-unit",
+            "ct": "ct1",
+            "appliedOn": "generatingUnit",
+            "function": {
+              "type": "voltageControlled",
+              "pickup": 3.0,
+              "unit": "secondaryAmps",
+              "controlVoltage": 80.0
+            }
+          },
+          {
+            "id": "restrained-line-to-neutral",
+            "ct": "ct1",
+            "function": {
+              "type": "voltageRestrained",
+              "pickup": 8.5,
+              "unit": "secondaryAmps",
+              "fullRestraintVoltage": 66.4,
+              "voltageUnit": "secondaryVoltsLineToNeutral",
+              "minimumMultiplier": 0.25
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ct1",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000
+      }
+    },
+    {
+      "id": "ct2",
+      "component": {
+        "type": "ct",
+        "primaryA": 3000,
+        "connection": "delta"
+      }
+    },
+    {
+      "id": "pv",
+      "component": {
+        "type": "asyncResource",
+        "unitMva": 2.5,
+        "ratedPf": 0.95
+      }
+    },
+    {
+      "id": "pv20",
+      "component": {
+        "type": "asyncResource",
+        "unitMva": 2.5,
+        "unitCount": 20,
+        "ratedPf": 0.95
+      }
+    },
+    {
+      "id": "l1",
+      "component": {
+        "type": "line",
+        "nominalKv": 345,
+        "exportOnly": false
+      }
+    },
+    {
+      "id": "l2",
+      "component": {
+        "type": "line",
+        "nominalKv": 345,
+        "exportOnly": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "s1",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    }
+  ]
+}

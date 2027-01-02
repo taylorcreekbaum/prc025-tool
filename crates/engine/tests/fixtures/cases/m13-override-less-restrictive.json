@@ -1,0 +1,717 @@
+{
+ "id": "m13-override-less-restrictive",
+ "title": "A calculation override that enters a smaller criterion or a higher voltage than the tool finds: 'Compliant (override)' with the Warning override-less-restrictive, the two values and the outcome without the override",
+ "source": "Architecture 16.4 (rule 10, the self-check, and the result, rule 1); architecture 7, item 17; simplification plan, section 4, row 'Calculation override'",
+ "notes": "Two relays on the high-voltage side of the GSU of the unit of the standard's examples, each with an override of kind calculation that replaces one quantity of the limit by a value that relaxes it. The tool evaluates both elements without the override and has its own value for each quantity, so the self-check of architecture 16.4, rule 10, is made. r-gsu-h-51: without the override the pickup of 2400.0 A does not meet Option 15a (-8.4 %) and the element is NonCompliant. The override names Option 15a and enters the criterion 805.0 MW and 690.0 Mvar, with reason, reference, author and date. The entered criterion of 1060.25 MVA is smaller than the 1330.4 MVA of the tool, ratio 0.7969: override-less-restrictive, a Warning, is raised at elementOverride.load. The option is evaluated once from the entered criterion at the voltage of the tool, 293.25 kV, which does not depend on the units in service (architecture 7, item 17): the limit is 2087.4 A and the pickup meets it by 15.0 %. r-gsu-h-21: without the override the reach does not meet Option 14a (-6.0 %). The override names Option 14a and enters the voltage 310.5 kV, which is higher than the 293.25 kV of the tool, ratio 1.0588: override-less-restrictive is raised at elementOverride.voltageKv. The criterion stays that of the tool, formed from Unit 1 in service, and the reach meets the limit of 72.467 ohm primary along the load ray by 5.5 %. Neither override is self-contained. The Warning decides no status: both elements read 'Compliant (override)' and are counted in compliantByOverride, not in compliant. What makes the relaxation visible is in the result: the Warning at the field concerned, overrideResult with the entered value, the value of the tool and their ratio, the outcome without the override (NonCompliant, with its margin), the key override:<element> in the basis record, and the notice on an override beside the status.",
+ "project": {
+  "schemaVersion": 2,
+  "savedBy": null,
+  "info": {
+   "facilityName": "Example plant: one unit, relays on the high-voltage side of the GSU",
+   "entityName": "",
+   "ncrId": "",
+   "functions": [
+    "generatorOwner"
+   ],
+   "region": "",
+   "transmissionPlanner": "",
+   "capabilityReference": "",
+   "documentNumber": "",
+   "revision": "",
+   "studyDate": "",
+   "preparedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "reviewedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "approvedBy": {
+    "name": "",
+    "title": "",
+    "date": ""
+   },
+   "revisionHistory": [],
+   "notes": ""
+  },
+  "study": {
+   "restraintEvaluation": null,
+   "capabilitySum": null,
+   "reactiveWithSynchronous": null,
+   "parallelExportPaths": null
+  },
+  "operatingConfigurations": {
+   "dependences": [],
+   "changes": []
+  },
+  "assumptions": [],
+  "basisNotes": [],
+  "confirmation": null,
+  "migrationNotes": [],
+  "nodes": [
+   {
+    "id": "grid",
+    "name": "Transmission system",
+    "x": 0.0,
+    "y": 0.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "grid",
+     "nominalKv": 345.0
+    }
+   },
+   {
+    "id": "bus-hv",
+    "name": "345 kV bus",
+    "x": 0.0,
+    "y": 60.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 345.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "ct-gsu-h",
+    "name": "CT-GSU-H",
+    "x": 0.0,
+    "y": 120.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "ct",
+     "primaryA": 2000.0,
+     "secondaryA": 5.0,
+     "fullRatioPrimaryA": null,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "gsu",
+    "name": "GSU",
+    "x": 0.0,
+    "y": 180.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "transformer2W",
+     "role": "gsu",
+     "maxMva": 903.0,
+     "hvKv": 345.0,
+     "lvKv": 22.0,
+     "detc": {
+      "type": "fitted",
+      "winding": "hv",
+      "inServiceKv": 346.5,
+      "positionLabel": "3",
+      "evidenceReference": "Tap position record",
+      "evidenceDate": "2025-04-02"
+     },
+     "ltc": null,
+     "impedance": {
+      "baseMva": 903.0,
+      "entry": {
+       "type": "zOnly",
+       "zPercent": 12.14,
+       "resistance": {
+        "type": "pureReactance"
+       }
+      }
+     },
+     "vectorGroup": "YNd1",
+     "uatMeasurement": null,
+     "associatedUnits": []
+    }
+   },
+   {
+    "id": "bus-gen",
+    "name": "22 kV generator bus",
+    "x": 0.0,
+    "y": 240.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "bus",
+     "nominalKv": 22.0,
+     "style": "bar"
+    }
+   },
+   {
+    "id": "g1",
+    "name": "Unit 1",
+    "x": 0.0,
+    "y": 300.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "syncGenerator",
+     "nameplateMva": 903.0,
+     "ratedPf": 0.85,
+     "ratedKv": 22.0,
+     "grossMwReported": 700.0,
+     "electedMw": null,
+     "capabilityReference": "Capability reported to the Transmission Planner",
+     "capabilityDate": "2025-06-10",
+     "fieldForcing": null
+    }
+   },
+   {
+    "id": "vt-hv",
+    "name": "VT-HV",
+    "x": -120.0,
+    "y": 360.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "vt",
+     "ratioPrimary": 345000.0,
+     "ratioSecondary": 115.0,
+     "connection": "wye",
+     "basis": {
+      "source": "drawing",
+      "reference": "One-line diagram"
+     }
+    }
+   },
+   {
+    "id": "r-gsu-h",
+    "name": "R-GSU-H",
+    "x": 320.0,
+    "y": 420.0,
+    "rotation": 0,
+    "size": null,
+    "notes": "",
+    "component": {
+     "type": "relay",
+     "manufacturer": "",
+     "model": "Transformer protection",
+     "preset": "",
+     "responsibleEntity": "Generator Owner",
+     "settingsReference": "Relay setting record",
+     "settingsFile": "",
+     "settingsRevision": "",
+     "settingsDate": "2026-03-02",
+     "inputs": [
+      {
+       "id": "i",
+       "label": "I",
+       "config": {
+        "type": "current",
+        "ctPrimaryA": 2000.0,
+        "ctSecondaryA": 5.0,
+        "ctConnection": "wye",
+        "ratedCurrentA": 5.0,
+        "nominalCurrentA": null
+       }
+      },
+      {
+       "id": "v",
+       "label": "V",
+       "config": {
+        "type": "voltage",
+        "vtRatio": 3000.0,
+        "vtConnection": "wye",
+        "nominalVoltage": 115.0,
+        "nominalVoltageForm": "secondaryVolts",
+        "nominalVoltageBasis": "lineToLine"
+       }
+      }
+     ],
+     "baseMva": null,
+     "baseKv": null,
+     "baseCurrentA": null,
+     "elements": [
+      {
+       "id": "r-gsu-h-21",
+       "label": "21",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "distance",
+        "shape": "mho",
+        "offsetForm": "forwardReachAndReverseOffset",
+        "reach": 10.8,
+        "offset": 0.0,
+        "resistiveReach": null,
+        "unit": "secondaryOhms",
+        "mtaDeg": 85.0,
+        "comparatorAngleDeg": null,
+        "polygon": [],
+        "loadEncroachment": null,
+        "blinders": null
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": "v",
+       "direction": "towardTransmission",
+       "exclusion": null,
+       "elementOverride": {
+        "kind": "calculation",
+        "application": null,
+        "option": "14a",
+        "unitsBehind": null,
+        "load": null,
+        "voltageKv": 310.5,
+        "statementType": null,
+        "reason": "The voltage at the relay is taken as 0.90 per unit of 345 kV from a system study in place of the 0.85 per unit of the row",
+        "reference": "System study S-4, revision 0",
+        "by": "A. Reviewer",
+        "date": "2026-03-02"
+       },
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      },
+      {
+       "id": "r-gsu-h-51",
+       "label": "51",
+       "enabled": true,
+       "settingGroup": "1",
+       "function": {
+        "type": "overcurrent",
+        "kind": "time51",
+        "pickup": 2400.0,
+        "unit": "primaryAmps",
+        "curve": {
+         "family": "ieeeVeryInverse",
+         "timeDial": 3.0,
+         "definiteTimeS": null,
+         "referenceMultiple": null,
+         "equation": null,
+         "points": [],
+         "pointsLower": []
+        }
+       },
+       "currentInputs": [
+        "i"
+       ],
+       "voltageInput": null,
+       "direction": "nonDirectional",
+       "exclusion": null,
+       "elementOverride": {
+        "kind": "calculation",
+        "application": null,
+        "option": "15a",
+        "unitsBehind": null,
+        "load": {
+         "criterionMw": 805.0,
+         "criterionMvar": 690.0
+        },
+        "voltageKv": null,
+        "statementType": null,
+        "reason": "The Reactive Power of the criterion is read from the capability curve of the unit at 700 MW, 600 Mvar, in place of 120 % of the nameplate MW value",
+        "reference": "Capability curve C-2, revision 1",
+        "by": "A. Reviewer",
+        "date": "2026-03-02"
+       },
+       "simulations": [],
+       "pickupTolerance": null,
+       "timeTolerance": null,
+       "deltaCtConversion": null,
+       "notes": ""
+      }
+     ]
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "p1",
+    "kind": "power",
+    "from": {
+     "node": "grid",
+     "port": "t"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p2",
+    "kind": "power",
+    "from": {
+     "node": "bus-hv",
+     "port": "p1"
+    },
+    "to": {
+     "node": "ct-gsu-h",
+     "port": "a"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p3",
+    "kind": "power",
+    "from": {
+     "node": "ct-gsu-h",
+     "port": "b"
+    },
+    "to": {
+     "node": "gsu",
+     "port": "hv"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p4",
+    "kind": "power",
+    "from": {
+     "node": "gsu",
+     "port": "lv"
+    },
+    "to": {
+     "node": "bus-gen",
+     "port": "p0"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p5",
+    "kind": "power",
+    "from": {
+     "node": "bus-gen",
+     "port": "p1"
+    },
+    "to": {
+     "node": "g1",
+     "port": "t"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "p6",
+    "kind": "power",
+    "from": {
+     "node": "vt-hv",
+     "port": "p"
+    },
+    "to": {
+     "node": "bus-hv",
+     "port": "p2"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s1",
+    "kind": "signal",
+    "from": {
+     "node": "ct-gsu-h",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu-h",
+     "port": "i"
+    },
+    "waypoints": []
+   },
+   {
+    "id": "s2",
+    "kind": "signal",
+    "from": {
+     "node": "vt-hv",
+     "port": "s"
+    },
+    "to": {
+     "node": "r-gsu-h",
+     "port": "v"
+    },
+    "waypoints": []
+   }
+  ],
+  "annotations": []
+ },
+ "expected": {
+  "summary": {
+   "total": 2,
+   "compliant": 0,
+   "compliantByOverride": 2,
+   "nonCompliant": 0,
+   "nonCompliantByOverride": 0,
+   "incomplete": 0,
+   "notSupported": 0,
+   "entityEvaluated": 0,
+   "excluded": 0,
+   "notApplicable": 0,
+   "notApplicableByStatement": 0,
+   "extendedBeyondTable1": 0,
+   "disabled": 0
+  },
+  "configurations": {
+   "dependences": [],
+   "groups": [
+    {
+     "units": [
+      "g1"
+     ],
+     "states": [
+      {
+       "id": "g1",
+       "name": "Unit 1",
+       "inService": [
+        "g1"
+       ],
+       "evaluated": true,
+       "reason": "",
+       "realPower": [
+        {
+         "unit": "g1",
+         "mw": 700.0,
+         "entered": false,
+         "reference": ""
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "basis": {
+   "configurations": {
+    "source": "softwareDefault",
+    "state": "generated"
+   },
+   "override:r-gsu-h-21": {
+    "source": "userSelected"
+   },
+   "override:r-gsu-h-51": {
+    "source": "userSelected"
+   }
+  },
+  "diagnostics": [],
+  "elements": {
+   "r-gsu-h-21": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "statusText": "Compliant (override)",
+    "byOverride": true,
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-gsu-h"
+    ],
+    "unitsBehind": [
+     "g1"
+    ],
+    "relevantUnits": [
+     "g1"
+    ],
+    "configurations": [
+     {
+      "id": "g1",
+      "name": "Unit 1",
+      "inService": [
+       "g1"
+      ],
+      "alsoStandsFor": []
+     }
+    ],
+    "settings": {
+     "reach": {
+      "relaySecondary": 10.8,
+      "actualPrimary": 81.0,
+      "programmedPrimary": 81.0
+     }
+    },
+    "options": {
+     "14a": {
+      "availability": "available",
+      "rows": [
+       "14a"
+      ],
+      "limit": 72.467,
+      "unit": "ohmPrimary",
+      "limitSecondary": 9.662,
+      "limitInSettingUnit": 11.422,
+      "met": true,
+      "marginPercent": 5.5,
+      "governingConfigurationId": "g1",
+      "outcomes": [
+       {
+        "configurationId": "g1",
+        "voltageKv": 310.5,
+        "load": {
+         "pMw": 805.0,
+         "qMvar": 1059.22,
+         "sMva": 1330.4,
+         "angleDeg": 52.77
+        },
+        "limit": 72.467,
+        "met": true,
+        "marginPercent": 5.5,
+        "governing": true
+       }
+      ],
+      "governing": true,
+      "leastRestrictive": true
+     }
+    },
+    "governingOption": "14a",
+    "governingBasis": "elected",
+    "optionsMet": [
+     "14a"
+    ],
+    "overrideResult": {
+     "kind": "calculation",
+     "selfContained": false,
+     "fields": [
+      "option",
+      "voltageKv"
+     ],
+     "compared": {
+      "voltageKv": {
+       "entered": 310.5,
+       "determined": 293.25,
+       "ratio": 1.0588
+      }
+     },
+     "withoutOverride": {
+      "status": "nonCompliant",
+      "statusCode": "meets-no-option",
+      "application": "interconnectionSync",
+      "governingOption": "14a",
+      "marginPercent": -6.0,
+      "notSupported": [],
+      "errors": []
+     }
+    },
+    "diagnostics": [
+     "override-less-restrictive"
+    ],
+    "diagnosticsAt": {
+     "override-less-restrictive": [
+      "elementOverride.voltageKv"
+     ]
+    },
+    "diagnosticsComplete": true,
+    "basis": [
+     "configurations",
+     "assumption:switching-state-as-drawn",
+     "assumption:in-service-units-at-full-criterion",
+     "assumption:most-restrictive-configuration-governs",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "assumption:distance-tested-along-load-ray",
+     "override:r-gsu-h-21"
+    ]
+   },
+   "r-gsu-h-51": {
+    "status": "compliant",
+    "statusCode": "meets-option",
+    "statusText": "Compliant (override)",
+    "byOverride": true,
+    "extendsTable1": false,
+    "notSupported": [],
+    "locationClass": "interconnection",
+    "applicationRule": 6,
+    "application": "interconnectionSync",
+    "cutDeviceIds": [
+     "ct-gsu-h"
+    ],
+    "unitsBehind": [
+     "g1"
+    ],
+    "settings": {
+     "pickup": {
+      "relaySecondary": 6.0,
+      "actualPrimary": 2400.0,
+      "programmedPrimary": 2400.0
+     }
+    },
+    "options": {
+     "15a": {
+      "availability": "available",
+      "rows": [
+       "15a"
+      ],
+      "voltageKv": 293.25,
+      "limit": 2087.4,
+      "unit": "aPrimary",
+      "limitSecondary": 5.219,
+      "limitInSettingUnit": 2087.5,
+      "met": true,
+      "marginPercent": 15.0,
+      "enteredCriterion": true,
+      "governing": true,
+      "leastRestrictive": true
+     }
+    },
+    "governingOption": "15a",
+    "governingBasis": "elected",
+    "optionsMet": [
+     "15a"
+    ],
+    "overrideResult": {
+     "kind": "calculation",
+     "selfContained": false,
+     "fields": [
+      "option",
+      "load"
+     ],
+     "compared": {
+      "load": {
+       "entered": 1060.25,
+       "determined": 1330.4,
+       "ratio": 0.7969
+      }
+     },
+     "withoutOverride": {
+      "status": "nonCompliant",
+      "statusCode": "meets-no-option",
+      "application": "interconnectionSync",
+      "governingOption": "15a",
+      "marginPercent": -8.4,
+      "notSupported": [],
+      "errors": []
+     }
+    },
+    "diagnostics": [
+     "override-less-restrictive"
+    ],
+    "diagnosticsAt": {
+     "override-less-restrictive": [
+      "elementOverride.load"
+     ]
+    },
+    "diagnosticsComplete": true,
+    "basis": [
+     "assumption:switching-state-as-drawn",
+     "assumption:nominal-voltage-is-system-nominal",
+     "assumption:limit-from-criterion-and-voltage",
+     "assumption:strict-comparison",
+     "assumption:time-delay-not-credited",
+     "assumption:verdict-by-any-met-option",
+     "assumption:setting-compared-as-set",
+     "override:r-gsu-h-51"
+    ]
+   }
+  }
+ }
+}

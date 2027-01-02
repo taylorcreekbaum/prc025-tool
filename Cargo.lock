@@ -3399,8 +3399,10 @@ dependencies = [
 name = "prc025-engine"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "thiserror 2.0.21",
  "ts-rs",
 ]
@@ -3413,6 +3415,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "ts-rs",
  "typst",
  "typst-assets",
  "typst-layout",

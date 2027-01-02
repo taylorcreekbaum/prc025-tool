@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "info": {
+    "facilityName": "n-keys-of-version-2"
+  },
+  "study": {
+    "capabilitySum": "arithmetic"
+  },
+  "operatingConfigurations": [
+    {
+      "id": "all",
+      "name": "All resources",
+      "inService": [
+        "res"
+      ],
+      "basis": "Written by hand into a version 1 file"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "ua-1",
+      "title": "",
+      "statement": "Written by hand into a version 1 file",
+      "appliesTo": [],
+      "reference": "",
+      "by": "A. Engineer",
+      "date": "2026-02-01"
+    }
+  ],
+  "basisNotes": [
+    {
+      "entry": "choice:capability-sum",
+      "text": "Written by hand into a version 1 file",
+      "writtenFor": "arithmetic",
+      "by": "A. Engineer",
+      "date": "2026-02-01"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "res",
+      "component": {
+        "type": "asyncResource",
+        "unitMva": 40.0,
+        "unitCount": 3,
+        "ratedPf": 0.85,
+        "ratedKv": 22.0,
+        "capabilityCurve": [
+          {
+            "timeS": 0.0,
+            "multiple": 1.1
+          },
+          {
+            "timeS": 10.0,
+            "multiple": 1.0
+          }
+        ],
+        "reportedMva": 120.0
+      }
+    },
+    {
+      "id": "ct1",
+      "component": {
+        "type": "ct",
+        "primaryA": 5000,
+        "secondaryA": 5
+      }
+    },
+    {
+      "id": "r1",
+      "component": {
+        "type": "relay",
+        "programmed": {
+          "ctPrimaryA": 5000,
+          "ctSecondaryA": 5
+        },
+        "elements": [
+          {
+            "id": "taken-out",
+            "ct": "ct1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "ieeeVeryInverse",
+                "timeDial": 3.0
+              }
+            },
+            "elementOverride": {
+              "kind": "notSubject",
+              "statementType": "transmissionLine",
+              "reason": "Written by hand into a version 1 file",
+              "reference": "None",
+              "by": "A. Engineer",
+              "date": "2026-02-01"
+            }
+          },
+          {
+            "id": "with-tolerances",
+            "ct": "ct1",
+            "function": {
+              "type": "overcurrent",
+              "kind": "time51",
+              "pickup": 4.0,
+              "unit": "secondaryAmps",
+              "curve": {
+                "family": "ieeeVeryInverse",
+                "timeDial": 3.0
+              }
+            },
+            "pickupTolerance": {
+              "type": "percent",
+              "minusPercent": 0.0,
+              "plusPercent": 0.0
+            },
+            "timeTolerance": {
+              "minusPercent": 0.0,
+              "minusSeconds": 0.0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "s1",
+      "kind": "signal",
+      "from": {
+        "node": "ct1",
+        "port": "s"
+      },
+      "to": {
+        "node": "r1",
+        "port": "i"
+      }
+    }
+  ]
+}
