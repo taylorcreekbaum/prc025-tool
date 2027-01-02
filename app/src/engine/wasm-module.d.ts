@@ -19,4 +19,6 @@ declare module "@wasm/prc025_wasm" {
   export function confirmation_state(project_json: string): string;
   export function build_report_json(project_json: string, evaluation_json: string, assets_json: string): string;
   export function build_recommendations_json(project_json: string, evaluation_json: string): string;
+  export function ratios_equal(a: number, b: number): boolean;
+  export function distance_outline_json(settings_json: string): string;
 }

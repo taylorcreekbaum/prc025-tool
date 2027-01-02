@@ -2,6 +2,7 @@ import type {
   Catalog,
   Component,
   ConfirmationState,
+  DistanceSettings,
   ElementTemplate,
   Evaluation,
   ExampleProject,
@@ -10,7 +11,23 @@ import type {
   ReportAssets,
   ReportError,
   ReportModel,
+  RxShape,
 } from "./bindings";
+
+/**
+ * The outline of a distance characteristic as it is entered, drawn by the
+ * engine for the sketch in the dialog of the element: in the element's own
+ * forward direction and in the unit of its settings. A picture of the input
+ * only: no limit, no load point and no verdict.
+ */
+export interface DistanceOutline {
+  /** The lines of the engine's plot; empty while the characteristic cannot be built. */
+  shapes: RxShape[];
+  /** Field paths (rules, section 19, on the element) of the settings that are not entered. */
+  missing: string[];
+  /** Field paths of the settings that cannot be used. */
+  invalid: string[];
+}
 
 /**
  * The calculation engine as the UI sees it. Every method is asynchronous so
@@ -81,6 +98,14 @@ export interface EngineApi {
   buildReport(project: Project, evaluation: Evaluation, assets: ReportAssets): Promise<ReportModel>;
   /** The document "Recommendations" of an evaluation (rules, section 21.4). Rejects like `buildReport`. */
   buildRecommendations(project: Project, evaluation: Evaluation): Promise<ReportModel>;
+  /**
+   * Whether two ratios are equal by the engine's one comparison of ratios
+   * (rules, section 11.3): the ratio programmed for a relay input against
+   * the ratio installed. False when one of them is not a number above 0.
+   */
+  ratiosEqual(a: number, b: number): Promise<boolean>;
+  /** The outline of a distance characteristic as entered (rules, section 12.1), for a sketch. */
+  distanceOutline(settings: DistanceSettings): Promise<DistanceOutline>;
 }
 
 /** A format the evidence report can be written in, as the platform describes it. */
@@ -126,6 +151,9 @@ export interface EngineBackend {
   /** Both reject with the `ReportError` as JSON. */
   buildReportJson(projectJson: string, evaluationJson: string, assetsJson: string): Promise<string>;
   buildRecommendationsJson(projectJson: string, evaluationJson: string): Promise<string>;
+  /** Answers the truth value itself, not JSON. */
+  ratiosEqual(a: number, b: number): Promise<boolean>;
+  distanceOutlineJson(settingsJson: string): Promise<string>;
   /**
    * The report generator, where the platform has one (both methods or
    * neither). `reportFormatsJson` answers a JSON array of `ReportFormat`;
@@ -226,5 +254,13 @@ export function createEngineApi(backend: EngineBackend): EngineApi {
       ),
     buildRecommendations: (project, evaluation) =>
       call<ReportModel>(() => backend.buildRecommendationsJson(JSON.stringify(project), JSON.stringify(evaluation))),
+    async ratiosEqual(a, b) {
+      try {
+        return (await backend.ratiosEqual(a, b)) === true;
+      } catch (cause) {
+        throw toError(cause);
+      }
+    },
+    distanceOutline: (settings) => call<DistanceOutline>(() => backend.distanceOutlineJson(JSON.stringify(settings))),
   };
 }

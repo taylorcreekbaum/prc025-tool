@@ -6,12 +6,14 @@ import init, {
   confirmation_state,
   default_components_json,
   default_elements_json,
+  distance_outline_json,
   engine_version,
   evaluate_json,
   example_projects_json,
   load_project_json,
   new_project_json,
   normalize_project_json,
+  ratios_equal,
   study_fingerprint,
 } from "@wasm/prc025_wasm";
 import type { EngineBackend } from "./adapter";
@@ -45,4 +47,6 @@ export const backend: EngineBackend = {
     run(() => build_report_json(projectJson, evaluationJson, assetsJson)),
   buildRecommendationsJson: (projectJson, evaluationJson) =>
     run(() => build_recommendations_json(projectJson, evaluationJson)),
+  ratiosEqual: (a, b) => run(() => ratios_equal(a, b)),
+  distanceOutlineJson: (settingsJson) => run(() => distance_outline_json(settingsJson)),
 };

@@ -23,6 +23,8 @@ function backend(extra: Partial<EngineBackend> = {}): EngineBackend {
     buildRecommendationsJson: async () => {
       throw new Error('"notImplemented"');
     },
+    ratiosEqual: async (a, b) => a === b,
+    distanceOutlineJson: async () => '{"shapes":[],"missing":["function.reach"],"invalid":[]}',
     ...extra,
   };
 }

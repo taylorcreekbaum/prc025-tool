@@ -8,7 +8,7 @@ import { createEngineApi, type EngineApi } from "./adapter";
 
 export { reportErrorOf } from "./adapter";
 
-export type { EngineApi, EngineBackend, ReportFormat, ReportRequest } from "./adapter";
+export type { DistanceOutline, EngineApi, EngineBackend, ReportFormat, ReportRequest } from "./adapter";
 
 /** The engine singleton. */
 export const engine: EngineApi = createEngineApi(backend);

@@ -12,11 +12,14 @@
 //  - `bare` drops the label row for use inside a table cell: the label
 //    becomes the accessible name of the control, messages show under it
 //    (`FieldTable` is the table to put such cells in)
+//
+// A number field shows how it read an entry that is not written in the
+// plain form ("12,5" is read as 12.5, "1e3" as 1000): see number.ts.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFieldValidity } from "./Dialog";
-import { formatNumberInput, parseNumberInput, type NumberRules } from "./number";
+import { formatNumberInput, parseNumberInput, understoodAs, type NumberRules } from "./number";
 
-export { formatNumberInput, parseNumberInput } from "./number";
+export { formatNumberInput, parseNumberInput, understoodAs } from "./number";
 export type { NumberParse, NumberRules } from "./number";
 
 interface CommonFieldProps {
@@ -373,6 +376,10 @@ export function NumberField({
   required,
   min,
   max,
+  minExclusive,
+  maxExclusive,
+  allowed,
+  rangeMessage,
   positive,
   integer,
   error,
@@ -381,7 +388,7 @@ export function NumberField({
   bare,
 }: NumberFieldProps) {
   const id = useId();
-  const rules: NumberRules = { required, min, max, positive, integer };
+  const rules: NumberRules = { required, min, max, minExclusive, maxExclusive, allowed, rangeMessage, positive, integer };
   const [text, setText] = useState(() => formatNumberInput(value));
   const focused = useRef(false);
 
@@ -398,6 +405,8 @@ export function NumberField({
   const parsed = parseNumberInput(text, rules);
   const message = parsed.kind === "invalid" ? parsed.message : (error ?? null);
   useFieldValidity(id, message !== null);
+  // How the entry was read, while it is written another way than the plain form.
+  const read = understoodAs(text);
 
   const change = (next: string) => {
     setText(next);
@@ -425,9 +434,12 @@ export function NumberField({
           autoComplete="off"
           aria-label={bare ? label : undefined}
           aria-invalid={message !== null}
-          aria-describedby={describedBy(id, { error: message, warning, hint, unit })}
+          aria-describedby={[describedBy(id, { error: message, warning, hint, unit }), read === null ? null : `${id}-read`]
+            .filter(Boolean)
+            .join(" ") || undefined}
           data-testid={testId}
           data-field={field}
+          data-empty={value === null && text.trim() === "" ? "" : undefined}
           data-autofocus={autoFocus ? "" : undefined}
           onChange={(event) => change(event.target.value)}
           onFocus={() => {
@@ -447,6 +459,12 @@ export function NumberField({
           </span>
         )}
       </div>
+      {read !== null && (
+        <div className="field-read" id={`${id}-read`} data-testid={testId ? `${testId}-read` : undefined}>
+          Read as {read}
+          {unit ? ` ${unit}` : ""}
+        </div>
+      )}
     </FieldFrame>
   );
 }
@@ -457,6 +475,29 @@ export interface SelectOption<T extends string> {
   value: T;
   label: string;
   disabled?: boolean;
+  /** Heading the option stands under. Options of one group follow each other. */
+  group?: string;
+}
+
+/** The options as the list shows them: one after the other, or under the headings of their groups. */
+function optionElements<T extends string>(options: ReadonlyArray<SelectOption<T>>): ReactNode {
+  const item = (option: SelectOption<T>) => (
+    <option key={option.value} value={option.value} disabled={option.disabled}>
+      {option.label}
+    </option>
+  );
+  if (!options.some((option) => option.group)) return options.map(item);
+  const parts: ReactNode[] = [];
+  let index = 0;
+  while (index < options.length) {
+    const group = options[index]?.group;
+    let end = index;
+    while (end < options.length && options[end]?.group === group) end++;
+    const items = options.slice(index, end).map(item);
+    parts.push(group ? <optgroup key={`group-${index}`} label={group}>{items}</optgroup> : items);
+    index = end;
+  }
+  return parts;
 }
 
 export interface SelectFieldProps<T extends string> extends CommonFieldProps {
@@ -499,11 +540,7 @@ export function SelectField<T extends string>({
         data-autofocus={autoFocus ? "" : undefined}
         onChange={(event) => onChange(event.target.value as T)}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled}>
-            {option.label}
-          </option>
-        ))}
+        {optionElements(options)}
       </select>
     </FieldFrame>
   );

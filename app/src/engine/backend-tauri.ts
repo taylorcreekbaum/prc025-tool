@@ -18,4 +18,6 @@ export const backend: EngineBackend = {
     invoke<string>("build_report_json", { projectJson, evaluationJson, assetsJson }),
   buildRecommendationsJson: (projectJson, evaluationJson) =>
     invoke<string>("build_recommendations_json", { projectJson, evaluationJson }),
+  ratiosEqual: (a, b) => invoke<boolean>("ratios_equal", { a, b }),
+  distanceOutlineJson: (settingsJson) => invoke<string>("distance_outline_json", { settingsJson }),
 };
