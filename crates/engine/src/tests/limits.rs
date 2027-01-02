@@ -38,13 +38,13 @@ use crate::result::{Availability, CalcStep, Diagnostic, MeasurementUse, RefTarge
 // What the layers returned
 // ---------------------------------------------------------------------------
 
-fn element<'a>(found: &'a Located, id: &str) -> &'a ElementFacts {
+pub(super) fn element<'a>(found: &'a Located, id: &str) -> &'a ElementFacts {
     (found.elements.iter())
         .find(|element| element.element_id == id)
         .unwrap_or_else(|| panic!("no element {id}"))
 }
 
-fn option<'a>(facts: &'a ElementFacts, id: &str) -> &'a OptionLimits {
+pub(super) fn option<'a>(facts: &'a ElementFacts, id: &str) -> &'a OptionLimits {
     (facts.options.iter())
         .find(|option| option.result.option == id)
         .unwrap_or_else(|| {
@@ -134,7 +134,7 @@ fn raised(facts: &ElementFacts, code: D) -> Option<Diagnostic> {
 
 /// The place of a diagnostic or of a missing input: the node or the
 /// element, and the path.
-fn place(at: &crate::result::InputRef) -> (String, String) {
+pub(super) fn place(at: &crate::result::InputRef) -> (String, String) {
     let id = match at.target {
         RefTarget::Node => at.node_id.clone(),
         RefTarget::Element => at.element_id.clone(),
@@ -154,7 +154,7 @@ fn missing_places(facts: &ElementFacts) -> Vec<(String, String)> {
 // ---------------------------------------------------------------------------
 
 /// A simulation result, entered completely.
-fn simulated(mvar: f64, kv: f64, location: &str, mw: f64) -> Value {
+pub(super) fn simulated(mvar: f64, kv: f64, location: &str, mw: f64) -> Value {
     json!({ "maxMvar": mvar, "coincidentKv": kv, "location": location, "initialMw": mw,
         "reference": "Field-forcing study", "date": "2026-01-15",
         "case": "0.85 per unit at the high-voltage terminals before field-forcing" })
@@ -163,7 +163,7 @@ fn simulated(mvar: f64, kv: f64, location: &str, mw: f64) -> Value {
 /// The synchronous unit of the examples: 903 MVA at 0.85, 22 kV, 700.0 MW
 /// reported, with the simulated values of the "c" examples at its bus
 /// (827.4 Mvar at 0.989 x 22 kV).
-fn example_unit(id: &str) -> Value {
+pub(super) fn example_unit(id: &str) -> Value {
     node(
         id,
         json!({ "type": "syncGenerator", "nameplateMva": 903.0, "ratedPf": 0.85, "ratedKv": 22.0,
@@ -173,7 +173,7 @@ fn example_unit(id: &str) -> Value {
 
 /// The GSU of the examples: 903 MVA, 12.14 % on its rating, 22 kV to
 /// 346.5 kV in service on a 345 kV system.
-fn example_gsu(id: &str) -> Value {
+pub(super) fn example_gsu(id: &str) -> Value {
     node(
         id,
         json!({ "type": "transformer2W", "role": "gsu", "maxMva": 903.0, "hvKv": 345.0, "lvKv": 22.0,
@@ -184,26 +184,26 @@ fn example_gsu(id: &str) -> Value {
 }
 
 /// One asynchronous unit of the examples: 40 MVA at 0.85.
-fn example_resource(id: &str) -> Value {
+pub(super) fn example_resource(id: &str) -> Value {
     node(
         id,
         json!({ "type": "asyncResource", "unitMva": 40.0, "unitCount": 1, "ratedPf": 0.85, "ratedKv": 22.0 }),
     )
 }
 
-fn device(id: &str, mvar: f64) -> Value {
+pub(super) fn device(id: &str, mvar: f64) -> Value {
     node(id, json!({ "type": "reactiveDevice", "ratedMvar": mvar }))
 }
 
 /// A two-winding transformer of role `uat` with its rating.
-fn uat(id: &str, mva: f64, hv_kv: f64, lv_kv: f64) -> Value {
+pub(super) fn uat(id: &str, mva: f64, hv_kv: f64, lv_kv: f64) -> Value {
     node(
         id,
         json!({ "type": "transformer2W", "role": "uat", "maxMva": mva, "hvKv": hv_kv, "lvKv": lv_kv }),
     )
 }
 
-fn with(mut value: Value, key: &str, entry: Value) -> Value {
+pub(super) fn with(mut value: Value, key: &str, entry: Value) -> Value {
     value[key] = entry;
     value
 }
@@ -229,7 +229,7 @@ fn with_high_side_result(element: Value) -> Value {
 /// Relay `rg` at the unit (`g21`, `g51`, `g51vc`), `rl` toward the GSU
 /// (`l21`, `l51`, `l67`), `rh` on its high side (`h21`, `h51`, `h67`) and
 /// `rr` at the remote end of the line (`r21`, `r51`, `r67`).
-fn synchronous_plant() -> Value {
+pub(super) fn synchronous_plant() -> Value {
     plant(
         vec![
             grid("grid"),
@@ -303,7 +303,7 @@ fn synchronous_plant() -> Value {
 ///
 /// Relay `rl` toward the GSU (`l21`, `l51`, `l67`) and `rh` on its high
 /// side (`h21`, `h51`, `h67`).
-fn asynchronous_plant() -> Value {
+pub(super) fn asynchronous_plant() -> Value {
     plant(
         vec![
             grid("grid"),
@@ -355,7 +355,7 @@ fn asynchronous_plant() -> Value {
 ///
 /// Relay `rf` on the feeder (`f21`, `f51`, `f51vc`), `ru` at the fourth
 /// unit (`u21`).
-fn feeder_plant() -> Value {
+pub(super) fn feeder_plant() -> Value {
     plant(
         vec![
             grid("grid"),
@@ -394,7 +394,7 @@ fn feeder_plant() -> Value {
 /// ```text
 /// grid - bh - cth - t1 - ctl - bg - g1, a1, a2, a3, d1, d2
 /// ```
-fn hybrid_plant() -> Value {
+pub(super) fn hybrid_plant() -> Value {
     plant(
         vec![
             grid("grid"),
@@ -443,7 +443,7 @@ fn hybrid_plant() -> Value {
 /// grid - t1 - bg - g1
 ///              |  - ctu - tu - ba - la
 /// ```
-fn uat_plant() -> Value {
+pub(super) fn uat_plant() -> Value {
     let mut transformer_json = uat("tu", 60.0, 13.8, 4.16);
     transformer_json["component"]["uatMeasurement"] = json!({ "currentA": 1800.0, "generatorMw": 80.0,
         "reference": "Plant historian", "date": "2026-02-01" });
@@ -1049,7 +1049,7 @@ fn every_option_of_table_1_is_calculated() {
 // ---------------------------------------------------------------------------
 
 /// The plant with `value` at the keys below the node `id`.
-fn set(mut plant_json: Value, id: &str, keys: &[&str], value: Value) -> Value {
+pub(super) fn set(mut plant_json: Value, id: &str, keys: &[&str], value: Value) -> Value {
     let node = (plant_json["nodes"].as_array_mut().unwrap().iter_mut())
         .find(|node| node["id"] == json!(id))
         .unwrap_or_else(|| panic!("no node {id}"));
@@ -1062,7 +1062,7 @@ fn set(mut plant_json: Value, id: &str, keys: &[&str], value: Value) -> Value {
 }
 
 /// The plant with `value` at the keys below the element `id`.
-fn set_element(mut plant_json: Value, id: &str, keys: &[&str], value: Value) -> Value {
+pub(super) fn set_element(mut plant_json: Value, id: &str, keys: &[&str], value: Value) -> Value {
     for node in plant_json["nodes"].as_array_mut().unwrap() {
         for element in (node["component"]["elements"].as_array_mut().into_iter()).flatten() {
             if element["id"] == json!(id) {
@@ -1085,7 +1085,7 @@ fn set_element(mut plant_json: Value, id: &str, keys: &[&str], value: Value) -> 
 /// ```text
 /// grid - bh - cth - t1 - ctl - g1
 /// ```
-fn unit_plant() -> Value {
+pub(super) fn unit_plant() -> Value {
     plant(
         vec![
             grid("grid"),
@@ -1154,7 +1154,7 @@ fn diagnostic(
     )
 }
 
-fn at(id: &str, path: &str) -> (String, String) {
+pub(super) fn at(id: &str, path: &str) -> (String, String) {
     (id.to_string(), path.to_string())
 }
 
@@ -2549,8 +2549,8 @@ fn the_options_a_self_contained_override_does_not_name() {
     }
     // The same override without the load is not self-contained: the other
     // options are examined. Without a GSU the calculated option has no
-    // transformer to calculate from; it is not available, and no state of
-    // the cell is `invalidInputs` (8.8; 10.1, item 1).
+    // transformer to calculate from; it is not available and not
+    // `invalidInputs` (8.8; 10.1, item 1).
     let mut named = entered.clone();
     named.as_object_mut().unwrap().remove("load");
     let without_gsu = plant(
@@ -2574,7 +2574,14 @@ fn the_options_a_self_contained_override_does_not_name() {
             ("2b".to_string(), Availability::NotAvailable),
         ]
     );
-    assert!((found_states.iter()).all(|(_, state)| *state != Availability::InvalidInputs));
+    // The want of the transformer makes Option 2b no `invalidInputs`.
+    let other = &option(facts, "2b").result;
+    assert!(other.missing.is_empty());
+    assert!(
+        other.availability_reason.contains("Option 2a only"),
+        "{}",
+        other.availability_reason
+    );
 }
 
 /// A voltage that an override enters is that of the option it names

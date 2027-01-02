@@ -2655,7 +2655,7 @@ fn catalog_is_complete_and_serialises() {
     assert_eq!(catalog.assumption_topics.len(), 9);
     assert_eq!(catalog.assumptions.len(), 51);
     assert_eq!(catalog.assumptions, assumptions_register());
-    assert_eq!(catalog.basis_inputs.len(), 9);
+    assert_eq!(catalog.basis_inputs.len(), 10);
 }
 
 #[test]

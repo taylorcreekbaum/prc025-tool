@@ -734,9 +734,9 @@ The multiplier of a voltage-restrained overcurrent element (51V-R) at the voltag
 
 #### 44. Test of Option 5b
 
-Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s.
+Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s. Longer times belong to Exclusion 7.
 
-Longer times belong to Exclusion 7. Where the pickup tolerance is a band that lies above the setting, the time curve is read in multiples of the setting, which gives the shorter times. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s.
+Where the pickup tolerance is a band that lies above the setting, the user enters whether the published time curve is drawn in multiples of the setting or in multiples of the current at which the unit picks up. That depends on the manufacturer, and the tool takes neither as a default. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s.
 
 Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling.
 
@@ -800,7 +800,7 @@ Exclusion 3 holds when the named distance element is fed from the same current t
 
 Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %.
 
-A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals the current of the time test, the test does not pass. A claim on any other element is an error, and that element is incomplete.
+With a pickup band above the setting the time curve is read in the multiples that the user entered for it: of the setting, or of the current at which the unit picks up. Where the lowest pickup equals the current of the time test, the test does not pass. A claim on any other element is an error, and that element is incomplete.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Exclusion 6; design rules, sections 14.2 and 15
@@ -809,7 +809,7 @@ A pickup band above the setting leaves the time curve in multiples of the settin
 
 #### 51. What is checked for Exclusion 7
 
-Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals that limit, the test does not pass.
+Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. With a pickup band above the setting the time curve is read in the multiples that the user entered for it: of the setting, or of the current at which the unit picks up. Where the lowest pickup equals that limit, the test does not pass.
 
 - Basis: engineering judgement
 - Reference: Attachment 1, Exclusion 7; design rules, sections 14.2 and 15
@@ -818,7 +818,7 @@ Exclusion 7 is open to a time-delayed overcurrent element at any location, becau
 
 ## 4. What is recorded from the inputs
 
-Some inputs are selections of the user on which a result rests. The tool records them from a closed list of nine inputs. Their basis is the choice of the user.
+Some inputs are selections of the user on which a result rests. The tool records them from a closed list of ten inputs. Their basis is the choice of the user.
 
 The report prints each of them that an element of the study uses, in the group "Selections made through inputs". It prints the equipment or the element, the entered value and the reference that the user entered.
 
@@ -865,6 +865,12 @@ The user entered a simulation result without naming a configuration and states b
 Between the entered points the capability of the resource is read as the user selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times.
 
 - Reference: Design rules, section 14.3, item 2
+
+**What a time curve is drawn against**
+
+The pickup band of this element lies above its setting: the unit does not pick up at the setting, but at a current above it. The user entered what the published time curve is drawn against: multiples of the setting, or multiples of the current at which the unit picks up. That depends on the manufacturer, and the tool takes neither as a default. Counted from the current at which the unit picks up, every time read from the curve is longer than counted from the setting.
+
+- Reference: Design rules, section 14.2
 
 **Conversion on delta-connected CTs**
 

@@ -3818,6 +3818,11 @@ reported as informational.
 
 `M = I / I_pickup`. For `M <= 1` the element does not operate; a multiple
 equal to 1 by the rule of section 10.2 is at pickup. `TD` is `timeDial`.
+Where the pickup band of an element lies above its setting (a trip unit:
+no trip below 1.05 times the setting), the published curve is drawn
+against the setting or against the current at which the unit picks up,
+as its manufacturer chose; the element says which by an input, and the
+multiples of a time that is read are counted accordingly (section 14.2).
 Every field of a curve has a hard range (section 19.3, item 9), and inside
 the ranges every operating time of this section is a finite number.
 [Tool] A time dial of 0 is a setting of some relays and a valid entry.
@@ -3915,21 +3920,44 @@ the pickup comparison of the other options (section 10.2).
   for `I <= I_low` and finite for every `I > I_low`.
 - The base `I_b`. With a tolerance in percent, and with a band whose
   `noTripMultiple` is not above 1, `I_b = I_low`: the curve moves down
-  with the pickup. [Tool] With a band above the setting (`noTripMultiple`
+  with the pickup. With a band above the setting (`noTripMultiple`
   greater than 1, as trip units state it: no trip below 1.05 times the
-  setting, trip above 1.20 times) `I_b = I_pickup`: the curve is read in
-  multiples of the setting, and the element operates only above `I_low`.
-  Read in multiples of `I_low` the whole curve would move to higher
-  currents and every time would be longer, for an `i2t` curve by the
-  factor `noTripMultiple^2`. The reading of a tolerance would then favour
-  Option 5b and the checks of Exclusions 6 and 7, so the faster of the two
-  readings is taken. Example: `i2t` with 5 s at 6 times a setting of
-  1000 A, band 1.05 / 1.20, no time tolerance. `I_low` = 1050 A; at
-  6000 A the fastest time is 5 s (5.51 s in multiples of `I_low`), and
-  `I_op(2 s)` of section 14.4 is 9487 A (9961 A in multiples of `I_low`).
+  setting, trip above 1.20 times) the element operates only above
+  `I_low`, and what its published curve is drawn against depends on the
+  manufacturer [owner, 2026-12-28]. The user enters it in
+  `pickupTolerance.curveMultiplesOf`: `setting` (multiples of the
+  setting, `I_b = I_pickup`) or `pickupCurrent` (multiples of the current
+  at which the unit picks up, `I_b = I_low`, the lowest such current).
+  [Tool] The entry has no default. It is read where the band lies above
+  the setting and a time is read from a curve whose time depends on the
+  current (every family but `definiteTime`; an element without a curve
+  has no such time): by Option 5b, by the time checks of Exclusions 6
+  and 7 and by the series of the time-current plot. Not entered there,
+  it is a missing input at its own path, of the kind `choice`: Option 5b
+  is `missingInputs`, and a claimed Exclusion 6 or 7 leaves the element
+  `Incomplete` (section 15, rule 4). Where the band does not lie above
+  the setting, or no time of the curve depends on the current, the entry
+  is not read and not asked for; one that is made there is kept and
+  changes nothing. While the curve or the low side of the band is itself
+  not entered, that is the missing input and this entry is not asked
+  for yet. Neither reading is taken in place of the entry: in multiples
+  of `I_low` the whole curve lies at higher currents and every time is
+  longer, for an `i2t` curve by the factor `noTripMultiple^2`, so that
+  reading taken for a curve drawn against the setting would favour
+  Option 5b and the checks of Exclusions 6 and 7, and the other taken
+  for a curve drawn against the pickup current would fail an element on
+  a curve it does not have. The entry is a selection made through an
+  input (section 22.3, `curve-multiples-of`). Example: `i2t` with 5 s
+  at 6 times a setting of 1000 A, band 1.05 / 1.20, no time tolerance.
+  `I_low` = 1050 A. With `setting` the fastest time at 6000 A is 5 s,
+  and `I_op(2 s)` of section 14.4 is 9487 A; with `pickupCurrent` they
+  are 5.51 s and 9961 A (kernel test
+  `a_band_above_the_setting_asks_what_the_curve_is_drawn_against`).
 - For a `custom` curve with `pointsLower`, the time is read from
   `pointsLower` at `I / I_pickup` by the rules of section 14.1 (the time
-  of its first point at every lower multiple, 0 s above its last point),
+  of its first point at every lower multiple, 0 s above its last point;
+  with a band above the setting at `I / I_b`, the entry
+  `curveMultiplesOf` deciding for both lists alike),
   and the time tolerance is applied to it like to every other time:
   `t_low(I) = max(0, t_lower(I / I_pickup) x (1 - minusPercent/100) - minusSeconds)`
   for `I > I_low`. [Tool] Both terms of the time tolerance are required
@@ -3945,7 +3973,8 @@ the pickup comparison of the other options (section 10.2).
   the low side of the pickup tolerance (`pickupTolerance.minusPercent` in
   the form `percent`, `pickupTolerance.noTripMultiple` in the form `band`)
   and both terms of the time tolerance (`timeTolerance.minusPercent` and
-  `timeTolerance.minusSeconds`). A value that is not entered is a missing
+  `timeTolerance.minusSeconds`); with a band above the setting the entry
+  `pickupTolerance.curveMultiplesOf` stands beside them. A value that is not entered is a missing
   input at its own path (at `pickupTolerance` or `timeTolerance` when the
   whole object is absent; an object that is present without any value
   lists each of its values) and is never read as zero: read as zero it would
@@ -5501,7 +5530,13 @@ of the only allowed values where there is one.
    `sqrt(3)`); `voltageUnit` of the voltage settings of 51V-R and 51V-C
    elements and `nominalVoltageBasis` of a voltage input (a line-to-neutral
    value read as line-to-line is `sqrt(3)` too low); `offset` of a distance
-   element of shape `mho`, `lens` or `quadrilateral` (section 12.1). The
+   element of shape `mho`, `lens` or `quadrilateral` (section 12.1);
+   `curveMultiplesOf` of a pickup band that lies above the setting (a
+   curve drawn against the setting and read in multiples of the pickup
+   current is slower at every current, section 14.2). The field is no
+   number and has no `FieldSpec`: its two values are those of the type
+   `CurveMultiplesOf`, and a file with another value is refused on
+   loading (section 20.2). The
    test `defaults_cannot_produce_a_pass` holds the list. A list without a
    point is a list that is not entered: the points of a `custom` curve, of
    a restraint characteristic and of a capability curve are missing
@@ -6027,7 +6062,13 @@ of `restraintEvaluation` left out.
 
 Version 1 had no time tolerance; version 2 reads none until both of its
 terms are entered (section 14.2), so no migrated element gains Option 5b or
-an exclusion check by a value that was assumed.
+an exclusion check by a value that was assumed. Version 1 had no pickup
+band either: its one tolerance becomes the form `percent`, so the step
+never writes `pickupTolerance.curveMultiplesOf`. The key was added to
+the form `band` of version 2 in place (section 20.1, item 3): it is
+written like every key, `null` until the user enters it, and a file of
+version 2 without it reads as not entered. The files of version 1 are
+unchanged.
 
 Fixtures: `crates/engine/tests/fixtures/project-v1.json` and one file per
 case in `crates/engine/tests/fixtures/v1/`; the test
@@ -6697,14 +6738,14 @@ its own (table at the end of section 23).
 | `distance-tested-along-load-ray` | `distanceElements` | Test of a distance characteristic | A distance element is tested along the ray at the load angle of the option, in primary ohms. It must not operate at any impedance on that ray from the limit outward. For a mho characteristic through the origin this is the formula of the standard's examples. An offset, a lens angle, blinders and load encroachment are part of the characteristic and are tested as entered. A point on the boundary of the characteristic counts as a point where the element operates, and a load exactly on a limit of a load-encroachment region is not blocked. No other load level and no other power factor is tested. A warning says when the governing option is met only by such a shape, or by a quadrilateral or polygon characteristic. | `engineeringJudgement` | Application Guidelines, example calculations for Options 1a and 1b, pages 60 and 64 (Eq. 8 and Eq. 23), and page 34 (reshaped characteristics); design rules, sections 12.1, 12.2 and 12.3 | `neutral` | false | Fixed. | of type 21 with at least one calculated option | 32 |
 | `distance-orientation-tested` | `distanceElements` | Orientation of a distance element | A distance element directional toward the generating units is tested with its characteristic turned by 180 degrees. It leaves the study only when that characteristic cannot operate for exported load. A distance element without a stated direction is tested as entered and reversed. The larger reach along the load ray decides. | `engineeringJudgement` | Table 1, relay type of Options 1, 4, 7, 10, 14 and 17 (directional toward the Transmission system); Application Guidelines, page 27 (a relay directional toward the generator); design rules, sections 9.1 and 12.1 | `conservative` | false | The direction entered for the element. | of type 21 and class `generatorSide` or `interconnection` whose direction is `towardGeneration` or `nonDirectional` (sections 9.1 and 12.1) | 46 |
 | `restraint-multiplier-from-points` | `voltageDependentOvercurrent` | Restraint characteristic of a 51V-R | The multiplier of a voltage-restrained overcurrent element (51V-R) at the voltage of the option is read from the entered points of its restraint characteristic by straight lines. Outside the points the first and the last multiplier are held. At a step the lower multiplier is taken. | `engineeringJudgement` | Design rules, section 13.1, comparison 2 | `conservative` | false | The restraint characteristic entered for the element. | of type 51V-R for which the comparison at the option's voltage was calculated (section 13.1) | 33 |
-| `option-5b-test-at-tolerance-limits` | `timeCharacteristicsAndCapability` | Test of Option 5b | Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s. Longer times belong to Exclusion 7. Where the pickup tolerance is a band that lies above the setting, the time curve is read in multiples of the setting, which gives the shorter times. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s. Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling. | `engineeringJudgement` | Table 1, Option 5b, and Figure A; design rules, sections 14.2 and 14.4 | `conservative` | false | The tolerances and the time curve of the element, and the capability curves of the resources. | with a calculated Option 5b | 34 |
+| `option-5b-test-at-tolerance-limits` | `timeCharacteristicsAndCapability` | Test of Option 5b | Option 5b is tested with the lowest pickup and the fastest operating time of the tolerance band. Table 1 requires the test at the lower tolerance. Applying both terms of the time tolerance together, the percentage and the fixed time, is a rule of the tool, and so is the end of the test at 900 s. Longer times belong to Exclusion 7. Where the pickup tolerance is a band that lies above the setting, the user enters whether the published time curve is drawn in multiples of the setting or in multiples of the current at which the unit picks up. That depends on the manufacturer, and the tool takes neither as a default. The test is made against the capability of the resources in service: at every point of the capability curves and at 900 s. Where a capability curve is read as a step, this covers every time. Where it is read by straight lines on log-log axes, 16 further times are tested in each interval of the curve. The test is then a sampling. | `engineeringJudgement` | Table 1, Option 5b, and Figure A; design rules, sections 14.2 and 14.4 | `conservative` | false | The tolerances and the time curve of the element, and the capability curves of the resources. | with a calculated Option 5b | 34 |
 | `capability-in-multiples-of-basis-current` | `timeCharacteristicsAndCapability` | Base of a capability curve | The capability curve of an asynchronous resource is read in multiples of the current of the resource at its MVA basis and at the voltage of Option 5b. A multiple below 1.0 is not accepted, because the resource delivers that current continuously. A curve whose multiples rise with time is not accepted either. A manufacturer curve on another base is converted before it is entered. | `engineeringJudgement` | Table 1, Option 5b, and Figure A; design rules, section 14.3, items 2 and 4 | `conservative` | false | The points of the capability curve of the resource. | with a calculated Option 5b | 34 |
 | `custom-curve-not-slower-than-points` | `timeCharacteristicsAndCapability` | Time curve entered by points | A time curve entered by points is never read as slower than its points. Below the first point the time of the first point is held. Above the last point the element is taken to operate without delay. Fastest points entered beside the curve are read in the same way, and the time tolerance of the element is applied to them as to every other time. | `engineeringJudgement` | Design rules, section 14.1 (custom curves) | `conservative` | false | The points of the curve. Entered up to the multiple that the test needs, they remove the assumption. | whose test of Option 5b or check of Exclusion 7 read a curve of family `custom` | 40 |
 | `manufacturer-curve-constants` | `timeCharacteristicsAndCapability` | Manufacturer curve constants and relay presets | The operating time of a curve of an SEL or GE family is calculated with the constants of the design rules, section 14.1. They are manufacturer data and are to be verified against the instruction manual of the relay. The relay presets of the tool are manufacturer data of the same kind and are not verified either. A preset fills in the setting units, the form of the offset and the restraint characteristic of a relay family. These values are then inputs of the study like any other and are to be checked against the instruction manual. | `engineeringJudgement` | Design rules, section 14.1 (design decision D9) | `neutral` | false | A time curve entered from the instruction manual, by the constants of its equation or by points. | whose test of Option 5b or check of Exclusion 6 or 7 read a curve of a family `selU1` to `selU5`, `geIac...` or `geAnsi...`, and every element of a relay whose `preset` is entered | 36 |
 | `exclusions-claimed-not-verified` | `exclusions` | Exclusions that the tool cannot check | Exclusions 1, 2, 4 and 5 cannot be checked from the drawing and the settings. The tool accepts such a claim when the user has entered a justification and an evidence reference. It reports the claim as "claimed, not verified by the tool". The element is then excluded and receives no verdict. Exclusion 8 rests on the statement of the user that the trip unit is non-adjustable. | `engineeringJudgement` | Attachment 1, Exclusions 1, 2, 4, 5 and 8; design rules, section 15 | `neutral` | false | The exclusion claim of the element, or the statement on the trip unit. | that is `Excluded` under Exclusion 1, 2, 4, 5 or 8 (section 15) | 70 |
 | `exclusion-3-check` | `exclusions` | What is checked for Exclusion 3 | Exclusion 3 holds when the named distance element is fed from the same current transformers as the fault detector and is compliant, also by an override of the user. That the fault detector is employed to supervise that element rests on the justification of the user. | `engineeringJudgement` | Attachment 1, Exclusion 3; design rules, section 15, rules 8 and 9 | `neutral` | false | The exclusion claim of the element, or the supervised element named in it. | that claims Exclusion 3 and whose check was made (`verified` or `failed`) | 63 |
-| `exclusion-6-check` | `exclusions` | What is checked for Exclusion 6 | Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %. A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals the current of the time test, the test does not pass. A claim on any other element is an error, and that element is incomplete. | `engineeringJudgement` | Attachment 1, Exclusion 6; design rules, sections 14.2 and 15 | `conservative` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 6 and whose check was made | 35 |
-| `exclusion-7-check` | `exclusions` | What is checked for Exclusion 7 | Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. A pickup band above the setting leaves the time curve in multiples of the setting. Where the lowest pickup equals that limit, the test does not pass. | `engineeringJudgement` | Attachment 1, Exclusion 7; design rules, sections 14.2 and 15 | `neutral` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 7 and whose check was made | 35 |
+| `exclusion-6-check` | `exclusions` | What is checked for Exclusion 6 | Exclusion 6 is accepted for a time overcurrent element (51) at a synchronous generating unit with an extremely inverse curve. The full-load current is the rated armature current of the synchronous units behind the element (nameplate MVA at rated voltage). Two conditions are tested with the lowest pickup and the fastest operating time of the tolerance band: no operation below 115 % of that current, and an operating time of 7 s or more at 218 %. With a pickup band above the setting the time curve is read in the multiples that the user entered for it: of the setting, or of the current at which the unit picks up. Where the lowest pickup equals the current of the time test, the test does not pass. A claim on any other element is an error, and that element is incomplete. | `engineeringJudgement` | Attachment 1, Exclusion 6; design rules, sections 14.2 and 15 | `conservative` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 6 and whose check was made | 35 |
+| `exclusion-7-check` | `exclusions` | What is checked for Exclusion 7 | Exclusion 7 is open to a time-delayed overcurrent element at any location, because its text names no equipment. The 15 minutes are tested at the largest limit among the available options of the element, with the lowest pickup and the fastest operating time of the tolerance band. With a pickup band above the setting the time curve is read in the multiples that the user entered for it: of the setting, or of the current at which the unit picks up. Where the lowest pickup equals that limit, the test does not pass. | `engineeringJudgement` | Attachment 1, Exclusion 7; design rules, sections 14.2 and 15 | `neutral` | false | The exclusion claim, the time curve and the tolerances of the element. | that claims Exclusion 7 and whose check was made | 35 |
 
 ### 22.2 Compliance choices
 
@@ -6836,6 +6877,7 @@ an input like any other: it is reported with its provenance in
 | `reported-mva` | Reported capability of an asynchronous resource | The user entered the capability reported to the Transmission Planner. The MVA basis is the larger of it and the aggregate nameplate. | `component.reportedMva` of an asynchronous resource | Attachment 1, Generators; design rules, section 4.1, item 3 |
 | `simulation-bounds-every-configuration` | Simulation result without a configuration | The user entered a simulation result without naming a configuration and states by it that the result bounds every configuration. It is used for every configuration that has no result of its own. | `simulations[].configurationId` of an element | Design rules, section 8.7, rule 2 (design decision D7) |
 | `capability-curve-interpolation` | Interpolation of a capability curve | Between the entered points the capability of the resource is read as the user selected: as a step, the multiple of the last point at or before the time, or by straight lines on log-log axes. With straight lines the test of Option 5b is made at sampled times. | `component.capabilityCurve.interpolation` of an asynchronous resource | Design rules, section 14.3, item 2 |
+| `curve-multiples-of` | What a time curve is drawn against | The pickup band of this element lies above its setting: the unit does not pick up at the setting, but at a current above it. The user entered what the published time curve is drawn against: multiples of the setting, or multiples of the current at which the unit picks up. That depends on the manufacturer, and the tool takes neither as a default. Counted from the current at which the unit picks up, every time read from the curve is longer than counted from the setting. | `pickupTolerance.curveMultiplesOf` of an element | Design rules, section 14.2 |
 | `delta-ct-conversion` | Conversion on delta-connected CTs | For a distance or voltage-dependent element on delta-connected current transformers the user entered the factor, and for a distance element the angle, that relate the setting to primary quantities. The tool neither derives nor verifies them. | `deltaCtConversion.factor`, `deltaCtConversion.angleDeg` of an element | Design rules, section 11.2 |
 | `installed-ratio-source` | Source of an installed ratio that differs from the programmed ratio | The ratio programmed in the relay differs from the installed ratio of this CT or VT. The verdict uses the installed ratio. The entry gives the source that the user stated for the installed ratio. A source stated as not verified says that nobody confirmed the value the verdict rests on. | `component.basis.source` of a CT or VT | Design rules, section 11.3, and section 16.1, note 11 |
 
@@ -6866,6 +6908,7 @@ an input like any other: it is reported with its provenance in
 | `reported-mva` | The reported MVA | as for `elected-mw` | The same rule, for the resource. |
 | `simulation-bounds-every-configuration` | `all configurations` | `reference`, `date` and `case` of the result | The element, when the result is used for at least one configuration. |
 | `capability-curve-interpolation` | `step` or `logLog` | `capabilityCurve.reference` | Every element with a calculated Option 5b whose test uses the curve. |
+| `curve-multiples-of` | `setting` or `pickupCurrent` | none | The element, when the entry is read (section 14.2): its pickup band lies above its setting and a time is read from its curve, by a calculated Option 5b or by the time check of a claimed Exclusion 6 or 7. What it changes: the current `I_b` from which the multiples of the curve are counted, and with it every fastest time `t_low`, the currents `I_op` of the test of Option 5b and the result of the time check. |
 | `delta-ct-conversion` | The factor; for a distance element the factor and the angle | `deltaCtConversion.reference` | The element, when the conversion of section 11.2 uses the object. |
 | `installed-ratio-source` | `unverified`, `drawing`, `nameplate` or `fieldVerified` | `basis.reference` of the CT or VT | Every element that uses the mismatched ratio of that CT or VT (section 11.3, item 4). |
 
@@ -7063,7 +7106,23 @@ confirmed the reading of point 87 for the auxiliary transformer of a
 synchronous condenser (no result under Option 13b, Option 13a decides;
 sections 4.2 and 9.4), which is no longer an open point, and decided
 point 24: the tool waits for no check of the typical X/R points by the
-owner, and the user who selects them accepts them.
+owner, and the user who selects them accepts them. On the same day the
+owner said of the time curve of a low-voltage trip unit that what it is
+drawn against depends on the manufacturer: the reading of point 34 that
+took the faster of the two left, and an input took its place (section
+14.2). On 2027-01-02 the owner confirmed four readings that the rules
+held and that had been put as questions, none of which is an open point
+any more: an element whose VT lies beyond an open switching device from
+its CTs is evaluated, with the Info `vt-on-other-bus` (section 5.7); a
+simulation result used for a generator-side option that an override
+puts on a relay at the high-voltage side of the GSU or on a line must
+be taken at the place of the relay (section 8.7; point 27); where an
+element has no verdict because inputs are missing and no option is
+elected, the inputs of the simplest option of its cell alone are shown
+as needed for a verdict (section 10.3); and beside an override that
+enters the criterion and the voltage of one option the other options
+of the cell are shown as not available, without values of the tool
+beside the entered ones (sections 10.1 and 16.4).
 
 The last column names the entry of the basis record (section 22) under
 which a result shows the point:
@@ -7130,7 +7189,7 @@ by a point that stays or in the table of the points that left.
 | 30 | Delta-connected CTs: overcurrent pickups are converted with `1/sqrt(3)`; distance and voltage-dependent elements are converted with a factor (and, for distance, an angle) that the user enters with its reference; the tool neither derives nor verifies it, and without it the element is `Incomplete` (11.2). | `delta-ct-overcurrent-by-sqrt3`; input `delta-ct-conversion` |
 | 32 | Distance elements are tested along the ray of the load angle, in primary ohms; for a mho through the origin this is the standard's formula. A boundary of the shape or of the blinders counts as operating and a limit of the load region as not blocked; a ray that double precision cannot tell from one through a corner or along a tangent is read as meeting the characteristic, and a reach is compared with its limit at the upper end of its rounding, which for an edge of a polygon grows as the ray comes near the direction of the edge (12.1, 12.2). The ray of a reversed characteristic, or of one turned by a delta CT conversion, is formed without rounding its angle, and where it cannot be told from a ray on an angle limit of the load region it is read as on it (12.2). In the form `diameterAndOffset` the forward end of the diameter is the sum of the two entered numbers, converted once (12.1). A characteristic that a delta CT conversion turns is not taken out of the study by the question whether it can operate, reversed, for exported load (12.1). Reshaped characteristics are flagged (12). Orientation: point 46. | `distance-tested-along-load-ray` |
 | 33 | 51V-R: which pickup is compared with the limit is a compliance choice. The default compares the pickup setting at full restraint voltage; the other option compares the effective pickup at the option's voltage. Both comparisons are calculated, and `choice-changes-outcome` says when the outcome of an option differs between them. At a step of the restraint characteristic the lower multiplier is used, and a characteristic has at least two points: a single point is refused, never read as a constant multiplier (13.1). | choice `restrained-overcurrent-voltage`; `restraint-multiplier-from-points` |
-| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; a pickup band above the setting leaves the time curve in multiples of the setting, the faster of the two readings (14.2); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option is not available (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation` |
+| 34 | Option 5b: how the capability currents are added is a compliance choice. The default is the vector sum of the standard's own example (3470 A on that example); the other option is the arithmetic sum, the stricter of the two (3690 A) and the literal reading of the text of the guidelines for Option 5b (page 42); both sums are reported. The curve is read in multiples of the current of the resource at its MVA basis; it starts at time 0 and has no multiple below 1.0; a step between points unless the user selects log-log interpolation, and the test is then a sampling (14.4); lowest pickup and fastest time of the tolerance band, percentage and fixed time tolerance applied together; with a pickup band above the setting the user enters what the published time curve is drawn against, the setting or the current at which the unit picks up, and the entry has no default (14.2; the owner on 2026-12-28: it depends on the manufacturer); the test ends at 900 s (14). An element that cannot operate within 900 s at any current is reported with a clearance of 999 at 900 s, and with no asynchronous resource in service behind the element the option is not available (14.4). The low side of the pickup tolerance and both terms of the time tolerance are required entries: 0 is a valid entry, and a value that is not entered is a missing input, never read as zero (14.2). Option 5b is in the cell of the application `asyncGenerator` and in no other: the relay that carries the whole plant has none (6, rule 1). Custom relay curves: point 40. | choice `capability-sum`; `option-5b-test-at-tolerance-limits`, `capability-in-multiples-of-basis-current`; input `capability-curve-interpolation`, `curve-multiples-of` |
 | 35 | Exclusion 6: full-load current is the rated armature current (nameplate MVA at rated voltage); the low side of the pickup tolerance and both terms of the time tolerance are required, as in point 34. Exclusion 7: claimable for a time-delayed overcurrent element at any location, as its text names no equipment, including a 50 or an instantaneous 67 with a definite time delay above 0; the 15-minute test is made at the largest option limit, with the same required tolerances (15). A time check at a current equal to the lowest pickup does not hold (15, rule 5). A claim of Exclusion 6 on a curve that is not extremely inverse is a claim on the wrong element, not a failed check (15, rule 2). | `exclusion-6-check`, `exclusion-7-check` |
 | 36 | SEL and GE curve constants and all relay presets are to be verified against the instruction manuals (14.1, D9). | `manufacturer-curve-constants` |
 | 37 | Settings in multiples of the CT rating refer to the rated current of the relay input when it is entered, otherwise to the programmed CT secondary (11.1). | `ct-rating-multiple-of-programmed-secondary` |

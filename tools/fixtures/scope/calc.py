@@ -324,6 +324,9 @@ def option_5b(net, element, pickup_primary, resources, reactive, voltage_kv):
     else:
         if tolerance["noTripMultiple"] is None:
             return None
+        # A band above the setting needs the entry `curveMultiplesOf`
+        # (rules 14.2); no plant of this generator has such an element.
+        assert tolerance["noTripMultiple"] <= 1.0
         i_low = pickup_primary * tolerance["noTripMultiple"]
     delayed = not (f["type"] == "overcurrent" and f["kind"] == "instantaneous50")
     curve = f.get("curve")

@@ -574,7 +574,8 @@ CHOICE_ORDER = ["restrained-overcurrent-voltage", "capability-sum",
                 "reactive-devices-with-synchronous", "parallel-export-paths"]
 INPUT_ORDER = ["transformer-role-uat", "transformer-role-other", "impedance-resistance",
                "elected-mw", "reported-mva", "simulation-bounds-every-configuration",
-               "capability-curve-interpolation", "delta-ct-conversion", "installed-ratio-source"]
+               "capability-curve-interpolation", "curve-multiples-of", "delta-ct-conversion",
+               "installed-ratio-source"]
 
 
 class Basis:

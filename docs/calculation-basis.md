@@ -1469,7 +1469,7 @@ Tolerances (the lower tolerance of Figure A, p. 22):
 
 ```
 I_low    = I_pickup x (1 - e_I / 100)
-I_b      = the smaller of I_low and I_pickup
+I_b      = I_low, or as entered for a no-trip multiple above 1
 t_low(I) = max(0, t(I / I_b) x (1 - e_t / 100) - d_t)      for I > I_low
 ```
 
@@ -1478,12 +1478,19 @@ t_low(I) = max(0, t(I / I_b) x (1 - e_t / 100) - d_t)      for I > I_low
   no-trip multiple `n` instead has `I_low = I_pickup x n`.
 - `I_b`: the current that the multiples of the curve refer to, primary A.
   With a tolerance in percent, and with a no-trip multiple of 1 or less,
-  it is `I_low`: the curve moves down with the pickup. [Tool] With a
-  no-trip multiple above 1, as trip units state it, it is the pickup
-  setting: the curve stays in multiples of the setting, and the element
-  operates only above `I_low`. Read in multiples of `I_low` every time
-  would be longer, which would favour the element; the faster reading is
-  taken (Rules 14.2).
+  it is `I_low`: the curve moves down with the pickup. With a no-trip
+  multiple above 1, as trip units state it, the element operates only
+  above `I_low`, and the published curve is drawn against the setting
+  or against the current at which the unit picks up: that depends on
+  the manufacturer [decided by the owner on 2026-12-28]. The user enters
+  which (`curveMultiplesOf`): `setting` gives `I_b = I_pickup`,
+  `pickupCurrent` gives `I_b = I_low`. [Tool] The entry has no default.
+  Where such an element has a time read from its curve and the entry is
+  not made, it is a missing input and no time is read; where the no-trip
+  multiple is not above 1, or the time does not depend on the current,
+  the entry is not asked for. Read in multiples of `I_low` every time is
+  longer, so that reading in place of an entry would favour an element
+  whose curve is drawn against the setting (Rules 14.2).
 - `e_t`: minus tolerance of the time, percent; `d_t`: minus tolerance of
   the time, seconds. Both are applied together, which gives the earlier
   time for either wording of a manufacturer.
@@ -1492,7 +1499,8 @@ t_low(I) = max(0, t(I / I_b) x (1 - e_t / 100) - d_t)      for I > I_low
 - A curve entered by points can have a second set of points for its lower
   tolerance limit, the lower curve. For `I > I_low` the time is then read
   from the lower curve at the multiple of the pickup setting,
-  `I / I_pickup`, and the time tolerance is applied to it like to every
+  `I / I_pickup` (with a no-trip multiple above 1 at `I / I_b` as
+  entered), and the time tolerance is applied to it like to every
   other time: `t_low(I) = max(0, t_lower(I / I_pickup) x (1 - e_t / 100) - d_t)`.
   A lower curve that already states the fastest times of the relay has
   both time tolerances entered as 0. The lower curve is read like the
@@ -1507,11 +1515,13 @@ times a setting of 1000 A primary, no trip below 1.05 times the setting,
 no time tolerance:
 
 ```
-I_low = 1000 x 1.05 = 1050 A          I_b = 1000 A
+I_low = 1000 x 1.05 = 1050 A
+curve drawn against the setting (I_b = 1000 A):
 at 6000 A:   M = 6000 / 1000 = 6      t_low = 5 x (6 / 6)^2 = 5.00 s
-             (in multiples of I_low: M = 5.714, 5.51 s)
 t_low = 2 s at M = 6 x sqrt(5 / 2) = 9.4868: 9486.8 A
-             (in multiples of I_low: 9961.2 A)
+curve drawn against the pickup current (I_b = 1050 A):
+at 6000 A:   M = 6000 / 1050 = 5.714  t_low = 5 x (6 / 5.714)^2 = 5.51 s
+t_low = 2 s at M = 9.4868: 9.4868 x 1050 = 9961.2 A
 ```
 
 A lower curve with the points (2, 8 s) and (4, 2 s), time tolerance minus
@@ -1522,9 +1532,10 @@ on the line between the points:  t = 32 / M^2 = 32 / 9 = 3.556 s
 t_low = 3.556 x 0.95 - 0.05 = 3.328 s
 ```
 
-[Tool] None of the three tolerances has a default. One that is not entered
-is a missing input and is never read as zero, because zero would favour
-the element. An entered 0 is a value: it states that the element has no
+[Tool] None of the three tolerances has a default, and neither has the
+entry that says what the curve of a trip unit is drawn against. One that
+is not entered is a missing input and is never read as zero, because
+zero would favour the element. An entered 0 is a value: it states that the element has no
 tolerance on that side.
 
 Worked number: section 9.6 (Exclusion 6).
@@ -4719,5 +4730,22 @@ rules:
   element, with the minus tolerances of the pickup and of the time
   applied in the 115 % and the 7 second tests; Exclusion 7 asks for at least 900 seconds at the largest limit
   current of the options.
+- **The time curve of a low-voltage trip unit.** The owner on
+  2026-12-28: what the published curve is drawn against depends on the
+  manufacturer. The user enters whether it is the setting or the current
+  at which the unit picks up; where the band lies above the setting and
+  a time is read from the curve, an entry that is not made is a missing
+  input (section 3.10).
+- **Four readings confirmed by the owner on 2027-01-02.** An element
+  whose voltage transformer lies beyond an open switching device from
+  its current transformers is evaluated, with a note that says so
+  (Rules 5.7). A simulation result used for a generator-side option that
+  an override puts on a relay at the high-voltage side of the GSU or on
+  a line must be taken at the place of the relay (section 3.2). Where an
+  element has no verdict because inputs are missing and no option is
+  elected, the inputs of the simplest option of its row alone are shown
+  as needed for a verdict (section 11.3). Beside an override that enters
+  the criterion and the voltage of one option, the other options of the
+  row are shown as not available (section 11.5).
 - **What the user may replace.** The override and its limits
   (section 11.5).

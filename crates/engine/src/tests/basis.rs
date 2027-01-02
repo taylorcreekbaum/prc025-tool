@@ -580,7 +580,7 @@ fn choices_match_the_architecture() {
 fn basis_inputs_match_the_architecture() {
     let section = rules_between("### 22.3 Selections made through inputs", "### 22.4 ");
     let inputs = catalog().basis_inputs;
-    assert_eq!(inputs.len(), 9);
+    assert_eq!(inputs.len(), 10);
     for key in json_keys(&inputs[0]) {
         assert!(
             section.contains(&format!("`{key}`")),

@@ -78,8 +78,14 @@ with a time check, trip units; rules 13 to 15). Kernel: `calc/curves`.
    `pointsLower`, pickup tolerance -2 %, time tolerance 5 % and 0.05 s;
    not met by -1.0 % at 2 s, met with the tolerance entered as 0.
 2. Trip unit with a pickup band above the setting: i2t long-time element,
-   band 1.05 to 1.20, the curve read in multiples of the setting; not met
-   at 10 s.
+   band 1.05 to 1.20. Three elements: `curveMultiplesOf` entered as
+   `setting` (not met at 10 s), as `pickupCurrent`, and not entered
+   (Option 5b `missingInputs` at `pickupTolerance.curveMultiplesOf`); a
+   fourth with a band that does not lie above the setting, which is not
+   asked for the entry (rules 14.2; tests
+   `a_band_above_the_setting_asks_what_the_curve_is_drawn_against` in
+   the kernel and `the_curve_of_a_trip_unit_is_drawn_against_what_the_user_enters`
+   through the layers).
 3. Exclusion 7 with fastest points and a time tolerance: 920 s of
    `pointsLower` less 5 % is below 900 s, the check fails; with no
    tolerance it holds.
