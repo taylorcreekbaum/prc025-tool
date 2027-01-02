@@ -12,7 +12,7 @@
 //   ?unit=relay        start in relay ohms;  ?table=1  start with the table open
 import { useEffect, useState, type ReactNode } from "react";
 import { PlotAxes, type AxisTick } from "../common/Axes";
-import { BOTTOM_MARGIN, leftMargin, plotRect, textWidth } from "../common/layout";
+import { BOTTOM_MARGIN, leftMargin, plotRect, rightMargin, textWidth } from "../common/layout";
 import { logScale, type Scale } from "../common/scale";
 import { usePlotStyles } from "../common/style";
 import { logTicks } from "../common/ticks";
@@ -132,7 +132,8 @@ function axisTicks(scale: Scale, lengthPx: number): AxisTick[] {
 /** Frame and grid of a plot with two logarithmic axes, as a time-current plot has them. No data. */
 function LogAxes({ current, time, width, height }: { current: [number, number]; time: [number, number]; width: number; height: number }) {
   usePlotStyles();
-  const rect = plotRect(width, height, { top: 10, right: 14, bottom: BOTTOM_MARGIN, left: leftMargin(textWidth("0.001")) });
+  const longest = textWidth("0.000001");
+  const rect = plotRect(width, height, { top: 10, right: rightMargin(longest), bottom: BOTTOM_MARGIN, left: leftMargin(longest) });
   const x = logScale(current, [0, rect.width]);
   const y = logScale(time, [rect.height, 0]);
   return (

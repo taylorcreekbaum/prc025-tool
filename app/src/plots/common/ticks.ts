@@ -93,7 +93,8 @@ export function linearTicks(min: number, max: number, step: Step): Tick[] {
   }
   const ticks: Tick[] = [];
   for (let index = first; index <= last; index += 1) {
-    const whole = index * step.mantissa;
+    // Adding zero turns the -0 of a first index just below zero into 0.
+    const whole = index * step.mantissa + 0;
     ticks.push({ value: timesPowerOfTen(whole, step.exponent), label: formatScaled(whole, step.exponent), major: true });
   }
   return ticks;

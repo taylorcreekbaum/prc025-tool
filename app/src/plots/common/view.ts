@@ -148,7 +148,9 @@ export function clampView(view: View, fit: View, limits: ViewLimits = DEFAULT_LI
     const held = Math.min(centre + reach, Math.max(centre - reach, mid));
     return held === mid ? range : shifted(range, held - mid);
   };
-  return { x: hold(next.x, fit.x), y: hold(next.y, fit.y) };
+  const x = hold(next.x, fit.x);
+  const y = hold(next.y, fit.y);
+  return x === next.x && y === next.y ? next : { x, y };
 }
 
 /**

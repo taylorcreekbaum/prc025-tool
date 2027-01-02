@@ -93,7 +93,7 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
         overflow="hidden"
       >
         {scene.regions.map((path) => (
-          <path key={path.key} className={path.className} d={path.d} data-shape={path.id} data-role={path.role} />
+          <path key={path.key} className={path.className} d={path.d} data-shape={path.id} data-index={path.shape} data-role={path.role} />
         ))}
         {scene.lines.map((path) => (
           <path
@@ -101,6 +101,7 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
             className={path.className}
             d={path.d}
             data-shape={path.id}
+            data-index={path.shape}
             data-role={path.role}
             data-option={path.option ?? undefined}
           />
@@ -112,6 +113,7 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
             r={DOT_RADIUS}
             transform={translateTo(dot.at)}
             data-shape={dot.id}
+            data-index={dot.shape}
             data-role={dot.role}
           />
         ))}
@@ -135,7 +137,8 @@ export const RxDrawing = memo(function RxDrawing({ layout, scene }: RxDrawingPro
             y={px(label.at.y)}
             dx="5"
             dy="-5"
-            data-label={label.key}
+            data-label={label.shape}
+            data-point={label.point}
           >
             {label.text}
           </text>

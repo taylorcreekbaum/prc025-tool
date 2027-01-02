@@ -16,11 +16,11 @@ import type { AxisTick } from "../common/Axes";
 import type { TableSection } from "../common/DataTable";
 import { DECIMALS, NOT_A_NUMBER, UNIT_TEXT, formatAdaptive, formatFixed, withUnit } from "../common/format";
 import type { HitTarget } from "../common/hit";
-import { BOTTOM_MARGIN, leftMargin, plotRect, textWidth, type PlotRect } from "../common/layout";
+import { BOTTOM_MARGIN, leftMargin, plotRect, rightMargin, textWidth, type PlotRect } from "../common/layout";
 import { linePath, px, type ScreenPoint } from "../common/path";
 import type { ReadoutContent } from "../common/Readout";
 import { linearScale, type Scale } from "../common/scale";
-import { linearTicks, niceStep } from "../common/ticks";
+import { linearTicks, niceStep, stepValue, type Step } from "../common/ticks";
 import { boundsOf, containEqual, isView, padView, span, type Range, type SpacePoint, type View } from "../common/view";
 
 /** Ohms of the axes, the readout and the table: primary, or at the relay by `secondaryPerPrimary`. */
@@ -138,9 +138,10 @@ export function rxFitView(plot: RxPlot): View {
 }
 
 const TOP_MARGIN = 10;
-const RIGHT_MARGIN = 14;
-/** Grid lines are at least this far apart. */
-const TICK_SPACING_PX = 50;
+/** Grid lines are at least this far apart, and further where the numbers under the R axis need the room. */
+const TICK_SPACING_PX = 40;
+/** Room between two numbers under the R axis. */
+const LABEL_GAP_PX = 12;
 
 export interface RxLayoutOptions {
   /** Size of the drawing, pixels. */
@@ -178,24 +179,33 @@ function unitText(unit: RxUnit): string {
   return unit === "relay" ? UNIT_TEXT.ohmSecondary : UNIT_TEXT.ohmPrimary;
 }
 
-function layoutWith(plot: RxPlot, options: RxLayoutOptions, left: number): RxLayout {
+function layoutWith(plot: RxPlot, options: RxLayoutOptions, left: number, right: number): RxLayout {
   const relay = options.unit === "relay" ? relayFactor(plot) : null;
   const unit: RxUnit = relay === null ? "primary" : "relay";
   const factor = relay ?? 1;
-  const rect = plotRect(options.width, options.height, { top: TOP_MARGIN, right: RIGHT_MARGIN, bottom: BOTTOM_MARGIN, left });
+  const rect = plotRect(options.width, options.height, { top: TOP_MARGIN, right, bottom: BOTTOM_MARGIN, left });
   const fit = containEqual(rxFitView(plot), rect.width, rect.height);
   const fitted = options.view === null || !isView(options.view);
   const view = options.view !== null && isView(options.view) ? containEqual(options.view, rect.width, rect.height) : fit;
   const x = linearScale([view.x.min, view.x.max], [0, rect.width]);
   const y = linearScale([view.y.min, view.y.max], [rect.height, 0]);
   // One step for both axes: the grid is made of squares, as the scales are equal.
-  const step = niceStep((span(view.x) / rect.width) * factor * TICK_SPACING_PX);
-  const ticks = (range: Range, scale: Scale): AxisTick[] =>
+  const shownPerPixel = (span(view.x) / rect.width) * factor;
+  const ticksAt = (range: Range, scale: Scale, step: Step): AxisTick[] =>
     linearTicks(range.min * factor, range.max * factor, step).map((tick) => ({
       at: scale.toPixel(tick.value / factor),
       label: tick.label,
       major: true,
     }));
+  let step = niceStep(shownPerPixel * TICK_SPACING_PX);
+  let xTicks = ticksAt(view.x, x, step);
+  // Long numbers (-0.0025, 1.5e9) need more room than the usual distance: the next steps up are tried.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const widest = xTicks.reduce((most, tick) => Math.max(most, textWidth(tick.label ?? "")), 0);
+    if (widest + LABEL_GAP_PX <= stepValue(step) / shownPerPixel) break;
+    step = niceStep(stepValue(step) * 1.5);
+    xTicks = ticksAt(view.x, x, step);
+  }
   return {
     width: options.width,
     height: options.height,
@@ -207,8 +217,8 @@ function layoutWith(plot: RxPlot, options: RxLayoutOptions, left: number): RxLay
     y,
     unit,
     factor,
-    xTicks: ticks(view.x, x),
-    yTicks: ticks(view.y, y),
+    xTicks,
+    yTicks: ticksAt(view.y, y, step),
     xTitle: `R (${unitText(unit)})`,
     yTitle: `X (${unitText(unit)})`,
   };
@@ -217,20 +227,23 @@ function layoutWith(plot: RxPlot, options: RxLayoutOptions, left: number): RxLay
 /**
  * Plot area, view, scales and ticks of an R-X diagram of the given size.
  * The scales are equal at every size and in every view, so a circle of the
- * data is a circle on the screen. The left margin follows the length of
- * the tick labels, which follow the view: the layout is made once with a
- * usual margin and once more with the one its labels need.
+ * data is a circle on the screen. The margins follow the length of the
+ * tick labels, which follow the view: the layout is made once with the
+ * usual margins and once more with those its labels need.
  */
 export function rxLayout(plot: RxPlot, options: RxLayoutOptions): RxLayout {
-  const first = layoutWith(plot, options, leftMargin(textWidth("-0.00")));
-  const widest = first.yTicks.reduce((most, tick) => {
-    const label = tick.label ?? "";
-    // Room for a sign whether or not the view holds negative values, so that
-    // the plot area does not move when the view is dragged across zero.
-    return Math.max(most, textWidth(label.startsWith("-") ? label : `-${label}`));
-  }, 0);
-  const wanted = leftMargin(Math.max(widest, textWidth("-0.00")));
-  return wanted === first.rect.x ? first : layoutWith(plot, options, wanted);
+  const usual = textWidth("-0.00");
+  const first = layoutWith(plot, options, leftMargin(usual), rightMargin(usual));
+  const widest = (ticks: readonly AxisTick[]) =>
+    ticks.reduce((most, tick) => {
+      const label = tick.label ?? "";
+      // Room for a sign whether or not the view holds negative values, so that
+      // the plot area does not move when the view is dragged across zero.
+      return Math.max(most, textWidth(label.startsWith("-") ? label : `-${label}`));
+    }, usual);
+  const left = leftMargin(widest(first.yTicks));
+  const right = rightMargin(widest(first.xTicks));
+  return left === first.rect.x && right === rightMargin(usual) ? first : layoutWith(plot, options, left, right);
 }
 
 /** A point of the data on the screen, in pixels of the plot area. */
@@ -321,6 +334,8 @@ export interface RxScene {
   /** Load points that are shown and lie outside the view, and how many are shown in all. */
   readonly pointsOutside: number;
   readonly pointsShown: number;
+  /** Points of the data that are not numbers and so have no place in the plane, on shapes and among the load points. */
+  readonly notDrawn: number;
   /** True when the plot data hold nothing that can be drawn. */
   readonly empty: boolean;
 }
@@ -388,6 +403,8 @@ export function rxScene(plot: RxPlot, layout: RxLayout, options: RxSceneOptions)
   const labels: SceneLabel[] = [];
   let drawable = 0;
   let limitCount = 0;
+  let notDrawn = plot.loadPoints.filter((load) => !isFinitePoint(load)).length;
+  for (const shape of plot.shapes) notDrawn += shape.points.filter((point) => !isFinitePoint(point)).length;
 
   for (const role of PAINT_ORDER) {
     plot.shapes.forEach((shape, index) => {
@@ -486,7 +503,7 @@ export function rxScene(plot: RxPlot, layout: RxLayout, options: RxSceneOptions)
     });
   }
 
-  return { regions, lines, dots, ends, points, labels, pointsOutside, pointsShown, empty: drawable === 0 };
+  return { regions, lines, dots, ends, points, labels, pointsOutside, pointsShown, notDrawn, empty: drawable === 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -673,11 +690,14 @@ export function rxTable(plot: RxPlot, layout: Pick<RxLayout, "unit" | "factor">,
   for (const role of READ_ORDER) {
     plot.shapes.forEach((shape) => {
       if (shape.role !== role) return;
+      const option = typeof shape.option === "string" ? optionLabel(shape.option, labels) : "";
+      // A shape without points is listed too: the table accounts for everything the data hold.
+      if (shape.points.length === 0) lineRows.push([RX_LAYER_LABEL[role], shape.id, option, form(shape), "no points", "", "", "", ""]);
       shape.points.forEach((point, index) => {
         lineRows.push([
           RX_LAYER_LABEL[role],
           shape.id,
-          typeof shape.option === "string" ? optionLabel(shape.option, labels) : "",
+          option,
           form(shape),
           `${index + 1} of ${shape.points.length}`,
           ...numbers(point),
@@ -713,16 +733,26 @@ export function rxSummary(plot: RxPlot): string {
   );
 }
 
+/** The orientation of the plane in the words of architecture 17.5. */
 const UNIT_CAPTION: Record<RxUnit, string> = {
-  primary: "R and X in primary ohms. Power flowing toward the Transmission system is at +R.",
-  relay: "R and X in relay ohms. Power flowing toward the Transmission system is at +R.",
+  primary: "R and X in primary ohms. Exported power is at +R.",
+  relay: "R and X in relay ohms. Exported power is at +R.",
 };
 
-/** The lines under the drawing: the unit and the orientation of the plane, and how many load points the view leaves out. */
-export function rxCaptions(layout: Pick<RxLayout, "unit">, scene: Pick<RxScene, "pointsOutside" | "pointsShown">): string[] {
+/**
+ * The lines under the drawing: the unit and the orientation of the plane,
+ * how many load points the view leaves out, and how many points of the data
+ * cannot be drawn at all. The drawing never leaves data out without saying so.
+ */
+export function rxCaptions(
+  layout: Pick<RxLayout, "unit">,
+  scene: Pick<RxScene, "pointsOutside" | "pointsShown" | "notDrawn">,
+): string[] {
   const captions = [UNIT_CAPTION[layout.unit]];
   if (scene.pointsOutside === 1) captions.push(`1 of ${scene.pointsShown} load points lies outside the view.`);
   else if (scene.pointsOutside > 1) captions.push(`${scene.pointsOutside} of ${scene.pointsShown} load points lie outside the view.`);
+  if (scene.notDrawn === 1) captions.push("1 point of the data is not a number and is not drawn; the table lists it.");
+  else if (scene.notDrawn > 1) captions.push(`${scene.notDrawn} points of the data are not numbers and are not drawn; the table lists them.`);
   return captions;
 }
 

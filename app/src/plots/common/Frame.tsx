@@ -78,7 +78,7 @@ export function PlotFrame(props: PlotFrameProps): ReactNode {
           type="button"
           className="plot-button"
           aria-expanded={props.tableOpen}
-          aria-controls={tableId}
+          aria-controls={props.tableOpen ? tableId : undefined}
           title="The data of the plot as a table"
           data-plot-action="table"
           onClick={props.onToggleTable}

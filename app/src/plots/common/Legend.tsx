@@ -87,7 +87,7 @@ export function SvgLegend({ entries, x, y, width }: { entries: readonly LegendEn
   if (entries.length === 0) return null;
   const { columns, columnWidth } = svgLegendRows(entries, width);
   return (
-    <g className="plot-legend">
+    <g className="plot-key-list">
       {entries.map((entry, index) => {
         const left = x + (index % columns) * columnWidth;
         const top = y + Math.floor(index / columns) * ROW_HEIGHT;

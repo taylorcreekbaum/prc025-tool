@@ -48,3 +48,8 @@ export const BOTTOM_MARGIN = TICK_LENGTH + 3 + LABEL_FONT_PX + 6 + LABEL_FONT_PX
 export function leftMargin(labelWidth: number): number {
   return 4 + LABEL_FONT_PX + 6 + labelWidth + 3 + TICK_LENGTH;
 }
+
+/** Right margin that holds the half of a tick label of this width that stands beyond the end of the axis. */
+export function rightMargin(labelWidth: number): number {
+  return Math.max(14, Math.ceil(labelWidth / 2) + 2);
+}

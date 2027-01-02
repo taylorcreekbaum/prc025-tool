@@ -125,7 +125,6 @@ export const CHROME_RULES = `
 .plot-group .plot-button+.plot-button{margin-left:-1px}
 .plot-group .plot-button:first-child{border-radius:3px 0 0 3px}
 .plot-group .plot-button:last-child{border-radius:0 3px 3px 0}
-.plot-gap{width:6px}
 .plot-stage{position:relative;align-self:stretch;min-width:0;border-radius:3px;touch-action:none}
 .plot-stage:focus-visible{outline:2px solid ${v("focus")};outline-offset:1px}
 .plot-svg{display:block;-webkit-user-select:none;user-select:none}
