@@ -416,14 +416,15 @@ mod contract_tests {
     /// Architecture 21.2 and 21.3, item 5: neither document is built from
     /// an evaluation of other study data or of another engine version, nor
     /// for a project whose plant information is not confirmed; the three
-    /// checks are made in this order, and the content is not built in this
-    /// revision.
+    /// checks are made in this order, and a project that passes all three
+    /// has both documents.
     ///
-    /// Fails when a document is built, or "not implemented" is answered,
-    /// for a stale evaluation, another engine version, a project without a
-    /// record or with a lapsed one; when the confirmation is checked
-    /// before the fingerprint or the version; when the error does not
-    /// carry the state; and when the two functions differ.
+    /// Fails when a document is built for a stale evaluation, another
+    /// engine version, a project without a record or with a lapsed one;
+    /// when the confirmation is checked before the fingerprint or the
+    /// version; when the error does not carry the state; when the two
+    /// functions differ; and when a confirmed project is refused or
+    /// answered with "not implemented".
     #[test]
     fn documents_are_refused_in_the_order_of_the_checks() {
         let fresh = new_project();
@@ -434,10 +435,15 @@ mod contract_tests {
         // the confirmed project as well.
         assert_eq!(study_fingerprint(&project), evaluation.input_fingerprint);
         assert_eq!(confirmation_state(&project), ConfirmationState::Confirmed);
-        // Confirmed: all three checks pass. Content is not built in this
-        // revision.
-        for built in both(&project, &evaluation) {
-            assert_eq!(built, Err(ReportError::NotImplemented));
+        // Confirmed: all three checks pass, and each document is built for
+        // this evaluation.
+        let titles = ["Relay loadability evaluation", "Recommendations"];
+        for (built, title) in both(&project, &evaluation).into_iter().zip(titles) {
+            let model = built.unwrap();
+            assert_eq!(model.title, title);
+            assert_eq!(model.input_fingerprint, evaluation.input_fingerprint);
+            assert_eq!(model.engine_version, prc025_engine::version());
+            assert!(!model.sections.is_empty());
         }
 
         // 3. Not confirmed: no record, or a record without a name.
@@ -519,12 +525,13 @@ mod contract_tests {
         }
     }
 
-    /// The JSON forms return the error as JSON, with the state of the
-    /// confirmation where that is the reason.
+    /// The JSON forms return the model as JSON, and the error as JSON with
+    /// the state of the confirmation where that is the reason.
     ///
     /// Fails when a JSON form answers otherwise than its function, when
-    /// the state is not carried under `notConfirmed`, and when an argument
-    /// that cannot be read is not reported as such.
+    /// the state is not carried under `notConfirmed`, when the JSON of a
+    /// model does not read back as the model of the function, and when an
+    /// argument that cannot be read is not reported as such.
     #[test]
     fn json_forms_return_the_error_as_json() {
         let fresh = new_project();
@@ -545,11 +552,24 @@ mod contract_tests {
                 ReportError::NotConfirmed(ConfirmationState::NotConfirmed)
             );
         }
-        for error in forms(&confirmed(fresh.clone(), &evaluation)) {
-            assert_eq!(error, "\"notImplemented\"");
-            let back: ReportError = serde_json::from_str(&error).unwrap();
-            assert_eq!(back, ReportError::NotImplemented);
-        }
+        let project = confirmed(fresh.clone(), &evaluation);
+        let confirmed_json = serde_json::to_string(&project).unwrap();
+        let report: ReportModel = serde_json::from_str(
+            &build_report_json(&confirmed_json, &evaluation_json, "{}").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            Ok(report),
+            build_report(&project, &evaluation, &ReportAssets::default())
+        );
+        let recommendations: ReportModel = serde_json::from_str(
+            &build_recommendations_json(&confirmed_json, &evaluation_json).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            Ok(recommendations),
+            build_recommendations(&project, &evaluation)
+        );
         let project_json = serde_json::to_string(&fresh).unwrap();
         for error in [
             build_report_json(&project_json, "{}", "{}").unwrap_err(),

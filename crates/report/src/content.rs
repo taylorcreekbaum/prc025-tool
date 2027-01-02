@@ -1021,10 +1021,9 @@ fn location_and_application(
     element: &ElementResult,
     blocks: &mut Vec<ReportBlock>,
 ) {
-    let Some(derivation) = &element.derivation else {
-        return;
-    };
-    paragraph(blocks, &derivation.description);
+    if let Some(derivation) = &element.derivation {
+        paragraph(blocks, &derivation.description);
+    }
     let mut rows = Vec::new();
     field(
         &mut rows,
@@ -1033,19 +1032,24 @@ fn location_and_application(
     );
     field(
         &mut rows,
-        t::APPLICATION_RULE,
-        derivation
-            .application_rule
-            .map(|rule| t::whole(u32::from(rule)))
-            .unwrap_or_default(),
-    );
-    field(
-        &mut rows,
         t::APPLICATION_SET_BY_THE_USER,
         (element.override_result.iter())
             .flat_map(|over| over.fields.iter())
             .find(|entered| entered.field == OverrideField::Application)
             .map(|entered| entered.entered.clone())
+            .unwrap_or_default(),
+    );
+    // An element the engine did not locate has its application at most.
+    let Some(derivation) = &element.derivation else {
+        fields(blocks, rows);
+        return;
+    };
+    field(
+        &mut rows,
+        t::APPLICATION_RULE,
+        derivation
+            .application_rule
+            .map(|rule| t::whole(u32::from(rule)))
             .unwrap_or_default(),
     );
     field(
@@ -1583,8 +1587,6 @@ fn option_in_full(
             })
             .unwrap_or_default(),
     );
-    field(&mut rows, t::COMPARISON, comparison(option.pass));
-    field(&mut rows, t::MARGIN, quantity(&option.margin_percent));
     if let Some(restraint) = &option.restraint {
         restraint_rows(restraint, &mut rows);
     }

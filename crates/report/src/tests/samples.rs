@@ -1682,7 +1682,7 @@ pub(crate) fn multi_unit_plant() -> Case {
     entered.entered = true;
     entered.reference = sample.text("Reference of the entered Real Power");
     let entered = entered.clone();
-    elements[0].inputs.push(InputValue {
+    let used = InputValue {
         name: s("Real Power of STG in CTG1 + STG"),
         symbol: s("MW"),
         value: entered.mw.clone().expect("the Real Power is entered"),
@@ -1693,7 +1693,17 @@ pub(crate) fn multi_unit_plant() -> Case {
         }),
         source_name: s("STG"),
         reference: entered.reference.clone(),
-    });
+    };
+    // A compliant and a non-compliant element used it.
+    for element in &mut elements {
+        if matches!(
+            element.status_code,
+            StatusCode::MeetsOption | StatusCode::MeetsNoOption
+        ) && element.element_id.starts_with("code-")
+        {
+            element.inputs.push(used.clone());
+        }
+    }
 
     let mut case = case(
         "multi-unit plant",
