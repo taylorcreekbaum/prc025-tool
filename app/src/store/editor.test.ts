@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project } from "../engine/bindings";
-import { DEFAULTS, edge, emptyProject, node, project } from "../test/fixtures";
+import { fieldUnit, setEngineCatalog } from "../model/reference";
+import { CATALOG, DEFAULTS, edge, emptyProject, node, project } from "../test/fixtures";
 import {
   HISTORY_LIMIT,
   createEditorStore,
@@ -325,7 +326,7 @@ describe("modified flag and files", () => {
   it("writes pretty-printed JSON with two spaces and a trailing newline", () => {
     const text = serializeProject(wired());
     expect(text.endsWith("}\n")).toBe(true);
-    expect(text.split("\n")[1]).toBe('  "schemaVersion": 1,');
+    expect(text.split("\n")[1]).toBe(`  "schemaVersion": ${wired().schemaVersion},`);
     expect(JSON.parse(text)).toEqual(wired());
   });
 });
@@ -346,6 +347,9 @@ describe("cut and paste", () => {
       [100, 100],
     ]);
     expect(s.getState().project.edges).toHaveLength(1); // the wire between the two copies
+    // What was cut comes back under its own ids: a cut and paste is a move.
+    expect(pasted.map((n) => n.id)).toEqual(["g", "cb"]);
+    expect(s.getState().project.edges[0]?.id).toBe("e2");
     // A second paste is offset so it does not hide the first.
     s.getState().paste();
     expect(s.getState().project.nodes.slice(3).map((n) => [n.x, n.y])).toEqual([
@@ -412,6 +416,53 @@ describe("a drag that never reports its end", () => {
     s.getState().endGesture(); // ending twice is harmless
     expect(steps(s)).toBe(0);
     expect(s.getState().gestureBase).toBeNull();
+  });
+});
+
+describe("the data of the study", () => {
+  it("is edited through the undo history like the diagram: every part of the project counts", () => {
+    const s = store(wired());
+    const before = s.getState().project;
+    // A page of the study commits the project with its part changed.
+    s.getState().updateProject({
+      ...before,
+      operatingConfigurations: { ...before.operatingConfigurations, dependences: [{ unit: "g", runsOnlyWith: [] }] },
+    });
+    expect(steps(s)).toBe(1);
+    expect(selectDirty(s.getState())).toBe(true);
+    s.getState().updateProject({
+      ...s.getState().project,
+      assumptions: [{ id: "ua-1", title: "", statement: "", appliesTo: [], reference: "", by: "", date: "" }],
+    });
+    s.getState().updateProject({ ...s.getState().project, study: { ...before.study, capabilitySum: null } }); // value-equal
+    expect(steps(s)).toBe(2);
+    s.getState().undo();
+    expect(s.getState().project.assumptions).toEqual([]);
+    expect(s.getState().project.operatingConfigurations.dependences).toHaveLength(1);
+    s.getState().undo();
+    expect(s.getState().project).toBe(before);
+    expect(selectDirty(s.getState())).toBe(false);
+  });
+});
+
+describe("the reference data of the engine", () => {
+  it("is kept for the dialogs and handed to the drawing code", () => {
+    const s = createEditorStore();
+    expect(s.getState().catalog).toBeNull();
+    try {
+      setEngineCatalog(null);
+      expect(fieldUnit("node", "bus", "component.nominalKv")).toBe("");
+      s.getState().setEngineInfo(DEFAULTS, "test", CATALOG);
+      expect(s.getState().catalog).toBe(CATALOG);
+      expect(s.getState().engineVersion).toBe("test");
+      // The unit the engine prints beside the field, read by the name tags.
+      expect(fieldUnit("node", "bus", "component.nominalKv")).toBe(
+        CATALOG.fields.find((field) => field.scope === "node" && field.kind === "bus" && field.path === "component.nominalKv")?.unit,
+      );
+      expect(fieldUnit("node", "bus", "component.nominalKv")).not.toBe("");
+    } finally {
+      setEngineCatalog(CATALOG);
+    }
   });
 });
 

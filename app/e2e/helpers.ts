@@ -260,13 +260,24 @@ export function acceptLeavePrompt(page: Page): void {
 export interface NodeEngine {
   /** Check and complete project file text; throws the engine message on a bad file. */
   normalizeProject(text: string): Project;
+  /** Read project file text as the loader does: the project, the version it was migrated from, the warnings. */
+  loadProject(text: string): LoadedProject;
   evaluate(project: Project): Evaluation;
+  exampleProjects(): ExampleProject[];
+  /** What the engine hands the interface at start, as `npm run engine-data` writes it for the unit tests. */
+  engineData(): Record<string, unknown>;
 }
 
 interface WasmModule {
   initSync(input: { module: BufferSource }): unknown;
   normalize_project_json(text: string): string;
+  load_project_json(text: string): string;
   evaluate_json(text: string): string;
+  example_projects_json(): string;
+  engine_version(): string;
+  default_components_json(): string;
+  new_project_json(): string;
+  catalog_json(): string;
 }
 
 let nodeEnginePromise: Promise<NodeEngine> | null = null;
@@ -278,7 +289,17 @@ export function nodeEngine(): Promise<NodeEngine> {
     wasm.initSync({ module: await readFile(`${directory}prc025_wasm_bg.wasm`) });
     return {
       normalizeProject: (text) => JSON.parse(wasm.normalize_project_json(text)) as Project,
+      loadProject: (text) => JSON.parse(wasm.load_project_json(text)) as LoadedProject,
       evaluate: (project) => JSON.parse(wasm.evaluate_json(JSON.stringify(project))) as Evaluation,
+      exampleProjects: () => JSON.parse(wasm.example_projects_json()) as ExampleProject[],
+      // The same keys, in the same order, as scripts/gen-engine-data.mjs writes.
+      engineData: () => ({
+        engineVersion: wasm.engine_version(),
+        defaultComponents: JSON.parse(wasm.default_components_json()) as unknown,
+        newProject: JSON.parse(wasm.new_project_json()) as unknown,
+        emptyEvaluation: JSON.parse(wasm.evaluate_json(wasm.new_project_json())) as unknown,
+        catalog: JSON.parse(wasm.catalog_json()) as unknown,
+      }),
     };
   })();
   return nodeEnginePromise;

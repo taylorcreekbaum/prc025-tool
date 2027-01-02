@@ -104,7 +104,7 @@ test("connects components and refuses invalid connections", async ({ page }) => 
 
   // CT secondary to the voltage input: refused with the reason.
   await connectPorts(page, ["CT1", "s"], ["R1", "v"]);
-  await expect(page.getByTestId("notice")).toContainText("CT secondary connects to the relay current input");
+  await expect(page.getByTestId("notice")).toContainText("A CT secondary connects to a current input of the relay");
   expect(await wires(page)).toHaveLength(2);
 
   // A component cannot be connected to itself.

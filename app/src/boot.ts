@@ -3,7 +3,7 @@
 import { APP_NAME } from "./app-info";
 import type { IncompleteComponent } from "./dialogs/defaults";
 import { engine, type ReportFormat } from "./engine/api";
-import type { Component, Evaluation, ExampleProject, InputRef, Project } from "./engine/bindings";
+import type { Catalog, Component, Evaluation, ExampleProject, InputRef, Project } from "./engine/bindings";
 import { checkProjectIntegrity } from "./model/integrity";
 import { platformWindow } from "./platform/window";
 import { exportReport, resolveUnsavedChanges } from "./shell/commands";
@@ -37,6 +37,8 @@ export interface TestHook {
   openDialog(request: DialogRequest): void;
   /** Go to the place of an input, as a click on a finding does (shell/goto.ts). True when the place exists. */
   goToInput(ref: InputRef): boolean;
+  /** The reference data of the engine the editor holds (element templates, field descriptions). */
+  catalog(): Catalog | null;
   /** Number of undo steps recorded, and whether a drag is recorded as still going on. */
   history(): { undo: number; redo: number; gestureOpen: boolean };
   /** The diagram as the standalone SVG the report uses. */
@@ -192,6 +194,7 @@ export async function boot(): Promise<void> {
         setEvaluation: (evaluation) => editor().setEvaluation(evaluation),
         openDialog: (request) => ui().openDialog(request),
         goToInput: (ref) => goToInput(ref).found,
+        catalog: () => editor().catalog,
         history: () => ({
           undo: editor().past.length,
           redo: editor().future.length,

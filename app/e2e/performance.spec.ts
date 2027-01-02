@@ -31,8 +31,8 @@ function largeProject(base: Project, bus: Node, breaker: Node): Project {
     const upper = busId(column, row);
     const lower = busId(column, row + 1);
     edges.push(
-      { id: `e_${id}_a`, kind: "power", from: { node: id, port: "a" }, to: { node: upper, port: tap(upper) } },
-      { id: `e_${id}_b`, kind: "power", from: { node: id, port: "b" }, to: { node: lower, port: tap(lower) } },
+      { id: `e_${id}_a`, kind: "power", from: { node: id, port: "a" }, to: { node: upper, port: tap(upper) }, waypoints: [] },
+      { id: `e_${id}_b`, kind: "power", from: { node: id, port: "b" }, to: { node: lower, port: tap(lower) }, waypoints: [] },
     );
   };
   for (let column = 0; column < COLUMNS; column++) {

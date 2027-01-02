@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Node } from "../engine/bindings";
 import { edge, element, node, project } from "../test/fixtures";
 import { BUS_DEFAULT_LENGTH } from "./catalog";
 import { checkProjectIntegrity } from "./integrity";
@@ -57,33 +56,37 @@ describe("structural check of a loaded project", () => {
     expect(report.repairs).toHaveLength(2);
   });
 
-  it("puts right rotations, bus lengths and empty names", () => {
+  it("puts right bus lengths and empty names", () => {
     const p = project([
       node("bus", "bus", 0, 0, { size: -5 }),
-      node("g", "syncGenerator", 0, 100, { rotation: 45 as unknown as Node["rotation"] }),
+      node("g", "syncGenerator", 0, 100),
       node("g2", "syncGenerator", 200, 100, { name: "" }),
       node("g3", "syncGenerator", 400, 100, { name: "  " }),
     ]);
     const report = checkProjectIntegrity(p);
     const [bus, g, g2, g3] = report.project.nodes;
     expect(bus?.size).toBe(BUS_DEFAULT_LENGTH);
-    expect([0, 90, 180, 270]).toContain(g?.rotation);
+    expect(g).toBe(p.nodes[1]);
     expect(g2?.name).toMatch(/\S/);
     expect(g3?.name).toMatch(/\S/);
     expect(new Set(report.project.nodes.map((n) => n.name)).size).toBe(4);
-    expect(report.repairs).toHaveLength(3);
+    expect(report.repairs).toHaveLength(2);
     // A bus without a stored length uses the default and is not "repaired".
     expect(checkProjectIntegrity(project([node("b", "bus", 0, 0, { size: null })])).repairs).toEqual([]);
   });
 
-  it("clears references of protection elements to CTs and VTs that do not exist", () => {
-    const relay = node("r", "relay", 0, 300);
-    if (relay.component.type !== "relay") throw new Error("fixture");
-    relay.component = { ...relay.component, elements: [element("el_1", { ct: "ct1", vt: "gone" })] };
-    const report = checkProjectIntegrity(project([node("ct1", "ct", 0, 0), relay]));
-    const checked = report.project.nodes[1]!;
-    expect(checked.component.type === "relay" && checked.component.elements[0]).toMatchObject({ ct: "ct1", vt: null });
-    expect(report.repairs).toHaveLength(1);
+  it("leaves the format version and the rotation to the loader of the engine, and what names a missing component to the engine", () => {
+    // The loader returns every rotation as a quarter turn and the project at
+    // the current version; an id that names nothing is a finding of the
+    // evaluation, at the field that holds it. None of these is repaired here.
+    const transformer = node("t", "transformer2W", 0, 0);
+    if (transformer.component.type !== "transformer2W") throw new Error("fixture");
+    transformer.component = { ...transformer.component, associatedUnits: ["gone"] };
+    const p = project([transformer]);
+    const report = checkProjectIntegrity(p);
+    expect(report.project).toBe(p);
+    expect(report.repairs).toEqual([]);
+    expect(report.warnings).toEqual([]);
   });
 
   it("gives a protection element whose id is already used a new one, within a device and across devices", () => {
@@ -100,8 +103,10 @@ describe("structural check of a loaded project", () => {
         manufacturer: "",
         model: "",
         settingsReference: "",
+        settingsDate: "",
         sensorA: null,
         plugA: null,
+        longTimePickupA: null,
         nonAdjustable: false,
         elements: [element("el_b", { label: "L" })],
       },
@@ -138,20 +143,6 @@ describe("structural check of a loaded project", () => {
     expect(report.repairs).toEqual([]);
     expect(report.warnings).toHaveLength(3);
     expect(report.warnings[0]).toContain("G1");
-  });
-
-  it("sets a file format version below the current one to the current one, and only when told what that is", () => {
-    const old = { ...sound(), schemaVersion: 0 };
-    expect(checkProjectIntegrity(old).project).toBe(old);
-    const report = checkProjectIntegrity(old, 1);
-    expect(report.project.schemaVersion).toBe(1);
-    expect(report.project.nodes).toEqual(old.nodes);
-    expect(report.project.edges).toEqual(old.edges);
-    expect(report.repairs).toEqual(["Set the file format version to 1. The file said version 0; it was read as version 1."]);
-    // The current version is left alone, and so is the object.
-    const current = sound();
-    expect(checkProjectIntegrity(current, current.schemaVersion).project).toBe(current);
-    expect(checkProjectIntegrity(report.project, 1).repairs).toEqual([]);
   });
 
   it("is settled after one pass", () => {

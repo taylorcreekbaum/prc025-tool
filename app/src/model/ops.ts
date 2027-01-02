@@ -258,7 +258,10 @@ export function autoConnect(project: Project, movedIds: ReadonlySet<string>): Pr
 /**
  * Connect two components by their nearest pair of terminals that the rules
  * allow, preferring terminals that have no wire yet (the keyboard way of
- * drawing a wire). Returns the reason when no pair can be connected.
+ * drawing a wire). A terminal that is wired only on purpose (`manual`: the
+ * neutral end of a generating unit) is offered to a CT and to nothing else,
+ * so that a second wire between a unit and its bus never lands on the
+ * neutral. Returns the reason when no pair can be connected.
  */
 export function connectNearest(project: Project, firstId: string, secondId: string): OpResult | { error: string } {
   const nodes = indexNodes(project.nodes);
@@ -272,20 +275,24 @@ export function connectNearest(project: Project, firstId: string, secondId: stri
     /** Position of the terminal; `null` for a bus, which is met wherever the other end is nearest. */
     point: Point | null;
     used: number;
+    manual: boolean;
   }
   const ends = (node: Node): End[] =>
     isBus(node)
-      ? [{ port: BUS_ZONE, point: null, used: 0 }]
+      ? [{ port: BUS_ZONE, point: null, used: 0, manual: false }]
       : nodePorts(node).map((port) => ({
           port: port.id,
           point: { x: node.x + port.x, y: node.y + port.y },
           used: connected.has(`${node.id}|${port.id}`) ? 1 : 0,
+          manual: port.manual === true,
         }));
+  const takesManual = (node: Node) => node.component.type === "ct";
 
   let best: { from: PortRef; to: PortRef; used: number; distance: number } | null = null;
   let reason = "These two components have no terminals that can be connected.";
   for (const a of ends(first)) {
     for (const b of ends(second)) {
+      if ((a.manual && !takesManual(second)) || (b.manual && !takesManual(first))) continue;
       const from: PortRef = { node: first.id, port: a.port };
       const to: PortRef = { node: second.id, port: b.port };
       const check = checkConnection(project, from, to);

@@ -88,23 +88,13 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
   const deviceComponent = device.component;
   const base = await getProject(page);
 
-  const overcurrent = (id: string, kind: "instantaneous50" | "time51" | "directionalTime67"): ProtectionElement => ({
+  // New elements as the engine makes them: its templates, with ids of their own.
+  const templates = (await page.evaluate(() => window.__prc025!.catalog()))!.elementTemplates;
+  const made = (id: string, template: string): ProtectionElement => ({
+    ...templates.find((candidate) => candidate.id === template)!.element,
     id,
-    label: "",
-    enabled: true,
-    function: { type: "overcurrent", kind, pickup: null, unit: "secondaryAmps", curve: null },
-    ct: null,
-    vt: null,
-    direction: "nonDirectional",
-    scheme: "standalone",
-    appliedOn: "auto",
-    tripsGenerator: true,
-    exclusion: null,
-    optionOverride: null,
-    simulation: null,
-    tolerancePercent: null,
   });
-  const kinds = ["instantaneous50", "time51", "directionalTime67"] as const;
+  const kinds = ["instantaneous", "timeOvercurrent", "voltageRestrained"] as const;
   const relays: Node[] = [1, 2, 3].map((count) => ({
     ...relay,
     id: `n_relay_${count}`,
@@ -115,9 +105,18 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
       ...relayComponent,
       manufacturer: count === 3 ? "Schweitzer Engineering Laboratories" : "SEL",
       model: count === 3 ? "SEL-700G1+" : "300G",
-      elements: kinds.slice(0, count).map((kind, index) => overcurrent(`el_${count}_${index}`, kind)),
+      elements: kinds.slice(0, count).map((kind, index) => made(`el_${count}_${index}`, kind)),
     },
   }));
+  // A label of more than three characters alone in the circle.
+  const long: Node = {
+    ...relay,
+    id: "n_relay_long",
+    name: "R4",
+    x: 200,
+    y: 100,
+    component: { ...relayComponent, elements: [made("el_long", "voltageRestrained")] },
+  };
   const devices: Node[] = (["svc", "statcom"] as const).flatMap((kind, column) =>
     ([0, 90, 180, 270] as const).map((rotation, row) => ({
       ...device,
@@ -129,7 +128,7 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
       component: { ...deviceComponent, kind },
     })),
   );
-  await page.evaluate((project) => window.__prc025!.loadProject(project), { ...base, nodes: [...relays, ...devices] });
+  await page.evaluate((project) => window.__prc025!.loadProject(project), { ...base, nodes: [...relays, long, ...devices] });
   await page.getByTestId("tool-zoom-reset").click();
   await page.mouse.move(5, 5);
 
@@ -165,13 +164,18 @@ test("symbol text reads at 100 %: relay numbers, a long maker name and the react
   expect(Math.min(...one.sizes, ...two.sizes)).toBeGreaterThanOrEqual(10);
   expect(Math.min(one.margin, two.margin)).toBeGreaterThanOrEqual(1);
   expect((await tagLines("n_relay_2")).map((line) => line.text)).toEqual(["R2", "SEL  300G", "2 elements"]);
+  // A longer label is written smaller and still inside the circle.
+  const longer = await symbolText("n_relay_long");
+  expect(longer.lines).toEqual(["51V-R"]);
+  expect(Math.min(...longer.sizes)).toBeGreaterThanOrEqual(9);
+  expect(longer.margin).toBeGreaterThanOrEqual(1);
 
   // From three on the circle says "multifunction" and every number is listed beside it.
   const three = await symbolText("n_relay_3");
   expect(three.lines).toEqual(["11"]);
   expect(Math.min(...three.sizes)).toBeGreaterThanOrEqual(10);
   const tag = await tagLines("n_relay_3");
-  expect(tag[1]!.text).toBe("50 51 67");
+  expect(tag[1]!.text).toBe("50 51 51V-R");
   // The long maker line is cut at the limit, with the model still in view; the tooltip has it in full.
   expect(tag[2]!.text).toBe("SEL-700G1+  Schweitzer Engineering Laboratories");
   expect(Math.max(...tag.map((line) => line.width))).toBeLessThanOrEqual(180.5);

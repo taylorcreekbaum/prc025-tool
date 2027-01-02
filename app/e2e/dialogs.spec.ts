@@ -35,7 +35,7 @@ test("a dialog opens on the tab and at the field it is asked for", async ({ page
   await expect(page.getByTestId("field-name")).toBeFocused();
   await close();
 
-  // A field, by its name in the component data.
+  // A field, by its field path on the node.
   await openAt(page, generator.id, { field: "notes" });
   await expect(page.getByTestId("field-notes")).toBeFocused();
   await close();
@@ -58,8 +58,14 @@ test("a dialog opens on the tab and at the field it is asked for", async ({ page
   await expect(page.getByTestId("field-name")).toBeFocused();
   await close();
 
-  // The project dialogs take the same hint.
-  await page.evaluate(() => window.__prc025!.openDialog({ kind: "projectInfo", focus: { field: "entityName" } }));
+  // A value of the component that this dialog has no field for: the view of the component data, on its tab.
+  await openAt(page, generator.id, { field: "component.ratedKv" });
+  await expect(page.getByTestId("component-dialog-tab-data")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("component-json")).toBeFocused();
+  await close();
+
+  // The project dialogs take the same hint: the field path on the project.
+  await page.evaluate(() => window.__prc025!.openDialog({ kind: "projectInfo", focus: { field: "info.entityName" } }));
   await expect(page.getByTestId("field-entity-name")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("project-info-dialog")).toHaveCount(0);
@@ -71,7 +77,7 @@ test("a finding in the results opens the properties at the field it names", asyn
   await page.keyboard.press("Escape");
   await waitForEvaluation(page);
 
-  // A finding as the engine reports it: component and dotted field path.
+  // A finding as the engine reports it: the component and the field path on it.
   await page.evaluate((nodeId) => {
     const hook = window.__prc025!;
     const evaluation = hook.getEvaluation()!;
@@ -79,7 +85,13 @@ test("a finding in the results opens the properties at the field it names", asyn
       ...evaluation,
       diagnostics: [
         ...evaluation.diagnostics,
-        { severity: "warning", code: "test-finding", message: "The notes say nothing.", nodeId, elementId: null, field: "notes" },
+        {
+          severity: "warning",
+          code: "value-out-of-range",
+          message: "The notes say nothing.",
+          at: { target: "node", nodeId, elementId: null, edgeId: null, path: "notes" },
+          related: [],
+        },
       ],
     });
   }, generator.id);
@@ -187,8 +199,10 @@ test("the engine fills in what a dialog leaves out of a part it adds", async ({ 
       manufacturer: "",
       model: "Micrologic 6.0",
       settingsReference: "",
+      settingsDate: "",
       sensorA: null,
       plugA: null,
+      longTimePickupA: null,
       nonAdjustable: false,
       elements: [],
     },
@@ -203,12 +217,24 @@ test("the engine fills in what a dialog leaves out of a part it adds", async ({ 
   });
   if (relay.type !== "relay") throw new Error("not a relay");
   expect(relay.model).toBe("SEL-300G");
-  expect(relay.programmed).toMatchObject({ ctPrimaryA: null, nominalVoltageBasis: "lineToLine" });
+  // The inputs of a relay that were left out are those of a new relay: one for current, one for voltage.
+  expect(relay.inputs.map((input) => [input.id, input.config.type])).toEqual([
+    ["i", "current"],
+    ["v", "voltage"],
+  ]);
   expect(relay.elements.map((element) => [element.id, element.function.type])).toEqual(
     kinds.map((type, index) => [`el_${index}`, type]),
   );
   for (const element of relay.elements) {
-    expect(element).toMatchObject({ label: "", enabled: true, ct: null, vt: null, exclusion: null, simulation: null });
+    expect(element).toMatchObject({
+      label: "",
+      enabled: true,
+      currentInputs: [],
+      voltageInput: null,
+      exclusion: null,
+      elementOverride: null,
+      simulations: [],
+    });
     // Settings that were not entered are "not entered", not zero.
     expect(Object.keys(element.function).length).toBeGreaterThan(3);
   }
@@ -218,13 +244,19 @@ test("the engine fills in what a dialog leaves out of a part it adds", async ({ 
   // Parts within parts, and what was given is kept.
   const nested = await complete({
     type: "relay",
-    elements: [{ id: "el_x", label: "21P Zone 2", function: { type: "distance", reach: 12.5, loadEncroachment: {} } }],
+    elements: [
+      {
+        id: "el_x",
+        label: "21P Zone 2",
+        function: { type: "distance", reach: 12.5, loadEncroachment: { type: "impedanceArc" } },
+      },
+    ],
   });
   if (nested.type !== "relay") throw new Error("not a relay");
   expect(nested.elements[0]).toMatchObject({ label: "21P Zone 2" });
   expect(nested.elements[0]!.function).toMatchObject({
     reach: 12.5,
-    loadEncroachment: { reach: null, positiveAngleDeg: null, negativeAngleDeg: null },
+    loadEncroachment: { type: "impedanceArc", reach: null, positiveAngleDeg: null, negativeAngleDeg: null },
   });
 
   // What the engine cannot read is refused with its message, for the dialog to show.

@@ -206,8 +206,10 @@ describe("bus attachment point", () => {
   it("returns the port position for ordinary components and null for unknown ports", () => {
     const g = node("g", "syncGenerator", 100, 100);
     expect(portAnchor(g, "t")).toEqual({ x: 120, y: 100, side: "top" });
+    expect(portAnchor(g, "n")).toEqual({ x: 120, y: 140, side: "bottom" });
     expect(portAnchor(g, "nope")).toBeNull();
-    expect(portAnchor(bus, "t")).toBeNull();
+    // Every port name is a terminal of a bus: the engine reads a bus as one node whatever its ports are called.
+    expect(portAnchor(bus, "t")).not.toBeNull();
     expect(portAnchor(bus, "p7")).not.toBeNull();
   });
 });

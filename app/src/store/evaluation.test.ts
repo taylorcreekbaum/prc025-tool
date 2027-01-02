@@ -1,16 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Evaluation, Project } from "../engine/bindings";
-import { DEFAULTS, emptyProject } from "../test/fixtures";
+import { DEFAULTS, emptyProject, evaluation } from "../test/fixtures";
 import { createEditorStore } from "./editor";
 import { EVALUATION_DELAY_MS, startEvaluation } from "./evaluation";
 
-const result = (tag: string): Evaluation => ({
-  engineVersion: tag,
-  standard: "PRC-025-2",
-  summary: { total: 0, compliant: 0, nonCompliant: 0, incomplete: 0, excluded: 0, notApplicable: 0, reviewRequired: 0 },
-  elements: [],
-  diagnostics: [],
-});
+const result = (tag: string): Evaluation => evaluation({ engineVersion: tag });
 
 /** An evaluator whose calls are resolved by hand, in any order. */
 function manualEvaluator() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Component, Project } from "../engine/bindings";
+import type { Component, ElementOverride, Project } from "../engine/bindings";
 import { defaultComponent, DEFAULTS, edge, element, emptyProject, node, place, project } from "../test/fixtures";
 import { nodePorts } from "./geometry";
 import { wirePolyline } from "./routing";
@@ -27,6 +27,21 @@ import {
 import { labelRect, symbolRect } from "./routing";
 
 const ids = (p: Project) => p.nodes.map((n) => n.id);
+
+/** An override of the user with nothing entered but its kind. */
+const OVERRIDE: ElementOverride = {
+  kind: "calculation",
+  application: null,
+  option: null,
+  unitsBehind: null,
+  load: null,
+  voltageKv: null,
+  statementType: null,
+  reason: "",
+  reference: "",
+  by: "",
+  date: "",
+};
 const result = (r: ReturnType<typeof connect>) => {
   if ("error" in r) throw new Error(r.error);
   return r;
@@ -70,7 +85,9 @@ describe("connecting", () => {
     expect(first.project.edges[0]?.id).toMatch(/^e_[a-z0-9]{8}$/);
     const second = result(connect(first.project, { node: "g", port: "t" }, { node: "bus", port: "bus" }));
     expect(second.project.edges[1]?.to).toEqual({ node: "bus", port: "p1" });
-    expect(Object.keys(second.project.edges[1]!)).toEqual(["id", "kind", "from", "to"]);
+    // A new wire has no corners of its own: the editor routes it.
+    expect(Object.keys(second.project.edges[1]!)).toEqual(["id", "kind", "from", "to", "waypoints"]);
+    expect(second.project.edges[1]?.waypoints).toEqual([]);
   });
 
   it("refuses what the rules refuse and leaves the project alone", () => {
@@ -108,7 +125,13 @@ describe("inserting a series component into a wire", () => {
     expect({ x: cb.x, y: cb.y }).toEqual({ x: 90, y: 130 });
     expect(placed.project.edges).toHaveLength(2);
     const [first, second] = placed.project.edges;
-    expect(first).toEqual({ id: "w", kind: "power", from: { node: "bus", port: "p0" }, to: { node: cb.id, port: "a" } });
+    expect(first).toEqual({
+      id: "w",
+      kind: "power",
+      from: { node: "bus", port: "p0" },
+      to: { node: cb.id, port: "a" },
+      waypoints: [],
+    });
     expect(second).toMatchObject({ kind: "power", from: { node: cb.id, port: "b" }, to: { node: "g", port: "t" } });
     expect(second?.id).not.toBe("w");
     // Both halves are straight vertical runs through the breaker terminals.
@@ -123,7 +146,7 @@ describe("inserting a series component into a wire", () => {
     const t = placed.project.nodes.find((n) => n.component.type === "transformer2W")!;
     expect(t.rotation).toBe(0);
     expect(placed.project.edges).toEqual([
-      { id: "w", kind: "power", from: { node: "g", port: "t" }, to: { node: t.id, port: "lv" } },
+      { id: "w", kind: "power", from: { node: "g", port: "t" }, to: { node: t.id, port: "lv" }, waypoints: [] },
       expect.objectContaining({ from: { node: t.id, port: "hv" }, to: { node: "bus", port: "p0" } }),
     ]);
   });
@@ -416,29 +439,34 @@ describe("moving, rotating, deleting", () => {
     expect(deleteElements(base, new Set(["missing"]), new Set())).toBe(base);
   });
 
-  it("clears a protection element's reference to a deleted CT or VT", () => {
+  it("leaves what names a deleted component by its id as it was entered", () => {
+    // The interface does not decide what a reference to a missing unit means:
+    // the engine reports it, at the field that holds it.
+    const transformer = node("t", "transformer2W", 0, 100);
+    if (transformer.component.type !== "transformer2W") throw new Error("fixture");
+    transformer.component = { ...transformer.component, associatedUnits: ["g1", "g2"] };
     const relay = node("r", "relay", 0, 300);
     if (relay.component.type !== "relay") throw new Error("fixture");
     relay.component = {
       ...relay.component,
-      elements: [element("el_1", { ct: "ct1", vt: "vt1" }), element("el_2", { ct: "ct2", vt: null })],
+      elements: [
+        element("el_1", {
+          elementOverride: { ...OVERRIDE, unitsBehind: ["g1"] },
+        }),
+      ],
     };
-    const wired = project([node("ct1", "ct", 0, 0), node("ct2", "ct", 100, 0), node("vt1", "vt", 200, 0), relay]);
+    const wired = project(
+      [node("g1", "syncGenerator", 0, 0), node("g2", "syncGenerator", 100, 0), transformer, relay],
+      [edge("w", ["g1", "t"], ["t", "lv"])],
+    );
 
-    const next = deleteElements(wired, new Set(["ct1", "vt1"]), new Set());
-    const elements = next.nodes[1]?.component.type === "relay" ? next.nodes[1].component.elements : [];
-    expect(elements.map((e) => [e.ct, e.vt])).toEqual([
-      [null, null],
-      ["ct2", null],
-    ]);
-    // The element that named nothing removed is the same object; so are untouched nodes.
-    expect(elements[1]).toBe(relay.component.elements[1]);
-    expect(next.nodes[0]).toBe(wired.nodes[1]);
-    // Deleting something else leaves the relay alone.
-    expect(deleteElements(wired, new Set(["ct2"]), new Set()).nodes[2]).not.toBe(relay);
-    expect(deleteElements(wired, new Set(["vt1"]), new Set()).nodes[2]).not.toBe(relay);
-    const unrelated = project([...wired.nodes, node("ld", "load", 300, 0)]);
-    expect(deleteElements(unrelated, new Set(["ld"]), new Set()).nodes[3]).toBe(relay);
+    const next = deleteElements(wired, new Set(["g1"]), new Set());
+    expect(next.nodes.map((n) => n.id)).toEqual(["g2", "t", "r"]);
+    expect(next.edges).toEqual([]);
+    // The transformer and the relay are the same objects: nothing in them was touched.
+    expect(next.nodes[1]).toBe(transformer);
+    expect(next.nodes[2]).toBe(relay);
+    expect(next.operatingConfigurations).toBe(wired.operatingConfigurations);
   });
 
   it("replaces a node from a dialog and ignores value-equal commits", () => {
@@ -471,7 +499,10 @@ describe("moving, rotating, deleting", () => {
 describe("copy and paste", () => {
   const relayComponent: Component = {
     ...defaultComponent("relay"),
-    elements: [element("el_a", { ct: "ct" }), element("el_b", { ct: "other-ct", vt: "vt" })],
+    elements: [
+      element("el_a", { elementOverride: { ...OVERRIDE, unitsBehind: ["g", "elsewhere"] } }),
+      element("el_b", { exclusion: { exclusion: "e3", justification: "", evidenceReference: "", supervisedElement: "el_a" } }),
+    ],
   };
   const base = project(
     [
@@ -523,22 +554,52 @@ describe("copy and paste", () => {
     expect(pasted.project.edges.slice(0, 6)).toEqual(base.edges);
   });
 
-  it("re-points relay elements at the copied CT and drops references to transformers left behind", () => {
-    const clip = copyElements(base, new Set(["ct", "r"]))!;
+  it("gives copied elements ids of their own and re-points what they name at the copies pasted with them", () => {
+    const clip = copyElements(base, new Set(["g", "r"]))!;
     const pasted = pasteClip(base, clip, { x: 20, y: 20 });
-    const ct = pasted.project.nodes[6]!;
-    const relay = pasted.project.nodes[7]!;
+    const relay = pasted.project.nodes.find((n) => n.name === "R2")!;
+    const unit = pasted.project.nodes.find((n) => n.name === "G2")!;
     if (relay.component.type !== "relay") throw new Error("expected a relay");
     const [first, second] = relay.component.elements;
-    expect(first?.ct).toBe(ct.id);
-    expect(second?.ct).toBeNull(); // "other-ct" was not copied
-    expect(second?.vt).toBeNull(); // the VT was not copied
     // Elements get ids of their own.
     expect(first?.id).not.toBe("el_a");
     expect(second?.id).not.toBe("el_b");
     expect(first?.id).not.toBe(second?.id);
+    // The unit that was copied along is named by its copy; one that was not stays as entered.
+    expect(first?.elementOverride?.unitsBehind).toEqual([unit.id, "elsewhere"]);
+    // The supervised element is the copy of the one the original names.
+    expect(second?.exclusion?.supervisedElement).toBe(first?.id);
+    // The inputs an element reads are inputs of its own relay: they go with it unchanged.
+    expect(first?.currentInputs).toEqual(relayComponent.type === "relay" ? relayComponent.elements[0]?.currentInputs : []);
     // The original relay is unchanged.
     expect(base.nodes[4]?.component).toEqual(relayComponent);
+  });
+
+  it("keeps the ids and names of what was cut, so that a cut and paste is a move", () => {
+    const transformer = node("t", "transformer2W", 0, 300, { name: "T1" });
+    if (transformer.component.type !== "transformer2W") throw new Error("fixture");
+    transformer.component = { ...transformer.component, associatedUnits: ["g"] };
+    const whole = project([...base.nodes, transformer], base.edges);
+    const clip = copyElements(whole, new Set(["g", "r", "ct"]))!;
+    const cut = deleteElements(whole, new Set(["g", "r", "ct"]), new Set());
+    const pasted = pasteClip(cut, clip, { x: 40, y: 0 });
+    // Same ids, same names, same element ids: what the project says elsewhere about the unit still names it.
+    expect(pasted.project.nodes.map((n) => [n.id, n.name]).slice(-3)).toEqual([
+      ["ct", "CT1"],
+      ["r", "R1"],
+      ["g", "G1"],
+    ]);
+    const relay = pasted.project.nodes.find((n) => n.id === "r")!;
+    expect(relay.component.type === "relay" && relay.component.elements.map((e) => e.id)).toEqual(["el_a", "el_b"]);
+    const kept = pasted.project.nodes.find((n) => n.id === "t")!;
+    expect(kept.component.type === "transformer2W" && kept.component.associatedUnits).toEqual(["g"]);
+    // The wires between the pasted components come back with their ids; those to what stayed are gone.
+    expect(pasted.project.edges.map((e) => e.id).sort()).toEqual(["e1", "e3", "e4", "s1"].sort());
+    // Pasted a second time, the copies get ids and names of their own.
+    const again = pasteClip(pasted.project, clip, { x: 80, y: 0 });
+    const copies = again.project.nodes.slice(-3);
+    expect(copies.map((n) => n.name)).toEqual(["CT2", "R2", "G2"]);
+    for (const copy of copies) expect(["ct", "r", "g"]).not.toContain(copy.id);
   });
 
   it("keeps bus port names of copied wires", () => {
@@ -603,6 +664,25 @@ describe("connecting two components from the keyboard", () => {
     const gen = node("g", "syncGenerator", 80, 100);
     const joined = result(connectNearest(project([bus, gen]), "g", "bus"));
     expect(joined.project.edges[0]).toMatchObject({ from: { node: "g", port: "t" }, to: { node: "bus", port: "p0" } });
+  });
+
+  it("offers the neutral end of a generating unit to a CT and to nothing else", () => {
+    // The bus lies below the unit, nearest to its neutral end: the terminal is wired all the same.
+    const gen = node("g", "syncGenerator", 0, 0);
+    const bus = node("bus", "bus", 0, 200);
+    const joined = result(connectNearest(project([gen, bus]), "g", "bus"));
+    expect(joined.project.edges[0]?.from).toEqual({ node: "g", port: "t" });
+    // A CT below the unit is the neutral-side CT.
+    const ct = node("ct", "ct", 10, 100);
+    const neutral = result(connectNearest(project([gen, ct]), "g", "ct"));
+    expect(neutral.project.edges[0]).toMatchObject({ from: { node: "g", port: "n" }, to: { node: "ct", port: "a" } });
+    // Dropping a component with a terminal on the neutral end wires nothing by itself.
+    const terminal = nodePorts(node("ld", "load", 0, 0))[0]!;
+    const load = node("ld", "load", 20 - terminal.x, 40 - terminal.y);
+    expect(planAutoConnect(project([gen, load]), new Set(["ld"])).project.edges).toEqual([]);
+    // The same drop on the terminal of the unit is wired.
+    const above = node("ld", "load", 20 - terminal.x, 0 - terminal.y);
+    expect(planAutoConnect(project([gen, above]), new Set(["ld"])).project.edges).toHaveLength(1);
   });
 
   it("says why when nothing can be connected", () => {
