@@ -11,6 +11,7 @@ mod contract;
 mod limits;
 mod location;
 mod samples;
+mod settings;
 
 use std::collections::BTreeSet;
 

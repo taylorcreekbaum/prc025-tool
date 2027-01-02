@@ -64,7 +64,7 @@ fn availability(found: &Located, element_id: &str, option_id: &str) -> Availabil
 /// The calculation of an available option: that of an option evaluated
 /// once, otherwise that of the configuration with the most units in
 /// service.
-fn calculation(found: &Located, element_id: &str, option_id: &str) -> Detail {
+pub(super) fn calculation(found: &Located, element_id: &str, option_id: &str) -> Detail {
     let facts = element(found, element_id);
     let option = option(facts, option_id);
     let result = &option.result;
@@ -114,12 +114,12 @@ fn voltage(detail: &Detail) -> f64 {
     basis.voltage_kv.as_ref().expect("a voltage in kV").value
 }
 
-fn limit(detail: &Detail) -> f64 {
+pub(super) fn limit(detail: &Detail) -> f64 {
     let limit = detail.limit.as_ref().expect("a limit");
     limit.primary.as_ref().expect("a primary limit").value
 }
 
-fn load_angle(detail: &Detail) -> f64 {
+pub(super) fn load_angle(detail: &Detail) -> f64 {
     let limit = detail.limit.as_ref().expect("a limit");
     limit.load_angle_deg.as_ref().expect("a load angle").value
 }

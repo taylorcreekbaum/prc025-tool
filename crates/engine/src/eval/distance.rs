@@ -161,7 +161,32 @@ struct Tested {
     at_theta: LimitComparison,
     /// The largest reach compared of the three rays.
     reach_compared: f64,
+    /// The ray at the angle of the limit.
+    ray: TestRay,
     rays: [TestRay; 3],
+}
+
+/// The comparison on the ray at the angle of the limit, and the largest
+/// reach compared of the three rays of the test (12.2): the angle of the
+/// limit is itself a rounded number, and next to a blinder or a side its
+/// last place moves the reach by more than the comparison allows for.
+pub(crate) fn on_three_rays(
+    built: &Characteristic,
+    theta: f64,
+    limit: f64,
+    reversed: bool,
+    turn: f64,
+) -> Result<(LimitComparison, f64), DistanceError> {
+    let [at_angle, below, above] = rays(theta, reversed, turn);
+    let at_theta = built.compare_with_limit(at_angle, limit)?;
+    let mut reach_compared = at_theta.reach_compared;
+    for ray in [below, above] {
+        let comparison = built.compare_with_limit(ray, limit)?;
+        if comparison.reach_compared > reach_compared {
+            reach_compared = comparison.reach_compared;
+        }
+    }
+    Ok((at_theta, reach_compared))
 }
 
 fn tested(
@@ -173,32 +198,20 @@ fn tested(
     turn: f64,
 ) -> Result<Tested, Lack> {
     let rays = rays(theta, reversed, turn);
-    let mut at_theta: Option<LimitComparison> = None;
-    let mut reach_compared = 0.0;
-    for ray in rays {
-        let comparison = built
-            .compare_with_limit(ray, limit)
-            .map_err(|error| kernel_lack(work, &error))?;
-        if comparison.reach_compared > reach_compared {
-            reach_compared = comparison.reach_compared;
-        }
-        if at_theta.is_none() {
-            at_theta = Some(comparison);
-        }
-    }
-    match at_theta {
-        Some(at_theta) => Ok(Tested {
-            orientation: if reversed {
-                CharacteristicOrientation::Reversed
-            } else {
-                CharacteristicOrientation::AsEntered
-            },
-            at_theta,
-            reach_compared,
-            rays,
-        }),
-        None => Err(work.invalid("the characteristic test cannot be made.")),
-    }
+    let [ray, _, _] = rays;
+    let (at_theta, reach_compared) = on_three_rays(built, theta, limit, reversed, turn)
+        .map_err(|error| kernel_lack(work, &error))?;
+    Ok(Tested {
+        orientation: if reversed {
+            CharacteristicOrientation::Reversed
+        } else {
+            CharacteristicOrientation::AsEntered
+        },
+        at_theta,
+        reach_compared,
+        ray,
+        rays,
+    })
 }
 
 /// A distance element against the limits of an impedance option (12.1
@@ -315,7 +328,7 @@ pub(super) fn compare(
             .max_reach_at_mta(&own_rays)
             .map_err(|error| kernel_lack(work, &error))?;
         let reshaped = built
-            .is_reshaped(deciding.rays[0], limit)
+            .is_reshaped(deciding.ray, limit)
             .map_err(|error| kernel_lack(work, &error))?;
         compared.verdicts.push(Verdict {
             met,

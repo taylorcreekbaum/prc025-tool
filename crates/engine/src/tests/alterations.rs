@@ -1138,7 +1138,7 @@ fn the_smallest_diagrams() {
 /// of the others, which makes the eight one group of 254 states; without
 /// it they are eight groups and 255 combinations with a unit in service,
 /// 256 with the one in which none is.
-fn plant_at_the_bounds(dependent: bool) -> Value {
+pub(super) fn plant_at_the_bounds(dependent: bool) -> Value {
     let mut nodes = vec![
         grid("grid"),
         ct("cth"),
