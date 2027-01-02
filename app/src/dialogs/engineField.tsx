@@ -20,7 +20,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { DiagnosticCode, FieldScope, FieldSpec } from "../engine/bindings";
 import { engineCatalog, fieldSpec } from "../model/reference";
-import { NumberField } from "./fields";
+import { NumberField, SelectField, type SelectOption } from "./fields";
 import { formatNumberInput, type NumberRules } from "./number";
 
 /** What the box of a number shows while nothing is entered. */
@@ -48,9 +48,26 @@ export function useFieldSpec(path: string): FieldSpec | null {
   return fieldSpec(scope, kind, path);
 }
 
+/** Looks up the engine's description of any field of the component or element being edited. */
+export function useSpecLookup(): (path: string) => FieldSpec | null {
+  const { scope, kind } = useContext(SpecScopeContext);
+  return (path) => fieldSpec(scope, kind, path);
+}
+
 /** The sentence of the engine for a diagnostic code (`DiagnosticInfo.when`), or "" before the catalogue is there. */
 export function diagnosticText(code: DiagnosticCode): string {
   return engineCatalog()?.diagnostics.find((entry) => entry.code === code)?.when ?? "";
+}
+
+/**
+ * What the engine says about an input that is listed in the basis record
+ * (`Catalog.basisInputs`, rules, section 22.3): the statement the record
+ * will carry once the input is entered. A dialog shows it under the field,
+ * so that the user reads what the entry stands for before making it. ""
+ * when the catalogue has no such entry.
+ */
+export function basisInputStatement(id: string): string {
+  return engineCatalog()?.basisInputs.find((entry) => entry.id === id)?.statement ?? "";
 }
 
 const n = formatNumberInput;
@@ -161,6 +178,29 @@ export function EngineNumber({
 }: EngineNumberProps) {
   const spec = useFieldSpec(path);
   const shownUnit = unit ?? spec?.unit ?? "";
+  if (spec !== null && spec.allowed.length > 0) {
+    // A value that is one of a few: a list, with "not entered" as its own entry.
+    const stored = value !== null && !spec.allowed.includes(value);
+    const options: SelectOption<string>[] = [
+      { value: "", label: NOT_ENTERED },
+      ...spec.allowed.map((allowed) => ({ value: n(allowed), label: withUnit(n(allowed), shownUnit) })),
+      ...(stored ? [{ value: n(value), label: `${withUnit(n(value), shownUnit)} (as stored)` }] : []),
+    ];
+    return (
+      <SelectField<string>
+        label={label ?? spec.label}
+        field={path}
+        value={value === null ? "" : n(value)}
+        options={options}
+        onChange={(text) => onChange(text === "" ? null : Number(text))}
+        hint={hint}
+        error={stored ? refusalText(spec, shownUnit) : (required && value === null ? "Select a value." : error)}
+        disabled={disabled}
+        bare={bare}
+        autoFocus={autoFocus}
+      />
+    );
+  }
   return (
     <NumberField
       label={label ?? spec?.label ?? path}
