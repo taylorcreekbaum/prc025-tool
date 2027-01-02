@@ -175,13 +175,13 @@ test("project information is edited in a dialog and is one undo step", async ({ 
   await page.getByTestId("tool-project-info").click();
   const dialog = page.getByTestId("project-info-dialog");
   await expect(dialog).toBeVisible();
-  await page.getByTestId("field-facility-name").fill("Cedar Ridge Plant");
-  await page.getByTestId("field-entity-name").fill("Cedar Ridge Power LLC");
+  await page.getByTestId("field-facility-name").fill("Example Plant");
+  await page.getByTestId("field-entity-name").fill("Example Generator Owner");
 
   // Apply commits and keeps the dialog open; OK with nothing new adds no step.
   await page.getByTestId("project-info-dialog-apply").click();
   await expect(dialog).toBeVisible();
-  expect((await getProject(page)).info.facilityName).toBe("Cedar Ridge Plant");
+  expect((await getProject(page)).info.facilityName).toBe("Example Plant");
   await page.getByTestId("project-info-dialog-ok").click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("status-modified")).toHaveCount(1);
@@ -191,13 +191,13 @@ test("project information is edited in a dialog and is one undo step", async ({ 
   expect([info.facilityName, info.entityName]).toEqual(["", ""]);
   await expect(page.getByTestId("tool-undo")).toBeDisabled();
   await page.keyboard.press("Control+y");
-  expect((await getProject(page)).info.entityName).toBe("Cedar Ridge Power LLC");
+  expect((await getProject(page)).info.entityName).toBe("Example Generator Owner");
 
   // Cancel discards what was typed.
   await page.getByTestId("tool-project-info").click();
   await page.getByTestId("field-facility-name").fill("Something else");
   await page.getByTestId("project-info-dialog-cancel").click();
-  expect((await getProject(page)).info.facilityName).toBe("Cedar Ridge Plant");
+  expect((await getProject(page)).info.facilityName).toBe("Example Plant");
 
   // Study settings open in their own dialog.
   await page.getByTestId("tool-study-settings").click();

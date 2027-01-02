@@ -43,15 +43,21 @@ test("saves a project file and opens it again unchanged", async ({ page }) => {
   expect(saved.name).toBe("Untitled.prc025.json");
   expect(saved.text.endsWith("}\n")).toBe(true);
   expect(saved.text).toBe(`${JSON.stringify(JSON.parse(saved.text), null, 2)}\n`);
-  expect(JSON.parse(saved.text)).toEqual(built);
+  // The file holds the project and names the application that wrote it; the document itself is not changed by saving.
+  const written = { ...built, savedBy: { application: APP, version: expect.stringMatching(/^\d+\.\d+\.\d+/) } };
+  expect(JSON.parse(saved.text)).toEqual(written);
+  expect(await getProject(page)).toEqual(built);
   await expect(page.getByTestId("status-modified")).toHaveCount(0);
   await expect(page).toHaveTitle(`Untitled.prc025.json – ${APP}`);
   // A download is not called "saved": the browser decides whether and where the file is kept.
   await expect(page.getByTestId("notice")).toContainText("Downloaded Untitled.prc025.json");
 
-  // The engine reads the file back without changing anything.
+  // The engine reads the file back without changing anything and has nothing to say about it.
   const engine = await nodeEngine();
-  expect(engine.normalizeProject(saved.text)).toEqual(built);
+  const readBack = engine.loadProject(saved.text);
+  expect(readBack.project).toEqual(written);
+  expect(readBack.migratedFrom).toBeNull();
+  expect(readBack.warnings).toEqual([]);
 
   // Undo back to the saved state is "not modified" again; a new edit is.
   await placeByClick(page, "load", 500, 300);
@@ -71,7 +77,9 @@ test("saves a project file and opens it again unchanged", async ({ page }) => {
     text: saved.text,
   });
   await expect(page.getByTestId("status-file")).toContainText("plant-a.prc025.json");
-  expect(await getProject(page)).toEqual(built);
+  // The same project, as the file holds it: nothing to report, nothing modified.
+  expect(await getProject(page)).toEqual(written);
+  await expect(page.getByTestId("load-report-dialog")).toHaveCount(0);
   await expect(page.getByTestId("status-modified")).toHaveCount(0);
   await expect(page.getByTestId("tool-undo")).toBeDisabled();
   await expect(page).toHaveTitle(`plant-a.prc025.json – ${APP}`);
@@ -296,9 +304,10 @@ test("a file whose diagram does not hang together is repaired when opened, and s
       { ...wire, id: "e-port", from: { node: grid.id, port: "nope" } }, // from a terminal the grid does not have
     ],
   };
-  // The engine itself has nothing against the file.
+  // The loader of the engine reads the file: the rotation is the one thing it has to say.
   const engine = await nodeEngine();
-  expect(() => engine.normalizeProject(JSON.stringify(damaged))).not.toThrow();
+  const loaderWarnings = engine.loadProject(JSON.stringify(damaged)).warnings;
+  expect(loaderWarnings.map((warning) => [warning.code, warning.path])).toEqual([["display-value-reset", "nodes[3].rotation"]]);
 
   await chooseFile(
     page,
@@ -308,22 +317,28 @@ test("a file whose diagram does not hang together is repaired when opened, and s
     },
     { name: "edited.prc025.json", text: JSON.stringify(damaged) },
   );
-  const report = page.getByTestId("integrity-dialog");
+  const report = page.getByTestId("load-report-dialog");
   await expect(report).toBeVisible();
-  await expect(report).toContainText("The file was repaired");
-  await expect(page.getByTestId("integrity-dialog-message")).toContainText('"edited.prc025.json"');
-  const detail = page.getByTestId("integrity-dialog-detail");
-  await expect(detail).toContainText("Gave a new id to 1 component whose id was already used by another component (LD1).");
-  await expect(detail).toContainText("Set the rotation of 1 component to a multiple of 90 degrees.");
-  await expect(detail).toContainText("Named 1 component that had no name (LD2).");
-  await expect(detail).toContainText("Removed 2 wires that named components or terminals that do not exist.");
-  await page.getByTestId("integrity-dialog-ok").click();
+  await expect(report).toContainText("The file was changed on opening");
+  await expect(page.getByTestId("load-report-dialog-message")).toContainText('"edited.prc025.json"');
+  // One list: what the loader reports, with its path and in its words, then what the editor put right.
+  const entries = page.getByTestId("load-report-dialog-items").locator("li");
+  await expect(entries).toHaveCount(4);
+  await expect(entries.nth(0)).toContainText("Reset");
+  await expect(entries.nth(0)).toContainText("nodes[3].rotation");
+  await expect(entries.nth(0)).toContainText(loaderWarnings[0]!.message);
+  const list = page.getByTestId("load-report-dialog-items");
+  await expect(list).toContainText("Gave a new id to 1 component whose id was already used by another component (LD1).");
+  await expect(list).toContainText("Named 1 component that had no name (LD2).");
+  await expect(list).toContainText("Removed 2 wires that named components or terminals that do not exist.");
+  await page.getByTestId("load-report-dialog-ok").click();
   await expect(report).toHaveCount(0);
 
   // What is shown is what is stored: four components with ids of their own, one wire.
   const opened = await getProject(page);
   expect(new Set(opened.nodes.map((node) => node.id)).size).toBe(4);
   expect(opened.nodes.map((node) => node.name).sort()).toEqual(["BUS1", "GRID1", "LD1", "LD2"]);
+  expect(opened.nodes.map((node) => node.rotation)).toEqual([0, 0, 0, 90]);
   expect(opened.edges).toEqual([wire]);
   await expect(page.locator('[data-testid^="node-"]')).toHaveCount(4);
   await expect(page.locator('[data-testid^="wire-"]')).toHaveCount(1);
@@ -357,21 +372,18 @@ test("a file whose diagram does not hang together is repaired when opened, and s
   await expect(report).toHaveCount(0);
   expect(await getProject(page)).toEqual(good);
 
-  // A format version that never existed: the engine reads the file as the
-  // current format and keeps the number. It is put right, and said, so the
-  // file is not saved again under a number that does not describe it.
-  expect(engine.normalizeProject(JSON.stringify({ ...good, schemaVersion: 0 })).schemaVersion).toBe(0);
+  // A format version that never existed: the loader refuses the file, and the document stays.
+  expect(() => engine.loadProject(JSON.stringify({ ...good, schemaVersion: 0 }))).toThrow(/schemaVersion/);
   await chooseFile(page, () => page.getByTestId("tool-open").click(), {
     name: "version0.prc025.json",
     text: JSON.stringify({ ...good, schemaVersion: 0 }),
   });
-  await expect(report).toBeVisible();
-  await expect(page.getByTestId("integrity-dialog-detail")).toContainText(
-    `Set the file format version to ${good.schemaVersion}. The file said version 0`,
-  );
-  await page.getByTestId("integrity-dialog-ok").click();
+  await expect(page.getByTestId("error-dialog-detail")).toContainText("schemaVersion");
+  await page.getByTestId("error-dialog-ok").click();
+  await expect(report).toHaveCount(0);
   expect(await getProject(page)).toEqual(good);
-  await expect(page.getByTestId("status-modified")).toHaveCount(1);
+  await expect(page.getByTestId("status-file")).toContainText("utf16.prc025.json");
+  await expect(page.getByTestId("status-modified")).toHaveCount(0);
 });
 
 test("a project that the engine could not read back is not saved without a warning", async ({ page }) => {
@@ -380,7 +392,7 @@ test("a project that the engine could not read back is not saved without a warni
   // A value no dialog of this version writes: a fraction where the engine wants a whole number.
   const broken = { ...project, nodes: [{ ...project.nodes[0]!, component: { ...project.nodes[0]!.component, unitCount: 2.5 } }] };
   const engine = await nodeEngine();
-  expect(() => engine.normalizeProject(JSON.stringify(broken))).toThrow();
+  expect(() => engine.loadProject(JSON.stringify(broken))).toThrow();
   await page.evaluate((next) => window.__prc025!.loadProject(next as never), broken);
 
   // The engine cannot evaluate it either. That is said in the results and in
@@ -408,7 +420,8 @@ test("a project that the engine could not read back is not saved without a warni
     await page.keyboard.press("Control+s");
     await page.getByTestId("save-check-dialog-save").click();
   });
-  expect(JSON.parse(saved.text)).toEqual(broken);
+  // The copy is the project as it is, with the application that wrote it named in it.
+  expect({ ...JSON.parse(saved.text), savedBy: null }).toEqual(broken);
 });
 
 test("New, Open and Save work after the file window was closed without a word from the browser", async ({ page }) => {
@@ -487,7 +500,7 @@ test("with file pickers: Save in the unsaved-changes question, then the open pic
 
   // Saved through the picker (a real save: no "check the download" question) ...
   await expect.poll(async () => (await record()).saved.length).toBe(1);
-  expect(JSON.parse((await record()).saved[0]!)).toEqual(mine);
+  expect({ ...JSON.parse((await record()).saved[0]!), savedBy: null }).toEqual(mine);
   await expect(page.getByTestId("download-dialog")).toHaveCount(0);
   // ... and instead of an error box, a button whose click the picker accepts.
   const again = page.getByTestId("open-again-dialog");

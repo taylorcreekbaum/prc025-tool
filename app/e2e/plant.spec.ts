@@ -181,10 +181,13 @@ test("builds a small plant one-line, saves it and the engine accepts it unchange
   // Save. The file is the document, and the engine returns it unchanged.
   const saved = await saveVia(page, () => page.getByTestId("tool-save").click());
   expect(saved.name).toBe("Untitled.prc025.json");
-  expect(JSON.parse(saved.text)).toEqual(project);
+  // The file is the document, with the application that wrote it named in it.
+  const written = JSON.parse(saved.text) as typeof project;
+  expect(written.savedBy?.application).toBe("PRC-025 Loadability Studio");
+  expect({ ...written, savedBy: null }).toEqual(project);
   const engine = await nodeEngine();
   const normalized = engine.normalizeProject(saved.text);
-  expect(normalized).toEqual(project);
+  expect(normalized).toEqual(written);
   expect(`${JSON.stringify(normalized, null, 2)}\n`).toBe(saved.text);
   expect(() => engine.evaluate(normalized)).not.toThrow();
   expect(engine.evaluate(normalized).summary).toEqual(evaluation!.summary);
@@ -194,7 +197,7 @@ test("builds a small plant one-line, saves it and the engine accepts it unchange
   await expect(page.getByTestId("status-counts")).toHaveText("0 components, 0 wires");
   await chooseFile(page, () => page.getByTestId("tool-open").click(), { name: "plant.prc025.json", text: saved.text });
   await expect(page.getByTestId("status-counts")).toHaveText("11 components, 11 wires");
-  expect(await getProject(page)).toEqual(project);
+  expect(await getProject(page)).toEqual(written);
   await expect(page.locator('[data-testid^="node-"]')).toHaveCount(11);
   await expect(page.locator('[data-testid^="wire-"]')).toHaveCount(11);
   await expect(page.getByTestId("status-modified")).toHaveCount(0);

@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import type { Edge, Evaluation, Node, Project } from "../src/engine/bindings";
+import type { Edge, Evaluation, ExampleProject, LoadedProject, Node, Project } from "../src/engine/bindings";
 import type { ComponentType } from "../src/model/catalog";
 
 export interface Point {
