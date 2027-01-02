@@ -6,6 +6,7 @@ import type { Node, Project } from "../engine/bindings";
 import { indexNodes } from "../model/geometry";
 import { editor, useEditor } from "../store/editor";
 import { ui, useUi } from "../store/ui";
+import { preloadEngineParts } from "./engineParts";
 import { getComponentDialog, getProjectDialog } from "./registry";
 
 export function DialogHost() {
@@ -15,6 +16,9 @@ export function DialogHost() {
   const close = useCallback(() => ui().closeDialog(), []);
   const commitNode = useCallback((next: Node) => editor().updateNode(next), []);
   const commitProject = useCallback((next: Project) => editor().updateProject(next), []);
+
+  // The empty parts of the engine are asked for once, ahead of the first dialog.
+  useEffect(preloadEngineParts, []);
 
   // When a dialog closes and nothing holds the focus (the control that opened
   // it is gone, a context menu item for example), the diagram takes it so the

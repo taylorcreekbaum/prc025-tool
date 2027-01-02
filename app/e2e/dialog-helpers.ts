@@ -125,6 +125,13 @@ export class Form {
     for (const id of tabs) await this.page.locator(`[id="${id}"]`).click();
   }
 
+  /** Bring a field into view: its tab and its part. */
+  async show(path: string): Promise<Locator> {
+    const control = this.control(path);
+    await this.reveal(control);
+    return control;
+  }
+
   private valueOf(path: string, selected: string): unknown {
     const special = this.stored[generic(path)];
     if (special) return special(selected);
@@ -177,6 +184,11 @@ export class Form {
   expect(path: string, stored: unknown): void {
     this.handled.add(path);
     this.entered.set(path, stored);
+  }
+
+  /** A control that enters a whole part; the fields of the part say what the file holds. */
+  done(path: string): void {
+    this.handled.add(path);
   }
 
   private find(): Promise<Found[]> {

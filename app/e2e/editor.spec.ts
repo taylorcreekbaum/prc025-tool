@@ -246,14 +246,14 @@ test("opens the property dialog by double-click and renames", async ({ page }) =
   await expect(dialog).toHaveCount(0);
   expect(await names(page)).toEqual(["G2", "GEN-A"]);
 
-  // Apply commits and keeps the dialog open; the read-only data tab shows the component.
+  // Apply commits and keeps the dialog open; the other tab shows the rest of the component.
   await page.keyboard.press("Enter");
   await dialog.getByTestId("field-notes").fill("Unit 1");
   await dialog.getByTestId("component-dialog-apply").click();
   await expect(dialog).toBeVisible();
   expect((await nodeByName(page, "GEN-A")).notes).toBe("Unit 1");
-  await dialog.getByTestId("component-dialog-tab-data").click();
-  await expect(dialog.getByTestId("component-json")).toContainText('"type": "syncGenerator"');
+  await dialog.getByTestId("component-dialog-tab-fieldForcing").click();
+  await expect(dialog.getByTestId("field-forcing-entered")).toBeVisible();
   await dialog.getByTestId("component-dialog-cancel").click();
   await expect(dialog).toHaveCount(0);
   expect((await nodeByName(page, "GEN-A")).notes).toBe("Unit 1");

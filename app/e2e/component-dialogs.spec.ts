@@ -144,11 +144,11 @@ async function checkRanges(page: Page, form: Form, kind: ComponentType, specs: r
   const text = (code: string) => texts.find((entry) => entry.code === code)?.when ?? `no text for ${code}`;
   const paths = await dialog(page)
     .locator("input.input-number[data-field]")
-    .evaluateAll((inputs) => inputs.filter((input) => input.closest("[hidden]") === null).map((input) => (input as HTMLElement).dataset.field ?? ""));
+    .evaluateAll((inputs) => inputs.filter((input) => input.closest("[data-element]") === null).map((input) => (input as HTMLElement).dataset.field ?? ""));
   for (const path of paths) {
     const spec = specFor(specs, "node", kind, path);
     if (!spec || spec.min === null || spec.usualMin === null || spec.usualMin <= spec.min) continue;
-    const input = form.control(path);
+    const input = await form.show(path);
     const row = input.locator("xpath=ancestor::*[contains(@class, 'field-row')][1]");
     const ok = page.getByTestId("component-dialog-ok");
 
@@ -184,8 +184,8 @@ for (const kind of Object.keys(SCENARIOS) as ComponentType[]) {
         await openProperties(page, node, index % 2 === 0 ? "doubleClick" : "keyboard");
         const form = new Form(page, dialog(page), "node", kind, specs, STORED);
         await form.type("name", `${node.name}-${index}`);
-        await scenario.steps?.(form, unit);
         rangesChecked ||= await checkRanges(page, form, kind, specs, texts);
+        await scenario.steps?.(form, unit);
         await form.fillRest();
         await confirm(page);
         forms.push({ form, id: node.id, name: scenario.name });

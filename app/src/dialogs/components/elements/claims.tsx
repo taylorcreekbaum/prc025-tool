@@ -155,6 +155,29 @@ export function familyOptionsOf(element: ProtectionElement): string[] {
   return [...family.options, ...restricted].sort((a, b) => known.indexOf(a) - known.indexOf(b));
 }
 
+/**
+ * The record of a determination when its kind is selected. A new record
+ * carries who made it and when from the project information, to be changed
+ * where it differs. On a change of kind the texts are kept and every field
+ * of the other kinds is emptied: the engine refuses a field that does not
+ * belong to the kind (rules, section 16.4).
+ */
+export function overrideOfKind(
+  empty: ElementOverride,
+  kind: OverrideKind,
+  previous: ElementOverride | null,
+  info: { preparedBy: { name: string }; studyDate: string },
+): ElementOverride {
+  return {
+    ...copyOf(empty),
+    kind,
+    reason: previous?.reason ?? "",
+    reference: previous?.reference ?? "",
+    by: previous?.by ?? info.preparedBy.name,
+    date: previous?.date ?? info.studyDate,
+  };
+}
+
 export function OverrideFields({
   element,
   update,
@@ -174,20 +197,7 @@ export function OverrideFields({
   ];
   const changeKind = (kind: OverrideKind | "") => {
     if (!context.parts) return;
-    if (kind === "") return update({ elementOverride: null });
-    const info = context.project.info;
-    // A new record carries who and when from the project information, to be changed where it differs.
-    // A field of another kind must not stay behind: the engine refuses it.
-    update({
-      elementOverride: {
-        ...copyOf(context.parts.elementOverride),
-        kind,
-        reason: record?.reason ?? "",
-        reference: record?.reference ?? "",
-        by: record?.by ?? info.preparedBy.name,
-        date: record?.date ?? info.studyDate,
-      },
-    });
+    update({ elementOverride: kind === "" ? null : overrideOfKind(context.parts.elementOverride, kind, record, context.project.info) });
   };
   const options = familyOptionsOf(element);
   const optionChoices: SelectOption<string>[] = [

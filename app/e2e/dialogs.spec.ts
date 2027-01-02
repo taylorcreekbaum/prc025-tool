@@ -41,14 +41,14 @@ test("a dialog opens on the tab and at the field it is asked for", async ({ page
   await close();
 
   // A tab. The focus goes to what that tab shows, not to a field of a hidden one.
-  await openAt(page, generator.id, { tab: "data" });
-  await expect(page.getByTestId("component-dialog-tab-data")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("component-json")).toBeVisible();
-  await expect(page.getByTestId("component-json")).toBeFocused();
+  await openAt(page, generator.id, { tab: "fieldForcing" });
+  await expect(page.getByTestId("component-dialog-tab-fieldForcing")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("field-forcing-entered")).toBeVisible();
+  await expect(page.getByTestId("field-forcing-entered")).toBeFocused();
   await close();
 
   // A field on another tab than the one asked for: the field wins, its tab is shown.
-  await openAt(page, generator.id, { tab: "data", field: "rotation" });
+  await openAt(page, generator.id, { tab: "fieldForcing", field: "rotation" });
   await expect(page.getByTestId("component-dialog-tab-general")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("field-rotation")).toBeFocused();
   await close();
@@ -58,10 +58,10 @@ test("a dialog opens on the tab and at the field it is asked for", async ({ page
   await expect(page.getByTestId("field-name")).toBeFocused();
   await close();
 
-  // A value of the component that this dialog has no field for: the view of the component data, on its tab.
+  // A value of the component, by its path in the project file: its field.
   await openAt(page, generator.id, { field: "component.ratedKv" });
-  await expect(page.getByTestId("component-dialog-tab-data")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("component-json")).toBeFocused();
+  await expect(page.getByTestId("component-dialog-tab-general")).toHaveAttribute("aria-selected", "true");
+  await expect(dialog(page).locator('[data-field="component.ratedKv"]')).toBeFocused();
   await close();
 
   // The project dialogs take the same hint: the field path on the project.
@@ -118,8 +118,8 @@ test("the focus cannot leave a dialog with tabs, and the page behind it is out o
   await expect(page.locator("#root")).toHaveAttribute("inert", "");
 
   // From the second tab backwards: this used to land on a button behind the dialog.
-  await page.getByTestId("component-dialog-tab-data").click();
-  await page.getByTestId("component-dialog-tab-data").focus();
+  await page.getByTestId("component-dialog-tab-fieldForcing").click();
+  await page.getByTestId("component-dialog-tab-fieldForcing").focus();
   await page.keyboard.press("Shift+Tab");
   expect(await focusInside(page)).toBe(true);
   for (let step = 0; step < 8; step++) {
@@ -140,7 +140,7 @@ test("the focus cannot leave a dialog with tabs, and the page behind it is out o
   await expect(page.getByTestId("component-dialog-apply")).toBeFocused();
   await dialog(page).locator(".dialog-title").click();
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId("component-dialog-tab-data")).toBeFocused();
+  await expect(page.getByTestId("component-dialog-tab-fieldForcing")).toBeFocused();
   // With the focus nowhere (what held it is gone), the keys still lead back in.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Shift+Tab");
@@ -168,7 +168,7 @@ test("an entry that blocks OK is pointed out on its tab; Enter while composing t
   // An empty name blocks OK. Seen from the other tab, the tab that holds it is marked and named.
   const general = page.getByTestId("component-dialog-tab-general");
   await name.fill("");
-  await page.getByTestId("component-dialog-tab-data").click();
+  await page.getByTestId("component-dialog-tab-fieldForcing").click();
   await expect(general).toHaveAttribute("data-invalid", "true");
   await expect(general).toContainText("has an entry to correct");
   await expect(page.getByTestId("component-dialog-invalid")).toContainText("General");

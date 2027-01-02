@@ -180,24 +180,41 @@ export async function fetchEngineParts(api: Pick<EngineApi, "newProject" | "norm
 }
 
 let parts: Promise<EngineParts> | null = null;
+/** The parts once the engine has answered. */
+let known: EngineParts | null = null;
 
 /** The parts, fetched from the engine the first time they are asked for. */
 export function engineParts(): Promise<EngineParts> {
-  parts ??= fetchEngineParts().catch((cause: unknown) => {
-    // Ask again next time: a failure must not stay cached.
-    parts = null;
-    throw cause;
-  });
+  parts ??= fetchEngineParts().then(
+    (answer) => {
+      known = answer;
+      return answer;
+    },
+    (cause: unknown) => {
+      // Ask again next time: a failure must not stay cached.
+      parts = null;
+      throw cause;
+    },
+  );
   return parts;
 }
 
 /**
- * The parts, for a dialog: `null` until the engine has answered (within a
- * moment of the first dialog being opened). A control that adds a part is
+ * Ask the engine for the parts ahead of the first dialog, so that a dialog
+ * opens with every control ready (a finding of the engine can then put the
+ * focus on a list that adds a part).
+ */
+export function preloadEngineParts(): void {
+  engineParts().catch(() => undefined);
+}
+
+/**
+ * The parts, for a dialog: `null` until the engine has answered (they are
+ * asked for when the application starts). A control that adds a part is
  * disabled until then.
  */
 export function useEngineParts(): EngineParts | null {
-  const [value, setValue] = useState<EngineParts | null>(null);
+  const [value, setValue] = useState<EngineParts | null>(known);
   useEffect(() => {
     let current = true;
     engineParts().then(
